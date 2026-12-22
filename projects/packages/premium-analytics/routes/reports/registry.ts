@@ -77,6 +77,11 @@ export const REPORTS: Record< string, ReportDefinition > = {
 		dashboardSection: 'ai',
 		getLabel: () => __( 'AI companies', 'jetpack-premium-analytics-pkg' ),
 	},
+	'ai-pages': {
+		id: 'ai-pages',
+		dashboardSection: 'ai',
+		getLabel: () => __( 'Pages by AI bot requests', 'jetpack-premium-analytics-pkg' ),
+	},
 	'annual-insights': {
 		id: 'annual-insights',
 		feature: 'insights',

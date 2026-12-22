@@ -99,6 +99,21 @@ function verify_on_branch {
 	return 0
 }
 
+function verify_clean_tree {
+	if [[ -n "$(git status --porcelain)" ]]; then
+		die "Working directory not clean. Make sure you're working from a clean checkout and try again."
+	fi
+}
+
+# With -R, list the commits in a range and confirm before pushing a branch.
+function confirm_push {
+	$FROM_RELEASE_BRANCH || return 0
+	yellow "The following commits are ready to be pushed to $1:"
+	git --no-pager log --reverse --format='  %h %s' "$2"
+	echo
+	proceed_p "" "Push $1?" Y || die "Aborted before pushing $1."
+}
+
 # Find the existing release branch on which to base the new release.
 # On a normal run, it'll return `trunk`.
 # On a -R run, it'll return the highest release branch below VERSION. For example:
@@ -157,6 +172,8 @@ function generate_resume_command() {
 
 # Report the failed step and how to resume from it.
 function report_failed_step {
+	# Resuming at the first step is just a rerun.
+	(( CUR_STEP > 0 )) || return 0
 	error "Failed on step $CUR_STEP: ${STEPS[$CUR_STEP]}"
 	warn "You may restart at the failed step if desired."
 	echo "Resume at your own risk with the following:"
@@ -178,9 +195,7 @@ function wait_for_no_stray_untracked_files {
 
 # Create the prerelease branch from the local release branch with -R, else from origin/trunk.
 function do_prerelease_branch_prep() {
-	if [[ -n "$(git status --porcelain)" ]]; then
-		die "Working directory not clean, make sure you're working from a clean checkout and try again."
-	fi
+	verify_clean_tree
 
 	yellow "Checking out prerelease branch."
 	# Is there an upstream prerelease branch already?
@@ -230,9 +245,7 @@ function do_prerelease_branch_prep() {
 }
 
 function do_create_release_branch_from_release_branch {
-	if [[ -n "$(git status --porcelain)" ]]; then
-		die "Working directory not clean, make sure you're working from a clean checkout and try again."
-	fi
+	verify_clean_tree
 	if [[ -n "$(git ls-remote --heads origin "$RELEASE_BRANCH")" ]]; then
 		die "Release branch $RELEASE_BRANCH already exists on GitHub."
 	fi
@@ -251,26 +264,25 @@ function do_create_release_branch_from_release_branch {
 function do_apply_patches {
 	verify_on_branch "$RELEASE_BRANCH"
 
-	local pr_or_commit commits
+	local pr_or_commit_or_file commits
 
-	START_COMMIT=$(git rev-parse HEAD)
 	while true; do
-		read -rep "PR or commit to cherry-pick, or 'done' if finished: " pr_or_commit
-		[[ $pr_or_commit == "done" ]] && break
-		[[ -n $pr_or_commit ]] || continue
+		read -rep "PR, commit, or diff file to apply, or 'done' if finished: " pr_or_commit_or_file
+		[[ $pr_or_commit_or_file == "done" ]] && break
+		[[ -n $pr_or_commit_or_file ]] || continue
 
 		# Abort if a failure left changes behind (e.g. an aborted commit).
-		if ! "$BASE/tools/apply-patch.sh" "$pr_or_commit" && [[ -n $(git status --porcelain) ]]; then
+		if ! "$BASE/tools/apply-patch.sh" "$pr_or_commit_or_file" && [[ -n $(git status --porcelain) ]]; then
 			exit 1
 		fi
 	done
 
-	commits=$(git log --reverse --format='  %h %s' "$START_COMMIT..HEAD")
+	commits=$(git log --reverse --format='  %h %s' "origin/$BASE_BRANCH..HEAD")
 	echo 'Commits added:'
 	echo "${commits:-  (none)}"
 
 	# Add changelogs for any projects that need them.
-	pnpm jetpack changelog add --base-ref="$START_COMMIT"
+	pnpm jetpack changelog add --base-ref="origin/$BASE_BRANCH"
 }
 
 function do_changelogs {
@@ -294,6 +306,11 @@ function do_changelogs {
 	ARGS+=( '-r' "$VERSION" )
 	ARGS+=( "$PLUGIN" )
 	tools/changelogger-release.sh "${ARGS[@]}"
+
+	# If the last version was a prerelease, squash things into the stable entry.
+	if [[ $VERSION != *-* && $(cd "$BASE/projects/$PLUGIN" && changelogger version previous) == "$VERSION"-* ]]; then
+		( cd "$BASE/projects/$PLUGIN" && changelogger squash ) || warn "Failed to squash the $PLUGIN changelog; check it before continuing."
+	fi
 
 	git add --all
 	git commit -m "$CHANGELOG_COMMIT_MSG"
@@ -323,10 +340,10 @@ function do_readme {
 	esac
 	pnpm jetpack release "$PLUGIN" readme "${ARGS[@]}"
 
-	# If we're releasing Jetpack and it's a beta, amend the readme.txt
-	if [[ $PLUGIN == plugins/jetpack && $VERSION == *-beta ]]; then
-		yellow "Releasing a beta for Jetpack, amending the readme.txt"
-		pnpm jetpack changelog squash plugins/jetpack readme
+	# If running a beta, squash changelog entries into the readme.
+	if [[ $VERSION == *-beta && $(cd "$BASE/projects/$PLUGIN" && changelogger version previous) == "${VERSION%-beta}"-* ]]; then
+		yellow "Squashing $PLUGIN prereleases into the beta's readme.txt entry."
+		pnpm jetpack changelog squash "$PLUGIN" readme || warn "Failed to squash the $PLUGIN readme; check it before continuing."
 	fi
 
 	if ! git diff --quiet; then
@@ -336,6 +353,7 @@ function do_readme {
 
 function do_push_and_build {
 	verify_on_branch prerelease
+	confirm_push prerelease "origin/$BASE_BRANCH..HEAD"
 	HEADSHA=$(git rev-parse HEAD)
 	yellow "Pushing changes."
 	git push -u origin prerelease
@@ -386,11 +404,25 @@ function do_packagist_check {
 }
 
 function do_push_release_branch {
+	verify_clean_tree
+
+	# The do_changelogs step can't pin the plugin to the packages it just pushed, as they weren't on Packagist yet.
+	# So we need to do that here.
+	git checkout "$RELEASE_BRANCH"
+	yellow "Updating $PLUGIN to the released package versions."
+	tools/check-intra-monorepo-deps.sh -aU "$PLUGIN"
+	if ! git diff --quiet; then
+		git commit -am "Update package versions for $PLUGIN"
+	fi
+
+	confirm_push "$RELEASE_BRANCH" "origin/$BASE_BRANCH..$RELEASE_BRANCH"
 	yellow "Pushing release branch $RELEASE_BRANCH."
 	git push -u origin "$RELEASE_BRANCH"
 }
 
 function do_create_release_branch {
+	verify_clean_tree
+
 	git checkout prerelease
 	yellow "Creating release branch for $PLUGIN $VERSION"
 	tools/create-release-branch.sh "$PLUGIN" "$VERSION"
@@ -398,6 +430,8 @@ function do_create_release_branch {
 }
 
 function do_create_prerelease_PR {
+	verify_clean_tree
+
 	yellow "Creating a PR to merge the prerelease branch into trunk."
 	git checkout prerelease
 
@@ -405,8 +439,9 @@ function do_create_prerelease_PR {
 	git fetch
 	git merge origin/trunk
 	tools/fixup-project-versions.sh
-	if [[ -n "$(git status --porcelain)" ]]; then
-		git commit -am 'Version bumps'
+	git add --all
+	if ! git diff --cached --quiet; then
+		git commit -m 'Version bumps'
 	fi
 	git push
 	RELEASED_PLUGIN="$(basename "$PLUGIN") $VERSION"
@@ -418,7 +453,7 @@ function do_create_prerelease_PR {
 		rm -f "$README_FILE.bak"
 	fi
 
-	if [[ -n "$(git status --porcelain)" ]]; then
+	if ! git diff --quiet; then
 		git commit -am 'Update stable tag in readme.txt'
 	fi
 	git push
@@ -428,9 +463,10 @@ function do_create_prerelease_PR {
 
 # Rebuild prerelease from trunk with the release branch's patches and changelogs, then open a PR.
 function do_create_backport_PR {
+	verify_clean_tree
+
 	changelog_commit=$(git log -n1 --format=%H --grep="^$CHANGELOG_COMMIT_MSG\$" "origin/$BASE_BRANCH..$RELEASE_BRANCH")
 	[[ -n $changelog_commit ]] || die "No changelog commit found on $RELEASE_BRANCH."
-	patch_range="origin/$BASE_BRANCH..$changelog_commit^"
 
 	yellow "Recreating prerelease branch from trunk."
 	git fetch origin trunk
@@ -440,9 +476,11 @@ function do_create_backport_PR {
 	wait_for_no_stray_untracked_files
 	pnpm jetpack install --root
 
-	if [[ $(git rev-list --count "$patch_range") -gt 0 ]]; then
+	# Skip patches already on trunk so their released change files don't come back.
+	patches=$(git rev-list --reverse --right-only --cherry-pick --no-merges "HEAD...$changelog_commit^" "^origin/$BASE_BRANCH")
+	if [[ -n $patches ]]; then
 		yellow "Cherry-picking patches from $RELEASE_BRANCH."
-		if ! git cherry-pick --empty=drop "$patch_range"; then
+		if ! git cherry-pick --empty=drop --stdin <<<"$patches"; then
 			warn "Merge conflict during cherry-pick!"
 			echo "In another terminal, resolve the conflicts."
 			while git rev-parse -q --verify CHERRY_PICK_HEAD &>/dev/null; do
@@ -460,9 +498,11 @@ function do_create_backport_PR {
 	yellow "Bringing over changelogs."
 
 	# Backport each released project's changelogs, skipping four-point package releases.
-	while read -r file; do
+	while read -r -u 3 file; do
 		dir=${file%/CHANGELOG.md}
-		ver=$(git show "$RELEASE_BRANCH:$file" | sed -n -E -e 's/^## \[?([0-9.]+(-[a-zA-Z0-9.+-]*)?)\]? - .*$/\1/p' -e 'tq' -e 'd' -e ':q' -e 'q')
+		# Note that `sed` reads to the end, as quitting early would SIGPIPE `git show`.
+		ver=$(git show "$RELEASE_BRANCH:$file" | sed -n -E -e 's/^## \[?([0-9.]+(-[a-zA-Z0-9.+-]*)?)\]? - .*$/\1/p' -e 'tq' -e 'd' -e ':q' -e 'n' -e 'bq')
+		[[ -n $ver ]] || die "No version found in $RELEASE_BRANCH:$file."
 		if [[ $dir == projects/packages/* && $ver =~ ^[0-9]+(\.[0-9]+){3}$ ]]; then
 			echo "Skipping $dir; released as four-point version $ver."
 			continue
@@ -473,8 +513,19 @@ function do_create_backport_PR {
 		if [[ -n "$change_files" ]]; then
 			git rm --ignore-unmatch --pathspec-from-file=- <<<"$change_files"
 		fi
-		git diff "$changelog_commit^" "$RELEASE_BRANCH" -- "$file" | git apply
-	done < <(git diff --name-only "$changelog_commit^" "$RELEASE_BRANCH" -- '*/CHANGELOG.md')
+		# Conflicts if trunk added sections since, e.g. an alpha above a point release.
+		if ! git diff "$changelog_commit^" "$RELEASE_BRANCH" -- "$file" | git apply -3; then
+			warn "Merge conflict in $file!"
+			echo "In another terminal, resolve it, keeping the newest version on top."
+			while
+				proceed_p "" "Continue?" Y || die 'Aborted while bringing over changelogs.'
+				[[ $(git diff --check HEAD -- "$file") =~ 'leftover conflict marker' ]]
+			do
+				warn "Conflict markers remain."
+			done
+			git add "$file"
+		fi
+	done 3< <(git diff --name-only "$changelog_commit^" "$RELEASE_BRANCH" -- '*/CHANGELOG.md')
 
 	readme="$BASE/projects/$PLUGIN/readme.txt"
 	if [[ $VERSION != *-* && -f $readme ]]; then
@@ -482,6 +533,7 @@ function do_create_backport_PR {
 		if version_compare "$VERSION" "$stable"; then
 			sed -i.bak -e "s/^Stable tag: .*/Stable tag: $VERSION/" "$readme"
 			rm -f "$readme.bak"
+			tools/plugin-changelog-to-readme.sh -v "$VERSION" "$PLUGIN"
 		fi
 	fi
 
@@ -491,17 +543,20 @@ function do_create_backport_PR {
 	fi
 
 	tools/fixup-project-versions.sh
-	if [[ -n "$(git status --porcelain)" ]]; then
-		git commit -am 'Version bumps'
+	git add --all
+	if ! git diff --cached --quiet; then
+		git commit -m 'Version bumps'
 	fi
 
 	# Replaces the prerelease branch pushed from the release branch.
+	confirm_push prerelease origin/trunk..HEAD
 	git push -u --force-with-lease origin prerelease
 	RELEASED_PLUGIN="$(basename "$PLUGIN") $VERSION"
 	sed "s/%RELEASED_PLUGIN%/$RELEASED_PLUGIN/g" .github/files/BACKPORT_RELEASE_CHANGES.md | gh pr create --title "Backport $RELEASED_PLUGIN changes" --body-file - --label "[Status] Needs Review" --label "[Type] Janitorial" --head prerelease
 }
 
 function do_final_instructions {
+	git checkout trunk
 	yellow "Release script complete!"
 
 	echo ''
@@ -546,7 +601,7 @@ while [[ $# -gt 0 ]]; do
 			shift
 			;;
 		-s|--step)
-			[[ $2 =~ ^[0-9]$ ]] || usage
+			[[ $2 =~ ^[0-9]+$ ]] || usage
 			CUR_STEP=$2
 			shift 2
 			;;

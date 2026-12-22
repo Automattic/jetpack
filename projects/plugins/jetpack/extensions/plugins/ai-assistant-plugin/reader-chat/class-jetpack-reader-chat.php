@@ -403,6 +403,22 @@ JS;
 			$config['currentPost'] = $current_post;
 		}
 
+		/**
+		 * Filter the display overrides for the public Site Chat frontend.
+		 *
+		 * Only `emptyViewHeading` is supported: the plain-text heading of the empty chat.
+		 *
+		 * @since 16.6
+		 *
+		 * @param array $display Display overrides. Default empty.
+		 */
+		$display = apply_filters( 'jetpack_site_chat_display_config', array() );
+		$heading = is_array( $display ) ? ( $display['emptyViewHeading'] ?? '' ) : '';
+		$heading = is_string( $heading ) ? sanitize_text_field( $heading ) : '';
+		if ( '' !== $heading ) {
+			$config['display'] = array( 'emptyViewHeading' => $heading );
+		}
+
 		return $config;
 	}
 

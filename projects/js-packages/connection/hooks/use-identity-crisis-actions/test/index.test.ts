@@ -1,8 +1,6 @@
 import { jest } from '@jest/globals';
 import { act, renderHook } from '@testing-library/react';
 import { createReduxStore, register, select } from '@wordpress/data';
-import actions from '../../../state/actions';
-import reducers from '../../../state/reducers';
 import selectors from '../../../state/selectors';
 import STORE_ID from '../../../state/store-id';
 
@@ -27,6 +25,8 @@ jest.unstable_mockModule( '@automattic/jetpack-analytics', () => ( {
 	default: { tracks: { recordEvent } },
 } ) );
 
+const { default: actions } = await import( '../../../state/actions' );
+const { default: reducers } = await import( '../../../state/reducers' );
 const useIdentityCrisisActions = ( await import( '../index' ) ).default;
 const { getIdentityCrisisErrorCause, getIdentityCrisisErrorCode } =
 	await import( '../get-error-cause' );

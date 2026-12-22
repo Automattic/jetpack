@@ -1,10 +1,10 @@
 === Jetpack - AI Agents & MCP, Security, Backup & Analytics ===
 Contributors: automattic, adamkheckler, adrianmoldovanwp, aduth, akirk, allendav, alternatekev, andy, annamcphee, annezazu, apeatling, arcangelini, arsihasi, azaozz, barry, batmoo, beaulebens, bindlegirl, biskobe, bjorsch, blobaugh, brbrr, brileyhooper, cainm, cena, cfinke, cgastrell, chaselivingston, chellycat, clickysteve, csonnek, danielbachhuber, daniloercoli, davoraltman, delawski, designsimply, dkmyta, dllh, dlocc, drawmyface, dsmart, dun2mis, dzver, ebinnion, egregor, eliorivero, enej, eoigal, erania-pinnera, ethitter, fgiannar, gcorne, georgestephanis, gibrown, goldsounds, hew, hugobaeta, hypertextranch, iammattthomas, iandunn, joen, jblz, jeffgolenski, jeherve, jennywp, jenia, jessefriedman, jgs, jkudish, jmdodd, joanrho, johnjamesjacoby, jshreve, kbrownkd, keoshi, koke, kraftbj, lancewillett, leogermani, lhkowalski, lschuyler, macmanx, martinremy, matt, mattwiebe, matveb, maverick3x6, mcsf, mdawaffe, mdbitz, MichaelArestad, migueluy, miguelxavierpenha, mikeyarce, mkaz, nancythanki, nickmomrik, njweller, nunyvega, obenland, oskosk, pento, professor44, rachelsquirrel, rdcoll, renatoagds, retrofox, richardmtl, richardmuscat, robertbpugh, roccotripaldi, ryanc413, samhotchkiss, samiff, scarstocea, scottsweb, sdixon194, sdquirk, sermitr, simison, stephdau, thehenridev, tmoorewp, tyxla, Viper007Bond, westi, williamvianas, wpkaren, yoavf, zinigor
 Tags: AI, MCP, security, backup, migration
-Stable tag: 16.5-a.7
-Requires at least: 7.0
+Stable tag: 16.6-a.1
+Requires at least: 7.1
 Requires PHP: 7.4
-Tested up to: 7.1
+Tested up to: 7.2
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -279,77 +279,66 @@ There are opportunities for developers at all levels to contribute. [Learn more 
 
 
 == Changelog ==
-### 16.5-a.7 - 2026-11-30
+### 16.6-a.1 - 2026-12-21
 #### Enhancements
-- Blogroll: Publish the blogroll as an OPML file, so feed readers can subscribe to all its sites.
-- My Jetpack: Call the header's connection panel and its button "Jetpack Connection", without repeating it in the button's name during a connection error.
-- My Jetpack: Remove the Features link from the footer, since the header already links to it.
-- Newsletter: Let WordPress.com sites that run a block theme edit their newsletter email design, and keep that access after a switch to a classic theme.
-- Premium Analytics: Add a bar chart of views by device over time to the Devices widget, with the previous period's total beside each bar. Stacked bar tooltips, such as Requests by source, now end with a Total row. Chart tooltips in narrow cards now shorten their dates and stay inside the card instead of adding a scrollbar.
-- Premium Analytics: Add Items sold to the Store performance metrics.
-- Premium Analytics: Add Tags and Categories tabs to the Tags & categories report, and open the matching tab from the widget's View all.
-- Premium Analytics: Drop the "N more" count below the Latest subscribers list.
-- Premium Analytics: Let the Top tags & categories widget show only tags or only categories.
-- Premium Analytics: Open a page's own report, /report/page/<id>, from the Top posts & pages card and the Posts & pages report.
-- Premium Analytics: Open the WooCommerce tab on a disconnected store set to report from its own data.
-- Premium Analytics: Use the Stats script for WooCommerce store tracking on sites not hosted on WordPress.com, so a pageview no longer adds an uncached request to the site.
-- SEO: Add an SEO switch to My Jetpack that turns the SEO page, SEO Tools, Sitemaps, Canonical URLs, and Site Verification on or off together, keeping each feature's own setting.
-- SEO: Add an SEO tools switch to SEO › Settings, so sitemap, site verification, and canonical URL settings work without SEO tools.
-- SEO: Allow custom post types to use Article schema by default.
-- SEO: Allow plugins to credit guest authors and co-authors in Article schema.
-- SEO: Remove the separate SEO Tools, Sitemaps, Canonical URLs, and Site Verification switches from My Jetpack, now that the SEO card turns SEO on or off. Each one stays in Jetpack › SEO › Settings.
-- Settings: Move settings from Jetpack › Settings to My Jetpack › Features and to each feature's own page, and hide Jetpack › Settings once nothing is left on it.
-- VideoPress: Always show the Upload to VideoPress button on local videos in the Library.
-- VideoPress: Show a notice in the dashboard while only logged-in users can play your videos.
+- Blaze: Load the Blaze Ads dashboard from Jetpack itself instead of WordPress.com.
+- Connection: Show the site as disconnected on the Connectors card as soon as disconnecting it succeeds.
+- Connection: Warn when the site cannot verify WordPress.com's SSL certificate, and stop recommending a reconnect that cannot fix a failed request.
+- Connection: When the connection owner is no longer an administrator, hand the connection to another connected administrator where the site allows it.
+- My Jetpack: Open Learn more links on WordPress.com pages, where one exists, for sites hosted on WordPress.com.
+- My Jetpack: Show what your plan includes in a feature's details on the Features tab, instead of free and paid tiers, when you already pay for it.
+- Newsletter: Allow administrators to manage paywall rules through the settings APIs.
+- Newsletter: Show "Edit rules" links by default for the subscription overlay, pop-up and floating button.
+- Podcast: Add a setting to redirect your podcast feed to a new host.
+- Premium Analytics: Stop naming Arqam360 Cookie Consent Banner in the visitor consent card, now that it is closed on WordPress.org.
+- Premium Analytics: Unlock UTM, device, and region and city stats for free sites connected after the new Stats pricing launches.
+- Protect: Add abilities that let AI agents check and change the firewall settings, including the IP allow and block lists.
+- Protect: Add abilities that let AI agents check scan results, list threats, start a scan, and ignore or unignore threats.
+- Search: Let a scoped Instant Search offer a wider scope when it finds nothing, for sites that configure one.
+- SEO: Add an optional Person identifier that several sites can share.
+- Site Chat: Add the jetpack_site_chat_display_config filter so sites can customize the chat heading.
+- Stats: Limit Stats abilities for AI agents to the last 30 days on sites without full Stats history.
+- VideoPress: Add abilities that let AI agents read and update videos, set posters, and read and change the VideoPress settings.
 
 #### Improved compatibility
-- Notifications: Use the WordPress 7.2 bell icon in the admin bar.
-- Premium Analytics: Hide the WooCommerce tab on WooCommerce versions older than 7.5, which do not store the order dates the tab needs.
+- Admin menu: Draw the Jetpack menu icon as an outline on WordPress 7.2 and later, to match the new line icons, and center it vertically in the folded and mobile menus.
 
 #### Bug fixes
-- Connection: Keep a Safe Mode screen left open, for example in another tab, from disconnecting a site that is no longer in Safe Mode.
-- Connection: Show clearer messages when the connect request to your site fails, for example because its REST API is disabled or a PHP error broke the response.
-- Cookie Consent: Fix banner previews in Page Editor templates.
-- Dashboards: Center notifications at the bottom of the screen over the page content, not under the admin menu edge.
-- MCP: Mark tools that require individual approval and keep their settings when using "Enable all".
-- My Jetpack: Announce the same connection status on the header's account button as in its panel, and read that status first when the panel opens from the keyboard.
-- My Jetpack: Explain why a Jetpack Pro license can't be activated on a site.
-- My Jetpack: Keep Connect disabled in a feature's details while the feature is being turned on or off.
-- My Jetpack: Keep the "Scan found threats" notice and the Protect card warning when refreshing the Scan status fails.
-- My Jetpack: Match the Protect card's threat counts to the Protect page after the site fixes a threat, before the next scan.
-- My Jetpack: Show Newsletter as included on WordPress.com plans instead of offering Jetpack Pro, and leave out the Jetpack fees there.
-- My Jetpack: Show Social in the Jetpack menu, and stop offering upgrades on paid plans, on WordPress.com Simple sites.
-- My Jetpack: Show the manual-install notice and disable the install buttons on product pricing pages when the site cannot install plugins.
-- My Jetpack: Stop counting threats the site has fixed since the last scan in the "Scan found threats" notice and the Protect card, so they turn from an error to a warning once the critical ones are fixed, and go away once all are.
-- My Jetpack: Stop naming Jetpack plans in feature details on WordPress.com sites.
-- My Jetpack: Stop offering an Anti-spam upgrade on WordPress.com plans, which already include Akismet.
-- My Jetpack: Stop offering an upgrade for Podcast and Forms file uploads on WordPress.com plans that already include them.
-- Newsletter: Avoid repeated database queries on every request when the Subscribe and Subscriber Login block placements were never configured.
-- Premium Analytics: Keep the Download CSV action in place while a widget refreshes its data, so the Traffic summary chart no longer jumps when returning to the tab.
-- Premium Analytics: Keep the Download CSV button on report pages while the report refreshes, so it no longer blinks or drops keyboard focus.
-- Premium Analytics: Load Stats report rows as the table scrolls, so a report with thousands of rows opens without freezing the browser.
-- Premium Analytics: Name a month the date range cuts by its days in the Post views, Video and Author performance chart tooltips.
-- Premium Analytics: Retry loading the site settings after a failed load, so the Homepage link in Posts & Pages and the Settings page can recover without reloading the page.
-- Premium Analytics: Stop a hidden legend item, such as the previous period, from showing through chart tooltips.
-- Premium Analytics: Stop the pinned report header from jumping when a trackpad scroll overshoots the end of a report.
-- Premium Analytics: Stop WooCommerce Analytics store tracking when the Jetpack WooCommerce Analytics module is turned off.
-- Premium Analytics: Wrap long titles in the report tables so the other columns stay in view on narrow screens.
-- SEO: Make the dashboard available to existing sites without a separate opt-in.
-- Settings: Send the Ads and Google Analytics upgrades on WordPress.com sites to the WordPress.com plans that include them, and show Google Analytics in a Settings search only when the search names it.
-- Sharing: Keep the Pinterest button aligned with the other official sharing buttons.
-- Sitemaps: Keep News sitemaps within the publication window as cached articles age.
-- Stats, My Jetpack: Format numbers in the site's full locale, so Traditional Chinese sites read 萬 instead of 万.
-- Stats: Limit subscriber data to subscriber counts, so users who can view Stats cannot read the subscriber list.
-- Subscribe block: Stop screen readers announcing the empty email field as invalid before the visitor submits.
-- Subscriptions: Cache subscriber counts for the Dashboard, the Subscribe block, the legacy widget, and the `/subscribers/count` endpoint.
-- Tiled Gallery: Fit every gallery style to the width of newsletter emails, including in Outlook, and stop cropping Mosaic images to one height.
-- Video block: Stop showing the premium block upgrade banner over videos that already play on free plans; the nudge now appears only for uploads.
-- VideoPress: Editing a VideoPress shortcode's settings in the Classic editor now updates that video instead of adding a second one, and keeps the shortcode's other attributes.
-- VideoPress: Keep the "pixels" and "seconds" units in the Classic editor's shortcode settings dialog from overlapping their fields.
-- VideoPress: Keep the post from being saved or published while a video is still uploading in the VideoPress block, so the video is not lost.
-- VideoPress: Play private videos placed in a site template on pages without a post, such as a 404 page.
-- VideoPress: Show one upgrade notice on the dashboard, with an option to activate an unused license, instead of two separate banners.
-- VideoPress: Tell an administrator whose own WordPress.com account is not connected that only their account is missing, instead of asking them to set up VideoPress.
+- Carousel: Open galleries on a homepage built from a Front Page template when the site has no published posts.
+- Comments: Show optional labels and instructions in the guest comment dialog when name and email are not required.
+- Copy Post: Copy Jetpack SEO metadata (title, description, noindex, and schema type) when duplicating a post.
+- External Media: Show a download error when a photo can't be downloaded from Google Photos, instead of saying the file type is not allowed.
+- Firewall: Create the block log table with the site's database charset and collation.
+- Forms: Add the standard gap above the form's link in newsletter emails.
+- Forms: Keep the default rating or slider value while retyping the rating maximum or slider range, unless the new range no longer includes it.
+- Forms: Stop loading the full Forms editor in the block editor while the Forms feature is off.
+- Mailchimp block: Give the email field default padding and a border on themes that don't style form inputs.
+- Media: Apply an image edit that is retried after a failed first attempt, instead of restoring the original image.
+- Media: Return an error when an image edit can't be saved, so that retrying applies the edit.
+- Monetize: Hide the transaction fee notice on WordPress.com staging sites.
+- My Jetpack: Show an Upgrade link for Ads when a WordPress.com plan does not include it.
+- My Jetpack: Stop Features from contacting WordPress.com about Backup and the Monitor notification setting in offline mode.
+- Newsletter: Fix wide empty gap between the selection checkbox and Name column on the Subscribers screen.
+- Newsletter: Keep paragraph breaks in Classic Editor posts when the end-of-post Subscribe block is enabled on classic themes.
+- Newsletter: Keep the subscription pop-up and floating button off unrelated posts when the last included category or tag is deleted. Choose “All categories” or “All tags” to clear a restriction.
+- Newsletter: Prevent subscriber avatars from shrinking on rows with long email addresses in the Subscribers list.
+- Newsletter: Respect the "Email new posts to subscribers by default" setting in the editor on WordPress.com.
+- Newsletter: Show "Tracking off" instead of 0% for open and click rates on posts sent with email tracking disabled.
+- Nextdoor block: allow post URLs with trailing slashes.
+- Paid Content block: Open in Subscriber View by default and visually distinguish Guest View with a header bar and border in the editor.
+- PayPal Payment Buttons: Fix the editor on WordPress.com Simple sites and show the previous editor while PayPal is unavailable.
+- Premium Analytics: Line the leaderboard column headings up with their figures.
+- Protect: Show a threat as fixed in the report opened from an alert email, instead of as no longer detected.
+- Shortcodes: Give the Google Maps embed an accessible title, and keep a title set on a pasted Google Maps iframe.
+- Slideshow: Display special characters correctly in image titles and alt text.
+- Star Rating block: Add accessible names to star buttons in the editor.
+- Sync: Stop the plugin and theme file editors from emptying a file when WordPress reverts a rejected edit.
+- VideoPress: Only show the "finish your video upload" notice when someone tries to save or publish during an upload, and stop "Save draft" from saving the post before the video is uploaded.
+- VideoPress: Save a video's rating on the site when its details had no rating before.
+- VideoPress: Split `useBlockAttributes` into separate `useSelect` calls to avoid returning new object references in the site editor.
+- VideoPress: Stop the onboarding modal from reopening in new browsers after it is dismissed.
+- Writing Prompt block: add the block to a new prompt answer on the server, so it no longer goes missing when the editor loads.
+- Writing Prompt block: Render the prompt label as a heading and the prompt text as a quote in newsletter emails, with a link to all responses and no gravatars.
 
 --------
 

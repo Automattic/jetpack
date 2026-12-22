@@ -44,6 +44,10 @@ class Jetpack_JSON_API_Plugins_New_Endpoint extends Jetpack_JSON_API_Plugins_End
 	 */
 	protected function validate_call( $_blog_id, $capability, $check_manage_active = true ) {
 		$validate = parent::validate_call( $_blog_id, $capability, $check_manage_active );
+		if ( ! is_wp_error( $validate ) ) {
+			// This endpoint skips the parent validate_input(), so check here, after switching to the blog.
+			$validate = $this->validate_shared_plugin_changes();
+		}
 		if ( is_wp_error( $validate ) ) {
 
 			// Lets delete the attachment... if the user doesn't have the right permissions to do things.

@@ -12,7 +12,7 @@ import { __ } from '@wordpress/i18n';
  * Internal dependencies
  */
 import { ReportMetricChart } from '../../src/components/report-metric-chart';
-import { useReportOrders } from '../../src/reports';
+import { ORDERS_CHART_REQUEST, useReportOrders } from '../../src/reports';
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
 
 /**
@@ -37,7 +37,7 @@ function AverageItemsPerOrder( { chartType }: { chartType?: ChartDisplayChartTyp
 
 	return (
 		<ReportMetricChart
-			report={ useReportOrders( reportParams ) }
+			report={ useReportOrders( reportParams, ORDERS_CHART_REQUEST ) }
 			chartType={ chartType }
 			field="avg_items"
 			label={ __( 'Average items per order', 'jetpack-woocommerce-stats-pkg' ) }

@@ -457,6 +457,31 @@ function jetpack_is_frontend() {
 	return Request::is_frontend();
 }
 
+/**
+ * Withhold a feed item's enclosures when the post's body is gated, as the audio or video belongs to it.
+ *
+ * @since 16.5.1
+ *
+ * @param string $enclosure Enclosure markup for the current feed item.
+ * @return string
+ */
+function jetpack_withhold_gated_feed_enclosure( $enclosure ) {
+	if ( '' === $enclosure || ! class_exists( \Automattic\Jetpack\SEO\Content_Gate::class ) ) {
+		return $enclosure;
+	}
+
+	if ( ! method_exists( \Automattic\Jetpack\SEO\Content_Gate::class, 'withholds_media' ) ) {
+		return \Automattic\Jetpack\SEO\Content_Gate::is_gated( get_post() ) ? '' : $enclosure;
+	}
+
+	$url = preg_match( '/\b(?:url|href)="([^"]*)"/i', $enclosure, $match ) ? html_entity_decode( $match[1], ENT_QUOTES ) : '';
+
+	return \Automattic\Jetpack\SEO\Content_Gate::withholds_media( get_post(), $url ) ? '' : $enclosure;
+}
+// Runs before other filters, as the podcast feed swaps the enclosure URL for a stats URL the post body doesn't hold.
+add_filter( 'rss_enclosure', 'jetpack_withhold_gated_feed_enclosure', PHP_INT_MIN );
+add_filter( 'atom_enclosure', 'jetpack_withhold_gated_feed_enclosure', PHP_INT_MIN );
+
 if ( ! function_exists( 'jetpack_mastodon_get_instance_list' ) ) {
 	/**
 	 * Build a list of Mastodon instance hosts.

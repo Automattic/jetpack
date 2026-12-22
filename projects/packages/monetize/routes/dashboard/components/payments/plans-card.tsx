@@ -113,7 +113,10 @@ export default function PlansCard() {
 	} else if ( ! plans.length ) {
 		content = (
 			<Text>
-				{ __( 'Set up a one-time offer or recurring payments plan.', 'jetpack-monetize' ) }
+				{ __(
+					'Set up a paid newsletter tier, recurring payment plan, or one-time sale. Only paid newsletter tiers unlock full posts.',
+					'jetpack-monetize'
+				) }
 			</Text>
 		);
 	} else {
@@ -211,6 +214,7 @@ export default function PlansCard() {
 					plan={ editing.plan }
 					currencies={ status }
 					startAsTier={ editing.startAsTier }
+					hasNewsletterTier={ hasTier }
 					onClose={ closeEdit }
 				/>
 			) }

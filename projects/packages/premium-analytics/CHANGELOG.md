@@ -5,6 +5,105 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.23.1] - 2026-12-21
+### Changed
+- AI tab: Split Bot activity into AI and Other sections, each with its total and its groups sorted by requests, and rename Other known bots to Identified bots. [#56291]
+
+### Removed
+- Settings: Stop naming Arqam360 Cookie Consent Banner in the visitor consent card, now that it is closed on WordPress.org. [#56358]
+
+### Fixed
+- Error reporting: Stop logging the cancellation of a data request as an error. [#56359]
+- Leaderboards: Line the column headings up with their figures. [#56264]
+
+## [0.23.0] - 2026-12-18
+### Added
+- Report data policy: Apply the policy a dashboard section or a single-report page declares to its date controls and its URLs. [#55989]
+
+### Changed
+- AI tab: Stop checking the stats-ai-tab-opt-out feature. WordPress.com now opts a site out by withholding the stats-ai-tab feature. [#56259]
+- Unlock UTM, device, and region and city stats for free sites connected after the new Stats pricing launches. [#56292]
+
+## [0.22.0] - 2026-12-16
+### Added
+- AI tab: Hide the AI and bot traffic surfaces on sites that WordPress.com opts out with the stats-ai-tab-opt-out feature. [#56192]
+- AI tab: Turn the tab on for sites that WordPress.com grants the stats-ai-tab feature, so a beta list can be kept on WordPress.com. [#56020]
+- Post highlights: Add AI bots and Other bots to the post page behind the AI tab feature flag, and let plugins add their own metrics through the `jetpack.premiumAnalytics.postHighlights.metrics` filter. [#56086]
+- Record which tabs, report pages and detail pages readers open, and which widget rows they drill into or follow. [#56012]
+- Report data policy: Let a dashboard section or a report page declare one when it registers. [#55986]
+- Widgets toolkit: Let a metric of the metric tabs chart show a message in place of its data: an icon, a title, a badge, a description and an action. [#56072]
+
+### Changed
+- Point the Visitor consent notice's Learn more link at the visitor consent setup guide. [#56063]
+- Stats links: Open the report page of the post type, so a page opens on its own report. [#55899]
+- Traffic summary: Keep the admin bar's Stats chart in step with the chosen chart type, right away and after a reload. [#56068]
+- Update dependencies. [#56033]
+- Update package dependencies. [#55217]
+
+### Fixed
+- AI tab: Compare against the full previous period on ranges that end today. [#56026]
+- Referrers: Keep the message about marking a site as spam from showing on another Jetpack page. [#56099]
+- Reports: Use DataViews' native title ellipsis and hide dual-CSS row fade gutters. [#56162]
+- Stats: Leave posts the user cannot open out of Stats lists, such as top posts and top authors. [#55924]
+
+## [0.21.1] - 2026-12-10
+### Added
+- Post page: Add the Requests by source widget for the post, behind the AI tab feature flag. [#55937]
+
+### Changed
+- AI tab: Explain in the Top AI companies, Requests by source and company Summary help that company totals include search crawlers such as Googlebot. [#55944]
+
+### Fixed
+- AI tab: Fold the companies a short Top AI companies tile has no room for into Other companies. [#55828]
+- AI tab: Show hourly requests at the right hours for sites outside UTC, and keep today's requests on sites ahead of UTC. [#55936]
+- Date picker: Fix the custom date range calendar crashing the dashboard in older browsers on sites set to a UTC offset. [#55894]
+- Date picker: Keep the dashboard working when the custom range calendar fails to load, and show a message in its place. [#55895]
+- Error reporting: Stop logging failed requests that a browser extension reports a second time, and tag reports that have a browser extension in the stack. [#55970]
+
+## [0.21.0] - 2026-12-07
+### Security
+- Data proxy: Hide subscriber email addresses from users who can view Stats but are not admins, and commenter email addresses from those who also cannot moderate comments. [#55559]
+
+### Added
+- Add a dismissible Upgrade to Parse.ly card at the foot of the Traffic tab. [#55375]
+- Add a jetpack_premium_analytics_proxy_batch_size filter, so a host can shrink the dashboard's batched reads or turn batching off. [#55398]
+- AI tab: Add a page for each AI company, opened from Top AI companies and the AI companies report, behind the AI tab feature flag. [#55714]
+- AI tab: Add the AI companies report, opened from View all on Top AI companies, with served and blocked requests for each company and bot. [#55638]
+- AI tab: Add the Bot activity widget, behind the AI tab feature flag. [#55485]
+- AI tab: Add the Pages by AI bot requests report, opened from View all on Top pages by AI bot requests, listing every page AI bots requested in the period. [#55785]
+- AI tab: Add the Top pages by AI bot requests widget, behind the AI tab feature flag. [#55335]
+- AI tab: Let the Requests by source widget switch between hours, days, weeks and months, behind the AI tab feature flag. [#55552]
+- AI tab: Show the comparison period in Top AI companies and Top pages by AI bot requests, behind the AI tab feature flag. [#55717]
+- AI tab: Show the requests we blocked beside each AI company's crawl requests. [#55662]
+- Post page: Add the Bot activity widget for the post, behind the AI tab feature flag. [#55540]
+- Post page: Add the Top AI companies widget for the post, behind the AI tab feature flag. [#55541]
+- Reports: Add `register_reports_page()`, so a plugin registers a reports page composed of widgets. [#55655]
+
+### Changed
+- AI tab: Add View all and Download CSV to the Top AI companies footer. [#55638]
+- AI tab: Add View all and Download CSV to the Top pages by AI bot requests footer. [#55785]
+- AI tab: Head the Top AI companies figures as Crawl requests, the rows as Bots once a company is opened, and return to All AI companies. [#55578]
+- AI tab: Read Top AI companies from the grouped companies query, which counts served and blocked requests apart. [#55590]
+- AI tab: Requests by source brings out a source through the charts themselves. [#55622]
+- AI tab: Show post titles in place of paths in Top pages by AI bot requests and its report. [#55785]
+- Dashboard: Do not retry a report failure that its widget marks as final. [#55835]
+- Onboarding: Word the Stats welcome dialog and tour for sites that never used the old Stats. [#55294]
+- Single-report pages: Render a page bound to an entity through one adapter that reads the entity's record, so the page needs no code of its own. [#55153]
+- Stats links: Link a post's stats to its report page directly, without a redirect. [#55636]
+- Top pages: Explain the mark beside a post published in the selected period in a tooltip. [#55597]
+- Update package dependencies. [#55619] [#55621]
+
+### Fixed
+- Admin shell: Don't show a temporary header or two loading indicators at once while Stats opens. [#55684]
+- AI tab: Hide the Requests by source chart when the widget is too short to draw it legibly. [#55585]
+- Devices: Give each device a fixed color, so it matches between the half ring and the bar chart. [#55575]
+- Link the Posts report's homepage row and the Top pages by AI bot requests rows for Stats readers who are not administrators, by reading the site URL from the page instead of the settings endpoint. [#55798]
+- Load the dashboard's data in batches, and keep a widget's numbers on screen when its comparison fails to load. [#55398]
+- Post page: Show the link to the live post for post types that are not in the REST API, also when the post page is opened directly. [#55541]
+- Show the loading state while offline instead of the previous period's data, its CSV download, or a false "No data found". [#55536]
+- Stats: Only forward a request for one post's email stats when the user can open that post on the site. [#55846]
+- Stats: Only forward a request for one post's or video's stats when the user can open that post on the site. [#55668]
+
 ## [0.20.0] - 2026-11-30
 ### Security
 - Data proxy: Limit subscriber data to subscriber counts, so users who can view Stats cannot read the subscriber list. [#55502]
@@ -882,6 +981,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - VideoPress: Add a video detail page with plays leaderboard, video highlights, and embed locations. [#50311] [#50536]
 - WordAds: Add widgets for ads served, average CPM and revenue over time, all-time earnings highlights, and earnings, sponsored content and adjustments history. [#50314] [#50490]
 
+[0.23.1]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.23.0...0.23.1
+[0.23.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.22.0...0.23.0
+[0.22.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.21.1...0.22.0
+[0.21.1]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.21.0...0.21.1
+[0.21.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.20.0...0.21.0
 [0.20.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.19.0...0.20.0
 [0.19.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.18.0...0.19.0
 [0.18.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.17.0...0.18.0

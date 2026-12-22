@@ -29,14 +29,15 @@
 		"@automattic/jetpack-base-styles": "workspace:*",
 		"@automattic/jetpack-webpack-config": "workspace:*",
 		"@automattic/jetpack-wp-build-polyfills": "workspace:*",
-		"@wordpress/browserslist-config": "7.1.0",
-		"@wordpress/theme": "4.0.0",
+		"@wordpress/browserslist-config": "7.2.0",
+		"@wordpress/data": "11.2.0",
+		"@wordpress/notices": "6.2.0",
 		"jest": "30.5.2",
 		"react": "19.3.0",
 		"react-dom": "19.3.0",
 		"sass-embedded": "1.97.3",
 		"sass-loader": "16.0.5",
-		"webpack": "5.113.0",
+		"webpack": "5.114.1",
 		"webpack-cli": "7.2.1"
 	}
 }

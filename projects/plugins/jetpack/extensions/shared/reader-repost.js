@@ -246,6 +246,12 @@ if ( safeUrl ) {
 		// Wait for the editor to be initialized and the core blocks registered.
 		await waitForEditor();
 
+		// A repost only ever starts a new post, so a link to an existing one must not replace its content.
+		const editor = select( 'core/editor' );
+		if ( ! editor.isEditedPostNew() || ! editor.isEditedPostEmpty() ) {
+			return;
+		}
+
 		const blocks = [];
 
 		if ( text && text !== title ) {

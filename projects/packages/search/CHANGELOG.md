@@ -5,6 +5,41 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.6.1] - 2026-12-21
+### Changed
+- Update package dependencies. [#56457]
+
+## [8.6.0] - 2026-12-18
+### Added
+- Instant Search: Let a group static filter offer a wider search scope when a scoped search finds nothing. [#56116]
+
+### Fixed
+- Pricing: Show the same discount percentage as the upgrade screen in My Jetpack. [#56254]
+
+## [8.5.1] - 2026-12-16
+### Changed
+- Instant Search: Describe the results by their sort order, instead of always as "popular", when the search box is empty. Products sorted by relevance are still shown as popular. [#55984]
+- Update dependencies. [#56045]
+- Update package dependencies. [#55217]
+
+## [8.5.0] - 2026-12-10
+### Added
+- Add abilities that let AI agents read and change the Search settings. [#55975]
+
+### Fixed
+- Customizer: Save the Excluded Post Types checkboxes when they change, and open the search overlay in the preview again. [#55981]
+
+## [8.4.7] - 2026-12-09
+### Security
+- Classic and Inline Search: Only search post types that are searchable when a search is filtered by post type.
+
+### Fixed
+- Suggestions: Only show and follow search suggestions that link to an http(s) URL.
+
+## [8.4.6] - 2026-12-07
+### Changed
+- Update package dependencies. [#55595] [#55619] [#55621]
+
 ## [8.4.5] - 2026-11-30
 ### Changed
 - Admin shell: Open Search on WordPress.com Simple sites from the Jetpack menu without a page load. [#55521]
@@ -2016,6 +2051,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Updated package dependencies.
 - Update PHPUnit configs to include just what needs coverage rather than include everything then try to exclude stuff that doesn't.
 
+[8.6.1]: https://github.com/Automattic/jetpack-search/compare/v8.6.0...v8.6.1
+[8.6.0]: https://github.com/Automattic/jetpack-search/compare/v8.5.1...v8.6.0
+[8.5.1]: https://github.com/Automattic/jetpack-search/compare/v8.5.0...v8.5.1
+[8.5.0]: https://github.com/Automattic/jetpack-search/compare/v8.4.7...v8.5.0
+[8.4.7]: https://github.com/Automattic/jetpack-search/compare/v8.4.6...v8.4.7
+[8.4.6]: https://github.com/Automattic/jetpack-search/compare/v8.4.5...v8.4.6
 [8.4.5]: https://github.com/Automattic/jetpack-search/compare/v8.4.4...v8.4.5
 [8.4.4]: https://github.com/Automattic/jetpack-search/compare/v8.4.3...v8.4.4
 [8.4.3]: https://github.com/Automattic/jetpack-search/compare/v8.4.2...v8.4.3

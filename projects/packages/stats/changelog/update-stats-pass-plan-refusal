@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Traffic data: Keep the code and the earliest available day when WordPress.com refuses data the plan does not cover.

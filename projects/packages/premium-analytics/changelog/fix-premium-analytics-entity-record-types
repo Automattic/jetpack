@@ -1,5 +1,0 @@
-Significance: patch
-Type: fixed
-Comment: Fix a type error in the entity adapter for single-report pages. No user-facing change.
-
-

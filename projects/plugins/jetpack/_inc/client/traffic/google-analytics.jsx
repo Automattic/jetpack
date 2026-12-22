@@ -24,8 +24,9 @@ export const GoogleAnalytics = withModuleSettingsFormHelpers(
 		}
 
 		getOptionValue = key => {
+			// Users who can't manage options don't get the setting.
 			const options = this.props.getOptionValue( OPTION_NAME );
-			return options[ key ];
+			return options?.[ key ];
 		};
 
 		updateOption = ( key, value ) => {
@@ -66,7 +67,7 @@ export const GoogleAnalytics = withModuleSettingsFormHelpers(
 
 		showForm = () => {
 			const options = this.props.getSettingCurrentValue( OPTION_NAME );
-			return options.is_active;
+			return options?.is_active;
 		};
 
 		render() {

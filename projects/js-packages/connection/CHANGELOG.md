@@ -2,6 +2,54 @@
 
 ### This is a list detailing changes for the Jetpack RNA Connection Component releases.
 
+## [2.24.0] - 2026-12-21
+### Added
+- Add a disconnectSite store action that records a site disconnect in the connection store, and use it in DisconnectDialog. [#55911]
+- Add product_card, onboarding, product_interstitial and connection_screen placements for registration failure events, and pass the tracking options through ConnectScreen. [#56149]
+- Product checkout: Let callers set where checkout's Back button goes. [#56183]
+
+## [2.23.2] - 2026-12-17
+### Changed
+- Update dependencies.
+
+## [2.23.1] - 2026-12-17
+### Changed
+- Update dependencies.
+
+## [2.23.0] - 2026-12-16
+### Added
+- Add a connection entry-point name for the newsletter Email Design screen. [#56167]
+- Track site registration and connection hand-off failures by page, placement and error code. [#55653]
+
+### Changed
+- Manage connection dialog: Offer the ownership transfer to any connected administrator the site allows, not only the owner. [#55900]
+- Update package dependencies. [#55217]
+
+### Fixed
+- Pricing: Show the introductory period and renewal price when connecting a site. [#56253]
+
+## [2.22.2] - 2026-12-10
+### Changed
+- Update dependencies.
+
+## [2.22.1] - 2026-12-10
+### Changed
+- Update dependencies.
+
+## [2.22.0] - 2026-12-10
+### Added
+- Add jetpack_protect_dashboard_monitor to CONNECTION_FROM. [#55797]
+
+### Removed
+- Remove the deprecated `runConnectionHealthCheck` action. [#55555]
+
+## [2.21.3] - 2026-12-07
+### Added
+- Add jetpack_ai_hub_mcp, jetpack_ai_hub_notice_user, jetpack_ai_hub_notice_site and jetpack_ai_hub_notice_reconnect to CONNECTION_FROM. [#55796]
+
+### Fixed
+- Checkout workflow: Stop the purchase button staying busy when a product availability check throws instead of rejecting. [#55836]
+
 ## [2.21.2] - 2026-12-04
 ### Changed
 - Update package dependencies. [#55619] [#55621]
@@ -1661,6 +1709,14 @@
 - `Main` and `ConnectUser` components added.
 - `JetpackRestApiClient` API client added.
 
+[2.24.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.23.2...v2.24.0
+[2.23.2]: https://github.com/Automattic/jetpack-connection-js/compare/v2.23.1...v2.23.2
+[2.23.1]: https://github.com/Automattic/jetpack-connection-js/compare/v2.23.0...v2.23.1
+[2.23.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.22.2...v2.23.0
+[2.22.2]: https://github.com/Automattic/jetpack-connection-js/compare/v2.22.1...v2.22.2
+[2.22.1]: https://github.com/Automattic/jetpack-connection-js/compare/v2.22.0...v2.22.1
+[2.22.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.21.3...v2.22.0
+[2.21.3]: https://github.com/Automattic/jetpack-connection-js/compare/v2.21.2...v2.21.3
 [2.21.2]: https://github.com/Automattic/jetpack-connection-js/compare/v2.21.1...v2.21.2
 [2.21.1]: https://github.com/Automattic/jetpack-connection-js/compare/v2.21.0...v2.21.1
 [2.21.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.20.0...v2.21.0

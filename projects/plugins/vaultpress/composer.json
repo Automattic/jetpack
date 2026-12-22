@@ -1,26 +1,19 @@
 {
 	"name": "automattic/vaultpress",
 	"description": "VaultPress is a subscription service offering real-time backup, automated security scanning, and support from WordPress experts.",
-	"homepage": "https://vaultpress.com/",
-	"type": "wordpress-plugin",
 	"license": "GPL-2.0-or-later",
+	"type": "wordpress-plugin",
+	"homepage": "https://vaultpress.com/",
 	"support": {
 		"issues": "https://github.com/Automattic/jetpack/issues"
 	},
 	"require": {
-		"automattic/jetpack-logo": "@dev",
-		"automattic/jetpack-autoloader": "@dev"
+		"automattic/jetpack-autoloader": "@dev",
+		"automattic/jetpack-logo": "@dev"
 	},
 	"require-dev": {
-		"yoast/phpunit-polyfills": "^4.0.0",
-		"automattic/phpunit-select-config": "@dev"
-	},
-	"scripts": {
-		"phpunit": [
-			"phpunit-select-config phpunit.#.xml.dist --colors=always"
-		],
-		"test-php": "@composer phpunit",
-		"test-php-coverage": "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\""
+		"automattic/phpunit-select-config": "@dev",
+		"yoast/phpunit-polyfills": "^4.0.0"
 	},
 	"repositories": [
 		{
@@ -37,7 +30,7 @@
 		"allow-plugins": {
 			"automattic/jetpack-autoloader": true
 		},
-		"autoloader-suffix": "9559eef123208b7d1b9c15b978567267_vaultpressⓥ5_0_0"
+		"autoloader-suffix": "9559eef123208b7d1b9c15b978567267_vaultpressⓥ5_0_1"
 	},
 	"extra": {
 		"autorelease": true,
@@ -51,5 +44,12 @@
 		},
 		"wp-plugin-slug": "vaultpress",
 		"wp-svn-autopublish": true
+	},
+	"scripts": {
+		"phpunit": [
+			"phpunit-select-config phpunit.#.xml.dist --colors=always"
+		],
+		"test-php": "@composer phpunit",
+		"test-php-coverage": "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\""
 	}
 }

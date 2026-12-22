@@ -52,10 +52,9 @@ class Paypal_Payment_Buttons_Test extends TestCase {
 	 */
 	protected function tearDown(): void {
 		parent::tearDown();
-		// Clean up any registered scripts and styles.
-		global $wp_scripts, $wp_styles;
+		// Clean up any registered scripts.
+		global $wp_scripts;
 		$wp_scripts = null;
-		$wp_styles  = null;
 
 		\WP_Block_Supports::$block_to_render = null;
 
@@ -195,15 +194,6 @@ class Paypal_Payment_Buttons_Test extends TestCase {
 		$this->assertTrue( $flags[ PayPal_Payment_Buttons::SANDBOX_FLAG ] );
 	}
 
-	public function test_register_rest_routes_registers_nothing_while_the_flag_is_off() {
-		PayPal_Payment_Buttons::register_feature_flags();
-
-		$routes = $this->build_rest_routes();
-
-		$this->assertArrayNotHasKey( '/wpcom/v2/paypal/connection', $routes );
-		$this->assertArrayNotHasKey( '/wpcom/v2/paypal/buttons', $routes );
-	}
-
 	public function test_register_rest_routes_registers_the_routes_while_the_flag_is_on() {
 		PayPal_Payment_Buttons::register_feature_flags();
 		add_filter( self::FLAG_FILTER, '__return_true' );
@@ -212,6 +202,24 @@ class Paypal_Payment_Buttons_Test extends TestCase {
 
 		$this->assertArrayHasKey( '/wpcom/v2/paypal/connection', $routes );
 		$this->assertArrayHasKey( '/wpcom/v2/paypal/buttons', $routes );
+	}
+
+	/**
+	 * On WordPress.com the flag can turn on after the routes are registered.
+	 */
+	public function test_a_flag_turned_on_after_the_routes_are_registered_opens_them() {
+		PayPal_Payment_Buttons::register_feature_flags();
+		add_filter( self::FLAG_FILTER, '__return_false' );
+		$this->build_rest_routes();
+
+		remove_filter( self::FLAG_FILTER, '__return_false' );
+		add_filter( self::FLAG_FILTER, '__return_true' );
+		$this->log_in( 'administrator' );
+		$response = rest_get_server()->dispatch( new \WP_REST_Request( 'GET', '/wpcom/v2/paypal/connection' ) );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( '/wpcom/v2/paypal/connection', $response->get_matched_route() );
+		$this->assertArrayHasKey( 'partner_attribution_id', $response->get_data() );
 	}
 
 	/**
@@ -250,6 +258,72 @@ class Paypal_Payment_Buttons_Test extends TestCase {
 	}
 
 	/**
+	 * Data provider for valid hosted button ids, as the editor has saved them.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_valid_hosted_button_ids() {
+		return array(
+			'plain'                  => array( 'AB-12_cd' ),
+			'padded with whitespace' => array( " AB-12_cd \n" ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_valid_hosted_button_ids
+	 *
+	 * @param string $hosted_button_id The saved id.
+	 */
+	#[DataProvider( 'provide_valid_hosted_button_ids' )]
+	public function test_a_legacy_single_button_posts_to_its_paypal_payment_page( $hosted_button_id ) {
+		$html = PayPal_Payment_Buttons::render_block(
+			array(
+				'buttonType'     => 'single',
+				'buttonText'     => 'Pay',
+				'hostedButtonId' => $hosted_button_id,
+			),
+			''
+		);
+
+		$this->assertStringContainsString( 'action="https://www.paypal.com/ncp/payment/AB-12_cd?at_code=', $html );
+		$this->assertStringContainsString( 'class="pp-AB-12_cd"', $html );
+	}
+
+	/**
+	 * Data provider for hosted button ids that do not match PayPal's id format.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_invalid_hosted_button_ids() {
+		return array(
+			'css breakout'   => array( 'x{}body{background:red!important}.y' ),
+			'path traversal' => array( '../../signin' ),
+			'space'          => array( 'ABC 123' ),
+			'semicolon'      => array( 'ABC;123' ),
+			'non-string'     => array( array( 'ABC123' ) ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_invalid_hosted_button_ids
+	 *
+	 * @param mixed $hosted_button_id The invalid id.
+	 */
+	#[DataProvider( 'provide_invalid_hosted_button_ids' )]
+	public function test_a_legacy_single_button_with_an_invalid_hosted_button_id_renders_nothing( $hosted_button_id ) {
+		$html = PayPal_Payment_Buttons::render_block(
+			array(
+				'buttonType'     => 'single',
+				'buttonText'     => 'Pay',
+				'hostedButtonId' => $hosted_button_id,
+			),
+			''
+		);
+
+		$this->assertEmpty( $html );
+	}
+
+	/**
 	 * A `file:` asset field here makes core register the editor bundle a second time,
 	 * on top of the copy load_editor_scripts() already enqueues.
 	 */
@@ -274,53 +348,13 @@ class Paypal_Payment_Buttons_Test extends TestCase {
 		wp_deregister_script( PayPal_Payment_Buttons::STYLE_HANDLE );
 	}
 
-	public function test_register_block_attaches_no_style_handle() {
+	public function test_register_block_attaches_the_front_end_style() {
 		PayPal_Payment_Buttons::register_block();
 		$block_type = \WP_Block_Type_Registry::get_instance()->get_registered( PayPal_Payment_Buttons::BLOCK_NAME );
 		unregister_block_type( PayPal_Payment_Buttons::BLOCK_NAME );
 
 		$this->assertNotNull( $block_type );
-		$this->assertSame( array(), $block_type->style_handles );
-	}
-
-	public function test_load_editor_styles_enqueues_the_front_end_style() {
-		wp_register_style( PayPal_Payment_Buttons::STYLE_HANDLE, 'https://example.org/style.css', array(), '1' );
-
-		PayPal_Payment_Buttons::load_editor_styles();
-
-		$this->assertTrue( wp_style_is( PayPal_Payment_Buttons::STYLE_HANDLE, 'enqueued' ) );
-	}
-
-	/**
-	 * Test that only the formats drawing `.jetpack-paypal-button` markup load the stylesheet.
-	 *
-	 * @dataProvider provide_formats_and_whether_they_load_the_style
-	 * @param string $format    The display format to render.
-	 * @param bool   $loads_css Whether the format should enqueue the stylesheet.
-	 */
-	#[DataProvider( 'provide_formats_and_whether_they_load_the_style' )]
-	public function test_render_block_enqueues_the_front_end_style_only_for_styled_formats( $format, $loads_css ) {
-		// register_block_style() needs a built dist/, so register the handle directly.
-		wp_register_style( PayPal_Payment_Buttons::STYLE_HANDLE, 'https://example.org/style.css', array(), '1' );
-		$attributes = $this->stacked_attributes( array( 'format' => $format ) );
-		$this->set_up_block_render_context( $attributes );
-
-		$this->assertNotEmpty( PayPal_Payment_Buttons::render_block( $attributes, '' ) );
-		$this->assertSame( $loads_css, wp_style_is( PayPal_Payment_Buttons::STYLE_HANDLE, 'enqueued' ) );
-	}
-
-	/**
-	 * Each API-managed format, and whether it uses style.scss.
-	 *
-	 * @return array<string, array{0: string, 1: bool}>
-	 */
-	public static function provide_formats_and_whether_they_load_the_style() {
-		return array(
-			'BUTTON'  => array( 'BUTTON', true ),
-			'QR'      => array( 'QR', true ),
-			'STACKED' => array( 'STACKED', false ),
-			'LINK'    => array( 'LINK', false ),
-		);
+		$this->assertSame( array( PayPal_Payment_Buttons::STYLE_HANDLE ), $block_type->style_handles );
 	}
 
 	public function test_init_admin_registers_nothing_while_the_flag_is_off() {
@@ -3117,18 +3151,21 @@ class Paypal_Payment_Buttons_Test extends TestCase {
 	// --- Tracks events ---
 
 	/**
-	 * Log a viewer in.
+	 * Log a user in, a viewer by default.
 	 *
+	 * @param string $role The user's role.
 	 * @return int The user id.
 	 */
-	private function log_in() {
-		$user_id = username_exists( 'testviewer_payment_buttons' );
+	private function log_in( $role = 'subscriber' ) {
+		$user_login = "test{$role}_payment_buttons";
+
+		$user_id = username_exists( $user_login );
 		if ( ! $user_id ) {
 			$user_id = wp_insert_user(
 				array(
-					'user_login' => 'testviewer_payment_buttons',
+					'user_login' => $user_login,
 					'user_pass'  => wp_generate_password(),
-					'role'       => 'subscriber',
+					'role'       => $role,
 				)
 			);
 		}

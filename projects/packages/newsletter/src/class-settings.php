@@ -23,7 +23,7 @@ use Jetpack_Tracks_Client;
  */
 class Settings {
 
-	const PACKAGE_VERSION = '0.19.2';
+	const PACKAGE_VERSION = '0.21.1';
 
 	const ADMIN_PAGE_SLUG = 'jetpack-newsletter';
 
@@ -49,6 +49,11 @@ class Settings {
 	 * than getting an independent one.
 	 */
 	const OVERVIEW_FEATURE_FLAG = 'newsletter-overview';
+
+	/**
+	 * Feature flag for the "Edit rules" links on the subscribe forms that show by themselves.
+	 */
+	const FORM_RULES_FEATURE_FLAG = 'newsletter-form-rules';
 
 	/**
 	 * Whether the class has been initialized
@@ -82,6 +87,15 @@ class Settings {
 			array(
 				'default'     => true,
 				'description' => 'Enable the Newsletter Overview and Stats tabs.',
+				'owner'       => 'jetpack-newsletter',
+			)
+		);
+
+		Feature_Flags::register(
+			self::FORM_RULES_FEATURE_FLAG,
+			array(
+				'default'     => true,
+				'description' => 'Show "Edit rules" for when the subscribe overlay, pop-up and floating button appear.',
 				'owner'       => 'jetpack-newsletter',
 			)
 		);
@@ -417,7 +431,7 @@ class Settings {
 		/**
 		 * Filters where the Paid newsletter card's "Add plans" and "Manage plans" buttons go.
 		 *
-		 * @since $$next-version$$
+		 * @since 0.20.0
 		 *
 		 * @param string $url The site's Payments page on WordPress.com or Jetpack Cloud.
 		 */
@@ -444,6 +458,7 @@ class Settings {
 			'subscriberManagementUrl'         => $this->get_subscriber_management_url( $wp_admin_subscriber_management_enabled, $is_wpcom, $site_suffix, $blog_id ),
 			'subscriberManagementEnabled'     => (bool) $wp_admin_subscriber_management_enabled,
 			'overviewEnabled'                 => Feature_Flags::is_enabled( self::OVERVIEW_FEATURE_FLAG ),
+			'formRulesEnabled'                => Feature_Flags::is_enabled( self::FORM_RULES_FEATURE_FLAG ),
 			'isSubscriptionSiteEditSupported' => $is_block_theme,
 			'setupPaymentPlansUrl'            => $setup_payment_plan_url,
 			'isSitePublic'                    => ! $status->is_private_site() && ! $status->is_coming_soon(),

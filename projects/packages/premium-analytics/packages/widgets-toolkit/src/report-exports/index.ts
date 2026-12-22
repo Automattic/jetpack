@@ -26,6 +26,12 @@ export {
 } from './authors';
 export { aggregateClickRows, clicksCsvExporter, type ClickRow } from './clicks';
 export {
+	AI_PAGES_REPORT_ROW_LIMIT,
+	aiPagesCsvExporter,
+	buildAiPageRecords,
+	type AiPageRecord,
+} from './ai-pages';
+export {
 	aiCompaniesCsvExporter,
 	flattenAiCompanyRows,
 	getAiBotLabel,

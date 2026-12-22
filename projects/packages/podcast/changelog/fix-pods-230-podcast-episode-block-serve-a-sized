@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Podcast Episode block: Serve a sized cover image with srcset and dimensions for local attachments and keep the poster square.

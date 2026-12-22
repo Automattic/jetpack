@@ -12,6 +12,9 @@ import {
 /** The `company_key` of the bots with no known owner. */
 export const AI_COMPANY_UNKNOWN_KEY = 'unknown';
 
+/** The `company_key` of the row the template sums the companies past its limit into: no company to open or filter by. */
+export const AI_COMPANY_OTHER_KEY = 'other';
+
 /** The name the template gives a bot the edge could not name. */
 export const AI_BOT_UNKNOWN = 'Unknown';
 

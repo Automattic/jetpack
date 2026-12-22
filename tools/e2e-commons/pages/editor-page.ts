@@ -86,6 +86,13 @@ export default class EditorPage extends Editor {
 			await this.openMoreOptionsMenu();
 
 			button = this.page.getByRole( 'menuitemcheckbox', { name: target, exact: true } );
+
+			// WordPress 7.2 moved plugin sidebars into a "Panels" submenu; older versions list them in the menu itself.
+			const panels = this.page.getByRole( 'menuitem', { name: 'Panels', exact: true } );
+			await panels.or( button ).first().waitFor();
+			if ( await panels.isVisible() ) {
+				await panels.click();
+			}
 		}
 
 		if ( await this.#targetIsOpen( button ) ) {

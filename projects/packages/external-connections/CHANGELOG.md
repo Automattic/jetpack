@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.15] - 2026-12-21
+### Changed
+- Update package dependencies. [#56457]
+
+## [0.2.14] - 2026-12-16
+### Changed
+- Update dependencies. [#56025]
+- Update package dependencies. [#55217]
+
+### Fixed
+- Fix Mailchimp and Instagram Disconnect doing nothing on Jetpack sites by linking to WordPress.com, and show an error when a disconnect fails. [#56074]
+
+## [0.2.13] - 2026-12-07
+### Changed
+- Update package dependencies. [#55595] [#55619]
+
 ## [0.2.12] - 2026-11-23
 ### Changed
 - Update dependencies.
@@ -222,6 +238,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Initial version. [#44858]
 
+[0.2.15]: https://github.com/Automattic/jetpack-external-connections/compare/v0.2.14...v0.2.15
+[0.2.14]: https://github.com/Automattic/jetpack-external-connections/compare/v0.2.13...v0.2.14
+[0.2.13]: https://github.com/Automattic/jetpack-external-connections/compare/v0.2.12...v0.2.13
 [0.2.12]: https://github.com/Automattic/jetpack-external-connections/compare/v0.2.11...v0.2.12
 [0.2.11]: https://github.com/Automattic/jetpack-external-connections/compare/v0.2.10...v0.2.11
 [0.2.10]: https://github.com/Automattic/jetpack-external-connections/compare/v0.2.9...v0.2.10

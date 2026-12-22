@@ -9,7 +9,6 @@ import { __, sprintf } from '@wordpress/i18n';
 import { Badge, Link, Popover, Stack, Text } from '@wordpress/ui';
 import clsx from 'clsx';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { connectionStatusEmptyAvatar as emptyAvatar } from '../../assets/inline-svgs';
 import useSitePurchases from '../../data/use-site-purchases';
 import { getMyJetpackWindowInitialState } from '../../data/utils/get-my-jetpack-window-state';
 import useAnalytics from '../../hooks/use-analytics';
@@ -19,6 +18,7 @@ import useMyJetpackConnection from '../../hooks/use-my-jetpack-connection';
 import { assignLocation } from '../../hooks/use-notification-watcher/assignLocation';
 import { ConnectionOwnerInfo } from '../connection-status-card/connection-owner-info';
 import { ConnectionStatus } from '../connection-status-card/connection-status';
+import emptyAvatar from '../connection-status-card/empty-avatar.svg';
 import PlanSummary from './plan-summary';
 import PrimaryAction from './primary-action';
 import styles from './style.module.scss';
@@ -66,7 +66,8 @@ const ConnectionControl: FC< ConnectionControlProps > = ( { trackingContext } ) 
 	const state = useConnectionState();
 	const { apiRoot, apiNonce, isUserConnected, connectedPlugins, userConnectionData } =
 		useMyJetpackConnection();
-	const trackingCallback = useConnectionErrorTracking();
+	const { recordEvent } = useAnalytics();
+	const trackingCallback = useConnectionErrorTracking( recordEvent );
 	const { errorGroups, showSupportLink, connectionErrorMessage, actions, restoreConnectionError } =
 		useConnectionErrorNotice( {
 			trackingCallback,
@@ -78,7 +79,6 @@ const ConnectionControl: FC< ConnectionControlProps > = ( { trackingContext } ) 
 			reconnectRedirectUrl: window.location.href,
 		} );
 	const [ isOpen, setIsOpen ] = useState( false );
-	const { recordEvent } = useAnalytics();
 	const context = trackingContext || null;
 	const tracksProperties = useMemo(
 		() => ( { context, connection_state: state.id } ),

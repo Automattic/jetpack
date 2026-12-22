@@ -173,6 +173,8 @@ jobs:
               - 'eslint.config.*'
               - '**/.eslintignore'
               - '**/eslint.config.*'
+              - 'tools/js-tools/eslintrc/**'
+              - 'tools/js-tools/load-ignore-patterns.js'
               # If the excludelist changed, run to ensure newly non-excluded files pass.
               - 'tools/eslint-excludelist.json'
             misc_css:
@@ -184,6 +186,8 @@ jobs:
               - .stylelintignore
               - stylelint.config.mjs
               - '**/stylelint.config.{js,mjs,cjs}'
+              - tools/js-tools/build-stylelintignore.mjs
+              - tools/js-tools/load-ignore-patterns.js
               - tools/js-tools/stylelint.config.base.mjs
             misc_phan:
               # If root composer changed, there may be new stub packages.
@@ -442,7 +446,7 @@ jobs:
         run: pnpm run lint-changed --git-base=$SHA $(jq -rn --argjson files "$FILES" '$files[]')
 
   ### Runs lint-style on all CSS/SCSS files in the monorepo except those ignored in .stylelintignore.
-  # Local equivalent: `pnpm run lint-style .`
+  # Local equivalent: `pnpm run lint-style '**/*.css' '**/*.scss'`
   # On trunk: runs on all CSS/SCSS files
   # On PRs: runs only if CSS/SCSS files or relevant config changed
   lint_style:
@@ -463,7 +467,7 @@ jobs:
       - name: Monorepo pnpm install
         run: pnpm install
       - name: Run lint-style
-        run: pnpm lint-style --formatter=compact . && echo 'Everything checks out!'
+        run: pnpm lint-style --formatter=compact '**/*.css' '**/*.scss' && echo 'Everything checks out!'
 
   ### Lints GitHub Actions yaml files.
   # Local equivalent: `./tools/js-tools/lint-gh-actions.mjs <files>`
@@ -704,8 +708,14 @@ jobs:
           EXIT=0
           set -o pipefail
           for DIR in $( jq -r 'if .scripts.typecheck then input_filename | sub( "/package.json"; "" ) else empty end' projects/*/*/package.json projects/*/*/tests/e2e/package.json tools/*/package.json 2>/dev/null ); do
+            PROJECT="${DIR#projects/}"
+            echo "::group::Running typecheck on '$PROJECT'..."
             if ! ( cd "$DIR" && pnpm run typecheck ) | sed -uE 's#^.+\([0-9,]+\): error #'"$DIR"'/&#'; then
+              echo "::endgroup::"
+              echo "::error::Type checking failed in '$PROJECT'!"
               EXIT=1
+            else
+              echo "::endgroup::"
             fi
           done
           exit $EXIT

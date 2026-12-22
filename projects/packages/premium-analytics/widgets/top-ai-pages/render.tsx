@@ -10,7 +10,10 @@ import {
 	Leaderboard,
 	WIDGET_ROW_LIMIT,
 	WidgetRoot,
+	aiPagesCsvExporter,
+	buildAiPageRecords,
 	describeError,
+	useReportActions,
 	useWidgetRootContext,
 	type ReportParamsFieldAttributes,
 } from '@jetpack-premium-analytics/widgets-toolkit';
@@ -19,7 +22,6 @@ import { useMemo } from 'react';
 /**
  * Internal dependencies
  */
-import { buildPageRows } from './build-page-rows';
 import styles from './style.module.css';
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
 import type { ComponentProps } from 'react';
@@ -46,7 +48,28 @@ function TopAiPagesInner() {
 	const isRangeTooLong = isTopAiUrlsRangeTooLong( reportParams );
 	// A window too long to request still holds the previous window's rows as placeholder data.
 	const urls = isRangeTooLong ? undefined : comparisonRows.rows;
-	const rows = useMemo( () => buildPageRows( urls ?? [], homeUrl ), [ urls, homeUrl ] );
+	const rows = useMemo( () => {
+		const sources = urls ?? [];
+		// `buildAiPageRecords` keeps the order it is given, so each record lines up with its source row.
+		return buildAiPageRecords( sources, homeUrl ).map( ( { id, label, href, requests }, i ) => ( {
+			id,
+			label,
+			value: requests,
+			previousValue: sources[ i ].previousValue,
+			...( href ? { action: { kind: 'link' as const, href } } : {} ),
+		} ) );
+	}, [ urls, homeUrl ] );
+
+	// On a company's page the rows count that company, and the report would count every company.
+	useReportActions( {
+		...( ! reportParams.company && { report: 'ai-pages' } ),
+		csv: {
+			exporter: aiPagesCsvExporter,
+			status: { isLoading, isError },
+			rowCount: rows.length,
+		},
+	} );
+
 	const columns = useMemo(
 		() => ( {
 			label: __( 'Pages', 'jetpack-premium-analytics-pkg' ),
