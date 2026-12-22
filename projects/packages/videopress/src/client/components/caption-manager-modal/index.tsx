@@ -80,6 +80,18 @@ import type { KeyboardEvent, ReactElement } from 'react';
 
 const debug = debugFactory( 'videopress:caption-manager-modal' );
 
+const MODAL_FRAME_SELECTOR = '.videopress-caption-manager';
+
+/**
+ * Whether a drag event carries files, as opposed to text or HTML.
+ *
+ * @param event - The drag or drop event.
+ * @return Whether the dragged data includes files.
+ */
+function isFileDrag( event: DragEvent ): boolean {
+	return Array.from( event.dataTransfer?.types ?? [] ).includes( 'Files' );
+}
+
 type ConfirmationState = {
 	message: string;
 	confirmLabel: string;
@@ -560,6 +572,40 @@ function CaptionManagerModalInner( {
 		},
 		[ confirmDiscardThen, dispatchAndClearNotice, startUploadTrack, workspace.view ]
 	);
+
+	// Only the DropZone inside the modal content receives drops by default. A file dropped
+	// anywhere else (the header, the backdrop) would make the browser open it and leave the
+	// page. While the modal is open, stop that navigation, and accept file drops on the rest
+	// of the modal frame. Drops the DropZone already handled are left alone.
+	useEffect( () => {
+		if ( ! isOpen ) {
+			return;
+		}
+
+		const handleWindowDragOver = ( event: DragEvent ) => {
+			if ( isFileDrag( event ) ) {
+				event.preventDefault();
+			}
+		};
+
+		const handleWindowDrop = ( event: DragEvent ) => {
+			if ( ! isFileDrag( event ) || event.defaultPrevented ) {
+				return;
+			}
+
+			event.preventDefault();
+			if ( event.target instanceof Element && event.target.closest( MODAL_FRAME_SELECTOR ) ) {
+				handleCaptionFileDrop( Array.from( event.dataTransfer?.files ?? [] ) );
+			}
+		};
+
+		window.addEventListener( 'dragover', handleWindowDragOver );
+		window.addEventListener( 'drop', handleWindowDrop );
+		return () => {
+			window.removeEventListener( 'dragover', handleWindowDragOver );
+			window.removeEventListener( 'drop', handleWindowDrop );
+		};
+	}, [ isOpen, handleCaptionFileDrop ] );
 
 	const submitUploadForm = useCallback( async () => {
 		if ( workspace.view !== 'upload' ) {
