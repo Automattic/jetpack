@@ -48,6 +48,7 @@ const TV = { id: 3, name: 'TV' };
 const mockEditor = ( {
 	visibility = 'public',
 	isPublished = false,
+	title = 'Weekly roundup',
 	meta = {},
 	postCategories = [ UNCATEGORIZED_ID ],
 	blocks = [],
@@ -57,6 +58,7 @@ const mockEditor = ( {
 }: {
 	visibility?: string;
 	isPublished?: boolean;
+	title?: string;
 	meta?: Record< string, unknown >;
 	postCategories?: number[];
 	blocks?: { name: string }[];
@@ -69,7 +71,7 @@ const mockEditor = ( {
 			return {
 				getCurrentPostId: () => 42,
 				getEditedPostAttribute: ( attribute: string ) =>
-					attribute === 'categories' ? postCategories : meta,
+					( { title, categories: postCategories } )[ attribute ] ?? meta,
 				getEditedPostVisibility: () => visibility,
 				isCurrentPostPublished: () => isPublished,
 			};
@@ -192,5 +194,28 @@ describe( 'NewsletterOverview', () => {
 		expect(
 			screen.getByRole( 'button', { name: 'Change newsletter settings' } )
 		).toBeInTheDocument();
+	} );
+
+	it.each( [ '', '   ' ] )(
+		'warns that an untitled post is emailed with the site name as its subject (title %p)',
+		title => {
+			mockEditor( { title } );
+			renderOverview( 'subscribers', true );
+
+			const alert = screen.getByRole( 'alert' );
+			expect( alert ).toHaveTextContent( 'This post has no title' );
+			expect( alert ).toHaveTextContent( 'its subject will be your site name' );
+		}
+	);
+
+	it.each( [
+		[ 'Weekly roundup', {} ],
+		[ '', { [ META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS ]: true } ],
+	] )( 'does not warn about the title when it is %p and meta is %p', ( title, meta ) => {
+		mockEditor( { title, meta } );
+		renderOverview( 'subscribers', true );
+
+		expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
+		expect( screen.queryByText( 'This post has no title' ) ).not.toBeInTheDocument();
 	} );
 } );

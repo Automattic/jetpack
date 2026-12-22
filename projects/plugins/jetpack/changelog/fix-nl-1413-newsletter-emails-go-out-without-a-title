@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Newsletter: Warn before publishing when a post has no title, since its email would have no title and use the site name as its subject.
