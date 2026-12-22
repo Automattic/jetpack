@@ -297,7 +297,7 @@ class Jetpack_Media {
 		// remove thumbnails.
 		$metadata = wp_generate_attachment_metadata( $media_id, $pathname );
 
-		// If WordPress scaled, rotated or converted the image above, it also attached the result.
+		// Generating metadata for a revision can attach its scaled, rotated or converted copy, so reattach the file it had before.
 		update_post_meta( $media_id, '_wp_attached_file', $attached_file );
 
 		if ( isset( $metadata ) && isset( $metadata['sizes'] ) ) {
