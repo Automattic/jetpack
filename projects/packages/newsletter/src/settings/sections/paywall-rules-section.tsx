@@ -8,6 +8,15 @@ import { CategoriesContext } from '../categories-context';
 import PaywallRuleDialog, { type Action } from './paywall-rule-dialog';
 import type { PaywallFilter, PaywallOptions, PaywallRule, PaywallState } from '../types';
 
+const EVERY_CATEGORY = __( 'Every category', 'jetpack-newsletter' );
+const EVERY_TAG = __( 'Every tag', 'jetpack-newsletter' );
+
+/**
+ * Fit term names and the remaining count into 40 characters.
+ *
+ * @param names - Selected term names in rule order.
+ * @return The shortened list.
+ */
 function summarize( names: string[] ) {
 	const all = names.join( ', ' );
 	if ( Array.from( all ).length <= 40 ) {
@@ -35,11 +44,17 @@ function summarize( names: string[] ) {
 	return summary;
 }
 
+/**
+ * Describe the terms included in or excluded from a rule.
+ *
+ * @param filter     - Saved filter, or null for all terms.
+ * @param categories - Whether the filter applies to categories.
+ * @param terms      - Available terms, or null while loading.
+ * @return The filter summary.
+ */
 function filterLabel( filter: PaywallFilter, categories: boolean, terms: Category[] | null ) {
 	if ( ! filter ) {
-		return categories
-			? __( 'Every category', 'jetpack-newsletter' )
-			: __( 'Every tag', 'jetpack-newsletter' );
+		return categories ? EVERY_CATEGORY : EVERY_TAG;
 	}
 	const count = filter.terms.length;
 	const excluded = filter.mode === 'exclude';
@@ -64,6 +79,13 @@ function filterLabel( filter: PaywallFilter, categories: boolean, terms: Categor
 	);
 }
 
+/**
+ * Describe who can read posts covered by a rule.
+ *
+ * @param rule  - Saved paywall rule.
+ * @param tiers - Available monthly plans.
+ * @return The audience and optional plan name.
+ */
 function audienceLabel( rule: PaywallRule, tiers: PaywallOptions[ 'tiers' ] ) {
 	if ( rule.access === 'subscribers' ) {
 		return __( 'Subscribers', 'jetpack-newsletter' );
@@ -85,6 +107,12 @@ type Props = {
 	onChange: ( next: PaywallState ) => void;
 };
 
+/**
+ * Show saved paywall rules and the actions available on the current plan.
+ *
+ * @param {Props} props - Card properties.
+ * @return The settings card.
+ */
 export default function PaywallRulesSection( { state, options, onChange }: Props ) {
 	const { categories } = useContext( CategoriesContext );
 	const [ tags, setTags ] = useState< Category[] >( [] );
@@ -198,6 +226,15 @@ export default function PaywallRulesSection( { state, options, onChange }: Props
 	);
 }
 
+/**
+ * Keep removal available after a downgrade.
+ *
+ * @param props           - Row properties.
+ * @param props.rule      - Saved rule.
+ * @param props.canEdit   - Whether the plan allows editing.
+ * @param props.setAction - Opens the selected dialog.
+ * @return The row controls.
+ */
 function RuleActions( {
 	rule,
 	canEdit,

@@ -322,6 +322,14 @@ export async function fetchRuleTaxonomies(): Promise< RuleTaxonomy[] > {
 	);
 }
 
+/**
+ * Save paywall rules independently of other Newsletter settings.
+ *
+ * @param payload          - Settings update.
+ * @param payload.revision - Last saved revision.
+ * @param payload.rules    - Ordered rules to save.
+ * @return The saved rules, revision and conflicts.
+ */
 export async function savePaywallRules( {
 	revision,
 	rules,

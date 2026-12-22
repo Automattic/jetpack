@@ -23,11 +23,24 @@ type Props = {
 	onClose: () => void;
 };
 
+/**
+ * Convert the shared term picker selection to the settings API format.
+ *
+ * @param terms    - Draft term selections.
+ * @param taxonomy - Taxonomy slug.
+ * @return The filter, or null for all terms.
+ */
 function toFilter( terms: TermRule[], taxonomy: string ): PaywallFilter {
 	const rule = getTermRule( terms, taxonomy );
 	return rule ? { mode: rule.mode, terms: rule.ids } : null;
 }
 
+/**
+ * Edit a draft rule or confirm removal of a saved rule.
+ *
+ * @param {Props} props - Dialog properties.
+ * @return The rule dialog.
+ */
 export default function PaywallRuleDialog( { state, options, action, onChange, onClose }: Props ) {
 	const original = action.type === 'add' ? undefined : action.rule;
 	const removing = action.type === 'remove';
