@@ -12,3 +12,8 @@ export type FilterSpec = {
 	properties?: PropertiesFilter;
 	atRules?: AtRuleFilter;
 };
+
+export type StylesheetLink = {
+	url: string;
+	media: string | null;
+};

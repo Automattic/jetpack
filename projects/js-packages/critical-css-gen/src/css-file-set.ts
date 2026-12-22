@@ -2,7 +2,7 @@ import { BrowserInterface } from './browser-interface.ts';
 import { HttpError, UnknownError, UrlError } from './errors.ts';
 import { mergeOrders } from './merge-orders.ts';
 import { StyleAST } from './style-ast.ts';
-import { FilterSpec } from './types.ts';
+import { FilterSpec, StylesheetLink } from './types.ts';
 
 // Maximum number of iterations when pruning unused variables.
 const maxVarPruneIterations = 10;
@@ -23,36 +23,33 @@ type CSSFileCopy = { file: CSSFile };
  * all errors that occur while loading or parsing CSS.
  */
 export class CSSFileSet {
-	private knownUrls: { [ url: string ]: CSSFile | Error };
+	private downloads: { [ url: string ]: Promise< string > };
 	private cssFiles: CSSFile[];
 	private pageOrders: CSSFileCopy[][];
-	private errors: Error[];
+	private errors: { [ url: string ]: Error };
 	private internalStyles: { [ url: string ]: StyleAST } = {};
 
 	constructor( private browserInterface: BrowserInterface ) {
-		this.knownUrls = {};
+		this.downloads = {};
 		this.cssFiles = [];
 		this.pageOrders = [];
-		this.errors = [];
+		this.errors = {};
 	}
 
 	/**
-	 * Add a set of CSS URLs from an HTML page to this set.
+	 * Add a page's stylesheets to this set.
 	 *
-	 * @param {string} page        - URL of the page the CSS URLs were found on.
-	 * @param {object} cssIncludes - Included CSS Files. Keyed by URL, in the page's link order.
+	 * @param {string}           page  - URL of the page the stylesheets were found on.
+	 * @param {StylesheetLink[]} links - The page's stylesheet links, in order.
 	 */
-	async addMultiple( page: string, cssIncludes: { [ url: string ]: { media: string } } ) {
-		const urls = Object.keys( cssIncludes );
-
-		await Promise.all( urls.map( url => this.add( page, url, cssIncludes[ url ] ) ) );
+	async addMultiple( page: string, links: StylesheetLink[] ) {
+		const files = await Promise.all( links.map( link => this.add( page, link ) ) );
 
 		// Keep every copy of a repeated stylesheet: its first sets the @layer order, its last wins the cascade.
 		const copyCounts = new Map< CSSFile, number >();
 		const pageOrder: CSSFileCopy[] = [];
-		for ( const url of urls ) {
-			const file = this.knownUrls[ url ];
-			if ( file && ! ( file instanceof Error ) ) {
+		for ( const file of files ) {
+			if ( file ) {
 				const index = copyCounts.get( file ) ?? 0;
 				copyCounts.set( file, index + 1 );
 				file.copies[ index ] ??= { file };
@@ -68,56 +65,44 @@ export class CSSFileSet {
 	}
 
 	/**
-	 * Add a CSS URL from an HTML page to this set.
+	 * Add a stylesheet from an HTML page to this set.
 	 *
-	 * @param {string} page     - URL of the page the CSS URL was found on.
-	 * @param {string} cssUrl   - The CSS file URL.
-	 * @param {object} settings - Additional settings for the CSS file.
+	 * @param {string}         page - URL of the page the stylesheet was found on.
+	 * @param {StylesheetLink} link - The page's link to the stylesheet.
+	 * @return {Promise<CSSFile | null>} The stored file, or null if it could not be loaded.
 	 */
-	async add(
-		page: string,
-		cssUrl: string,
-		settings: { [ url: string ]: string } = {}
-	): Promise< void > {
-		// Add by reference if we already know this file.
-		if ( Object.prototype.hasOwnProperty.call( this.knownUrls, cssUrl ) ) {
-			if ( this.knownUrls[ cssUrl ] instanceof Error ) {
-				// We already know this URL failed. Bail early.
-				return;
-			}
-
-			this.addExtraReference( page, cssUrl, this.knownUrls[ cssUrl ] as CSSFile );
-			return;
-		}
-
-		// Try to load this URL.
+	private async add( page: string, link: StylesheetLink ): Promise< CSSFile | null > {
 		try {
-			const response = await this.browserInterface.fetch( cssUrl, {}, 'css' );
-			if ( ! response.ok ) {
-				throw new HttpError( { code: response.status, url: cssUrl } );
-			}
-
-			let css = await response.text();
+			this.downloads[ link.url ] ??= this.download( link.url );
+			let css = await this.downloads[ link.url ];
 
 			// If there is an implied media query from the css's <link> tag, wrap the CSS in it.
-			if ( settings.media ) {
-				css = '@media ' + settings.media + ' {\n' + css + '\n}';
+			if ( link.media ) {
+				css = '@media ' + link.media + ' {\n' + css + '\n}';
 			}
 
-			this.storeCss( page, cssUrl, css );
+			return this.storeCss( page, link.url, css );
 		} catch ( err ) {
-			let wrappedError = err;
-
-			// Wrap any unfamiliar fetch errors in an unknown error.
-			if ( ! ( err instanceof UrlError ) ) {
-				wrappedError = new UnknownError( {
-					url: cssUrl,
-					message: err.message,
-				} );
-			}
-
-			this.storeError( cssUrl, wrappedError );
+			// Wrap any unfamiliar fetch errors in an unknown error. Each URL reports only its first error.
+			this.errors[ link.url ] ??=
+				err instanceof UrlError ? err : new UnknownError( { url: link.url, message: err.message } );
+			return null;
 		}
+	}
+
+	/**
+	 * Fetch the CSS at a URL.
+	 *
+	 * @param {string} url - The CSS file URL.
+	 * @return {Promise<string>} The CSS.
+	 */
+	private async download( url: string ): Promise< string > {
+		const response = await this.browserInterface.fetch( url, {}, 'css' );
+		if ( ! response.ok ) {
+			throw new HttpError( { code: response.status, url } );
+		}
+
+		return response.text();
 	}
 
 	/**
@@ -220,19 +205,20 @@ export class CSSFileSet {
 	}
 
 	/**
-	 * Internal method: Store the specified css found at the cssUrl for an HTML page,
-	 * de-duplicating CSS files by content along the way.
+	 * Store the specified css found at the cssUrl for an HTML page, de-duplicating CSS files by
+	 * content along the way.
 	 *
 	 * @param {string} page   - URL of HTML page this CSS file was found on.
 	 * @param {string} cssUrl - URL of the CSS file.
 	 * @param {string} css    - Content of the CSS File.
+	 * @return {CSSFile} The stored file.
 	 */
-	storeCss( page: string, cssUrl: string, css: string ): void {
+	private storeCss( page: string, cssUrl: string, css: string ): CSSFile {
 		// De-duplicate css contents in case cache busters in URLs or WAFs, etc confound URL de-duplication.
 		const matchingFile = this.cssFiles.find( file => file.css === css );
 		if ( matchingFile ) {
-			this.addExtraReference( page, cssUrl, matchingFile );
-			return;
+			matchingFile.pages.add( page );
+			return matchingFile;
 		}
 
 		// Parse the CSS into an AST.
@@ -242,32 +228,8 @@ export class CSSFileSet {
 		ast.absolutifyUrls( cssUrl );
 
 		const file = { css, ast, pages: new Set( [ page ] ), copies: [] };
-		this.knownUrls[ cssUrl ] = file;
 		this.cssFiles.push( file );
-	}
-
-	/**
-	 * Internal method: Add an extra reference to a previously known CSS file found either
-	 * on a new HTML page, or at a new URL.
-	 *
-	 * @param {string} page         - URL of the page this CSS file was found on.
-	 * @param {string} cssUrl       - URL of the CSS File.
-	 * @param {object} matchingFile - Internal CSS File object.
-	 */
-	addExtraReference( page: string, cssUrl: string, matchingFile: CSSFile ): void {
-		this.knownUrls[ cssUrl ] = matchingFile;
-		matchingFile.pages.add( page );
-	}
-
-	/**
-	 * Stores an error that occurred while fetching or parsing CSS at the given URL.
-	 *
-	 * @param {string} url - CSS URL that failed to fetch or parse.
-	 * @param {Error}  err - Error object describing the problem.
-	 */
-	storeError( url: string, err: Error ): void {
-		this.knownUrls[ url ] = err;
-		this.errors.push( err );
+		return file;
 	}
 
 	/**
@@ -276,6 +238,6 @@ export class CSSFileSet {
 	 * @return {Error[]} - List of errors that occurred.
 	 */
 	getErrors() {
-		return this.errors;
+		return Object.values( this.errors );
 	}
 }

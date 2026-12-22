@@ -85,13 +85,15 @@ describe( 'Stylesheet order', () => {
 	/**
 	 * Run the generator with links and fetch responses supplied by the test.
 	 *
-	 * @param {object} includes    - Stylesheet paths in link order, keyed by page URL.
+	 * @param {object} includes    - Stylesheet paths, or links with a media query, keyed by page URL.
 	 * @param {object} stylesheets - Delayed fetch responses keyed by stylesheet path.
 	 * @return {Promise<Array>} Generated CSS and warnings.
 	 */
 	function generate( includes, stylesheets ) {
 		browserInterface.getCssIncludes = async page =>
-			Object.fromEntries( includes[ page ].map( url => [ url, { media: '' } ] ) );
+			includes[ page ].map( link =>
+				typeof link === 'string' ? { url: link, media: '' } : link
+			);
 		jest.spyOn( browserInterface, 'fetch' ).mockImplementation( async url => {
 			const { css, delay, status = 200 } = stylesheets[ new URL( url ).pathname ];
 			await new Promise( resolve => setTimeout( resolve, delay ) );
@@ -122,7 +124,7 @@ describe( 'Stylesheet order', () => {
 
 	it( 'Keeps the order of successful stylesheets when one between them fails to load', async () => {
 		const result = generate(
-			{ [ firstPage ]: [ '/base.css', '/missing.css', '/theme.css' ] },
+			{ [ firstPage ]: [ '/base.css', '/missing.css', '/theme.css', '/missing.css' ] },
 			{
 				'/base.css': { css: base, delay: 100 },
 				'/missing.css': { status: 404, delay: 50 },
@@ -200,7 +202,19 @@ describe( 'Stylesheet order', () => {
 			},
 			base + theme + override,
 		],
-	] )( 'A stylesheet repeated at another URL %s', async ( _case, includes, expected ) => {
+		[
+			'is kept at each link when the URL is the same',
+			{ [ firstPage ]: [ '/base.css', '/plain.css', '/base.css' ] },
+			theme + base,
+		],
+		[
+			'keeps the media query of each link when the URL is the same',
+			{
+				[ firstPage ]: [ { url: '/base.css', media: 'screen' }, '/plain.css', '/base.css' ],
+			},
+			'@media screen{' + base + '}' + theme + base,
+		],
+	] )( 'A repeated stylesheet %s', async ( _case, includes, expected ) => {
 		const result = generate( includes, {
 			'/reset.css': { css: layeredReset, delay: 10 },
 			'/reset-copy.css': { css: layeredReset, delay: 10 },
@@ -214,6 +228,20 @@ describe( 'Stylesheet order', () => {
 
 		await jest.runAllTimersAsync();
 		await expect( result ).resolves.toEqual( [ expected, [] ] );
+	} );
+
+	it( 'Reads every stylesheet link from a page, including repeated ones', () => {
+		const link = ( href, media = '', rel = 'stylesheet' ) => ( { href, media, rel } );
+		const links = [ link( '/a.css' ), link( '/i.png', '', 'icon' ), link( '/b.css' ) ];
+		const innerWindow = {
+			document: { getElementsByTagName: () => [ ...links, link( '/a.css', 'print' ) ] },
+		};
+
+		expect( BrowserInterface.innerGetCssIncludes( { innerWindow } ) ).toEqual( [
+			{ url: '/a.css', media: null },
+			{ url: '/b.css', media: null },
+			{ url: '/a.css', media: 'print' },
+		] );
 	} );
 } );
 
@@ -284,11 +312,12 @@ describe( 'Generate Critical CSS', () => {
 					suffix;
 				class CombinedInterface extends MockedFetchInterface {
 					async getCssIncludes( url ) {
-						return {
-							[ '/combined.css' + new URL( url ).search ]: {
+						return [
+							{
+								url: '/combined.css' + new URL( url ).search,
 								media: _name === 'escaped import' ? '' : 'all',
 							},
-						};
+						];
 					}
 					async getInternalStyles() {
 						return '';
