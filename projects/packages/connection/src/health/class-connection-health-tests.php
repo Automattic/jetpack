@@ -541,9 +541,9 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 			return $this->ssl_verification_failing_test( $name );
 		}
 
-		// The site answered 200 with a body that is not XML-RPC: a maintenance or
-		// coming-soon page, a cache, a security challenge page, or PHP output printed
-		// before Jetpack's response. Reconnecting would get the same answer.
+		// The site answered 200 with an empty or non-XML-RPC body: a security rule that
+		// stops xmlrpc.php, a maintenance page, a cache, or PHP output printed before
+		// Jetpack's response. Reconnecting would get the same answer.
 		if ( isset( $result->error_code ) && 'xmlrpc_response_invalid' === $result->error_code ) {
 			$this->report_connection_state_error( 'xmlrpc_response_invalid', 'WordPress.com received an invalid response from the site' );
 
@@ -839,9 +839,9 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 	 * @return array Test results.
 	 */
 	protected function invalid_response_failing_test( $name ) {
-		$connection_error = __( 'WordPress.com reached your site, but received a page or output that isn\'t a valid Jetpack response. This is usually caused by a maintenance or coming-soon mode, a caching plugin or server cache, a security challenge page, or PHP errors printed before the response.', 'jetpack-connection' );
+		$connection_error = __( 'WordPress.com reached your site, but received an empty page or something other than a valid Jetpack response. This is usually caused by a security plugin, firewall or server rule that blocks or disables xmlrpc.php, a maintenance or coming-soon mode, a caching plugin or server cache, or PHP errors printed before the response.', 'jetpack-connection' );
 
-		$recommendation = __( 'Make sure your site\'s xmlrpc.php file is excluded from caching and maintenance mode, and that it doesn\'t print PHP errors. Reconnecting will not resolve this. If you need further help, contact Jetpack support.', 'jetpack-connection' );
+		$recommendation = __( 'Make sure no security plugin, firewall or server rule blocks or disables your site\'s xmlrpc.php file, that the file is excluded from caching and maintenance mode, and that it doesn\'t print PHP errors. Reconnecting will not resolve this. If you need further help, contact Jetpack support.', 'jetpack-connection' );
 
 		return $this->connection_state_failing_test(
 			$name,
