@@ -5,8 +5,12 @@ import {
 	AlertDialog,
 	Button,
 	Dialog,
+	Field,
+	Fieldset,
 	ValidatedInputControl,
 	Notice,
+	Radio,
+	RadioGroup,
 	RadioGroupControl,
 	Stack,
 	Text,
@@ -23,6 +27,8 @@ import {
 import TermRulesField, { BUILT_IN_TAXONOMIES } from './term-rules-field';
 import type { PaywallFilter, PaywallOptions, PaywallRule, PaywallState } from '../types';
 import type { RefObject } from 'react';
+
+const AUDIENCE_ITEM = <Stack gap="sm" align="start" />;
 
 export type Action = { type: 'add' } | { type: 'edit' | 'remove'; rule: PaywallRule };
 
@@ -338,20 +344,42 @@ export default function PaywallRuleDialog( {
 								/>
 							);
 						} ) }
-						<RadioGroupControl
-							label={ __( 'Who can read', 'jetpack-newsletter' ) }
-							items={ audience }
-							value={ paid ? 'paid' : 'subscribers' }
-							disabled={ saving }
-							onValueChange={ handleAudience }
-							details={
-								! options.hasActivePlan && plansUrl ? (
-									<Link href={ plansUrl + '#add-tier-plan' } openInNewTab>
-										{ __( 'Turn on paid subscribers', 'jetpack-newsletter' ) }
-									</Link>
-								) : undefined
-							}
-						/>
+						<Field.Root>
+							<Fieldset.Root
+								render={
+									<RadioGroup
+										value={ paid ? 'paid' : 'subscribers' }
+										disabled={ saving }
+										onValueChange={ handleAudience }
+									/>
+								}
+							>
+								<Fieldset.Legend>{ __( 'Who can read', 'jetpack-newsletter' ) }</Fieldset.Legend>
+								{ audience.map( ( { value, label, description, disabled } ) => {
+									const className = disabled ? 'paywall-rules__disabled' : undefined;
+									return (
+										<Field.Item key={ value } render={ AUDIENCE_ITEM }>
+											<Radio value={ value } disabled={ disabled } />
+											<Stack direction="column" gap="xs">
+												<Field.Label variant="plain" className={ className }>
+													{ label }
+												</Field.Label>
+												<Field.Description className={ className }>
+													{ description }
+												</Field.Description>
+												{ disabled && plansUrl && (
+													<Field.Details>
+														<Link href={ plansUrl + '#add-tier-plan' } openInNewTab>
+															{ __( 'Turn on paid subscribers', 'jetpack-newsletter' ) }
+														</Link>
+													</Field.Details>
+												) }
+											</Stack>
+										</Field.Item>
+									);
+								} ) }
+							</Fieldset.Root>
+						</Field.Root>
 						{ paid && ( options.tiers.length > 1 || tier > 0 ) && (
 							<RadioGroupControl
 								label={ __( 'Newsletter tier', 'jetpack-newsletter' ) }

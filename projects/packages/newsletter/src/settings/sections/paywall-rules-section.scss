@@ -23,10 +23,15 @@
 }
 
 .paywall-rules__summary {
+	flex: 1 1 14rem;
 	min-inline-size: 0;
 	overflow-wrap: anywhere;
 }
 
 .paywall-rules__detail {
 	color: var(--wpds-color-foreground-content-neutral-weak);
+}
+
+.paywall-rules__disabled {
+	color: var(--wpds-color-foreground-interactive-neutral-disabled);
 }

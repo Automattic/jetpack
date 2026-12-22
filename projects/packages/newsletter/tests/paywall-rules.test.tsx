@@ -292,8 +292,8 @@ it( 'links to plan setup and disables paid access when there are no paid plans',
 	fireEvent.click( screen.getByRole( 'button', { name: 'Add a rule' } ) );
 	const paid = await screen.findByRole( 'radio', { name: 'Paid subscribers' } );
 	expect( paid ).toHaveAttribute( 'aria-disabled', 'true' );
-	expect( screen.getByRole( 'link', { name: /Turn on paid subscribers/ } ) ).toHaveAttribute(
-		'href',
-		'https://example.com/plans#add-tier-plan'
-	);
+	expect( paid ).toHaveAccessibleDescription( /Only paid subscribers can read them/ );
+	const setup = screen.getByRole( 'link', { name: /Turn on paid subscribers/ } );
+	expect( setup ).toHaveAttribute( 'href', 'https://example.com/plans#add-tier-plan' );
+	expect( paid.compareDocumentPosition( setup ) ).toBe( Node.DOCUMENT_POSITION_FOLLOWING );
 } );
