@@ -7,6 +7,7 @@ use Automattic\Jetpack\Constants;
 use Jetpack_Options;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 use WorDBless\Options as WorDBless_Options;
 use WP_Error;
 
@@ -26,6 +27,20 @@ class Wpcom_Products_Purchases_Test extends TestCase {
 	private $http_calls = 0;
 
 	/**
+	 * The real $wpdb, while the test runs against a recording one.
+	 *
+	 * @var \wpdb|null
+	 */
+	private $original_wpdb = null;
+
+	/**
+	 * The recording $wpdb.
+	 *
+	 * @var \Db_Less_Wpdb
+	 */
+	private $wpdb;
+
+	/**
 	 * Setting up the test.
 	 */
 	public function setUp(): void {
@@ -37,6 +52,7 @@ class Wpcom_Products_Purchases_Test extends TestCase {
 		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
 
 		$this->http_calls = 0;
+		$this->wpdb       = $this->record_queries();
 		Wpcom_Products::reset_purchases_cache();
 	}
 
@@ -46,10 +62,22 @@ class Wpcom_Products_Purchases_Test extends TestCase {
 	public function tearDown(): void {
 		parent::tearDown();
 
+		global $wpdb;
+		if ( null !== $this->original_wpdb ) {
+			$wpdb                = $this->original_wpdb; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+			$this->original_wpdb = null;
+		}
+
 		remove_filter( 'pre_http_request', array( $this, 'fail_http_request' ) );
 		remove_filter( 'pre_http_request', array( $this, 'succeed_http_request' ) );
 		remove_filter( 'pre_set_transient_' . Wpcom_Products::MY_JETPACK_PURCHASES_TRANSIENT_KEY, '__return_false' );
+		foreach ( array( 'add_option_jetpack_active_plan', 'update_option_jetpack_active_plan', 'add_option_jetpack_site_products', 'update_option_jetpack_site_products', 'jetpack_site_registered', 'jetpack_site_disconnected' ) as $hook ) {
+			remove_all_actions( $hook );
+		}
 		Wpcom_Products::reset_purchases_cache();
+		wp_cache_flush();
+		wp_using_ext_object_cache( false );
+		Constants::clear_single_constant( 'IS_WPCOM' );
 
 		WorDBless_Options::init()->clear_options();
 	}
@@ -102,34 +130,283 @@ class Wpcom_Products_Purchases_Test extends TestCase {
 	}
 
 	/**
-	 * A failed lookup answers later callers rather than firing one request per product.
+	 * Store purchases as an earlier request would have.
+	 *
+	 * @param int $age     Seconds since they were fetched.
+	 * @param int $blog_id The site they were fetched for.
 	 */
-	public function test_failed_lookup_is_only_attempted_once() {
-		add_filter( 'pre_http_request', array( $this, 'fail_http_request' ) );
-
-		$first  = Wpcom_Products::get_site_current_purchases();
-		$second = Wpcom_Products::get_site_current_purchases();
-
-		$this->assertInstanceOf( WP_Error::class, $first );
-		$this->assertInstanceOf( WP_Error::class, $second );
-		$this->assertSame( 1, $this->http_calls );
+	private function store_purchases( $age, $blog_id = 123 ) {
+		update_option(
+			Wpcom_Products::PURCHASES_LAST_FETCHED_OPTION,
+			array(
+				'data'       => array( (object) array( 'product_slug' => 'jetpack_security_t1' ) ),
+				'fetched_at' => time() - $age,
+				'blog_id'    => $blog_id,
+			),
+			false
+		);
 	}
 
 	/**
-	 * When the transient write does not retain — an object cache evicting under load — the
-	 * in-process memo still holds a dashboard render to a single WPCOM request.
+	 * Forget what this process remembers, as a later request starts without it.
 	 */
-	public function test_successful_lookup_is_only_attempted_once_when_the_transient_does_not_retain() {
+	private function start_new_request() {
+		foreach ( array(
+			'site_purchases'         => null,
+			'site_purchases_expires' => 0,
+		) as $property => $value ) {
+			$reflection = new ReflectionProperty( Wpcom_Products::class, $property );
+			// @todo Remove this call once we no longer need to support PHP <8.1.
+			if ( PHP_VERSION_ID < 80100 ) {
+				$reflection->setAccessible( true );
+			}
+			$reflection->setValue( null, $value );
+		}
+		Wpcom_Products::reset_request_failures();
+		delete_transient( Wpcom_Products::MY_JETPACK_PURCHASES_TRANSIENT_KEY );
+	}
+
+	/**
+	 * Stand in a $wpdb that records queries and answers the options-row lock.
+	 *
+	 * @return \Db_Less_Wpdb
+	 */
+	private function record_queries() {
+		global $wpdb;
+
+		$this->original_wpdb = $wpdb;
+		$wpdb                = new class() extends \Db_Less_Wpdb { // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+			/**
+			 * Whether another request holds the lock row.
+			 *
+			 * @var bool
+			 */
+			public $lock_held = false;
+
+			/**
+			 * Every query this request ran, deletes included.
+			 *
+			 * @var string[]
+			 */
+			public $queries = array();
+
+			/**
+			 * Record a query, and answer the lock queries.
+			 *
+			 * @param string $query The SQL query.
+			 * @return int|bool
+			 */
+			public function query( $query ) {
+				$this->queries[] = $query;
+				if ( false === strpos( $query, Wpcom_Products::PURCHASES_REFRESH_LOCK_NAME ) ) {
+					return parent::query( $query );
+				}
+				return $this->lock_held ? 0 : 1;
+			}
+
+			/**
+			 * Record a delete.
+			 *
+			 * @param string       $table        Table name.
+			 * @param array        $where        Columns to match.
+			 * @param array|string $where_format Formats.
+			 * @return int|false
+			 */
+			public function delete( $table, $where, $where_format = null ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+				$this->queries[] = 'DELETE ' . implode( ' ', (array) $where );
+				return 1;
+			}
+		};
+		$wpdb->set_prefix( $this->original_wpdb->base_prefix );
+
+		return $wpdb;
+	}
+
+	/**
+	 * Stored purchases answer for an hour, only for the site they were fetched for, unless a refresh is forced.
+	 *
+	 * @param ?int $age              Seconds since the stored purchases were fetched, or null when none are stored.
+	 * @param int  $blog_id          The site they were fetched for.
+	 * @param bool $force_refresh    Whether the caller forces a refresh.
+	 * @param int  $expected_fetches How many times WPCOM should be asked.
+	 *
+	 * @dataProvider provide_stored_purchases
+	 */
+	#[DataProvider( 'provide_stored_purchases' )]
+	public function test_stored_purchases_answer_within_the_hour( $age, $blog_id, $force_refresh, $expected_fetches ) {
+		add_filter( 'pre_http_request', array( $this, 'succeed_http_request' ) );
+		if ( null !== $age ) {
+			$this->store_purchases( $age, $blog_id );
+		}
+
+		$purchases = Wpcom_Products::get_site_current_purchases( $force_refresh );
+
+		$this->assertSame( $expected_fetches, $this->http_calls );
+		$this->assertSame( array( $expected_fetches ? 'jetpack_complete' : 'jetpack_security_t1' ), $this->product_slugs( $purchases ) );
+		$stored = get_option( Wpcom_Products::PURCHASES_LAST_FETCHED_OPTION );
+		$this->assertSame( 123, $stored['blog_id'] ?? null );
+		$this->assertEqualsWithDelta( $expected_fetches ? time() : time() - $age, $stored['fetched_at'] ?? 0, 5 );
+	}
+
+	/**
+	 * Data provider for test_stored_purchases_answer_within_the_hour.
+	 *
+	 * @return array
+	 */
+	public static function provide_stored_purchases() {
+		return array(
+			'under an hour old' => array( 30 * MINUTE_IN_SECONDS, 123, false, 0 ),
+			'over an hour old'  => array( HOUR_IN_SECONDS + 1, 123, false, 1 ),
+			'for another site'  => array( 60, 456, false, 1 ),
+			'refresh forced'    => array( 60, 123, true, 1 ),
+			'nothing stored'    => array( null, 123, false, 1 ),
+		);
+	}
+
+	/**
+	 * Once the stored purchases are stale, only the request holding the lock asks WPCOM; the others serve them.
+	 *
+	 * @param bool $object_cache Whether the site has a persistent object cache.
+	 * @param bool $lock_held    Whether another request holds the lock.
+	 *
+	 * @dataProvider provide_refresh_lock
+	 */
+	#[DataProvider( 'provide_refresh_lock' )]
+	public function test_stale_purchases_refresh_under_one_lock( $object_cache, $lock_held ) {
+		add_filter( 'pre_http_request', array( $this, 'succeed_http_request' ) );
+		$this->store_purchases( DAY_IN_SECONDS );
+		wp_using_ext_object_cache( $object_cache );
+		if ( $object_cache && $lock_held ) {
+			wp_cache_add( Wpcom_Products::PURCHASES_REFRESH_LOCK_NAME, 'another request', Wpcom_Products::PURCHASES_REFRESH_LOCK_GROUP );
+		}
+		$this->wpdb->lock_held = $lock_held;
+
+		$purchases = Wpcom_Products::get_site_current_purchases();
+
+		$this->assertSame( $lock_held ? 0 : 1, $this->http_calls );
+		$this->assertSame( array( $lock_held ? 'jetpack_security_t1' : 'jetpack_complete' ), $this->product_slugs( $purchases ) );
+
+		$lock_queries = array_values( preg_grep( '/' . Wpcom_Products::PURCHASES_REFRESH_LOCK_NAME . '/', $this->wpdb->queries ) );
+		if ( $object_cache ) {
+			$this->assertSame( array(), $lock_queries, 'A site with an object cache locks without SQL.' );
+			$this->assertSame( $lock_held ? 'another request' : false, wp_cache_get( Wpcom_Products::PURCHASES_REFRESH_LOCK_NAME, Wpcom_Products::PURCHASES_REFRESH_LOCK_GROUP ), 'Only a lock this request took is released.' );
+		} else {
+			$this->assertStringStartsWith( 'INSERT IGNORE', $lock_queries[0] ?? '' );
+			$this->assertCount( $lock_held ? 0 : 1, preg_grep( '/^DELETE /', $lock_queries ), 'Only a lock this request took is released.' );
+		}
+	}
+
+	/**
+	 * Data provider for test_stale_purchases_refresh_under_one_lock.
+	 *
+	 * @return array
+	 */
+	public static function provide_refresh_lock() {
+		return array(
+			'object cache, lock free' => array( true, false ),
+			'object cache, lock held' => array( true, true ),
+			'options row, lock free'  => array( false, false ),
+			'options row, lock held'  => array( false, true ),
+		);
+	}
+
+	/**
+	 * A failed lookup holds later requests off WPCOM, which serve stored purchases meanwhile when there are any.
+	 *
+	 * @param int|null $stored_age Seconds since the stored purchases were fetched, or null when none are stored.
+	 *
+	 * @dataProvider provide_failure_backoff
+	 */
+	#[DataProvider( 'provide_failure_backoff' )]
+	public function test_failed_lookup_backs_off_across_requests( $stored_age ) {
+		add_filter( 'pre_http_request', array( $this, 'fail_http_request' ) );
+		if ( null !== $stored_age ) {
+			$this->store_purchases( $stored_age );
+		}
+
+		$first = Wpcom_Products::get_site_current_purchases();
+		$this->start_new_request();
+		$second = Wpcom_Products::get_site_current_purchases();
+
+		$this->assertSame( 1, $this->http_calls );
+		foreach ( array( $first, $second ) as $purchases ) {
+			if ( null === $stored_age ) {
+				$this->assertInstanceOf( WP_Error::class, $purchases );
+			} else {
+				$this->assertSame( array( 'jetpack_security_t1' ), $this->product_slugs( $purchases ) );
+			}
+		}
+	}
+
+	/**
+	 * Data provider for test_failed_lookup_backs_off_across_requests.
+	 *
+	 * @return array
+	 */
+	public static function provide_failure_backoff() {
+		return array(
+			'nothing stored'         => array( null ),
+			'stale purchases stored' => array( DAY_IN_SECONDS ),
+		);
+	}
+
+	/**
+	 * A plan or product change marks the stored purchases stale, and a new connection forgets them.
+	 *
+	 * @param callable $change        Triggers the change.
+	 * @param bool     $still_stored  Whether the purchases stay stored, to serve while one request refreshes them.
+	 *
+	 * @dataProvider provide_purchases_changes
+	 */
+	#[DataProvider( 'provide_purchases_changes' )]
+	public function test_purchases_changes_invalidate_the_stored_purchases( $change, $still_stored ) {
+		add_filter( 'pre_http_request', array( $this, 'succeed_http_request' ) );
+		update_option( 'jetpack_active_plan', array( 'product_slug' => 'jetpack_free' ) );
+		Wpcom_Products::register_purchases_cache_invalidation();
+		$this->store_purchases( 60 );
+
+		$change();
+		$stored = get_option( Wpcom_Products::PURCHASES_LAST_FETCHED_OPTION );
+		$this->start_new_request();
+		$purchases = Wpcom_Products::get_site_current_purchases();
+
+		$this->assertSame( $still_stored ? 0 : null, $stored['fetched_at'] ?? null );
+		$this->assertSame( 1, $this->http_calls );
+		$this->assertSame( array( 'jetpack_complete' ), $this->product_slugs( $purchases ) );
+	}
+
+	/**
+	 * Data provider for test_purchases_changes_invalidate_the_stored_purchases.
+	 *
+	 * @return array
+	 */
+	public static function provide_purchases_changes() {
+		return array(
+			'plan changed'       => array( fn() => update_option( 'jetpack_active_plan', array( 'product_slug' => 'jetpack_complete' ) ), true ),
+			'products first set' => array( fn() => add_option( 'jetpack_site_products', array( array( 'product_slug' => 'jetpack_backup_t1' ) ) ), true ),
+			'site registered'    => array( fn() => do_action( 'jetpack_site_registered', 123, 'secret', true ), false ),
+			'site disconnected'  => array( fn() => do_action( 'jetpack_site_disconnected' ), false ),
+		);
+	}
+
+	/**
+	 * On WordPress.com Simple nothing is stored or locked, and a render still asks WPCOM once.
+	 */
+	public function test_simple_neither_stores_nor_locks() {
+		Constants::set_constant( 'IS_WPCOM', true );
 		add_filter( 'pre_set_transient_' . Wpcom_Products::MY_JETPACK_PURCHASES_TRANSIENT_KEY, '__return_false' );
 		add_filter( 'pre_http_request', array( $this, 'succeed_http_request' ) );
+		Wpcom_Products::register_purchases_cache_invalidation();
 
 		$first  = Wpcom_Products::get_site_current_purchases();
 		$second = Wpcom_Products::get_site_current_purchases();
 
-		$this->assertFalse( get_transient( Wpcom_Products::MY_JETPACK_PURCHASES_TRANSIENT_KEY ), 'The transient retained, so this test would pass without the memo.' );
+		$this->assertSame( 1, $this->http_calls );
 		$this->assertSame( array( 'jetpack_complete' ), $this->product_slugs( $first ) );
 		$this->assertEquals( $first, $second );
-		$this->assertSame( 1, $this->http_calls );
+		$this->assertFalse( get_option( Wpcom_Products::PURCHASES_LAST_FETCHED_OPTION ) );
+		$this->assertSame( array(), preg_grep( '/' . Wpcom_Products::PURCHASES_REFRESH_LOCK_NAME . '/', $this->wpdb->queries ) );
+		$this->assertFalse( has_action( 'update_option_jetpack_active_plan' ) );
 	}
 
 	/**
@@ -152,159 +429,5 @@ class Wpcom_Products_Purchases_Test extends TestCase {
 		$purchases = Wpcom_Products::get_site_current_purchases();
 
 		$this->assertSame( array( 'jetpack_security_t1' ), $this->product_slugs( $purchases ) );
-	}
-
-	/**
-	 * A fetch stores what it fetched for requests that miss the lock, and resetting the cache forgets it.
-	 */
-	public function test_fetch_stores_the_purchases_until_the_cache_is_reset() {
-		add_filter( 'pre_http_request', array( $this, 'succeed_http_request' ) );
-
-		Wpcom_Products::get_site_current_purchases();
-		$stored = get_option( Wpcom_Products::PURCHASES_LAST_FETCHED_OPTION );
-
-		$this->assertSame( array( 'jetpack_complete' ), $this->product_slugs( $stored['purchases'] ?? null ) );
-		$this->assertEqualsWithDelta( time(), $stored['fetched_at'] ?? 0, 5 );
-
-		Wpcom_Products::reset_purchases_cache();
-
-		$this->assertFalse( get_option( Wpcom_Products::PURCHASES_LAST_FETCHED_OPTION ) );
-	}
-
-	/**
-	 * Requests that miss the cache together ask WPCOM once, while the others serve the last fetch.
-	 *
-	 * @param string   $lock             The lock row: free, held by another request, or stale.
-	 * @param int|null $fetched_ago      Seconds since another request stored a fetch, or null when none is stored.
-	 * @param int      $expected_fetches How many times WPCOM should be asked.
-	 *
-	 * @dataProvider concurrent_refresh_data
-	 */
-	#[DataProvider( 'concurrent_refresh_data' )]
-	public function test_lookup_while_another_request_refreshes( $lock, $fetched_ago, $expected_fetches ) {
-		global $wpdb;
-
-		add_filter( 'pre_http_request', array( $this, 'succeed_http_request' ) );
-
-		$stored_row = null === $fetched_ago ? null : serialize( // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize
-			array(
-				'purchases'  => array( (object) array( 'product_slug' => 'jetpack_complete' ) ),
-				'fetched_at' => time() - $fetched_ago,
-			)
-		);
-
-		// No real database here, so stand in one holding what the other request wrote.
-		$original_wpdb = $wpdb;
-		$wpdb          = new class( $lock, $stored_row ) extends \Db_Less_Wpdb { // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
-			/**
-			 * The lock row.
-			 *
-			 * @var string
-			 */
-			private $lock;
-
-			/**
-			 * The last fetch as stored, when another request stored one.
-			 *
-			 * @var string|null
-			 */
-			private $stored_row;
-
-			/**
-			 * Lock values this request deleted.
-			 *
-			 * @var string[]
-			 */
-			public $released = array();
-
-			/**
-			 * Constructor.
-			 *
-			 * @param string      $lock       The lock row.
-			 * @param string|null $stored_row The last fetch as stored.
-			 */
-			public function __construct( $lock, $stored_row ) {
-				parent::__construct();
-				$this->lock       = $lock;
-				$this->stored_row = $stored_row;
-			}
-
-			/**
-			 * Answer the lock queries.
-			 *
-			 * @param string $query The SQL query.
-			 * @return int|bool
-			 */
-			public function query( $query ) {
-				if ( false === strpos( $query, Wpcom_Products::PURCHASES_REFRESH_LOCK_NAME ) ) {
-					return parent::query( $query );
-				}
-				if ( 0 === strpos( $query, 'INSERT' ) ) {
-					return 'free' === $this->lock ? 1 : 0;
-				}
-				return 'stale' === $this->lock ? 1 : 0;
-			}
-
-			/**
-			 * Return the last fetch another request stored.
-			 *
-			 * @param string|null $query The SQL query.
-			 * @param int         $x     Column.
-			 * @param int         $y     Row.
-			 * @return string|null
-			 */
-			public function get_var( $query = null, $x = 0, $y = 0 ) {
-				if ( false === strpos( (string) $query, Wpcom_Products::PURCHASES_LAST_FETCHED_OPTION ) ) {
-					return parent::get_var( $query, $x, $y );
-				}
-				return $this->stored_row;
-			}
-
-			/**
-			 * Record a released lock.
-			 *
-			 * @param string       $table        Table name.
-			 * @param array        $where        Columns to match.
-			 * @param array|string $where_format Formats.
-			 * @return int|false
-			 */
-			public function delete( $table, $where, $where_format = null ) {
-				if ( isset( $where['option_name'] ) && Wpcom_Products::PURCHASES_REFRESH_LOCK_NAME === $where['option_name'] ) {
-					$this->released[] = $where['option_value'];
-					return 1;
-				}
-				return parent::delete( $table, $where, $where_format );
-			}
-		};
-		$wpdb->set_prefix( $original_wpdb->base_prefix );
-
-		$purchases = null;
-		$released  = array();
-		try {
-			$purchases = Wpcom_Products::get_site_current_purchases();
-			$released  = $wpdb->released;
-		} finally {
-			$wpdb = $original_wpdb; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
-		}
-
-		$this->assertSame( $expected_fetches, $this->http_calls );
-		$this->assertSame( array( 'jetpack_complete' ), $this->product_slugs( $purchases ) );
-		$this->assertCount( 'held' === $lock ? 0 : 1, $released, 'Only a lock this request took is released.' );
-	}
-
-	/**
-	 * Data provider for test_lookup_while_another_request_refreshes.
-	 *
-	 * @return array
-	 */
-	public static function concurrent_refresh_data() {
-		return array(
-			'lock held, recent fetch served'           => array( 'held', 30, 0 ),
-			'lock held, fetch over a minute old'       => array( 'held', 600, 1 ),
-			'lock held, nothing stored, fetched'       => array( 'held', null, 1 ),
-			'lock taken just after another fetch'      => array( 'free', 0, 0 ),
-			'lock taken, last fetch too old, fetch'    => array( 'free', 30, 1 ),
-			'abandoned lock taken over, then released' => array( 'stale', null, 1 ),
-		);
 	}
 }

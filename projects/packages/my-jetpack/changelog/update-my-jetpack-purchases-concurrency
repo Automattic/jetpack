@@ -1,4 +1,4 @@
 Significance: patch
-Type: fixed
+Type: changed
 
-Ask WordPress.com for the site's purchases once when several requests need them at the same time.
+Reuse the site's purchases for up to an hour, refreshing them in one request at a time and after a plan or product change, so WordPress.com is asked far less often.

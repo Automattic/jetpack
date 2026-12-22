@@ -10,6 +10,7 @@ namespace Automattic\Jetpack\My_Jetpack;
 use Automattic\Jetpack\Connection\Client;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Current_Plan;
+use Automattic\Jetpack\Status\Host;
 use Automattic\Jetpack\Status\Visitor;
 use Jetpack_Options;
 use WP_Error;
@@ -44,25 +45,46 @@ class Wpcom_Products {
 	const MY_JETPACK_PURCHASES_CACHE_DURATION = 5;
 
 	/**
-	 * The option holding the last purchases fetched from WPCOM and when, served while another request refreshes them
+	 * The option holding the last purchases fetched from WPCOM, with when and for which site
 	 *
 	 * @var string
 	 */
 	const PURCHASES_LAST_FETCHED_OPTION = 'my_jetpack_purchases_last_fetched';
 
 	/**
-	 * How old, in seconds, the stored purchases may be and still answer while another request refreshes them
+	 * How long, in seconds, the stored purchases answer before one request refreshes them
 	 *
 	 * @var int
 	 */
-	const PURCHASES_LAST_FETCHED_MAX_AGE = 60;
+	const PURCHASES_LAST_FETCHED_MAX_AGE = HOUR_IN_SECONDS;
 
 	/**
-	 * The option row that lets only one request at a time fetch the purchases from WPCOM
+	 * Transient that holds every request off WPCOM for a while after a purchases lookup fails
+	 *
+	 * @var string
+	 */
+	const PURCHASES_BACKOFF_TRANSIENT_KEY = 'my-jetpack-purchases-backoff';
+
+	/**
+	 * How long, in seconds, requests wait after a failed purchases lookup before asking WPCOM again
+	 *
+	 * @var int
+	 */
+	const PURCHASES_BACKOFF_DURATION = 2 * MINUTE_IN_SECONDS;
+
+	/**
+	 * The key of the lock that lets only one request at a time refresh the stored purchases
 	 *
 	 * @var string
 	 */
 	const PURCHASES_REFRESH_LOCK_NAME = 'my_jetpack_purchases_refresh_lock';
+
+	/**
+	 * The object cache group of the refresh lock
+	 *
+	 * @var string
+	 */
+	const PURCHASES_REFRESH_LOCK_GROUP = 'my_jetpack';
 
 	/**
 	 * How long, in seconds, before a refresh lock a request never released can be taken over
@@ -394,45 +416,61 @@ class Wpcom_Products {
 	/**
 	 * Gets the site purchases from WPCOM.
 	 *
+	 * Outside WordPress.com Simple, the last successful lookup is stored for the site and answers
+	 * for up to an hour; after that one request refreshes it while the others keep serving it.
+	 *
+	 * @since $$next-version$$ Added the `$force_refresh` parameter.
+	 *
+	 * @param bool $force_refresh Whether to ask WPCOM even when the stored purchases are recent, e.g. right after a checkout.
 	 * @return Object|WP_Error
 	 */
-	public static function get_site_current_purchases() {
-		// Read the cache first, so a memo can never outrank a warm lookup.
-		$stored_purchases = get_transient( self::MY_JETPACK_PURCHASES_TRANSIENT_KEY );
-		if ( $stored_purchases !== false ) {
-			return $stored_purchases;
+	public static function get_site_current_purchases( $force_refresh = false ) {
+		if ( ! $force_refresh ) {
+			// Read the cache first, so a memo can never outrank a warm lookup.
+			$cached_purchases = get_transient( self::MY_JETPACK_PURCHASES_TRANSIENT_KEY );
+			if ( $cached_purchases !== false ) {
+				return $cached_purchases;
+			}
+
+			/*
+			 * Checked after the transient so it can never outrank a warm cache, but kept so a
+			 * dashboard render still makes a single WPCOM request when the transient write is dropped.
+			 */
+			if ( self::$site_purchases !== null && time() < self::$site_purchases_expires ) {
+				return self::$site_purchases;
+			}
 		}
 
-		/*
-		 * Checked after the transient so it can never outrank a warm cache, but kept so a
-		 * dashboard render still makes a single WPCOM request when the transient write is dropped.
-		 */
-		if ( self::$site_purchases !== null && time() < self::$site_purchases_expires ) {
-			return self::$site_purchases;
+		// Simple needs no stored copy or lock for this lookup.
+		if ( ( new Host() )->is_wpcom_simple() ) {
+			return static::get_request_failure( self::PURCHASES_REQUEST_LABEL ) ?? self::fetch_site_current_purchases();
+		}
+
+		$stored = self::get_stored_purchases();
+		if ( null !== $stored && ! $force_refresh && time() - $stored['fetched_at'] < self::PURCHASES_LAST_FETCHED_MAX_AGE ) {
+			return self::remember_purchases( $stored['data'] );
 		}
 
 		$request_failure = static::get_request_failure( self::PURCHASES_REQUEST_LABEL );
-		if ( null !== $request_failure ) {
-			return $request_failure;
+		if ( null !== $request_failure || get_transient( self::PURCHASES_BACKOFF_TRANSIENT_KEY ) ) {
+			return null !== $stored ? self::remember_purchases( $stored['data'] ) : ( $request_failure ?? new WP_Error( 'purchases_state_fetch_failed' ) );
 		}
 
-		// Requests that miss the cache together would each ask WPCOM, so only the one holding the lock does.
+		// With nothing to serve meanwhile, waiting on another request's refresh would leave this one without purchases.
+		if ( null === $stored ) {
+			return self::fetch_site_current_purchases();
+		}
+
 		$lock = self::acquire_purchases_refresh_lock();
+		if ( null === $lock ) {
+			return self::remember_purchases( $stored['data'] );
+		}
 
 		try {
-			// The lock holder reuses only a fetch from moments ago; the others serve one up to a minute old instead of asking WPCOM too.
-			$stored = self::get_last_fetched_purchases( null !== $lock ? self::MY_JETPACK_PURCHASES_CACHE_DURATION : self::PURCHASES_LAST_FETCHED_MAX_AGE );
-			if ( null === $stored ) {
-				return self::fetch_site_current_purchases();
-			}
-
-			self::$site_purchases         = $stored;
-			self::$site_purchases_expires = time() + self::MY_JETPACK_PURCHASES_CACHE_DURATION;
-			return $stored;
+			$purchases = self::fetch_site_current_purchases();
+			return is_wp_error( $purchases ) ? self::remember_purchases( $stored['data'] ) : $purchases;
 		} finally {
-			if ( null !== $lock ) {
-				self::release_purchases_refresh_lock( $lock );
-			}
+			self::release_purchases_refresh_lock( $lock );
 		}
 	}
 
@@ -442,7 +480,8 @@ class Wpcom_Products {
 	 * @return Object|WP_Error
 	 */
 	private static function fetch_site_current_purchases() {
-		$site_id = Jetpack_Options::get_option( 'id' );
+		$site_id   = (int) Jetpack_Options::get_option( 'id' );
+		$is_simple = ( new Host() )->is_wpcom_simple();
 
 		$response = Client::wpcom_json_api_request_as_blog(
 			sprintf( '/upgrades?site=%d', $site_id ),
@@ -454,6 +493,9 @@ class Wpcom_Products {
 		if ( 200 !== wp_remote_retrieve_response_code( $response ) ) {
 			$error = new WP_Error( 'purchases_state_fetch_failed' );
 			static::set_request_failure( self::PURCHASES_REQUEST_LABEL, $error );
+			if ( ! $is_simple ) {
+				set_transient( self::PURCHASES_BACKOFF_TRANSIENT_KEY, 1, self::PURCHASES_BACKOFF_DURATION );
+			}
 			return $error;
 		}
 
@@ -462,62 +504,77 @@ class Wpcom_Products {
 		// Set short transient to help with repeated lookups on the same page load
 		set_transient( self::MY_JETPACK_PURCHASES_TRANSIENT_KEY, $purchases, self::MY_JETPACK_PURCHASES_CACHE_DURATION );
 
+		if ( ! $is_simple && is_array( $purchases ) ) {
+			update_option(
+				self::PURCHASES_LAST_FETCHED_OPTION,
+				array(
+					'data'       => $purchases,
+					'fetched_at' => time(),
+					'blog_id'    => $site_id,
+				),
+				false
+			);
+		}
+
+		return self::remember_purchases( $purchases );
+	}
+
+	/**
+	 * Keep purchases in the in-process memo, so the rest of this request reuses them.
+	 *
+	 * @param mixed $purchases The purchases.
+	 * @return mixed The same purchases.
+	 */
+	private static function remember_purchases( $purchases ) {
 		self::$site_purchases         = $purchases;
 		self::$site_purchases_expires = time() + self::MY_JETPACK_PURCHASES_CACHE_DURATION;
-
-		update_option(
-			self::PURCHASES_LAST_FETCHED_OPTION,
-			array(
-				'purchases'  => $purchases,
-				'fetched_at' => time(),
-			),
-			false
-		);
-
 		return $purchases;
 	}
 
 	/**
-	 * Gets the purchases another request stored, read from the database rather than this request's option cache.
+	 * Gets the purchases last stored for this site.
 	 *
-	 * @param int $max_age How old, in seconds, they may be.
-	 * @return mixed|null Null when none are stored, or when they are older than allowed.
+	 * @return array|null The `data` and `fetched_at`, or null when none are stored for the site as connected now.
 	 */
-	private static function get_last_fetched_purchases( $max_age ) {
-		global $wpdb;
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- get_option() still holds what this request loaded before another one stored a refresh.
-		$row    = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::PURCHASES_LAST_FETCHED_OPTION ) );
-		$stored = maybe_unserialize( (string) $row );
-		if ( ! is_array( $stored ) || ! array_key_exists( 'purchases', $stored ) || ! isset( $stored['fetched_at'] ) ) {
+	private static function get_stored_purchases() {
+		$stored = get_option( self::PURCHASES_LAST_FETCHED_OPTION );
+		if ( ! is_array( $stored ) || ! isset( $stored['data'] ) || ! isset( $stored['fetched_at'] ) || ! isset( $stored['blog_id'] ) ) {
 			return null;
 		}
 
-		if ( time() - (int) $stored['fetched_at'] >= $max_age ) {
+		if ( (int) $stored['blog_id'] !== (int) Jetpack_Options::get_option( 'id' ) ) {
 			return null;
 		}
 
-		return $stored['purchases'];
+		return array(
+			'data'       => $stored['data'],
+			'fetched_at' => (int) $stored['fetched_at'],
+		);
 	}
 
 	/**
-	 * Take the lock for fetching the purchases from WPCOM.
+	 * Take the lock for refreshing the stored purchases.
 	 *
 	 * @return string|null The lock's value, to release it with, or null when another request holds it.
 	 */
 	private static function acquire_purchases_refresh_lock() {
-		global $wpdb;
-
 		$now = time();
 		// The time it was taken, then digits that tell this request's lock from any other.
 		$value = sprintf( '%d.%09d', $now, wp_rand( 0, 999999999 ) );
+
+		// An atomic add in the shared cache needs no SQL, and stays off the options rows that cache fronts.
+		if ( wp_using_ext_object_cache() ) {
+			return wp_cache_add( self::PURCHASES_REFRESH_LOCK_NAME, $value, self::PURCHASES_REFRESH_LOCK_GROUP, self::PURCHASES_REFRESH_LOCK_EXPIRES_AFTER ) ? $value : null;
+		}
+
+		global $wpdb;
 
 		// INSERT IGNORE adds the row only when there is none, as WP_Upgrader::create_lock() does.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The Options API cannot add a row only when it is missing.
 		$taken = $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'off')", self::PURCHASES_REFRESH_LOCK_NAME, $value ) );
 
 		if ( false === $taken ) {
-			// A database error, not a lock held elsewhere: fetch rather than leave every request without purchases.
+			// A database error, not a lock held elsewhere: refresh rather than serve old purchases indefinitely.
 			return $value;
 		}
 
@@ -531,15 +588,22 @@ class Wpcom_Products {
 	}
 
 	/**
-	 * Release the lock for fetching the purchases from WPCOM.
+	 * Release the lock for refreshing the stored purchases.
 	 *
 	 * @param string $lock The value acquire_purchases_refresh_lock() returned.
 	 * @return void
 	 */
 	private static function release_purchases_refresh_lock( $lock ) {
+		// Matching the value leaves the lock alone when another request has since taken it over.
+		if ( wp_using_ext_object_cache() ) {
+			if ( wp_cache_get( self::PURCHASES_REFRESH_LOCK_NAME, self::PURCHASES_REFRESH_LOCK_GROUP, true ) === $lock ) {
+				wp_cache_delete( self::PURCHASES_REFRESH_LOCK_NAME, self::PURCHASES_REFRESH_LOCK_GROUP );
+			}
+			return;
+		}
+
 		global $wpdb;
 
-		// Matching the value leaves the row alone when another request has since taken the lock over.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The lock row is not written through the Options API.
 		$wpdb->delete(
 			$wpdb->options,
@@ -548,6 +612,46 @@ class Wpcom_Products {
 				'option_value' => $lock,
 			)
 		);
+	}
+
+	/**
+	 * Hook the events that change the site's purchases or the connection they belong to.
+	 *
+	 * Initializer::init() calls this before its gate, since WPCOM's post-purchase refresh can land where My Jetpack is off.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return void
+	 */
+	public static function register_purchases_cache_invalidation() {
+		if ( ( new Host() )->is_wpcom_simple() ) {
+			return;
+		}
+
+		// WPCOM requests the signed site data route after a purchase, which rewrites these when they change.
+		foreach ( array( 'jetpack_active_plan', 'jetpack_site_products' ) as $option ) {
+			add_action( "add_option_{$option}", array( __CLASS__, 'expire_stored_purchases' ), 10, 0 );
+			add_action( "update_option_{$option}", array( __CLASS__, 'expire_stored_purchases' ), 10, 0 );
+		}
+
+		// Stored purchases belong to the site as connected, and must not answer for it registered again.
+		add_action( 'jetpack_site_registered', array( __CLASS__, 'reset_purchases_cache' ), 10, 0 );
+		add_action( 'jetpack_site_disconnected', array( __CLASS__, 'reset_purchases_cache' ), 10, 0 );
+	}
+
+	/**
+	 * Mark the stored purchases stale, so the next lookup past the 5-second cache refreshes them.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return void
+	 */
+	public static function expire_stored_purchases() {
+		$stored = get_option( self::PURCHASES_LAST_FETCHED_OPTION );
+		if ( is_array( $stored ) && ! empty( $stored['fetched_at'] ) ) {
+			$stored['fetched_at'] = 0;
+			update_option( self::PURCHASES_LAST_FETCHED_OPTION, $stored, false );
+		}
 	}
 
 	/**
@@ -582,8 +686,8 @@ class Wpcom_Products {
 	}
 
 	/**
-	 * Forget the cached site purchases — the in-process memo, the memoized failure, the
-	 * transient and the last fetch — so the next call asks WPCOM again.
+	 * Forget the cached site purchases — the in-process memo, the failure back-off, the
+	 * transient and the stored purchases — so the next call asks WPCOM again.
 	 *
 	 * @return void
 	 */
@@ -592,6 +696,7 @@ class Wpcom_Products {
 		self::$site_purchases_expires = 0;
 		unset( static::$wpcom_request_failures[ self::PURCHASES_REQUEST_LABEL ] );
 		delete_transient( self::MY_JETPACK_PURCHASES_TRANSIENT_KEY );
+		delete_transient( self::PURCHASES_BACKOFF_TRANSIENT_KEY );
 		delete_option( self::PURCHASES_LAST_FETCHED_OPTION );
 	}
 
