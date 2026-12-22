@@ -368,17 +368,19 @@ class Settings_Test extends BaseTestCase {
 		Current_Plan::update_from_site_record( array( 'plan' => array( 'product_slug' => 'jetpack_free' ) ) );
 		$this->assertFalse( ( new Settings() )->add_script_data( array() )['newsletter']['customEmailFooterSupported'] );
 
-		Current_Plan::update_from_site_record(
-			array(
-				'plan' => array(
-					'product_slug' => 'jetpack_growth_yearly',
-					'features'     => array( 'active' => array( 'custom-newsletter-email-footer' ) ),
-				),
-			)
-		);
-		$this->assertTrue( ( new Settings() )->add_script_data( array() )['newsletter']['customEmailFooterSupported'] );
-
-		Current_Plan::update_from_site_record( array( 'plan' => array( 'product_slug' => 'jetpack_free' ) ) );
+		try {
+			Current_Plan::update_from_site_record(
+				array(
+					'plan' => array(
+						'product_slug' => 'jetpack_growth_yearly',
+						'features'     => array( 'active' => array( 'custom-newsletter-email-footer' ) ),
+					),
+				)
+			);
+			$this->assertTrue( ( new Settings() )->add_script_data( array() )['newsletter']['customEmailFooterSupported'] );
+		} finally {
+			Current_Plan::update_from_site_record( array( 'plan' => array( 'product_slug' => 'jetpack_free' ) ) );
+		}
 	}
 
 	/**

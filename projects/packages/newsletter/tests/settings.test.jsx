@@ -804,5 +804,21 @@ describe( 'NewsletterSettingsApp', () => {
 			} );
 			expect( emailFooterProps.current.hasChanges ).toBe( false );
 		} );
+
+		it( 'keeps the staged footer fields when saving fails', async () => {
+			getScriptData.mockReturnValue( { newsletter: { customEmailFooterSupported: true } } );
+			updateSettings.mockRejectedValueOnce( new Error( 'Network error' ) );
+			render( <NewsletterSettingsApp /> );
+
+			await expect( screen.findByTestId( 'email-footer-section' ) ).resolves.toBeInTheDocument();
+			act( () => {
+				emailFooterProps.current.onChange( { jetpack_subscriptions_copyright: 'Pineapple Press' } );
+			} );
+			await act( async () => emailFooterProps.current.onSave() );
+
+			expect( console ).toHaveErrored();
+			expect( emailFooterProps.current.hasChanges ).toBe( true );
+			expect( emailFooterProps.current.isSaving ).toBe( false );
+		} );
 	} );
 } );
