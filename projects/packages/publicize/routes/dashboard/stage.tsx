@@ -116,7 +116,13 @@ const Dashboard = () => {
 	);
 	const activeTab = resolveTab( search.tab );
 
-	const actions = activeTab === 'overview' && ! socialOff ? <AddAccountAction /> : null;
+	const hasConnections = useSelect(
+		select => ( select( socialStore ).getConnections() ?? [] ).length > 0,
+		[]
+	);
+	// With no accounts yet, the Overview lists every platform itself.
+	const actions =
+		activeTab === 'overview' && ! socialOff && hasConnections ? <AddAccountAction /> : null;
 
 	// Initialize analytics once per mount so subsequent `recordEvent` calls
 	// queue with a user identity attached. Mirrors the Newsletter chassis.

@@ -50,3 +50,11 @@
 .jetpack-social-overview__connections-wrapper.jetpack-social-overview__connections-wrapper {
 	padding-top: 0;
 }
+
+.jetpack-social-overview__platforms {
+	padding-block: var(--wpds-dimension-padding-sm);
+}
+
+.jetpack-social-overview__platforms-description {
+	color: var(--wpds-color-foreground-content-neutral-weak);
+}

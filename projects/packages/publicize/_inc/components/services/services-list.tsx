@@ -1,11 +1,16 @@
 import { useSelect } from '@wordpress/data';
-import { useMemo } from '@wordpress/element';
+import { createContext, useContext, useMemo } from '@wordpress/element';
 import { Card } from '@wordpress/ui';
 import { store } from '../../social-store';
 import { Connection } from '../../social-store/types';
 import { ServiceItem } from './service-item';
 import styles from './style.module.scss';
 import { useSupportedServices } from './use-supported-services';
+
+/**
+ * A service whose panel starts open, for a caller that opens the list to connect it.
+ */
+export const OpenServiceContext = createContext< string | null >( null );
 
 /**
  * Services list component
@@ -35,6 +40,7 @@ export function ServicesList() {
 	}, [ allConnections ] );
 
 	const reconnectingAccount = useSelect( select => select( store ).getReconnectingAccount(), [] );
+	const openService = useContext( OpenServiceContext );
 
 	return (
 		<Card.Root>
@@ -44,7 +50,9 @@ export function ServicesList() {
 						<ServiceItem
 							service={ service }
 							serviceConnections={ connections[ service.id ] || [] }
-							isPanelDefaultOpen={ reconnectingAccount?.service_name === service.id }
+							isPanelDefaultOpen={
+								( reconnectingAccount?.service_name ?? openService ) === service.id
+							}
 						/>
 					</li>
 				) ) }

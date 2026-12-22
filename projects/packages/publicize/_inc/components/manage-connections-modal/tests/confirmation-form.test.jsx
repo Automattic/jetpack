@@ -4,6 +4,7 @@ import { useDispatch, useSelect } from '@wordpress/data';
 import { store as socialStore } from '../../../social-store';
 import { setup } from '../../../utils/test-factory';
 import { ConfirmationForm } from '../confirmation-form';
+import { FirstShareContext } from '../first-share';
 
 describe( 'ConfirmationForm', () => {
 	let stubCreateConnection;
@@ -66,31 +67,30 @@ describe( 'ConfirmationForm', () => {
 		);
 	};
 
-	test( 'renders the form with account options', () => {
+	test( 'asks to confirm the only account there is to connect', () => {
 		renderComponent();
 
-		expect( screen.getByText( /Select the account you'd like to connect/ ) ).toBeInTheDocument();
-		// Facebook should not show the main user account
-		expect( screen.queryByText( 'Test Account' ) ).not.toBeInTheDocument();
-		expect( screen.getByText( 'Additional User 1' ) ).toBeInTheDocument();
-		expect( screen.getByText( 'Additional User 2' ) ).toBeInTheDocument();
+		// Facebook offers no main user account, and Additional User 1 is connected: one account to confirm.
+		expect( screen.getByText( 'Share new posts to Additional User 2?' ) ).toBeInTheDocument();
+		expect( screen.queryByRole( 'radio' ) ).not.toBeInTheDocument();
 	} );
 
 	test( 'renders the form with main and additional account options', () => {
 		render( <ConfirmationForm keyringResult={ keyringResult2 } onComplete={ jest.fn() } /> );
 
-		expect( screen.getByText( /Select the account you'd like to connect/ ) ).toBeInTheDocument();
 		// LinkedIn should show the main user account
-		expect( screen.getByText( 'Social Testino' ) ).toBeInTheDocument();
-		expect( screen.getByText( 'JP Social Test Company' ) ).toBeInTheDocument();
-		expect( screen.getByText( 'Cats Company' ) ).toBeInTheDocument();
+		expect( screen.getAllByRole( 'radio' ).map( radio => radio.value ) ).toEqual( [
+			'abcd',
+			'123456789',
+			'987654321',
+		] );
+		expect( screen.getByRole( 'button', { name: 'Connect Social Testino' } ) ).toBeInTheDocument();
 	} );
 
 	test( 'submits the form successfully', async () => {
 		renderComponent();
 
-		await userEvent.click( screen.getByLabelText( 'Additional User 2' ) );
-		await userEvent.click( screen.getByText( 'Confirm' ) );
+		await userEvent.click( screen.getByRole( 'button', { name: 'Connect Additional User 2' } ) );
 
 		await waitFor( () =>
 			expect( stubCreateConnection ).toHaveBeenCalledWith(
@@ -112,7 +112,7 @@ describe( 'ConfirmationForm', () => {
 	test( 'marks connection as shared by default', async () => {
 		renderComponent( { canMarkAsShared: true } );
 
-		await userEvent.click( screen.getByText( 'Confirm' ) );
+		await userEvent.click( screen.getByRole( 'button', { name: 'Connect Additional User 2' } ) );
 
 		await waitFor( () =>
 			expect( stubCreateConnection ).toHaveBeenCalledWith(
@@ -134,9 +134,10 @@ describe( 'ConfirmationForm', () => {
 	test( 'does not mark connection as shared when unchecked', async () => {
 		renderComponent( { canMarkAsShared: true } );
 
-		// Uncheck the shared checkbox (it's checked by default)
-		await userEvent.click( screen.getByLabelText( 'Mark the connection as shared' ) );
-		await userEvent.click( screen.getByText( 'Confirm' ) );
+		await userEvent.click(
+			screen.getByRole( 'switch', { name: 'Other editors can share to it' } )
+		);
+		await userEvent.click( screen.getByRole( 'button', { name: 'Connect Additional User 2' } ) );
 
 		await waitFor( () =>
 			expect( stubCreateConnection ).toHaveBeenCalledWith(
@@ -155,6 +156,29 @@ describe( 'ConfirmationForm', () => {
 		);
 	} );
 
+	test( 'hands a first account to the first-share step, without the usual notice', async () => {
+		const onFirstConnect = jest.fn();
+		const onComplete = jest.fn();
+		render(
+			<FirstShareContext.Provider value={ onFirstConnect }>
+				<ConfirmationForm keyringResult={ keyringResult } onComplete={ onComplete } />
+			</FirstShareContext.Provider>
+		);
+
+		await userEvent.click( screen.getByRole( 'button', { name: 'Connect Additional User 2' } ) );
+
+		expect( stubCreateConnection ).toHaveBeenCalledWith(
+			expect.objectContaining( { external_user_ID: 'additional-2' } ),
+			expect.objectContaining( { display_name: 'Additional User 2' } ),
+			{ silent: true }
+		);
+		expect( onFirstConnect ).toHaveBeenCalledWith(
+			stubCreateConnection.mock.results[ 0 ].value,
+			expect.objectContaining( { id: 'facebook' } )
+		);
+		expect( onComplete ).toHaveBeenCalled();
+	} );
+
 	test( 'handles cancel button click', async () => {
 		const onCompleteMock = jest.fn();
 		renderComponent( { onComplete: onCompleteMock } );
@@ -167,9 +191,8 @@ describe( 'ConfirmationForm', () => {
 	test( 'displays already connected accounts', () => {
 		renderComponent();
 
-		expect( screen.getByText( 'Already connected' ) ).toBeInTheDocument();
-		expect( screen.getByText( 'Additional User 1' ) ).toBeInTheDocument();
-		expect( screen.queryByLabelText( 'Additional User 1' ) ).not.toBeInTheDocument(); // Should not be selectable
+		expect( screen.getByText( 'Additional User 1 is already connected.' ) ).toBeInTheDocument();
+		expect( screen.queryByRole( 'radio', { name: 'Additional User 1' } ) ).not.toBeInTheDocument();
 	} );
 
 	describe( 'empty account list', () => {
@@ -267,11 +290,12 @@ describe( 'ConfirmationForm', () => {
 			const stubReconnectWithAccount = setupSelectingAccount();
 			const onComplete = jest.fn();
 			renderComponent( { canMarkAsShared: true, onComplete } );
+			expect( screen.getByRole( 'radio', { name: 'Additional User 2' } ) ).toBeChecked();
 
 			expect( screen.getByText( /This connection has no Page or account/ ) ).toBeInTheDocument();
-			expect( screen.queryByLabelText( 'Mark the connection as shared' ) ).not.toBeInTheDocument();
+			expect( screen.queryByRole( 'switch' ) ).not.toBeInTheDocument();
 
-			await userEvent.click( screen.getByText( 'Confirm' ) );
+			await userEvent.click( screen.getByRole( 'button', { name: 'Connect Additional User 2' } ) );
 
 			expect( stubReconnectWithAccount ).toHaveBeenCalledWith( '42', 'additional-2' );
 			expect( stubCreateConnection ).not.toHaveBeenCalled();

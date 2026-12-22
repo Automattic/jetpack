@@ -1,50 +1,153 @@
 .confirmation {
+	display: flex;
+	flex-direction: column;
+	gap: var(--wpds-dimension-gap-xl);
+}
 
-	.header-text {
-		font-size: 1rem;
+.form {
+	display: flex;
+	flex-direction: column;
+	gap: var(--wpds-dimension-gap-lg);
+
+	p {
+		margin: 0;
+	}
+}
+
+.muted {
+	color: var(--wpds-color-foreground-content-neutral-weak);
+}
+
+.signed-in {
+	display: flex;
+	align-items: center;
+	gap: var(--wpds-dimension-gap-sm);
+	padding: var(--wpds-dimension-padding-sm) var(--wpds-dimension-padding-md);
+	border-radius: var(--wpds-border-radius-md);
+	background: var(--wpds-color-background-surface-success-weak);
+	color: var(--wpds-color-foreground-content-success);
+}
+
+.account-list {
+	border: 1px solid var(--wpds-color-stroke-surface-neutral);
+	border-radius: var(--wpds-border-radius-lg);
+	overflow: hidden;
+}
+
+.account-row {
+	display: flex;
+	align-items: center;
+	gap: var(--wpds-dimension-gap-md);
+	padding: var(--wpds-dimension-padding-md) var(--wpds-dimension-padding-lg);
+	cursor: pointer;
+
+	& + & {
+		border-block-start: 1px solid var(--wpds-color-stroke-surface-neutral);
 	}
 
-	.form {
-		margin-top: 2rem;
-		display: flex;
-		flex-direction: column;
-		gap: 2rem;
-
-		.accounts-list {
-			display: flex;
-			flex-direction: column;
-			gap: 1rem;
-		}
-
-		.account-input {
-			flex-shrink: 0;
-		}
-
-		.account-label {
-			display: flex;
-			align-items: center;
-			gap: 0.5rem;
-		}
-
+	&:has(input:checked) {
+		background: var(--wpds-color-background-surface-brand);
+		box-shadow: inset 3px 0 0 var(--wpds-color-stroke-interactive-brand);
 	}
 
-	.submit-wrap {
-		margin-top: 3rem;
+	input {
+		flex-shrink: 0;
+		margin: 0;
+	}
+}
+
+.account-name {
+	font-weight: var(--wpds-typography-font-weight-emphasis);
+}
+
+.avatar,
+.avatar-large {
+	position: relative;
+	flex-shrink: 0;
+	inline-size: 40px;
+	block-size: 40px;
+
+	img,
+	.initial {
+		display: grid;
+		place-items: center;
+		inline-size: 100%;
+		block-size: 100%;
+		border-radius: 50%;
+		object-fit: cover;
+	}
+
+	.initial {
+		background: var(--wpds-color-background-surface-neutral-weak);
+		border: 1px solid var(--wpds-color-stroke-surface-neutral);
+		font-weight: var(--wpds-typography-font-weight-emphasis);
+	}
+}
+
+.avatar-large {
+	inline-size: 72px;
+	block-size: 72px;
+	font-size: 1.5rem;
+}
+
+.badge {
+	position: absolute;
+	inset-inline-end: -4px;
+	inset-block-end: -4px;
+	display: grid;
+	place-items: center;
+	padding: 2px;
+	border-radius: 50%;
+	background: var(--wpds-color-background-surface-neutral);
+}
+
+.single {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--wpds-dimension-gap-sm);
+	padding-block: var(--wpds-dimension-padding-md);
+	text-align: center;
+
+	h3 {
+		margin: var(--wpds-dimension-gap-sm) 0 0;
+	}
+}
+
+.already-connected {
+	display: flex;
+	flex-direction: column;
+	gap: var(--wpds-dimension-gap-sm);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	color: var(--wpds-color-foreground-content-neutral-weak);
+
+	li {
 		display: flex;
-		gap: 1rem;
 		align-items: center;
-		justify-content: end;
+		gap: var(--wpds-dimension-gap-sm);
 	}
 
-	.profile-pic {
-		width: 2rem;
-		height: 2rem;
+	.avatar {
+		inline-size: 28px;
+		block-size: 28px;
 	}
+}
 
-	.account-info {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		font-size: 1rem;
+.submit-wrap {
+	display: flex;
+	justify-content: flex-end;
+	gap: var(--wpds-dimension-gap-sm);
+	padding-block-start: var(--wpds-dimension-padding-lg);
+	border-block-start: 1px solid var(--wpds-color-stroke-surface-neutral);
+
+	@media (max-width: 600px) {
+		flex-direction: column-reverse;
+
+		> * {
+			inline-size: 100%;
+			justify-content: center;
+		}
 	}
 }

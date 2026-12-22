@@ -1,13 +1,14 @@
 import { getRedirectUrl } from '@automattic/jetpack-components';
-import { CheckboxControl, Notice, Button } from '@wordpress/components';
+import { Notice } from '@wordpress/components';
 import { useDispatch, useSelect } from '@wordpress/data';
-import { useCallback, useMemo } from '@wordpress/element';
-import { __, _x } from '@wordpress/i18n';
+import { useCallback, useContext, useMemo, useState } from '@wordpress/element';
+import { __, _x, sprintf } from '@wordpress/i18n';
 import { store as noticesStore } from '@wordpress/notices';
-import { Link } from '@wordpress/ui';
+import { Button, Link, SwitchControl, Text } from '@wordpress/ui';
 import { store as socialStore } from '../../../social-store';
 import { KeyringResult } from '../../../social-store/types';
 import { useSupportedServices } from '../../services/use-supported-services';
+import { FirstShareContext } from '../first-share';
 import styles from './style.module.scss';
 import type { FormEvent } from 'react';
 
@@ -19,30 +20,38 @@ type ConfirmationFormProps = {
 
 type AccountOption = { label: string; value: string; profile_picture?: string };
 
-type AccountInfoProps = {
-	label: string;
-	profile_picture?: string;
-};
-
 /**
- * Account info
+ * An account's picture, or its initial when it has none.
  *
- * @param {AccountInfoProps} props - Component props
- *
- * @return {import('react').ReactNode} Account info component
+ * @param props         - Props.
+ * @param props.label   - Account name.
+ * @param props.picture - Picture URL.
+ * @param props.large   - The single-account size.
+ * @param props.badge   - Shown at the corner, such as the platform's icon.
+ * @return Avatar.
  */
-function AccountInfo( { label, profile_picture }: AccountInfoProps ) {
+function Avatar( {
+	label,
+	picture,
+	large,
+	badge,
+}: {
+	label: string;
+	picture?: string;
+	large?: boolean;
+	badge?: React.ReactNode;
+} ) {
 	return (
-		<div className={ styles[ 'account-info' ] }>
-			{ profile_picture ? (
-				<img className={ styles[ 'profile-pic' ] } src={ profile_picture } alt={ label } />
-			) : null }
-			<span>{ label }</span>
-		</div>
+		<span className={ styles[ large ? 'avatar-large' : 'avatar' ] } aria-hidden="true">
+			{ picture ? (
+				<img src={ picture } alt="" />
+			) : (
+				<span className={ styles.initial }>{ label.trim().charAt( 0 ).toUpperCase() }</span>
+			) }
+			{ badge ? <span className={ styles.badge }>{ badge }</span> : null }
+		</span>
 	);
 }
-
-const noop = () => {};
 
 /**
  * Maps the reason wpcom reported for an empty account list to copy the user can
@@ -113,6 +122,7 @@ export function ConfirmationForm( {
 	);
 
 	const { createErrorNotice } = useDispatch( noticesStore );
+	const onFirstConnect = useContext( FirstShareContext );
 
 	const service = supportedServices.find(
 		supportedService => supportedService.id === keyringResult.service
@@ -200,7 +210,7 @@ export function ConfirmationForm( {
 			const data = {
 				external_user_ID: service.supports.additional_users ? external_user_ID : undefined,
 				keyring_connection_ID: keyringResult.ID,
-				shared: formData.get( 'shared' ) === '1' ? true : undefined,
+				shared: formData.get( 'shared' ) ? true : undefined,
 			};
 
 			const accountInfo = accounts.not_connected.find(
@@ -211,13 +221,22 @@ export function ConfirmationForm( {
 				setReconnectingAccount( undefined );
 			}
 
-			// Do not await the connection creation to unblock the UI
-			createConnection( data, {
+			const optimistic = {
 				display_name: accountInfo?.label,
 				profile_picture: accountInfo?.profile_picture,
 				service_name: service.id,
 				external_id: external_user_ID.toString(),
-			} );
+			};
+
+			// A site's first account ends on the first-share step, which shows its own message.
+			if ( onFirstConnect ) {
+				onFirstConnect( createConnection( data, optimistic, { silent: true } ), service );
+				onComplete();
+				return;
+			}
+
+			// Do not await the connection creation to unblock the UI
+			createConnection( data, optimistic );
 
 			onComplete();
 		},
@@ -230,9 +249,9 @@ export function ConfirmationForm( {
 			createErrorNotice,
 			keyringResult.ID,
 			onComplete,
-			service.supports,
-			service.id,
 			accounts.not_connected,
+			onFirstConnect,
+			service,
 		]
 	);
 
@@ -252,133 +271,179 @@ export function ConfirmationForm( {
 		);
 	}
 
+	const choices = accounts.not_connected;
+	const firstChoice =
+		choices.find( option =>
+			reconnectingAccount && ! isSelectingAccount
+				? reconnectingAccount.service_name === service?.id &&
+					reconnectingAccount.external_id === option.value
+				: true
+		) ?? choices[ 0 ];
+	const [ selected, setSelected ] = useState( firstChoice?.value );
+	const onPick = useCallback(
+		( event: React.ChangeEvent< HTMLInputElement > ) => setSelected( event.target.value ),
+		[]
+	);
+	const selectedLabel = choices.find( option => option.value === selected )?.label ?? '';
+	const single = choices.length === 1 ? choices[ 0 ] : null;
+	const ServiceIcon = service?.icon;
+	const signedInAs = keyringResult.external_display || keyringResult.external_name;
+
+	const linkedInWarning = keyringResult?.show_linkedin_warning ? (
+		<Notice status="warning" isDismissible={ false }>
+			<p>
+				{ __(
+					'We could not retrieve which company pages you have access to. This is a known issue with the LinkedIn API. If you would like to connect a company page, please retry after 5 minutes.',
+					'jetpack-publicize-pkg'
+				) }
+				&nbsp;
+				<Link
+					openInNewTab
+					key="linkedin-api-documentaion"
+					href={ getRedirectUrl( 'jetpack-linkedin-permissions-warning' ) }
+				>
+					{ __( 'Learn more', 'jetpack-publicize-pkg' ) }
+				</Link>
+			</p>
+		</Notice>
+	) : null;
+
+	const sharedSwitch =
+		canMarkAsShared && ! isSelectingAccount ? (
+			<SwitchControl
+				name="shared"
+				defaultChecked
+				label={ __( 'Other editors can share to it', 'jetpack-publicize-pkg' ) }
+				description={ __(
+					'Anyone who can publish on this site can use this account. You can change this later.',
+					'jetpack-publicize-pkg'
+				) }
+			/>
+		) : null;
+
+	const connectedNote = accounts.connected.length ? (
+		<ul className={ styles[ 'already-connected' ] }>
+			{ accounts.connected.map( ( connection, i ) => (
+				<li key={ connection.label + i }>
+					<Avatar label={ connection.label } picture={ connection.profile_picture } />
+					<span>
+						{ sprintf(
+							/* translators: %s: account name. */
+							__( '%s is already connected.', 'jetpack-publicize-pkg' ),
+							connection.label
+						) }
+					</span>
+				</li>
+			) ) }
+		</ul>
+	) : null;
+
+	let body: React.ReactNode;
+	if ( ! choices.length ) {
+		body = <Text render={ <p /> }>{ noAccountsMessage }</Text>;
+	} else if ( single && ! isSelectingAccount ) {
+		// One account to connect: just confirm it.
+		body = (
+			<div className={ styles.single }>
+				<Avatar
+					large
+					label={ single.label }
+					picture={ single.profile_picture }
+					badge={ ServiceIcon ? <ServiceIcon iconSize={ 20 } /> : null }
+				/>
+				<Text variant="heading-lg" render={ <h3 /> }>
+					{ sprintf(
+						/* translators: %s: account name. */
+						__( 'Share new posts to %s?', 'jetpack-publicize-pkg' ),
+						single.label
+					) }
+				</Text>
+				<Text variant="body-md" className={ styles.muted }>
+					{ [ service?.label, service?.accountType ].filter( Boolean ).join( ' · ' ) }
+				</Text>
+				<input type="hidden" name="external_user_ID" value={ single.value } />
+			</div>
+		);
+	} else {
+		body = (
+			<>
+				<Text variant="body-md" render={ <p /> } className={ styles.muted }>
+					{ isSelectingAccount
+						? _x(
+								'This connection has no Page or account to share to. Select one to finish reconnecting.',
+								'Shown when reconnecting a connection that has no Page or account saved',
+								'jetpack-publicize-pkg'
+							)
+						: __(
+								'New posts are shared to the account you pick. You can change this for any post in the editor.',
+								'jetpack-publicize-pkg'
+							) }
+				</Text>
+				<div
+					className={ styles[ 'account-list' ] }
+					role="radiogroup"
+					aria-label={ __( 'Account to connect', 'jetpack-publicize-pkg' ) }
+				>
+					{ choices.map( option => (
+						<label
+							key={ option.value }
+							htmlFor={ `external_user_ID__${ option.value }` }
+							className={ styles[ 'account-row' ] }
+						>
+							<input
+								id={ `external_user_ID__${ option.value }` }
+								type="radio"
+								name="external_user_ID"
+								value={ option.value }
+								checked={ selected === option.value }
+								onChange={ onPick }
+								required
+							/>
+							<Avatar label={ option.label } picture={ option.profile_picture } />
+							<span className={ styles[ 'account-name' ] }>{ option.label }</span>
+						</label>
+					) ) }
+				</div>
+			</>
+		);
+	}
+
+	let submitLabel: string = __( 'Connect', 'jetpack-publicize-pkg' );
+	if ( selectedLabel ) {
+		/* translators: %s: account name. */
+		submitLabel = sprintf( __( 'Connect %s', 'jetpack-publicize-pkg' ), selectedLabel );
+	}
+
 	return (
 		<section className={ styles.confirmation }>
-			{ ! accounts.not_connected.length ? (
-				<p className={ styles[ 'header-text' ] }>{ noAccountsMessage }</p>
-			) : (
-				<div>
-					<p className={ styles[ 'header-text' ] }>
-						{ isSelectingAccount
-							? _x(
-									'This connection has no Page or account to share to. Select one to finish reconnecting.',
-									'Shown when reconnecting a connection that has no Page or account saved',
-									'jetpack-publicize-pkg'
-								)
-							: __(
-									`Select the account you'd like to connect. All your new blog posts will be automatically shared to this account. You'll be able to change this option in the editor sidebar when you're writing a post.`,
-									'jetpack-publicize-pkg'
-								) }
-					</p>
-					{ keyringResult?.show_linkedin_warning && (
-						<Notice status="warning" isDismissible={ false }>
-							<p>
-								{ __(
-									'We could not retrieve which company pages you have access to. This is a known issue with the LinkedIn API. If you would like to connect a company page, please retry after 5 minutes.',
-									'jetpack-publicize-pkg'
-								) }
-								&nbsp;
-								<Link
-									openInNewTab
-									key="linkedin-api-documentaion"
-									href={ getRedirectUrl( 'jetpack-linkedin-permissions-warning' ) }
-								>
-									{ __( 'Learn more', 'jetpack-publicize-pkg' ) }
-								</Link>
-							</p>
-						</Notice>
-					) }
-					<form className={ styles.form } onSubmit={ onConfirm } id="connection-confirmation-form">
-						{
-							//
-							/**
-							 * It is such a shame that we can't use any of the form components from `@wordpress/components` here.
-							 * Because of the way the components are designed, we can't use them in an uncontrolled way.
-							 * Every component is forced be used only in controlled mode.
-							 *
-							 * @see https://github.com/WordPress/gutenberg/issues/57004
-							 */
-						 }
-						<div className={ styles[ 'accounts-list' ] }>
-							{ accounts.not_connected.map( ( option, index ) => {
-								// If we are reconnecting an account, preselect it,
-								// otherwise, preselect the first account
-								const defaultChecked =
-									reconnectingAccount && ! isSelectingAccount
-										? reconnectingAccount.service_name === service?.id &&
-											reconnectingAccount.external_id === option.value
-										: index === 0;
-
-								return (
-									<label
-										key={ option.value }
-										htmlFor={ `external_user_ID__${ option.value }` }
-										className={ styles[ 'account-label' ] }
-										aria-required
-									>
-										<input
-											type="radio"
-											id={ `external_user_ID__${ option.value }` }
-											name="external_user_ID"
-											value={ option.value }
-											defaultChecked={ defaultChecked }
-											className={ styles[ 'account-input' ] }
-											required
-										/>
-										<AccountInfo
-											label={ option.label }
-											profile_picture={ option.profile_picture }
-										/>
-									</label>
-								);
-							} ) }
-						</div>
-
-						{ canMarkAsShared && ! isSelectingAccount ? (
-							<CheckboxControl
-								name="shared"
-								value="1"
-								label={ __( 'Mark the connection as shared', 'jetpack-publicize-pkg' ) }
-								help={ `${ __(
-									'If enabled, the connection will be available to all administrators, editors, and authors.',
-									'jetpack-publicize-pkg'
-								) } ${ __( 'You can change this later.', 'jetpack-publicize-pkg' ) }` }
-								// Since we allow editors and above to mark connections as shared, we enable it by default.
-								defaultChecked
-								/**
-								 * It's sad that we still can't live without this prop
-								 * @see https://github.com/WordPress/gutenberg/issues/57004
-								 */
-								onChange={ noop }
-							/>
-						) : null }
-
-						<input type="hidden" name="keyring_connection_ID" value={ keyringResult.ID } />
-					</form>
-				</div>
-			) }
-			{ accounts.connected.length ? (
-				<section>
-					<h3>{ __( 'Already connected', 'jetpack-publicize-pkg' ) }</h3>
-					<ul>
-						{ accounts.connected.map( ( connection, i ) => (
-							<li key={ connection.label + i }>
-								<AccountInfo
-									label={ connection.label }
-									profile_picture={ connection.profile_picture }
-								/>
-							</li>
-						) ) }
-					</ul>
-				</section>
-			) : null }
+			<form className={ styles.form } onSubmit={ onConfirm } id="connection-confirmation-form">
+				{ /* The single-account view names the account itself. */ }
+				{ signedInAs && service && ! ( single && ! isSelectingAccount ) ? (
+					<div className={ styles[ 'signed-in' ] }>
+						{ ServiceIcon ? <ServiceIcon iconSize={ 20 } /> : null }
+						<span>
+							{ sprintf(
+								/* translators: 1: platform, such as Facebook. 2: account name. */
+								__( 'Signed in to %1$s as %2$s', 'jetpack-publicize-pkg' ),
+								service.label,
+								signedInAs
+							) }
+						</span>
+					</div>
+				) : null }
+				{ linkedInWarning }
+				{ body }
+				{ connectedNote }
+				{ choices.length ? sharedSwitch : null }
+				<input type="hidden" name="keyring_connection_ID" value={ keyringResult.ID } />
+			</form>
 			<div className={ styles[ 'submit-wrap' ] }>
-				<Button variant="secondary" onClick={ onComplete }>
+				<Button variant="minimal" onClick={ onComplete }>
 					{ __( 'Cancel', 'jetpack-publicize-pkg' ) }
 				</Button>
-				{ accounts.not_connected.length ? (
-					<Button form="connection-confirmation-form" type="submit" variant="primary">
-						{ __( 'Confirm', 'jetpack-publicize-pkg' ) }
+				{ choices.length ? (
+					<Button form="connection-confirmation-form" type="submit">
+						{ submitLabel }
 					</Button>
 				) : null }
 			</div>

@@ -3,61 +3,82 @@ import useConnectionErrorNotice, {
 } from '@automattic/jetpack-connection/use-connection-error-notice';
 import { currentUserCan } from '@automattic/jetpack-script-data';
 import { useDispatch, useSelect } from '@wordpress/data';
-import { useCallback } from '@wordpress/element';
+import { useCallback, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { share } from '@wordpress/icons';
-import { Button, Card, EmptyState } from '@wordpress/ui';
+import { Card, Stack, Text } from '@wordpress/ui';
 import { store as socialStore } from '../../social-store';
-import { hasAdminUiV2 } from '../../utils/script-data';
-import { ConnectionFlowModal } from '../connection-flow';
+import { PlatformGrid } from '../connection-flow/platform-grid';
 import ConnectionManagement from '../connection-management';
 import EngagementOverviewCard from '../engagement/engagement-overview-card';
 import useOpenEngagementTab from '../engagement/use-open-engagement-tab';
 import { ThemedConnectionsModal } from '../manage-connections-modal';
+import { FirstShare, FirstShareContext } from '../manage-connections-modal/first-share';
+import { OpenServiceContext } from '../services/services-list';
+import { useRequestAccess } from '../services/use-request-access';
+import { useSupportedServices } from '../services/use-supported-services';
 import PublicizeInactiveEmptyState from '../settings-tab/publicize-inactive-empty-state';
 import TrafficChartCard from './traffic-chart-card';
+import type { Connection } from '../../social-store/types';
+import type { SupportedService } from '../services/types';
 import type { JSX } from 'react';
 import './style.scss';
 
 /**
- * Friendly empty state shown inside the Connected-accounts card when
- * the site has zero Publicize connections. The primary action mirrors
- * the page-header "Add account" button so users can finish onboarding
- * without scrolling.
+ * With no accounts connected, every platform as a card. A card asks for the platform's details, or starts its
+ * sign-in at once, in the connections modal.
  *
+ * @param props            - Component props.
+ * @param props.onOpenForm - Opens the modal with a platform's details form showing.
  * @return The empty-state body.
  */
-const NoConnectionsEmptyState = () => {
-	const { openConnectionsModal, startConnectionFlow } = useDispatch( socialStore );
+const NoConnectionsEmptyState = ( {
+	onOpenForm,
+}: {
+	onOpenForm: ( serviceId: string ) => void;
+} ) => {
+	const services = useSupportedServices();
+	const { openConnectionsModal, fetchKeyringResult, setKeyringResult } = useDispatch( socialStore );
 
-	const onAddAccount = useCallback( () => {
-		if ( hasAdminUiV2() ) {
-			startConnectionFlow( { origin: 'dashboard' } );
-		} else {
+	// The modal shows the account to confirm once the result is set.
+	const onConfirm = useCallback(
+		async ( requestId: string ) => {
+			const result = await fetchKeyringResult( requestId );
+			if ( result?.ID ) {
+				setKeyringResult( result );
+			}
+		},
+		[ fetchKeyringResult, setKeyringResult ]
+	);
+	const requestAccess = useRequestAccess( { onConfirm } );
+
+	const onSelect = useCallback(
+		( serviceId: string ) => {
+			const service = services.find( item => item.id === serviceId );
+			if ( ! service || service.needsCustomInputs ) {
+				onOpenForm( serviceId );
+				return;
+			}
 			openConnectionsModal();
-		}
-	}, [ openConnectionsModal, startConnectionFlow ] );
+			requestAccess( new FormData(), { service } );
+		},
+		[ services, onOpenForm, openConnectionsModal, requestAccess ]
+	);
 
 	return (
-		<div className="jetpack-social-overview__empty">
-			<EmptyState.Root>
-				<EmptyState.Icon icon={ share } />
-				<EmptyState.Title>
-					{ __( 'No accounts connected yet', 'jetpack-publicize-pkg' ) }
-				</EmptyState.Title>
-				<EmptyState.Description>
+		<Stack direction="column" gap="xl" className="jetpack-social-overview__platforms">
+			<Stack direction="column" gap="xs">
+				<Text variant="heading-lg" render={ <h2 /> }>
+					{ __( 'Connect your first account', 'jetpack-publicize-pkg' ) }
+				</Text>
+				<Text variant="body-md" className="jetpack-social-overview__platforms-description">
 					{ __(
-						'Connect a social account to share your posts automatically when you publish.',
+						'Pick a platform, and your new posts are shared there automatically when you publish.',
 						'jetpack-publicize-pkg'
 					) }
-				</EmptyState.Description>
-				<EmptyState.Actions>
-					<Button variant="solid" onClick={ onAddAccount }>
-						{ __( 'Add account', 'jetpack-publicize-pkg' ) }
-					</Button>
-				</EmptyState.Actions>
-			</EmptyState.Root>
-		</div>
+				</Text>
+			</Stack>
+			<PlatformGrid onSelect={ onSelect } />
+		</Stack>
 	);
 };
 
@@ -68,8 +89,8 @@ const NoConnectionsEmptyState = () => {
  * `ConnectionManagement` list. The "Connect an account" CTA is lifted
  * out of `ConnectionManagement` and rendered as a page-header action by
  * the route's `Stage`, so the card itself stays purely informational.
- * When the site has zero connections, the card body becomes an
- * `EmptyState` that points back at the same action.
+ * When the site has zero connections, the card lists every platform to
+ * connect instead, and the header action is hidden.
  *
  * @param props           - Component props.
  * @param props.socialOff - Auto-sharing is off: offer to turn it on instead of listing accounts.
@@ -90,6 +111,27 @@ export default function OverviewTab( { socialOff = false }: { socialOff?: boolea
 	// only get the connection-management UI below.
 	const canManageOptions = currentUserCan( 'manage_options' );
 	const openEngagementTab = useOpenEngagementTab();
+	const { openConnectionsModal } = useDispatch( socialStore );
+	const [ openService, setOpenService ] = useState< string | null >( null );
+	const [ firstShare, setFirstShare ] = useState< {
+		connection: Connection | null;
+		service?: SupportedService;
+	} | null >( null );
+	const onFirstConnect = useCallback(
+		( created: Promise< Connection | undefined >, service?: SupportedService ) => {
+			setFirstShare( { connection: null, service } );
+			created.then( connection => setFirstShare( connection ? { connection, service } : null ) );
+		},
+		[]
+	);
+	const closeFirstShare = useCallback( () => setFirstShare( null ), [] );
+	const onOpenForm = useCallback(
+		( serviceId: string ) => {
+			setOpenService( serviceId );
+			openConnectionsModal();
+		},
+		[ openConnectionsModal ]
+	);
 
 	if ( socialOff ) {
 		return (
@@ -119,8 +161,21 @@ export default function OverviewTab( { socialOff = false }: { socialOff?: boolea
 			 * already brings its own modal. Behind ADMIN_UI_V2 this is
 			 * the new `ConnectionFlowModal`; otherwise today's modal.
 			 */ }
-			{ ! hasConnections &&
-				( hasAdminUiV2() ? <ConnectionFlowModal /> : <ThemedConnectionsModal /> ) }
+			{ ! hasConnections && (
+				<OpenServiceContext.Provider value={ openService }>
+					<FirstShareContext.Provider value={ onFirstConnect }>
+						<ThemedConnectionsModal />
+					</FirstShareContext.Provider>
+				</OpenServiceContext.Provider>
+			) }
+			{ /* Outlives the swap from the platform grid to the accounts list that the new account causes. */ }
+			{ firstShare && (
+				<FirstShare
+					connection={ firstShare.connection }
+					service={ firstShare.service }
+					onDone={ closeFirstShare }
+				/>
+			) }
 			{ /*
 			 * Traffic chart only renders for admins with at least one
 			 * connection. The no-connections state focuses the user on
@@ -148,7 +203,7 @@ export default function OverviewTab( { socialOff = false }: { socialOff?: boolea
 							className="jetpack-social-overview__connections-wrapper"
 						/>
 					) : (
-						<NoConnectionsEmptyState />
+						<NoConnectionsEmptyState onOpenForm={ onOpenForm } />
 					) }
 				</Card.Content>
 			</Card.Root>
