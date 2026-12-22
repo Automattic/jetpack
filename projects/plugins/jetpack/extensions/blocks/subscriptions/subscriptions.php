@@ -936,9 +936,8 @@ function render_for_website( $data, $classes, $styles ) {
 	$subscribe_field_id    = apply_filters( 'subscribe_field_id', 'subscribe-field' . $widget_id_suffix, $data['widget_id'] );
 	$tier_id               = get_post_meta( $post_id, META_NAME_FOR_POST_TIER_ID_SETTINGS, true );
 	$is_subscribed         = Jetpack_Memberships::is_current_user_subscribed();
-	$is_pending_upgrade    = ! $is_subscribed && is_pending_subscriber_upgrade();
-	$hide_subscribe_fields = $is_subscribed || $is_pending_upgrade;
-	$button_text           = get_submit_button_text( $data, $is_pending_upgrade );
+	$hide_subscribe_fields = $is_subscribed || is_pending_subscriber_upgrade();
+	$button_text           = get_submit_button_text( $data );
 	$show_subscriber_count = $data['show_subscribers_total'] && $data['subscribers_total'] && ! $hide_subscribe_fields;
 	$has_logged_in_email   = ! $hide_subscribe_fields && ! empty( $data['subscribe_email'] );
 	$submit_description_id = $form_id . '-submit-description';
@@ -1711,7 +1710,7 @@ function get_paywall_content() {
 	if ( doing_filter( 'get_the_excerpt' ) ) {
 		return '';
 	}
-	if ( Jetpack_Memberships::user_is_pending_subscriber() ) {
+	if ( Jetpack_Memberships::user_is_pending_subscriber() && ! is_pending_subscriber_upgrade() ) {
 		return get_paywall_blocks_subscribe_pending();
 	}
 	return get_paywall_blocks();
@@ -1752,15 +1751,13 @@ function get_current_url() {
 /**
  * Get the submit button text based on the subscription status.
  *
- * @param array     $data               Array containing block view data.
- * @param bool|null $is_pending_upgrade Optional precomputed pending-subscriber upgrade state.
+ * @param array $data Array containing block view data.
  *
  * @return string
  */
-function get_submit_button_text( $data, $is_pending_upgrade = null ) {
+function get_submit_button_text( $data ) {
 	if ( ! Jetpack_Memberships::is_current_user_subscribed() ) {
-		$is_pending_upgrade = null === $is_pending_upgrade ? is_pending_subscriber_upgrade() : (bool) $is_pending_upgrade;
-		return $is_pending_upgrade ? $data['submit_button_text_upgrade'] : $data['submit_button_text'];
+		return is_pending_subscriber_upgrade() ? $data['submit_button_text_upgrade'] : $data['submit_button_text'];
 	}
 	if ( ! Jetpack_Memberships::user_can_view_post() ) {
 		return $data['submit_button_text_upgrade'];
@@ -1832,7 +1829,11 @@ function get_paywall_blocks() {
 
 	$login_block = '';
 
-	if ( is_user_auth() ) {
+	if ( Jetpack_Memberships::user_is_pending_subscriber() ) {
+		$login_block = '<!-- wp:paragraph {"align":"center","style":{"typography":{"fontSize":"14px"}}} -->
+<p class="has-text-align-center" style="font-size:14px">' . get_confirm_subscription_text() . '</p>
+<!-- /wp:paragraph -->';
+	} elseif ( is_user_auth() ) {
 		if ( ( new Host() )->is_wpcom_simple() ) {
 			// We cannot use wpcom_logmein_redirect_url since it returns redirect URL when user is already logged in.
 			$login_link           = add_query_arg(
@@ -2071,21 +2072,13 @@ function is_pending_subscriber_upgrade(): bool {
 }
 
 /**
- * Returns paywall content blocks when email confirmation is pending
+ * Returns the escaped reminder asking a pending subscriber to confirm their email address.
+ *
+ * @since $$next-version$$
  *
  * @return string
  */
-function get_paywall_blocks_subscribe_pending() {
-	require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships.php';
-
-	$can_upgrade_on_paid_post = is_singular()
-		&& is_paid_post()
-		&& ! empty( Jetpack_Memberships::get_all_newsletter_plan_ids() );
-
-	if ( $can_upgrade_on_paid_post && ! Request::is_frontend() ) {
-		return get_paywall_simple();
-	}
-
+function get_confirm_subscription_text(): string {
 	$subscribe_email = Jetpack_Memberships::get_current_user_email();
 
 	/** This filter is documented in \Automattic\Jetpack\Forms\ContactForm\Contact_Form */
@@ -2097,25 +2090,19 @@ function get_paywall_blocks_subscribe_pending() {
 	}
 
 	/* translators: %s: email address */
-	$confirm_text = sprintf( esc_html__( 'Head to your inbox and confirm your email address %s.', 'jetpack' ), esc_html( $subscribe_email ) );
+	return sprintf( esc_html__( 'Head to your inbox and confirm your email address %s.', 'jetpack' ), esc_html( $subscribe_email ) );
+}
+
+/**
+ * Returns paywall content blocks when email confirmation is pending
+ *
+ * @return string
+ */
+function get_paywall_blocks_subscribe_pending() {
+	$access_heading = esc_html__( 'Confirm your subscription to continue reading', 'jetpack' );
+	$subscribe_text = get_confirm_subscription_text();
 
 	$lock_svg = plugins_url( 'images/lock-paywall.svg', JETPACK__PLUGIN_FILE );
-
-	if ( $can_upgrade_on_paid_post ) {
-		$is_paid_subscriber = Jetpack_Memberships::user_is_paid_subscriber();
-		$access_heading     = esc_html__( 'Upgrade to continue reading', 'jetpack' );
-		$subscribe_text     = $is_paid_subscriber
-			? esc_html__( 'Upgrade to get access to the rest of this post and other exclusive content.', 'jetpack' )
-			: esc_html__( 'Become a paid subscriber to get access to the rest of this post and other exclusive content.', 'jetpack' );
-		$upgrade_block      = '<!-- wp:jetpack/subscriptions {"borderRadius":50,"borderColor":"primary","className":"is-style-compact","isPaidSubscriber":' . ( $is_paid_subscriber ? 'true' : 'false' ) . '} /-->
-<!-- wp:paragraph {"align":"center","style":{"typography":{"fontSize":"14px"},"spacing":{"margin":{"top":"10px","bottom":"10px"}}}} -->
-<p class="has-text-align-center" style="margin-top:10px;margin-bottom:10px;font-size:14px">' . $confirm_text . '</p>
-<!-- /wp:paragraph -->';
-	} else {
-		$access_heading = esc_html__( 'Confirm your subscription to continue reading', 'jetpack' );
-		$subscribe_text = $confirm_text;
-		$upgrade_block  = '';
-	}
 
 	return '
 <!-- wp:group {"style":{"border":{"width":"1px","radius":"4px"},"spacing":{"padding":{"top":"32px","bottom":"32px","left":"32px","right":"32px"}}},"borderColor":"primary","className":"jetpack-subscribe-paywall","layout":{"type":"constrained","contentSize":"400px"}} -->
@@ -2131,7 +2118,6 @@ function get_paywall_blocks_subscribe_pending() {
 <!-- wp:paragraph {"align":"center","style":{"typography":{"fontSize":"14px"},"spacing":{"margin":{"top":"10px","bottom":"10px"}}}} -->
 <p class="has-text-align-center" style="margin-top:10px;margin-bottom:10px;font-size:14px">' . $subscribe_text . '</p>
 <!-- /wp:paragraph -->
-' . $upgrade_block . '
 </div>
 <!-- /wp:group -->
 ';

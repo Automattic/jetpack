@@ -2258,12 +2258,17 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Head to your inbox and confirm your email address pending@example.com.', $rendered );
 
 		if ( $expects_upgrade ) {
-			$this->assertStringContainsString( 'Upgrade to continue reading', $rendered );
+			$this->assertStringContainsString( 'Subscribe to continue reading', $rendered );
 			$this->assertStringContainsString( 'Upgrade subscription', $rendered );
 			$this->assertStringContainsString( 'data-subscriber_email="pending@example.com"', $rendered );
 			$this->assertStringNotContainsString( 'type="email"', $rendered );
 			$this->assertStringNotContainsString( 'is-not-subscriber', $rendered );
 			$this->assertStringNotContainsString( 'aria-describedby', $rendered );
+
+			$custom_paywall = static fn() => 'Custom paywall';
+			add_filter( 'jetpack_custom_paywall_blocks', $custom_paywall );
+			$this->assertSame( 'Custom paywall', \Automattic\Jetpack\Extensions\Subscriptions\get_paywall_content() );
+			remove_filter( 'jetpack_custom_paywall_blocks', $custom_paywall );
 		} else {
 			$this->assertStringContainsString( 'Confirm your subscription to continue reading', $rendered );
 			$this->assertStringNotContainsString( 'Upgrade subscription', $rendered );
@@ -2297,7 +2302,7 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'type="email"', $rendered_block );
 		$this->assertStringContainsString( 'data-post_access_level="everybody"', $rendered_block );
 		$this->assertStringContainsString( 'Confirm your subscription to continue reading', $rendered_paywall );
-		$this->assertStringNotContainsString( 'Upgrade to continue reading', $rendered_paywall );
+		$this->assertStringNotContainsString( 'Subscribe to continue reading', $rendered_paywall );
 		$this->assertStringNotContainsString( 'wp-block-jetpack-subscriptions', $rendered_paywall );
 	}
 
@@ -2313,7 +2318,7 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 				'post_excerpt' => '',
 			)
 		);
-		update_post_meta( $post_id, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS );
+		update_post_meta( $post_id, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_SUBSCRIBERS );
 		$this->set_pending_subscriber_cookie();
 
 		$this->go_to( get_permalink( $post_id ) );
