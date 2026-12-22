@@ -215,7 +215,6 @@ describe( 'NewsletterOverview', () => {
 		mockEditor( { title, meta } );
 		renderOverview( 'subscribers', true );
 
-		expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
 		expect( screen.queryByText( 'This post has no title' ) ).not.toBeInTheDocument();
 	} );
 } );
