@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.7] - 2026-12-22
+### Fixed
+- Settings: Fix the Sharing settings screen showing a blank page.
+
 ## [0.6.6] - 2026-12-16
 ### Changed
 - Update dependencies. [#56025]
@@ -99,6 +103,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings: Add the wp-admin Settings > Sharing screen, covering sharing buttons, Like buttons, and where they appear. [#52407] [#52727] [#52756] [#52758]
 - Settings: Give Comment Likes their own section on every platform, and offer the Like block to Jetpack and Atomic sites running Comment Likes. [#52796]
 
+[0.6.7]: https://github.com/Automattic/jetpack-sharing-likes/compare/v0.6.6...v0.6.7
 [0.6.6]: https://github.com/Automattic/jetpack-sharing-likes/compare/v0.6.5...v0.6.6
 [0.6.5]: https://github.com/Automattic/jetpack-sharing-likes/compare/v0.6.4...v0.6.5
 [0.6.4]: https://github.com/Automattic/jetpack-sharing-likes/compare/v0.6.3...v0.6.4
