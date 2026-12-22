@@ -330,6 +330,29 @@ class Wpcom_Discover_Tab_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * On Atomic sites whose plan can't install plugins, both kinds of card lead to the plans page.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_cards_sell_the_plan_on_plans_without_plugins() {
+		Functions\when( 'wpcom_site_has_feature' )->justReturn( false );
+
+		wpcom_discover_banner_start( WP_Screen::get( 'plugin-install' ) );
+
+		$plugin = array(
+			'slug' => 'akismet',
+			'name' => 'Akismet',
+		);
+		$links  = apply_filters( 'plugin_install_action_links', array( '', 'More Details' ), $plugin );
+		$this->assertStringContainsString( 'https://wordpress.com/plans/', $links[0] );
+		$this->assertSame( 'More Details', $links[1] );
+		$this->assertStringStartsWith( 'https://wordpress.com/plans/', apply_filters( 'wpcom_marketplace_checkout_url', 'https://wordpress.com/checkout/', array() ) );
+	}
+
+	/**
 	 * Only sites whose plan can't install plugins get the banner, on every tab, and checkout brings them
 	 * back to the tab. WordPress.com picks the plans page or checkout with Personal, for an A/B test.
 	 *

@@ -814,6 +814,36 @@ function wpcom_hide_submenu_page( string $menu_slug, string $submenu_slug ) {
 }
 
 /**
+ * Keeps Plugins > Add Plugin on Atomic sites whose plan can't install plugins, where the screen sells the upgrade.
+ *
+ * Runs on `_admin_menu` because core drops the items the user can't open right after it.
+ */
+function wpcom_keep_add_plugin_menu() {
+	global $menu, $submenu;
+
+	if (
+		( defined( 'IS_WPCOM' ) && IS_WPCOM ) ||
+		! function_exists( 'wpcom_marketplace_tab_enabled' ) || ! wpcom_marketplace_tab_enabled() ||
+		! function_exists( 'wpcom_site_has_feature' ) || wpcom_site_has_feature( 'install-plugins' )
+	) {
+		return;
+	}
+
+	foreach ( (array) $menu as $key => $item ) {
+		if ( 'plugins.php' === $item[2] ) {
+			$menu[ $key ][1] = 'manage_options'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		}
+	}
+
+	foreach ( $submenu['plugins.php'] ?? array() as $key => $item ) {
+		if ( 'plugin-install.php' === $item[2] ) {
+			$submenu['plugins.php'][ $key ][1] = 'manage_options'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		}
+	}
+}
+add_action( '_admin_menu', 'wpcom_keep_add_plugin_menu' );
+
+/**
  * Handles the Plugins menu.
  */
 function wpcom_add_plugins_menu() {

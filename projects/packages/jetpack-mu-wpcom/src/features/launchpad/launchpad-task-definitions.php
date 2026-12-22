@@ -597,7 +597,8 @@ function wpcom_launchpad_get_task_definitions() {
 			},
 			'is_complete_callback' => 'wpcom_launchpad_is_task_option_completed',
 			'get_calypso_path'     => function ( $task, $default, $data ) {
-				if ( wpcom_launchpad_should_use_wp_admin_link() ) {
+				$has_add_plugins_screen = function_exists( 'wpcom_marketplace_tab_enabled' ) && wpcom_marketplace_tab_enabled();
+				if ( $has_add_plugins_screen || wpcom_launchpad_should_use_wp_admin_link() ) {
 					return admin_url( 'plugins.php' );
 				}
 				return '/plugins/' . $data['site_slug_encoded'] . '#install-plugin';

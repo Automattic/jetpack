@@ -75,10 +75,10 @@ if ( ! function_exists( 'wpcom_ai_launchpad_to_simple_plugins_path' ) ) {
 	/**
 	 * On Simple sites, rewrite a wp-admin plugins-screen CTA to a plugins screen the site has.
 	 *
-	 * Simple has no core `plugins.php` list or `plugin-install.php`. With the Classic interface, the CTA goes to Add
-	 * Plugins at `plugins.php?page=wpcom-install-plugin`, searching for the plugin when a slug is given (the
-	 * `plugin-install.php` redirect drops the query). With Default, the CTA goes to that plugin's Calypso page, or
-	 * the plugins list. Non-plugin paths and Atomic pass through.
+	 * Simple has no core `plugins.php` list or `plugin-install.php`, so the CTA goes to Add Plugins at
+	 * `plugins.php?page=wpcom-install-plugin`, searching for the plugin when a slug is given (the
+	 * `plugin-install.php` redirect drops the query). With the Default interface and the Marketplace tab off, it
+	 * goes to that plugin's Calypso page, or the plugins list. Non-plugin paths and Atomic pass through.
 	 *
 	 * Shared rather than private to AI_Launchpad_REST because both task sources need it and each resolves its
 	 * CTA in a different place: the catalog's path is rewritten as build_tasks() enriches it, while a registry
@@ -102,7 +102,9 @@ if ( ! function_exists( 'wpcom_ai_launchpad_to_simple_plugins_path' ) ) {
 			? wpcom_launchpad_should_use_wp_admin_link()
 			: 'wp-admin' === get_option( 'wpcom_admin_interface' );
 
-		if ( ! $uses_wp_admin ) {
+		$has_add_plugins_screen = function_exists( 'wpcom_marketplace_tab_enabled' ) && wpcom_marketplace_tab_enabled();
+
+		if ( ! $uses_wp_admin && ! $has_add_plugins_screen ) {
 			$slug_segment = '' !== $plugin_slug ? rawurlencode( $plugin_slug ) . '/' : '';
 			return '/plugins/' . $slug_segment . rawurlencode( wpcom_get_site_slug() );
 		}

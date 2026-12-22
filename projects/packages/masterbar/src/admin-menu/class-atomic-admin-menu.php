@@ -143,10 +143,7 @@ class Atomic_Admin_Menu extends Admin_Menu {
 
 		global $submenu;
 
-		$can_manage_plugins = ! function_exists( 'wpcom_site_has_feature' ) || wpcom_site_has_feature( \WPCOM_Features::MANAGE_PLUGINS );
-
-		// Sites that can't manage plugins have no Add Plugins screen: wpcomsh redirects it to Calypso.
-		if ( $can_manage_plugins && $this->has_add_plugins_screen() ) {
+		if ( $this->has_add_plugins_screen() ) {
 			return;
 		}
 
@@ -161,7 +158,10 @@ class Atomic_Admin_Menu extends Admin_Menu {
 		}
 
 		// Link to the Marketplace on sites that can't manage plugins.
-		if ( ! $can_manage_plugins ) {
+		if (
+			function_exists( 'wpcom_site_has_feature' ) &&
+			! wpcom_site_has_feature( \WPCOM_Features::MANAGE_PLUGINS )
+		) {
 			// @phan-suppress-next-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 			add_menu_page( __( 'Plugins', 'jetpack-masterbar' ), __( 'Plugins', 'jetpack-masterbar' ), 'manage_options', $plugins_slug, null, 'dashicons-admin-plugins', 65 );
 			return;

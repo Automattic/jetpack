@@ -77,6 +77,10 @@ function wpcomsh_map_feature_cap( $caps, $cap ) {
 				break;
 			}
 
+			if ( 'install_plugins' === $cap && wpcomsh_is_opening_add_plugins_screen() ) {
+				break;
+			}
+
 			if ( ! wpcom_site_has_feature( WPCOM_Features::INSTALL_PLUGINS ) ) {
 				$caps[] = 'do_not_allow';
 			}
@@ -98,6 +102,19 @@ function wpcomsh_map_feature_cap( $caps, $cap ) {
 	return $caps;
 }
 add_filter( 'map_meta_cap', 'wpcomsh_map_feature_cap', 10, 2 );
+
+/**
+ * Whether core is checking who can open the Add Plugins screen, or search it.
+ *
+ * Over once the screen sets up its tabs, so nothing it draws offers to install a plugin.
+ *
+ * @return bool
+ */
+function wpcomsh_is_opening_add_plugins_screen() {
+	return function_exists( 'wpcom_marketplace_tab_enabled' ) && wpcom_marketplace_tab_enabled()
+		&& ( did_action( 'load-plugin-install.php' ) || doing_action( 'wp_ajax_search-install-plugins' ) )
+		&& ! did_filter( 'install_plugins_tabs' );
+}
 
 /**
  * Whether the current request is an XML-RPC request from Calypso to list plugins.
@@ -339,8 +356,8 @@ function wpcomsh_maybe_restrict_mimetypes( $mimes ) {
 add_filter( 'upload_mimes', 'wpcomsh_maybe_restrict_mimetypes', PHP_INT_MAX );
 
 /**
- * Redirect plugins.php and plugin-install.php to their Calypso counterparts if this site doesn't have the
- * MANAGE_PLUGINS feature.
+ * Redirect plugin-install.php to its Calypso counterpart if this site doesn't have the MANAGE_PLUGINS feature,
+ * unless Add Plugins sells the upgrade in wp-admin.
  */
 function wpcomsh_maybe_redirect_to_calypso_plugin_pages() {
 	$request_uri = wp_unslash( $_SERVER['REQUEST_URI'] ); // phpcs:ignore
@@ -350,6 +367,10 @@ function wpcomsh_maybe_redirect_to_calypso_plugin_pages() {
 	}
 
 	if ( wpcom_site_has_feature( WPCOM_Features::MANAGE_PLUGINS ) ) {
+		return;
+	}
+
+	if ( function_exists( 'wpcom_marketplace_tab_enabled' ) && wpcom_marketplace_tab_enabled() ) {
 		return;
 	}
 
@@ -365,7 +386,8 @@ function wpcomsh_maybe_redirect_to_calypso_plugin_pages() {
 		exit( 0 );
 	}
 }
-add_action( 'plugins_loaded', 'wpcomsh_maybe_redirect_to_calypso_plugin_pages' );
+// After jetpack-mu-wpcom loads the Add Plugins tabs at the default priority.
+add_action( 'plugins_loaded', 'wpcomsh_maybe_redirect_to_calypso_plugin_pages', 11 );
 
 /**
  * This function manages the feature that allows the user to hide the "WP.com Footer Credit".

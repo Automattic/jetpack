@@ -1,0 +1,4 @@
+Significance: minor
+Type: changed
+
+Plugins: Sell the upgrade on the Add Plugins screen of Atomic sites whose plan can't install plugins, and lead Launchpad plugin tasks to Add Plugins.

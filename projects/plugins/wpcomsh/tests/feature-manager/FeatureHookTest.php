@@ -69,6 +69,30 @@ class FeatureHookTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Without INSTALL_PLUGINS, an admin can open Add Plugins, and only that: not install from it.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_add_plugins_screen_opens_without_install_plugins() {
+		require_once dirname( __DIR__, 2 ) . '/jetpack_vendor/automattic/jetpack-mu-wpcom/src/features/wpcom-plugins/wpcom-marketplace-tab.php';
+		Atomic_Persistent_Data::delete( 'WPCOM_PURCHASES' );
+		$denied = array( 'install_plugins', 'do_not_allow' );
+
+		$this->assertSame( $denied, wpcomsh_map_feature_cap( array( 'install_plugins' ), 'install_plugins' ) );
+
+		remove_all_actions( 'load-plugin-install.php' );
+		do_action( 'load-plugin-install.php' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores -- Core hook.
+		$this->assertSame( array( 'install_plugins' ), wpcomsh_map_feature_cap( array( 'install_plugins' ), 'install_plugins' ) );
+		$this->assertContains( 'do_not_allow', wpcomsh_map_feature_cap( array( 'activate_plugins' ), 'activate_plugins' ) );
+
+		apply_filters( 'install_plugins_tabs', array() );
+		$this->assertSame( $denied, wpcomsh_map_feature_cap( array( 'install_plugins' ), 'install_plugins' ) );
+	}
+
+	/**
 	 * Tests which plugins a WooCommerce onboarding request can manage on an ecommerce trial,
 	 * whose plan leaves out INSTALL_PLUGINS.
 	 *

@@ -1007,6 +1007,50 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * Atomic admins whose plan can't install plugins keep Add Plugin, and no other Plugins item.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 * @dataProvider provide_plugin_plans
+	 *
+	 * @param bool   $can_install Whether the plan can install plugins.
+	 * @param bool   $tab_enabled Whether the Marketplace tab flag is on.
+	 * @param string $expected    Capability Add Plugin asks for.
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	#[DataProvider( 'provide_plugin_plans' )]
+	public function test_atomic_add_plugin_menu_without_plugins_in_the_plan( $can_install, $tab_enabled, $expected ) {
+		global $menu, $submenu;
+
+		Functions\when( 'wpcom_site_has_feature' )->justReturn( $can_install );
+		add_filter( 'jetpack_feature_flag_enabled_' . WPCOM_MARKETPLACE_TAB_FLAG, $tab_enabled ? '__return_true' : '__return_false' );
+		$menu                   = array( 65 => array( 'Plugins', 'activate_plugins', 'plugins.php' ) );
+		$submenu['plugins.php'] = array(
+			5  => array( 'Installed Plugins', 'activate_plugins', 'plugins.php' ),
+			10 => array( 'Add Plugin', 'install_plugins', 'plugin-install.php' ),
+		);
+
+		wpcom_keep_add_plugin_menu();
+
+		$this->assertSame( array( 'activate_plugins', $expected ), array_column( $submenu['plugins.php'], 1 ) );
+		$this->assertSame( 'manage_options' === $expected ? 'manage_options' : 'activate_plugins', $menu[65][1] );
+	}
+
+	/**
+	 * Data provider for test_atomic_add_plugin_menu_without_plugins_in_the_plan().
+	 *
+	 * @return array
+	 */
+	public static function provide_plugin_plans() {
+		return array(
+			'plan without plugins'               => array( false, true, 'manage_options' ),
+			'plan with plugins'                  => array( true, true, 'install_plugins' ),
+			'plan without plugins, with tab off' => array( false, false, 'install_plugins' ),
+		);
+	}
+
+	/**
 	 * Platforms and Settings addresses across Jetpack releases.
 	 *
 	 * @return array

@@ -406,6 +406,7 @@ class AI_Launchpad_Task_Registry_Test extends \WorDBless\BaseTestCase {
 	 * Plugins menu leads. Runs in a separate process so IS_WPCOM does not leak.
 	 *
 	 * @param string $admin_interface The `wpcom_admin_interface` option.
+	 * @param bool   $tab_enabled     Whether the Marketplace tab flag is on.
 	 * @param bool   $add_plugins     Whether the CTA is wp-admin's Add Plugins search rather than Calypso.
 	 * @dataProvider provide_simple_admin_interfaces
 	 * @runInSeparateProcess
@@ -414,8 +415,10 @@ class AI_Launchpad_Task_Registry_Test extends \WorDBless\BaseTestCase {
 	#[DataProvider( 'provide_simple_admin_interfaces' )]
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_plugin_discovery_ctas_follow_the_admin_interface_on_simple( $admin_interface, $add_plugins ) {
+	public function test_plugin_discovery_ctas_follow_the_admin_interface_on_simple( $admin_interface, $tab_enabled, $add_plugins ) {
 		define( 'IS_WPCOM', true );
+		require_once dirname( __DIR__, 4 ) . '/src/features/wpcom-plugins/wpcom-marketplace-tab.php';
+		add_filter( 'jetpack_feature_flag_enabled_wpcom-plugins-marketplace-tab', $tab_enabled ? '__return_true' : '__return_false' );
 		update_option( 'wpcom_admin_interface', $admin_interface );
 
 		$expected = $add_plugins
@@ -431,8 +434,9 @@ class AI_Launchpad_Task_Registry_Test extends \WorDBless\BaseTestCase {
 	 */
 	public static function provide_simple_admin_interfaces() {
 		return array(
-			'Classic: Add Plugins' => array( 'wp-admin', true ),
-			'Default: Calypso'     => array( 'calypso', false ),
+			'Classic, with tab off: Add Plugins' => array( 'wp-admin', false, true ),
+			'Default: Add Plugins'               => array( 'calypso', true, true ),
+			'Default, with tab off: Calypso'     => array( 'calypso', false, false ),
 		);
 	}
 }
