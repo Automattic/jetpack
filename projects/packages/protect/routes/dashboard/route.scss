@@ -42,7 +42,9 @@ body.toplevel_page_jetpack-protect {
 	flex-direction: column;
 	gap: var(--wpds-dimension-gap-lg);
 
-	&--overview {
+	&--overview,
+	.jp-protect-dashboard__body:has(&--overview) > .jp-protect-dashboard__notice {
+		box-sizing: border-box;
 		max-inline-size: widths.$overview;
 		margin-inline: auto;
 	}
