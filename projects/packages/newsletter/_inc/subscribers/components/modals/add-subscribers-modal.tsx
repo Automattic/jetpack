@@ -169,14 +169,19 @@ function CategoriesField( {
 		[ idByName, onChange ]
 	);
 
+	// Memoized because FormTokenField reopens a focused list whenever it gets a new `value` array.
+	const selectedNames = useMemo(
+		() =>
+			selectedIds
+				.map( id => nameById.get( id ) )
+				.filter( ( name ): name is string => typeof name === 'string' ),
+		[ selectedIds, nameById ]
+	);
+
 	// Only offer the picker when the feature is on and there's at least one category to pick.
 	if ( ! data?.enabled || categories.length === 0 ) {
 		return null;
 	}
-
-	const selectedNames = selectedIds
-		.map( id => nameById.get( id ) )
-		.filter( ( name ): name is string => typeof name === 'string' );
 
 	return (
 		<Stack direction="column" gap="sm" onKeyDown={ keepDialogOpenOnListEscape }>

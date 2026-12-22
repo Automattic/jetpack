@@ -117,7 +117,7 @@ describe( 'AddSubscribersModal categories field', () => {
 			],
 		} );
 		const onClose = jest.fn();
-		renderModal( onClose );
+		const { setOpen } = renderModal( onClose );
 		fireEvent.click(
 			await screen.findByRole( 'checkbox', {
 				name: 'Add these subscribers to specific categories',
@@ -125,7 +125,7 @@ describe( 'AddSubscribersModal categories field', () => {
 		);
 		const combobox = screen.getByRole( 'combobox', { name: 'Categories' } );
 		act( () => combobox.focus() );
-		return { onClose, combobox };
+		return { onClose, combobox, setOpen };
 	};
 
 	it( 'lists every category, without the separator help text, when the Categories field is focused', async () => {
@@ -150,5 +150,15 @@ describe( 'AddSubscribersModal categories field', () => {
 
 		fireEvent.keyDown( combobox, { key: 'Escape' } );
 		expect( onClose ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( 'keeps a list closed with Escape closed when the page re-renders', async () => {
+		const { combobox, setOpen } = await openCategoryList();
+		fireEvent.keyDown( combobox, { key: 'Escape' } );
+
+		setOpen( true );
+
+		expect( combobox ).toHaveFocus();
+		expect( screen.queryAllByRole( 'option' ) ).toHaveLength( 0 );
 	} );
 } );
