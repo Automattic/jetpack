@@ -34,11 +34,8 @@ function wpcom_normalize_site_logo_id( $value ) {
  */
 function wpcom_site_logo_edit_link() {
 	if ( wp_is_block_theme() ) {
-		// The Identity screen shipped in Gutenberg 22.8 / WordPress 7.1; omit the
-		// link when it is unavailable.
-		$has_identity = defined( 'GUTENBERG_VERSION' )
-			? version_compare( GUTENBERG_VERSION, '22.8', '>=' )
-			: version_compare( get_bloginfo( 'version' ), '7.1', '>=' );
+		// Gutenberg plugin versions before 22.8 lack the Identity screen; omit the link there.
+		$has_identity = ! defined( 'GUTENBERG_VERSION' ) || version_compare( GUTENBERG_VERSION, '22.8', '>=' );
 
 		return array(
 			'url'      => $has_identity ? admin_url( 'site-editor.php?p=%2Fidentity' ) : '',
