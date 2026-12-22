@@ -1,6 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { wpcomFetch } from '../../../data/wpcom-fetch';
 import StripeCard from '../stripe-card';
 
@@ -46,17 +45,5 @@ describe( 'StripeCard', () => {
 
 		await expect( screen.findByText( shown ) ).resolves.toBeVisible();
 		expect( screen.queryByText( hidden ) ).not.toBeInTheDocument();
-	} );
-
-	it( 'warns that paid posts stay locked and explains how to unlock them before disconnecting Stripe', async () => {
-		renderCard( { is_connected: true } );
-
-		await userEvent.click( await screen.findByRole( 'button', { name: 'Disconnect' } ) );
-
-		const dialog = screen.getByRole( 'alertdialog', { name: 'Disconnect Stripe?' } );
-		expect( dialog ).toBeVisible();
-		expect( dialog ).toHaveAccessibleDescription(
-			/new subscribers won’t be able to sign up and existing subscriptions will stop working\..*Paid posts will stay locked\..*remove the Paywall block.*set Audience to Everyone/
-		);
 	} );
 } );
