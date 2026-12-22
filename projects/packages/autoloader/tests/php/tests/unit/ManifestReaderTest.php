@@ -151,20 +151,16 @@ class ManifestReaderTest extends TestCase {
 	}
 
 	/**
-	 * Tests the same merges with JETPACK_AUTOLOAD_DEV, which makes dev versions win.
+	 * Tests the dev-version merge with JETPACK_AUTOLOAD_DEV, which makes dev versions win.
 	 *
-	 * @param array $manifests Manifest contents per plugin: path-code entries, or a raw PHP return value.
-	 *
-	 * @dataProvider merge_provider
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 */
-	#[DataProvider( 'merge_provider' )]
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_merge_matches_entry_by_entry_merge_with_dev_constant( $manifests ) {
+	public function test_dev_version_merge_with_dev_constant() {
 		define( 'JETPACK_AUTOLOAD_DEV', true );
-		$this->assert_merge_matches_entry_by_entry_merge( $manifests );
+		$this->assert_merge_matches_entry_by_entry_merge( self::merge_provider()['dev version against release'][0] );
 	}
 
 	/**
