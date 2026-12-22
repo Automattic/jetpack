@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Add a WP-CLI command, `wp jetpack-connection apply-stored-connection`, that does what registering and authorizing do on the site for a connection a host wrote to external storage.
