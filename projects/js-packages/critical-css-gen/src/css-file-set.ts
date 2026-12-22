@@ -10,9 +10,12 @@ const maxVarPruneIterations = 10;
 type CSSFile = {
 	css: string;
 	ast: StyleAST;
-	pages: string[];
-	urls: string[];
+	pages: Set< string >;
+	// One entry per time a single page links this CSS.
+	copies: CSSFileCopy[];
 };
+
+type CSSFileCopy = { file: CSSFile };
 
 /**
  * Represents a set of CSS files found on one or more HTML page. Automatically de-duplicates
@@ -22,7 +25,7 @@ type CSSFile = {
 export class CSSFileSet {
 	private knownUrls: { [ url: string ]: CSSFile | Error };
 	private cssFiles: CSSFile[];
-	private pageOrders: CSSFile[][];
+	private pageOrders: CSSFileCopy[][];
 	private errors: Error[];
 	private internalStyles: { [ url: string ]: StyleAST } = {};
 
@@ -44,17 +47,20 @@ export class CSSFileSet {
 
 		await Promise.all( urls.map( url => this.add( page, url, cssIncludes[ url ] ) ) );
 
-		// Identical stylesheets at several links take the last link's position, which matches the page outside @layer.
-		const pageFiles = new Set< CSSFile >();
+		// Keep every copy of a repeated stylesheet: its first sets the @layer order, its last wins the cascade.
+		const copyCounts = new Map< CSSFile, number >();
+		const pageOrder: CSSFileCopy[] = [];
 		for ( const url of urls ) {
 			const file = this.knownUrls[ url ];
 			if ( file && ! ( file instanceof Error ) ) {
-				pageFiles.delete( file );
-				pageFiles.add( file );
+				const index = copyCounts.get( file ) ?? 0;
+				copyCounts.set( file, index + 1 );
+				file.copies[ index ] ??= { file };
+				pageOrder.push( file.copies[ index ] );
 			}
 		}
 
-		this.pageOrders.push( [ ...pageFiles ] );
+		this.pageOrders.push( pageOrder );
 	}
 
 	async addInternalStyles( page: string, internalStyles: string ) {
@@ -157,7 +163,7 @@ export class CSSFileSet {
 	 */
 	prunedAsts( usefulSelectors: Set< string > ): StyleAST[] {
 		// Perform basic pruning.
-		let asts = mergeOrders( this.pageOrders ).map( file => {
+		let asts = mergeOrders( this.pageOrders ).map( ( { file } ) => {
 			return file.ast.pruned( usefulSelectors );
 		} );
 
@@ -235,7 +241,7 @@ export class CSSFileSet {
 		// Make sure relative URLs in the AST are absolute.
 		ast.absolutifyUrls( cssUrl );
 
-		const file = { css, ast, pages: [ page ], urls: [ cssUrl ] };
+		const file = { css, ast, pages: new Set( [ page ] ), copies: [] };
 		this.knownUrls[ cssUrl ] = file;
 		this.cssFiles.push( file );
 	}
@@ -250,11 +256,7 @@ export class CSSFileSet {
 	 */
 	addExtraReference( page: string, cssUrl: string, matchingFile: CSSFile ): void {
 		this.knownUrls[ cssUrl ] = matchingFile;
-		matchingFile.pages.push( page );
-
-		if ( ! matchingFile.urls.includes( cssUrl ) ) {
-			matchingFile.urls.push( cssUrl );
-		}
+		matchingFile.pages.add( page );
 	}
 
 	/**

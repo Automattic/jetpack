@@ -61,8 +61,12 @@ async function runTestSet( testSets ) {
 describe( 'Stylesheet order', () => {
 	const origin = 'https://example.test';
 	const firstPage = origin + '/first';
+	const secondPage = origin + '/second';
 	const base = '.top{font-size:16px}';
 	const theme = '.top{font-size:24px}';
+	const override = '.top{font-size:32px}';
+	const layeredReset = '@layer reset{.top{color:red}}';
+	const layeredTheme = '@layer theme{.top{color:#00f}}';
 
 	let browserInterface;
 
@@ -181,6 +185,36 @@ describe( 'Stylesheet order', () => {
 			await expect( result ).resolves.toEqual( [ blue + red, [] ] );
 		}
 	);
+
+	it.each( [
+		[
+			'keeps the layer order set by its first copy',
+			{ [ firstPage ]: [ '/reset.css', '/theme.css', '/reset-copy.css' ] },
+			'@layer reset;@layer theme;' + layeredTheme + layeredReset,
+		],
+		[
+			'lines up with the copies on other pages',
+			{
+				[ firstPage ]: [ '/base.css', '/plain.css', '/override.css' ],
+				[ secondPage ]: [ '/base-copy.css', '/plain-copy.css' ],
+			},
+			base + theme + override,
+		],
+	] )( 'A stylesheet repeated at another URL %s', async ( _case, includes, expected ) => {
+		const result = generate( includes, {
+			'/reset.css': { css: layeredReset, delay: 10 },
+			'/reset-copy.css': { css: layeredReset, delay: 10 },
+			'/theme.css': { css: layeredTheme, delay: 10 },
+			'/base.css': { css: base, delay: 10 },
+			'/base-copy.css': { css: base, delay: 10 },
+			'/plain.css': { css: theme, delay: 10 },
+			'/plain-copy.css': { css: theme, delay: 10 },
+			'/override.css': { css: override, delay: 10 },
+		} );
+
+		await jest.runAllTimersAsync();
+		await expect( result ).resolves.toEqual( [ expected, [] ] );
+	} );
 } );
 
 describe( 'Generate Critical CSS', () => {
