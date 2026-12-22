@@ -451,11 +451,6 @@ class Admin_Page {
 		$data[ Initializer::SCRIPT_DATA_KEY ]['output']             = Dashboard_Data::get_output_data();
 		$data[ Initializer::SCRIPT_DATA_KEY ]['indexnow_available'] = $indexnow_available;
 
-		// Hashed as Gravatar expects, so the Person form can offer the admin's public profile.
-		// Sites that turned avatars off have opted out of Gravatar requests.
-		$email = get_option( 'show_avatars' ) ? (string) wp_get_current_user()->user_email : '';
-		$data[ Initializer::SCRIPT_DATA_KEY ]['gravatar_hash'] = '' === $email ? '' : hash( 'sha256', strtolower( trim( $email ) ) );
-
 		return $data;
 	}
 

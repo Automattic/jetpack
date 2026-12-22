@@ -161,6 +161,7 @@ class Initializer {
 		if ( self::is_seo_tools_active() ) {
 			Share_Image::init();
 			Schema_Builder::init();
+			Gravatar_Identifier::init();
 			Author_Schema_Node::init();
 			Canonical_Urls::init();
 			Llms_Txt::init();

@@ -1,4 +1,4 @@
 Significance: minor
 Type: added
 
-Prefill an empty Person identifier with the admin's public Gravatar profile.
+Schema: Use the admin email's public Gravatar profile as the default Person identifier.

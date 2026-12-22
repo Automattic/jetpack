@@ -156,6 +156,8 @@ export function useSchemaSettings(
 		person: initialSettings.person,
 	} );
 	const [ isSaving, setIsSaving ] = useState( false );
+	// Taken from each save, since switching to Person is what looks up the Gravatar default.
+	const [ personDefaults, setPersonDefaults ] = useState( initialSettings.defaults.person );
 	const { createInfoNotice, createSuccessNotice, createErrorNotice } = useDispatch( noticesStore );
 
 	// The last-saved baseline, kept in a ref so each section can be saved without
@@ -213,6 +215,7 @@ export function useSchemaSettings(
 						settings,
 						submittedSections
 					);
+					setPersonDefaults( settings.defaults.person );
 					onSuccess( settings );
 					onSave?.( settings );
 					createSuccessNotice( __( 'Schema settings saved.', 'jetpack-seo' ), {
@@ -379,7 +382,7 @@ export function useSchemaSettings(
 		localBusiness: sections.localBusiness,
 		localBusinessDefaults: initialSettings.defaults.localBusiness,
 		person: sections.person,
-		personDefaults: initialSettings.defaults.person,
+		personDefaults,
 		isSaving,
 		isOrganizationDirty,
 		isLocalBusinessDirty,

@@ -32,7 +32,11 @@ const makeForm = ( overrides: Partial< SchemaSettingsForm > = {} ): SchemaSettin
 	localBusiness: EMPTY_LOCAL_BUSINESS,
 	localBusinessDefaults: EMPTY_LOCAL_BUSINESS_DEFAULTS,
 	person: { name: '', description: '', sameAs: [], image: null },
-	personDefaults: { name: 'Acme Co', description: 'We make things' },
+	personDefaults: {
+		name: 'Acme Co',
+		description: 'We make things',
+		identifier: 'https://gravatar.com/janedemo',
+	},
 	isSaving: false,
 	isOrganizationDirty: false,
 	isLocalBusinessDirty: false,
@@ -357,6 +361,10 @@ describe( 'SchemaCard', () => {
 		expandCard();
 
 		expect( screen.getByRole( 'textbox', { name: 'Short bio' } ) ).toBeInTheDocument();
+		expect( screen.getByRole( 'textbox', { name: /Person identifier/ } ) ).toHaveAttribute(
+			'placeholder',
+			'https://gravatar.com/janedemo'
+		);
 		// No local-business affordance, and no Organization fieldset, on this branch.
 		expect( screen.queryByRole( 'switch', { name: /local business/ } ) ).not.toBeInTheDocument();
 		expect(

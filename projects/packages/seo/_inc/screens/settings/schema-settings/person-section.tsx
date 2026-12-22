@@ -4,7 +4,6 @@ import { __ } from '@wordpress/i18n';
 import { Button, InputControl, Stack, Text, TextareaControl } from '@wordpress/ui';
 import clsx from 'clsx';
 import { normalizeProfileUrl } from '../../../data/schema-settings-utils';
-import useGravatarPrefill from '../../../data/use-gravatar-prefill';
 import ImageField from '../image-field';
 import ProfileUrlList, { hasProfileUrlErrors } from './profile-url-list';
 import styles from './style.module.scss';
@@ -38,9 +37,6 @@ const PersonSection: FC< Props > = ( { form, disabled = false, disabledReasonId 
 		( ! /^https?:\/\//i.test( identifier.trim() ) || ! normalizeProfileUrl( identifier ) );
 	const hasBlockingErrors = hasIdentifierError || hasProfileUrlErrors( sameAs );
 	const saveDescriptionId = disabled ? disabledReasonId : SAVE_ERROR_ID;
-	const isGravatarPrefill =
-		useGravatarPrefill( identifier, url => setPersonField( { identifier: url } ), ! disabled ) &&
-		isPersonDirty;
 
 	return (
 		<Stack direction="column" gap="lg">
@@ -80,19 +76,14 @@ const PersonSection: FC< Props > = ( { form, disabled = false, disabledReasonId 
 				<InputControl
 					label={ __( 'Person identifier (@id)', 'jetpack-seo' ) }
 					type="url"
-					placeholder="https://example.com/about/#person"
+					placeholder={ personDefaults.identifier }
 					description={
-						( hasIdentifierError &&
-							__( 'Enter a valid URL that starts with http:// or https://.', 'jetpack-seo' ) ) ||
-						( isGravatarPrefill &&
-							__(
-								'Filled in from your Gravatar profile. Clear it to use this site’s address instead.',
-								'jetpack-seo'
-							) ) ||
-						__(
-							'Use the same URL on each site that represents you. Leave blank to use an identifier based on this site’s address.',
-							'jetpack-seo'
-						)
+						hasIdentifierError
+							? __( 'Enter a valid URL that starts with http:// or https://.', 'jetpack-seo' )
+							: __(
+									'Use the same URL on each site that represents you. Leave blank to use the address shown: the admin email’s public Gravatar profile when it has one, otherwise this site’s address.',
+									'jetpack-seo'
+								)
 					}
 					aria-invalid={ hasIdentifierError }
 					value={ identifier }

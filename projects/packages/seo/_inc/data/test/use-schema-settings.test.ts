@@ -133,7 +133,14 @@ describe( 'useSchemaSettings', () => {
 		// A pending Person edit must stay local (and dirty) across the entity save.
 		act( () => result.current.setPersonField( { name: 'Pending person' } ) );
 
-		const saved: SchemaSettings = { ...RESPONSE, siteRepresents: 'person' };
+		const saved: SchemaSettings = {
+			...RESPONSE,
+			siteRepresents: 'person',
+			defaults: {
+				...RESPONSE.defaults,
+				person: { ...RESPONSE.defaults.person, identifier: 'https://gravatar.com/janedemo' },
+			},
+		};
 		mockApiFetch.mockResolvedValueOnce( saved );
 
 		act( () => result.current.commitSiteRepresents( 'person' ) );
@@ -149,6 +156,7 @@ describe( 'useSchemaSettings', () => {
 		} );
 		expect( result.current.person.name ).toBe( 'Pending person' );
 		expect( result.current.isPersonDirty ).toBe( true );
+		expect( result.current.personDefaults.identifier ).toBe( 'https://gravatar.com/janedemo' );
 		expect( onSave ).toHaveBeenCalledWith( saved );
 		expect( recordSeoEvent.mock.calls ).toEqual( [
 			[
