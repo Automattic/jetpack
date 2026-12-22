@@ -1,17 +1,21 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import PrivacySharingCard from '../privacy-sharing-card';
 
 const renderCard = ( overrides: Partial< Parameters< typeof PrivacySharingCard >[ 0 ] > = {} ) => {
 	const onChange = jest.fn();
+	// The plan-change notice reads react-query for the upgrade flow.
 	render(
-		<PrivacySharingCard
-			privacy="public"
-			displayEmbed
-			allowDownloads={ false }
-			onChange={ onChange }
-			{ ...overrides }
-		/>
+		<QueryClientProvider client={ new QueryClient() }>
+			<PrivacySharingCard
+				privacy="public"
+				displayEmbed
+				allowDownloads={ false }
+				onChange={ onChange }
+				{ ...overrides }
+			/>
+		</QueryClientProvider>
 	);
 	return { onChange };
 };
@@ -87,5 +91,34 @@ describe( 'PrivacySharingCard', () => {
 		expect(
 			screen.getByText( 'Let viewers download this video to their device.' )
 		).toBeInTheDocument();
+	} );
+
+	it( 'shows downloads off and locked while the site turns downloads off', async () => {
+		const user = userEvent.setup();
+		renderCard( { allowDownloads: true, downloadDisabledForSite: true } );
+
+		await expandCard( user );
+
+		const toggle = screen.getByRole( 'checkbox', { name: 'Allow downloads' } );
+		expect( toggle ).not.toBeChecked();
+		expect( toggle ).toBeDisabled();
+		expect(
+			screen.getByText( 'Downloads are turned off for all videos in VideoPress Settings.' )
+		).toBeInTheDocument();
+	} );
+	it( 'explains a private video after a plan change, outside the collapsed card', () => {
+		renderCard( { privacy: 'private', showPlanChangeNotice: true } );
+
+		expect(
+			screen.getByText(
+				/Videos uploaded on a higher VideoPress plan become private when the site moves to a plan without VideoPress/
+			)
+		).toBeVisible();
+	} );
+
+	it( 'shows no plan-change notice by default', () => {
+		renderCard( { privacy: 'private' } );
+
+		expect( screen.queryByText( /higher VideoPress plan/ ) ).not.toBeInTheDocument();
 	} );
 } );

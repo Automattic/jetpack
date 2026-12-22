@@ -35,6 +35,20 @@ class Password_Detection {
 	private $attempt_locks = array();
 
 	/**
+	 * Users whose attempt lock this request holds in the object cache rather than the options table, keyed by user ID.
+	 *
+	 * @var true[]
+	 */
+	private $cached_attempt_locks = array();
+
+	/**
+	 * Users whose login in this request was allowed by a verified code, keyed by user ID.
+	 *
+	 * @var true[]
+	 */
+	private $verified_logins = array();
+
+	/**
 	 * Password_Detection constructor.
 	 *
 	 * @param ?Email_Service      $email_service Email service instance.
@@ -66,6 +80,12 @@ class Password_Detection {
 
 		// Skip if we're validating a Brute force protection recovery token
 		if ( get_transient( 'jetpack_protect_recovery_key_validated_' . $user->ID ) ) {
+			return $user;
+		}
+
+		// This browser entered a correct code, so the rest of the login can go ahead without another one.
+		if ( $this->has_verified_login( $user->ID ) ) {
+			$this->verified_logins[ $user->ID ] = true;
 			return $user;
 		}
 
@@ -155,6 +175,15 @@ class Password_Detection {
 	 * @return never
 	 */
 	protected function redirect_and_exit( string $redirect_location ) {
+		// Allow the WordPress Address host, where wp-login.php is: wp_safe_redirect() only allows the Site Address host, which can differ.
+		add_filter(
+			'allowed_redirect_hosts',
+			static function ( $hosts ) {
+				$hosts[] = wp_parse_url( site_url(), PHP_URL_HOST );
+				return $hosts;
+			}
+		);
+
 		wp_safe_redirect( $redirect_location );
 		$this->exit();
 	}
@@ -248,7 +277,13 @@ class Password_Detection {
 			if ( ! empty( $_POST['_wpnonce_verify'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_wpnonce_verify'] ) ), 'verify_action' ) ) {
 				$user_input = isset( $_POST['user_input'] ) ? sanitize_text_field( wp_unslash( $_POST['user_input'] ) ) : null;
 
-				$this->handle_auth_form_submission( $user, $token, $transient_data, $user_input );
+				// The login itself goes through wp-login.php again, so every login check runs as usual.
+				if ( $this->handle_auth_form_submission( $user, $token, $user_input ) ) {
+					$this->remember_verified_login( $user->ID );
+					$this->redirect_and_exit( $this->get_verified_login_url( $transient_data ) );
+					// @phan-suppress-next-line PhanPluginUnreachableCode This would fall through in unit tests otherwise.
+					return;
+				}
 			} else {
 				$this->set_transient_error(
 					$user->ID,
@@ -294,11 +329,6 @@ class Password_Detection {
 		$error_data   = $this->extract_and_clear_transient_data( $error_transient_key );
 		$success_data = $this->extract_and_clear_transient_data( $success_transient_key );
 
-		$body_classes = 'password-detection-wrapper';
-		if ( 'auth_code_success' === $success_data['code'] ) {
-			$body_classes .= ' interim-login-success';
-		}
-
 		?>
 		<!DOCTYPE html>
 		<html>
@@ -308,14 +338,14 @@ class Password_Detection {
 				<title><?php esc_html_e( 'Jetpack - Secure Your Account', 'jetpack-account-protection' ); ?></title>
 				<?php wp_head(); ?>
 			</head>
-			<body class="<?php echo esc_attr( $body_classes ); ?>">
+			<body class="password-detection-wrapper">
 				<div class="password-detection-content">
 					<?php
 						$jetpack_logo = new Jetpack_Logo();
 						// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 						echo $jetpack_logo->get_jp_emblem( true );
 					?>
-					<p class="password-detection-title"><?php echo $success_data['code'] === 'auth_code_success' ? esc_html__( 'Take action to stay secure', 'jetpack-account-protection' ) : esc_html__( 'Verify your identity', 'jetpack-account-protection' ); ?></p>
+					<p class="password-detection-title"><?php esc_html_e( 'Verify your identity', 'jetpack-account-protection' ); ?></p>
 					<?php if ( $error_data['message'] ) : ?>
 						<div class="error notice">
 							<p class="notice-message"><?php echo esc_html( $error_data['message'] ); ?></p>
@@ -326,99 +356,75 @@ class Password_Detection {
 							<p class="notice-message"><?php echo esc_html( $success_data['message'] ); ?></p>
 						</div>
 					<?php endif; ?>
-					<?php if ( $success_data['code'] === 'auth_code_success' ) : ?>
-						<p><?php esc_html_e( "You're all set! You can now access your account.", 'jetpack-account-protection' ); ?></p>
-						<p><?php esc_html_e( 'Please keep in mind that your current password was found in a public leak, which means your account might be at risk. It is highly recommended that you update your password.', 'jetpack-account-protection' ); ?></p>
-						<div class="actions">
-							<a href="<?php echo esc_url( get_dashboard_url( $user->ID, 'profile.php#password' ) ); ?>" class="action action-update-password">
-								<?php esc_html_e( 'Create a new password', 'jetpack-account-protection' ); ?>
-							</a>
-							<a href="<?php echo esc_url( get_dashboard_url( $user->ID ) ); ?>" class="action action-proceed">
-								<?php esc_html_e( 'Proceed without updating', 'jetpack-account-protection' ); ?>
-							</a>
-						</div>
-
-						<p>
+					<p>
+						<?php
+							printf(
+								/* translators: %s: Jetpack Account Protection link */
+								esc_html__( '%s has flagged that your password may appear in a known data breach.', 'jetpack-account-protection' ),
+								'<a class="how-it-works-link" href="' . esc_url( Config::SUPPORT_LINK . '#how-account-protection-works' ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Jetpack Account Protection', 'jetpack-account-protection' ) . '</a>'
+							);
+						?>
+					</p>
+					<p><?php esc_html_e( 'This security feature is enabled on this site to help keep your account safe.', 'jetpack-account-protection' ); ?></p>
+					<p>
+						<?php
+							printf(
+								/* translators: %s: Masked email address */
+								esc_html__( 'As an extra layer of security, we\'ve sent a verification code to your WordPress profile email address (%s).', 'jetpack-account-protection' ),
+								esc_html( $this->email_service->mask_email_address( $user->user_email ) )
+							);
+						?>
+					</p>
+					<p>
+						<?php esc_html_e( 'Please check your inbox and enter the code below to complete your login:', 'jetpack-account-protection' ); ?>
+					</p>
+					<div class="actions">
+						<form method="post">
+							<?php wp_nonce_field( 'verify_action', '_wpnonce_verify' ); ?>
+							<input
+								type="text"
+								name="user_input"
+								class="action-input"
+								placeholder="<?php esc_attr_e( 'Enter verification code', 'jetpack-account-protection' ); ?>"
+								required
+								pattern="\d{6}"
+								minlength="6"
+								maxlength="6"
+								inputmode="numeric"
+								oninput="this.value = this.value.replace(/\D/g, '');"
+							/>
+							<button class="action action-verify" type="submit" name="verify"><?php esc_html_e( 'Verify', 'jetpack-account-protection' ); ?></button>
+						</form>
+					</div>
+					<?php if ( in_array( $error_data['code'], array( 'email_request_limit_exceeded', 'email_send_error', 'auth_code_user_attempt_limit_exceeded' ), true ) ) : ?>
+						<p class="account-recovery">
 							<?php
 								printf(
-									/* translators: %s: Risks of using weak passwords link */
-									esc_html__( 'Learn more about the %s and how to protect your account.', 'jetpack-account-protection' ),
-									'<a class="risks-link" href="' . esc_url( Config::SUPPORT_LINK . '#risks-of-using-a-weak-password' ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'risks of using weak passwords', 'jetpack-account-protection' ) . '</a>'
+									/* translators: %s: Jetpack support link */
+									esc_html__( 'If you did not receive your authentication code or are experiencing difficulties using it, try again later or %s now.', 'jetpack-account-protection' ),
+									'<a class="risks-link" href="' . esc_url( wp_lostpassword_url() ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'reset your password', 'jetpack-account-protection' ) . '</a>'
 								);
 							?>
 						</p>
 					<?php else : ?>
-						<p>
+						<p class="email-status">
 							<?php
 								printf(
-									/* translators: %s: Jetpack Account Protection link */
-									esc_html__( '%s has flagged that your password may appear in a known data breach.', 'jetpack-account-protection' ),
-									'<a class="how-it-works-link" href="' . esc_url( Config::SUPPORT_LINK . '#how-account-protection-works' ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Jetpack Account Protection', 'jetpack-account-protection' ) . '</a>'
+									/* translators: %s: Resend email link */
+									esc_html__( "Didn't get the code? Check your spam folder or %s.", 'jetpack-account-protection' ),
+									'<a class="resend-email-link" href="' . esc_url( $this->get_redirect_url( $token ) . '&resend_email=1&_wpnonce=' . wp_create_nonce( 'resend_email_nonce' ) ) . '">' . esc_html__( 'resend the email', 'jetpack-account-protection' ) . '</a>'
 								);
 							?>
 						</p>
-						<p><?php esc_html_e( 'This security feature is enabled on this site to help keep your account safe.', 'jetpack-account-protection' ); ?></p>
-						<p>
+						<p class="email-status">
 							<?php
-								printf(
-									/* translators: %s: Masked email address */
-									esc_html__( 'As an extra layer of security, we\'ve sent a verification code to your WordPress profile email address (%s).', 'jetpack-account-protection' ),
-									esc_html( $this->email_service->mask_email_address( $user->user_email ) )
-								);
+							printf(
+								/* translators: %s: Contact Jetpack Support link */
+								esc_html__( 'No longer have access to this email address or need additional help? %s.', 'jetpack-account-protection' ),
+								'<a class="contact-support-link" href="' . esc_url( 'https://jetpack.com/contact-support/?rel=support' ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Contact Jetpack Support', 'jetpack-account-protection' ) . '</a>'
+							);
 							?>
 						</p>
-						<p>
-							<?php esc_html_e( 'Please check your inbox and enter the code below to complete your login:', 'jetpack-account-protection' ); ?>
-						</p>
-						<div class="actions">
-							<form method="post">
-								<?php wp_nonce_field( 'verify_action', '_wpnonce_verify' ); ?>
-								<input
-									type="text"
-									name="user_input"
-									class="action-input"
-									placeholder="<?php esc_attr_e( 'Enter verification code', 'jetpack-account-protection' ); ?>"
-									required
-									pattern="\d{6}"
-									minlength="6"
-									maxlength="6"
-									inputmode="numeric"
-									oninput="this.value = this.value.replace(/\D/g, '');"
-								/>
-								<button class="action action-verify" type="submit" name="verify"><?php esc_html_e( 'Verify', 'jetpack-account-protection' ); ?></button>
-							</form>
-						</div>
-						<?php if ( in_array( $error_data['code'], array( 'email_request_limit_exceeded', 'email_send_error', 'auth_code_user_attempt_limit_exceeded' ), true ) ) : ?>
-							<p class="account-recovery">
-								<?php
-									printf(
-										/* translators: %s: Jetpack support link */
-										esc_html__( 'If you did not receive your authentication code or are experiencing difficulties using it, try again later or %s now.', 'jetpack-account-protection' ),
-										'<a class="risks-link" href="' . esc_url( wp_lostpassword_url() ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'reset your password', 'jetpack-account-protection' ) . '</a>'
-									);
-								?>
-							</p>
-						<?php else : ?>
-							<p class="email-status">
-								<?php
-									printf(
-										/* translators: %s: Resend email link */
-										esc_html__( "Didn't get the code? Check your spam folder or %s.", 'jetpack-account-protection' ),
-										'<a class="resend-email-link" href="' . esc_url( $this->get_redirect_url( $token ) . '&resend_email=1&_wpnonce=' . wp_create_nonce( 'resend_email_nonce' ) ) . '">' . esc_html__( 'resend the email', 'jetpack-account-protection' ) . '</a>'
-									);
-								?>
-							</p>
-							<p class="email-status">
-								<?php
-								printf(
-									/* translators: %s: Contact Jetpack Support link */
-									esc_html__( 'No longer have access to this email address or need additional help? %s.', 'jetpack-account-protection' ),
-									'<a class="contact-support-link" href="' . esc_url( 'https://jetpack.com/contact-support/?rel=support' ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Contact Jetpack Support', 'jetpack-account-protection' ) . '</a>'
-								);
-								?>
-							</p>
-						<?php endif; ?>
-
 					<?php endif; ?>
 				</div>
 				<?php wp_footer(); ?>
@@ -520,7 +526,7 @@ class Password_Detection {
 			'user_id'   => $user_id,
 			'auth_code' => $auth_code,
 			'requests'  => 1,
-		);
+		) + $this->get_login_request_data();
 
 		$set_token_transient = set_transient( Config::PREFIX . "_{$token}", $data, Config::PASSWORD_DETECTION_EMAIL_SENT_EXPIRATION );
 		$set_user_transient  = set_transient( Config::PREFIX . "_last_valid_token_{$user_id}", $token, Config::PASSWORD_DETECTION_EMAIL_SENT_EXPIRATION );
@@ -554,7 +560,8 @@ class Password_Detection {
 	 * @return string The redirect URL.
 	 */
 	private function get_redirect_url( string $token ): string {
-		return home_url( '/wp-login.php?action=password-detection&token=' . $token );
+		// Not wp_login_url(): plugins can filter it to a page that never runs the password-detection action.
+		return site_url( 'wp-login.php?action=password-detection&token=' . $token, 'login' );
 	}
 
 	/**
@@ -562,14 +569,47 @@ class Password_Detection {
 	 *
 	 * @param \WP_User    $user           The current user.
 	 * @param string      $token          The token.
-	 * @param array       $transient_data The stored data for the token.
 	 * @param string|null $user_input     The user input.
 	 *
-	 * @return void
+	 * @return bool Whether the code was correct.
 	 */
-	private function handle_auth_form_submission( \WP_User $user, string $token, array $transient_data, ?string $user_input ): void {
+	private function handle_auth_form_submission( \WP_User $user, string $token, ?string $user_input ): bool {
 		// One submission per user is checked at a time, so every wrong try is counted before the next is read.
 		if ( ! $this->acquire_attempt_lock( $user->ID ) ) {
+			$this->set_transient_error(
+				$user->ID,
+				array(
+					'code'    => 'auth_code_not_checked',
+					'message' => __( 'Your code could not be checked just now. Please wait a moment and try again.', 'jetpack-account-protection' ),
+				)
+			);
+			return false;
+		}
+
+		try {
+			return $this->check_auth_code( $user, $token, $user_input );
+		} finally {
+			$this->release_attempt_lock( $user->ID );
+		}
+	}
+
+	/**
+	 * Check a submitted code against the stored one. Use it up when it is correct, or count it when it is wrong.
+	 *
+	 * @param \WP_User    $user           The current user.
+	 * @param string      $token          The token.
+	 * @param string|null $user_input     The user input.
+	 *
+	 * @return bool Whether the code was correct.
+	 */
+	private function check_auth_code( \WP_User $user, string $token, ?string $user_input ): bool {
+		// The page read the code before the lock was taken, and a code sent since then may have replaced it.
+		$transient_key = Config::PREFIX . "_{$token}";
+		if ( ! wp_using_ext_object_cache() ) {
+			wp_cache_delete( '_transient_' . $transient_key, 'options' );
+		}
+		$transient_data = get_transient( $transient_key );
+		if ( ! is_array( $transient_data ) || (int) ( $transient_data['user_id'] ?? 0 ) !== $user->ID ) {
 			$this->set_transient_error(
 				$user->ID,
 				array(
@@ -577,27 +617,8 @@ class Password_Detection {
 					'message' => __( 'Authentication code verification failed. Please try again.', 'jetpack-account-protection' ),
 				)
 			);
-			return;
+			return false;
 		}
-
-		try {
-			$this->check_auth_code( $user, $token, $transient_data, $user_input );
-		} finally {
-			$this->release_attempt_lock( $user->ID );
-		}
-	}
-
-	/**
-	 * Check a submitted code against the stored one and count it when it is wrong.
-	 *
-	 * @param \WP_User    $user           The current user.
-	 * @param string      $token          The token.
-	 * @param array       $transient_data The stored data for the token.
-	 * @param string|null $user_input     The user input.
-	 *
-	 * @return void
-	 */
-	private function check_auth_code( \WP_User $user, string $token, array $transient_data, ?string $user_input ): void {
 		$auth_code = $transient_data['auth_code'] ?? null;
 
 		// Wrong tries are counted per code, so a newly sent code starts from zero, and per user across the network.
@@ -609,22 +630,22 @@ class Password_Detection {
 			&& $user_attempts < Config::PASSWORD_DETECTION_USER_FAILED_ATTEMPT_LIMIT;
 
 		if ( $can_try && $auth_code && $auth_code === $user_input ) {
-			$this->set_transient_success(
-				$user->ID,
-				array(
-					'code'    => 'auth_code_success',
-					'message' => __( 'Authentication code verified successfully.', 'jetpack-account-protection' ),
-				)
-			);
-
-			delete_transient( Config::PREFIX . "_{$token}" );
+			// Only the request that deletes the code may use it.
+			$is_claimed = delete_transient( $transient_key );
 			delete_transient( Config::PREFIX . "_last_valid_token_{$user->ID}" );
 			delete_transient( $code_attempts_key );
-			delete_site_transient( $user_attempts_key );
-			delete_site_transient( Email_Service::get_user_email_count_key( $user->ID ) );
-			wp_set_auth_cookie( $user->ID, true );
-			wp_set_current_user( $user->ID );
-			return;
+			if ( $is_claimed ) {
+				return true;
+			}
+
+			$this->set_transient_error(
+				$user->ID,
+				array(
+					'code'    => 'auth_code_error',
+					'message' => __( 'Authentication code verification failed. Please try again.', 'jetpack-account-protection' ),
+				)
+			);
+			return false;
 		}
 
 		if ( $can_try ) {
@@ -640,7 +661,7 @@ class Password_Detection {
 					'message' => __( 'Too many incorrect verification codes. Please try again later.', 'jetpack-account-protection' ),
 				)
 			);
-			return;
+			return false;
 		}
 
 		if ( $code_attempts >= Config::PASSWORD_DETECTION_FAILED_ATTEMPT_LIMIT ) {
@@ -651,7 +672,7 @@ class Password_Detection {
 					'message' => __( 'Too many incorrect verification codes. Please request a new code.', 'jetpack-account-protection' ),
 				)
 			);
-			return;
+			return false;
 		}
 
 		$this->set_transient_error(
@@ -661,6 +682,158 @@ class Password_Detection {
 				'message' => __( 'Authentication code verification failed. Please try again.', 'jetpack-account-protection' ),
 			)
 		);
+
+		return false;
+	}
+
+	/**
+	 * Remember in this browser, for a short time, that the user entered a correct code.
+	 *
+	 * @param int $user_id The user ID.
+	 *
+	 * @return void
+	 */
+	private function remember_verified_login( int $user_id ): void {
+		$token   = wp_generate_password( 32, false, false );
+		$expires = time() + Config::PASSWORD_DETECTION_VERIFIED_LOGIN_EXPIRATION;
+
+		set_transient(
+			Config::PREFIX . "_verified_login_{$user_id}",
+			array(
+				'token_hash' => hash( 'sha256', $token ),
+				'expires'    => $expires,
+			),
+			Config::PASSWORD_DETECTION_VERIFIED_LOGIN_EXPIRATION
+		);
+		$this->set_verified_login_cookie( $token, $expires );
+	}
+
+	/**
+	 * Whether this browser entered a correct code for the user, and that hasn't expired or been used for a login.
+	 *
+	 * @param int $user_id The user ID.
+	 *
+	 * @return bool
+	 */
+	private function has_verified_login( int $user_id ): bool {
+		$token = isset( $_COOKIE[ Config::PASSWORD_DETECTION_VERIFIED_LOGIN_COOKIE ] ) ? sanitize_text_field( wp_unslash( $_COOKIE[ Config::PASSWORD_DETECTION_VERIFIED_LOGIN_COOKIE ] ) ) : '';
+		if ( '' === $token ) {
+			return false;
+		}
+
+		$marker = get_transient( Config::PREFIX . "_verified_login_{$user_id}" );
+
+		return is_array( $marker )
+			&& isset( $marker['token_hash'] )
+			&& isset( $marker['expires'] )
+			&& (int) $marker['expires'] >= time()
+			&& hash_equals( (string) $marker['token_hash'], hash( 'sha256', $token ) );
+	}
+
+	/**
+	 * Use up the verified code once the login it allowed has completed, and reset the counters.
+	 *
+	 * @param string        $user_login The user's login name.
+	 * @param \WP_User|null $user       The user.
+	 *
+	 * @return void
+	 */
+	public function complete_verified_login( $user_login, $user = null ): void { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+		if ( ! $user instanceof \WP_User || ! isset( $this->verified_logins[ $user->ID ] ) ) {
+			return;
+		}
+
+		unset( $this->verified_logins[ $user->ID ] );
+		delete_transient( Config::PREFIX . "_verified_login_{$user->ID}" );
+		delete_site_transient( Config::PREFIX . "_failed_attempts_user_{$user->ID}" );
+		delete_site_transient( Email_Service::get_user_email_count_key( $user->ID ) );
+		$this->set_verified_login_cookie( '', time() - YEAR_IN_SECONDS );
+	}
+
+	/**
+	 * Ask the user to log in again after a correct code.
+	 *
+	 * @param \WP_Error|mixed $errors The login page's errors and messages.
+	 *
+	 * @return \WP_Error|mixed
+	 */
+	public function add_verified_login_message( $errors ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only chooses a message to show.
+		if ( ! $errors instanceof \WP_Error || ! isset( $_GET['account-protection'] ) || 'verified' !== $_GET['account-protection'] ) {
+			return $errors;
+		}
+
+		// Core's session-expired notice for the re-login modal would contradict this one.
+		$errors->remove( 'expired' );
+		$errors->add(
+			'jetpack_account_protection_verified',
+			__( 'Your verification code was accepted. Please log in again to continue. Your password was found in a public leak, so we recommend changing it once you’re logged in.', 'jetpack-account-protection' ),
+			'message'
+		);
+
+		return $errors;
+	}
+
+	/**
+	 * Get the login page to return to after a correct code, keeping where the original login was going.
+	 *
+	 * @param array $transient_data The code's data.
+	 *
+	 * @return string
+	 */
+	private function get_verified_login_url( array $transient_data ): string {
+		$url = add_query_arg( 'account-protection', 'verified', wp_login_url( $transient_data['redirect_to'] ?? '' ) );
+		if ( ! empty( $transient_data['interim_login'] ) ) {
+			$url = add_query_arg( 'interim-login', '1', $url );
+		}
+
+		return $url;
+	}
+
+	/**
+	 * Get what the current login request asked for, to carry it through the code step.
+	 *
+	 * @return array
+	 */
+	private function get_login_request_data(): array {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- The login form has no nonce, and wp-login.php checks the redirect again.
+		$redirect_to = isset( $_REQUEST['redirect_to'] ) && is_string( $_REQUEST['redirect_to'] ) ? wp_validate_redirect( esc_url_raw( wp_unslash( $_REQUEST['redirect_to'] ) ), '' ) : '';
+
+		return array(
+			'redirect_to'   => $redirect_to,
+			'interim_login' => isset( $_REQUEST['interim-login'] ),
+		);
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+	}
+
+	/**
+	 * Set or clear the cookie that holds this browser's verified code. Dependency decoupling.
+	 *
+	 * @param string $value   The value.
+	 * @param int    $expires When it expires, as a Unix timestamp.
+	 *
+	 * @return void
+	 */
+	protected function set_verified_login_cookie( string $value, int $expires ): void {
+		if ( headers_sent() ) {
+			return;
+		}
+
+		// As core does for its test cookie, so a login form outside a WordPress subdirectory gets it too.
+		foreach ( array_unique( array( COOKIEPATH, SITECOOKIEPATH ) ) as $path ) {
+			setcookie(
+				Config::PASSWORD_DETECTION_VERIFIED_LOGIN_COOKIE,
+				$value,
+				array(
+					'expires'  => $expires,
+					'path'     => $path,
+					'domain'   => (string) COOKIE_DOMAIN,
+					'secure'   => is_ssl(),
+					'httponly' => true,
+					'samesite' => 'Lax',
+				)
+			);
+		}
 	}
 
 	/**
@@ -679,21 +852,49 @@ class Password_Detection {
 		// The time it was taken, then digits that tell this request's lock from any other.
 		$value = sprintf( '%d.%09d', $now, wp_rand( 0, 999999999 ) );
 
-		// INSERT IGNORE adds the row only when there is none, as WP_Upgrader::create_lock() does.
+		wp_cache_add_global_groups( Config::PREFIX );
+
+		// A plain INSERT, unlike INSERT IGNORE, reports which key refused the row.
+		$suppress         = $wpdb->suppress_errors();
+		$wpdb->last_error = '';
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The Options API cannot add a row only when it is missing; the table name is not user input.
-		$taken = $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$table} (option_name, option_value, autoload) VALUES (%s, %s, 'off')", $name, $value ) );
+		$taken = $wpdb->query( $wpdb->prepare( "INSERT INTO {$table} (option_name, option_value, autoload) VALUES (%s, %s, 'off')", $name, $value ) );
+		// MySQL 8 and SQLite name the table in the error, and a prefix such as primary_ must not read as the key.
+		$error = str_ireplace( $table, '', $wpdb->last_error );
+		$wpdb->suppress_errors( $suppress );
 
 		if ( ! $taken ) {
+			/*
+			 * Only an error on option_id or the primary key means the table refused the row (e.g. wp_options lost AUTO_INCREMENT).
+			 * The SQLite integration's error also quotes the query and a backtrace, so match only key-shaped tokens.
+			 */
+			$refused = false === stripos( $error, "entry '{$name}'" ) && preg_match( "/PRIMARY'|'option_id'|\\.option_id\\b/i", $error );
+			if ( $refused && $this->acquire_cached_attempt_lock( $user_id, $value ) ) {
+				// Without AUTO_INCREMENT a held lock row can itself sit at option_id 0 and fail the next insert on the primary key.
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- See above.
+				if ( null === $wpdb->get_var( $wpdb->prepare( "SELECT option_id FROM {$table} WHERE option_name = %s", $name ) ) ) {
+					return true;
+				}
+				$this->release_attempt_lock( $user_id );
+			}
+
 			// Take over a lock that a request left behind without releasing it.
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- See above.
 			$taken = $wpdb->query( $wpdb->prepare( "UPDATE {$table} SET option_value = %s WHERE option_name = %s AND option_value + 0 < %d", $value, $name, $now - Config::PASSWORD_DETECTION_ATTEMPT_LOCK_EXPIRATION ) );
+			if ( ! $taken ) {
+				return false;
+			}
 		}
 
-		if ( $taken ) {
-			$this->attempt_locks[ $user_id ] = $value;
+		$this->attempt_locks[ $user_id ] = $value;
+
+		// Whether the row fits can change between requests, so each kind of lock backs off from the other.
+		if ( false !== wp_cache_get( "attempt_lock_{$user_id}", Config::PREFIX ) ) {
+			$this->release_attempt_lock( $user_id );
+			return false;
 		}
 
-		return (bool) $taken;
+		return true;
 	}
 
 	/**
@@ -710,6 +911,15 @@ class Password_Detection {
 			return;
 		}
 
+		if ( isset( $this->cached_attempt_locks[ $user_id ] ) ) {
+			// Matching the value leaves the entry alone when it expired and another request has taken the lock since.
+			if ( wp_cache_get( "attempt_lock_{$user_id}", Config::PREFIX ) === $this->attempt_locks[ $user_id ] ) {
+				wp_cache_delete( "attempt_lock_{$user_id}", Config::PREFIX );
+			}
+			unset( $this->attempt_locks[ $user_id ], $this->cached_attempt_locks[ $user_id ] );
+			return;
+		}
+
 		// Matching the value leaves the row alone when another request has since taken the lock over.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The lock row is not written through the Options API.
 		$wpdb->delete(
@@ -720,6 +930,25 @@ class Password_Detection {
 			)
 		);
 		unset( $this->attempt_locks[ $user_id ] );
+	}
+
+	/**
+	 * Take the lock in the object cache when the options table cannot hold its row.
+	 *
+	 * @param int    $user_id The user ID.
+	 * @param string $value   The value that tells this request's lock from any other.
+	 *
+	 * @return bool Whether the lock was taken.
+	 */
+	private function acquire_cached_attempt_lock( int $user_id, string $value ): bool {
+		// A cache that lasts only for this request cannot keep other requests out.
+		if ( ! wp_using_ext_object_cache() || ! wp_cache_add( "attempt_lock_{$user_id}", $value, Config::PREFIX, Config::PASSWORD_DETECTION_ATTEMPT_LOCK_EXPIRATION ) ) {
+			return false;
+		}
+
+		$this->attempt_locks[ $user_id ]        = $value;
+		$this->cached_attempt_locks[ $user_id ] = true;
+		return true;
 	}
 
 	/**

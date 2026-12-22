@@ -1,9 +1,9 @@
 === Jetpack VideoPress  ===
 Contributors: automattic, retrofox, oskosk, thehenridev, renatoagds, lhkowalski, nunyvega, leogermani, cgastrell
 Tags: video, video-hosting, video-player, cdn, video-streaming
-Requires at least: 7.0
-Tested up to: 7.1
-Stable tag: 3.8
+Requires at least: 7.1
+Tested up to: 7.2
+Stable tag: 4.1
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -68,7 +68,7 @@ To get unlimited videos with a total storage of up to 1 TB, upgrade to the paid 
 Jetpack’s video player for WordPress is included in the Jetpack Pro and Jetpack Complete plans.
 
 ### Is there a storage limit?
-The free plan has a limit of 1 video and 1 GB.
+The free plan has a limit of 5 videos and 1 GB. Deleting a video opens a slot.
 
 The paid plan has a storage limit of 1 TB.
 
@@ -83,41 +83,25 @@ The file size limit is 5 GB. However, on slower networks, there is a chance the 
 4. Edit your video details, cover image, and privacy from your VideoPress library.
 
 == Changelog ==
-### 3.8 - 2026-10-20
+### 4.1 - 2026-12-18
 #### Added
-- Add a Channel Details block to channel sites, with the channel's handle, subscribers, videos, playlists, views and start date.
-- Add an Episode Navigation block.
-- Add a page per playlist on channel sites, with All Playlists cards linking to it and a Video Playlist block option to show the playlist being viewed.
-- Add a Playlist Details block.
-- Add a Video Details block, and let the VideoPress Video block play the newest upload.
-- Add trim and cut editing to the video block toolbar and clarify the editor tool icons.
-- Connection: Add a Connected view to the Users page listing users with a linked WordPress.com account.
-- Connection: Transfer connection ownership to another administrator without leaving your site.
-- Connection: Transfer connection ownership to another connected administrator from the Connectors page.
-- Let channel blocks show authors a call to action while a channel has no videos or playlists.
-- Let the Latest Videos Playlist block sort, search, filter by length and paginate, and show view counts.
-- Let the Video Playlist block show a playlist published on the site, and let the All Playlists block sort by last update and show each playlist's last update and length.
-- My Jetpack: Add an Available filter to the Features list.
-- My Jetpack: Add catalog-controlled Pro offers and preserve existing plan management.
-- My Jetpack: Recognize Jetpack Pro subscriptions and licenses.
+- Add abilities that let AI agents read and update videos, set posters, and read and change the VideoPress settings.
 
 #### Changed
-- Connection: Link the connection owner's name on the Connectors card to their profile, and update the card without reloading the page when a non-owner disconnects their account.
-- My Jetpack: Line up notices with the cards below them, and drop the grey background behind the Features grid and list buttons.
-- My Jetpack: Refresh Pro availability while preserving existing offers.
-- My Jetpack: Show a connection error on the Overview connection card while your account is still to be connected, instead of only asking you to connect it.
-- Open this site's video pages from a Video Playlist in the same tab, and mark the video being viewed.
-- Settings: Match the card spacing and top margin of the other Jetpack settings screens.
+- Admin menu: Draw a smaller Jetpack menu icon on WordPress 7.2 and later, so it sits better beside the new line icons, and center it vertically in the folded and mobile menus.
+- Connection: Let any connected administrator transfer connection ownership, not only the current owner.
+- My Jetpack: Compare free and paid Social features alongside Jetpack Pro when available.
+- Readme: the free plan has 5 videos and 1 GB.
+- Update dependencies.
 - Update package dependencies.
 
 #### Fixed
-- Connection: Translate the Connectors card's text on sites that don't use English.
-- Dashboard: Announce the views trend chart correctly to screen readers.
-- My Jetpack: Hide other plugins' notices while the setup screen is open, and stop the full-screen layout breaking when another plugin adds an admin body class first.
-- My Jetpack: Make the connection screen's Connect button and footer links reachable on shorter screens.
-- My Jetpack: Show the highest-priority notice first when several are set at once.
-- My Jetpack: Stop reporting an error when switching VideoPress off while the Jetpack plugin is inactive.
-- Only open a channel video page for a video uploaded to this site.
-- Prevent new uploads from reusing video attachment IDs after a site restore.
-- Show failed conversions with delete and re-upload guidance, and retry locked resumable uploads.
+- Connection: Improve the security of requests to WordPress.com.
+- My Jetpack: Keep the "Popular upgrade" label white when other styles change paragraph colors.
+- My Jetpack: Show an error with a Reload button when the Overview can't load the site's features.
+- My Jetpack: Show consistent discount percentages and billing periods when comparing upgrade offers.
+- Only show the "finish your video upload" notice when someone tries to save or publish during an upload, and stop "Save draft" from saving the post before the video is uploaded.
+- Private videos: Count a video as part of a page only when the page itself displays it.
+- Private videos: Harden Paid Content plan checks.
+- Save a video's rating on the site when its details had no rating before.
 

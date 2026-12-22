@@ -7,6 +7,9 @@ on:
       - '**/changelog/**'
   repository_dispatch:
     types: [ 'e2e tests**' ]
+  schedule:
+    # Daily, for the projects marked `scheduled` in e2e-matrix.js.
+    - cron: '43 15 * * *'
   workflow_dispatch:
     inputs:
       wp_version:
@@ -16,6 +19,7 @@ on:
 
 concurrency:
   # wp_version keeps concurrent dispatches for different WordPress versions from cancelling each other.
+  # The event name keeps pushes, which arrive as repository_dispatch, from cancelling scheduled runs.
   group: e2e-tests-${{ github.event_name }}-${{ github.ref }}-${{ case( github.event_name == 'repository_dispatch', github.event.action, '' ) }}-${{ inputs.wp_version }}
   cancel-in-progress: true
 
@@ -35,7 +39,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5  # 2025-11-20: The pnpm install may take a few minutes on cache miss.
     # Only run tests in the main repository
-    if: github.event.pull_request.head.repo.full_name == github.event.pull_request.base.repo.full_name
+    if: >
+      github.event.pull_request.head.repo.full_name == github.event.pull_request.base.repo.full_name &&
+      ( github.event_name != 'schedule' || github.repository == 'Automattic/jetpack' )
     outputs:
       matrix: ${{ steps.evaluate.outputs.matrix }}
       build-matrix: ${{ steps.evaluate.outputs.build-matrix }}
@@ -61,6 +67,8 @@ jobs:
         id: evaluate
         env:
           DISPATCH_REPO: ${{ github.event.client_payload.repository }}
+          DISPATCH_REF_NAME: ${{ github.event.client_payload.ref_name }}
+          DISPATCH_REF_TYPE: ${{ github.event.client_payload.ref_type }}
           WP_VERSION: ${{ inputs.wp_version }}
         run: |
           MATRIX="$(node .github/files/e2e-tests/e2e-matrix.js)"
@@ -165,6 +173,8 @@ jobs:
       # Used in tests for enhanced reporting of global projects. The WordPress version is part of the
       # name so the two runs of a project are distinguishable in the report.
       PROJECT_NAME: '${{ matrix.project }} WP ${{ matrix.wpVersion }}'
+      # Set by e2e-matrix.js, for the admin shell suite only.
+      ADMIN_SHELL_BROWSERS: ${{ matrix.browsers }}
     strategy:
       fail-fast: false
       matrix:
@@ -181,17 +191,24 @@ jobs:
         if: needs.build-projects.result == 'success'
         env:
           BUILD_GROUP: ${{ matrix.buildGroup }}
+          TEMP: ${{ runner.temp }}
         run: |
-          tar --xz -xvvf "$BUILD_GROUP.tar.xz" .
+          mkdir "$TEMP/tmp"
+          tar -C "$TEMP/tmp" --xz -k -xvvf "$BUILD_GROUP.tar.xz" .
+          rsync -a "$TEMP/tmp/." .
+          rm -rf "$TEMP/tmp"
 
       - name: Setup tools
         uses: $/.github/actions/tool-setup
+        with:
+          # pnpm/setup v3's attempt to workaround its own brokenness fails for this job.
+          pnpm-save-cache: false
 
       - name: Install cloudflared
         if: env.USE_CLOUDFLARE_TUNNEL
         run: |
-          curl -L --output cloudflared.deb https://github.com/cloudflare/cloudflared/releases/download/2025.7.0/cloudflared-linux-amd64.deb
-          echo "a65ceb838f1deb941f7ea9101ff54eaba04179135fd562456a59ea293479e113  cloudflared.deb" | sha256sum -c
+          curl -L --output cloudflared.deb https://github.com/cloudflare/cloudflared/releases/download/2026.11.2/cloudflared-linux-amd64.deb
+          echo "420c785222100e1e6bf9f692aca24ce0971d7918f642c52cf8ad8b6af5b41d2d  cloudflared.deb" | sha256sum -c
           sudo dpkg -i cloudflared.deb
 
       - name: Install monorepo
@@ -241,6 +258,8 @@ jobs:
           PROJECT_NAME: ${{ matrix.project }} WP ${{ matrix.wpVersion }}
           HOST_CWD: ${{ github.workspace }}
           WP_VERSION: ${{ matrix.wpVersion }}
+          # Not `tunnel == false`: an entry without the key would match that too.
+          NO_TUNNEL: ${{ case( matrix.noTunnel == true, '1', '' ) }}
         run: |
           echo "::group::Decrypt config"
           pnpm run config:decrypt
@@ -255,17 +274,22 @@ jobs:
           pnpm run env:up
           echo "::endgroup::"
 
-          echo "::group::Create tunnel"
-          nohup pnpm run tunnel:up "$HOME/tunnel.log"
-          echo "::endgroup::"
+          if [[ -z "$NO_TUNNEL" ]]; then
+            echo "::group::Create tunnel"
+            nohup pnpm run tunnel:up "$HOME/tunnel.log"
+            echo "::endgroup::"
+          fi
 
       - name: Run ${{ matrix.project }} tests
         working-directory: ${{ matrix.path }}
         env:
           JSON_ARGS: ${{ toJSON(matrix.testArgs) }}
+          TEST_SCRIPT: ${{ matrix.testScript || 'test:run' }}
+          # Set by e2e-matrix.js on pull requests that don't change the admin shell or a dashboard it switches to.
+          ADMIN_SHELL_SMOKE: ${{ case( matrix.smoke == true, '1', '' ) }}
         run: |
           mapfile -t TEST_ARGS < <(jq -r '.[]' <<<"$JSON_ARGS")
-          pnpm run test:run "${TEST_ARGS[@]}"
+          pnpm run "$TEST_SCRIPT" "${TEST_ARGS[@]}"
 
       - name: Test environment tear-down
         if: ${{ always() }}
@@ -275,9 +299,14 @@ jobs:
           # Copy debug.log to output folder, if it exists
           [[ ! -f "$WP_DEBUG_PATH" ]] || { mkdir -p "output/logs" && cp "$WP_DEBUG_PATH" "output/logs/php_errors.log"; }
 
+          # Deregister the site from WordPress.com, or each run leaves a site on the test user.
+          # Calls the Connection package, not `wp jetpack`: Social specs deactivate Jetpack.
+          # Warns only on local failures: disconnect_site() ignores the deregister result, so a WordPress.com refusal still exits 0.
+          timeout 30 pnpm jetpack docker --type e2e --name t1 wp -- eval '$m = new Automattic\Jetpack\Connection\Manager(); if ( $m->is_connected() ) { $m->disconnect_site(); WP_CLI::success( "Disconnected the test site from WordPress.com." ); }' || echo "::warning::Could not disconnect the test site from WordPress.com."
+
           pnpm run tunnel:down
           echo "::group::Tunnel logs"
-          cat "$HOME/tunnel.log"
+          [[ ! -f "$HOME/tunnel.log" ]] || cat "$HOME/tunnel.log"
           echo "::endgroup::"
 
           # Update permissions to workaround https://github.com/actions/cache/issues/753
@@ -329,9 +358,14 @@ jobs:
       actions: read
       # actions/checkout, actions/download-artifact
       contents: read
-    # Only mirror-repo dispatches notify. PR feedback is already in the GitHub Checks UI, and a manual
-    # dispatch has a human watching it who doesn't need the channel told.
-    if: ${{ always() && needs.e2e-tests.result != 'cancelled' && github.event_name == 'repository_dispatch' }}
+    # Only mirror-repo dispatches and scheduled runs notify. PR feedback is already in the GitHub Checks UI,
+    # and a manual dispatch has a human watching it who doesn't need the channel told.
+    # A timed-out job counts as cancelled. No push replaces a scheduled run, so there that's worth reporting.
+    if: >
+      always() && (
+        github.event_name == 'repository_dispatch' && needs.e2e-tests.result != 'cancelled' ||
+        github.event_name == 'schedule' && github.repository == 'Automattic/jetpack'
+      )
     needs: [e2e-tests]
 
     steps:

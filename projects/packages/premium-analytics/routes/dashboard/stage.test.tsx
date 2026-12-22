@@ -18,7 +18,9 @@ import { useCallback } from 'react';
 /**
  * Internal dependencies
  */
-import { useStatsDateLimits } from '../use-stats-date-limits';
+import { resetPromoDismissalForTesting } from '../../packages/widgets-toolkit/src/hooks/use-promo-slot';
+import { makePromo } from '../../tests/js/promo-test-utils';
+import { useDateLimits } from '../use-date-limits';
 import { useWidgetTypesWithI18n } from '../widget-module-i18n';
 import { onboardingTourSteps } from './components';
 import { DATE_FILTER_RANGE, DATE_FILTER_YEAR } from './config';
@@ -32,8 +34,9 @@ import {
 	useSectionDateFilter,
 } from './hooks';
 import { stage as Dashboard } from './stage';
-import type { LockedSectionGate } from '@jetpack-premium-analytics/data';
+import type { LockedSectionGate, Promo } from '@jetpack-premium-analytics/data';
 import type { SyncStatus } from '@jetpack-premium-analytics/site-sync';
+import type { DashboardWidget } from '@wordpress/widget-dashboard';
 import type { ForwardedRef, ReactNode } from 'react';
 
 // Read inside the mocked functions, never at factory time — the factories run
@@ -52,16 +55,24 @@ let mockIsSyncFinished: boolean;
 let mockSyncOptions: { enabled?: boolean; autoStart?: boolean } | undefined;
 let mockIsAdmin: boolean;
 let mockCanSendFeedback: boolean;
+let mockIsConnected: boolean;
+let mockConnectionless: string[];
+let mockMenuConnected: boolean | undefined;
+let mockMenuTabs: { onPreview?: ( order?: string[] ) => void } | undefined;
 const mockResetLayout = jest.fn();
 const mockChangeComparison = jest.fn();
 const mockStepDateRange = jest.fn();
+const mockZoomOutOfPeriod = jest.fn();
+let mockZoomOut: { presetId: string; range: unknown; onZoomOut: () => unknown } | undefined;
 let mockDateFiltersPanelProps: {
 	onChange: ( ...args: unknown[] ) => void;
 	onComparisonChange: ( ...args: unknown[] ) => void;
 	onApply: () => void;
 	stepping: { onStep: ( direction: 'previous' | 'next' ) => unknown };
+	zoomOut?: { onZoomOut: () => void };
 };
 const mockTriggerSync = jest.fn( () => Promise.resolve() );
+const mockUseTrackView = jest.fn();
 const mockUseTrackedDateRangeApply = jest.fn<
 	{ trackedOnChange: () => void; trackedOnApply: () => void },
 	unknown[]
@@ -81,6 +92,8 @@ jest.mock( '@automattic/jetpack-script-data', () => ( {
 
 jest.mock( '../site-readiness', () => ( {
 	isPremiumAnalyticsInitialSyncFinished: () => mockIsSyncFinished,
+	isPremiumAnalyticsSiteConnected: () => mockIsConnected,
+	getConnectionlessSectionSlugs: () => mockConnectionless,
 } ) );
 
 jest.mock( '@jetpack-premium-analytics/data', () => ( {
@@ -116,6 +129,7 @@ jest.mock( '@jetpack-premium-analytics/routing', () => ( {
 		onApply: jest.fn(),
 		onIntervalChange: jest.fn(),
 		stepping: { canStepBackward: true, canStepForward: true, onStep: mockStepDateRange },
+		zoomOut: mockZoomOut,
 	} ),
 } ) );
 
@@ -174,17 +188,42 @@ jest.mock( '@wordpress/route', () => ( {
 
 jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 	...jest.requireActual( '../../packages/widgets-toolkit/src/hooks/use-dashboard-origin-search' ),
-	useTrackCustomize: () => mockTrackCustomize,
-	canSendFeedback: () => mockCanSendFeedback,
-	PageOptionsMenu: ( { onCustomize }: { onCustomize?: () => void } ) => (
-		<div data-testid="page-options-menu">
-			{ onCustomize && (
-				<button type="button" onClick={ onCustomize }>
-					Customize
-				</button>
-			) }
-		</div>
+	usePromoSlot: jest.requireActual( '../../packages/widgets-toolkit/src/hooks/use-promo-slot' )
+		.usePromoSlot,
+	PromoCard: ( { promo }: { promo: { slug: string } } ) => (
+		<div data-testid="promo-card">{ promo.slug }</div>
 	),
+	useTrackCustomize: () => mockTrackCustomize,
+	useTrackView: ( ...args: unknown[] ) => mockUseTrackView( ...args ),
+	joinLayoutTypes: jest.requireActual(
+		'../../packages/widgets-toolkit/src/hooks/use-widget-tracking'
+	).joinLayoutTypes,
+	TrackingPageProvider: jest.requireActual(
+		'../../packages/widgets-toolkit/src/hooks/use-widget-tracking'
+	).TrackingPageProvider,
+	canSendFeedback: () => mockCanSendFeedback,
+	StatsOptionsMenu: ( {
+		isSiteConnected,
+		onCustomize,
+		tabs,
+	}: {
+		isSiteConnected?: boolean;
+		onCustomize?: () => void;
+		tabs?: typeof mockMenuTabs;
+	} ) => {
+		mockMenuTabs = tabs;
+		mockMenuConnected = isSiteConnected;
+
+		return (
+			<div data-testid="stats-options-menu">
+				{ onCustomize && (
+					<button type="button" onClick={ onCustomize }>
+						Customize
+					</button>
+				) }
+			</div>
+		);
+	},
 	ResetLayoutAction: ( { onReset }: { onReset: () => void } ) => (
 		<button type="button" onClick={ onReset }>
 			Reset to default
@@ -193,8 +232,8 @@ jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 	useTrackedDateRangeApply: ( ...args: unknown[] ) => mockUseTrackedDateRangeApply( ...args ),
 } ) );
 
-jest.mock( '../use-stats-date-limits', () => ( {
-	useStatsDateLimits: jest.fn( () => ( { offersComparison: true } ) ),
+jest.mock( '../use-date-limits', () => ( {
+	useDateLimits: jest.fn( () => ( { offersComparison: true } ) ),
 } ) );
 
 jest.mock( '@wordpress/admin-ui', () => ( {
@@ -316,7 +355,7 @@ jest.mock( '@wordpress/widget-dashboard', () => {
 	/**
 	 * The real dashboard hands `editMode` and `onEditChange` to `Actions` through its
 	 * context; the stand-in does the same so Done and Cancel round-trip. Customize is
-	 * the page options menu's, and the stage mounts this while customizing only.
+	 * the Stats options menu's, and the stage mounts this while customizing only.
 	 *
 	 * @return The stand-in edit toolbar.
 	 */
@@ -374,23 +413,18 @@ jest.mock( '@wordpress/widget-dashboard', () => {
 jest.mock( './components', () => ( {
 	DashboardSections: ( {
 		children,
-		withSettingsTab,
-		isSettingsTabDisabled,
+		sections,
 	}: {
 		children: ReactNode;
-		withSettingsTab?: boolean;
-		isSettingsTabDisabled?: boolean;
+		sections: { slug: string }[];
 	} ) => (
 		<div
 			data-testid="dashboard-sections"
-			data-settings-tab={
-				withSettingsTab ? ( isSettingsTabDisabled && 'disabled' ) || 'enabled' : 'none'
-			}
+			data-order={ sections.map( section => section.slug ).join( ' ' ) }
 		>
 			{ children }
 		</div>
 	),
-	StatsSettingsPanel: () => null,
 	// A marker, not the real banner, which owns its own preference. Covered
 	// here: which section the stage offers it on, and when.
 	FeedbackBanner: ( { enabled }: { enabled: boolean } ) =>
@@ -401,6 +435,7 @@ jest.mock( './components', () => ( {
 	OnboardingTour: () => <div data-testid="onboarding-tour" />,
 	onboardingTourSteps: jest.fn( () => [] ),
 	DashboardNotices: () => <div data-testid="dashboard-notices" />,
+	ConnectSection: () => <div data-testid="connect-section" />,
 	// A marker, not the real notice, which reads a query cache these tests do not
 	// stand up. Covered here: where the stage puts it.
 	RefreshFailureNotice: () => <div data-testid="refresh-failure-notice" />,
@@ -465,6 +500,8 @@ beforeEach( () => {
 	mockSyncOptions = undefined;
 	mockIsAdmin = true;
 	mockCanSendFeedback = true;
+	mockIsConnected = true;
+	mockConnectionless = [];
 	delete window.JetpackScriptData;
 	mockMountedSectionSlugs = null;
 	mockTriggerSync.mockImplementation( () => Promise.resolve() );
@@ -537,7 +574,7 @@ function mockSection( overrides: Record< string, unknown > = {} ) {
 }
 
 beforeEach( () => {
-	jest.mocked( useStatsDateLimits ).mockReturnValue( { offersComparison: true } );
+	jest.mocked( useDateLimits ).mockReturnValue( { offersComparison: true } );
 } );
 
 describe( 'Dashboard page', () => {
@@ -634,7 +671,7 @@ describe( 'Dashboard report scope', () => {
 		useActiveSectionMock.mockReturnValue( [ 'traffic', jest.fn(), true ] );
 		mockActiveSectionSlug = 'traffic';
 		useSectionDateFilterMock.mockReturnValue( DATE_FILTER_RANGE );
-		jest.mocked( useStatsDateLimits ).mockReturnValue( { offersComparison: false } );
+		jest.mocked( useDateLimits ).mockReturnValue( { offersComparison: false } );
 
 		render( <Dashboard /> );
 
@@ -650,7 +687,7 @@ describe( 'Dashboard report scope', () => {
 		useActiveSectionMock.mockReturnValue( [ 'traffic', jest.fn(), true ] );
 		mockActiveSectionSlug = 'traffic';
 		useSectionDateFilterMock.mockReturnValue( DATE_FILTER_RANGE );
-		jest.mocked( useStatsDateLimits ).mockReturnValue( {
+		jest.mocked( useDateLimits ).mockReturnValue( {
 			offersComparison: false,
 			dateLimits: { lockedPresetIds: [ 'last-30-days' ], lockedIntervals: [ 'week' ] },
 		} );
@@ -665,12 +702,9 @@ describe( 'Dashboard report scope', () => {
 	} );
 
 	it.each( [
-		[ 'traffic', DATE_FILTER_RANGE, true ],
-		[ 'insights', DATE_FILTER_YEAR, false ],
-	] as const )( 'applies the plan date limits on %s: %p', ( slug, dateFilter, isLimited ) => {
-		window.JetpackScriptData = {
-			premium_analytics: { plan_date_limited_sections: [ 'traffic' ] },
-		} as typeof window.JetpackScriptData;
+		[ 'traffic', DATE_FILTER_RANGE ],
+		[ 'insights', DATE_FILTER_YEAR ],
+	] as const )( 'asks for the date limits of the %s section', ( slug, dateFilter ) => {
 		mockSection( { slug, date_filter: dateFilter } );
 		useActiveSectionMock.mockReturnValue( [ slug, jest.fn(), true ] );
 		mockActiveSectionSlug = slug;
@@ -678,7 +712,7 @@ describe( 'Dashboard report scope', () => {
 
 		render( <Dashboard /> );
 
-		expect( useStatsDateLimits ).toHaveBeenLastCalledWith( isLimited );
+		expect( useDateLimits ).toHaveBeenLastCalledWith( { section: slug } );
 	} );
 
 	it( 'holds the next tab’s widgets until the URL carries the switch', () => {
@@ -720,6 +754,41 @@ describe( 'Dashboard report scope', () => {
 		mockActiveSectionSlug = 'insights';
 		rerender( <Dashboard /> );
 		expect( screen.getByText( 'origin: insights' ) ).toBeInTheDocument();
+	} );
+
+	it( 'records the tab view once the switch lands, with the widgets the tab shows', () => {
+		mockSection( { slug: 'traffic', date_filter: DATE_FILTER_RANGE } );
+		mockActiveSectionSlug = 'traffic';
+		useDashboardSectionLayoutMock.mockImplementation( () => [
+			[
+				{ uuid: 'a', type: 'ai-traffic/top-ai-companies' },
+				{ uuid: 'b', type: 'jpa/top-posts' },
+				{ uuid: 'c', type: 'ai-traffic/top-ai-companies' },
+			] as DashboardWidget[],
+			jest.fn(),
+			mockResetLayout,
+		] );
+		useActiveSectionMock.mockReturnValue( [ 'traffic', jest.fn(), false ] );
+		const { rerender } = render( <Dashboard /> );
+
+		expect( mockUseTrackView ).toHaveBeenLastCalledWith(
+			'jetpack_premium_analytics_section_view',
+			null,
+			expect.anything()
+		);
+
+		useActiveSectionMock.mockReturnValue( [ 'traffic', jest.fn(), true ] );
+		rerender( <Dashboard /> );
+
+		expect( mockUseTrackView ).toHaveBeenLastCalledWith(
+			'jetpack_premium_analytics_section_view',
+			'traffic',
+			{
+				surface: 'dashboard',
+				section: 'traffic',
+				widget_types: 'ai-traffic/top-ai-companies,jpa/top-posts',
+			}
+		);
 	} );
 } );
 
@@ -902,6 +971,39 @@ describe( 'Dashboard feedback banner', () => {
 		expect( screen.queryByTestId( 'feedback-banner' ) ).not.toBeInTheDocument();
 	} );
 
+	it( 'leaves the Stats chrome off on a disconnected site', () => {
+		mockIsConnected = false;
+		mockConnectionless = [ 'traffic' ];
+
+		render( <Dashboard /> );
+
+		expect( screen.queryByTestId( 'feedback-banner' ) ).not.toBeInTheDocument();
+		expect( screen.queryByTestId( 'dashboard-notices' ) ).not.toBeInTheDocument();
+		expect( mockMenuConnected ).toBe( false );
+		expect( useOnboardingMock ).toHaveBeenLastCalledWith(
+			expect.objectContaining( { enabled: false } )
+		);
+	} );
+
+	it.each( [
+		[ 'shows the connect prompt instead of', [ 'woocommerce' ], true ],
+		[ 'keeps the widgets of', [ 'traffic' ], false ],
+	] )(
+		'%s a tab on a disconnected site, by whether it runs without a connection',
+		( _case, connectionless, showsPrompt ) => {
+			mockIsConnected = false;
+			mockConnectionless = connectionless;
+
+			render( <Dashboard /> );
+
+			expect( !! screen.queryByTestId( 'connect-section' ) ).toBe( showsPrompt );
+			expect( !! screen.queryByText( 'offers comparison' ) ).toBe( ! showsPrompt );
+			expect( useDashboardPolicyMock ).toHaveBeenLastCalledWith(
+				expect.objectContaining( { needsConnection: showsPrompt } )
+			);
+		}
+	);
+
 	it( 'puts the Stats notices away while the reader arranges the layout', async () => {
 		render( <Dashboard /> );
 		expect( screen.getByTestId( 'dashboard-notices' ) ).toBeInTheDocument();
@@ -924,7 +1026,7 @@ describe( 'Dashboard options menu', () => {
 		mockSection( { slug: 'traffic', date_filter: DATE_FILTER_RANGE } );
 
 		render( <Dashboard /> );
-		const menu = screen.getByTestId( 'page-options-menu' );
+		const menu = screen.getByTestId( 'stats-options-menu' );
 
 		expect( screen.queryByTestId( 'widget-dashboard-actions' ) ).not.toBeInTheDocument();
 
@@ -944,7 +1046,7 @@ describe( 'Dashboard options menu', () => {
 		mockSection( { slug: 'traffic', date_filter: DATE_FILTER_RANGE } );
 
 		render( <Dashboard /> );
-		const menu = screen.getByTestId( 'page-options-menu' );
+		const menu = screen.getByTestId( 'stats-options-menu' );
 
 		await userEvent.click( within( menu ).getByRole( 'button', { name: 'Customize' } ) );
 		await userEvent.click( screen.getByRole( 'button', { name: 'Cancel' } ) );
@@ -963,7 +1065,7 @@ describe( 'Dashboard options menu', () => {
 		mockSection( { slug: 'traffic', date_filter: DATE_FILTER_RANGE } );
 
 		render( <Dashboard /> );
-		const menu = screen.getByTestId( 'page-options-menu' );
+		const menu = screen.getByTestId( 'stats-options-menu' );
 
 		await userEvent.click( within( menu ).getByRole( 'button', { name: 'Customize' } ) );
 		await userEvent.click( screen.getByRole( 'button', { name: 'Done' } ) );
@@ -971,6 +1073,33 @@ describe( 'Dashboard options menu', () => {
 		expect( mockTrackCustomize.layoutChange ).toHaveBeenCalledWith( [], mockCommittedLayout );
 		expect( mockTrackCustomize.layoutChange.mock.invocationCallOrder[ 0 ] ).toBeLessThan(
 			mockTrackCustomize.exit.mock.invocationCallOrder[ 0 ]
+		);
+	} );
+
+	it( 'shows the tab bar, and nothing else, an order the reader is trying', () => {
+		const sections = [
+			{ slug: 'traffic', label: 'Traffic', date_filter: DATE_FILTER_RANGE },
+			{ slug: 'insights', label: 'Insights', date_filter: DATE_FILTER_YEAR },
+		];
+		useDashboardSectionsMock.mockReturnValue( {
+			sections,
+			hasResolved: true,
+		} as unknown as ReturnType< typeof useDashboardSections > );
+
+		render( <Dashboard /> );
+		act( () => mockMenuTabs?.onPreview?.( [ 'insights', 'traffic' ] ) );
+
+		expect( screen.getByTestId( 'dashboard-sections' ) ).toHaveAttribute(
+			'data-order',
+			'insights traffic'
+		);
+		expect( useActiveSectionMock ).toHaveBeenLastCalledWith( sections, expect.any( Function ) );
+
+		act( () => mockMenuTabs?.onPreview?.() );
+
+		expect( screen.getByTestId( 'dashboard-sections' ) ).toHaveAttribute(
+			'data-order',
+			'traffic insights'
 		);
 	} );
 } );
@@ -1016,7 +1145,7 @@ describe( 'Dashboard onboarding', () => {
 	it.each( [ true, false ] )(
 		'tells the tour whether the plan offers a comparison (%s)',
 		offersComparison => {
-			jest.mocked( useStatsDateLimits ).mockReturnValue( { offersComparison } );
+			jest.mocked( useDateLimits ).mockReturnValue( { offersComparison } );
 
 			render( <Dashboard /> );
 
@@ -1060,6 +1189,17 @@ describe( 'Dashboard sync notice', () => {
 		render( <Dashboard /> );
 
 		expect( mockSyncOptions?.enabled ).toBe( false );
+	} );
+
+	it( 'neither watches the sync nor waits on it while the site is disconnected', () => {
+		mockSection( { requires_sync: true } );
+		mockIsConnected = false;
+		mockConnectionless = [ 'insights' ];
+
+		render( <Dashboard /> );
+
+		expect( mockSyncOptions?.enabled ).toBe( false );
+		expect( screen.queryByText( /syncing/ ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'leaves a section that does not depend on the sync unannotated', () => {
@@ -1207,6 +1347,7 @@ describe( 'Dashboard header date control', () => {
 		expect( trackedOnChange ).toHaveBeenCalledWith( JULY_2026, 'last-month', {
 			exactRange: true,
 			interval: 'week',
+			trigger: 'arrow',
 		} );
 		expect( trackedOnApply ).toHaveBeenCalledTimes( 1 );
 		// Last 12 months → Previous → Next lands on the year to date in December;
@@ -1214,6 +1355,52 @@ describe( 'Dashboard header date control', () => {
 		expect(
 			select( preferencesStore ).get( DASHBOARD_PREFERENCES_SCOPE, 'datePreset' )
 		).toBeUndefined();
+	} );
+
+	it( 'tracks a zoom out from the header as an applied range', () => {
+		const trackedOnChange = jest.fn();
+		const trackedOnApply = jest.fn();
+		mockUseTrackedDateRangeApply.mockReturnValue( { trackedOnChange, trackedOnApply } );
+		mockZoomOutOfPeriod.mockReturnValue( {
+			range: JULY_2026,
+			presetId: 'last-month',
+			interval: 'week',
+		} );
+		mockZoomOut = { presetId: 'last-month', range: JULY_2026, onZoomOut: mockZoomOutOfPeriod };
+		mockSection( { date_filter: DATE_FILTER_RANGE } );
+
+		render( <Dashboard /> );
+		act( () => {
+			mockDateFiltersPanelProps.zoomOut?.onZoomOut();
+		} );
+		mockZoomOut = undefined;
+
+		expect( mockZoomOutOfPeriod ).toHaveBeenCalledTimes( 1 );
+		expect( trackedOnChange ).toHaveBeenCalledWith( JULY_2026, 'last-month', {
+			exactRange: true,
+			interval: 'week',
+			trigger: 'zoom_out',
+		} );
+		expect( trackedOnApply ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( 'tracks a period a widget opens as an applied custom range', async () => {
+		const trackedOnChange = jest.fn();
+		const trackedOnApply = jest.fn();
+		mockUseTrackedDateRangeApply.mockReturnValue( { trackedOnChange, trackedOnApply } );
+		mockSection( { date_filter: DATE_FILTER_RANGE } );
+		const user = userEvent.setup();
+
+		render( <Dashboard /> );
+		await user.click(
+			screen.getByRole( 'button', { name: 'Set July from a chart on this section' } )
+		);
+
+		expect( trackedOnChange ).toHaveBeenCalledWith( JULY_2026, 'custom', {
+			exactRange: true,
+			trigger: 'widget',
+		} );
+		expect( trackedOnApply ).toHaveBeenCalledTimes( 1 );
 	} );
 
 	it( 'neither tracks nor remembers a step the filters refused', () => {
@@ -1367,6 +1554,7 @@ describe( 'Dashboard inserter', () => {
 
 		expect( useDashboardPolicyMock ).toHaveBeenLastCalledWith( {
 			insertableWidgetTypes: new Set( [ 'jpa/traffic-chart', 'jpa/devices' ] ),
+			needsConnection: false,
 		} );
 
 		useActiveSectionMock.mockReturnValue( [ 'insights', jest.fn(), true ] );
@@ -1376,6 +1564,7 @@ describe( 'Dashboard inserter', () => {
 
 		expect( useDashboardPolicyMock ).toHaveBeenLastCalledWith( {
 			insertableWidgetTypes: new Set( [ 'jpa/latest-post' ] ),
+			needsConnection: false,
 		} );
 	} );
 
@@ -1426,9 +1615,9 @@ describe( 'Dashboard customizing', () => {
 		expect( screen.queryByText( 'interval control' ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'offers Customize from the page options menu, and withdraws it while customizing', async () => {
+	it( 'offers Customize from the Stats options menu, and withdraws it while customizing', async () => {
 		render( <Dashboard /> );
-		const menu = screen.getByTestId( 'page-options-menu' );
+		const menu = screen.getByTestId( 'stats-options-menu' );
 
 		await userEvent.click( within( menu ).getByRole( 'button', { name: 'Customize' } ) );
 
@@ -1442,7 +1631,7 @@ describe( 'Dashboard customizing', () => {
 
 	it( "offers Reset to default beside the dashboard's own actions while customizing", async () => {
 		render( <Dashboard /> );
-		const menu = screen.getByTestId( 'page-options-menu' );
+		const menu = screen.getByTestId( 'stats-options-menu' );
 		expect( screen.queryByRole( 'button', { name: 'Reset to default' } ) ).not.toBeInTheDocument();
 
 		await userEvent.click( within( menu ).getByRole( 'button', { name: 'Customize' } ) );
@@ -1461,51 +1650,6 @@ describe( 'Dashboard customizing', () => {
 		await userEvent.click( screen.getByRole( 'button', { name: action } ) );
 
 		expect( screen.getByText( 'header offers comparison' ) ).toBeInTheDocument();
-	} );
-} );
-
-describe( 'Dashboard Settings tab', () => {
-	beforeEach( () => {
-		jest.clearAllMocks();
-		mockSection( { slug: 'traffic', date_filter: DATE_FILTER_RANGE } );
-		useActiveSectionMock.mockReturnValue( [ 'traffic', jest.fn(), true ] );
-		mockActiveSectionSlug = 'traffic';
-		useSectionDateFilterMock.mockReturnValue( DATE_FILTER_RANGE );
-		window.JetpackScriptData = {
-			premium_analytics: { stats_settings: { roles: [], features_url: null } },
-		} as typeof window.JetpackScriptData;
-	} );
-
-	afterEach( () => {
-		delete window.JetpackScriptData;
-	} );
-
-	it( 'keeps the Settings tab in view but out of reach while the reader arranges the layout', async () => {
-		render( <Dashboard /> );
-		const sectionsBar = screen.getByTestId( 'dashboard-sections' );
-		expect( sectionsBar ).toHaveAttribute( 'data-settings-tab', 'enabled' );
-
-		await userEvent.click( screen.getByRole( 'button', { name: 'Customize' } ) );
-
-		expect( sectionsBar ).toHaveAttribute( 'data-settings-tab', 'disabled' );
-		// Without the slug, an edit mode entered on the Settings tab resolves to a widget section.
-		expect( useActiveSectionMock ).toHaveBeenLastCalledWith(
-			expect.anything(),
-			[],
-			expect.anything()
-		);
-	} );
-
-	it( 'does not open Customize over an empty first section behind the Settings tab', () => {
-		useActiveSectionMock.mockReturnValue( [ 'settings', jest.fn(), true ] );
-		mockActiveSectionSlug = 'settings';
-
-		render( <Dashboard /> );
-
-		expect( screen.getByTestId( 'dashboard-policy' ) ).toHaveAttribute(
-			'data-can-customize',
-			'false'
-		);
 	} );
 } );
 
@@ -1616,7 +1760,7 @@ describe( 'Dashboard locked section', () => {
 		render( <Dashboard /> );
 
 		expect(
-			within( screen.getByTestId( 'page-options-menu' ) ).queryByRole( 'button', {
+			within( screen.getByTestId( 'stats-options-menu' ) ).queryByRole( 'button', {
 				name: 'Customize',
 			} )
 		).not.toBeInTheDocument();
@@ -1652,20 +1796,87 @@ describe( 'Dashboard locked section', () => {
 		expect( screen.getByTestId( 'no-widgets-state' ) ).toBeInTheDocument();
 		expect( screen.getByRole( 'button', { name: 'Customize' } ) ).toBeInTheDocument();
 	} );
+} );
 
-	it( 'locks the layout behind the Settings tab by the section it belongs to', () => {
+describe( 'Dashboard section-footer promo', () => {
+	const promo = makePromo( {
+		slug: 'upgrade',
+		placement: 'section-footer',
+		target: 'traffic',
+	} );
+
+	const registerPromos = ( ...promos: Promo[] ) => {
 		window.JetpackScriptData = {
-			premium_analytics: { stats_settings: { roles: [], features_url: null } },
-		} as typeof window.JetpackScriptData;
-		useActiveSectionMock.mockReturnValue( [ 'settings', jest.fn(), true ] );
-		mockActiveSectionSlug = 'settings';
+			premium_analytics: { promos },
+		} as unknown as typeof window.JetpackScriptData;
+	};
+
+	beforeEach( () => {
+		jest.clearAllMocks();
+		resetPromoDismissalForTesting();
+		useActiveSectionMock.mockReturnValue( [ 'traffic', jest.fn(), true ] );
+		mockActiveSectionSlug = 'traffic';
+		useSectionDateFilterMock.mockReturnValue( DATE_FILTER_RANGE );
+		mockSection( { slug: 'traffic', date_filter: DATE_FILTER_RANGE } );
+		useLockedSectionLayoutMock.mockImplementation( passThroughLockedLayout );
+		registerPromos( promo );
+	} );
+
+	afterEach( () => {
+		delete window.JetpackScriptData;
+	} );
+
+	it( 'renders the section-footer promo under the widgets for its target section', () => {
+		render( <Dashboard /> );
+
+		const body = within( screen.getByTestId( 'section-body' ) );
+		expect( body.getByTestId( 'promo-card' ) ).toHaveTextContent( 'upgrade' );
+		expect(
+			body.getAllByTestId( /^(widgets|promo-card)$/ ).map( el => el.dataset.testid )
+		).toEqual( [ 'widgets', 'promo-card' ] );
+	} );
+
+	it( 'renders no promo when the section is locked', () => {
+		useLockedSectionLayoutMock.mockImplementation( ( section, layout, onLayoutChange ) =>
+			section === 'traffic'
+				? {
+						lockedSection: { title: 'Unlock traffic' } as LockedSectionGate,
+						visibleLayout: layout,
+						onVisibleLayoutChange: onLayoutChange,
+						isHiddenWidget: undefined,
+					}
+				: passThroughLockedLayout( section, layout, onLayoutChange )
+		);
 
 		render( <Dashboard /> );
 
-		expect( useLockedSectionLayoutMock ).toHaveBeenCalledWith(
-			'insights',
-			expect.anything(),
-			expect.anything()
-		);
+		expect( screen.getByTestId( 'locked-section' ) ).toBeInTheDocument();
+		expect( screen.queryByTestId( 'promo-card' ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'renders no promo in edit mode, and brings it back on Done', async () => {
+		render( <Dashboard /> );
+
+		await userEvent.click( screen.getByRole( 'button', { name: 'Customize' } ) );
+		expect( screen.queryByTestId( 'promo-card' ) ).not.toBeInTheDocument();
+
+		await userEvent.click( screen.getByRole( 'button', { name: 'Done' } ) );
+		expect( screen.getByTestId( 'promo-card' ) ).toBeInTheDocument();
+	} );
+
+	it( 'renders no promo when its target names a section that is not on screen', () => {
+		registerPromos( { ...promo, target: 'subscribers' } );
+
+		render( <Dashboard /> );
+
+		expect( screen.queryByTestId( 'promo-card' ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'renders no promo registered for another placement', () => {
+		registerPromos( { ...promo, placement: 'settings', target: null } );
+
+		render( <Dashboard /> );
+
+		expect( screen.queryByTestId( 'promo-card' ) ).not.toBeInTheDocument();
 	} );
 } );

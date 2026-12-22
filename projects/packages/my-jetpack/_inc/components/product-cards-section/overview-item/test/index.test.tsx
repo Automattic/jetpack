@@ -1,10 +1,11 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { speak } from '@wordpress/a11y';
 import OverviewItem from '..';
 
-jest.mock( '../../../../hooks/use-analytics', () => () => ( { recordEvent: jest.fn() } ) );
 let mockStatus = 'active';
 
+jest.mock( '@wordpress/a11y', () => ( { speak: jest.fn() } ) );
 jest.mock( '../../../../data/products/use-product', () => () => ( {
 	detail: { name: 'Stats', status: mockStatus },
 } ) );
@@ -92,5 +93,28 @@ describe( 'OverviewItem', () => {
 		expect( button ).toHaveAttribute( 'aria-disabled', 'true' );
 		await userEvent.click( button );
 		expect( onClick ).not.toHaveBeenCalled();
+	} );
+
+	it.each( [
+		[ 'is silent while its product loads', false, 0 ],
+		[ 'announces what the user asked for', true, 1 ],
+	] )( '%s right after an admin shell switch', ( _, isActing, times ) => {
+		jest.useFakeTimers();
+		jest.mocked( speak ).mockClear();
+		const shell = document.body.appendChild( document.createElement( 'div' ) );
+		shell.innerHTML = '<div data-shell-page="forms"></div><div data-shell-page="my-jetpack"></div>';
+		render(
+			<OverviewItem
+				slug="stats"
+				admin
+				label="Views"
+				action={ { label: 'Activate Stats', disabled: true, isActing } }
+			/>
+		);
+		act( () => jest.advanceTimersByTime( 1000 ) );
+		shell.remove();
+		jest.useRealTimers();
+
+		expect( speak ).toHaveBeenCalledTimes( times );
 	} );
 } );

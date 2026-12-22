@@ -114,8 +114,21 @@ class Podcast_Settings_Endpoint extends WP_REST_Controller {
 			if ( null === $value ) {
 				continue;
 			}
-			if ( update_option( $name, $value ) ) {
+			$previous_category_id = 'podcasting_category_id' === $name ? Settings::resolve_category_id() : 0;
+			$option_saved         = update_option( $name, $value );
+			if ( $option_saved ) {
 				$saved = true;
+			}
+			// Clearing the podcast category must also clear the legacy slug option so
+			// feed hooks and redirects stop firing when the UI returns to Welcome.
+			if ( 'podcasting_category_id' === $name ) {
+				if ( 0 === absint( $value ) && delete_option( 'podcasting_archive' ) ) {
+					$saved        = true;
+					$option_saved = true;
+				}
+				if ( $option_saved && $previous_category_id > 0 && '' !== get_option( 'podcasting_redirect_url', '' ) ) {
+					Settings::purge_feed_cache( $previous_category_id );
+				}
 			}
 		}
 

@@ -3,6 +3,7 @@ import {
 	getDateIntervalDateParts,
 	getDatePart,
 } from '@jetpack-premium-analytics/datetime';
+import { StatsResponseShapeError } from '../../utils/api-error';
 import { safeParseFloat } from '../../utils/parsing';
 import type {
 	StatsIntervalFields,
@@ -76,6 +77,22 @@ export function isStatsRecord( value: unknown ): value is StatsRecord {
 
 export function coerceStatsRecord( value: unknown ): StatsRecord {
 	return isStatsRecord( value ) ? value : {};
+}
+
+/**
+ * The rows of a `stats/ua-queries` answer. Its templates always answer with an array, so anything else
+ * is a response the report cannot read, not a period with no rows.
+ *
+ * @param response - The endpoint's answer.
+ * @param template - The template asked for, for the error message.
+ * @return The rows.
+ */
+export function requireUaQueriesRows( response: unknown, template: string ): unknown[] {
+	if ( ! Array.isArray( response ) ) {
+		throw new StatsResponseShapeError( `stats/ua-queries ${ template } did not return rows.` );
+	}
+
+	return response;
 }
 
 export function coerceStatsArray< T = StatsRecord >( value: unknown ): T[] {

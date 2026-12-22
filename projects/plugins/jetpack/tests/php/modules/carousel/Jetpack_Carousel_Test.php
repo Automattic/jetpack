@@ -192,6 +192,44 @@ class Jetpack_Carousel_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Gets galleries rendered through each container path.
+	 *
+	 * @return array
+	 */
+	public static function get_gallery_containers() {
+		return array(
+			'tiled gallery block'     => array( 'jetpack/tiled-gallery', '<div class="wp-block-jetpack-tiled-gallery"></div>' ),
+			'gallery shortcode style' => array( null, '<div id="gallery-1" class="gallery"></div>' ),
+		);
+	}
+
+	/**
+	 * A homepage on a site with no posts has no global post, but its galleries must still open the carousel (JETPACK-1255).
+	 *
+	 * @dataProvider get_gallery_containers
+	 * @param string|null $block_name The block being rendered, or null for the gallery shortcode.
+	 * @param string      $html       The gallery's rendered HTML.
+	 */
+	#[DataProvider( 'get_gallery_containers' )]
+	public function test_container_gets_carousel_data_without_global_post( $block_name, $html ) {
+		$this->go_to( home_url( '/' ) );
+		$this->assertNull( $GLOBALS['post'] );
+
+		$output = null === $block_name
+			? $this->instance->add_data_to_container( $html )
+			: $this->instance->filter_gallery_block_render( $html, array( 'blockName' => $block_name ) );
+
+		$this->assertSame( 1, preg_match( "/data-carousel-extra='([^']+)'/", $output, $matches ) );
+		$this->assertSame(
+			array(
+				'blog_id'   => get_current_blog_id(),
+				'permalink' => home_url( '/' ),
+			),
+			json_decode( html_entity_decode( $matches[1], ENT_QUOTES ), true )
+		);
+	}
+
+	/**
 	 * When the EXIF display option is enabled (the default), add_data_to_images()
 	 * should include the data-image-meta attribute.
 	 */
@@ -387,5 +425,29 @@ class Jetpack_Carousel_Test extends WP_UnitTestCase {
 		remove_filter( 'jp_carousel_localize_strings', $force_comments );
 
 		$this->assertStringContainsString( '<span>Loading Comments...</span>', $output );
+	}
+
+	/**
+	 * Overlay icons are decorative, so scanners must not flag them as images missing alt text.
+	 */
+	public function test_add_carousel_skeleton_hides_every_svg_from_assistive_technology() {
+		update_option( 'carousel_display_comments', 1 );
+		$this->get_localized_carousel_strings();
+		ob_start();
+		$this->instance->add_carousel_skeleton();
+		$output = ob_get_clean();
+
+		$previous = libxml_use_internal_errors( true );
+		$dom      = new DOMDocument();
+		$dom->loadHTML( $output );
+		libxml_clear_errors();
+		libxml_use_internal_errors( $previous );
+
+		$svgs = $dom->getElementsByTagName( 'svg' );
+		$this->assertGreaterThanOrEqual( 6, $svgs->length );
+		foreach ( $svgs as $svg ) {
+			$this->assertSame( 'true', $svg->getAttribute( 'aria-hidden' ) );
+			$this->assertSame( 'false', $svg->getAttribute( 'focusable' ) );
+		}
 	}
 }

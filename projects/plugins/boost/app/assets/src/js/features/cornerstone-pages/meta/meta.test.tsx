@@ -1,38 +1,38 @@
-import { ModuleSurfaceProvider } from '$features/module/surface';
+import type { ModulesState } from '$features/module/lib/stores';
 import { MODERN_ROOT_ID } from '$lib/modern/mode';
 /* No jest-dom or user-event in this project. */
 /* eslint-disable jest-dom/prefer-in-document, jest-dom/prefer-to-have-attribute, jest-dom/prefer-to-have-value, testing-library/prefer-user-event */
 import { fireEvent, render, screen } from '@testing-library/react';
-import Meta, {
+import {
 	CornerstonePagesDescription,
 	CornerstonePagesEditor,
 	CornerstonePagesUpgradeCTA,
 } from './meta';
 
+const mockRegenerate = jest.fn();
+const mockRefetchReason = jest.fn();
+const mockSavePages = jest.fn( ( _pages: string[], onSuccess: () => void ) => onSuccess() );
+let mockModulesState: ModulesState;
+
 jest.mock( '../lib/stores/cornerstone-pages', () => ( {
 	useCornerstonePagesProperties: () => mockProperties,
-	useCustomCornerstonePages: () => [ [ 'https://example.com/about' ], jest.fn() ],
+	useCustomCornerstonePages: () => [ [ 'https://example.com/about' ], mockSavePages ],
 } ) );
 jest.mock( '$features/critical-css/lib/stores/critical-css-state', () => ( {
-	useRegenerateCriticalCssAction: () => ( { mutate: jest.fn() } ),
+	useRegenerateCriticalCssAction: () => ( { mutate: mockRegenerate } ),
 } ) );
 jest.mock( '$features/critical-css/lib/stores/suggest-regenerate', () => ( {
-	useRegenerationReason: () => [ { refetch: jest.fn() } ],
+	useRegenerationReason: () => [ { refetch: mockRefetchReason } ],
 } ) );
 jest.mock( '$features/lcp/lib/stores/lcp-state', () => ( {
 	useLcpState: () => [ { refetch: jest.fn() } ],
 } ) );
 jest.mock( '$features/module/lib/stores', () => ( {
-	useModulesState: () => [ { data: {} } ],
+	useModulesState: () => [ { data: mockModulesState } ],
 } ) );
 jest.mock( '$features/notice/context', () => ( {
 	useNotices: () => ( { setNotice: jest.fn() } ),
 } ) );
-jest.mock(
-	'$features/upgrade-cta/interstitial-modal-cta',
-	() =>
-		( { description }: { description: string } ) => <div>{ description }</div>
-);
 jest.mock( '$lib/stores/premium-features', () => ( {
 	usePremiumFeatures: () => mockPremiumFeatures,
 } ) );
@@ -60,13 +60,13 @@ describe( 'Cornerstone Pages meta', () => {
 			default_pages: [ 'https://example.com/' ],
 			predefined_pages: [ 'https://example.com/' ],
 		};
+		mockModulesState = {};
 		mockPremiumFeatures = [];
 		( globalThis as unknown as { Jetpack_Boost: unknown } ).Jetpack_Boost = {
 			site: {
 				url: 'https://example.com/',
 				online: true,
 				myJetpack: true,
-				addLicense: true,
 				host: 'other',
 			},
 		};
@@ -77,7 +77,7 @@ describe( 'Cornerstone Pages meta', () => {
 		const { recordBoostEvent } = jest.requireMock( '$lib/utils/analytics' );
 		render( <CornerstonePagesDescription /> );
 
-		const link = screen.getByRole( 'link', { name: /^Learn More/ } );
+		const link = screen.getByRole( 'link', { name: /^Learn more/ } );
 		expect( link.getAttribute( 'href' ) ).toBe(
 			'https://jetpack.com/redirect/?source=jetpack-boost-cornerstone-pages'
 		);
@@ -94,6 +94,32 @@ describe( 'Cornerstone Pages meta', () => {
 		);
 	} );
 
+	it.each( [
+		[ true, false, 0 ],
+		[ true, true, 1 ],
+		[ false, true, 0 ],
+	] as const )(
+		'regenerates Critical CSS after saving only when the plan has 10 Cornerstone Pages and Cloud CSS is active (10 pages: %s, Cloud CSS active: %s)',
+		( premium, active, calls ) => {
+			mockPremiumFeatures = premium ? [ 'cornerstone-10-pages' ] : [];
+			mockModulesState = {
+				cloud_css: { available: true, active },
+				critical_css: { available: true, active: true },
+			};
+			render( <CornerstonePagesEditor /> );
+			fireEvent.change( screen.getByRole( 'textbox' ), {
+				target: { value: 'https://example.com/new-page' },
+			} );
+			fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
+			expect( mockSavePages ).toHaveBeenCalledWith(
+				[ 'https://example.com/new-page' ],
+				expect.any( Function )
+			);
+			expect( mockRefetchReason ).toHaveBeenCalledTimes( 1 );
+			expect( mockRegenerate ).toHaveBeenCalledTimes( calls );
+		}
+	);
+
 	it( 'falls back to an error notice when the properties fail to load', () => {
 		mockProperties = undefined;
 		render( <CornerstonePagesEditor /> );
@@ -103,74 +129,22 @@ describe( 'Cornerstone Pages meta', () => {
 	} );
 
 	it( 'offers the premium page limit only to free sites with loaded properties', () => {
-		const { rerender } = render( <CornerstonePagesUpgradeCTA /> );
-		const prompt = screen.getByText( 'Premium users can add up to 10 Cornerstone Pages.' );
-		expect( prompt ).toBeTruthy();
-
-		mockPremiumFeatures = [ 'cornerstone-10-pages' ];
-		rerender( <CornerstonePagesUpgradeCTA /> );
-		expect( screen.queryByText( /Premium users/ ) ).toBeNull();
-
-		mockPremiumFeatures = [];
-		mockProperties = undefined;
-		rerender( <CornerstonePagesUpgradeCTA /> );
-		expect( screen.queryByText( /Premium users/ ) ).toBeNull();
-	} );
-
-	it( 'stacks the description and editor in the legacy panel', () => {
-		render( <Meta /> );
-
-		expect( screen.getByRole( 'link', { name: /^Learn More/ } ) ).toBeTruthy();
-		expect( screen.getByRole( 'textbox' ) ).toBeTruthy();
-	} );
-
-	it( 'keeps the premium list editor short on the modern surface only', () => {
-		mockPremiumFeatures = [ 'cornerstone-10-pages' ];
-		const rows = () => ( screen.getByRole( 'textbox' ) as HTMLTextAreaElement ).rows;
-		const view = render(
-			<ModuleSurfaceProvider value="row">
-				<CornerstonePagesEditor />
-			</ModuleSurfaceProvider>
-		);
-		expect( rows() ).toBe( 5 );
-		view.rerender(
-			<ModuleSurfaceProvider value="block">
-				<CornerstonePagesEditor />
-			</ModuleSurfaceProvider>
-		);
-		expect( rows() ).toBe( 10 );
-	} );
-
-	test( 'uses shorter modern Cornerstone copy and preserves the legacy description and upsell', () => {
 		render( <div id={ MODERN_ROOT_ID } data-testid="dashboard-root" /> );
-		const view = render(
-			<ModuleSurfaceProvider value="row">
-				<CornerstonePagesDescription />
-				<CornerstonePagesUpgradeCTA />
-			</ModuleSurfaceProvider>,
-			{ container: screen.getByTestId( 'dashboard-root' ) }
-		);
-		expect(
-			screen.getByText( /Add your most important pages for targeted optimizations/ )
-		).toBeTruthy();
-		expect( screen.getByRole( 'link', { name: /^Learn more/ } ) ).toBeTruthy();
+		const { rerender } = render( <CornerstonePagesUpgradeCTA />, {
+			container: screen.getByTestId( 'dashboard-root' ),
+		} );
 		expect( screen.getByText( 'Add up to 10 Cornerstone Pages.' ) ).toBeTruthy();
 		expect( screen.getByRole( 'link', { name: 'Upgrade now' } ).getAttribute( 'href' ) ).toBe(
 			'admin.php?page=my-jetpack#/add-boost'
 		);
-		expect( screen.queryByRole( 'link', { name: 'Use license key' } ) ).toBeNull();
-		view.rerender(
-			<ModuleSurfaceProvider value="block">
-				<CornerstonePagesDescription />
-				<CornerstonePagesUpgradeCTA />
-			</ModuleSurfaceProvider>
-		);
-		expect(
-			screen.getByText(
-				'List the most important pages of your site. These pages will receive specially tailored optimizations, including targeted critical CSS. The Page Speed scores are based on your homepage, which is automatically included.'
-			)
-		).toBeTruthy();
-		expect( screen.getByRole( 'link', { name: /^Learn More/ } ) ).toBeTruthy();
-		expect( screen.getByText( 'Premium users can add up to 10 Cornerstone Pages.' ) ).toBeTruthy();
+
+		mockPremiumFeatures = [ 'cornerstone-10-pages' ];
+		rerender( <CornerstonePagesUpgradeCTA /> );
+		expect( screen.queryByText( /Cornerstone Pages\./ ) ).toBeNull();
+
+		mockPremiumFeatures = [];
+		mockProperties = undefined;
+		rerender( <CornerstonePagesUpgradeCTA /> );
+		expect( screen.queryByText( /Cornerstone Pages\./ ) ).toBeNull();
 	} );
 } );

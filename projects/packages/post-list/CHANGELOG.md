@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.17] - 2026-12-21
+### Changed
+- Update package dependencies. [#56457]
+
+## [0.10.16] - 2026-12-16
+### Changed
+- Update package dependencies. [#55217]
+
+## [0.10.15] - 2026-12-10
+### Changed
+- Update dependencies. [#56025]
+
+## [0.10.14] - 2026-12-04
+### Changed
+- Update package dependencies. [#55595]
+
+## [0.10.13] - 2026-11-23
+### Changed
+- Update dependencies.
+
+## [0.10.12] - 2026-11-16
+### Changed
+- Update dependencies.
+
 ## [0.10.11] - 2026-11-09
 ### Changed
 - Update dependencies. [#54497]
@@ -462,6 +486,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Updated the default columns displayed on the post and page list screens
 - Refactored thumbnail preview to function server side. All javascript removed.
 
+[0.10.17]: https://github.com/automattic/jetpack-post-list/compare/v0.10.16...v0.10.17
+[0.10.16]: https://github.com/automattic/jetpack-post-list/compare/v0.10.15...v0.10.16
+[0.10.15]: https://github.com/automattic/jetpack-post-list/compare/v0.10.14...v0.10.15
+[0.10.14]: https://github.com/automattic/jetpack-post-list/compare/v0.10.13...v0.10.14
+[0.10.13]: https://github.com/automattic/jetpack-post-list/compare/v0.10.12...v0.10.13
+[0.10.12]: https://github.com/automattic/jetpack-post-list/compare/v0.10.11...v0.10.12
 [0.10.11]: https://github.com/automattic/jetpack-post-list/compare/v0.10.10...v0.10.11
 [0.10.10]: https://github.com/automattic/jetpack-post-list/compare/v0.10.9...v0.10.10
 [0.10.9]: https://github.com/automattic/jetpack-post-list/compare/v0.10.8...v0.10.9

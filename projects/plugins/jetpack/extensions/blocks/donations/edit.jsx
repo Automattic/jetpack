@@ -67,7 +67,9 @@ const Edit = props => {
 		.filter( Boolean )
 		.join( ' ' );
 	const blockProps = useBlockProps( { className: wrapperClassName } );
-	const [ loadingError, setLoadingError ] = useState( '' );
+	// An object, so a failure with no message still shows the error instead of a spinner.
+	const [ loadError, setLoadError ] = useState( null );
+	const [ loadAttempt, setLoadAttempt ] = useState( 0 );
 	const isUserConnected = useIsUserConnected();
 	const { getBlockAttributes } = useSelect( blockEditorStore );
 	const { updateBlockAttributes } = useDispatch( blockEditorStore );
@@ -145,8 +147,14 @@ const Edit = props => {
 		}
 	}, [ currency, stripeDefaultCurrency, isPostSavingLocked, setAttributes ] );
 
-	const apiError = message => {
-		setLoadingError( message );
+	const showLoadError = detail => {
+		setLoadError( { detail: typeof detail === 'string' ? detail : '' } );
+	};
+
+	// Keeps the error on screen until the retry answers, so the Try again button keeps focus.
+	const retryLoad = () => {
+		setLoadError( error => ( { ...error, isRetrying: true } ) );
+		setLoadAttempt( attempt => attempt + 1 );
 	};
 
 	const hasRequiredProducts = productIdsPerInterval => {
@@ -177,7 +185,7 @@ const Edit = props => {
 				return;
 			}
 			unlockPostSaving( lockName );
-			apiError( message );
+			showLoadError( message );
 		};
 
 		const filterProducts = productList =>
@@ -215,48 +223,51 @@ const Edit = props => {
 			}
 		};
 
-		fetchStatus( 'donation' ).then( result => {
-			if ( isStale ) {
-				return;
-			}
-			if ( ( ! result && typeof result !== 'object' ) || result.errors ) {
-				unlockPostSaving( lockName );
-				setLoadingError( __( 'Could not load data from WordPress.com.', 'jetpack' ) );
-				return;
-			}
-			setConnectUrl( getConnectUrl( post.id, result.connect_url ) );
-			setConnectedAccountDefaultCurrency(
-				result?.connected_account_default_currency?.toUpperCase()
-			);
-
-			const filteredProducts = filterProducts( result.products );
-
-			if ( hasRequiredProducts( filteredProducts ) ) {
-				savePlanIds( filteredProducts );
-				unlockPostSaving( lockName );
-				return;
-			}
-
-			// No Stripe connection yet: the block shows the connect nudge instead of the form.
-			if ( result.connect_url ) {
-				unlockPostSaving( lockName );
-				return;
-			}
-
-			if ( currency ) {
-				// Only create products if we have the correct plan and stripe connection.
-				fetchDefaultProducts( currency ).then( defaultProducts => {
-					if ( isStale ) {
-						return;
-					}
-					savePlanIds( filterProducts( defaultProducts ) );
+		fetchStatus( 'donation' )
+			.then( result => {
+				if ( isStale ) {
+					return;
+				}
+				if ( ! result || typeof result !== 'object' || result.errors ) {
 					unlockPostSaving( lockName );
-				}, onError );
-				return;
-			}
+					showLoadError( Object.values( result?.errors ?? {} )[ 0 ]?.[ 0 ] );
+					return;
+				}
+				setLoadError( null );
+				setConnectUrl( getConnectUrl( post.id, result.connect_url ) );
+				setConnectedAccountDefaultCurrency(
+					result?.connected_account_default_currency?.toUpperCase()
+				);
 
-			unlockPostSaving( lockName );
-		}, onError );
+				const filteredProducts = filterProducts( result.products );
+
+				if ( hasRequiredProducts( filteredProducts ) ) {
+					savePlanIds( filteredProducts );
+					unlockPostSaving( lockName );
+					return;
+				}
+
+				// No Stripe connection yet: the block shows the connect nudge instead of the form.
+				if ( result.connect_url ) {
+					unlockPostSaving( lockName );
+					return;
+				}
+
+				if ( currency ) {
+					// Only create products if we have the correct plan and stripe connection.
+					return fetchDefaultProducts( currency ).then( defaultProducts => {
+						if ( isStale ) {
+							return;
+						}
+						savePlanIds( filterProducts( defaultProducts ) );
+						unlockPostSaving( lockName );
+					} );
+				}
+
+				unlockPostSaving( lockName );
+			} )
+			// Also catches a throw in the handlers above, which would otherwise leave saving locked.
+			.catch( onError );
 
 		return () => {
 			isStale = true;
@@ -273,6 +284,7 @@ const Edit = props => {
 		clientId,
 		getBlockAttributes,
 		updateBlockAttributes,
+		loadAttempt,
 	] );
 
 	// In preview/example mode the Stripe status fetch is skipped, so fall back to
@@ -291,8 +303,14 @@ const Edit = props => {
 				explanation={ __( 'Connect your WordPress.com account to enable donations.', 'jetpack' ) }
 			/>
 		);
-	} else if ( ! isPreviewMode && loadingError ) {
-		content = <LoadingError error={ loadingError } />;
+	} else if ( ! isPreviewMode && loadError ) {
+		content = (
+			<LoadingError
+				detail={ loadError.detail }
+				isRetrying={ !! loadError.isRetrying }
+				onRetry={ retryLoad }
+			/>
+		);
 	} else if ( ! isPreviewMode && stripeConnectUrl ) {
 		// Need to connect Stripe first
 		content = <StripeNudge blockName="donations" />;

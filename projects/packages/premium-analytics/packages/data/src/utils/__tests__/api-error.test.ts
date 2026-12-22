@@ -116,6 +116,18 @@ describe( 'shouldRetryApiError', () => {
 	it( 'does not auto-retry an outdated analytics schema, which only the next sync upgrades', () => {
 		expect( shouldRetryApiError( 0, SCHEMA_OUTDATED ) ).toBe( false );
 	} );
+
+	it.each( [
+		[ 'a 503', { code: 'local_unavailable', status: 503 } ],
+		[ 'tables not ready', TABLES_NOT_READY ],
+	] )( 'does not retry %s its fetcher marked as final', ( _, error ) => {
+		expect(
+			shouldRetryApiError( 0, {
+				...error,
+				[ Symbol.for( 'jetpack-premium-analytics.no-retry' ) ]: true,
+			} )
+		).toBe( false );
+	} );
 } );
 
 describe( 'getApiRetryDelay', () => {

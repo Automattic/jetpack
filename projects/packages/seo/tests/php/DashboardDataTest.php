@@ -26,17 +26,17 @@ class DashboardDataTest extends SeoTestCase {
 			unregister_post_type( 'seo_book' );
 		}
 
-		\Jetpack_SEO_Utils::$enabled                    = true;
-		\Jetpack_SEO_Utils::$has_legacy_front_page_meta = false;
-		\Jetpack_Redux_State_Helper::$site_image        = '';
-		\Jetpack_AI_Settings::$is_ai_seo_enabled        = true;
-		\Jetpack_AI_Settings::$is_ai_enabled            = true;
+		remove_all_filters( 'jetpack_disable_seo_tools' );
+		\Jetpack_Redux_State_Helper::$site_image = '';
+		\Jetpack_AI_Settings::$is_ai_seo_enabled = true;
+		\Jetpack_AI_Settings::$is_ai_enabled     = true;
 		delete_option( 'advanced_seo_title_formats' );
 		delete_option( Dashboard_Data::FRONT_PAGE_META_OPTION );
 		delete_option( 'jetpack_ai_seo_enabled' );
 		delete_option( 'jetpack_seo_sitemap_enabled' );
 		delete_option( 'jetpack_seo_canonical_urls_enabled' );
 		remove_all_filters( 'jetpack_active_modules' );
+		add_filter( 'jetpack_active_modules', 'jetpack_seo_test_switch_on', 1000 );
 		remove_all_filters( 'jetpack_ai_seo_enabled' );
 		remove_all_filters( 'jetpack_seo_conflicting_plugin' );
 		remove_all_filters( 'jetpack_disable_seo_tools' );
@@ -110,20 +110,33 @@ class DashboardDataTest extends SeoTestCase {
 	}
 
 	/**
-	 * The Google-verification bootstrap exposes the connect URL + connection flag the
-	 * React app expects, with the right types. Without the host plugin's Keyring/Manager
-	 * classes present (the package test context) it degrades to an empty URL and not
-	 * connected, so the UI falls back to manual entry.
+	 * Each verify bootstrap opens its own service's keyring popup. Without a Jetpack user
+	 * connection (the package test context) it reports not connected, so the UI offers manual entry.
+	 *
+	 * @dataProvider provide_verify_bootstraps
+	 * @param string $method  The Dashboard_Data bootstrap method.
+	 * @param string $service The WordPress.com keyring service its popup must request.
 	 */
-	public function test_get_google_verify_data_shape() {
-		$data = Dashboard_Data::get_google_verify_data();
+	#[DataProvider( 'provide_verify_bootstraps' )]
+	public function test_verify_data_requests_its_own_keyring_service( $method, $service ) {
+		$data = Dashboard_Data::$method();
 
-		$this->assertArrayHasKey( 'connect_url', $data );
-		$this->assertArrayHasKey( 'is_connected', $data );
-		$this->assertIsString( $data['connect_url'] );
-		$this->assertIsBool( $data['is_connected'] );
-		$this->assertSame( '', $data['connect_url'] );
+		parse_str( (string) wp_parse_url( $data['connect_url'], PHP_URL_QUERY ), $query );
+		$this->assertSame( $service, $query['service'] ?? null );
+		$this->assertSame( 'other', $query['for'] ?? null );
 		$this->assertFalse( $data['is_connected'] );
+	}
+
+	/**
+	 * Verify bootstrap methods and the keyring service each one requests.
+	 *
+	 * @return array
+	 */
+	public static function provide_verify_bootstraps() {
+		return array(
+			'google' => array( 'get_google_verify_data', 'google_site_verification' ),
+			'bing'   => array( 'get_bing_verify_data', 'bing_webmaster' ),
+		);
 	}
 
 	/**
@@ -349,7 +362,7 @@ class DashboardDataTest extends SeoTestCase {
 			),
 		);
 		update_option( 'advanced_seo_title_formats', $formats );
-		\Jetpack_SEO_Utils::$enabled = false;
+		add_filter( 'jetpack_disable_seo_tools', '__return_true' );
 
 		$settings = Dashboard_Data::get_settings_data();
 

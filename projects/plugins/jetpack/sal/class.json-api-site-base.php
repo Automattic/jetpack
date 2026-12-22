@@ -1828,6 +1828,15 @@ abstract class SAL_Site {
 	}
 
 	/**
+	 * Get the revival step of an Atomic site reverted to Simple; null unless WordPress.com supplies it and the user is an admin.
+	 *
+	 * @return string|null
+	 */
+	public function get_atomic_revival_step() {
+		return null;
+	}
+
+	/**
 	 * Get Zendesk site meta.
 	 *
 	 * @return array|null

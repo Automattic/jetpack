@@ -3,10 +3,12 @@ import analytics from '@automattic/jetpack-analytics';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import CaptionManagerModal from '..';
+import { fetchVideoItem } from '../../../lib/fetch-video-item';
 import getMediaToken from '../../../lib/get-media-token';
 import {
 	deleteTrackForGuid,
 	fetchTrackContentForGuid,
+	flattenVideoTracks,
 	uploadTrackForGuid,
 } from '../../../lib/video-tracks';
 import {
@@ -499,6 +501,30 @@ describe( 'CaptionManagerModal', () => {
 		await waitFor( () =>
 			expect( screen.queryByText( /Loading subtitle tracks/ ) ).not.toBeInTheDocument()
 		);
+	} );
+
+	it( 'keeps Edit and Download off until the video lookup replaces the host’s tracks', async () => {
+		let resolveLookup: ( value: unknown ) => void = () => undefined;
+		( fetchVideoItem as jest.Mock ).mockReturnValueOnce(
+			new Promise( resolve => {
+				resolveLookup = resolve;
+			} )
+		);
+		render( <CaptionManagerModal { ...defaultProps } /> );
+
+		expect( screen.getByText( 'English' ) ).toBeInTheDocument();
+		expect( screen.getAllByRole( 'button', { name: 'Edit' } )[ 0 ] ).toBeDisabled();
+		expect( screen.getAllByRole( 'button', { name: 'Download' } )[ 0 ] ).toBeDisabled();
+
+		( flattenVideoTracks as jest.Mock ).mockReturnValueOnce( [
+			{ kind: 'captions', srcLang: 'fr', label: 'French', src: 'french.vtt' },
+		] );
+		await act( async () => resolveLookup( { tracks: {}, width: 1920, height: 1080 } ) );
+
+		await expect( screen.findByText( 'French' ) ).resolves.toBeInTheDocument();
+		expect( screen.queryByText( 'English' ) ).not.toBeInTheDocument();
+		expect( screen.getByRole( 'button', { name: 'Edit' } ) ).toBeEnabled();
+		expect( screen.getByRole( 'button', { name: 'Download' } ) ).toBeEnabled();
 	} );
 
 	it( 'makes Add track start the manual editor', async () => {
@@ -1445,7 +1471,7 @@ describe( 'CaptionManagerModal', () => {
 
 		// A manual English track exists, so English edits go through that track.
 		const editButtons = screen.getAllByRole( 'button', { name: 'Edit' } );
-		expect( editButtons[ 0 ] ).toBeEnabled();
+		await waitFor( () => expect( editButtons[ 0 ] ).toBeEnabled() );
 		expect( editButtons[ 1 ] ).toBeDisabled();
 		await waitFor( () =>
 			expect( screen.queryByText( /Loading subtitle tracks/ ) ).not.toBeInTheDocument()

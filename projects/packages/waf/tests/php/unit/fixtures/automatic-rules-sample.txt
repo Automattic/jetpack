@@ -1,0 +1,55 @@
+<?php
+$rule = (object) array( 'id' => 100001, 'reason' => '', 'tags' => array (
+) );
+try {
+if($waf->match_targets(array (
+),array (
+  'tx' =>
+  array (
+    'only' =>
+    array (
+      0 => 'sample_score',
+    ),
+    'count' => true,
+  ),
+),'eq','0',false,false)) {
+$waf->set_var('tx.sample_score','5');
+}
+} catch ( \Throwable $t ) {
+error_log( 'Rule ' . $rule->id . ' failed: ' . $t );
+} catch ( \Exception $e ) {
+error_log( 'Rule ' . $rule->id . ' failed: ' . $e );
+}
+$waf->set_var('tx.anomaly_score','0');
+$waf->flag_rule_for_removal('id','100002');
+$waf->set_body_processor('URLENCODED');
+$rule = (object) array( 'id' => 100003, 'reason' => 'Sample rule', 'tags' => array (
+  0 => 'sample',
+) );
+try {
+if($waf->match_targets(array (
+  0 => 'lowercase',
+),$waf->update_targets(array (
+  'request_cookies' =>
+  array (
+    'except' =>
+    array (
+      0 => '/__sample/',
+    ),
+  ),
+  'args' =>
+  array (
+  ),
+),$rule->id,$rule->tags),'rx','/sample-(attack)/',false,true)) {
+$waf->inc_var('tx.anomaly_score',htmlentities($waf->get_var('tx.critical_anomaly_score'), ENT_QUOTES, 'UTF-8') );
+$rule->reason = 'Sample attack '.htmlentities($waf->get_var('tx.0'), ENT_QUOTES, 'UTF-8') ;
+$waf->set_var('tx.msg',htmlentities($waf->matched_var_name, ENT_QUOTES, 'UTF-8') . ' ' . htmlentities($waf->matched_var, ENT_QUOTES, 'UTF-8') );
+$waf->flag_target_for_removal('id','100004','args',NULL);
+$waf->set_var('tx.method',$waf->meta('request_method'));
+return $waf->block('block',$rule->id,$rule->reason,403);
+}
+} catch ( \Throwable $t ) {
+error_log( 'Rule ' . $rule->id . ' failed: ' . $t );
+} catch ( \Exception $e ) {
+error_log( 'Rule ' . $rule->id . ' failed: ' . $e );
+}

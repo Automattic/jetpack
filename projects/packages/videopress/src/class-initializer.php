@@ -7,6 +7,9 @@
 
 namespace Automattic\Jetpack\VideoPress;
 
+use Automattic\Jetpack\Feature_Flags\Feature_Flags;
+use Automattic\Jetpack\VideoPress\Abilities\VideoPress_Abilities;
+
 /**
  * Initialized the VideoPress package
  */
@@ -22,6 +25,8 @@ class Initializer {
 	const LATEST_VIDEOS_PLAYLIST_MAX_PAGED     = 48;
 
 	const JETPACK_VIDEOPRESS_IFRAME_API_HANDLER = 'jetpack-videopress-iframe-api';
+
+	const CHAPTER_SUGGESTIONS_FLAG = 'videopress-chapter-suggestions';
 
 	/**
 	 * Initialization optinos
@@ -90,6 +95,8 @@ class Initializer {
 	 * @return void
 	 */
 	private static function unconditional_initialization() {
+		self::register_feature_flags();
+
 		if ( self::should_include_utilities() ) {
 			require_once __DIR__ . '/utility-functions.php';
 		}
@@ -117,6 +124,8 @@ class Initializer {
 		 */
 		add_filter( 'auth_post_meta_videopress_guid_for_attachment', '__return_false' );
 		add_filter( 'auth_post_meta_videopress_guid', '__return_false' );
+		// The auth_* hooks only fire for the byte-exact key; this covers keys the database matches to it.
+		add_filter( 'map_meta_cap', array( __CLASS__, 'deny_guid_meta_key_variants' ), 10, 4 );
 
 		Module_Control::init();
 
@@ -151,6 +160,35 @@ class Initializer {
 	}
 
 	/**
+	 * Registers the package's feature flags.
+	 *
+	 * @since 0.70.0
+	 *
+	 * @return void
+	 */
+	public static function register_feature_flags() {
+		Feature_Flags::register(
+			self::CHAPTER_SUGGESTIONS_FLAG,
+			array(
+				'default'     => false,
+				'description' => 'Suggest AI chapters in the VideoPress chapters editor. The site also needs the videopress-ai-chapters sticker on WordPress.com.',
+				'owner'       => 'jetpack-videopress',
+			)
+		);
+	}
+
+	/**
+	 * Whether the chapters editor may offer AI chapter suggestions.
+	 *
+	 * @since 0.70.0
+	 *
+	 * @return bool
+	 */
+	public static function is_chapter_suggestions_enabled() {
+		return Feature_Flags::is_enabled( self::CHAPTER_SUGGESTIONS_FLAG );
+	}
+
+	/**
 	 * This avoids conflicts when running VideoPress plugin with older versions of the Jetpack plugin
 	 *
 	 * On version 11.3-a.7 utility functions include were removed from the plugin and it is safe to include it from the package
@@ -163,6 +201,60 @@ class Initializer {
 		}
 
 		return version_compare( JETPACK__VERSION, '11.3-a.7', '>=' );
+	}
+
+	/**
+	 * Denies user meta writes under a key the database matches to `videopress_guid` without being that exact key.
+	 *
+	 * @since 0.67.0
+	 *
+	 * @param string[] $caps    Primitive capabilities the user needs.
+	 * @param string   $cap     Capability being checked.
+	 * @param int      $user_id User ID.
+	 * @param array    $args    Object ID, then meta key.
+	 * @return string[]
+	 */
+	public static function deny_guid_meta_key_variants( $caps, $cap, $user_id, $args ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable -- Filter signature.
+		if (
+			in_array( $cap, array( 'add_post_meta', 'edit_post_meta', 'delete_post_meta' ), true )
+			&& isset( $args[1] ) && is_string( $args[1] ) && 'videopress_guid' !== $args[1]
+			&& self::is_guid_meta_key_variant( $args[1] )
+		) {
+			$caps[] = 'do_not_allow';
+		}
+		return $caps;
+	}
+
+	/**
+	 * Whether the postmeta meta_key collation treats a key as equal to `videopress_guid`.
+	 *
+	 * @param string $meta_key Meta key.
+	 * @return bool
+	 */
+	private static function is_guid_meta_key_variant( $meta_key ) {
+		global $wpdb;
+		// Remembered per table: switch_to_blog() can bring a postmeta table with another collation.
+		static $variants = array();
+		$table           = $wpdb->postmeta;
+		if ( isset( $variants[ $table ][ $meta_key ] ) ) {
+			return $variants[ $table ][ $meta_key ];
+		}
+
+		$is_ascii = ! preg_match( '/[^\x00-\x7f]/', $meta_key );
+		// Only "equal" is answered here: some collations also fold ASCII letters onto each other.
+		if ( $is_ascii && 'videopress_guid' === strtolower( (string) preg_replace( '/[\x00-\x20\x7f]+/', '', $meta_key ) ) ) {
+			$variants[ $table ][ $meta_key ] = true;
+			return true;
+		}
+
+		// The UNION column takes meta_key's collation, so this folds exactly as meta queries do.
+		// Keep the comparison in the select list: MariaDB pushes a WHERE into the literal branch.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Memoized above: one query per distinct key and table per request.
+		$equal = $wpdb->get_var( $wpdb->prepare( "SELECT t.k = %s FROM ( SELECT meta_key AS k FROM {$wpdb->postmeta} WHERE 1 = 0 UNION ALL SELECT 'videopress_guid' ) AS t", $meta_key ) );
+
+		// A failed comparison denies a non-ASCII or over-long key; denying every ASCII key would block all custom fields.
+		$variants[ $table ][ $meta_key ] = null === $equal ? ( ! $is_ascii || strlen( $meta_key ) > 255 ) : '0' !== (string) $equal;
+		return $variants[ $table ][ $meta_key ];
 	}
 
 	/**
@@ -194,6 +286,23 @@ class Initializer {
 	}
 
 	/**
+	 * Read a preview-on-hover time ( milliseconds ) from the poster data, falling back for missing or invalid values.
+	 *
+	 * @param mixed  $poster_data   The block's posterData attribute.
+	 * @param string $key           Attribute key.
+	 * @param int    $default_value Value used when the attribute is missing or not a non-negative number.
+	 * @return int
+	 */
+	private static function get_preview_on_hover_time( $poster_data, $key, $default_value ) {
+		$value = is_array( $poster_data ) && isset( $poster_data[ $key ] ) ? $poster_data[ $key ] : null;
+		if ( ! is_numeric( $value ) || ! is_finite( (float) $value ) || (float) $value < 0 ) {
+			return $default_value;
+		}
+
+		return (int) $value;
+	}
+
+	/**
 	 * Initialize VideoPress features that should be initialized only when the module is active
 	 *
 	 * @return void
@@ -209,6 +318,7 @@ class Initializer {
 		Transcript_Index::init();
 		Playlist_Index::init();
 		Analytics_Dashboard::init();
+		VideoPress_Abilities::init();
 
 		/*
 		 * These endpoints only add their routes on REST init, so defer calling
@@ -333,11 +443,11 @@ class Initializer {
 		// and record the GUID actually being rendered: by render time WordPress has expanded
 		// synced patterns, templates, and template parts, so this covers embedding contexts
 		// the static content scan cannot see.
-		$post_id = $block->context['postId'] ?? get_the_ID();
-		if ( ! empty( $post_id ) && isset( $block_attributes['guid'] ) && is_string( $block_attributes['guid'] ) ) {
-			Access_Control::ensure_post_guids_cached( absint( $post_id ), $block_attributes['guid'] );
-		} elseif ( ! empty( $post_id ) ) {
-			Access_Control::build_and_cache_post_guids( absint( $post_id ) );
+		$post_id = Access_Control::get_embedding_post_id( $block );
+		if ( $post_id && isset( $block_attributes['guid'] ) && is_string( $block_attributes['guid'] ) ) {
+			Access_Control::ensure_post_guids_cached( $post_id, $block_attributes['guid'] );
+		} elseif ( $post_id ) {
+			Access_Control::build_and_cache_post_guids( $post_id );
 		}
 
 		// CSS classes.
@@ -412,10 +522,10 @@ class Initializer {
 
 		if ( $is_poh_enabled ) {
 			$preview_on_hover = array(
-				'previewAtTime'       => $block_attributes['posterData']['previewAtTime'],
-				'previewLoopDuration' => $block_attributes['posterData']['previewLoopDuration'],
-				'autoplay'            => $autoplay,
-				'showControls'        => $controls,
+				'previewAtTime'       => self::get_preview_on_hover_time( $block_attributes['posterData'], 'previewAtTime', 0 ),
+				'previewLoopDuration' => self::get_preview_on_hover_time( $block_attributes['posterData'], 'previewLoopDuration', 5000 ),
+				'autoplay'            => (bool) $autoplay,
+				'showControls'        => (bool) $controls,
 			);
 
 			// Create inline style in case video has a custom poster.
@@ -1094,10 +1204,11 @@ class Initializer {
 
 		// Record the rendered GUIDs in the post's cached GUID list so private playlist
 		// entries pass the playback authorization check, including when the playlist
-		// sits inside a synced pattern, template, or template part.
-		$post_id = $block->context['postId'] ?? get_the_ID();
-		if ( ! empty( $post_id ) ) {
-			Access_Control::ensure_post_guids_cached( absint( $post_id ), array_column( $entries, 'guid' ) );
+		// sits inside a synced pattern, template, or template part. A `queried` playlist is
+		// picked by the URL, so it never vouches for its videos.
+		$post_id = Access_Control::get_embedding_post_id( $block );
+		if ( $post_id && 'queried' !== ( $block_attributes['source'] ?? '' ) ) {
+			Access_Control::ensure_post_guids_cached( $post_id, array_column( $entries, 'guid' ) );
 		}
 
 		$enabled = function ( $key, $default_value = true ) use ( $block_attributes ) {

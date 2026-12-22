@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
+import { resetScan, setScan } from '../store';
 import { ignoreThreat, resetThreatActions } from '../threat-actions';
 import ThreatDetails from '../threat-details';
 import type { ScanThreat } from '../types';
@@ -75,13 +76,87 @@ describe( 'ThreatDetails', () => {
 
 	it.each( [
 		[
+			'an off-directory plugin without a fixed version',
+			'plugins',
+			false,
+			null,
+			'Jetpack can fix this threat for you: Delete the plugin directory to fix the threat.',
+		],
+		[
+			'an off-directory plugin with a fixed version',
+			'plugins',
+			false,
+			'2.0.2',
+			'Update to version 2.0.2 or later, or let Jetpack delete the plugin.',
+		],
+		[
+			'an off-directory theme with a fixed version',
+			'themes',
+			false,
+			'2.0.2',
+			'Update to version 2.0.2 or later, or let Jetpack delete the theme.',
+		],
+		[
+			'a WordPress.org plugin with a fixed version',
+			'plugins',
+			true,
+			'2.0.2',
+			'Jetpack can fix this threat for you: Delete the plugin directory to fix the threat.',
+		],
+		[
+			'a plugin with a fixed version and no fixer extras',
+			'plugins',
+			undefined,
+			'2.0.2',
+			'Jetpack can fix this threat for you: Delete the plugin directory to fix the threat.',
+		],
+	] as const )( 'advises on a delete fix for %s', ( _name, type, isDotorg, fixedIn, advice ) => {
+		const fixer = {
+			fixer: 'delete',
+			file: ( type === 'themes' ? '{$THEMES}' : '{$PLUGINS}' ) + '/example-premium',
+			extensionStatus: 'active',
+			...( isDotorg !== undefined && { extras: { isDotorg, isBulkFixable: false } } ),
+		};
+		const threat: ScanThreat = {
+			...threatIn( 4, 'delete' ),
+			fixedIn,
+			fixable: fixer,
+			extension: {
+				type,
+				slug: 'example-premium',
+				name: 'Example Premium',
+				version: '2.0.1',
+				state: 'active',
+			},
+		};
+		render( <ThreatDetails threat={ threat } canAct /> );
+
+		expect( screen.getByText( advice ) ).toBeInTheDocument();
+		expect( screen.getByRole( 'button', { name: 'Auto-fix it' } ) ).toBeInTheDocument();
+	} );
+
+	it( 'names the automatic update target when it differs from the fixed version', () => {
+		const threat: ScanThreat = {
+			...threatIn( 4, 'update' ),
+			fixedIn: '2.0.2',
+			fixable: { fixer: 'update', target: '2.1.0' },
+		};
+		render( <ThreatDetails threat={ threat } canAct /> );
+
+		expect(
+			screen.getByText( 'Jetpack can fix this threat for you: Update Akismet to version 2.1.0.' )
+		).toBeInTheDocument();
+	} );
+
+	it.each( [
+		[
 			'an active plugin',
 			'plugins',
 			'Extension',
 			undefined,
 			'active',
 			'current',
-			'Deactivate and delete',
+			'deactivate and delete this plugin',
 		],
 		[
 			'an inactive plugin',
@@ -90,7 +165,7 @@ describe( 'ThreatDetails', () => {
 			undefined,
 			'inactive',
 			'current',
-			'Delete it until',
+			'delete this plugin.',
 		],
 		[
 			'the active theme',
@@ -99,9 +174,17 @@ describe( 'ThreatDetails', () => {
 			undefined,
 			'active',
 			'current',
-			'Switch to another',
+			'switch to another theme',
 		],
-		[ 'a parent theme', 'themes', 'Extension', undefined, 'parent', 'current', 'built on it' ],
+		[
+			'a parent theme',
+			'themes',
+			'Extension',
+			undefined,
+			'parent',
+			'current',
+			'built on this one',
+		],
 		[
 			'an unused theme',
 			'themes',
@@ -109,9 +192,17 @@ describe( 'ThreatDetails', () => {
 			undefined,
 			'inactive',
 			'current',
-			'Delete it until',
+			'delete this theme.',
 		],
-		[ 'WordPress', undefined, 'Core', undefined, undefined, 'current', 'Update as soon as' ],
+		[
+			'WordPress',
+			undefined,
+			'Core',
+			undefined,
+			undefined,
+			'current',
+			'update WordPress as soon as',
+		],
 		[
 			'a fixed plugin',
 			'plugins',
@@ -146,6 +237,75 @@ describe( 'ThreatDetails', () => {
 			expect( screen.getByText( advice, { exact: false } ) ).toBeInTheDocument();
 		}
 	);
+
+	describe( 'for a vulnerability with no fixed version', () => {
+		afterEach( resetScan );
+
+		it.each( [
+			[
+				'an unfixed plugin on the free check',
+				'plugins',
+				'Extension',
+				undefined,
+				undefined,
+				false,
+				'plugin',
+			],
+			[
+				'an unfixed theme on the free check',
+				'themes',
+				'Extension',
+				undefined,
+				undefined,
+				false,
+				'theme',
+			],
+			[ 'a plugin with a fixed version', 'plugins', 'Extension', '2.0.2', 'current', false, null ],
+			[ 'a fixed plugin', 'plugins', 'Extension', undefined, 'fixed', false, null ],
+			[ 'WordPress', undefined, 'Core', undefined, 'current', false, null ],
+			[
+				'a plugin Scan has no update fixer for',
+				'plugins',
+				'Extension',
+				undefined,
+				'current',
+				true,
+				null,
+			],
+			[
+				'an ignored plugin, which needs no explanation even on the free check',
+				'plugins',
+				'Extension',
+				undefined,
+				'ignored',
+				false,
+				null,
+			],
+		] as const )(
+			'explains it and suggests the developer for %s: %p',
+			( _name, type, signature, fixedIn, status, hasPlan, developer ) => {
+				setScan( scan => ( { ...scan, hasPlan } ) );
+				const threat: ScanThreat = {
+					id: 4,
+					signature: `Vulnerable.WP.${ signature }`,
+					title: 'Vulnerable software',
+					status,
+					fixedIn,
+					extension: type && { type, slug: 'akismet', name: 'Akismet', version: '4.8.2' },
+				};
+				render( <ThreatDetails threat={ threat } canAct={ false } /> );
+
+				expect( !! screen.queryByText( /treats your version as affected/ ) ).toBe( !! developer );
+				expect(
+					screen.queryByText( /false positive, contact the (plugin|theme)’s developer/ )
+						?.textContent ?? null
+				).toBe(
+					developer &&
+						`If you believe this is a false positive, contact the ${ developer }’s developer and share the vulnerability details with them so they can address it.`
+				);
+			}
+		);
+	} );
 
 	it.each( [
 		[ 'Confirm deletion', 3, 'delete' ],

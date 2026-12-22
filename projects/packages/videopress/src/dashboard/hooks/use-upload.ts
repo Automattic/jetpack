@@ -8,6 +8,7 @@ import { createUploadAnalytics } from '../../client/lib/upload-analytics';
 import { syncChapters } from '../../client/utils/video-chapters/sync-chapters';
 import { toLibraryItem } from '../utils/library-item';
 import { startVideoUpload } from '../utils/start-video-upload';
+import { postVideoMeta } from '../utils/video-meta-request';
 import { LIBRARY_QUERY_KEY } from './use-library';
 import { patchToApi } from './use-update-video-meta';
 import type { VideoMediaProps } from '../../client/lib/resumable-file-uploader/types';
@@ -45,6 +46,8 @@ type UploadSnapshot = {
 type UploadStore = {
 	snapshot: UploadSnapshot;
 	activeId: string | null;
+	/** Aborts the transport of each queued upload that has one, keyed by temporary ID. */
+	controllers: Map< string, AbortController >;
 	subscribers: Set< () => void >;
 };
 
@@ -64,6 +67,7 @@ function getStore(): UploadStore {
 		window[ STORE_KEY ] = {
 			snapshot: { queue: [], completed: {} },
 			activeId: null,
+			controllers: new Map(),
 			subscribers: new Set(),
 		};
 	}
@@ -119,11 +123,7 @@ async function finishUpload( id: string, client: QueryClient ): Promise< void > 
 		// Save clicks during a request must be applied before the form changes routes.
 		while ( readItem( id )?.details !== saved ) {
 			const details = readItem( id )?.details;
-			await apiFetch( {
-				path: '/wpcom/v2/videopress/meta',
-				method: 'POST',
-				data: { id: initial.media.id, ...patchToApi( details ) },
-			} );
+			await postVideoMeta( { id: initial.media.id, ...patchToApi( details ) } );
 			if ( details.description !== undefined ) {
 				const raw = await apiFetch< ApiMediaItem >( {
 					path: `/wp/v2/media/${ initial.media.id }`,
@@ -162,10 +162,13 @@ async function startNextPending( client: QueryClient ): Promise< void > {
 		return;
 	}
 	const { id, file } = next;
+	const controller = new AbortController();
 	store.activeId = id;
+	store.controllers.set( id, controller );
 	let settled = false;
 	const settle = () => {
 		settled = true;
+		store.controllers.delete( id );
 		store.activeId = null;
 		void startNextPending( client );
 	};
@@ -201,7 +204,7 @@ async function startNextPending( client: QueryClient ): Promise< void > {
 			},
 			onError,
 		},
-		{ analytics: next.analytics }
+		{ analytics: next.analytics, signal: controller.signal }
 	);
 }
 
@@ -231,6 +234,32 @@ export function useUpload() {
 			} );
 			void startNextPending( client );
 			return id;
+		},
+		[ client ]
+	);
+
+	const cancelUpload = useCallback(
+		( id: string ) => {
+			const item = readItem( id );
+			if ( ! item || readSnapshot().completed[ id ] || item.isSavingDetails ) {
+				return;
+			}
+			// Once every byte is sent the server is creating the attachment, so the upload can't be stopped.
+			const inTransit = item.status === 'uploading' && item.progress < 1;
+			if ( item.status !== 'pending' && ! inTransit ) {
+				return;
+			}
+			const store = getStore();
+			const wasActive = store.activeId === id;
+			if ( wasActive ) {
+				store.controllers.get( id )?.abort();
+				store.controllers.delete( id );
+				store.activeId = null;
+			}
+			updateSnapshot( { queue: readSnapshot().queue.filter( queued => queued.id !== id ) } );
+			if ( wasActive ) {
+				void startNextPending( client );
+			}
 		},
 		[ client ]
 	);
@@ -272,6 +301,7 @@ export function useUpload() {
 		uploadQueue: queue,
 		completedUploads: completed,
 		startUpload,
+		cancelUpload,
 		retryUpload,
 		saveUploadDetails,
 		retryUploadDetails,

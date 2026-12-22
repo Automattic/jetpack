@@ -5,7 +5,11 @@ import { Component } from 'react';
 import { connect } from 'react-redux';
 import QuerySite from 'components/data/query-site';
 import { FeaturesPointer } from 'components/pointer-card';
-import { isSettingsConsolidationEnabled } from 'lib/settings-consolidation';
+import {
+	areStatsSettingsMovedOut,
+	isSettingsConsolidationEnabled,
+	searchFindsGoogleAnalytics,
+} from 'lib/settings-consolidation';
 import {
 	isSiteConnected,
 	isOfflineMode,
@@ -19,10 +23,10 @@ import { getSettings } from 'state/settings';
 import { siteUsesWpAdminInterface } from 'state/site';
 import Blaze from './blaze';
 import { GoogleAnalytics } from './google-analytics';
+import { GoogleAnalyticsMoved } from './google-analytics-moved';
 import { RelatedPosts } from './related-posts';
 import { RelatedPostsMoved } from './related-posts-moved';
 import SEO from './seo';
-import SeoOptInBanner from './seo-optin-banner';
 import Shortlinks from './shortlinks';
 import { SiteStats } from './site-stats';
 import Sitemaps from './sitemaps';
@@ -58,16 +62,22 @@ export class Traffic extends Component {
 			foundRelated = this.props.isModuleFound( 'related-posts' ),
 			foundVerification = this.props.isModuleFound( 'verification-tools' ),
 			foundSitemaps = this.props.isModuleFound( 'sitemaps' ),
-			foundAnalytics = isWoASite(),
+			// A search shows GA only when it names it; the tab keeps the card until Features holds its panel or its upgrade.
+			gaPanelUrl =
+				isSettingsConsolidationEnabled() && getScriptData()?.myJetpack?.googleAnalyticsPanel,
+			gaFeaturesUrl =
+				gaPanelUrl ||
+				( isSettingsConsolidationEnabled() && getScriptData()?.myJetpack?.googleAnalyticsUpgrade ),
+			foundAnalytics =
+				isWoASite() &&
+				( this.props.searchTerm
+					? searchFindsGoogleAnalytics( this.props.searchTerm )
+					: ! gaFeaturesUrl ),
 			foundBlaze = this.props.isModuleFound( 'blaze' );
 
-		// Once the site is on the new SEO experience (fresh install / opted-in /
-		// WordPress.com), the SEO, Sitemaps, and Verification sections live in the
-		// dedicated SEO dashboard, so hide those legacy sections here. Existing
-		// self-hosted installs that haven't opted in keep them (JETPACK-1682).
+		// Eligible sites use the dedicated SEO dashboard. Hosts excluded from that
+		// experience retain their existing Traffic controls.
 		const seoMovedToDashboard = getScriptData()?.seo?.surface_visible === true;
-		// The opt-in notice covers every section that moves, so show it for any of those,
-		// including a "sitemap" or "verification" search that misses the SEO section.
 		const foundMovedToDashboard =
 			foundSeo || foundCanonicalUrls || foundSitemaps || foundVerification;
 
@@ -98,7 +108,6 @@ export class Traffic extends Component {
 					) : (
 						<RelatedPosts { ...commonProps } />
 					) ) }
-				{ foundMovedToDashboard && <SeoOptInBanner /> }
 				{ ! seoMovedToDashboard && ( foundSeo || foundCanonicalUrls ) && (
 					<SEO
 						{ ...commonProps }
@@ -108,10 +117,21 @@ export class Traffic extends Component {
 						} ) }
 					/>
 				) }
-				{ foundStats && <SiteStats { ...commonProps } /> }
-				{ foundAnalytics && (
-					<GoogleAnalytics { ...commonProps } site={ this.props.blogID ?? this.props.siteRawUrl } />
-				) }
+				{ foundStats &&
+					( this.props.statsSettingsMovedOut ? (
+						this.props.searchTerm && <SiteStats { ...commonProps } settingsOnStatsPage />
+					) : (
+						<SiteStats { ...commonProps } />
+					) ) }
+				{ foundAnalytics &&
+					( gaFeaturesUrl ? (
+						<GoogleAnalyticsMoved href={ gaFeaturesUrl } upgrade={ ! gaPanelUrl } />
+					) : (
+						<GoogleAnalytics
+							{ ...commonProps }
+							site={ this.props.blogID ?? this.props.siteRawUrl }
+						/>
+					) ) }
 				{ foundBlaze &&
 					( isSettingsConsolidationEnabled() ? (
 						// The Blaze card renders nothing on WoA, so its pointer stays out there too.
@@ -163,5 +183,6 @@ export default connect( state => {
 		hasConnectedOwner: hasConnectedOwner( state ),
 		blogID: getSiteId( state ),
 		siteUsesWpAdminInterface: siteUsesWpAdminInterface( state ),
+		statsSettingsMovedOut: areStatsSettingsMovedOut( state ),
 	};
 } )( Traffic );

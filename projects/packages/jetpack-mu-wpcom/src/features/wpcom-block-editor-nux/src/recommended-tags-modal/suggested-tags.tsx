@@ -64,7 +64,7 @@ function SuggestedTags( props: SuggestedTagsProps ): JSX.Element {
 			number_of_suggested_tags_selected: numSameTags,
 			number_of_added_tags: numAddedTags,
 		};
-		wpcomTrackEvent( 'calypso_reader_post_publish_add_tags', eventProps );
+		wpcomTrackEvent( 'calypso_editor_recommended_tags_add_tags', eventProps );
 		if ( numAddedTags > 0 ) {
 			createNotice(
 				'success',
@@ -87,11 +87,11 @@ function SuggestedTags( props: SuggestedTagsProps ): JSX.Element {
 		if ( origSuggestedTags?.length === 0 ) {
 			// Check if localeSlug begins with 'en'
 			if ( localeSlug && localeSlug.startsWith( 'en' ) ) {
-				wpcomTrackEvent( 'calypso_reader_post_publish_no_suggested_tags' );
+				wpcomTrackEvent( 'calypso_editor_recommended_tags_no_suggested_tags' );
 			}
 			props.setShouldShowSuggestedTags( false );
 		} else {
-			wpcomTrackEvent( 'calypso_reader_post_publish_show_suggested_tags', {
+			wpcomTrackEvent( 'calypso_editor_recommended_tags_show_suggested_tags', {
 				number_of_original_suggested_tags: origSuggestedTags.length,
 			} );
 		}
@@ -100,7 +100,7 @@ function SuggestedTags( props: SuggestedTagsProps ): JSX.Element {
 
 	const onChangeSelectedTags = ( newTags: ( string | TokenItem )[] ) => {
 		setSelectedTags( newTags );
-		wpcomTrackEvent( 'calypso_reader_post_publish_update_suggested_tags' );
+		wpcomTrackEvent( 'calypso_editor_recommended_tags_update_suggested_tags' );
 	};
 
 	const tokenField = (

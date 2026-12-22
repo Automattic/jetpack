@@ -17,6 +17,7 @@ import {
 import { useLayoutEffect, useRef, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { external, Icon } from '@wordpress/icons';
+import getMonetizeUrl from '../../shared/get-monetize-url';
 import { META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS } from '../../shared/memberships/constants';
 import { useAccessLevel, isNewsletterFeatureEnabled } from '../../shared/memberships/edit';
 import { store as membershipProductsStore } from '../../store/membership-products';
@@ -156,6 +157,10 @@ function NewsletterPostPublishSettingsPanel( props ) {
 			isStripeConnected: null === getConnectUrl(),
 		};
 	} );
+	const paidNewslettersUrl = getMonetizeUrl(
+		'payments',
+		getRedirectUrl( 'wpcom-earn', { site: getSiteFragment() } )
+	);
 
 	return (
 		<>
@@ -169,7 +174,7 @@ function NewsletterPostPublishSettingsPanel( props ) {
 				<NewsletterOverview { ...props } />
 			</PluginPostPublishPanel>
 
-			{ ! isStripeConnected && (
+			{ ! isStripeConnected && paidNewslettersUrl && (
 				<PluginPostPublishPanel
 					className="jetpack-subscribe-newsletters-panel paid-newsletters-post-publish-panel"
 					title={ __( 'Set up a paid newsletter', 'jetpack' ) }
@@ -184,13 +189,7 @@ function NewsletterPostPublishSettingsPanel( props ) {
 						</p>
 					</PanelRow>
 					<div role="link" className="post-publish-panel__postpublish-buttons">
-						<Button
-							target="_blank"
-							variant="secondary"
-							href={ getRedirectUrl( 'wpcom-earn', {
-								site: getSiteFragment(),
-							} ) }
-						>
+						<Button target="_blank" variant="secondary" href={ paidNewslettersUrl }>
 							{ __( 'Turn on paid newsletters', 'jetpack' ) }
 							<Icon
 								icon={ external }

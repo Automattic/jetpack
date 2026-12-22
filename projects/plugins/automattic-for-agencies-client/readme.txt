@@ -1,10 +1,10 @@
 === Automattic For Agencies Client ===
 Contributors: automattic, jeherve, njweller, rcanepa
 Tags: agency, dashboard, management, sites, monitoring
-Requires at least: 7.0
+Requires at least: 7.1
 Requires PHP: 7.4
-Tested up to: 7.1
-Stable tag: 0.10.0
+Tested up to: 7.2
+Stable tag: 0.12.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -44,20 +44,12 @@ Once connected, your site will display within Automattic for Agencies.
 1. Manage your connection to the agency dashboard from the Settings screen in your WordPress dashboard.
 
 == Changelog ==
-### 0.10.0 - 2026-10-14
-#### Added
-- Connection: Add a Connected view to the Users page listing users with a linked WordPress.com account.
-
+### 0.12.0 - 2026-12-17
 #### Changed
-- General: Update minimum WordPress version to 7.0.
-- Tested up to WordPress 7.1.
+- Connection: Let any connected administrator transfer connection ownership, not only the current owner.
+- Update dependencies.
 - Update package dependencies.
 
-#### Removed
-- Updated PHP version requirements to PHP 7.4 or newer.
-
 #### Fixed
-- Connection: Fix a stale connection error state that could persist on healthy sites.
-- Connection: Translate the Connectors card's text on sites that don't use English.
-- Status: Detect a site served on any 127.0.0.0/8 loopback address, or on 0.0.0.0, as a local site.
+- Connection: Improve the security of requests to WordPress.com.
 

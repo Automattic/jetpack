@@ -25,7 +25,9 @@ jest.mock( '@automattic/jetpack-premium-analytics-sdk', () => ( {
 		return <div />;
 	},
 	MetricTabsChartSkeleton: () => <div />,
-	useWidgetRootContext: () => ( { reportParams: {} } ),
+	Stack: ( { children }: { children: ReactNode } ) => <div>{ children }</div>,
+	useOpenChartBucket: ( interval: string ) => ( { opensBucketsOf: interval } ),
+	useWidgetRootContext: () => ( { reportParams: { interval: 'week' } } ),
 	WidgetRoot: ( { children }: { children: ReactNode } ) => <>{ children }</>,
 	WidgetState: ( props: { children: ReactNode } ) => {
 		mockWidgetState( props );
@@ -85,6 +87,13 @@ it.each( [ 'line', 'bar' ] as const )( 'draws the %s chart the widget saved', ch
 	expect( calls[ calls.length - 1 ][ 0 ] ).toEqual( expect.objectContaining( { chartType } ) );
 } );
 
+it( 'opens the clicked bucket at the interval the reports were requested in', () => {
+	render( <StorePerformanceRender attributes={ {} } /> );
+
+	const calls = mockMetricTabsChart.mock.calls;
+	expect( calls[ calls.length - 1 ][ 0 ].onDatumClick ).toEqual( { opensBucketsOf: 'week' } );
+} );
+
 it( 'shows the failed report error as describeError words it, not a fixed retryable message', () => {
 	mockReport = {
 		...REPORT,
@@ -121,4 +130,28 @@ it( 'keeps Retry when an outdated schema fails beside a report that can recover'
 		description: 'generic',
 		actions: [ { label: 'Retry' } ],
 	} );
+} );
+
+it( 'keeps the metric whose failed report carries a message beside the charts of the others', () => {
+	const message = { icon: 'jpa/lock', description: 'Not on this site.' };
+	mockMetrics = [ METRIC, VISITORS_METRIC ];
+	mockVisitorsReport = {
+		...REPORT,
+		primary: { data: undefined },
+		isError: true,
+		hasData: false,
+		error: { status: 403 },
+		message,
+	};
+
+	render( <StorePerformanceRender attributes={ {} } /> );
+
+	const stateCalls = mockWidgetState.mock.calls;
+	expect( stateCalls[ stateCalls.length - 1 ][ 0 ].isError ).toBe( false );
+
+	const chartCalls = mockMetricTabsChart.mock.calls;
+	expect( chartCalls[ chartCalls.length - 1 ][ 0 ].metrics ).toEqual( [
+		expect.objectContaining( { key: 'orders', value: 1 } ),
+		expect.objectContaining( { key: 'visitors', value: null, message } ),
+	] );
 } );

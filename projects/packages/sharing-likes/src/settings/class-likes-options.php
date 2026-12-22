@@ -31,6 +31,90 @@ final class Likes_Options {
 	}
 
 	/**
+	 * Whether Likes are on for every post, without ever writing: `likes_enabled_sitewide()` adds a missing `disabled_likes`.
+	 *
+	 * Use it where the read may run switched to another blog, such as WordPress.com building a Reader feed.
+	 *
+	 * @since 0.7.0
+	 */
+	public static function likes_enabled_sitewide_read_only(): bool {
+		/** This filter is documented in projects/plugins/jetpack/modules/likes/jetpack-likes-settings.php */
+		return (bool) apply_filters( 'wpl_is_enabled_sitewide', ! get_option( 'disabled_likes' ) );
+	}
+
+	/**
+	 * Whether the Likes display settings show the legacy button where the post shows alone, as `Jetpack_Likes_Settings` decides.
+	 *
+	 * @since 0.7.0
+	 *
+	 * @param \WP_Post $post The post.
+	 */
+	public static function likes_shown_on_post( \WP_Post $post ): bool {
+		$where     = self::likes_shown_where();
+		$post_type = $post->post_type;
+		$shown     = in_array( $post_type, $where, true );
+
+		// A static front page counts as an index page, not a single page.
+		if ( 'page' === $post_type && 'page' === get_option( 'show_on_front' ) && (int) get_option( 'page_on_front' ) === $post->ID ) {
+			/** This filter is documented in projects/plugins/jetpack/modules/likes/jetpack-likes-settings.php */
+			return (bool) apply_filters( 'wpl_is_index_disabled', in_array( 'index', $where, true ) );
+		}
+
+		if ( 'page' === $post_type ) {
+			/** This filter is documented in projects/plugins/jetpack/modules/likes/jetpack-likes-settings.php */
+			return (bool) apply_filters( 'wpl_is_single_page_disabled', $shown );
+		}
+
+		/** This filter is documented in projects/plugins/jetpack/modules/likes/jetpack-likes-settings.php */
+		return (bool) apply_filters( "wpl_is_single_{$post_type}_disabled", $shown );
+	}
+
+	/**
+	 * Where Likes show, read without writing, with `Jetpack_Likes_Settings::get_options()`'s defaults.
+	 *
+	 * @return array Post types, plus `index` for the archive pages.
+	 */
+	private static function likes_shown_where(): array {
+		$sharing = get_option( 'sharing-options', array() );
+		$show    = is_array( $sharing ) && is_array( $sharing['global'] ?? null ) ? $sharing['global']['show'] ?? null : null;
+
+		if ( null === $show ) {
+			$commentable = array_filter(
+				get_post_types(
+					array(
+						'public'   => true,
+						'_builtin' => false,
+					)
+				),
+				static function ( $post_type ) {
+					return post_type_supports( $post_type, 'comments' );
+				}
+			);
+
+			/** This filter is documented in projects/plugins/jetpack/modules/likes/jetpack-likes-settings.php */
+			$show = apply_filters( 'jetpack_likes_default_post_types', array_merge( array( 'post', 'page' ), array_values( $commentable ) ) );
+		} elseif ( is_scalar( $show ) ) {
+			// Loose, like the plugin's `switch`, so a malformed `true` still means posts and pages.
+			foreach ( Placement_Section::LEGACY_SHOW as $keyword => $post_types ) {
+				if ( $keyword == $show ) { // phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual -- Matches the plugin's switch.
+					$show = $post_types;
+					break;
+				}
+			}
+		}
+
+		$setting = array(
+			'disabled' => get_option( 'disabled_likes' ),
+			'show'     => ! empty( $show ) ? (array) $show : array(),
+		);
+
+		/** This filter is documented in projects/plugins/jetpack/modules/likes/jetpack-likes-settings.php */
+		$setting = apply_filters( 'wpl_get_options', $setting );
+
+		return is_array( $setting['show'] ?? null ) ? $setting['show'] : array();
+	}
+
+	/**
 	 * Whether the Reblog button shows on posts. WordPress.com Simple only.
 	 */
 	public static function reblogs_enabled_sitewide(): bool {

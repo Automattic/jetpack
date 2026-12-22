@@ -141,6 +141,34 @@ describe( 'LineChart', () => {
 			} );
 		}
 	);
+	test( 'survives its series being replaced while the tooltip is open', async () => {
+		const user = userEvent.setup();
+		const { rerender } = renderWithTheme();
+		screen.getByRole( 'application', { name: /line chart/i } ).focus();
+		await user.keyboard( '{ArrowRight}' );
+		expect( screen.getByTestId( 'bounded-tooltip' ) ).toBeInTheDocument();
+
+		const replacement = [
+			{
+				label: 'Series B',
+				data: [
+					{ date: new Date( '2024-01-01' ), value: 5, label: 'Jan 1' },
+					{ date: new Date( '2024-01-02' ), value: 7, label: 'Jan 2' },
+				],
+				options: {},
+			},
+		];
+
+		rerender(
+			<GlobalChartsProvider>
+				{ /* @ts-expect-error TODO Fix the missing props */ }
+				<LineChart { ...defaultProps } data={ replacement } />
+			</GlobalChartsProvider>
+		);
+
+		expect( screen.getByRole( 'application', { name: /line chart/i } ) ).toBeInTheDocument();
+	} );
+
 	test( 'passes a color-only tooltipStyle through with no background added', async () => {
 		const user = userEvent.setup();
 		renderWithTheme( { tooltipStyle: { color: 'white' } } );
@@ -158,7 +186,7 @@ describe( 'LineChart', () => {
 		screen.getByRole( 'application', { name: /line chart/i } ).focus();
 		await user.keyboard( '{ArrowRight}' );
 
-		expect( screen.getByTestId( 'bounded-tooltip' ) ).toHaveStyle( { background: 'black' } );
+		expect( screen.getByTestId( 'bounded-tooltip' ) ).toHaveStyle( { background: 'rgb(0, 0, 0)' } );
 		expect( screen.getByTestId( 'line-chart-tooltip-content' ) ).not.toHaveAttribute( 'style' );
 	} );
 

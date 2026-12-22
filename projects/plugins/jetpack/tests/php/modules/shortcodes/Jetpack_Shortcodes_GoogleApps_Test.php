@@ -1,10 +1,12 @@
 <?php
 
 require_once __DIR__ . '/trait.http-request-cache.php';
+require_once __DIR__ . '/trait-low-backtrack-limit.php';
 
 class Jetpack_Shortcodes_GoogleApps_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 	use Automattic\Jetpack\Tests\HttpRequestCacheTrait;
+	use Automattic\Jetpack\Tests\LowBacktrackLimitTrait;
 
 	public function test_presentation_variation_1() {
 		$embed     = '<iframe src="https://docs.google.com/present/embed?id=dhfhrphh_123drp8s65c&interval=15&autoStart=true&loop=true&size=l" frameborder="0" width="700" height="559"></iframe>';
@@ -217,5 +219,43 @@ class Jetpack_Shortcodes_GoogleApps_Test extends WP_UnitTestCase {
 		$to_embed = apply_shortcodes( $shortcode );
 
 		$this->assertStringContainsString( $expected_output, $to_embed );
+	}
+
+	/**
+	 * Test that an embed is still converted when it follows an incomplete one.
+	 */
+	public function test_embed_after_incomplete_embed() {
+		$incomplete = '<iframe src="https://docs.google.com/' . str_repeat( 'a', 2000 ) . ' ';
+		$embed      = '<iframe src="https://docs.google.com/document/pub?id=1"></iframe>';
+		$shortcode  = '[googleapps domain="docs" dir="document/pub" query="id=1" /]';
+
+		$this->assertSame(
+			$incomplete . $shortcode,
+			$this->with_low_backtrack_limit( 'googleapps_embed_to_shortcode', $incomplete . $embed )
+		);
+		$this->assertSame(
+			htmlspecialchars( $incomplete, ENT_NOQUOTES ) . $shortcode,
+			$this->with_low_backtrack_limit( 'googleapps_embed_to_shortcode', htmlspecialchars( $incomplete . $embed, ENT_NOQUOTES ) )
+		);
+	}
+
+	/**
+	 * Test that an iframe without an end doesn't include the next one.
+	 */
+	public function test_embed_does_not_include_the_next_iframe() {
+		$open  = '<iframe src="https://docs.google.com/document/pub?id=1">';
+		$other = '<iframe src="https://example.com/"></iframe>';
+
+		$this->assertSame( $open . $other, googleapps_embed_to_shortcode( $open . $other ) );
+	}
+
+	/**
+	 * Test the paths that can be embedded.
+	 */
+	public function test_validate_domain_and_dir() {
+		$this->assertTrue( googleapps_validate_domain_and_dir( 'docs', 'a/example.com/viewer' ) );
+		$this->assertTrue( googleapps_validate_domain_and_dir( 'docs', 'forms/d/a/b/viewform' ) );
+		$this->assertFalse( googleapps_validate_domain_and_dir( 'docs', 'forms/d/viewform' ) );
+		$this->assertFalse( googleapps_validate_domain_and_dir( 'docs', 'forms/d/a/viewform/b' ) );
 	}
 }
