@@ -49,7 +49,7 @@ class RecoveryModeSyncTest extends WP_UnitTestCase {
 		if ( ! str_contains( $url, '/recovery-mode-status' ) ) {
 			return $response;
 		}
-		$this->posts[] = json_decode( $args['body'], true );
+		$this->posts[] = (array) json_decode( $args['body'], true );
 		return array(
 			'headers'  => array(),
 			'body'     => '{}',
