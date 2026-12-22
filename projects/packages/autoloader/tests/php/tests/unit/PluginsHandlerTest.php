@@ -220,19 +220,18 @@ class PluginsHandlerTest extends TestCase {
 	}
 
 	/**
-	 * Tests that the plugins to cache exclude those that are deactivating.
+	 * Tests that the plugins to cache do not depend on the request's parameters.
 	 */
-	public function test_gets_plugins_to_cache_excludes_deactivating() {
+	public function test_gets_plugins_to_cache_ignores_request() {
 		global $jetpack_autoloader_activating_plugins_paths;
-		$jetpack_autoloader_activating_plugins_paths = array( WP_PLUGIN_DIR . '/dummy_newer', WP_PLUGIN_DIR . '/dummy_current' );
+		$jetpack_autoloader_activating_plugins_paths = array( WP_PLUGIN_DIR . '/dummy_current' );
 		$this->plugin_locator->method( 'find_added_by_filter' )->willReturn( array() );
 		$this->plugin_locator->method( 'find_using_stored_option' )->willReturn( array() );
-		$this->plugin_locator->method( 'find_using_request_action' )
-			->willReturnCallback( fn( $actions ) => in_array( 'deactivate', $actions, true ) ? array( WP_PLUGIN_DIR . '/dummy_newer' ) : array( WP_PLUGIN_DIR . '/dummy_dev' ) );
+		$this->plugin_locator->expects( $this->never() )->method( 'find_using_request_action' );
 
 		$plugin_paths = $this->plugins_handler->get_plugins_to_cache();
 
-		$this->assertSame( array( WP_PLUGIN_DIR . '/dummy_current', WP_PLUGIN_DIR . '/dummy_dev' ), $plugin_paths );
+		$this->assertSame( array( WP_PLUGIN_DIR . '/dummy_current' ), $plugin_paths );
 	}
 
 	/**

@@ -187,6 +187,20 @@ class CacheTest extends Acceptance_TestCase {
 	}
 
 	/**
+	 * Tests that a plugin is not cached when its activation in wp-admin failed after it was loaded.
+	 */
+	public function test_autoloader_does_not_cache_plugin_that_failed_to_activate() {
+		$_REQUEST['_wpnonce'] = '123abc';
+		$_REQUEST['action']   = 'activate';
+		$_REQUEST['plugin']   = Test_Plugin_Factory::CURRENT . '/' . Test_Plugin_Factory::CURRENT . '.php';
+
+		$this->execute_autoloader_chain( array( self::CURRENT_MU, Test_Plugin_Factory::CURRENT ), true );
+
+		$this->assertAutoloaderNotFoundUnknown( Test_Plugin_Factory::CURRENT );
+		$this->assertAutoloaderCacheEquals( self::CURRENT_MU );
+	}
+
+	/**
 	 * Tests that a plugin the options hold is never saved to the cache.
 	 *
 	 * @dataProvider provide_active_states

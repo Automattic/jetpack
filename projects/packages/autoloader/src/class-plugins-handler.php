@@ -127,15 +127,11 @@ class Plugins_Handler {
 			(array) $jetpack_autoloader_activating_plugins_paths,
 			array_keys( (array) $jetpack_autoloader_option_plugins_paths, false, true ),
 			$this->plugin_locator->find_added_by_filter( 'active_plugins' ),
-			is_multisite() ? $this->plugin_locator->find_added_by_filter( 'active_sitewide_plugins', true ) : array(),
-			$this->plugin_locator->find_using_request_action( array( 'activate', 'activate-selected' ) )
+			is_multisite() ? $this->plugin_locator->find_added_by_filter( 'active_sitewide_plugins', true ) : array()
 		);
 
-		$plugins = array_diff(
-			array_unique( $plugins ),
-			array_keys( (array) $jetpack_autoloader_option_plugins_paths, true, true ),
-			$this->plugin_locator->find_using_request_action( array( 'deactivate', 'deactivate-selected' ) )
-		);
+		// The request's own parameters are not used: by now the options show whether its activation or deactivation succeeded.
+		$plugins = array_diff( array_unique( $plugins ), array_keys( (array) $jetpack_autoloader_option_plugins_paths, true, true ) );
 		if ( empty( $plugins ) ) {
 			return array();
 		}
