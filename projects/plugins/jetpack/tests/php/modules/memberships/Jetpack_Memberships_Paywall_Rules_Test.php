@@ -7,11 +7,13 @@
 
 require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/_inc/subscription-service/include.php';
 require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships.php';
+require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/subscriptions/subscriptions.php';
 
 use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Abstract_Token_Subscription_Service as Service;
 use Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Jetpack_Token_Subscription_Service;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversFunction;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
@@ -19,9 +21,15 @@ use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 /**
  * @covers Jetpack_Memberships_Paywall_Rules
  * @covers Jetpack_Memberships
+ * @covers ::Automattic\Jetpack\Extensions\Subscriptions\register_manual_access_meta
+ * @covers ::Automattic\Jetpack\Extensions\Subscriptions\register_paywall_access
+ * @covers ::Automattic\Jetpack\Extensions\Subscriptions\editor_paywall_rule
  */
 #[CoversClass( Jetpack_Memberships_Paywall_Rules::class )]
 #[CoversClass( Jetpack_Memberships::class )]
+#[CoversFunction( 'Automattic\\Jetpack\\Extensions\\Subscriptions\\register_manual_access_meta' )]
+#[CoversFunction( 'Automattic\\Jetpack\\Extensions\\Subscriptions\\register_paywall_access' )]
+#[CoversFunction( 'Automattic\\Jetpack\\Extensions\\Subscriptions\\editor_paywall_rule' )]
 class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 
@@ -205,7 +213,6 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 	}
 
 	private function register_editor_access() {
-		require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/subscriptions/subscriptions.php';
 		Jetpack_Options::update_option( 'active_modules', array( 'subscriptions' ) );
 		\Automattic\Jetpack\Extensions\Subscriptions\register_block();
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );

@@ -412,13 +412,17 @@ export function NewsletterAccessRadioButtons( {
 		} );
 	}
 
+	// A ternary between __() calls lets the minifier combine their translation keys.
+	const ruleTitles = {
+		inherited: __( 'Locked by a rule', 'jetpack' ),
+		manual: __( 'Set by hand', 'jetpack' ),
+	};
+
 	return (
 		<div className="jetpack-newsletter-access-radio-buttons">
 			{ rule && (
 				<Notice.Root intent={ message ? 'warning' : 'info' } icon={ null }>
-					<Notice.Title>
-						{ inherited ? __( 'Locked by a rule', 'jetpack' ) : __( 'Set by hand', 'jetpack' ) }
-					</Notice.Title>
+					<Notice.Title>{ ruleTitles[ inherited ? 'inherited' : 'manual' ] }</Notice.Title>
 					<Notice.Description>
 						{ inherited
 							? message || rule.name

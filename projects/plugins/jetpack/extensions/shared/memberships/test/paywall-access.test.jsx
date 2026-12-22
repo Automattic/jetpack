@@ -10,6 +10,12 @@ import {
 } from '../constants';
 import { useAccessLevel } from '../edit';
 import { NewsletterAccessRadioButtons } from '../settings';
+import SubscribersAffirmation from '../subscribers-affirmation';
+
+jest.mock( '@automattic/jetpack-shared-extension-utils', () => ( {
+	...jest.requireActual( '@automattic/jetpack-shared-extension-utils' ),
+	useModuleStatus: () => ( { isModuleActive: false } ),
+} ) );
 
 function Audience() {
 	const level = useAccessLevel( 'post' );
@@ -28,7 +34,7 @@ const rule = {
 const products = [ { id: 42, title: 'Travel Club' } ];
 const counts = { totalSubscribers: 150, paidSubscribers: 20 };
 
-function renderAudience( overrides = {}, defaultCategory = null ) {
+function renderAudience( overrides = {}, defaultCategory = null, children = <Audience /> ) {
 	const registry = createRegistry();
 	registry.register( coreStore );
 	const core = registry.dispatch( coreStore );
@@ -54,32 +60,54 @@ function renderAudience( overrides = {}, defaultCategory = null ) {
 		selectors: {
 			getCurrentPost: () => post,
 			getCurrentPostType: () => 'post',
+			isCurrentPostScheduled: () => false,
 			getPostEdits: () => registry.select( coreStore ).getEntityRecordEdits( ...entity ) || {},
 			getEditedPostAttribute: ( state, key ) => edited()[ key ],
 		},
 	} );
 	registry.registerStore( 'core/block-editor', {
 		reducer: () => ( {} ),
-		selectors: { getBlocksByName: () => [] },
+		selectors: { getBlocksByName: () => [], getBlocks: () => [] },
 	} );
 	registry.registerStore( 'jetpack/membership-products', {
 		reducer: () => ( {} ),
 		selectors: {
 			getAccessPreview: () => undefined,
+			getNewsletterCategories: () => [],
+			getNewsletterCategoriesEnabled: () => false,
+			getPostEmailSentState: () => null,
+			getAlreadySentPostModifiedInSession: () => false,
+			getPublishedWithEmailEnabledInSession: () => false,
 			getNewsletterTierProducts: () => products,
 			getSubscriberCounts: () => counts,
 			isApiStateLoading: () => false,
 		},
 	} );
+	const memberships = registry.dispatch( 'jetpack/membership-products' );
+	memberships.finishResolution( 'getNewsletterCategories', [] );
+	memberships.finishResolution( 'getPostEmailSentState', [ post.id ] );
 	render(
 		<RegistryProvider value={ registry }>
 			<EntityProvider kind="postType" type="post" id={ 9 }>
-				<Audience />
+				{ children }
 			</EntityProvider>
 		</RegistryProvider>
 	);
 	return { edited, edit: changes => act( () => core.editEntityRecord( ...entity, changes ) ) };
 }
+
+test( 'shows the inherited tier in the email preview until edits require a new rule check', async () => {
+	const { edit } = renderAudience(
+		{},
+		null,
+		<SubscribersAffirmation accessLevel={ rule.access } prePublish />
+	);
+	await edit( { meta: { [ EMAIL_OFF ]: false } } );
+	expect( screen.getByText( /will be emailed to paid subscribers \(Travel Club\)/ ) ).toBeVisible();
+	await edit( { tags: [ 9 ] } );
+	expect( screen.getByText( 'Checking paywall rules…' ) ).toBeVisible();
+	expect( screen.queryByText( /will be emailed/ ) ).not.toBeInTheDocument();
+} );
 
 test( 'keeps the rule separate from email edits, manual choices and reset', async () => {
 	const { edited, edit } = renderAudience();
