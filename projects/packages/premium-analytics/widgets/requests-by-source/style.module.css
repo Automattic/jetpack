@@ -9,6 +9,10 @@
 .body {
 	display: flex;
 	flex-direction: column;
+
+	/* Centers the totals once the chart is dropped; otherwise the chart
+	   fills the rest. `safe` keeps totals taller than the tile top-aligned. */
+	justify-content: safe center;
 	gap: var(--wpds-dimension-gap-lg);
 	block-size: 100%;
 	min-block-size: 0;
@@ -89,14 +93,6 @@
 	}
 
 	.share {
-		display: none;
-	}
-}
-
-/* Too short even for the compact chart; the totals above carry the figures. */
-@container (max-block-size: 80px) {
-
-	.chart {
 		display: none;
 	}
 }
