@@ -4,6 +4,7 @@ import { Notice } from '@wordpress/ui';
 import { useBulkRemoveStatus } from '../data/use-bulk-remove';
 import { useImportCompletionRefresh } from '../data/use-import-completion-refresh';
 import { useNewsletterCategories } from '../data/use-newsletter-categories';
+import { useWelcomeEmailDefault } from '../data/use-welcome-email-default';
 import { isNarrowed } from '../lib/bulk-remove-scope';
 import { installDataViewsFooterI18n } from '../lib/dataviews-i18n';
 import { getBlogId } from '../lib/site';
@@ -70,6 +71,8 @@ export default function SubscribersBody( {
 	// trip. Gated to the same import-capable audience as the completion poll so it never fetches on
 	// the Settings tab or for connection-gated users. Shares the query key the modal reads.
 	useNewsletterCategories( { enabled: importRefreshEnabled } );
+	// Same for the welcome email default, so the modal's checkbox doesn't wait on a WP.com round trip.
+	useWelcomeEmailDefault( importRefreshEnabled );
 
 	const [ isSelfOnly, setIsSelfOnly ] = useState( false );
 	const [ isNudgeDismissed, setNudgeDismissed ] = useState( false );

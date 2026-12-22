@@ -18,12 +18,13 @@ const renderModal = () => {
 	const queryClient = new QueryClient( {
 		defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
 	} );
-	render(
+	const modal = ( isOpen: boolean ) => (
 		<QueryClientProvider client={ queryClient }>
-			<AddSubscribersModal isOpen onClose={ jest.fn() } />
+			<AddSubscribersModal isOpen={ isOpen } onClose={ jest.fn() } />
 		</QueryClientProvider>
 	);
-	return { queryClient };
+	const { rerender } = render( modal( true ) );
+	return { queryClient, setOpen: ( isOpen: boolean ) => rerender( modal( isOpen ) ) };
 };
 
 const submit = async ( email: string ) => {
@@ -63,6 +64,25 @@ describe( 'AddSubscribersModal welcome email option', () => {
 
 		await submit( 'reader@example.com' );
 		expect( mockAddSubscribers ).toHaveBeenCalledWith( [ 'reader@example.com' ], [], false );
+	} );
+
+	it.each( [
+		[ 'loads', () => Promise.resolve( { send_welcome_email: true, reason: 'live' } ) ],
+		[ 'fails', () => Promise.reject( new Error( 'Not found' ) ) ],
+	] )( 'requests the default once per page load when it %s', async ( _label, response ) => {
+		mockFetchWelcomeEmailDefault.mockImplementation( response );
+		const { queryClient, setOpen } = renderModal();
+		await waitFor( () =>
+			expect( queryClient.getQueryState( [ 'welcome-email-default' ] )?.fetchStatus ).toBe( 'idle' )
+		);
+
+		setOpen( false );
+		setOpen( true );
+
+		await expect(
+			screen.findByRole( 'button', { name: 'Add subscribers' } )
+		).resolves.toBeInTheDocument();
+		expect( mockFetchWelcomeEmailDefault ).toHaveBeenCalledTimes( 1 );
 	} );
 
 	it( 'hides the checkbox when the default fails to load', async () => {
