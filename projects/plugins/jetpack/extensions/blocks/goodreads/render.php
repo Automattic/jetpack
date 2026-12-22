@@ -124,6 +124,7 @@ function render_implementation( $attr ) {
 				// Goodreads replaces the container contents when the widget loads.
 				$parts = wp_parse_url( $script_url );
 				if ( is_array( $parts ) && preg_match( '~^/review/(?:custom|grid)_widget/([0-9]+)\.~', rawurldecode( $parts['path'] ), $matches ) ) {
+					$query = array();
 					wp_parse_str( $parts['query'], $query );
 					$shelf_url = 'https://www.goodreads.com/review/list/' . $matches[1];
 					if ( isset( $query['shelf'] ) ) {
