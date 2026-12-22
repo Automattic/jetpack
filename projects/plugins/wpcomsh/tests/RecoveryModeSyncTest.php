@@ -49,7 +49,7 @@ class RecoveryModeSyncTest extends WP_UnitTestCase {
 		if ( ! str_contains( $url, '/recovery-mode-status' ) ) {
 			return $response;
 		}
-		$this->posts[] = $args['body'];
+		$this->posts[] = json_decode( $args['body'], true );
 		return array(
 			'headers'  => array(),
 			'body'     => '{}',
@@ -73,6 +73,7 @@ class RecoveryModeSyncTest extends WP_UnitTestCase {
 			$this->posts[0]['recovery_mode_email_last_sent'],
 			$this->posts[0]['recovery_mode_resolved_at']
 		);
+		$this->assertSame( array(), $this->posts[0]['recovery_session_errors'] );
 
 		$this->finish_wpcom_request();
 		$this->assertCount( 1, $this->posts );
