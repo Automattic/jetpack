@@ -50,11 +50,13 @@ test( 'says why, and Regenerate starts a run and moves to its progress', () => {
 	Object.assign( status, { scrollIntoView } );
 	status.addEventListener( 'focus', onFocus );
 	document.body.append( status );
-	const { rerender } = render( <RegenerateTopNotice /> );
+	const onRegenerate = jest.fn();
+	const { rerender } = render( <RegenerateTopNotice onRegenerate={ onRegenerate } /> );
 	expect( screen.getByText( /recently updated a plugin/ ) ).toBeTruthy();
 
 	fireEvent.click( screen.getByRole( 'button', { name: 'Regenerate' } ) );
 	expect( mockRegenerate ).toHaveBeenCalledTimes( 1 );
+	expect( onRegenerate ).toHaveBeenCalledTimes( 1 );
 	mockStatus = 'pending';
 	rerender( <RegenerateTopNotice /> );
 

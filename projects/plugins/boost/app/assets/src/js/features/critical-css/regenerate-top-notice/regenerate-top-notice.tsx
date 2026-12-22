@@ -13,8 +13,11 @@ import { recordBoostEvent } from '$lib/utils/analytics';
 
 /**
  * Explains, at the top of the page, the admin menu badge shown when Critical CSS needs regenerating.
+ *
+ * @param props              - Component props.
+ * @param props.onRegenerate - Called on Regenerate, to reveal the card that shows the progress.
  */
-export default function RegenerateTopNotice() {
+export default function RegenerateTopNotice( { onRegenerate }: { onRegenerate?: () => void } ) {
 	const [ criticalCss ] = useSingleModuleState( 'critical_css' );
 	const [ { data: reason } ] = useRegenerationReason();
 	const [ cssState ] = useCriticalCssState();
@@ -44,6 +47,7 @@ export default function RegenerateTopNotice() {
 
 	const regenerate = () => {
 		startedHere.current = true;
+		onRegenerate?.();
 		recordBoostEvent( 'critical_css_regenerate_clicked', {} );
 		regenerateAction.mutate();
 	};

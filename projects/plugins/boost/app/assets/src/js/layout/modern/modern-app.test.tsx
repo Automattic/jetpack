@@ -1,6 +1,6 @@
-/* This project does not load jest-dom, so its matchers are not available here. */
-/* eslint-disable jest-dom/prefer-in-document */
-import { act, render, within } from '@testing-library/react';
+/* This project does not load jest-dom or user-event, so neither is available here. */
+/* eslint-disable jest-dom/prefer-in-document, testing-library/prefer-user-event */
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import {
 	LOCATION_CHANGE_EVENT,
 	SETTINGS_SLOT_ID,
@@ -33,14 +33,29 @@ jest.mock( '$features/critical-css/critical-css-context/critical-css-context-pro
 } ) );
 jest.mock( '$features/critical-css/regenerate-top-notice/regenerate-top-notice', () => ( {
 	__esModule: true,
-	default: () => <div data-testid="top-notice" />,
+	default: ( { onRegenerate }: { onRegenerate: () => void } ) => (
+		<button data-testid="top-notice" onClick={ onRegenerate } />
+	),
 } ) );
 jest.mock( './modern-settings', () => {
 	const NoticeManager = jest.requireActual( '$features/notice/manager' ).default;
 	return {
 		__esModule: true,
-		default: ( { hidden, active = true }: { hidden?: boolean; active?: boolean } ) => (
+		default: ( {
+			hidden,
+			active = true,
+			pageLoadingOpen,
+			onPageLoadingOpenChange,
+		}: {
+			hidden?: boolean;
+			active?: boolean;
+			pageLoadingOpen: boolean;
+			onPageLoadingOpenChange: ( open: boolean ) => void;
+		} ) => (
 			<div data-testid="settings" data-active={ String( active ) } hidden={ hidden }>
+				<button onClick={ () => onPageLoadingOpenChange( false ) }>
+					{ pageLoadingOpen ? 'Page loading open' : 'Page loading closed' }
+				</button>
 				<NoticeManager />
 			</div>
 		),
@@ -105,6 +120,15 @@ describe( 'ModernApp', () => {
 
 	afterEach( () => {
 		document.body.innerHTML = '';
+	} );
+
+	it( 'opens a closed Page loading card when Regenerate starts from the top notice', () => {
+		renderApp();
+		fireEvent.click( screen.getByText( 'Page loading open' ) );
+		expect( screen.getByText( 'Page loading closed' ) ).toBeTruthy();
+
+		fireEvent.click( screen.getByTestId( 'top-notice' ) );
+		expect( screen.getByText( 'Page loading open' ) ).toBeTruthy();
 	} );
 
 	it( 'delivers one completion snackbar across roots and cleans up its StrictMode listener', () => {

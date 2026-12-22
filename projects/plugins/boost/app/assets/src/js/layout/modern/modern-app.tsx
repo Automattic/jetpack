@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { DataSyncProvider } from '@automattic/jetpack-react-data-sync-client';
@@ -30,6 +30,7 @@ const ModernRoutes = ( { subpageSlot, topNoticeSlot }: ModernAppProps ) => {
 	const route = useModernRoute();
 	const redirecting = useOnboardingRedirect( route );
 	const { setNotice } = useNotices();
+	const [ pageLoadingOpen, setPageLoadingOpen ] = useState( true );
 
 	useEffect( () => {
 		const onSpeedTestComplete = () =>
@@ -46,8 +47,16 @@ const ModernRoutes = ( { subpageSlot, topNoticeSlot }: ModernAppProps ) => {
 
 	return (
 		<>
-			{ createPortal( <RegenerateTopNotice />, topNoticeSlot ) }
-			<ModernSettings hidden={ redirecting } active={ ! route.subpage } />
+			{ createPortal(
+				<RegenerateTopNotice onRegenerate={ () => setPageLoadingOpen( true ) } />,
+				topNoticeSlot
+			) }
+			<ModernSettings
+				hidden={ redirecting }
+				active={ ! route.subpage }
+				pageLoadingOpen={ pageLoadingOpen }
+				onPageLoadingOpenChange={ setPageLoadingOpen }
+			/>
 			{ route.subpage &&
 				! redirecting &&
 				createPortal( <ModernSubpage subpage={ route.subpage } />, subpageSlot ) }
