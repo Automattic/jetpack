@@ -124,10 +124,6 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 	 * The banner carries the class that the printed rule targets.
 	 */
 	public function test_banner_has_the_class_its_printed_rule_targets() {
-		if ( ! function_exists( 'wp_render_custom_css_support_styles' ) ) {
-			$this->markTestSkipped( 'Block Custom CSS needs WordPress 7.0.' );
-		}
-
 		$output = $this->render_footer_with_custom_css();
 
 		$this->assertSame( 1, preg_match( '/<style id="jetpack-cookie-consent-custom-css">:root :where\(\.(wp-custom-css-[0-9a-f]+)\)\{border-radius: 10px;\}<\/style>/', $output, $matches ), $output );
@@ -264,10 +260,6 @@ class Cookie_Consent_Test extends \WP_UnitTestCase {
 	 * A visitor who already accepted gets neither the banner nor its CSS.
 	 */
 	public function test_prints_nothing_once_consent_is_given() {
-		if ( ! function_exists( 'wp_render_custom_css_support_styles' ) ) {
-			$this->markTestSkipped( 'Block Custom CSS needs WordPress 7.0.' );
-		}
-
 		$_COOKIE[ CookieConsent\COOKIE_NAME ] = '1';
 
 		$this->assertSame( '', $this->render_footer_with_custom_css() );
