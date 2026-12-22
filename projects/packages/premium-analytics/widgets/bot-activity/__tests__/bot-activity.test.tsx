@@ -72,7 +72,7 @@ describe( 'BotActivity', () => {
 		jest.useRealTimers();
 	} );
 
-	it( 'lists the groups in the order the template gives them', async () => {
+	it( 'lists the AI groups first, then the rest by requests', async () => {
 		renderWidget();
 
 		await expect(
@@ -80,29 +80,9 @@ describe( 'BotActivity', () => {
 		).resolves.toBeInTheDocument();
 		expect( groupRows() ).toEqual( [
 			'View the bots in AI training',
+			'View the bots in Identified bots',
 			'View the bots in Search engines',
-			'View the bots in Other known bots',
 		] );
-	} );
-
-	// The clock is 26 Nov: the rollup has no rows for 25 and 26 Nov yet.
-	it.each( [
-		[ 'a week ending today', 'raw', paramsFor( 'last-7-days' ) ],
-		[
-			'ten days ending three days ago',
-			'rollup',
-			paramsFor( 'last-7-days', { preset: undefined, from: '2026-11-14', to: '2026-11-23' } ),
-		],
-		[ '90 days ending today', 'rollup', paramsFor( 'last-90-days' ) ],
-	] )( 'reads %s from the %s table', async ( _label, table, reportParams ) => {
-		renderWidget( reportParams );
-
-		await expect(
-			screen.findByRole( 'button', { name: 'View the bots in AI training' } )
-		).resolves.toBeInTheDocument();
-		expect( mockApiFetch ).toHaveBeenCalledWith(
-			expect.objectContaining( { path: expect.stringContaining( `table=${ table }` ) } )
-		);
 	} );
 
 	it( "on a post's page, counts only the post's path", async () => {
@@ -176,34 +156,10 @@ describe( 'BotActivity', () => {
 		expect( groupRows() ).toHaveLength( 3 );
 	} );
 
-	it( 'keeps the whole comparison period when the selected window reads the raw table', async () => {
+	it( 'keeps the whole comparison period', async () => {
 		const reportParams = getDefaultQueryParams( true, 'last-7-days' );
 		const lastCompareDay = Date.parse( `${ reportParams.compare_to?.slice( 0, 10 ) }T00:00:00Z` );
 		const comparisonEnd = new Date( lastCompareDay + 24 * 60 * 60 * 1000 )
-			.toISOString()
-			.slice( 0, 10 );
-
-		renderWidget( reportParams );
-
-		await expect(
-			screen.findByRole( 'button', { name: 'View the bots in AI training' } )
-		).resolves.toBeInTheDocument();
-		expect( mockApiFetch ).toHaveBeenCalledWith(
-			expect.objectContaining( {
-				path: expect.stringMatching(
-					new RegExp(
-						`start=${ reportParams.compare_from?.slice( 0, 10 ) }.*end=${ comparisonEnd }`
-					)
-				),
-			} )
-		);
-	} );
-
-	it( 'leaves the days the rollup has no rows for yet out of the comparison period too', async () => {
-		const reportParams = getDefaultQueryParams( true, 'last-90-days' );
-		const lastCompareDay = Date.parse( `${ reportParams.compare_to?.slice( 0, 10 ) }T00:00:00Z` );
-		// The selected window misses 25 and 26 Nov, so the comparison's exclusive end moves back two days.
-		const comparisonEnd = new Date( lastCompareDay - 24 * 60 * 60 * 1000 )
 			.toISOString()
 			.slice( 0, 10 );
 

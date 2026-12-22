@@ -21,6 +21,17 @@ final class Placement_Section {
 	public const ANCHOR = 'jetpack-sharing-placement';
 
 	/**
+	 * Older keyword values of `sharing-options['global']['show']`, as lists.
+	 *
+	 * @since 0.7.0
+	 */
+	public const LEGACY_SHOW = array(
+		'posts'       => array( 'post', 'page' ),
+		'index'       => array( 'index' ),
+		'posts-index' => array( 'post', 'page', 'index' ),
+	);
+
+	/**
 	 * Identifies the Sharing buttons section to `render_summary()`.
 	 */
 	public const FEATURE_SHARING = 'sharing';
@@ -247,12 +258,7 @@ final class Placement_Section {
 	 */
 	public static function normalize_show( $shown ): array {
 		if ( is_scalar( $shown ) ) {
-			$legacy = array(
-				'posts'       => array( 'post', 'page' ),
-				'index'       => array( 'index' ),
-				'posts-index' => array( 'post', 'page', 'index' ),
-			);
-			$shown  = $legacy[ $shown ] ?? array();
+			$shown = self::LEGACY_SHOW[ $shown ] ?? array();
 		}
 
 		return array_values( array_filter( (array) $shown, 'is_string' ) );

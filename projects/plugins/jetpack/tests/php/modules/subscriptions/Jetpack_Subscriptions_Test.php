@@ -830,6 +830,28 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * On WordPress.com Simple, the default follows the site the post is read on, not the blog `init` ran on.
+	 */
+	public function test_dont_email_default_follows_site_the_post_is_read_on() {
+		Constants::set_constant( 'IS_WPCOM', true );
+		Jetpack_Options::update_option( 'active_modules', array( 'subscriptions' ) );
+		update_option( 'wpcom_newsletter_send_default', 1 );
+		register_subscription_block();
+
+		// Stands in for switching to a site that doesn't email new posts by default.
+		update_option( 'wpcom_newsletter_send_default', 0 );
+
+		$post_id = $this->factory->post->create( array( 'post_status' => 'draft' ) );
+		wp_set_current_user( $this->admin_user_id );
+		$response = rest_do_request( new WP_REST_Request( 'GET', "/wp/v2/posts/$post_id" ) );
+
+		$this->assertTrue( $response->get_data()['meta'][ META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS ], 'The editor must show the email as off.' );
+		$this->assertTrue( get_post_meta( $post_id, META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS, true ), 'The publish job must not email the post.' );
+
+		delete_option( 'wpcom_newsletter_send_default' );
+	}
+
+	/**
 	 * A simple helpful function to get the parameters name when filling the array
 	 *
 	 * @param string      $user_id
@@ -1462,6 +1484,37 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		$comment_ids = wp_list_pluck( $GLOBALS['wp_query']->comments, 'comment_ID' );
 		sort( $comment_ids );
 		$this->assertSame( $expected, $comment_ids );
+	}
+
+	public function test_xmlrpc_comments_load_posts_together_and_hide_gated_comments() {
+		global $wpdb;
+		require_once ABSPATH . WPINC . '/class-IXR.php';
+		require_once ABSPATH . WPINC . '/class-wp-xmlrpc-server.php';
+
+		list( $gated_post_id ) = $this->create_post_with_comment( 'subscribers' );
+		$public_post_ids       = self::factory()->post->create_many( 3 );
+		foreach ( $public_post_ids as $post_id ) {
+			self::factory()->comment->create( array( 'comment_post_ID' => $post_id ) );
+		}
+		$user = self::factory()->user->create_and_get( array( 'user_pass' => 'password' ) );
+		foreach ( array_merge( $public_post_ids, array( $gated_post_id ) ) as $post_id ) {
+			clean_post_cache( $post_id );
+		}
+
+		$post_queries = 0;
+		add_filter(
+			'query',
+			static function ( $query ) use ( $wpdb, &$post_queries ) {
+				if ( str_contains( $query, "FROM $wpdb->posts WHERE ID" ) ) {
+					++$post_queries;
+				}
+				return $query;
+			}
+		);
+		$comments = ( new wp_xmlrpc_server() )->wp_getComments( array( 1, $user->user_login, 'password', array( 'status' => 'approve' ) ) );
+		$this->assertIsArray( $comments );
+		$this->assertEqualsCanonicalizing( $public_post_ids, array_column( $comments, 'post_id' ) );
+		$this->assertSame( 1, $post_queries );
 	}
 
 	/**

@@ -38,17 +38,22 @@
 
 		th:first-child,
 		td:first-child {
-			inline-size: 46%;
+			inline-size: 40%;
 		}
 
 		th:nth-child(2),
 		td:nth-child(2) {
-			inline-size: 18%;
+			inline-size: 16%;
 		}
 
-		th:nth-child(n + 3),
-		td:nth-child(n + 3) {
-			inline-size: 12%;
+		th:nth-child(3),
+		td:nth-child(3) {
+			inline-size: 14%;
+		}
+
+		th:nth-child(n + 4),
+		td:nth-child(n + 4) {
+			inline-size: 15%;
 		}
 
 		thead tr {
@@ -122,6 +127,8 @@
 	&__metric {
 		color: var(--wpds-color-foreground-content-neutral-weak);
 		font-size: 15px;
+		overflow-wrap: break-word;
+		hyphens: auto;
 	}
 
 	&__state {

@@ -36,4 +36,9 @@ describe( 'Rating', () => {
 		expect( setRatingMock.mock.calls[ 0 ][ 0 ] ).toBe( defaultProps.id );
 		expect( setRatingMock.mock.calls[ 1 ][ 0 ] ).toBe( defaultProps.id );
 	} );
+
+	test( 'exposes an accessible name with rating position and max rating', () => {
+		render( <Rating { ...defaultProps } id={ 3 } maxRating={ 5 } /> );
+		expect( screen.getByRole( 'button', { name: 'Rate 3 out of 5' } ) ).toBeInTheDocument();
+	} );
 } );

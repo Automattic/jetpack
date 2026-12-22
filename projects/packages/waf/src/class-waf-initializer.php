@@ -29,6 +29,13 @@ class Waf_Initializer {
 	 * @return void
 	 */
 	public static function init() {
+		// On every request, with the firewall off too, as the old log is public until it's gone. The bootstrap may have loaded an older class.
+		if ( method_exists( Waf_Blocklog_Manager::class, 'delete_legacy_log' ) ) {
+			Waf_Constants::define_waf_directory();
+			Waf_Blocklog_Manager::delete_legacy_log();
+		}
+		add_filter( 'site_status_tests', array( __CLASS__, 'add_site_health_tests' ) );
+
 		// Do not run in unsupported environments
 		add_action( 'jetpack_get_available_modules', __CLASS__ . '::remove_module_on_unsupported_environments' );
 		add_action( 'jetpack_get_available_standalone_modules', __CLASS__ . '::remove_standalone_module_on_unsupported_environments' );
@@ -282,5 +289,48 @@ class Waf_Initializer {
 		}
 
 		return $modules;
+	}
+
+	/**
+	 * Warn in Site Health when the old log still holds data, as the cleanup on each request can't report a failure.
+	 *
+	 * @since 0.33.3
+	 *
+	 * @param array $tests Site Health tests.
+	 * @return array
+	 */
+	public static function add_site_health_tests( $tests ) {
+		$old_log = Waf_Runner::get_waf_file_path( 'waf-blocklog' );
+		clearstatcache( true, $old_log );
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- It's usually gone.
+		if ( ! is_file( $old_log ) || ! @filesize( $old_log ) ) {
+			return $tests;
+		}
+
+		$tests['direct']['jetpack_waf_old_log'] = array(
+			'label' => __( 'Jetpack Firewall’s old log', 'jetpack-waf' ),
+			'test'  => static function () use ( $old_log ) {
+				return array(
+					'label'       => __( 'The Jetpack Firewall couldn’t delete an old log of blocked requests', 'jetpack-waf' ),
+					'status'      => 'critical',
+					'badge'       => array(
+						'label' => __( 'Security', 'jetpack-waf' ),
+						'color' => 'red',
+					),
+					'description' => sprintf(
+						'<p>%s</p>',
+						sprintf(
+							/* translators: %s is the path to a file on the server. */
+							esc_html__( 'Earlier versions of the Jetpack Firewall kept this log in a file visitors may be able to download: %s. Delete the file, or make its folder writable so the firewall can delete it.', 'jetpack-waf' ),
+							'<code>' . esc_html( $old_log ) . '</code>'
+						)
+					),
+					'actions'     => '',
+					'test'        => 'jetpack_waf_old_log',
+				);
+			},
+		);
+
+		return $tests;
 	}
 }

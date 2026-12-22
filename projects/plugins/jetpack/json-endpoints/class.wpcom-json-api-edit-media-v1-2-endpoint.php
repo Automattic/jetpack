@@ -322,7 +322,7 @@ class WPCOM_JSON_API_Edit_Media_v1_2_Endpoint extends WPCOM_JSON_API_Update_Medi
 		}
 
 		// save the remote image into a tmp file.
-		$tmp = download_url( $url );
+		$tmp = Jetpack_Upload_Limits::download_within_limits( $url );
 		if ( is_wp_error( $tmp ) ) {
 			return $tmp;
 		}
@@ -427,30 +427,31 @@ class WPCOM_JSON_API_Edit_Media_v1_2_Endpoint extends WPCOM_JSON_API_Update_Medi
 
 			$has_original_media = Jetpack_Media::get_original_media( $media_id );
 
-			if ( ! $has_original_media ) {
-				// The first time that the media is updated
-				// the original media is stored into the revision_history.
-				$snapshot = $this->get_snapshot( $media_item );
-				add_post_meta( $media_id, Jetpack_Media::WP_ORIGINAL_MEDIA, $snapshot, true );
-			}
-
-			// save the temporal file locally.
-			$is_upload     = (bool) $media_file;
-			$temporal_file = $media_file ? $media_file : $this->build_file_array_from_url( $media_id, $media_url );
-
-			if ( is_wp_error( $temporal_file ) ) {
-				return $temporal_file;
-			}
-
 			// edited media is sent as $media_file and restored media is sent as $media_url
 			$should_restore = isset( $media_url ) && ! isset( $media_file ) && $has_original_media;
 
-			$uploaded_file = $should_restore
-				? $this->restore_original( $media_id, $has_original_media )
-				: $this->save_temporary_file( $temporal_file, $media_id, $is_upload );
+			if ( $should_restore ) {
+				// The original is still on disk, so there is nothing to download.
+				$uploaded_file = $this->restore_original( $media_id, $has_original_media );
+			} else {
+				// save the temporal file locally.
+				$is_upload     = (bool) $media_file;
+				$temporal_file = $media_file ? $media_file : $this->build_file_array_from_url( $media_id, $media_url );
+
+				if ( is_wp_error( $temporal_file ) ) {
+					return $temporal_file;
+				}
+
+				$uploaded_file = $this->save_temporary_file( $temporal_file, $media_id, $is_upload );
+			}
 
 			if ( is_wp_error( $uploaded_file ) ) {
 				return $uploaded_file;
+			}
+
+			// Store it only now: a snapshot left by a failed edit would turn a `media_url` retry into a restore.
+			if ( ! $has_original_media ) {
+				add_post_meta( $media_id, Jetpack_Media::WP_ORIGINAL_MEDIA, $this->get_snapshot( $media_item ), true );
 			}
 
 			// revision_history control.
@@ -473,6 +474,22 @@ class WPCOM_JSON_API_Edit_Media_v1_2_Endpoint extends WPCOM_JSON_API_Update_Medi
 						'post_mime_type' => $udpated_mime_type,
 					)
 				);
+			} else {
+				// Nothing changed, so remove the snapshot or revision added above.
+				delete_post_meta(
+					$media_id,
+					$has_original_media ? Jetpack_Media::WP_REVISION_HISTORY : Jetpack_Media::WP_ORIGINAL_MEDIA,
+					$this->get_snapshot( $media_item )
+				);
+
+				// The update also returns false when restoring an item that already uses its original file.
+				if ( get_attached_file( $media_id ) !== $uploaded_path ) {
+					if ( ! $should_restore ) {
+						wp_delete_file( $uploaded_path );
+					}
+
+					return new WP_Error( 'update_error', 'Media update error', 500 );
+				}
 			}
 
 			unset( $input['media'] );

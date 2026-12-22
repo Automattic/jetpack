@@ -304,6 +304,56 @@ describe( 'ModernApp', () => {
 		] );
 	} );
 
+	it.each( [ 'popstate', 'hashchange', LOCATION_CHANGE_EVENT ] )(
+		"leaves another dashboard's URL alone on %s while the admin shell keeps Boost mounted",
+		event => {
+			mockShouldGetStarted = true;
+			window.history.replaceState( null, '', `${ BASE_URL }#/getting-started` );
+			const { slots } = renderApp();
+			const social = 'http://localhost/wp-admin/admin.php?page=jetpack-social';
+
+			act( () => {
+				window.history.pushState( null, '', social );
+				window.dispatchEvent( new Event( event ) );
+			} );
+
+			expect( window.location.href ).toBe( social );
+			expect( within( slots.subpage ).getByText( 'getting-started' ) ).toBeTruthy();
+		}
+	);
+
+	it( 'sends onboarding users to Getting Started once Boost first mounted on another dashboard is shown', () => {
+		mockShouldGetStarted = true;
+		const social = 'http://localhost/wp-admin/admin.php?page=jetpack-social';
+		window.history.replaceState( null, '', social );
+		renderApp();
+		expect( window.location.href ).toBe( social );
+
+		act( () => {
+			window.history.pushState( null, '', BASE_URL );
+			window.dispatchEvent( new PopStateEvent( 'popstate' ) );
+		} );
+
+		expect( window.location.href ).toBe( `${ BASE_URL }#/getting-started` );
+	} );
+
+	it( 'does not send onboarding users from Purchase Success once Boost first mounted on another dashboard is shown', () => {
+		mockShouldGetStarted = true;
+		window.history.replaceState(
+			null,
+			'',
+			'http://localhost/wp-admin/admin.php?page=jetpack-social'
+		);
+		renderApp();
+
+		act( () => {
+			window.history.pushState( null, '', `${ BASE_URL }#/purchase-successful` );
+			window.dispatchEvent( new PopStateEvent( 'popstate' ) );
+		} );
+
+		expect( window.location.hash ).toBe( '#/purchase-successful' );
+	} );
+
 	it( 'leaves the onboarding page itself alone', () => {
 		mockShouldGetStarted = true;
 		window.history.replaceState( null, '', `${ BASE_URL }#/purchase-successful` );

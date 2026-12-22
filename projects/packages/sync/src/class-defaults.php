@@ -210,6 +210,7 @@ class Defaults {
 		'wpcom_reader_views_enabled',
 		'wpcom_site_setup',
 		'wpcom_subscription_emails_use_excerpt',
+		'wpcom_subscription_emails_only_track_if_allowed',
 		'jetpack_subscriptions_reply_to',
 		'jetpack_subscriptions_from_name',
 		'jetpack_verbum_subscription_modal',
@@ -226,6 +227,27 @@ class Defaults {
 		'jetpack_waf_share_debug_data',
 		'jetpack_waf_automatic_rules_last_updated_timestamp',
 	);
+
+	/**
+	 * Options that must never sync, even when a filter adds them.
+	 *
+	 * @var string[]
+	 */
+	private static $private_options = array(
+		'vaultpress', // Older VaultPress versions add their secrets to the whitelist.
+	);
+
+	/**
+	 * Remove the options that must never sync from a whitelist.
+	 *
+	 * @since 5.9.1
+	 *
+	 * @param string[] $options Option names.
+	 * @return string[] Option names that may sync.
+	 */
+	public static function remove_private_options( $options ) {
+		return array_values( array_diff( $options, self::$private_options ) );
+	}
 
 	/**
 	 * Return options whitelist filtered.
@@ -245,7 +267,7 @@ class Defaults {
 		 *
 		 * @param array The default list of options.
 		 */
-		return apply_filters( 'jetpack_sync_options_whitelist', $options_whitelist );
+		return self::remove_private_options( apply_filters( 'jetpack_sync_options_whitelist', $options_whitelist ) );
 	}
 
 	/**
@@ -346,7 +368,7 @@ class Defaults {
 		'is_main_network'                   => array( __CLASS__, 'is_multi_network' ),
 		'is_multi_site'                     => 'is_multisite',
 		'is_version_controlled'             => array( 'Automattic\\Jetpack\\Sync\\Functions', 'is_version_controlled' ),
-		'locale'                            => 'get_locale',
+		'locale'                            => array( 'Automattic\\Jetpack\\Sync\\Functions', 'get_site_locale' ),
 		'main_network_site'                 => array( 'Automattic\\Jetpack\\Connection\\Urls', 'main_network_site_url' ),
 		'main_network_site_wpcom_id'        => array( 'Automattic\\Jetpack\\Sync\\Functions', 'main_network_site_wpcom_id' ),
 		'paused_plugins'                    => array( 'Automattic\\Jetpack\\Sync\\Functions', 'get_paused_plugins' ),
@@ -505,6 +527,7 @@ class Defaults {
 		'avatar_comment_types',
 		'avatar_data',
 		'avatar_url',
+		'blog',
 		'bloginfo_rss',
 		'blogs_of_user',
 		'bookmark_link',
@@ -580,6 +603,8 @@ class Defaults {
 		'post_galleries',
 		'post_gallery',
 		'post_link',
+		'post_meta',
+		'post_metadata',
 		'post_modified_time',
 		'post_status',
 		'post_time',
@@ -634,11 +659,14 @@ class Defaults {
 		'user',
 		'user_created_user',
 		'user_form',
+		'user_meta',
+		'user_metadata',
 		'user_profile',
 		'user_profile_update',
 		'usermeta',
 		'usernumposts',
 		'users_drafts',
+		'webauthn_device',
 		'webhook',
 		'widget',
 		'woocommerce_archive',
@@ -808,6 +836,8 @@ class Defaults {
 		'vimeo_poster_image',
 		'_jetpack_blogging_prompt_key',
 		'footnotes', // Core footnotes block
+		'subheadline', // MediaNews Group. Needed for the WordPress.com Reader subtitle.
+		'newspack_post_subtitle', // Newspack. Needed for the WordPress.com Reader subtitle.
 	);
 
 	/**

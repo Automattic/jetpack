@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Plugins: Exclude plugins managed by WordPress.com from the Auto-updates Disabled view.

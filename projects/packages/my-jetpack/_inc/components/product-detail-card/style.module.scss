@@ -22,25 +22,6 @@
 	}
 }
 
-.card-header {
-	display: flex;
-	align-items: center;
-	background: var(--jp-black);
-	color: var(--jp-white);
-	border-radius: var(--jp-border-radius) var(--jp-border-radius) 0 0;
-	padding: 0 var(--spacing-base);
-	height: calc(var(--spacing-base) * 4);
-	position: absolute;
-	top: 0;
-	left: 0;
-	width: 100%;
-}
-
-.product-bundle-icon {
-	color: var(--jp-white);
-	margin-right: var(--spacing-base);
-}
-
 .product-bundle-icons,
 .product-icon {
 	display: flex;

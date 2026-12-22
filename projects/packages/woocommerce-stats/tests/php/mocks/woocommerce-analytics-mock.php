@@ -2,8 +2,8 @@
 /**
  * Stubs WooCommerce Analytics for the local report provider: the feature check, on unless
  * `$GLOBALS['woocommerce_stats_mock_analytics_off']` (fulfillments only with
- * `$GLOBALS['woocommerce_stats_mock_fulfillments_on']`), and the revenue stats controller class.
- * Tests register the route itself.
+ * `$GLOBALS['woocommerce_stats_mock_fulfillments_on']`), and the orders and revenue stats
+ * controller classes. Tests register the routes themselves.
  *
  * Require it from inside a process-isolated test only, so the classes never leak
  * into tests that assert the no-WooCommerce path.
@@ -15,6 +15,7 @@
 
 namespace Automattic\WooCommerce\Utilities;
 
+require_once __DIR__ . '/woocommerce-orders-stats-controller-mock.php';
 require_once __DIR__ . '/woocommerce-revenue-stats-controller-mock.php';
 
 if ( ! class_exists( FeaturesUtil::class ) ) {

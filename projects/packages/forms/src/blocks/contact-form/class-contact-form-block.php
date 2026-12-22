@@ -117,6 +117,12 @@ class Contact_Form_Block {
 		add_filter( 'jetpack_block_editor_feature_flags', array( __CLASS__, 'register_feature' ) );
 		add_filter( 'pre_render_block', array( __CLASS__, 'pre_render_contact_form' ), 10, 3 );
 
+		if ( ! self::is_module_active() ) {
+			// Admins only see the "Activate Forms" placeholder, so skip the full Forms editor.
+			add_action( 'enqueue_block_editor_assets', array( __CLASS__, 'load_inactive_editor_script' ), 9 );
+			return;
+		}
+
 		add_filter( 'block_editor_rest_api_preload_paths', array( __CLASS__, 'preload_endpoints' ) );
 
 		// Load scripts for the editing interface
@@ -862,7 +868,10 @@ class Contact_Form_Block {
 		// Count and store form steps
 		self::$form_step_count = self::count_form_steps_in_block( $parsed_block );
 
-		if ( isset( $parsed_block['attrs']['ref'] ) || null === $pre_render ) {
+		// The fallback link skips this so it reaches render_block(), where email renderers lay it out.
+		$render_synced_form = isset( $parsed_block['attrs']['ref'] ) && ! self::renders_fallback();
+
+		if ( $render_synced_form || null === $pre_render ) {
 			// This happends only important for lagacy reasons and when code is programatically generated.
 			// Since it can include the previous jetpack button.
 			// Which by default renders as a link instead of a button resulting in the form not submitting.
@@ -874,7 +883,7 @@ class Contact_Form_Block {
 		// layout classes to the outer ref block's container div. The synced form's
 		// inner jetpack/contact-form block renders through the normal pipeline and
 		// gets layout classes on the correct element (wp-block-jetpack-contact-form).
-		if ( isset( $parsed_block['attrs']['ref'] ) ) {
+		if ( $render_synced_form ) {
 			return self::gutenblock_render_form( $parsed_block['attrs'], '' );
 		}
 
@@ -913,6 +922,16 @@ class Contact_Form_Block {
 	}
 
 	/**
+	 * Whether the form renders as its fallback link: outside the frontend (feed, emails, API, etc.),
+	 * unless the form is being submitted or previewed.
+	 *
+	 * @return bool
+	 */
+	private static function renders_fallback() {
+		return ! Request::is_frontend() && ! isset( $_POST['contact-form-id'] ) && ! Form_Preview::is_preview_mode(); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+	}
+
+	/**
 	 * Render fallback for non-interactive contexts (email, feed, API, etc.).
 	 *
 	 * @param array $atts - the block attributes.
@@ -937,9 +956,7 @@ class Contact_Form_Block {
 	 *
 	 * Note: The $block_content and $rendering_context parameters are required by the
 	 * render_email_callback signature but are intentionally unused here. We only need the
-	 * block attributes from $parsed_block to generate the fallback HTML, and we don't need
-	 * to process the block content or use email-specific rendering context since we're
-	 * always returning a simple fallback.
+	 * block attributes and email_attrs from $parsed_block to generate the fallback HTML.
 	 *
 	 * @param string $block_content     The original block HTML content. Unused - we always return a fallback.
 	 * @param array  $parsed_block      The parsed block data including attributes.
@@ -948,9 +965,24 @@ class Contact_Form_Block {
 	 * @return string HTML fallback with link to submit the form on the website.
 	 */
 	public static function render_email( $block_content, array $parsed_block, $rendering_context ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
-		$atts = $parsed_block['attrs'] ?? array();
+		$atts     = $parsed_block['attrs'] ?? array();
+		$fallback = self::render_fallback( $atts );
 
-		return self::render_fallback( $atts );
+		if ( ! class_exists( '\Automattic\WooCommerce\EmailEditor\Integrations\Utils\Table_Wrapper_Helper' ) ) {
+			return $fallback;
+		}
+
+		// The engine sets margin-top on every block after the first, but only its own renderers apply it.
+		$margin_style = (string) \WP_Style_Engine::compile_css( array_intersect_key( $parsed_block['email_attrs'] ?? array(), array_flip( array( 'margin-top' ) ) ), '' );
+
+		// @phan-suppress-next-line PhanUndeclaredClassMethod -- Optional WooCommerce dependency, checked with class_exists() above.
+		return \Automattic\WooCommerce\EmailEditor\Integrations\Utils\Table_Wrapper_Helper::render_table_wrapper(
+			$fallback,
+			array(
+				'width' => '100%',
+				'style' => trim( $margin_style . ' border-collapse: separate;' ),
+			)
+		);
 	}
 
 	/**
@@ -993,12 +1025,10 @@ class Contact_Form_Block {
 	private static function render_form( $atts, $content ) {
 		// We should not render block if the module is disabled on a site using the Jetpack plugin.
 		// Exception: allow rendering in preview mode so form previews work.
-		if ( class_exists( 'Jetpack' ) && ! ( new Modules() )->is_active( 'contact-form' ) && ! Form_Preview::is_preview_mode() ) {
+		if ( ! self::is_module_active() && ! Form_Preview::is_preview_mode() ) {
 			return '';
 		}
-		// Render fallback in other contexts than frontend (i.e. feed, emails, API, etc.), unless the form is being submitted.
-		// Exception: allow rendering in preview mode.
-		if ( ! Request::is_frontend() && ! isset( $_POST['contact-form-id'] ) && ! Form_Preview::is_preview_mode() ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		if ( self::renders_fallback() ) {
 			return self::render_fallback( $atts );
 		}
 
@@ -1165,6 +1195,36 @@ class Contact_Form_Block {
 	}
 
 	/**
+	 * Loads the placeholder-only Form block used while the Forms module is off.
+	 *
+	 * @since 8.6.2
+	 */
+	public static function load_inactive_editor_script() {
+		if ( ! self::can_manage_block() ) {
+			return;
+		}
+
+		// Shared stores: the modules store the placeholder activates Forms through. Blocks editor:
+		// the Form block's category.
+		$dependencies = array( Shared_Stores_Assets::SCRIPT_HANDLE );
+		if ( ( new Modules() )->is_active( 'blocks' ) ) {
+			$dependencies[] = 'jetpack-blocks-editor';
+		}
+
+		Assets::register_script(
+			'jp-forms-blocks-inactive',
+			'../../../dist/blocks/editor-inactive.js',
+			__FILE__,
+			array(
+				'dependencies' => $dependencies,
+				'in_footer'    => true,
+				'textdomain'   => 'jetpack-forms',
+				'enqueue'      => true,
+			)
+		);
+	}
+
+	/**
 	 * Conditionally loads the AI form generation integration script.
 	 *
 	 * This script is only loaded when:
@@ -1290,6 +1350,15 @@ class Contact_Form_Block {
 	}
 
 	/**
+	 * Whether the Forms (contact-form) module is on. Always true outside the Jetpack plugin.
+	 *
+	 * @return bool
+	 */
+	private static function is_module_active() {
+		return ! class_exists( 'Jetpack' ) || ( new Modules() )->is_active( 'contact-form' );
+	}
+
+	/**
 	 * Check if the current user can view the block.
 	 * Every user can see it if the Contact Form module is active,
 	 * but if it is inactive, only admins can see it.
@@ -1317,10 +1386,6 @@ class Contact_Form_Block {
 			return true;
 		}
 
-		if ( ! class_exists( 'Jetpack' ) ) {
-			return true;
-		}
-
-		return ( new Modules() )->is_active( 'contact-form' ) || current_user_can( 'jetpack_activate_modules' );
+		return self::is_module_active() || current_user_can( 'jetpack_activate_modules' );
 	}
 }

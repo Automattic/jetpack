@@ -10,6 +10,7 @@ namespace Automattic\Jetpack\WooCommerceStats;
 use Automattic\Jetpack\Connection\Client;
 use Automattic\Jetpack\Connection\Manager;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Executor;
+use Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Refusal;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Registry;
 use Jetpack_Options;
 use WP_Error;
@@ -69,6 +70,11 @@ class Api_Proxy_Controller {
 	 * Response headers passed back to the caller.
 	 */
 	private const FORWARDED_HEADERS = array( 'x-wp-total', 'x-wp-totalpages' );
+
+	/**
+	 * Code of the error WordPress.com answers when the site's plan does not include the data.
+	 */
+	private const PLAN_REFUSAL_CODE = 'jetpack_stats_requires_plan';
 
 	/**
 	 * Path prefix of the dashboard package's proxy routes, whose `analytics` group serves store reports too.
@@ -232,8 +238,8 @@ class Api_Proxy_Controller {
 	 * @param string $route         Route below `analytics/reports/`.
 	 * @param array  $params        The report's query params.
 	 * @param bool   $force_refresh Whether to skip the cache.
-	 * @return array|WP_Error `data`, `status` and `headers`, or an error:
-	 *                        `no_connection` (403), the client's own with a 500, `api_error` (502).
+	 * @return array|WP_Error `data`, `status` and `headers`, or an error: `no_connection` (403), the client's
+	 *                        own with a 500, `api_error` (502), or the one WordPress.com answered, with its status.
 	 */
 	public function fetch_remote( $route, array $params, $force_refresh = false ) {
 		// WordPress.com would fall back to the synced option, but only once Jetpack Sync delivers a change.
@@ -253,7 +259,10 @@ class Api_Proxy_Controller {
 			return new WP_Error(
 				'no_connection',
 				__( 'This site is not connected to WordPress.com.', 'jetpack-woocommerce-stats-pkg' ),
-				array( 'status' => 403 )
+				array(
+					'status'  => 403,
+					'refusal' => Report_Refusal::CONNECTION,
+				)
 			);
 		}
 
@@ -275,6 +284,9 @@ class Api_Proxy_Controller {
 
 		$status = (int) wp_remote_retrieve_response_code( $response );
 		$data   = json_decode( wp_remote_retrieve_body( $response ), false );
+		if ( $status >= 400 ) {
+			return $this->get_upstream_error( $status, $data );
+		}
 		if ( 200 === $status && null === $data && JSON_ERROR_NONE !== json_last_error() ) {
 			return new WP_Error(
 				'api_error',
@@ -293,6 +305,30 @@ class Api_Proxy_Controller {
 		}
 
 		return $payload;
+	}
+
+	/**
+	 * The error of a failed WordPress.com response, whose body names its code `code` or `error`.
+	 * A plan refusal gets its `refusal` here when WordPress.com names none.
+	 *
+	 * @param int   $status Status of the response.
+	 * @param mixed $body   Its decoded body.
+	 * @return WP_Error The body's code and message, with its `data` and the status.
+	 */
+	private function get_upstream_error( $status, $body ) {
+		$body    = is_object( $body ) ? get_object_vars( $body ) : array();
+		$code    = $body['code'] ?? $body['error'] ?? null;
+		$message = $body['message'] ?? null;
+		$data    = isset( $body['data'] ) && is_object( $body['data'] ) ? get_object_vars( $body['data'] ) : array();
+		if ( self::PLAN_REFUSAL_CODE === $code && ! isset( $data['refusal'] ) ) {
+			$data['refusal'] = Report_Refusal::PLAN;
+		}
+
+		return new WP_Error(
+			is_string( $code ) && '' !== $code ? $code : 'api_error',
+			is_string( $message ) && '' !== $message ? $message : __( 'WordPress.com returned an error.', 'jetpack-woocommerce-stats-pkg' ),
+			array_merge( $data, array( 'status' => $status ) )
+		);
 	}
 
 	/**

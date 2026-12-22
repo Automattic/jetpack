@@ -9,14 +9,14 @@
  */
 return [
     // # Issue statistics:
-    // PhanUndeclaredProperty : 25+ occurrences
-    // PhanTypeMismatchArgument : 8 occurrences
+    // PhanUndeclaredProperty : 20+ occurrences
     // PhanParamSignatureMismatch : 6 occurrences
+    // PhanTypeMismatchArgument : 6 occurrences
     // PhanTypeMismatchReturnProbablyReal : 6 occurrences
     // PhanUndeclaredClassMethod : 6 occurrences
     // PhanUndeclaredMethod : 6 occurrences
     // PhanTypeArraySuspiciousNullable : 5 occurrences
-    // PhanUndeclaredTypeParameter : 4 occurrences
+    // PhanUndeclaredTypeParameter : 3 occurrences
     // PhanTypeMismatchDeclaredParam : 2 occurrences
     // PhanUndeclaredClassStaticProperty : 2 occurrences
     // PhanPluginUseReturnValueInternalKnown : 1 occurrence
@@ -37,7 +37,7 @@ return [
         'src/Differences/class-class-missing.php' => ['PhanParamSignatureMismatch', 'PhanTypeMismatchArgument', 'PhanTypeMismatchReturnProbablyReal'],
         'src/Differences/class-class-property-missing.php' => ['PhanParamSignatureMismatch', 'PhanTypeMismatchReturnProbablyReal'],
         'src/Differences/class-function-deprecated.php' => ['PhanParamSignatureMismatch', 'PhanTypeMismatchReturnProbablyReal'],
-        'src/Invocations/class-visitor.php' => ['PhanTypeMismatchArgument', 'PhanUndeclaredProperty'],
+        'src/Invocations/class-visitor.php' => ['PhanUndeclaredProperty'],
         'src/api/class-analyze-controller.php' => ['PhanPluginUseReturnValueInternalKnown'],
         'src/api/class-controller.php' => ['PhanUndeclaredMethod'],
         'src/api/class-model.php' => ['PhanTypeArraySuspiciousNullable'],

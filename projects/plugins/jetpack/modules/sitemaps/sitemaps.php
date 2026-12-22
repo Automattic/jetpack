@@ -370,7 +370,6 @@ class Jetpack_Sitemap_Manager {
 	private function prevent_caching() {
 		nocache_headers();
 		if ( function_exists( 'batcache_cancel' ) ) {
-			// @phan-suppress-next-line PhanUndeclaredFunction -- Optional Batcache API, guarded above.
 			batcache_cancel();
 		}
 	}
