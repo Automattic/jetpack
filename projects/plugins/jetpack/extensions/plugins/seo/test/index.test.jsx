@@ -13,7 +13,7 @@ let mockSeoRequiresPlan = false;
 let mockIsWpcomPlatform = false;
 let mockCanAutoEnhance = true;
 let mockAiSeoEnabled = true;
-const mockMenu = jest.fn( () => null );
+const mockWriteMissing = jest.fn( () => null );
 let mockIsModuleActive = true;
 let mockPublishSidebarOpen = false;
 const mockUpdateSeoData = jest.fn();
@@ -92,26 +92,14 @@ jest.mock(
 		( { children } ) =>
 			children
 );
-jest.mock( '../title-panel', () => ( { action } ) => (
-	<span>
-		Manual title settings
-		{ action }
-	</span>
-) );
-jest.mock(
-	'../description-panel',
-	() =>
-		( { action } ) =>
-			action
-);
-jest.mock(
-	'../image-alt-text',
-	() =>
-		( { action } ) =>
-			action
-);
-jest.mock( '../seo-generate-menu', () => props => mockMenu( props ) );
-jest.mock( '../generate-all-box', () => () => <span>Generate all box</span> );
+jest.mock( '../title-panel', () => () => <span>Manual title settings</span> );
+jest.mock( '../description-panel', () => () => null );
+jest.mock( '../image-alt-text', () => () => null );
+jest.mock( '../write-missing', () => props => {
+	mockWriteMissing( props );
+	return <span>Write missing</span>;
+} );
+jest.mock( '../use-written-seo', () => () => ( { count: 0, images: [] } ) );
 jest.mock( '../auto-generate-box', () => () => <span>Auto Generate box</span> );
 jest.mock( '../noindex-panel', () => () => null );
 jest.mock( '../panel-visibility', () => ( {
@@ -135,7 +123,7 @@ describe( 'Seo panel', () => {
 	beforeEach( () => {
 		mockUseSeoRequests.mockClear();
 		mockUpdateSeoData.mockClear();
-		mockMenu.mockClear();
+		mockWriteMissing.mockClear();
 		mockAiSeoEnabled = true;
 		mockEnhancerAvailable = false;
 		mockEnhancerRequiresPlan = false;
@@ -156,8 +144,8 @@ describe( 'Seo panel', () => {
 		renderSeo();
 
 		expect( screen.getAllByText( 'Manual title settings' ) ).toHaveLength( 4 );
-		expect( mockMenu ).toHaveBeenCalled();
-		for ( const [ props ] of mockMenu.mock.calls ) {
+		expect( mockWriteMissing ).toHaveBeenCalled();
+		for ( const [ props ] of mockWriteMissing.mock.calls ) {
 			expect( props.canUseJetpackAi ).toBe( false );
 		}
 	} );
@@ -217,9 +205,9 @@ describe( 'Seo panel', () => {
 		renderSeo();
 
 		expect( screen.getAllByText( 'Manual title settings' ) ).toHaveLength( 3 );
-		expect( screen.queryByText( 'Generate all box' ) ).not.toBeInTheDocument();
+		expect( screen.queryByText( 'Write missing' ) ).not.toBeInTheDocument();
 		expect( screen.queryByText( 'Auto Generate box' ) ).not.toBeInTheDocument();
-		expect( mockMenu ).not.toHaveBeenCalled();
+		expect( mockWriteMissing ).not.toHaveBeenCalled();
 	} );
 
 	it( 'generates metadata once when the pre-publish sidebar opens', () => {

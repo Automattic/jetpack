@@ -8,7 +8,7 @@ export const sparkleFilled = (
 
 export const arrowUpRight = (
 	<SVG viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
-		<Path d="M4 10l6-6M5 4h5v5" stroke="currentColor" strokeWidth="1.1" />
+		<Path d="M4 10l6-6M5 4h5v5" stroke="currentColor" strokeWidth="1.5" />
 	</SVG>
 );
 

@@ -2,16 +2,15 @@ import { useAnalytics } from '@automattic/jetpack-shared-extension-utils';
 import { speak } from '@wordpress/a11y';
 import { useDispatch, useSelect } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
-import { closeSmall } from '@wordpress/icons';
+import { closeSmall, wordpress } from '@wordpress/icons';
 import { store as preferencesStore } from '@wordpress/preferences';
-import { Button, ButtonLink, Icon, IconButton, Link } from '@wordpress/ui';
-import bigSkyIcon from '../../plugins/ai-assistant-plugin/components/wordpress-agent-notice/big-sky-icon';
+import { Button, ButtonLink, Icon, IconButton, Text } from '@wordpress/ui';
 import {
 	resumeWordPressAgentChat,
 	setWordPressAgentChatOpen,
 } from '../../plugins/ai-assistant-plugin/components/wordpress-agent-notice/open-agent';
-import AgentLogoRow from './agent-logo-row';
-import { canConnectAgent, getConnectPageUrl } from './connect-agents';
+import { canConnectAgent } from './connect-agents';
+import ConnectMenu from './connect-menu';
 import { previewAgentChat, previewAgentSettings } from './preview';
 import {
 	getWordPressAgentSettingsUrl,
@@ -111,10 +110,14 @@ export default function ConnectAgentBox( {
 			/>
 			{ variant === 'agent' && needsAgentSetup && (
 				<>
-					<p className="jetpack-ai-connect-agent-box__text">
+					<Text
+						variant="heading-md"
+						className="jetpack-ai-connect-agent-box__title"
+						render={ <p /> }
+					>
 						{ /* translators: "WordPress Agent" is a product name. */ }
 						{ __( 'WordPress Agent is off.', 'jetpack' ) }
-					</p>
+					</Text>
 					<ButtonLink
 						className="jetpack-ai-connect-agent-box__open-agent"
 						variant="solid"
@@ -129,7 +132,7 @@ export default function ConnectAgentBox( {
 							}
 						} }
 					>
-						<Icon icon={ bigSkyIcon } size={ 16 } />
+						<Icon icon={ wordpress } size={ 24 } />
 						{ /* translators: Link to the settings page that turns the WordPress Agent on. "WordPress Agent" is a product name. */ }
 						{ __( 'Turn on WordPress Agent', 'jetpack' ) }
 					</ButtonLink>
@@ -137,10 +140,14 @@ export default function ConnectAgentBox( {
 			) }
 			{ variant === 'agent' && ! needsAgentSetup && (
 				<>
-					<p className="jetpack-ai-connect-agent-box__text">
+					<Text
+						variant="heading-md"
+						className="jetpack-ai-connect-agent-box__title"
+						render={ <p /> }
+					>
 						{ /* translators: "WordPress Agent" is a product name. */ }
 						{ __( 'Use the WordPress Agent here.', 'jetpack' ) }
-					</p>
+					</Text>
 					<Button
 						className="jetpack-ai-connect-agent-box__open-agent"
 						variant="solid"
@@ -148,7 +155,7 @@ export default function ConnectAgentBox( {
 						onClick={ openAgent }
 						disabled={ ! isAgentReady }
 					>
-						<Icon icon={ bigSkyIcon } size={ 16 } />
+						<Icon icon={ wordpress } size={ 24 } />
 						{ /* translators: Button that opens the WordPress Agent chat. "WordPress Agent" is a product name. */ }
 						{ __( 'Open WordPress Agent', 'jetpack' ) }
 					</Button>
@@ -156,20 +163,29 @@ export default function ConnectAgentBox( {
 			) }
 			{ canConnect && (
 				<>
-					<p className="jetpack-ai-connect-agent-box__text">
-						{ variant === 'agent'
-							? __( 'Or connect your own AI agent.', 'jetpack' )
-							: __( 'Connect your own AI agent.', 'jetpack' ) }
-					</p>
-					<AgentLogoRow onAgentClick={ agent => recordClick( 'connect_agent', agent ) } />
-					<Link
-						className="jetpack-ai-connect-agent-box__link"
-						href={ getConnectPageUrl() }
-						openInNewTab
-						onClick={ () => recordClick( 'see_all' ) }
-					>
-						{ __( 'See all options', 'jetpack' ) }
-					</Link>
+					{ variant === 'agent' ? (
+						<Text variant="body-sm" className="jetpack-ai-connect-agent-box__text" render={ <p /> }>
+							{ __( 'Or connect your own AI agent.', 'jetpack' ) }
+						</Text>
+					) : (
+						<>
+							<Text
+								variant="heading-md"
+								className="jetpack-ai-connect-agent-box__title"
+								render={ <p /> }
+							>
+								{ __( 'Use your own AI agent', 'jetpack' ) }
+							</Text>
+							<Text
+								variant="body-sm"
+								className="jetpack-ai-connect-agent-box__text"
+								render={ <p /> }
+							>
+								{ __( 'Connect it once, then work on your post there.', 'jetpack' ) }
+							</Text>
+						</>
+					) }
+					<ConnectMenu onConnect={ agent => recordClick( 'connect_agent', agent ) } />
 				</>
 			) }
 		</div>

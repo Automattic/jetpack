@@ -57,7 +57,7 @@ export default function AutoGenerateBox( { placement } ) {
 					<span className="jetpack-seo-auto-generate__title">
 						{ isEnabled
 							? __( 'Auto Generate on', 'jetpack' )
-							: __( 'Auto Generate off', 'jetpack' ) }
+							: __( 'Auto Generate off', 'jetpack', /* dummy arg to avoid bad minification */ 0 ) }
 					</span>
 					<p className="jetpack-seo-auto-generate__description">
 						{ getDescription( isEnabled ) }{ ' ' }
@@ -82,7 +82,8 @@ export default function AutoGenerateBox( { placement } ) {
 							? __( 'Stop filling in empty SEO fields on every post on this site?', 'jetpack' )
 							: __(
 									'Fill in empty SEO fields on every post on this site, not just this one?',
-									'jetpack'
+									'jetpack',
+									/* dummy arg to avoid bad minification */ 0
 								) }
 					</p>
 					<div className="jetpack-seo-auto-generate__actions">
@@ -95,7 +96,11 @@ export default function AutoGenerateBox( { placement } ) {
 						>
 							{ isEnabled
 								? __( 'Turn off for all posts', 'jetpack' )
-								: __( 'Turn on for all posts', 'jetpack' ) }
+								: __(
+										'Turn on for all posts',
+										'jetpack',
+										/* dummy arg to avoid bad minification */ 0
+									) }
 						</Button>
 						<Button
 							className="jetpack-seo-auto-generate__cancel"

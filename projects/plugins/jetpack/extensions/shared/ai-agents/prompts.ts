@@ -44,6 +44,11 @@ function getTaskInstruction( task: AgentTask ): string {
 				'Write alt text for every image in the post content that has none, and save it on that image.',
 				'jetpack'
 			);
+		case 'replace-alt-text':
+			return __(
+				'Write new alt text for every image in the post content, and save it on that image in place of the old one.',
+				'jetpack'
+			);
 	}
 }
 

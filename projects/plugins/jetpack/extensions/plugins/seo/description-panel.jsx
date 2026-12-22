@@ -9,17 +9,14 @@ class SeoDescriptionPanel extends Component {
 	};
 
 	render() {
-		const { metaValue, action } = this.props;
+		const { metaValue } = this.props;
 
 		return (
 			<CountedTextArea
 				value={ metaValue }
 				onChange={ this.onMessageChange }
 				label={ __( 'SEO Description', 'jetpack' ) }
-				placeholder={ __( 'Add a summary that appears in search results', 'jetpack' ) }
-				action={ action }
 				suggestedLimit={ 156 }
-				rows={ 3 }
 			/>
 		);
 	}

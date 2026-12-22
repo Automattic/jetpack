@@ -5,7 +5,7 @@
 .jetpack-seo-panel__content {
 	display: flex;
 	flex-direction: column;
-	gap: 20px;
+	gap: var(--wpds-dimension-gap-lg);
 	inline-size: 100%;
 }
 
@@ -23,84 +23,43 @@
 	}
 }
 
-.jetpack-seo-generate-all {
+.jetpack-seo-panel__secondary {
+	margin: 0;
+	color: var(--wpds-color-foreground-content-neutral-weak);
+}
 
-	// Doubled selector outranks the button component's own size and colour.
-	.jetpack-ai-generate-menu__trigger.jetpack-ai-generate-menu__trigger {
-		justify-content: center;
-		inline-size: 100%;
-		min-block-size: 40px;
-		border-radius: 8px;
-		background: #eef1fd;
-	}
+.jetpack-seo-panel__file-name {
+	overflow-wrap: anywhere;
+}
 
-	&__status {
-		font-size: 11px;
-		line-height: 16px;
-		color: #787c82;
-	}
-
-	[data-highlighted] &__status {
-		color: inherit;
-	}
-
-	&__group-label#{&}__group-label {
-		font-size: 11px;
-		font-weight: 500;
-		line-height: 16px;
-		letter-spacing: 0.02em;
-		text-transform: uppercase;
-		color: #50575e;
-	}
+.jetpack-seo-missing-dot {
+	flex: none;
+	inline-size: var(--wpds-dimension-size-4xs);
+	block-size: var(--wpds-dimension-size-4xs);
+	border-radius: 50%;
+	background: var(--wpds-color-foreground-content-warning-weak);
 }
 
 .jetpack-seo-field {
 	display: flex;
 	flex-direction: column;
-	gap: 6px;
+	gap: var(--wpds-dimension-gap-xs);
 
 	&__header,
 	&__footer {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
-		gap: 8px;
-	}
-
-	&__header {
-		min-block-size: 28px;
-	}
-
-	&__label {
-		font-size: 11px;
-		font-weight: 500;
-		line-height: 16px;
-		letter-spacing: 0.02em;
-		text-transform: uppercase;
+		gap: var(--wpds-dimension-gap-sm);
 	}
 
 	&__footer {
-		font-size: 12px;
-		line-height: 16px;
-		color: #50575e;
+		justify-content: space-between;
 	}
 
-	// Doubled selector outranks the link button's own colour.
+	// A button from another package, lined up with the count.
 	&__preview#{&}__preview {
-		min-block-size: 24px;
-		font-size: 12px;
-		line-height: 16px;
-		color: #50575e;
-	}
-
-	textarea.components-textarea-control__input {
-		padding: 8px 12px;
-		border-color: #949494;
-		line-height: 20px;
-	}
-
-	textarea::placeholder {
-		color: #949494;
+		min-block-size: var(--wpds-dimension-size-xs);
+		font-size: var(--wpds-typography-font-size-md);
 	}
 }
 
@@ -108,37 +67,26 @@
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 6px 12px;
-	// This section sits 8px under its header; the text fields sit 6px.
-	margin-block-start: 2px;
+	gap: var(--wpds-dimension-gap-sm);
 
 	&__images {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px;
+		gap: var(--wpds-dimension-gap-sm);
 	}
 
 	&__image {
-		display: flex;
-		align-items: center;
-		justify-content: center;
 		box-sizing: border-box;
-		inline-size: 24px;
-		block-size: 24px;
-		border-radius: 3px;
-		background: #c3c4c7;
-		color: #fff;
+		inline-size: var(--wpds-dimension-size-sm);
+		block-size: var(--wpds-dimension-size-sm);
+		border-radius: var(--wpds-border-radius-md);
+		background: var(--wpds-color-background-surface-neutral-weak);
+		color: var(--wpds-color-foreground-content-neutral);
 
 		&.is-missing {
-			border: 1px dashed #949494;
+			border: 1px dashed var(--wpds-color-stroke-interactive-neutral-strong);
 			background: none;
 		}
-	}
-
-	&__summary {
-		font-size: 12px;
-		line-height: 16px;
-		color: #50575e;
 	}
 }
 

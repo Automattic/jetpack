@@ -17,7 +17,7 @@ import {
 	store as editorStore,
 } from '@wordpress/editor';
 import { useEffect, useRef } from '@wordpress/element';
-import { __, sprintf } from '@wordpress/i18n';
+import { __ } from '@wordpress/i18n';
 /**
  * Internal dependencies
  */
@@ -32,13 +32,13 @@ import AutoGenerateBox from './auto-generate-box';
 import { SeoPlaceholder } from './components/placeholder';
 import { SeoSkeletonLoader } from './components/skeleton-loader';
 import SeoDescriptionPanel from './description-panel';
-import GenerateAllBox from './generate-all-box';
 import ImageAltText from './image-alt-text';
 import SeoNoindexPanel from './noindex-panel';
 import { HidePanelLink, ShowPanelLink } from './panel-visibility';
 import SeoSchemaPanel from './schema-panel';
-import SeoGenerateMenu from './seo-generate-menu';
 import SeoTitlePanel from './title-panel';
+import useWrittenSeo from './use-written-seo';
+import WriteMissing from './write-missing';
 import './editor.scss';
 
 export const name = 'seo';
@@ -91,30 +91,22 @@ const SeoAutoEnhance = () => {
 // The same panel in every placement: generation first, then the fields it fills, then
 // the settings AI never touches.
 const SeoPanelContent = ( { placement } ) => {
+	const written = useWrittenSeo();
 	const canUseJetpackAi =
 		isSeoEnhancerAvailable && ! getRequiredPlan( 'ai-seo-enhancer' ) && isAiSeoFeatureEnabled;
-
-	const renderMenu = ( feature, label ) =>
-		isAiSeoFeatureEnabled && (
-			<SeoGenerateMenu
-				features={ [ feature ] }
-				canUseJetpackAi={ canUseJetpackAi }
-				placement={ placement }
-				// translators: %s: the field to generate, e.g. "SEO title".
-				ariaLabel={ sprintf( __( 'Write: %s', 'jetpack' ), label ) }
-			/>
-		);
 
 	return (
 		<div className="jetpack-seo-panel__content">
 			{ isAiSeoFeatureEnabled && (
-				<GenerateAllBox placement={ placement } canUseJetpackAi={ canUseJetpackAi } />
+				<WriteMissing
+					placement={ placement }
+					canUseJetpackAi={ canUseJetpackAi }
+					written={ written }
+				/>
 			) }
-			<SeoTitlePanel action={ renderMenu( 'seo-title', __( 'SEO title', 'jetpack' ) ) } />
-			<SeoDescriptionPanel
-				action={ renderMenu( 'seo-meta-description', __( 'SEO description', 'jetpack' ) ) }
-			/>
-			<ImageAltText action={ renderMenu( 'images-alt-text', __( 'Image alt text', 'jetpack' ) ) } />
+			<SeoTitlePanel />
+			<SeoDescriptionPanel />
+			<ImageAltText writtenIds={ written.images } />
 			{ canUseJetpackAi && canHaveAutoEnhance && <AutoGenerateBox placement={ placement } /> }
 			<SeoNoindexPanel />
 			<SeoSchemaPanel />

@@ -8,6 +8,7 @@ let mockMeta: Record< string, string > = {};
 let mockFailedImages: string[] = [];
 const mockSetImageFailed = jest.fn();
 const mockCreateErrorNotice = jest.fn();
+const mockCreateInfoNotice = jest.fn();
 
 jest.mock( '@automattic/jetpack-ai-client', () => ( {
 	askQuestionSync: jest.fn(),
@@ -53,7 +54,7 @@ jest.mock( '@wordpress/data', () => {
 		setDescriptionBusy: jest.fn(),
 		setImageBusy: jest.fn(),
 		setImageFailed: ( ...args: unknown[] ) => mockSetImageFailed( ...args ),
-		createInfoNotice: jest.fn(),
+		createInfoNotice: ( ...args: unknown[] ) => mockCreateInfoNotice( ...args ),
 		createErrorNotice: ( ...args: unknown[] ) => mockCreateErrorNotice( ...args ),
 	};
 	return {
@@ -144,6 +145,20 @@ describe( 'useSeoRequests', () => {
 		expect( mockUpdateBlockAttributes.mock.calls.map( ( [ clientId ] ) => clientId ) ).toEqual(
 			updated
 		);
+	} );
+
+	it( 'offers Undo in the notice when the caller can undo', async () => {
+		const { result } = renderHook( () => useSeoRequests() );
+		const onUndo = jest.fn();
+
+		await act( () =>
+			result.current.updateSeoData( { trigger: 'manual', features: [ 'seo-title' ], onUndo } )
+		);
+
+		expect( mockCreateInfoNotice ).toHaveBeenCalledWith( 'SEO metadata updated', {
+			type: 'snackbar',
+			actions: [ { label: 'Undo', onClick: onUndo } ],
+		} );
 	} );
 
 	it( 'gives the reason when a manual request could not be written', async () => {

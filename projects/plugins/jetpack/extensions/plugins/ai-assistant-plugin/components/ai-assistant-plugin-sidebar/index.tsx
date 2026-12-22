@@ -23,9 +23,9 @@ import {
 	store as editorStore,
 } from '@wordpress/editor';
 import { applyFilters } from '@wordpress/hooks';
-import { __, sprintf } from '@wordpress/i18n';
-import { comment, image, postExcerpt, title as titleIcon } from '@wordpress/icons';
-import { Icon, Link } from '@wordpress/ui';
+import { __ } from '@wordpress/i18n';
+import { image, postExcerpt, title as titleIcon } from '@wordpress/icons';
+import { Icon, Link, Text } from '@wordpress/ui';
 import debugFactory from 'debug';
 import { ComponentType, useCallback, useEffect, useMemo, useState } from 'react';
 /**
@@ -34,8 +34,9 @@ import { ComponentType, useCallback, useEffect, useMemo, useState } from 'react'
 import useAiProductPage from '../../../../blocks/ai-assistant/hooks/use-ai-product-page';
 import { getFeatureAvailability } from '../../../../blocks/ai-assistant/lib/utils/get-feature-availability';
 import {
+	AgentActionButton,
+	AgentSplitButton,
 	ConnectAgentBox,
-	GenerateMenu,
 	getPreviewJetpackAi,
 	hasWordPressAgent,
 	previewRequireUpgrade,
@@ -96,8 +97,8 @@ const TaskRow = ( {
 	children: ReactNode;
 } ) => (
 	<li className="jetpack-ai-sidebar__task">
-		<Icon className="jetpack-ai-sidebar__task-icon" icon={ icon } size={ 20 } />
-		<span className="jetpack-ai-sidebar__task-label">{ label }</span>
+		<Icon className="jetpack-ai-sidebar__task-icon" icon={ icon } size={ 24 } />
+		<Text className="jetpack-ai-sidebar__task-label">{ label }</Text>
 		{ children }
 	</li>
 );
@@ -106,6 +107,7 @@ const ImproveWithAiContent = ( {
 	placement,
 	requireUpgrade,
 	upgradeType,
+	requestsLeft,
 	showUsagePanel,
 	showFairUsageNotice,
 }: JetpackSettingsContentProps ) => {
@@ -176,56 +178,74 @@ const ImproveWithAiContent = ( {
 		return typeof result === 'function' ? ( result as () => void ) : null;
 	}, [ onImageSelect, placement, requireUpgrade ] );
 
-	const renderMenu = (
+	// What every action in the panel tells the shared agent code about Jetpack AI.
+	const getActionProps = (
 		task: AgentTask,
-		label: string,
 		onGenerateWithJetpackAi?: () => void,
 		isJetpackAiDisabled = requireUpgrade
-	) => (
-		<GenerateMenu
-			tasks={ [ task ] }
-			placement={ placement }
-			// translators: %s: what gets generated, e.g. "Featured Image".
-			ariaLabel={ sprintf( __( 'Generate: %s', 'jetpack' ), label ) }
-			onGenerateWithJetpackAi={ onGenerateWithJetpackAi }
-			isJetpackAiDisabled={ isJetpackAiDisabled }
-			jetpackAiUpgradeUrl={ requireUpgrade && upgradeType !== 'vip' ? checkoutUrl : undefined }
+	) => ( {
+		tasks: [ task ],
+		placement,
+		onGenerateWithJetpackAi,
+		isJetpackAiDisabled,
+		needsJetpackAiUpgrade: requireUpgrade,
+	} );
+
+	const titleLabel = __( 'Title', 'jetpack' );
+	const imageLabel = __( 'Featured image', 'jetpack' );
+	const excerptLabel = __( 'Excerpt', 'jetpack' );
+
+	const renderImageAction = ( open?: () => void, isDisabled = requireUpgrade ) => (
+		<AgentActionButton
+			label={ __( 'Create', 'jetpack' ) }
+			target={ imageLabel }
+			{ ...getActionProps( 'featured-image', open, isDisabled ) }
 		/>
 	);
-
-	const titleLabel = __( 'Optimize title', 'jetpack' );
-	const imageLabel = __( 'Featured Image', 'jetpack' );
-	const excerptLabel = __( 'Excerpt', 'jetpack' );
-	const feedbackLabel = __( 'Get feedback', 'jetpack' );
 
 	return (
 		<div className="jetpack-ai-sidebar">
 			<ConnectAgentBox variant="external" placement={ placement } />
 			{ showFairUsageNotice && ! hasAgent && <FairUsageNotice variant="muted" /> }
+			{ isAIFeedbackAvailable && (
+				<Feedback
+					placement={ placement }
+					disabled={ requireUpgrade }
+					renderTrigger={ ( start, isDisabled ) => (
+						<AgentSplitButton
+							label={ __( 'Review this post', 'jetpack' ) }
+							jetpackAiRequestsLeft={ requestsLeft }
+							{ ...getActionProps( 'feedback', start, isDisabled ) }
+						/>
+					) }
+				/>
+			) }
 			<ul className="jetpack-ai-sidebar__tasks">
 				{ isAITitleOptimizationAvailable && supportsTitle && (
 					<TaskRow icon={ titleIcon } label={ titleLabel }>
 						<TitleOptimization
 							placement={ placement }
 							disabled={ requireUpgrade }
-							renderTrigger={ ( start, isDisabled ) =>
-								renderMenu( 'title', titleLabel, start, isDisabled )
-							}
+							renderTrigger={ ( start, isDisabled ) => (
+								<AgentActionButton
+									label={ __( 'Improve', 'jetpack' ) }
+									target={ titleLabel }
+									{ ...getActionProps( 'title', start, isDisabled ) }
+								/>
+							) }
 						/>
 					</TaskRow>
 				) }
 				{ ( imageGenerationHandler || isAIFeaturedImageAvailable ) && supportsThumbnail && (
 					<TaskRow icon={ image } label={ imageLabel }>
 						{ imageGenerationHandler || hasAgent ? (
-							renderMenu( 'featured-image', imageLabel, imageGenerationHandler ?? undefined )
+							renderImageAction( imageGenerationHandler ?? undefined )
 						) : (
 							<FeaturedImage
 								busy={ false }
 								disabled={ requireUpgrade }
 								placement={ placement }
-								renderTrigger={ ( open, isDisabled ) =>
-									renderMenu( 'featured-image', imageLabel, open, isDisabled )
-								}
+								renderTrigger={ renderImageAction }
 							/>
 						) }
 					</TaskRow>
@@ -235,20 +255,13 @@ const ImproveWithAiContent = ( {
 						<Excerpt
 							placement={ placement }
 							disabled={ requireUpgrade }
-							renderTrigger={ ( start, isDisabled ) =>
-								renderMenu( 'excerpt', excerptLabel, start, isDisabled )
-							}
-						/>
-					</TaskRow>
-				) }
-				{ isAIFeedbackAvailable && (
-					<TaskRow icon={ comment } label={ feedbackLabel }>
-						<Feedback
-							placement={ placement }
-							disabled={ requireUpgrade }
-							renderTrigger={ ( start, isDisabled ) =>
-								renderMenu( 'feedback', feedbackLabel, start, isDisabled )
-							}
+							renderTrigger={ ( start, isDisabled ) => (
+								<AgentActionButton
+									label={ __( 'Write', 'jetpack' ) }
+									target={ excerptLabel }
+									{ ...getActionProps( 'excerpt', start, isDisabled ) }
+								/>
+							) }
 						/>
 					</TaskRow>
 				) }
@@ -292,6 +305,8 @@ export default function AiAssistantPluginSidebar() {
 		upgradeType,
 		currentTier,
 		isOverLimit,
+		requestsCount,
+		requestsLimit,
 	} = useAiFeature();
 	const { tracks } = useAnalytics();
 
@@ -343,6 +358,9 @@ export default function AiAssistantPluginSidebar() {
 		// TEMPORARY, remove before merge: the review switcher can force the plan state.
 		requireUpgrade: previewRequireUpgrade( realRequireUpgrade ),
 		upgradeType,
+		// Only the free plan has a fixed number of requests to count down.
+		requestsLeft:
+			planType === PLAN_TYPE_FREE ? Math.max( 0, requestsLimit - requestsCount ) : undefined,
 		showUsagePanel: planType === PLAN_TYPE_FREE,
 		showFairUsageNotice: planType === PLAN_TYPE_UNLIMITED && isOverLimit,
 	};

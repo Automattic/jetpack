@@ -277,7 +277,8 @@ export const useSeoRequests = () => {
 		async ( {
 			trigger = 'manual',
 			features = FEATURES,
-		}: { trigger?: Trigger; features?: PromptType[] } = {} ) => {
+			onUndo,
+		}: { trigger?: Trigger; features?: PromptType[]; onUndo?: () => void } = {} ) => {
 			// Auto fills every empty field. Manual redoes the chosen fields, filled or not.
 			const chosen = trigger === 'auto' ? FEATURES : features;
 			const force = trigger === 'manual';
@@ -308,14 +309,22 @@ export const useSeoRequests = () => {
 			// The notice is only shown if at least one value was updated
 			const hasUpdates = result.some( value => value === true );
 			if ( hasUpdates ) {
-				createInfoNotice( __( 'SEO metadata added', 'jetpack' ), { type: 'snackbar' } );
+				createInfoNotice( __( 'SEO metadata updated', 'jetpack' ), {
+					type: 'snackbar',
+					actions: onUndo ? [ { label: __( 'Undo', 'jetpack' ), onClick: onUndo } ] : [],
+				} );
 			}
 
 			// A manual run that wrote less than it was asked for says so; auto stays quiet.
 			if ( trigger === 'manual' && result.some( value => value === false ) ) {
 				const fallback = hasUpdates
 					? __( 'Jetpack AI couldn’t write some of these. Please try again.', 'jetpack' )
-					: __( 'Jetpack AI couldn’t write this. Please try again.', 'jetpack' );
+					: __(
+							'Jetpack AI couldn’t write this. Please try again.',
+							'jetpack',
+							// @ts-expect-error Dummy arg to avoid bad minification; ignored at runtime.
+							/* dummy arg to avoid bad minification */ 0
+						);
 				createErrorNotice( lastImageError.current ?? fallback, { type: 'snackbar' } );
 			}
 		},

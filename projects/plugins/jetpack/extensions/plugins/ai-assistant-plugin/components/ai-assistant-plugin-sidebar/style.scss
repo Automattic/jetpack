@@ -1,14 +1,14 @@
 .jetpack-ai-sidebar {
 	display: flex;
 	flex-direction: column;
-	gap: 20px;
+	gap: var(--wpds-dimension-gap-lg);
 	inline-size: 100%;
 
 	&__tasks {
 		margin: 0;
 		padding: 0;
-		border: 1px solid #e0e0e0;
-		border-radius: 4px;
+		border: 1px solid var(--wpds-color-stroke-surface-neutral-weak);
+		border-radius: var(--wpds-border-radius-md);
 		list-style: none;
 
 		&:empty {
@@ -19,34 +19,21 @@
 	&__task {
 		display: flex;
 		align-items: center;
-		gap: 8px;
+		gap: var(--wpds-dimension-gap-sm);
 		box-sizing: border-box;
-		min-block-size: 52px;
+		min-block-size: var(--wpds-dimension-size-lg);
 		margin: 0;
-		padding-block: 8px;
-		// Tighter than the mockup: the sidebar is 280px, not 320px.
-		padding-inline: 12px 4px;
-
-		.jetpack-ai-generate-menu__trigger.jetpack-ai-generate-menu__trigger {
-			min-block-size: 32px;
-			padding-inline: 2px;
-		}
-
-		& + & {
-			border-block-start: 1px solid #e0e0e0;
-		}
+		padding-block: var(--wpds-dimension-padding-xs);
+		padding-inline: var(--wpds-dimension-padding-md) var(--wpds-dimension-padding-xs);
 	}
 
 	&__task-icon {
 		flex: none;
-		color: var(--wp-admin-theme-color, #3858e9);
 	}
 
 	&__task-label {
 		flex: 1;
-		font-size: 13px;
 		min-inline-size: 0;
-		line-height: 18px;
 	}
 
 	&__usage {
@@ -67,6 +54,8 @@
 			margin-block-start: 12px;
 
 			.components-button {
+				justify-content: center;
+				inline-size: 100%;
 				block-size: 40px;
 				padding-inline: 16px;
 				font-weight: 500;

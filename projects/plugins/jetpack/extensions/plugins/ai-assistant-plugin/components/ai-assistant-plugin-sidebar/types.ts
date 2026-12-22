@@ -5,6 +5,8 @@ export type JetpackSettingsContentProps = {
 	placement: typeof PLACEMENT_JETPACK_SIDEBAR | typeof PLACEMENT_PRE_PUBLISH;
 	requireUpgrade: boolean;
 	upgradeType: string;
+	/** Undefined on plans that do not count requests. */
+	requestsLeft?: number;
 	showUsagePanel: boolean;
 	showFairUsageNotice: boolean;
 };

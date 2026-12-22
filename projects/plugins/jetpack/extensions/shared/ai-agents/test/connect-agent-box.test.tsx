@@ -1,7 +1,6 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { dispatch, select } from '@wordpress/data';
-import { store as noticesStore } from '@wordpress/notices';
 import { store as preferencesStore } from '@wordpress/preferences';
 import {
 	resumeWordPressAgentChat,
@@ -26,7 +25,10 @@ jest.mock(
 	} )
 );
 
+jest.mock( '@automattic/jetpack-components', () => ( { JetpackLogo: () => null } ) );
+
 jest.mock( '../wordpress-agent', () => ( {
+	hasWordPressAgent: () => false,
 	useIsAgentReady: () => true,
 	needsWordPressAgentSetup: () => mockNeedsAgentSetup,
 	getWordPressAgentSettingsUrl: () => 'https://wordpress.com/sites/example.com/settings/ai-tools',
@@ -47,48 +49,30 @@ describe( 'ConnectAgentBox', () => {
 	} );
 
 	it.each( [
-		[ 'ChatGPT', 'https://wp.me/chatgpt' ],
-		[ 'Claude', 'https://wp.me/claude' ],
-	] )( 'opens the WordPress.com connector for %s', ( name, url ) => {
+		[ 'ChatGPT', 'https://wp.me/chatgpt', 'chatgpt' ],
+		[ 'Claude', 'https://wp.me/claude', 'claude' ],
+	] )( 'connects %s, and makes it the one the AI buttons use', async ( name, url, choice ) => {
+		const user = userEvent.setup();
 		render( <ConnectAgentBox variant="external" placement="document-settings" /> );
 
-		expect( screen.getByRole( 'link', { name: new RegExp( `^${ name }\\.` ) } ) ).toHaveAttribute(
-			'href',
-			url
-		);
-		expect( screen.getAllByRole( 'listitem' ) ).toHaveLength( 8 );
+		await user.click( screen.getByRole( 'button', { name: 'Connect' } ) );
+		const item = await screen.findByRole( 'menuitem', { name: new RegExp( name ) } );
+		expect( item ).toHaveAttribute( 'href', url );
+		expect( item ).toHaveAttribute( 'target', '_blank' );
+		await user.click( item );
+
+		expect( select( preferencesStore ).get( PREFERENCE_SCOPE, 'agentChoice' ) ).toBe( choice );
 	} );
 
-	it.each( [
-		[ 'Claude Code', /^claude mcp add /, 'Command copied. Run it in your terminal.' ],
-		[ 'Cursor', /^\/add-plugin wordpress-com$/, 'Command copied. Paste it into the Cursor chat.' ],
-		[
-			'VS Code',
-			/^code --add-mcp '\{.*"type":"http".*\}'$/,
-			'Command copied. Run it in your terminal.',
-		],
-		[ 'Codex', /^codex mcp add /, 'Command copied. Run it in your terminal.' ],
-		[
-			'Any MCP agent',
-			/^https:\/\/public-api\.wordpress\.com\/wpcom\/v2\/mcp\/v1$/,
-			'Server URL copied. Add it to your agent as an MCP server.',
-		],
-	] )( 'copies what %s needs and confirms it', async ( name, text, notice ) => {
+	it( 'sends people with another AI to the page with every option', async () => {
 		const user = userEvent.setup();
-		// userEvent.setup() installs its own clipboard, so spy on that one.
-		const writeText = jest.spyOn( window.navigator.clipboard, 'writeText' );
 		render( <ConnectAgentBox variant="external" placement="document-settings" /> );
 
-		await user.click( screen.getByRole( 'button', { name: new RegExp( `^${ name }\\.` ) } ) );
+		await user.click( screen.getByRole( 'button', { name: 'Connect' } ) );
 
-		expect( writeText ).toHaveBeenCalledWith( expect.stringMatching( text ) );
-		await waitFor( () =>
-			expect( select( noticesStore ).getNotices() ).toEqual(
-				expect.arrayContaining( [
-					expect.objectContaining( { status: 'success', content: notice } ),
-				] )
-			)
-		);
+		await expect(
+			screen.findByRole( 'menuitem', { name: /Another AI/ } )
+		).resolves.toHaveAttribute( 'href', 'https://example.com/connect' );
 	} );
 
 	it( 'stays gone once dismissed', async () => {
@@ -101,7 +85,7 @@ describe( 'ConnectAgentBox', () => {
 
 		expect( select( preferencesStore ).get( PREFERENCE_SCOPE, DISMISSED_PREFERENCE ) ).toBe( true );
 		rerender( <ConnectAgentBox variant="external" placement="jetpack-sidebar" /> );
-		expect( screen.queryByText( 'Connect your own AI agent.' ) ).not.toBeInTheDocument();
+		expect( screen.queryByText( 'Use your own AI agent' ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'sends an admin to the settings page while the Agent is not turned on', () => {
@@ -143,7 +127,7 @@ describe( 'ConnectAgentBox', () => {
 		const { rerender } = render(
 			<ConnectAgentBox variant="external" placement="document-settings" />
 		);
-		expect( screen.queryByText( 'Connect your own AI agent.' ) ).not.toBeInTheDocument();
+		expect( screen.queryByText( 'Use your own AI agent' ) ).not.toBeInTheDocument();
 
 		rerender( <ConnectAgentBox variant="agent" placement="document-settings" /> );
 		expect( screen.getByRole( 'button', { name: 'Open WordPress Agent' } ) ).toBeInTheDocument();
