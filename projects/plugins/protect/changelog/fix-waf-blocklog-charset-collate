@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Firewall: Create the block log table with the site's database charset and collation.

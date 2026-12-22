@@ -34,7 +34,7 @@ export interface UseConnectionProps {
 	from?: string;
 	/** The page reporting connection failures. */
 	trackingContext?: string;
-	/** Where on the page the connection flow starts. */
+	/** Where the connection flow starts: a spot on the page, or the full-page view it fills. */
 	trackingPlacement?: ConnectionPlacement;
 	/** Consumer analytics override for registration and hand-off failures. */
 	trackingCallback?: ConnectionTrackingCallback;

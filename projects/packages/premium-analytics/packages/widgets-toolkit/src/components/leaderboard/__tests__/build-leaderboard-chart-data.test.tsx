@@ -54,6 +54,24 @@ describe( 'buildLeaderboardChartData', () => {
 		expect( row.onClick ).toBeUndefined();
 	} );
 
+	it( 'hands a heading to the chart as a plain label with no action', () => {
+		const [ heading ] = buildLeaderboardChartData(
+			[
+				{
+					id: 'h',
+					label: 'Section',
+					value: 3,
+					heading: true,
+					children: [ { id: 'c', label: 'Child', value: 1 } ],
+				},
+			],
+			{ drillDown: { onSelect: jest.fn(), rowAriaLabel: row => row.label } }
+		);
+
+		expect( heading ).toMatchObject( { label: 'Section', heading: true, currentValue: 3 } );
+		expect( heading.onClick ).toBeUndefined();
+	} );
+
 	it( 'turns a row with children into a drill-down when asked, over its own action', () => {
 		const onSelect = jest.fn();
 		const parent: LeaderboardRowInput = {

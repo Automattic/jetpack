@@ -57,6 +57,7 @@ $config = make_phan_config(
 			__DIR__ . '/../../../packages/jetpack-mu-wpcom/src/common/class-wpcom-wp-build-page.php', // class WPCOM_WP_Build_Page
 			__DIR__ . '/../../../packages/jetpack-mu-wpcom/src/features/wpcom-hosting-feature-page/class-wpcom-hosting-feature-page.php', // class WPCOM_Hosting_Feature_Page
 			__DIR__ . '/../../../packages/jetpack-mu-wpcom/src/features/wpcom-scan/wpcom-scan.php', // class WPCOM_Scan
+			__DIR__ . '/../../../packages/jetpack-mu-wpcom/src/features/wpcom-feature-flags/my-jetpack-all-atomic-plans-flag.php', // const WPCOM_MY_JETPACK_ALL_ATOMIC_PLANS_FLAG
 		),
 	)
 );

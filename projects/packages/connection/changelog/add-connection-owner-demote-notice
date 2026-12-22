@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Warn before the connection owner is demoted on the Users screens, with the option to transfer the connection first, and hand the connection to another connected administrator when the owner is deleted or removed from the site.

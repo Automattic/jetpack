@@ -18,9 +18,11 @@ use Jetpack_Options;
 use function admin_url;
 use function esc_url_raw;
 use function get_bloginfo;
+use function get_current_user_id;
 use function get_locale;
 use function get_option;
 use function get_site_url;
+use function get_user_meta;
 use function plugins_url;
 use function rest_url;
 use function wp_add_inline_script;
@@ -157,6 +159,10 @@ class Initial_State {
 			),
 			'assets'                 => array(
 				'buildUrl' => plugins_url( '../build/', __FILE__ ),
+			),
+			// Per-user preferences. Read from user meta so a dismissal holds in every browser.
+			'currentUser'            => array(
+				'onboardingSeen' => (bool) get_user_meta( get_current_user_id(), VideoPress_Rest_Api_V1_Settings::ONBOARDING_SEEN_META_KEY, true ),
 			),
 			// Feature gates mirrored from the PHP-side filters so the client can
 			// hide gated UI without a round trip.

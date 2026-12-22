@@ -90,7 +90,7 @@ class WPCOM_REST_API_V2_Endpoint_Memberships extends WP_REST_Controller {
 				array(
 					'methods'             => WP_REST_Server::CREATABLE,
 					'callback'            => array( $this, 'create_product' ),
-					'permission_callback' => array( $this, 'get_status_permission_check' ),
+					'permission_callback' => array( $this, 'can_modify_products_permission_check' ),
 					'args'                => array(
 						'title'                   => array(
 							'type'     => 'string',

@@ -1,6 +1,6 @@
 {
 	"name": "@automattic/jetpack-newsletter",
-	"version": "0.21.0",
+	"version": "0.21.1",
 	"private": true,
 	"description": "Jetpack Newsletter functionality",
 	"homepage": "https://github.com/Automattic/jetpack/tree/HEAD/projects/packages/newsletter/#readme",
@@ -84,7 +84,7 @@
 		"@typescript/native-preview": "7.0.0-dev.20260707.2",
 		"@wordpress/browserslist-config": "7.2.0",
 		"@wordpress/build": "0.28.0",
-		"@wordpress/theme-build-tools": "1.1.0",
+		"@wordpress/theme-build-tools": "1.3.1",
 		"autoprefixer": "10.4.20",
 		"browserslist": "^4.24.0",
 		"concurrently": "10.0.5",
@@ -93,7 +93,7 @@
 		"postcss-loader": "8.2.0",
 		"sass-embedded": "1.97.3",
 		"sass-loader": "16.0.5",
-		"webpack": "5.113.0",
+		"webpack": "5.114.1",
 		"webpack-cli": "7.2.1"
 	},
 	"optionalDependencies": {

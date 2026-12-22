@@ -172,4 +172,35 @@ class GutenbergModsTest extends WP_UnitTestCase {
 
 		$this->assertSame( $plugins, wpcomsh_ignore_outdated_gutenberg_plugin( $plugins ) );
 	}
+
+	/**
+	 * Data provider for inline CSS colors.
+	 *
+	 * @return array<string, array{0: string, 1: bool}>
+	 */
+	public static function provide_inline_css_colors() {
+		return array(
+			'commas'                => array( 'rgb(255,0,0)', true ),
+			'alpha without zero'    => array( 'rgba(1, 2, 3, .5)', true ),
+			'space and slash'       => array( 'rgb(10 20 30 / 50%)', true ),
+			'decimals and padding'  => array( 'rgba( 10.5, 20.5, 30.5, 0.5 )', true ),
+			'closing brace'         => array( 'red}a{color:rgb(1111x)', false ),
+			'brace and long number' => array( 'red}a{color:rgb(' . str_repeat( '1', 100000 ) . 'x)', false ),
+		);
+	}
+
+	/**
+	 * Tests which rgb() and rgba() colors are kept in inline CSS.
+	 *
+	 * @dataProvider provide_inline_css_colors
+	 *
+	 * @param string $color   The CSS color value.
+	 * @param bool   $allowed Whether the declaration is kept.
+	 */
+	#[DataProvider( 'provide_inline_css_colors' )]
+	public function test_inline_css_colors( $color, $allowed ) {
+		$css = 'color:' . $color;
+
+		$this->assertSame( $allowed ? $css : '', safecss_filter_attr( $css ) );
+	}
 }
