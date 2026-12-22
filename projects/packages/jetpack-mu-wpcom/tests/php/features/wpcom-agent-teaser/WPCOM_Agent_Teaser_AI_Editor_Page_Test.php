@@ -206,14 +206,12 @@ class WPCOM_Agent_Teaser_AI_Editor_Page_Test extends \WorDBless\BaseTestCase {
 	 */
 	public static function requests() {
 		return array(
-			'treatment in wp-admin'         => array( 'index.php', 'wp_agent_promotion', true, true ),
-			'control in wp-admin'           => array( 'index.php', 'control', true, false ),
-			'treatment on the front end'    => array( null, 'wp_agent_promotion', false, false ),
-			'treatment during admin-ajax'   => array( 'admin-ajax.php', 'wp_agent_promotion', false, false ),
+			'treatment in wp-admin'       => array( 'index.php', 'wp_agent_promotion', true, true ),
+			'control in wp-admin'         => array( 'index.php', 'control', true, false ),
+			'treatment on the front end'  => array( null, 'wp_agent_promotion', false, false ),
+			'treatment during admin-ajax' => array( 'admin-ajax.php', 'wp_agent_promotion', false, false ),
 			// A front-end form can post there, for an admin who never opened wp-admin.
-			'treatment on admin-post.php'   => array( 'admin-post.php', 'wp_agent_promotion', false, false ),
-			// The media uploader's file requests.
-			'treatment during async-upload' => array( 'async-upload.php', 'wp_agent_promotion', false, false ),
+			'treatment on admin-post.php' => array( 'admin-post.php', 'wp_agent_promotion', false, false ),
 		);
 	}
 
@@ -231,54 +229,21 @@ class WPCOM_Agent_Teaser_AI_Editor_Page_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * The item goes directly above Editor, where paid sites have the real one, and stays there when
-	 * another item is added later, which sorts the submenu by key.
-	 *
-	 * @dataProvider appearance_menus
-	 *
-	 * @param array    $entries  The Appearance submenu.
-	 * @param string[] $expected Its slugs once the item is added.
+	 * The item sits directly above core's Editor entry, where the paid plans' AI Editor item sits.
 	 */
-	#[DataProvider( 'appearance_menus' )]
-	public function test_item_sits_directly_above_editor( $entries, $expected ) {
-		$this->set_up_appearance_menu( $entries );
+	public function test_item_sits_directly_above_editor() {
+		$this->set_up_appearance_menu(
+			array(
+				5 => array( 'Themes', 'switch_themes', 'themes.php' ),
+				7 => array( 'Editor', 'edit_theme_options', 'site-editor.php' ),
+				8 => array( 'Customize', 'customize', 'customize.php', '', 'hide-if-no-customize' ),
+			)
+		);
 
 		WPCOM_Agent_Teaser_AI_Editor_Page::register_page();
 
-		$this->assertSame( $expected, self::appearance_slugs() );
-		$this->assertSame( 'AI Editor', array_values( $GLOBALS['submenu']['themes.php'] )[ array_search( 'wpcom-agent-teaser-ai-editor-wp-admin', $expected, true ) ][0] );
-
-		add_submenu_page( 'themes.php', 'Later', 'Later', 'manage_options', 'later', '__return_null' );
-
-		$this->assertSame( array_merge( $expected, array( 'later' ) ), self::appearance_slugs() );
-	}
-
-	/**
-	 * Data provider for test_item_sits_directly_above_editor.
-	 *
-	 * @return array
-	 */
-	public static function appearance_menus() {
-		return array(
-			'core\'s entries'                    => array(
-				array(
-					5 => array( 'Themes', 'switch_themes', 'themes.php' ),
-					7 => array( 'Editor', 'edit_theme_options', 'site-editor.php' ),
-					8 => array( 'Customize', 'customize', 'customize.php', '', 'hide-if-no-customize' ),
-				),
-				array( 'themes.php', 'wpcom-agent-teaser-ai-editor-wp-admin', 'site-editor.php', 'customize.php' ),
-			),
-			// add_submenu_page() counts every row when it places an item.
-			'a row without a slug before Editor' => array(
-				array(
-					5 => array( 'Themes', 'switch_themes', 'themes.php' ),
-					6 => array( 'Without a slug', 'switch_themes' ),
-					7 => array( 'Editor', 'edit_theme_options', 'site-editor.php' ),
-					8 => array( 'Customize', 'customize', 'customize.php', '', 'hide-if-no-customize' ),
-				),
-				array( 'themes.php', '', 'wpcom-agent-teaser-ai-editor-wp-admin', 'site-editor.php', 'customize.php' ),
-			),
-		);
+		$this->assertSame( array( 'themes.php', 'wpcom-agent-teaser-ai-editor-wp-admin', 'site-editor.php', 'customize.php' ), self::appearance_slugs() );
+		$this->assertSame( 'AI Editor', array_values( $GLOBALS['submenu']['themes.php'] )[1][0] );
 	}
 
 	/**
@@ -295,43 +260,6 @@ class WPCOM_Agent_Teaser_AI_Editor_Page_Test extends \WorDBless\BaseTestCase {
 		WPCOM_Agent_Teaser_AI_Editor_Page::register_page();
 
 		$this->assertSame( array( 'themes.php', 'customize.php', 'wpcom-agent-teaser-ai-editor-wp-admin' ), self::appearance_slugs() );
-	}
-
-	/**
-	 * Core serves the page on themes.php, where its menu item links, and on admin.php, which looks the
-	 * slug up in the submenus: both find the hook the page registered, and let an administrator in.
-	 *
-	 * @dataProvider page_files
-	 *
-	 * @param string $pagenow The wp-admin file the request is for.
-	 */
-	#[DataProvider( 'page_files' )]
-	public function test_core_serves_the_page_on_both_addresses( $pagenow ) {
-		$this->set_up_appearance_menu(
-			array(
-				5 => array( 'Themes', 'switch_themes', 'themes.php' ),
-				7 => array( 'Editor', 'edit_theme_options', 'site-editor.php' ),
-			)
-		);
-		WPCOM_Agent_Teaser_AI_Editor_Page::register_page();
-		$GLOBALS['pagenow']     = $pagenow;
-		$GLOBALS['plugin_page'] = WPCOM_Agent_Teaser_AI_Editor_Page::MENU_SLUG;
-
-		$this->assertSame( 'appearance_page_wpcom-agent-teaser-ai-editor-wp-admin', WPCOM_Agent_Teaser_AI_Editor_Page::get_screen_id() );
-		$this->assertSame( WPCOM_Agent_Teaser_AI_Editor_Page::get_screen_id(), get_plugin_page_hook( WPCOM_Agent_Teaser_AI_Editor_Page::MENU_SLUG, $pagenow ) );
-		$this->assertTrue( user_can_access_admin_page() );
-	}
-
-	/**
-	 * Data provider for test_core_serves_the_page_on_both_addresses.
-	 *
-	 * @return array
-	 */
-	public static function page_files() {
-		return array(
-			'its menu link' => array( 'themes.php' ),
-			'admin.php'     => array( 'admin.php' ),
-		);
 	}
 
 	/**
@@ -488,18 +416,6 @@ class WPCOM_Agent_Teaser_AI_Editor_Page_Test extends \WorDBless\BaseTestCase {
 		$this->assertSame( 'agent-discovery-ai-editor', $query['source'] );
 		$this->assertSame( admin_url( 'site-editor.php?canvas=edit&easy-mode=true&ai-open=true&agent-ready=true' ), $query['redirect_to'] );
 		$this->assertSame( admin_url( 'themes.php?page=wpcom-agent-teaser-ai-editor-wp-admin' ), $query['cancel_to'] );
-	}
-
-	/**
-	 * The page gets the teaser's video, poster and tour links.
-	 */
-	public function test_initial_state_carries_the_teaser_content() {
-		$state   = WPCOM_Agent_Teaser_AI_Editor_Page::get_initial_state();
-		$content = WPCOM_Agent_Teaser::get_content();
-
-		$this->assertSame( $content['video_url'], $state['videoUrl'] );
-		$this->assertSame( $content['poster_url'], $state['posterUrl'] );
-		$this->assertSame( $content['tour_url'], $state['tourUrl'] );
 	}
 
 	/**

@@ -37,46 +37,19 @@ class WPCOM_Agent_Teaser_AI_Editor_Page extends WPCOM_WP_Build_Page {
 	const INITIAL_STATE_VAR = 'wpcomAgentTeaserAiEditorInitialState';
 
 	/**
-	 * The page records its view and upgrade clicks in Tracks.
-	 */
-	const ENQUEUE_TRACKS = true;
-
-	/**
-	 * The upgrade link's `source`, for purchases started from the page.
-	 */
-	const SOURCE = 'agent-discovery-ai-editor';
-
-	/**
 	 * Whether the page registers: on a wp-admin request, with the page built, for a user in the treatment.
 	 *
 	 * The Appearance item is itself a touchpoint, so the experiment, checked last, assigns an eligible administrator
-	 * on a wp-admin request whether or not it renders the menu. Only admin-ajax.php, admin-post.php and
-	 * async-upload.php are left out, as none loads a page: admin-post.php handles a form and redirects, and the other
-	 * two run in the background, often many times a visit.
+	 * on any wp-admin page load. admin-ajax.php and admin-post.php load no page, so they are left out.
 	 *
 	 * @return bool
 	 */
 	public static function should_register() {
 		return is_admin()
 			&& ! wp_doing_ajax()
-			&& ! in_array( $GLOBALS['pagenow'] ?? '', array( 'admin-post.php', 'async-upload.php' ), true )
+			&& 'admin-post.php' !== ( $GLOBALS['pagenow'] ?? '' )
 			&& static::has_build()
 			&& \WPCOM_Agent_Teaser::is_treatment();
-	}
-
-	/**
-	 * Whether the current request targets this page: on themes.php, where core links its menu item, or on
-	 * admin.php, which core also serves it on.
-	 *
-	 * @return bool
-	 */
-	public static function is_page_request() {
-		if ( ! is_admin() || ! in_array( $GLOBALS['pagenow'] ?? '', array( static::PARENT_SLUG, 'admin.php' ), true ) ) {
-			return false;
-		}
-
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only routing check; no form data is processed.
-		return isset( $_GET['page'] ) && static::MENU_SLUG === sanitize_text_field( wp_unslash( $_GET['page'] ) );
 	}
 
 	/**
@@ -145,7 +118,7 @@ class WPCOM_Agent_Teaser_AI_Editor_Page extends WPCOM_WP_Build_Page {
 		return array(
 			'variation'  => \WPCOM_Agent_Teaser::TREATMENT,
 			'upgradeUrl' => \WPCOM_Agent_Teaser::get_upgrade_url(
-				self::SOURCE,
+				'agent-discovery-ai-editor',
 				\WPCOM_Agent_Teaser::get_site_editor_return_url(),
 				static::get_page_url()
 			),

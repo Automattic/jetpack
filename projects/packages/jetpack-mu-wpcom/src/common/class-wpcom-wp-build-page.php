@@ -222,8 +222,9 @@ abstract class WPCOM_WP_Build_Page {
 	 * @return bool
 	 */
 	public static function is_page_request() {
-		// admin-ajax.php is also `is_admin()`, and has no menu, screen or enqueue pass to set up.
-		if ( ! is_admin() || 'admin.php' !== ( $GLOBALS['pagenow'] ?? '' ) ) {
+		// admin-ajax.php is also `is_admin()`, and has no menu, screen or enqueue pass to set up. Core serves a
+		// page on admin.php and, under a parent that is a wp-admin file such as themes.php, on that file too.
+		if ( ! is_admin() || ! in_array( $GLOBALS['pagenow'] ?? '', array( 'admin.php', static::PARENT_SLUG ), true ) ) {
 			return false;
 		}
 

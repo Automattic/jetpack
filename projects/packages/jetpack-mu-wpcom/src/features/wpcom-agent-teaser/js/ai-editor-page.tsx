@@ -1,7 +1,9 @@
 import { useEffect } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { ButtonLink, Stack, Text } from '@wordpress/ui';
-import { AgentTeaserVideo, recordTeaserEvent } from './agent-teaser-video.tsx';
+import { AgentTeaserUpgradeLink } from './agent-teaser-upgrade-link.tsx';
+import { AgentTeaserVideo } from './agent-teaser-video.tsx';
+import { recordTeaserEvent } from './tracks.ts';
 
 import './ai-editor-page.scss';
 
@@ -63,20 +65,7 @@ export function AiEditorPage() {
 			</Stack>
 			<Stack direction="column" align="center" gap="md">
 				<Stack gap="md" justify="center" wrap="wrap">
-					<ButtonLink
-						variant="solid"
-						href={ upgradeUrl }
-						// The link unloads the page, so the beacon sends the click with a keepalive fetch.
-						onClick={ () =>
-							recordTeaserEvent( 'calypso_agents_manager_teaser_upgrade_click', {
-								section: SECTION,
-								variation,
-								use_beacon: true,
-							} )
-						}
-					>
-						{ __( 'Upgrade to use the WordPress Agent', 'jetpack-mu-wpcom' ) }
-					</ButtonLink>
+					<AgentTeaserUpgradeLink href={ upgradeUrl } section={ SECTION } variation={ variation } />
 					<ButtonLink variant="outline" href={ tourUrl } openInNewTab rel="noopener noreferrer">
 						{ __( 'Watch the full tour', 'jetpack-mu-wpcom' ) }
 					</ButtonLink>
