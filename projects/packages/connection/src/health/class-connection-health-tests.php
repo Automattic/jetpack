@@ -488,12 +488,12 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 	 * exercised without performing a signed remote request.
 	 *
 	 * Besides producing the Site Health result, this also keeps the Error_Handler
-	 * state for `xmlrpc_request_blocked` and `wpcom_ssl_verification_failed` in sync: a
-	 * result carrying one of those codes reports the matching error (making it
-	 * visible on Error_Handler surfaces such as admin notices and the dashboard),
-	 * and a connected result clears both. Runs from every entry point of the test:
-	 * Site Health page loads, Core's weekly Site Health cron, and the daily
-	 * connection check on the heartbeat cron.
+	 * state for `xmlrpc_request_blocked`, `wpcom_ssl_verification_failed` and
+	 * `xmlrpc_response_invalid` in sync: a result carrying one of those codes reports
+	 * the matching error (making it visible on Error_Handler surfaces such as admin
+	 * notices and the dashboard), and a connected result clears all three. Runs from
+	 * every entry point of the test: Site Health page loads, Core's weekly Site Health
+	 * cron, and the daily connection check on the heartbeat cron.
 	 *
 	 * @param string      $name        The test name.
 	 * @param object|null $result      The JSON-decoded response body; null when the body was not valid JSON.
@@ -505,6 +505,7 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 		if ( ! empty( $result->connected ) ) {
 			$this->clear_connection_state_error( 'xmlrpc_request_blocked' );
 			$this->clear_connection_state_error( 'wpcom_ssl_verification_failed' );
+			$this->clear_connection_state_error( 'xmlrpc_response_invalid' );
 			return self::passing_test( array( 'name' => $name ) );
 		}
 
@@ -523,6 +524,7 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 			// A 4xx/5xx from the site means WP.com completed the TLS handshake to get
 			// it, so a lingering SSL-verification error is provably stale.
 			$this->clear_connection_state_error( 'wpcom_ssl_verification_failed' );
+			$this->clear_connection_state_error( 'xmlrpc_response_invalid' );
 
 			return $this->blocked_request_failing_test( $name, $site_http_status );
 		}
@@ -539,11 +541,24 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 			return $this->ssl_verification_failing_test( $name );
 		}
 
+		// The site answered 200 with an empty or non-XML-RPC body: a security rule that
+		// stops xmlrpc.php, a maintenance page, a cache, or PHP output printed before
+		// Jetpack's response. Reconnecting would get the same answer.
+		if ( isset( $result->error_code ) && 'xmlrpc_response_invalid' === $result->error_code ) {
+			$this->report_connection_state_error( 'xmlrpc_response_invalid', 'WordPress.com received an invalid response from the site' );
+
+			// The site answered, so neither the TLS handshake nor the request was refused.
+			$this->clear_connection_state_error( 'xmlrpc_request_blocked' );
+			$this->clear_connection_state_error( 'wpcom_ssl_verification_failed' );
+
+			return $this->invalid_response_failing_test( $name );
+		}
+
 		// An explicit `connected` property (falsy here, past the pass branch) proves
-		// WP.com actually ran its test and did not report a blockage or a certificate
-		// failure — a definitive other failure, so a lingering blocked or SSL error is
-		// stale and its suppressed-reconnect presentation would be wrong for this
-		// failure. The exception is a result WP.com marked `inconclusive` (a transport
+		// WP.com actually ran its test and did not report a blockage, a certificate
+		// failure or an invalid response — a definitive other failure, so a lingering
+		// blocked, SSL or invalid-response error is stale and its suppressed-reconnect
+		// presentation would be wrong for this failure. The exception is a result WP.com marked `inconclusive` (a transport
 		// failure it could not classify, e.g. a timeout): that neither confirms nor
 		// disproves a stored error, so preserve it — clearing would flap the notice
 		// for a broken site that is also occasionally slow. Malformed bodies and
@@ -552,6 +567,7 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 		if ( is_object( $result ) && property_exists( $result, 'connected' ) && empty( $result->inconclusive ) ) {
 			$this->clear_connection_state_error( 'xmlrpc_request_blocked' );
 			$this->clear_connection_state_error( 'wpcom_ssl_verification_failed' );
+			$this->clear_connection_state_error( 'xmlrpc_response_invalid' );
 		}
 
 		// WP.com could not complete the test (a transport failure it could not classify — e.g.
@@ -807,6 +823,31 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 			esc_html( $connection_error ),
 			$recommendation,
 			__( 'Your site cannot reach WordPress.com', 'jetpack-connection' )
+		);
+	}
+
+	/**
+	 * Builds a failing result for the case where the site answered WordPress.com's
+	 * connection test with something other than a valid XML-RPC response.
+	 *
+	 * No reconnect action is offered because a reconnect would get the same answer.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param string $name The test name.
+	 *
+	 * @return array Test results.
+	 */
+	protected function invalid_response_failing_test( $name ) {
+		$connection_error = __( 'WordPress.com reached your site, but received an empty page or something other than a valid Jetpack response. This is usually caused by a security plugin, firewall or server rule that blocks or disables xmlrpc.php, a maintenance or coming-soon mode, a caching plugin or server cache, or PHP errors printed before the response.', 'jetpack-connection' );
+
+		$recommendation = __( 'Make sure no security plugin, firewall or server rule blocks or disables your site\'s xmlrpc.php file, that the file is excluded from caching and maintenance mode, and that it doesn\'t print PHP errors. Reconnecting will not resolve this. If you need further help, contact Jetpack support.', 'jetpack-connection' );
+
+		return $this->connection_state_failing_test(
+			$name,
+			$connection_error,
+			$recommendation,
+			__( 'WordPress.com received an unexpected response from your site', 'jetpack-connection' )
 		);
 	}
 
