@@ -164,12 +164,8 @@ export function AgentTeaserBanner( { offer, onDismiss }: Props ) {
 					>
 						{ __( 'Meet the WordPress Agent', 'jetpack-mu-wpcom' ) }
 					</Dialog.Trigger>
-					{ /* The wizard's portal class lifts the dialog and its tooltips above the admin bar and menu. */ }
 					{ /* Focus on the title: its name is read first and no control looks selected. */ }
-					<Dialog.Popup
-						initialFocus={ titleRef }
-						portal={ <Dialog.Portal className="ai-launchpad-wizard__portal" /> }
-					>
+					<Dialog.Popup initialFocus={ titleRef }>
 						<AgentTeaserDialog offer={ offer } titleRef={ titleRef } />
 					</Dialog.Popup>
 				</Dialog.Root>
