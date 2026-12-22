@@ -1237,30 +1237,37 @@ class Proposals_Test extends Proposals_TestCase {
 	}
 
 	public function test_a_listener_that_throws_does_not_interrupt_an_apply(): void {
-		$throw   = static function () {
+		$throw   = /** @return never */ static function () {
 			throw new RuntimeException( 'listener failed' );
 		};
 		$page_id = $this->create_post();
 		$applied = $this->create_proposal( array( array( 'post_id' => $page_id, 'title' => 'Applied' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
 		$other   = $this->create_proposal( array( array( 'post_id' => $page_id, 'title' => 'Other' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		// Where error_log() writes depends on the PHP and PHPUnit setup, so send it to a file.
+		$log      = wp_tempnam( 'proposals-log' );
+		$previous = ini_set( 'error_log', $log ); // phpcs:ignore WordPress.PHP.IniSet.Risky
 		add_action( 'jetpack_proposals_status_changed', $throw );
-		$this->expectOutputRegex( '/listener threw RuntimeException/' );
 		try {
 			$result = Proposals::apply( $applied['id'], $applied['hash'] );
 		} finally {
 			remove_action( 'jetpack_proposals_status_changed', $throw );
+			ini_set( 'error_log', (string) $previous ); // phpcs:ignore WordPress.PHP.IniSet.Risky
 		}
+		$logged = (string) file_get_contents( $log ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		wp_delete_file( $log );
 
 		$this->assertSame(
 			array(
 				'applied' => true,
 				'title'   => 'Applied',
 				'other'   => 'stale',
+				'logged'  => true,
 			),
 			array(
 				'applied' => is_array( $result ),
 				'title'   => get_post( $page_id )->post_title,
 				'other'   => Proposals::get( $other['id'] )['status'] ?? null,
+				'logged'  => str_contains( $logged, 'listener threw RuntimeException' ),
 			)
 		);
 	}
