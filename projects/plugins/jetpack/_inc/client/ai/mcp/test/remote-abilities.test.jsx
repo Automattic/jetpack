@@ -4,6 +4,7 @@ import McpHub from '../index';
 import McpRead from '../read';
 import RemoteAbilitiesSection from '../remote-abilities-section';
 import { prepareWpcomMcpUpdate, normalizeWpcomMcpSettings } from '../use-mcp-settings';
+import { getRemoteAbilitiesDefaultEnabled } from '../utils';
 import McpWrite from '../write';
 
 jest.mock( 'lib/analytics', () => ( { tracks: { recordEvent: jest.fn() } } ), { virtual: true } );
@@ -167,6 +168,19 @@ describe( 'McpHub badges', () => {
 	} );
 } );
 
+describe( 'getRemoteAbilitiesDefaultEnabled', () => {
+	const allOn = [ [ 'a', { enabled: true } ] ];
+
+	test.each( [
+		[ allOn, false, false ],
+		[ [], true, true ],
+		[ allOn, undefined, true ],
+		[ [], undefined, false ],
+	] )( 'tools %j with server default %s gives %s', ( tools, serverDefault, expected ) => {
+		expect( getRemoteAbilitiesDefaultEnabled( tools, serverDefault ) ).toBe( expected );
+	} );
+} );
+
 describe( 'remote_groups settings payload', () => {
 	test( 'is read from user_overrides and sent back on update', () => {
 		const response = normalizeWpcomMcpSettings(
@@ -184,6 +198,17 @@ describe( 'remote_groups settings payload', () => {
 		expect(
 			prepareWpcomMcpUpdate( { sites: [ { remote_groups: { 'read:akismet': false } } ] } )
 		).toEqual( { remote_groups: { 'read:akismet': false } } );
+	} );
+
+	test.each( [
+		[
+			{ read: true, write: false },
+			{ read: true, write: false },
+		],
+		[ undefined, undefined ],
+	] )( 'passes remote_defaults %j through', ( remoteDefaults, expected ) => {
+		const response = normalizeWpcomMcpSettings( { remote_defaults: remoteDefaults }, 1 );
+		expect( response.mcp_abilities.remote_defaults ).toEqual( expected );
 	} );
 } );
 

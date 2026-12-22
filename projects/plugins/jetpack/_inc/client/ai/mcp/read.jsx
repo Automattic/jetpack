@@ -107,7 +107,10 @@ export default function McpRead( {
 		[ blogId, onUpdate ]
 	);
 
-	const remoteDefaultEnabled = getRemoteAbilitiesDefaultEnabled( readTools );
+	const remoteDefaultEnabled = getRemoteAbilitiesDefaultEnabled(
+		readTools,
+		mcpAbilities?.remote_defaults?.read
+	);
 	const publishedAbilities = remoteAbilities?.abilities ?? [];
 	const savedRemoteGroups = getSiteRemoteGroups( mcpAbilities, blogId );
 	const remoteOptIn = mcpAbilities?.remote_abilities_requiring_opt_in;
