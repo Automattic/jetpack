@@ -71,7 +71,7 @@ export default function SubscribersBody( {
 	// trip. Gated to the same import-capable audience as the completion poll so it never fetches on
 	// the Settings tab or for connection-gated users. Shares the query key the modal reads.
 	useNewsletterCategories( { enabled: importRefreshEnabled } );
-	// Same for the welcome email default, so the modal's checkbox doesn't wait on a WP.com round trip.
+	// Same for the welcome email default, so the modal's toggle doesn't wait on a WP.com round trip.
 	useWelcomeEmailDefault( importRefreshEnabled );
 
 	const [ isSelfOnly, setIsSelfOnly ] = useState( false );

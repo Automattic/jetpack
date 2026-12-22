@@ -11,7 +11,7 @@ import {
 import { decodeEntities } from '@wordpress/html-entities';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { check, cloudUpload, Icon } from '@wordpress/icons';
-import { Button, CheckboxControl, Dialog, Notice, Stack, Tabs, Text } from '@wordpress/ui';
+import { Button, Dialog, Notice, Stack, Tabs, Text } from '@wordpress/ui';
 import { useAddSubscribersMutation } from '../../data/use-add-subscribers-mutation';
 import { isJobInProgress, isJobStale, useImportJobs } from '../../data/use-import-jobs';
 import { useNewsletterCategories } from '../../data/use-newsletter-categories';
@@ -224,21 +224,21 @@ function getWelcomeEmailOffReason( reason: WelcomeEmailDefault[ 'reason' ] ): st
 }
 
 type WelcomeEmailFieldProps = {
-	// The user's choice, or undefined until they change the checkbox.
+	// The user's choice, or undefined until they change the toggle.
 	value: boolean | undefined;
 	onChange: ( next: boolean ) => void;
 	disabled: boolean;
 };
 
 /**
- * "Send a welcome email" checkbox, preselected from the site's default. Hidden when the default
+ * "Send a welcome email" toggle, preselected from the site's default. Hidden when the default
  * can't be loaded, which leaves the choice to WP.com as before.
  *
  * @param props          - Component props.
  * @param props.value    - The user's choice, if any.
  * @param props.onChange - Change handler.
  * @param props.disabled - Whether editing is blocked.
- * @return Checkbox, or null.
+ * @return Toggle, or null.
  */
 function WelcomeEmailField( {
 	value,
@@ -252,11 +252,12 @@ function WelcomeEmailField( {
 	}
 
 	return (
-		<CheckboxControl
+		<ToggleControl
+			__nextHasNoMarginBottom
 			label={ __( 'Send a welcome email', 'jetpack-newsletter' ) }
-			description={ getWelcomeEmailOffReason( data.reason ) ?? undefined }
+			help={ getWelcomeEmailOffReason( data.reason ) ?? undefined }
 			checked={ value ?? data.send_welcome_email }
-			onCheckedChange={ onChange }
+			onChange={ onChange }
 			disabled={ disabled }
 		/>
 	);

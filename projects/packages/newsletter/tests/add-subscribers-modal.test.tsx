@@ -46,8 +46,8 @@ describe( 'AddSubscribersModal welcome email option', () => {
 	it( 'preselects the site default and leaves the choice to WP.com until the user changes it', async () => {
 		renderModal();
 
-		const checkbox = await screen.findByRole( 'checkbox', { name: 'Send a welcome email' } );
-		expect( checkbox ).not.toBeChecked();
+		const toggle = await screen.findByRole( 'checkbox', { name: 'Send a welcome email' } );
+		expect( toggle ).not.toBeChecked();
 		expect(
 			screen.getByText( 'Off by default while your site is in Coming Soon mode.' )
 		).toBeInTheDocument();
@@ -56,7 +56,7 @@ describe( 'AddSubscribersModal welcome email option', () => {
 		expect( mockAddSubscribers ).toHaveBeenCalledWith( [ 'reader@example.com' ], [], undefined );
 	} );
 
-	it( 'sends an opt-out once the user unchecks a default-on checkbox', async () => {
+	it( 'sends an opt-out once the user turns off a default-on toggle', async () => {
 		mockFetchWelcomeEmailDefault.mockResolvedValue( { send_welcome_email: true, reason: 'live' } );
 		renderModal();
 
@@ -85,11 +85,11 @@ describe( 'AddSubscribersModal welcome email option', () => {
 		expect( mockFetchWelcomeEmailDefault ).toHaveBeenCalledTimes( 1 );
 	} );
 
-	it( 'hides the checkbox when the default fails to load', async () => {
+	it( 'hides the toggle when the default fails to load', async () => {
 		mockFetchWelcomeEmailDefault.mockRejectedValue( new Error( 'Not found' ) );
 		const { queryClient } = renderModal();
 
-		// Wait for the error state: the checkbox is also hidden while the default is loading.
+		// Wait for the error state: the toggle is also hidden while the default is loading.
 		await waitFor( () =>
 			expect( queryClient.getQueryState( [ 'welcome-email-default' ] )?.status ).toBe( 'error' )
 		);
