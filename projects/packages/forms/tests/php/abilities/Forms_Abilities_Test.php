@@ -3,7 +3,6 @@
  * Unit tests for Jetpack Forms Abilities
  *
  * @package automattic/jetpack-forms
- * @phan-file-suppress PhanPluginUnreachableCode -- markTestSkipped throws but Phan doesn't know that
  * @phan-file-suppress PhanPluginDuplicateAdjacentStatement -- Intentional for idempotency test
  */
 
@@ -156,11 +155,6 @@ class Forms_Abilities_Test extends BaseTestCase {
 	 * get-status-counts abilities would silently disappear.
 	 */
 	public function test_init_registers_abilities_even_when_rollout_filter_is_disabled() {
-		if ( ! function_exists( 'wp_get_abilities' ) ) {
-			$this->markTestSkipped( 'Abilities API query functions not available' );
-			return;
-		}
-
 		add_filter( 'jetpack_wp_abilities_enabled', '__return_false' );
 
 		try {
@@ -196,33 +190,22 @@ class Forms_Abilities_Test extends BaseTestCase {
 			do_action( 'wp_abilities_api_init' );
 		}
 
-		// If Abilities API is available, verify abilities are registered
-		if ( function_exists( 'wp_get_abilities' ) ) {
-			$abilities       = wp_get_abilities();
-			$forms_abilities = array_filter(
-				$abilities,
-				function ( $ability ) {
-					return str_starts_with( $ability->get_name(), 'jetpack-forms/' );
-				}
-			);
+		// Verify abilities are registered.
+		$abilities       = wp_get_abilities();
+		$forms_abilities = array_filter(
+			$abilities,
+			function ( $ability ) {
+				return str_starts_with( $ability->get_name(), 'jetpack-forms/' );
+			}
+		);
 
-			$this->assertGreaterThan( 0, count( $forms_abilities ), 'At least one Jetpack Forms ability should be registered' );
-		} else {
-			// Abilities API not available - abilities should still be registered via wp_register_ability
-			// We can't verify without wp_get_abilities, but initialization should not fail
-			$this->assertTrue( true, 'Abilities initialization completed (Abilities API query functions not available)' );
-		}
+		$this->assertGreaterThan( 0, count( $forms_abilities ), 'At least one Jetpack Forms ability should be registered' );
 	}
 
 	/**
 	 * Test that all expected abilities are registered.
 	 */
 	public function test_all_abilities_registered() {
-		if ( ! function_exists( 'wp_get_abilities' ) ) {
-			$this->markTestSkipped( 'Abilities API query functions not available' );
-			return;
-		}
-
 		$this->simulate_doing_wp_abilities_categories_init_action();
 		Forms_Abilities::register_category();
 
@@ -266,11 +249,6 @@ class Forms_Abilities_Test extends BaseTestCase {
 	 * Test ability execution - get form responses (empty list is okay).
 	 */
 	public function test_get_form_responses_ability() {
-		if ( ! function_exists( 'wp_get_ability' ) ) {
-			$this->markTestSkipped( 'Abilities API functions not available' );
-			return;
-		}
-
 		$this->simulate_doing_wp_abilities_categories_init_action();
 		Forms_Abilities::register_category();
 
@@ -297,11 +275,6 @@ class Forms_Abilities_Test extends BaseTestCase {
 	 * Test ability execution - get status counts.
 	 */
 	public function test_get_status_counts_ability() {
-		if ( ! function_exists( 'wp_get_ability' ) ) {
-			$this->markTestSkipped( 'Abilities API functions not available' );
-			return;
-		}
-
 		$this->simulate_doing_wp_abilities_categories_init_action();
 		Forms_Abilities::register_category();
 
@@ -383,11 +356,6 @@ class Forms_Abilities_Test extends BaseTestCase {
 	 * Test that ability category is registered.
 	 */
 	public function test_ability_category_registered() {
-		if ( ! function_exists( 'wp_has_ability_category' ) ) {
-			$this->markTestSkipped( 'Abilities API category functions not available' );
-			return;
-		}
-
 		$this->simulate_doing_wp_abilities_categories_init_action();
 		Forms_Abilities::register_category();
 
@@ -1845,9 +1813,6 @@ class Forms_Abilities_Test extends BaseTestCase {
 	 * @return \WP_Ability
 	 */
 	private function ability( string $name ): \WP_Ability {
-		if ( ! function_exists( 'wp_get_ability' ) ) {
-			$this->markTestSkipped( 'Abilities API functions not available' );
-		}
 		$this->simulate_doing_wp_abilities_categories_init_action();
 		Forms_Abilities::register_category();
 
@@ -2066,9 +2031,6 @@ class Forms_Abilities_Test extends BaseTestCase {
 	 */
 	#[DataProvider( 'provide_export_roles' )]
 	public function test_export_responses_runs_only_for_users_who_can_export( $role, $allowed ) {
-		if ( ! function_exists( 'wp_get_ability' ) ) {
-			$this->markTestSkipped( 'Abilities API functions not available' );
-		}
 		$this->simulate_doing_wp_abilities_categories_init_action();
 		Forms_Abilities::register_category();
 		$this->simulate_doing_wp_abilities_init_action();

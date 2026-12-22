@@ -7,7 +7,6 @@
 
 namespace Automattic\Jetpack\Search;
 
-use Automattic\Jetpack\Constants;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -89,7 +88,6 @@ class Ai_Answer_Render_Test extends TestCase {
 		// option here too — a failed assertion must not leak it into later tests.
 		delete_option( AI_Answers::ENABLED_OPTION );
 		Search_Blocks::reset_supports_paid_search_cache();
-		Constants::clear_single_constant( 'WP_AI_SUPPORT' );
 		remove_filter( 'wp_supports_ai', '__return_false' );
 		remove_filter( 'wp_supports_ai', '__return_true' );
 		$this->remove_ai_master_filters();
@@ -98,18 +96,12 @@ class Ai_Answer_Render_Test extends TestCase {
 	}
 
 	/**
-	 * Set the host's AI support through whichever mechanism this WordPress has:
-	 * core's wp_supports_ai() filter where the function exists, the raw
-	 * WP_AI_SUPPORT constant on versions that predate it.
+	 * Set the host's AI support through core's wp_supports_ai() filter.
 	 *
 	 * @param bool $supported Whether the host supports AI.
 	 */
 	private function set_host_ai_support( bool $supported ): void {
-		if ( function_exists( 'wp_supports_ai' ) ) {
-			add_filter( 'wp_supports_ai', $supported ? '__return_true' : '__return_false' );
-			return;
-		}
-		Constants::set_constant( 'WP_AI_SUPPORT', $supported );
+		add_filter( 'wp_supports_ai', $supported ? '__return_true' : '__return_false' );
 	}
 
 	/**
