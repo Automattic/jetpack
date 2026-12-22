@@ -194,7 +194,8 @@ class AutoloadGenerator {
 		} else {
 			$path = $filesystem->normalizePath( $filesystem->findShortestPath( $basePath, $path, true ) );
 			if ( ! $filesystem->isAbsolutePath( $path ) ) {
-				$prefix = 'dirname(__DIR__, 2) . ';
+				// Nested, because opcache on PHP 7.4 and 8.0 folds only the one-argument dirname().
+				$prefix = 'dirname(dirname(__DIR__)) . ';
 				$path   = '/' . $path;
 			}
 		}

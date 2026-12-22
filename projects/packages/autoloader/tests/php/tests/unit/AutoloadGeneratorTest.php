@@ -49,9 +49,9 @@ class AutoloadGeneratorTest extends TestCase {
 	public static function path_code_provider() {
 		return array(
 			'vendor file'           => array( '/plugin/vendor/automattic/pkg/src/x.php', "dirname(__DIR__) . '/automattic/pkg/src/x.php'" ),
-			'base file, relative'   => array( 'src/x.php', "dirname(__DIR__, 2) . '/src/x.php'" ),
-			'base file, absolute'   => array( '/plugin/includes/x.php', "dirname(__DIR__, 2) . '/includes/x.php'" ),
-			'outside the base path' => array( '/elsewhere/x.php', "dirname(__DIR__, 2) . '/../elsewhere/x.php'" ),
+			'base file, relative'   => array( 'src/x.php', "dirname(dirname(__DIR__)) . '/src/x.php'" ),
+			'base file, absolute'   => array( '/plugin/includes/x.php', "dirname(dirname(__DIR__)) . '/includes/x.php'" ),
+			'outside the base path' => array( '/elsewhere/x.php', "dirname(dirname(__DIR__)) . '/../elsewhere/x.php'" ),
 			'phar in vendor'        => array( '/plugin/vendor/pkg/lib.phar/src/x.php', "'phar://' . dirname(__DIR__) . '/pkg/lib.phar/src/x.php'" ),
 		);
 	}
