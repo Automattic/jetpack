@@ -204,7 +204,7 @@ export default function PaywallRulesSection( {
 				</Stack>
 			</Card.Header>
 			<Card.Content>
-				<Stack direction="column" gap="xl" align="start">
+				<Stack direction="column" gap="xl" align={ rules.length ? 'stretch' : 'start' }>
 					{ options.canEdit || rules.length ? (
 						<Text render={ <p /> }>
 							{ __(

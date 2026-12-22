@@ -148,10 +148,13 @@ export default function PaywallRuleDialog( {
 	const showTierControl = paid && ( options.tiers.length > 1 || tier > 0 );
 	const tierControlProps = {
 		label: __( 'Newsletter tier', 'jetpack-newsletter' ),
-		description: __(
-			'Subscribers on other tiers can also read these posts if they pay the same or more in the same currency. Monthly and yearly prices are compared separately.',
-			'jetpack-newsletter'
-		),
+		description:
+			tier > 0 && selected
+				? __(
+						'Subscribers on other tiers can also read these posts if they pay the same or more in the same currency. Monthly and yearly prices are compared separately.',
+						'jetpack-newsletter'
+					)
+				: undefined,
 		items: plans,
 		disabled: saving,
 	};

@@ -217,6 +217,16 @@ it( 'keeps draft tier changes until the administrator confirms discard', async (
 	expect( restApi.updateSettings ).not.toHaveBeenCalled();
 } );
 
+it( 'shows the price comparison only while a specific tier is selected', async () => {
+	render( <PaywallRulesSection state={ state } options={ options } onChange={ jest.fn() } /> );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Edit Travel' } ) );
+	const all = await screen.findByRole( 'radio', { name: 'All paid subscribers' } );
+	fireEvent.click( all );
+	expect( screen.queryByText( /Subscribers on other tiers/ ) ).not.toBeInTheDocument();
+	fireEvent.click( screen.getByRole( 'radio', { name: 'Silver' } ) );
+	await expect( screen.findByText( /Subscribers on other tiers/ ) ).resolves.toBeInTheDocument();
+} );
+
 it( 'searches five tiers and saves the selected tier ID', async () => {
 	const next = { ...state, rules: [ { ...rule, tier_id: 42 }, other ] };
 	const onChange = jest.fn();
@@ -227,6 +237,7 @@ it( 'searches five tiers and saves the selected tier ID', async () => {
 	fireEvent.click( screen.getByRole( 'button', { name: 'Edit Travel' } ) );
 	const picker = await screen.findByRole( 'combobox', { name: 'Newsletter tier' } );
 	expect( picker ).toHaveTextContent( 'Gold' );
+	expect( screen.getByText( /Subscribers on other tiers/ ) ).toBeInTheDocument();
 	fireEvent.click( picker );
 	fireEvent.change( await screen.findByPlaceholderText( 'Search' ), {
 		target: { value: 'found' },
@@ -251,9 +262,11 @@ it( 'requires an explicit selection to replace a deleted tier with all paid subs
 	const picker = await screen.findByRole( 'combobox', { name: 'Newsletter tier' } );
 	const save = screen.getByRole( 'button', { name: 'Save changes' } );
 	expect( screen.getByText( /This plan is unavailable/ ) ).toBeInTheDocument();
+	expect( screen.queryByText( /Subscribers on other tiers/ ) ).not.toBeInTheDocument();
 	expect( save ).toHaveAttribute( 'aria-disabled', 'true' );
 	fireEvent.click( picker );
 	fireEvent.click( await screen.findByRole( 'option', { name: 'All paid subscribers' } ) );
+	expect( screen.queryByText( /Subscribers on other tiers/ ) ).not.toBeInTheDocument();
 	fireEvent.click( save );
 	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 	expect( restApi.updateSettings ).toHaveBeenCalledWith( {
