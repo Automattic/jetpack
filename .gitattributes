@@ -55,10 +55,12 @@ projects/plugins/*/vendor/automattic/jetpack-autoloader/**        production-exc
 projects/plugins/*/vendor/automattic/jetpack-composer-plugin/**   production-exclude
 
 # For our own packages, we can safely trim even more.
+projects/plugins/*/vendor/automattic/*/CHANGELOG.md               production-exclude
 projects/plugins/*/vendor/automattic/*/composer.json              production-exclude
 projects/plugins/*/vendor/automattic/*/LICENSE.txt                production-exclude
 projects/plugins/*/vendor/automattic/*/SECURITY.md                production-exclude
 projects/plugins/*/vendor/automattic/*/**/README.md               production-exclude
+projects/plugins/*/jetpack_vendor/automattic/*/CHANGELOG.md       production-exclude
 projects/plugins/*/jetpack_vendor/automattic/*/composer.json      production-exclude
 projects/plugins/*/jetpack_vendor/automattic/*/LICENSE.txt        production-exclude
 projects/plugins/*/jetpack_vendor/automattic/*/SECURITY.md        production-exclude
