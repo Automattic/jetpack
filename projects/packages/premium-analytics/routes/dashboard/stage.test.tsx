@@ -113,8 +113,9 @@ jest.mock( '@jetpack-premium-analytics/externals', () => {
 
 	const JetpackFooter = () => <footer>Jetpack footer</footer>;
 	const Icon = () => null;
+	const Spinner = () => null;
 
-	return { Icon, JetpackFooter, Stack, VisuallyHidden };
+	return { Icon, JetpackFooter, Spinner, Stack, VisuallyHidden };
 } );
 
 jest.mock( '@jetpack-premium-analytics/routing', () => ( {
