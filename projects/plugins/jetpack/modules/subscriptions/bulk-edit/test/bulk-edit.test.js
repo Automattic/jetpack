@@ -50,15 +50,15 @@ const renderBulkEditDom = posts => {
 		</form>
 		<div id="jp-bulk-email" class="notice notice-warning inline" style="clear:both" hidden>
 			<div data-jp-bulk-mode="multiple" hidden>
-				<p>These posts won't be emailed to your subscribers.</p>
+				<p>These posts won't be emailed to your subscribers unless you check the box below.</p>
 				<p><label><input type="hidden" name="jetpack_bulk_email" value="skip" disabled /><input type="checkbox" name="jetpack_bulk_email" value="send" disabled /> Send a separate email for each post</label></p>
 				<p>Posts to publish: <span class="jp-bulk-email-count"></span></p>
 			</div>
 			<div data-jp-bulk-mode="single" hidden>
-				<p>This post will be emailed to your subscribers.</p>
+				<p>This post will be emailed to your subscribers unless you check the box below.</p>
 				<p><label><input type="hidden" name="jetpack_bulk_email" value="send" disabled /><input type="checkbox" name="jetpack_bulk_email" value="skip" disabled /> Don't email subscribers</label></p>
 			</div>
-			<p data-jp-bulk-subs hidden>Email subscribers: <span></span></p>
+			<p data-jp-bulk-subs hidden>Total email subscribers: <span></span></p>
 		</div>
 	`;
 
@@ -127,7 +127,11 @@ describe( 'Bulk Edit newsletter email notice', () => {
 
 		await user.selectOptions( screen.getByLabelText( 'Status' ), 'publish' );
 
-		expect( screen.getByText( "These posts won't be emailed to your subscribers." ) ).toBeVisible();
+		expect(
+			screen.getByText(
+				"These posts won't be emailed to your subscribers unless you check the box below."
+			)
+		).toBeVisible();
 		expect( screen.getByText( /Posts to publish:/ ) ).toHaveTextContent( 'Posts to publish: 2' );
 		const checkbox = screen.getByRole( 'checkbox', {
 			name: 'Send a separate email for each post',
@@ -138,7 +142,7 @@ describe( 'Bulk Edit newsletter email notice', () => {
 			jetpack_bulk_email: 'skip',
 		} );
 		expect( speakMock ).toHaveBeenCalledWith(
-			"These posts won't be emailed to your subscribers.",
+			"These posts won't be emailed to your subscribers unless you check the box below.",
 			'polite'
 		);
 
@@ -159,7 +163,11 @@ describe( 'Bulk Edit newsletter email notice', () => {
 
 		await user.selectOptions( screen.getByLabelText( 'Status' ), 'publish' );
 
-		expect( screen.getByText( 'This post will be emailed to your subscribers.' ) ).toBeVisible();
+		expect(
+			screen.getByText(
+				'This post will be emailed to your subscribers unless you check the box below.'
+			)
+		).toBeVisible();
 		const singleBox = screen.getByRole( 'checkbox', { name: "Don't email subscribers" } );
 		expect( singleBox ).not.toBeChecked();
 		expect( getSubmittedData() ).toStrictEqual( {
@@ -257,11 +265,13 @@ describe( 'Bulk Edit newsletter email notice', () => {
 		const statusSelect = screen.getByLabelText( 'Status' );
 		await user.selectOptions( statusSelect, 'publish' );
 
-		const subsLine = screen.getByText( /Email subscribers:/ );
+		const subsLine = screen.getByText( /Total email subscribers:/ );
 		await waitFor( () => {
 			expect( subsLine ).toBeVisible();
 		} );
-		expect( subsLine ).toHaveTextContent( `Email subscribers: ${ ( 1250 ).toLocaleString() }` );
+		expect( subsLine ).toHaveTextContent(
+			`Total email subscribers: ${ ( 1250 ).toLocaleString() }`
+		);
 
 		await user.selectOptions( statusSelect, '-1' );
 		await user.selectOptions( statusSelect, 'publish' );
@@ -291,6 +301,6 @@ describe( 'Bulk Edit newsletter email notice', () => {
 		} );
 		await fetchPromise.catch( () => {} );
 
-		expect( screen.getByText( /Email subscribers:/ ) ).not.toBeVisible();
+		expect( screen.getByText( /Total email subscribers:/ ) ).not.toBeVisible();
 	} );
 } );

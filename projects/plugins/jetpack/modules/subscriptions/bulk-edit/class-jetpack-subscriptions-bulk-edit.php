@@ -37,15 +37,15 @@ class Jetpack_Subscriptions_Bulk_Edit {
 		?>
 		<div id="jp-bulk-email" class="notice notice-warning inline" style="clear:both" hidden>
 			<div data-jp-bulk-mode="multiple" hidden>
-				<p><?php esc_html_e( "These posts won't be emailed to your subscribers.", 'jetpack' ); ?></p>
+				<p><?php esc_html_e( "These posts won't be emailed to your subscribers unless you check the box below.", 'jetpack' ); ?></p>
 				<p><label><input type="hidden" name="jetpack_bulk_email" value="skip" disabled /><input type="checkbox" name="jetpack_bulk_email" value="send" disabled /> <?php esc_html_e( 'Send a separate email for each post', 'jetpack' ); ?></label></p>
 				<p><?php /* translators: %s is the number of unpublished posts selected to publish. */ echo wp_kses( sprintf( __( 'Posts to publish: %s', 'jetpack' ), $count ), $allow ); ?></p>
 			</div>
 			<div data-jp-bulk-mode="single" hidden>
-				<p><?php esc_html_e( 'This post will be emailed to your subscribers.', 'jetpack' ); ?></p>
+				<p><?php esc_html_e( 'This post will be emailed to your subscribers unless you check the box below.', 'jetpack' ); ?></p>
 				<p><label><input type="hidden" name="jetpack_bulk_email" value="send" disabled /><input type="checkbox" name="jetpack_bulk_email" value="skip" disabled /> <?php esc_html_e( "Don't email subscribers", 'jetpack' ); ?></label></p>
 			</div>
-			<p data-jp-bulk-subs hidden><?php /* translators: %s is the number of email subscribers on the site. */ echo wp_kses( sprintf( __( 'Email subscribers: %s', 'jetpack' ), '<span></span>' ), $allow ); ?></p>
+			<p data-jp-bulk-subs hidden><?php /* translators: %s is the number of email subscribers on the site. */ echo wp_kses( sprintf( __( 'Total email subscribers: %s', 'jetpack' ), '<span></span>' ), $allow ); ?></p>
 		</div>
 		<?php
 	}
