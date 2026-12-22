@@ -15,16 +15,12 @@
 	let fetched = false;
 
 	function update() {
-		let count = 0;
-		for ( const btn of bulkTitles.querySelectorAll( 'button.ntdelbutton[id^="_"]' ) ) {
+		const buttons = [ ...bulkTitles.querySelectorAll( 'button.ntdelbutton[id^="_"]' ) ];
+		const count = buttons.filter( btn => {
 			const row = document.getElementById( 'inline_' + btn.id.slice( 1 ) );
-			if ( row?.querySelector( '._status' )?.textContent.trim() !== 'publish' ) {
-				count += 1;
-			}
-		}
-		for ( const span of box.querySelectorAll( '.jp-bulk-email-count' ) ) {
-			span.textContent = count.toLocaleString();
-		}
+			return row?.querySelector( '._status' )?.textContent.trim() !== 'publish';
+		} ).length;
+		box.querySelector( '.jp-bulk-email-count' ).textContent = count.toLocaleString();
 
 		const block = count >= 2 ? multiple : single;
 		const next = status.value === 'publish' && count > 0 ? block : null;

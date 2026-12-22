@@ -72,32 +72,23 @@ class Jetpack_Subscriptions_Bulk_Edit {
 				$ids[] = $id;
 			}
 		}
-		if ( empty( $ids ) ) {
-			return;
-		}
 		$default   = count( $ids ) >= 2 ? 'skip' : 'send';
 		$requested = isset( $_REQUEST['jetpack_bulk_email'] ) && is_string( $_REQUEST['jetpack_bulk_email'] ) ? sanitize_key( wp_unslash( $_REQUEST['jetpack_bulk_email'] ) ) : '';
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 		$choice = in_array( $requested, array( 'send', 'skip' ), true ) ? $requested : $default;
 
-		$skip = null;
+		$skip = static function ( $post_id, $data ) use ( $ids ) {
+			if ( in_array( (int) $post_id, $ids, true ) && in_array( $data['post_status'] ?? '', array( 'publish', 'future' ), true ) ) {
+				update_post_meta( (int) $post_id, '_jetpack_dont_email_post_to_subs', 1 );
+			}
+		};
 		if ( 'skip' === $choice ) {
-			$skip = static function ( $post_id, $data ) use ( $ids ) {
-				if ( in_array( (int) $post_id, $ids, true ) && in_array( $data['post_status'] ?? '', array( 'publish', 'future' ), true ) ) {
-					update_post_meta( (int) $post_id, '_jetpack_dont_email_post_to_subs', 1 );
-				}
-			};
 			add_action( 'pre_post_update', $skip, 10, 2 );
 		}
 
-		$track = null;
 		$track = static function ( $updated ) use ( $ids, $choice, $default, $skip, &$track ) {
-			if ( $skip ) {
-				remove_action( 'pre_post_update', $skip, 10 );
-			}
-			if ( is_callable( $track ) ) {
-				remove_action( 'bulk_edit_posts', $track, 10 );
-			}
+			remove_action( 'pre_post_update', $skip );
+			remove_action( 'bulk_edit_posts', $track );
 			$count = 0;
 			foreach ( array_intersect( $ids, array_map( 'absint', (array) $updated ) ) as $id ) {
 				if ( 'publish' === get_post_status( $id ) ) {
@@ -111,29 +102,20 @@ class Jetpack_Subscriptions_Bulk_Edit {
 					'changed_default' => $choice !== $default,
 				);
 				$record = static function () use ( $props ) {
-					self::record( $props );
+					if ( ! ( new Host() )->is_wpcom_simple() ) {
+						( new Tracking() )->record_user_event( 'newsletter_bulk_publish', $props );
+						return;
+					}
+					if ( ! function_exists( 'tracks_record_event' ) && function_exists( 'require_lib' ) ) {
+						require_lib( 'tracks/client' );
+					}
+					if ( function_exists( 'tracks_record_event' ) ) {
+						tracks_record_event( wp_get_current_user(), 'jetpack_newsletter_bulk_publish', $props );
+					}
 				};
 				add_action( 'shutdown', $record );
 			}
 		};
 		add_action( 'bulk_edit_posts', $track );
-	}
-
-	/**
-	 * Record a bulk-publish Tracks event.
-	 *
-	 * @param array $props Event properties.
-	 */
-	private static function record( array $props ) {
-		if ( ! ( new Host() )->is_wpcom_simple() ) {
-			( new Tracking() )->record_user_event( 'newsletter_bulk_publish', $props );
-			return;
-		}
-		if ( ! function_exists( 'tracks_record_event' ) && function_exists( 'require_lib' ) ) {
-			require_lib( 'tracks/client' );
-		}
-		if ( function_exists( 'tracks_record_event' ) ) {
-			tracks_record_event( wp_get_current_user(), 'jetpack_newsletter_bulk_publish', $props );
-		}
 	}
 }
