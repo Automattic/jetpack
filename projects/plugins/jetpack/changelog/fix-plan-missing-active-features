@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Plans: Prevent a fatal error when WordPress.com sends a plan without a list of active features.
