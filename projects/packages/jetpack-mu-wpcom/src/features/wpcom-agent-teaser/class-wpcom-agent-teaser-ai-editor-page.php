@@ -134,14 +134,16 @@ class WPCOM_Agent_Teaser_AI_Editor_Page extends WPCOM_WP_Build_Page {
 	}
 
 	/**
-	 * The state the page's boot script reads: the upgrade link, and the teaser's video, poster and tour links.
+	 * The state the page's boot script reads: the arm its Tracks events record, the upgrade link, and the teaser's
+	 * video, poster and tour links.
 	 *
-	 * @return array{upgradeUrl: string, videoUrl: string, posterUrl: string, tourUrl: string}
+	 * @return array{variation: string, upgradeUrl: string, videoUrl: string, posterUrl: string, tourUrl: string}
 	 */
 	public static function get_initial_state() {
 		$content = \WPCOM_Agent_Teaser::get_content();
 
 		return array(
+			'variation'  => \WPCOM_Agent_Teaser::TREATMENT,
 			'upgradeUrl' => \WPCOM_Agent_Teaser::get_upgrade_url(
 				self::SOURCE,
 				\WPCOM_Agent_Teaser::get_site_editor_return_url(),

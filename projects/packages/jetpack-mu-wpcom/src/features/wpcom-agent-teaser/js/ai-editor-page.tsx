@@ -9,6 +9,7 @@ declare global {
 	interface Window {
 		/** WPCOM_Agent_Teaser_AI_Editor_Page::INITIAL_STATE_VAR. */
 		wpcomAgentTeaserAiEditorInitialState: {
+			variation: string;
 			upgradeUrl: string;
 			videoUrl: string;
 			posterUrl: string;
@@ -26,11 +27,12 @@ const SECTION = 'ai-editor-page';
  * @return The page.
  */
 export function AiEditorPage() {
-	const { upgradeUrl, videoUrl, posterUrl, tourUrl } = window.wpcomAgentTeaserAiEditorInitialState;
+	const { variation, upgradeUrl, videoUrl, posterUrl, tourUrl } =
+		window.wpcomAgentTeaserAiEditorInitialState;
 
 	useEffect( () => {
-		recordTeaserEvent( 'calypso_agents_manager_teaser_view', { section: SECTION } );
-	}, [] );
+		recordTeaserEvent( 'calypso_agents_manager_teaser_view', { section: SECTION, variation } );
+	}, [ variation ] );
 
 	return (
 		<Stack
@@ -54,7 +56,7 @@ export function AiEditorPage() {
 					className="wpcom-agent-teaser-ai-editor-page__description"
 				>
 					{ __(
-						'Share your idea and the Agent builds your site. After that, just ask: new colors, a different layout, a better headline.',
+						'An AI agent, built right into your site. Ask it to refine your copy, update your design, or handle day-to-day tasks.',
 						'jetpack-mu-wpcom'
 					) }
 				</Text>
@@ -68,6 +70,7 @@ export function AiEditorPage() {
 						onClick={ () =>
 							recordTeaserEvent( 'calypso_agents_manager_teaser_upgrade_click', {
 								section: SECTION,
+								variation,
 								use_beacon: true,
 							} )
 						}
@@ -83,10 +86,7 @@ export function AiEditorPage() {
 					render={ <p /> }
 					className="wpcom-agent-teaser-ai-editor-page__note"
 				>
-					{ __(
-						'Included in every paid plan, with a 14-day money-back guarantee.',
-						'jetpack-mu-wpcom'
-					) }
+					{ __( 'Included in every paid plan, with a money-back guarantee.', 'jetpack-mu-wpcom' ) }
 				</Text>
 			</Stack>
 			<AgentTeaserVideo videoUrl={ videoUrl } posterUrl={ posterUrl } />
