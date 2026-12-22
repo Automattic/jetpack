@@ -49,13 +49,19 @@ function useViewsValue( reportParams: ReportParams ) {
 	} ) );
 }
 
-// Comments and likes are lifetime totals, so no period of theirs compares with another.
+// Comments and likes are lifetime totals: under comparison the tile keeps its layout but shows no delta.
 function useLikesValue( reportParams: ReportParams ) {
-	return usePostHighlightValue( reportParams, state => ( { value: state.likes } ) );
+	return usePostHighlightValue( reportParams, state => ( {
+		value: state.likes,
+		previousValue: state.hasComparison ? null : undefined,
+	} ) );
 }
 
 function useCommentsValue( reportParams: ReportParams ) {
-	return usePostHighlightValue( reportParams, state => ( { value: state.comments } ) );
+	return usePostHighlightValue( reportParams, state => ( {
+		value: state.comments,
+		previousValue: state.hasComparison ? null : undefined,
+	} ) );
 }
 
 /**

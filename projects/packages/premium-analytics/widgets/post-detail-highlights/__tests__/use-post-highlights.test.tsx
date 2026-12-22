@@ -53,6 +53,7 @@ describe( 'usePostHighlights', () => {
 
 		expect( result.current.views ).toBe( 8 );
 		expect( result.current.viewsPrevious ).toBeUndefined();
+		expect( result.current.hasComparison ).toBe( false );
 		expect( result.current.comments ).toBe( 8 );
 		expect( result.current.likes ).toBe( 24 );
 	} );
@@ -77,6 +78,7 @@ describe( 'usePostHighlights', () => {
 
 		expect( result.current.views ).toBe( 12 );
 		expect( result.current.viewsPrevious ).toBe( 5 );
+		expect( result.current.hasComparison ).toBe( true );
 	} );
 
 	it( 'reports a null comparison when comparison is on but a bound is missing or malformed', async () => {
@@ -97,6 +99,7 @@ describe( 'usePostHighlights', () => {
 
 		await waitFor( () => expect( result.current.hasData ).toBe( true ) );
 
+		expect( result.current.hasComparison ).toBe( true );
 		expect( result.current.viewsPrevious ).toBeNull();
 	} );
 
@@ -117,6 +120,7 @@ describe( 'usePostHighlights', () => {
 
 		await waitFor( () => expect( result.current.hasData ).toBe( true ) );
 
+		expect( result.current.hasComparison ).toBe( false );
 		expect( result.current.viewsPrevious ).toBeUndefined();
 	} );
 

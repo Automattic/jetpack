@@ -25,6 +25,8 @@ export interface PostHighlightsState {
 	comments: number;
 	/** Lifetime like count. */
 	likes: number;
+	/** Whether comparison is requested (`comp === '1'` in the report params). */
+	hasComparison: boolean;
 	isLoading: boolean;
 	isFetching: boolean;
 	isError: boolean;
@@ -92,6 +94,7 @@ export default function usePostHighlights(
 			viewsPrevious,
 			comments: data?.post?.comment_count ?? 0,
 			likes: data?.like_count ?? 0,
+			hasComparison,
 		};
 	}, [
 		data,
