@@ -1,7 +1,15 @@
 /**
  * External dependencies
  */
-import { addDays, format, parseISO, startOfMonth, startOfWeek } from 'date-fns';
+import {
+	addDays,
+	format,
+	parseISO,
+	startOfMonth,
+	startOfQuarter,
+	startOfWeek,
+	startOfYear,
+} from 'date-fns';
 /**
  * Internal dependencies
  */
@@ -22,7 +30,15 @@ export type RangeBucket = DayRange & {
 	date: string;
 };
 
-export type RangeBucketPeriod = 'day' | 'week' | 'month';
+export type RangeBucketPeriod = 'day' | 'week' | 'month' | 'quarter' | 'year';
+
+const CALENDAR_START: Record< RangeBucketPeriod, ( day: Date ) => Date > = {
+	day: day => day,
+	week: day => startOfWeek( day, { weekStartsOn: 1 } ),
+	month: startOfMonth,
+	quarter: startOfQuarter,
+	year: startOfYear,
+};
 
 /**
  * The days of a calendar bucket that fall in a range.
@@ -57,13 +73,7 @@ export function getRangeBuckets( range: DayRange, period: RangeBucketPeriod ): R
 		return [];
 	}
 
-	const first = parseISO( range.from );
-	let start = first;
-	if ( period === 'week' ) {
-		start = startOfWeek( first, { weekStartsOn: 1 } );
-	} else if ( period === 'month' ) {
-		start = startOfMonth( first );
-	}
+	const start = CALENDAR_START[ period ]( parseISO( range.from ) );
 
 	const buckets: RangeBucket[] = [];
 	for ( let date = format( start, 'yyyy-MM-dd' ); date <= range.to; ) {

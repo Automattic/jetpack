@@ -22,9 +22,9 @@ import { useEffect, useMemo } from 'react';
 /**
  * Internal dependencies
  */
+import { dailyIntervalExtension } from '../daily-interval-extension';
 import { useNoPublishedPosts } from '../use-no-published-posts';
 import { usePreviousPeriodShown } from '../use-previous-period-shown';
-import { trafficIntervalExtension } from './interval-extension';
 import { saveStatsV1ChartType } from './stats-v1-chart-type';
 import styles from './style.module.css';
 import useTrafficChart from './use-traffic-chart';
@@ -67,7 +67,7 @@ function TrafficChartInner( { chartType, interval }: TrafficChartInnerProps ) {
 		{ ...reportParams, interval },
 		TRAFFIC_PERIODS,
 		lockedIntervals,
-		trafficIntervalExtension( reportParams, chartType )
+		dailyIntervalExtension( reportParams, chartType )
 	);
 
 	// The bucket size drawn, not the saved one: the range may clamp it, and the click must open the bar it hit.

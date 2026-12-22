@@ -2,41 +2,45 @@
  * External dependencies
  */
 import {
+	hasComparisonEnabled,
 	useStatsPost,
 	type ReportParams,
-	type StatsChartBucketPeriod,
 	type StatsPostDay,
 } from '@jetpack-premium-analytics/data';
+import { getRangeBuckets, type DayRange } from '@jetpack-premium-analytics/datetime';
 import {
-	getRangeBuckets,
-	parseSiteDateTime,
-	type RangeBucket,
-} from '@jetpack-premium-analytics/datetime';
-import { toDayRange } from '@jetpack-premium-analytics/widgets-toolkit';
+	toDayRange,
+	type ComparisonPeriodStarts,
+} from '@jetpack-premium-analytics/widgets-toolkit';
 import { useMemo } from '@wordpress/element';
+/**
+ * Internal dependencies
+ */
+import type { PostViewsPeriod } from './widget';
 
 /**
- * One chart point: the first and last day of the bucket that fall in the range,
- * and the views summed into it.
+ * One window of the post's views, in the shape `buildMetricTab` reads.
  */
-export type PostViewsPoint = {
-	date: Date;
-	endDate?: Date;
-	value: number;
+type PostViewsReport = {
+	summary: { views: number };
+	data: Array< { date_start: string; date_end: string; views: number } >;
 };
 
 /**
- * Normalized Post views state: the view series plus the request's load/error
- * flags. `hasData` distinguishes the first load from refetches.
+ * Normalized Post views state: the view series of each period plus the request's
+ * load/error flags.
  */
 export interface PostViewsState {
-	current: PostViewsPoint[];
+	primary: PostViewsReport;
+	/** The compared period, while comparison is on. */
+	comparison?: PostViewsReport;
+	/** Where each period starts, so the chart pairs their buckets by day. */
+	periodStarts?: ComparisonPeriodStarts;
 	postType?: string;
 	isLoading: boolean;
 	isFetching: boolean;
 	isError: boolean;
 	isPlaceholderData: boolean;
-	hasData: boolean;
 	refetch: () => void;
 }
 
@@ -45,8 +49,14 @@ export interface PostViewsState {
  * genuine zeroes, not gaps. Bucketed client-side since the endpoint's `weeks`
  * field only covers a fixed recent window.
  */
-function bucketDays( days: StatsPostDay[], buckets: RangeBucket[] ): PostViewsPoint[] {
+function bucketDays(
+	days: StatsPostDay[],
+	range: DayRange | undefined,
+	period: PostViewsPeriod
+): PostViewsReport {
+	const buckets = range ? getRangeBuckets( range, period ) : [];
 	const totals = new Map< string, number >( buckets.map( bucket => [ bucket.date, 0 ] ) );
+	let views = 0;
 
 	for ( const day of days ) {
 		const bucket = buckets.find(
@@ -54,29 +64,30 @@ function bucketDays( days: StatsPostDay[], buckets: RangeBucket[] ): PostViewsPo
 		);
 		if ( bucket ) {
 			totals.set( bucket.date, ( totals.get( bucket.date ) ?? 0 ) + day.views );
+			views += day.views;
 		}
 	}
 
-	// `parseSiteDateTime` keeps the site-local day key round-tripping through the
-	// chart's same-zone labels; a null parse can't happen with `format()`-built keys.
-	return buckets.flatMap( bucket => {
+	return {
+		summary: { views },
 		// The clipped bounds, so the tooltip names a month the range cuts by its days.
-		const date = parseSiteDateTime( bucket.from );
-		const endDate = parseSiteDateTime( bucket.to );
-		const value = totals.get( bucket.date ) ?? 0;
-		return date ? [ endDate ? { date, endDate, value } : { date, value } ] : [];
-	} );
+		data: buckets.map( bucket => ( {
+			date_start: `${ bucket.from }T00:00:00`,
+			date_end: `${ bucket.to }T23:59:59`,
+			views: totals.get( bucket.date ) ?? 0,
+		} ) ),
+	};
 }
 
 /**
- * Fetch the scoped post's view trend and slice it to the report params' window
- * client-side. A `postId` of 0 disables the request; comparison params are
- * ignored since the post detail design has no period-over-period comparison.
+ * Fetch the scoped post's view trend and slice it to the report params' windows
+ * client-side: the history covers every day, so the comparison needs no second
+ * request. A `postId` of 0 disables the request.
  */
 export default function usePostViews(
 	postId: number,
 	reportParams: ReportParams,
-	period: StatsChartBucketPeriod
+	period: PostViewsPeriod
 ): PostViewsState {
 	const { data, isLoading, isFetching, isError, isPlaceholderData, refetch } = useStatsPost( {
 		postId,
@@ -84,22 +95,30 @@ export default function usePostViews(
 		fields: [ 'data', 'like_count', 'post' ],
 	} );
 
-	const current = useMemo( () => {
+	const periods = useMemo( () => {
 		const days = data?.data ?? [];
 		const range = toDayRange( reportParams.from, reportParams.to );
-		const buckets = range ? getRangeBuckets( range, period ) : [];
+		const primary = bucketDays( days, range, period );
+		const comparisonRange = hasComparisonEnabled( reportParams )
+			? toDayRange( reportParams.compare_from, reportParams.compare_to )
+			: undefined;
 
-		return bucketDays( days, buckets );
-	}, [ data, period, reportParams.from, reportParams.to ] );
+		return range && comparisonRange
+			? {
+					primary,
+					comparison: bucketDays( days, comparisonRange, period ),
+					periodStarts: { current: range.from, comparison: comparisonRange.from },
+				}
+			: { primary };
+	}, [ data, period, reportParams ] );
 
 	return {
-		current,
+		...periods,
 		postType: data?.post?.post_type,
 		isLoading,
 		isFetching,
 		isError,
 		isPlaceholderData,
-		hasData: !! data,
 		refetch,
 	};
 }
