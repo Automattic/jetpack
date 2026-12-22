@@ -192,6 +192,7 @@ function CategoriesField( {
 					__next40pxDefaultSize
 					__nextHasNoMarginBottom
 					__experimentalExpandOnFocus
+					className="jetpack-newsletter__categories-input"
 					help=""
 					label={ __( 'Categories', 'jetpack-newsletter' ) }
 					placeholder={ __( 'Type to add categories', 'jetpack-newsletter' ) }
