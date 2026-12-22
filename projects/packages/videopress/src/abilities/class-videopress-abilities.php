@@ -723,9 +723,8 @@ class VideoPress_Abilities extends Registrar {
 			);
 		}
 
-		// The delete hook skips WordPress.com without a valid GUID. Simple sites keep GUIDs outside post meta.
-		$is_linked = null !== $video['guid']
-			&& ( ( defined( 'IS_WPCOM' ) && IS_WPCOM ) || Utils::attachment_has_guid( $video['id'], $video['guid'] ) );
+		// The delete hook skips WordPress.com without a valid GUID.
+		$is_linked = Utils::attachment_has_guid( $video['id'], $video['guid'] );
 
 		// The media route runs the hook that deletes the video on WordPress.com and explains its failures.
 		$request = new WP_REST_Request( 'DELETE', self::MEDIA_ROUTE . '/' . $video['id'] );

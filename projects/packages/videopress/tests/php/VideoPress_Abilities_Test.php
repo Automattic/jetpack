@@ -786,7 +786,9 @@ class VideoPress_Abilities_Test extends BaseTestCase {
 		$this->add_post( 'https://videopress.com/v/' . self::GUID, 'publish', 'oembed_cache' );
 
 		$result = self::get_video_with_embeds( $id );
-		array_map( 'unregister_post_type', array_keys( $types ) );
+		foreach ( array_keys( $types ) as $type ) {
+			unregister_post_type( $type );
+		}
 
 		$this->assertEqualsCanonicalizing( array( $posts['vp_hidden_editor'], $posts['vp_public_plain'] ), $result['embeds'] );
 	}
