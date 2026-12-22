@@ -100,6 +100,7 @@ MANIFEST_CODE;
 	 * @return string $fileContent
 	 */
 	private static function buildFile( $fileName, $content ) {
+		// Generated entries no longer use $vendorDir or $baseDir; they stay so path code passed to buildManifest() that names them still works.
 		return <<<INCLUDE_FILE
 <?php
 
