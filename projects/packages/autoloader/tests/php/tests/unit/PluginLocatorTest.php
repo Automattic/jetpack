@@ -136,16 +136,30 @@ class PluginLocatorTest extends TestCase {
 	}
 
 	/**
-	 * Tests that stored network plugins are found when the object cache was flushed during the request.
+	 * Tests that stored network plugins are found when the option is not in the object cache yet.
 	 */
-	public function test_using_stored_option_finds_in_site_option_after_flush() {
+	public function test_using_stored_option_finds_in_uncached_site_option() {
 		add_test_site_option( 'test_plugin_paths', array( 'dummy_current/dummy_current.php' => 1 ) );
-		wp_cache_flush();
 		$this->path_processor->expects( $this->exactly( 2 ) )
 			->method( 'find_directory_with_autoloader' )
 			->willReturnCallback( fn( $file ) => 'dummy_current/dummy_current.php' === $file ? WP_PLUGIN_DIR . '/dummy_current' : false );
 
 		$plugin_paths = $this->locator->find_using_stored_option( 'test_plugin_paths', true );
+
+		$this->assertSame( array( WP_PLUGIN_DIR . '/dummy_current' ), $plugin_paths );
+	}
+
+	/**
+	 * Tests that stored plugins are found while WordPress is installing, as a network does not cache its options then.
+	 */
+	public function test_using_stored_option_finds_in_option_while_installing() {
+		add_test_option( 'test_plugin_paths', array( 'dummy_current/dummy_current.php' ) );
+		set_test_is_installing( true );
+		$this->path_processor->expects( $this->exactly( 2 ) )
+			->method( 'find_directory_with_autoloader' )
+			->willReturnCallback( fn( $file ) => 'dummy_current/dummy_current.php' === $file ? WP_PLUGIN_DIR . '/dummy_current' : false );
+
+		$plugin_paths = $this->locator->find_using_stored_option( 'test_plugin_paths' );
 
 		$this->assertSame( array( WP_PLUGIN_DIR . '/dummy_current' ), $plugin_paths );
 	}

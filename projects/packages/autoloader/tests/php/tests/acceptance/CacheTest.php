@@ -21,6 +21,11 @@ use PHPUnit\Framework\Attributes\TestWith;
 class CacheTest extends Acceptance_TestCase {
 
 	/**
+	 * An older version of the autoloader, for tests that need a second plugin that is not an mu-plugin.
+	 */
+	private const OLDER_VERSION = '2.6.0.0';
+
+	/**
 	 * The current plugin as an option's value: the site option has plugins as values, the network option as keys.
 	 */
 	private const ACTIVE_CURRENT = array(
@@ -290,6 +295,176 @@ class CacheTest extends Acceptance_TestCase {
 		$this->trigger_shutdown( true );
 
 		$this->assertAutoloaderCacheEquals( Test_Plugin_Factory::CURRENT );
+	}
+
+	/**
+	 * Tests that a plugin loaded by code is cached when its filter is gone by the time the options are read again.
+	 *
+	 * @dataProvider provide_option_filters
+	 *
+	 * @param bool   $sitewide Whether the filter is on the network option.
+	 * @param string $filter   The filter to use.
+	 */
+	#[DataProvider( 'provide_option_filters' )]
+	public function test_autoloader_caches_plugin_when_its_filter_runs_once( $sitewide, $filter ) {
+		set_test_is_multisite( $sitewide );
+
+		$callback = function () use ( $filter, &$callback ) {
+			remove_filter( $filter, $callback );
+			return self::ACTIVE_CURRENT;
+		};
+		add_filter( $filter, $callback );
+		$this->load_plugin_autoloader( Test_Plugin_Factory::CURRENT );
+		$this->trigger_shutdown( true );
+
+		$this->assertAutoloaderCacheEquals( Test_Plugin_Factory::CURRENT );
+	}
+
+	/**
+	 * Tests that a plugin loaded by code is cached when its filter is removed and another plugin has the latest autoloader.
+	 *
+	 * @dataProvider provide_option_filters
+	 *
+	 * @param bool   $sitewide Whether the filter is on the network option.
+	 * @param string $filter   The filter to use.
+	 */
+	#[DataProvider( 'provide_option_filters' )]
+	public function test_autoloader_caches_later_plugin_when_its_filter_is_removed( $sitewide, $filter ) {
+		set_test_is_multisite( $sitewide );
+		$this->load_plugin_autoloader( self::CURRENT_MU );
+
+		$callback = fn() => self::ACTIVE_CURRENT;
+		add_filter( $filter, $callback );
+		$this->load_plugin_autoloader( Test_Plugin_Factory::CURRENT );
+		remove_filter( $filter, $callback );
+		$this->trigger_shutdown( true );
+
+		$this->assertAutoloaderCacheEquals( array( self::CURRENT_MU, Test_Plugin_Factory::CURRENT ) );
+	}
+
+	/**
+	 * Tests that a plugin with an older autoloader is cached when only a filter marks it active.
+	 *
+	 * @dataProvider provide_option_filters
+	 *
+	 * @param bool   $sitewide Whether the filter is on the network option.
+	 * @param string $filter   The filter to use.
+	 */
+	#[DataProvider( 'provide_option_filters' )]
+	public function test_autoloader_caches_older_plugin_added_to_the_options_by_a_filter( $sitewide, $filter ) {
+		set_test_is_multisite( $sitewide );
+		$this->install_autoloaders( self::OLDER_VERSION );
+		$this->load_plugin_autoloader( self::CURRENT_MU );
+
+		$slug = basename( $this->get_autoloader_path( self::OLDER_VERSION ) );
+		add_filter( $filter, fn() => array( "$slug/$slug.php" => "$slug/$slug.php" ) );
+		$this->load_plugin_autoloader( self::OLDER_VERSION );
+		$this->trigger_shutdown( true );
+
+		$this->assertAutoloaderNotFoundUnknown( self::OLDER_VERSION );
+		$this->assertAutoloaderCacheEquals( array( self::CURRENT_MU, self::OLDER_VERSION ) );
+	}
+
+	/**
+	 * Tests that a deactivated plugin is not cached when a filter adds another plugin to the options.
+	 *
+	 * @dataProvider provide_option_filters
+	 *
+	 * @param bool   $sitewide Whether the filter is on the network option.
+	 * @param string $filter   The filter to use.
+	 */
+	#[DataProvider( 'provide_option_filters' )]
+	public function test_autoloader_does_not_cache_deactivated_plugin_when_a_filter_adds_another( $sitewide, $filter ) {
+		set_test_is_multisite( $sitewide );
+		$this->activate_autoloader( Test_Plugin_Factory::CURRENT, $sitewide );
+		add_filter( $filter, fn( $plugins ) => array_merge( (array) $plugins, array( 'other/other.php' => 'other/other.php' ) ) );
+
+		$this->load_plugin_autoloader( Test_Plugin_Factory::CURRENT );
+		add_test_option( 'active_plugins', array() );
+		add_test_site_option( 'active_sitewide_plugins', array() );
+		$this->trigger_shutdown( true );
+
+		$this->assertAutoloaderCacheEmpty();
+	}
+
+	/**
+	 * Tests that a plugin loaded by code is cached when the filter of all options marks it active.
+	 */
+	public function test_autoloader_caches_plugin_added_to_all_options_by_a_filter() {
+		add_filter( 'alloptions', fn( $options ) => array( 'active_plugins' => serialize( array_values( self::ACTIVE_CURRENT ) ) ) + $options ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- The filter receives serialized values.
+
+		$this->load_plugin_autoloader( Test_Plugin_Factory::CURRENT );
+		$this->trigger_shutdown( true );
+
+		$this->assertAutoloaderCacheEquals( Test_Plugin_Factory::CURRENT );
+	}
+
+	/**
+	 * Tests that a plugin is not cached when another request deactivates it right after an option is read.
+	 *
+	 * @dataProvider provide_deactivations_during_reads
+	 *
+	 * @param bool   $sitewide        Whether the plugin is active for the whole network.
+	 * @param string $filter          The filter that runs when the option is read.
+	 * @param bool   $before_loading  Whether the deactivation can happen as soon as the plugin loads.
+	 */
+	#[DataProvider( 'provide_deactivations_during_reads' )]
+	public function test_autoloader_does_not_cache_plugin_deactivated_during_a_read( $sitewide, $filter, $before_loading ) {
+		set_test_is_multisite( $sitewide );
+		$this->activate_autoloader( Test_Plugin_Factory::CURRENT, $sitewide );
+		$deactivate = function ( $value ) use ( $sitewide ) {
+			$sitewide ? add_test_site_option( 'active_sitewide_plugins', array() ) : add_test_option( 'active_plugins', array() );
+			return $value;
+		};
+
+		if ( $before_loading ) {
+			add_filter( $filter, $deactivate );
+		}
+		$this->load_plugin_autoloader( Test_Plugin_Factory::CURRENT );
+		add_filter( $filter, $deactivate );
+		$this->trigger_shutdown( true );
+
+		$this->assertAutoloaderCacheEmpty();
+	}
+
+	/**
+	 * Provides the filters of the options, with the times at which a deactivation can happen.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_deactivations_during_reads() {
+		$cases = array();
+		foreach ( self::provide_option_filters() as $option => $arguments ) {
+			$cases[ "$option while loading" ]  = array( ...$arguments, true );
+			$cases[ "$option while stopping" ] = array( ...$arguments, false );
+		}
+		return $cases;
+	}
+
+	/**
+	 * Tests that a plugin is not cached when it is deactivated after WordPress listed it but before it loads.
+	 *
+	 * @testWith [false]
+	 *           [true]
+	 *
+	 * @param bool $sitewide Whether the plugin is active for the whole network.
+	 */
+	#[TestWith( array( false ) )]
+	#[TestWith( array( true ) )]
+	public function test_autoloader_does_not_cache_plugin_deactivated_before_it_loads( $sitewide ) {
+		set_test_is_multisite( $sitewide );
+		$this->install_autoloaders( self::OLDER_VERSION );
+		$this->activate_autoloader( Test_Plugin_Factory::CURRENT, $sitewide );
+		$this->activate_autoloader( self::OLDER_VERSION, $sitewide );
+		$this->load_plugin_autoloader( Test_Plugin_Factory::CURRENT );
+
+		add_test_option( 'active_plugins', array() );
+		add_test_site_option( 'active_sitewide_plugins', array() );
+		$this->load_plugin_autoloader( self::OLDER_VERSION );
+		$this->trigger_shutdown( true );
+
+		$this->assertAutoloaderFoundUnknown( self::OLDER_VERSION );
+		$this->assertAutoloaderCacheEmpty();
 	}
 
 	/**

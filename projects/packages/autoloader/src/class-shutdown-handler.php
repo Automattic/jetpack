@@ -21,23 +21,14 @@ class Shutdown_Handler {
 	private $cached_plugins;
 
 	/**
-	 * Indicates whether or not the current plugin should be cached even if nothing shows it as active at shutdown.
-	 *
-	 * @var bool
-	 */
-	private $record_unknown;
-
-	/**
 	 * Constructor.
 	 *
 	 * @param Plugins_Handler $plugins_handler The Plugins_Handler instance to use.
 	 * @param string[]        $cached_plugins The plugins cached by the autoloaer.
-	 * @param bool            $record_unknown Indicates whether or not to cache the current plugin even if nothing shows it as active at shutdown.
 	 */
-	public function __construct( $plugins_handler, $cached_plugins, $record_unknown ) {
+	public function __construct( $plugins_handler, $cached_plugins ) {
 		$this->plugins_handler = $plugins_handler;
 		$this->cached_plugins  = $cached_plugins;
-		$this->record_unknown  = $record_unknown;
 	}
 
 	/**
@@ -58,7 +49,7 @@ class Shutdown_Handler {
 		// plugins that were activated but did not reset the autoloader. This happens
 		// when a plugin is in the cache but not "active" when the autoloader loads.
 		try {
-			$plugins = $this->plugins_handler->get_plugins_to_cache( $this->record_unknown );
+			$plugins = $this->plugins_handler->get_plugins_to_cache();
 		} catch ( \Exception $ex ) {
 			// When the package is deleted before shutdown it will throw an exception.
 			// In the event this happens we should erase the cache.

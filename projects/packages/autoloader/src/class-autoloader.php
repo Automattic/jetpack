@@ -42,7 +42,7 @@ class Autoloader {
 		// want to take care to not consider the current plugin unknown if it was included by an
 		// autoloader. This avoids the case where a plugin will be marked "active" while deactivated
 		// due to it having the latest autoloader.
-		$active_plugins = $plugins_handler->get_active_plugins( true, ! $was_included_by_autoloader );
+		$active_plugins = $plugins_handler->get_active_plugins( ! $was_included_by_autoloader );
 
 		// The cached plugins are those that a previous request loaded without them being stored in an option.
 		// Note that it's possible this list will include plugins that are no longer loaded, but after a request
@@ -74,11 +74,8 @@ class Autoloader {
 		/** @var Hook_Manager $hook_manager */
 		$hook_manager = $container->get( Hook_Manager::class );
 
-		// Decide this now: at shutdown, a plugin whose activation filter is gone looks the same as a deactivated one.
-		$record_unknown = ! $was_included_by_autoloader && in_array( $current_plugin, $plugins_handler->get_active_plugins( false, false, false ), true );
-
 		// Register a shutdown handler to clean up the autoloader.
-		$hook_manager->add_action( 'shutdown', new Shutdown_Handler( $plugins_handler, $cached_plugins, $record_unknown ) );
+		$hook_manager->add_action( 'shutdown', new Shutdown_Handler( $plugins_handler, $cached_plugins ) );
 
 		// Register a plugins_loaded handler to check for conflicting autoloaders.
 		$hook_manager->add_action( 'plugins_loaded', array( $guard, 'check_for_conflicting_autoloaders' ), 1 );

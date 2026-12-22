@@ -85,9 +85,10 @@ if ( ! function_exists( 'get_option' ) ) {
 	 * @return mixed Value set for the option.
 	 */
 	function get_option( $option, $default = false ) {
-		global $test_options;
+		$options = wp_load_alloptions();
+		$value   = isset( $options[ $option ] ) ? maybe_unserialize( $options[ $option ] ) : $default;
 
-		return apply_test_option_filters( "option_$option", $test_options[ $option ] ?? $default );
+		return apply_test_option_filters( "option_$option", $value );
 	}
 
 	/**
@@ -109,22 +110,26 @@ if ( ! function_exists( 'get_option' ) ) {
 	/**
 	 * A drop-in for a WordPress core function.
 	 *
-	 * @return array The stored options, serialized and unfiltered.
+	 * @return array The stored options, serialized.
 	 */
 	function wp_load_alloptions() {
 		global $test_options;
-		return array_map( 'serialize', (array) $test_options );
+		return apply_test_option_filters( 'alloptions', array_map( 'serialize', (array) $test_options ) );
 	}
 
 	/**
-	 * A drop-in for a WordPress core function. Only network options are supported.
+	 * A drop-in for a WordPress core function. Only options are supported.
 	 *
 	 * @param string $key   The cache key.
 	 * @param string $group The cache group.
 	 * @return mixed The stored, unfiltered value, or false when the option was not read since the last flush.
 	 */
 	function wp_cache_get( $key, $group = '' ) {
-		global $test_site_options, $test_cached_site_options;
+		global $test_options, $test_site_options, $test_cached_site_options, $test_is_installing;
+		if ( 'options' === $group ) {
+			return 'alloptions' === $key && ! $test_is_installing ? array_map( 'serialize', (array) $test_options ) : false;
+		}
+
 		$option = substr( $key, strlen( '1:' ) );
 		if ( 'site-options' !== $group || ! isset( $test_cached_site_options[ $option ] ) ) {
 			return false;
@@ -134,14 +139,13 @@ if ( ! function_exists( 'get_option' ) ) {
 	}
 
 	/**
-	 * A drop-in for a WordPress core function.
+	 * Sets whether or not WordPress is installing, in which case a network does not cache its options.
 	 *
-	 * @return bool
+	 * @param bool $is_installing Whether WordPress is installing.
 	 */
-	function wp_cache_flush() {
-		global $test_cached_site_options;
-		$test_cached_site_options = array();
-		return true;
+	function set_test_is_installing( $is_installing ) {
+		global $test_is_installing;
+		$test_is_installing = $is_installing;
 	}
 
 	/**
@@ -495,6 +499,8 @@ function cleanup_test_wordpress_data() {
 	$test_site_options = array();
 	global $test_is_multisite;
 	$test_is_multisite = false;
+	global $test_is_installing;
+	$test_is_installing = false;
 	global $test_filters;
 	$test_filters = array();
 	global $test_transients;
