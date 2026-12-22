@@ -34,9 +34,10 @@ class Cloud_CSS_Followup {
 		$provider_statuses = array_column( $state->state['providers'] ?? array(), 'status' );
 		$is_unfinished     = $state->is_requesting() || in_array( Critical_CSS_State::PROVIDER_STATES['pending'], $provider_statuses, true );
 
-		// Each result updates the state, so a recent update means the job is still running.
-		$stalls_at = (int) ( $state->state['updated'] ?? 0 ) + HOUR_IN_SECONDS;
-		if ( $is_unfinished && time() < $stalls_at ) {
+		// Each result updates the state, so an unfinished job updated within the last hour is still running.
+		$stalls_at        = (int) ( $state->state['updated'] ?? 0 ) + HOUR_IN_SECONDS;
+		$is_still_running = $is_unfinished && time() < $stalls_at;
+		if ( $is_still_running ) {
 			self::schedule( $stalls_at );
 			return;
 		}
@@ -46,7 +47,8 @@ class Cloud_CSS_Followup {
 			self::schedule();
 		}
 
-		if ( $is_unfinished || $state->has_errors() ) {
+		$needs_retry = $is_unfinished || $state->has_errors();
+		if ( $needs_retry ) {
 			$cloud_css = new Cloud_CSS();
 			$cloud_css->regenerate_cloud_css( Cloud_CSS::REGENERATE_REASON_FOLLOWUP, $cloud_css->get_existing_sources() );
 		}
