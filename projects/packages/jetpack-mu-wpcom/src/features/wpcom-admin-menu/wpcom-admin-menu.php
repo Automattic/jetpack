@@ -821,6 +821,7 @@ function wpcom_add_plugins_menu() {
 	$is_simple_site          = defined( 'IS_WPCOM' ) && IS_WPCOM;
 	$is_atomic_site          = ! $is_simple_site;
 	$uses_wp_admin_interface = get_option( 'wpcom_admin_interface' ) === 'wp-admin';
+	$has_add_plugins_screen  = function_exists( 'wpcom_marketplace_tab_enabled' ) && wpcom_marketplace_tab_enabled();
 
 	if ( $is_simple_site ) {
 		$has_plugins_menu = false;
@@ -854,14 +855,14 @@ function wpcom_add_plugins_menu() {
 				'wpcom_plugins_display_marketplace'
 			);
 
-			if ( ! $uses_wp_admin_interface ) {
+			if ( ! $uses_wp_admin_interface && ! $has_add_plugins_screen ) {
 				wpcom_hide_submenu_page( 'plugins.php', 'wpcom-install-plugin' );
 			}
 		}
 	}
 
 	$domain = wp_parse_url( home_url(), PHP_URL_HOST );
-	if ( $uses_wp_admin_interface ) {
+	if ( $uses_wp_admin_interface && ! $has_add_plugins_screen ) {
 		add_submenu_page(
 			'plugins.php',
 			/* translators: Name of the Plugins submenu that links to the Plugins Marketplace */

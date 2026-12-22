@@ -83,8 +83,9 @@ class MasterbarTest extends WP_UnitTestCase {
 		$this->assertNull( wpcomsh_get_plugin_install_calypso_url( true ) );
 	}
 
-	public function test_bare_plugin_install_goes_to_calypso() {
+	public function test_bare_plugin_install_goes_to_calypso_with_the_marketplace_tab_off() {
 		$this->use_admin_interface( 'calypso', true );
+		add_filter( 'jetpack_feature_flag_enabled_wpcom-plugins-marketplace-tab', '__return_false' );
 
 		$this->assertSame(
 			'https://wordpress.com/plugins/' . ( new Automattic\Jetpack\Status() )->get_site_suffix(),
@@ -92,14 +93,24 @@ class MasterbarTest extends WP_UnitTestCase {
 		);
 	}
 
+	public function test_bare_plugin_install_stays_in_wp_admin_with_the_marketplace_tab_on() {
+		$this->use_admin_interface( 'calypso', true );
+		// The feature only loads for WordPress.com users, which the tests don't have.
+		require_once dirname( __DIR__ ) . '/jetpack_vendor/automattic/jetpack-mu-wpcom/src/features/wpcom-plugins/wpcom-marketplace-tab.php';
+
+		$this->assertNull( wpcomsh_get_plugin_install_calypso_url( false ) );
+	}
+
 	public function test_bare_plugin_install_stays_in_wp_admin_on_classic_interface() {
 		$this->use_admin_interface( 'wp-admin', true );
+		add_filter( 'jetpack_feature_flag_enabled_wpcom-plugins-marketplace-tab', '__return_false' );
 
 		$this->assertNull( wpcomsh_get_plugin_install_calypso_url( false ) );
 	}
 
 	public function test_bare_plugin_install_stays_in_wp_admin_without_sso() {
 		$this->use_admin_interface( 'calypso', false );
+		add_filter( 'jetpack_feature_flag_enabled_wpcom-plugins-marketplace-tab', '__return_false' );
 
 		$this->assertNull( wpcomsh_get_plugin_install_calypso_url( false ) );
 	}

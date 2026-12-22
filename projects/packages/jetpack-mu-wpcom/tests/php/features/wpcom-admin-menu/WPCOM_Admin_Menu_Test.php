@@ -10,6 +10,7 @@ use Automattic\Jetpack\Jetpack_Mu_Wpcom;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Scan;
 use Automattic\Jetpack\Monetize\Dashboard as Monetize_Dashboard;
 use Automattic\Jetpack\Status\Cache as Status_Cache;
+use Brain\Monkey\Functions;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
@@ -17,6 +18,7 @@ use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 require_once Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/wpcom-backup/wpcom-backup.php';
 require_once Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/wpcom-scan/wpcom-scan.php';
 require_once Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/wpcom-admin-menu/wpcom-admin-menu.php';
+require_once Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/wpcom-plugins/wpcom-marketplace-tab.php';
 
 /**
  * Class WPCOM_Admin_Menu_Test
@@ -945,6 +947,63 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 			array_column( $submenu['tools.php'], 0 )
 		);
 		$this->assertArrayNotHasKey( 'missing.php', $submenu );
+	}
+
+	/**
+	 * Every Simple site gets the same Plugins menu, unless the Add Plugins screen is off.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 * @dataProvider provide_simple_plugins_menus
+	 *
+	 * @param string   $admin_interface The site's wpcom_admin_interface option.
+	 * @param bool     $tab_enabled     Whether the Marketplace tab flag is on.
+	 * @param string[] $expected        Titles of the visible submenu items.
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	#[DataProvider( 'provide_simple_plugins_menus' )]
+	public function test_simple_plugins_menu( $admin_interface, $tab_enabled, $expected ) {
+		global $submenu;
+
+		define( 'IS_WPCOM', true );
+		Functions\when( 'wpcom_plugins_display_marketplace' )->justReturn();
+		wp_set_current_user(
+			wp_insert_user(
+				array(
+					'user_login' => 'simple_admin_user',
+					'user_pass'  => 'pass',
+					'user_email' => 'simple_admin@example.com',
+					'role'       => 'administrator',
+				)
+			)
+		);
+		update_option( 'wpcom_admin_interface', $admin_interface );
+		add_filter( 'jetpack_feature_flag_enabled_' . WPCOM_MARKETPLACE_TAB_FLAG, $tab_enabled ? '__return_true' : '__return_false' );
+
+		wpcom_add_plugins_menu();
+
+		$visible = array_filter(
+			$submenu['plugins.php'],
+			static function ( $item ) {
+				return ! str_contains( $item[4] ?? '', 'hide-if-js' );
+			}
+		);
+		$this->assertSame( $expected, array_column( $visible, 0 ) );
+	}
+
+	/**
+	 * Data provider for test_simple_plugins_menu(). Core repeats the parent item as "Plugins".
+	 *
+	 * @return array
+	 */
+	public static function provide_simple_plugins_menus() {
+		return array(
+			'Default'               => array( 'calypso', true, array( 'Plugins', 'Add Plugin' ) ),
+			'Classic'               => array( 'wp-admin', true, array( 'Plugins', 'Add Plugin' ) ),
+			'Default, with tab off' => array( 'calypso', false, array( 'Plugins' ) ),
+			'Classic, with tab off' => array( 'wp-admin', false, array( 'Plugins', 'Add Plugin', 'Marketplace' ) ),
+		);
 	}
 
 	/**

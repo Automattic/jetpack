@@ -127,9 +127,22 @@ class Admin_Menu extends Base_Admin_Menu {
 	}
 
 	/**
+	 * Whether wp-admin has the WordPress.com Add Plugins screen, so the Plugins menu doesn't need to lead to Calypso.
+	 *
+	 * @return bool
+	 */
+	protected function has_add_plugins_screen() {
+		return function_exists( 'wpcom_marketplace_tab_enabled' ) && \wpcom_marketplace_tab_enabled();
+	}
+
+	/**
 	 * Adds Plugins menu.
 	 */
 	public function add_plugins_menu() {
+		if ( $this->has_add_plugins_screen() ) {
+			return;
+		}
+
 		if ( self::CLASSIC_VIEW === $this->get_preferred_view( 'plugins.php' ) ) {
 			return;
 		}

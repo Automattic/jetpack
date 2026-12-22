@@ -29,6 +29,7 @@ return make_phan_config(
 
 			// Make an exception to the above for packages/jetpack-mu-wpcom. Pulling in that whole package here causes more trouble than it solves.
 			__DIR__ . '/../../../packages/jetpack-mu-wpcom/src/features/wpcom-admin-interface/wpcom-admin-interface.php', // function wpcom_is_duplicate_views_experiment_enabled removed
+			__DIR__ . '/../../../packages/jetpack-mu-wpcom/src/features/wpcom-plugins/wpcom-marketplace-tab.php', // function wpcom_marketplace_tab_enabled
 		),
 	)
 );

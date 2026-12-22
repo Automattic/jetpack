@@ -179,6 +179,11 @@ function wpcomsh_get_plugin_install_calypso_url( $has_query ) {
 		return null;
 	}
 
+	// The site has the Add Plugins screen, which the Plugins menu leads to.
+	if ( function_exists( 'wpcom_marketplace_tab_enabled' ) && wpcom_marketplace_tab_enabled() ) {
+		return null;
+	}
+
 	if ( ! class_exists( 'Automattic\Jetpack\Status' ) || get_option( 'wpcom_admin_interface' ) === 'wp-admin' ) {
 		return null;
 	}

@@ -8,7 +8,11 @@
 namespace Automattic\Jetpack\Masterbar;
 
 use Automattic\Jetpack\Status;
+use Brain\Monkey\Functions;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use WorDBless\Options as WorDBless_Options;
 use WorDBless\Users as WorDBless_Users;
@@ -174,5 +178,45 @@ class Atomic_Admin_Menu_Test extends TestCase {
 			// Make sure that Installed Plugins menu item is still in place.
 			$this->assertSame( 'plugins.php', $submenu['plugins.php'][2][2] );
 		}
+	}
+
+	/**
+	 * With the Add Plugins screen, only sites that can't manage plugins still link to Calypso.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 * @dataProvider provide_can_manage_plugins
+	 *
+	 * @param bool $can_manage_plugins Whether the site has the MANAGE_PLUGINS feature.
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	#[DataProvider( 'provide_can_manage_plugins' )]
+	public function test_add_plugins_menu_with_add_plugins_screen( $can_manage_plugins ) {
+		global $menu, $submenu;
+
+		$features = new class() {
+			const MANAGE_PLUGINS = 'manage-plugins';
+		};
+		class_alias( get_class( $features ), 'WPCOM_Features' );
+		Functions\when( 'wpcom_marketplace_tab_enabled' )->justReturn( true );
+		Functions\when( 'wpcom_site_has_feature' )->justReturn( $can_manage_plugins );
+
+		static::$admin_menu->add_plugins_menu();
+
+		$this->assertSame( static::$submenu_data['plugins.php'], $submenu['plugins.php'] );
+		$this->assertSame( ! $can_manage_plugins, in_array( 'https://wordpress.com/plugins/' . static::$domain, array_column( $menu, 2 ), true ) );
+	}
+
+	/**
+	 * Data provider for test_add_plugins_menu_with_add_plugins_screen().
+	 *
+	 * @return array
+	 */
+	public static function provide_can_manage_plugins() {
+		return array(
+			'can manage plugins'    => array( true ),
+			'cannot manage plugins' => array( false ),
+		);
 	}
 }
