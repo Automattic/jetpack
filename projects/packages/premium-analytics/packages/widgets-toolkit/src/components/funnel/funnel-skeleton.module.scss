@@ -53,7 +53,7 @@ $bar-block-sizes: 100%, 45%, 28%, 14%;
 .label,
 .share {
 	block-size: var(--wpds-dimension-size-4xs);
-	margin-block: var(--wpds-dimension-size-5xs);
+	margin-block: var(--wpds-dimension-gap-xs);
 	border-radius: var(--wpds-border-radius-md);
 }
 
@@ -84,7 +84,7 @@ $bar-block-sizes: 100%, 45%, 28%, 14%;
 	}
 }
 
-@container (height < #{$short-body-block-size}) {
+@container (block-size < #{$short-body-block-size}) {
 
 	.rate {
 		margin-block-end: var(--wpds-dimension-gap-sm);

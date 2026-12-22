@@ -23,8 +23,6 @@ const STEP_COUNT = 4;
 export function FunnelSkeleton() {
 	return (
 		<SkeletonRoot>
-			{ /* Own wrapper: the `:nth-child()` bar heights must not count
-			     SkeletonRoot's hidden label. */ }
 			<div className={ styles.shape }>
 				<Skeleton className={ styles.rate } />
 				<div className={ styles.steps }>
