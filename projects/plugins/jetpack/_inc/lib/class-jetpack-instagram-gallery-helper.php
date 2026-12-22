@@ -66,7 +66,7 @@ class Jetpack_Instagram_Gallery_Helper {
 			return new WP_Error(
 				'instagram_connection_unavailable',
 				__( 'The requested Instagram connection is not available anymore.', 'jetpack' ),
-				403
+				array( 'status' => 403 )
 			);
 		}
 
