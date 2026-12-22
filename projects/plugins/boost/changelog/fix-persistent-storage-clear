@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Fix lost Critical CSS and LCP results after regeneration on sites with a persistent object cache.

@@ -310,6 +310,20 @@ export function siteHasFeature( state, featureId ) {
 }
 
 /**
+ * Check WordAds access even when the separate site features request fails.
+ *
+ * @param {object} state - Global state tree.
+ * @return {boolean} Whether the site has WordAds.
+ */
+export function hasWordAds( state ) {
+	return (
+		siteHasFeature( state, 'wordads' ) ||
+		isJetpackGrowth( getSitePlan( state ).product_slug ) ||
+		hasActiveCreatorPurchase( state )
+	);
+}
+
+/**
  * Check if the site's admin interface style is set to wp-admin.
  *
  * @param {object} state - Global state tree

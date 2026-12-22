@@ -43,11 +43,30 @@ class WPCOM_Features {
 	public const STICKER_WOO_BUNDLE_EXPERIMENT = 'woo-bundle-experiment';
 
 	/**
+	 * Sticker marking a site on the beta list for the AI tab in Jetpack Stats. Nothing else grants
+	 * that feature.
+	 */
+	public const STICKER_STATS_AI_TAB_BETA = 'stats-ai-tab-beta';
+
+	/**
+	 * Sticker opting a site out of the AI tab in Jetpack Stats. It withholds the stats-ai-tab
+	 * feature whatever else grants it.
+	 */
+	public const STICKER_STATS_AI_TAB_DISABLED = 'stats-ai-tab-disabled';
+
+	/**
 	 * First blog ID guaranteed to carry `gating-business-q1` from creation, after the universal
 	 * creation hook was deployed. Using blog ID since we can't get
 	 * the blog creation date on WPCloud sites.
 	 */
 	public const FEATURE_GATING_2026_CUTOFF_BLOG_ID = 256966305;
+
+	/**
+	 * Free sites registered before this day keep full Stats history. From this day on, free sites get
+	 * a limited window and self-hosted sites get the advanced modules. A far-future placeholder until
+	 * the launch date is set.
+	 */
+	public const STATS_FREE_LIMITS_CUTOFF_DATE = '2099-01-01';
 
 	/*
 	 * Private const for every mapped purchase, sorted by product_id.
@@ -414,6 +433,22 @@ class WPCOM_Features {
 		self::AKISMET_ENTERPRISE_25K_BI_YEARLY,
 	);
 
+	private const STATS_PAID_PLANS = array(
+		self::WPCOM_PERSONAL_AND_HIGHER_PLANS,
+		self::WP_P2_PLUS_MONTHLY,
+		self::JETPACK_STATS_PWYW,
+		self::JETPACK_STATS_MONTHLY,
+		self::JETPACK_STATS_BI_YEARLY,
+		self::JETPACK_STATS_YEARLY,
+		self::JETPACK_COMPLETE_PLANS,
+		self::JETPACK_PRO_PLANS,
+		self::JETPACK_BUSINESS_PLANS,
+		self::JETPACK_GROWTH_PLANS,
+		// A4A Jetpack Stats plans
+		self::A4A_JETPACK_STATS_MONTHLY,
+		self::A4A_JETPACK_STATS_YEARLY,
+	);
+
 	// Features automatically granted to all sites regardless of their purchases are mapped to these constants.
 	private const WPCOM_ALL_SITES   = 'wpcom-all-sites';
 	private const JETPACK_ALL_SITES = 'jetpack-all-sites';
@@ -501,11 +536,13 @@ class WPCOM_Features {
 	public const MONITOR_SMS_NOTIFICATIONS         = 'monitor-sms-notifications';
 	public const MULTISTEP_FORM                    = 'multistep-form';
 	public const NO_ADVERTS_NO_ADVERTS_PHP         = 'no-adverts/no-adverts.php';
+	public const NO_NEWSLETTER_EMAIL_PROMO         = 'no-newsletter-email-promo';
 	public const NO_WPCOM_BRANDING                 = 'no-wpcom-branding';
 	public const OPENTABLE                         = 'opentable';
 	public const PAYMENTS                          = 'payments';
 	public const PAYMENT_BUTTONS                   = 'payment-buttons';
 	public const PAYPAL_PAYMENT_BUTTONS            = 'paypal-payment-buttons';
+	public const PAYWALL_RULES                     = 'paywall-rules';
 	public const PERFORMANCE                       = 'performance';
 	public const PERFORMANCE_HISTORY               = 'performance-history';
 	public const PODCASTING                        = 'podcasting';
@@ -550,9 +587,12 @@ class WPCOM_Features {
 	public const SPACE_UPGRADED_STORAGE            = 'space-upgraded-storage';
 	public const SSH                               = 'ssh';
 	public const STAGING_SITES                     = 'staging-sites';
+	public const STATS_ADVANCED_MODULES            = 'stats-advanced-modules';
+	public const STATS_AI_TAB                      = 'stats-ai-tab';
 	public const STATS_BASIC_TEMP                  = 'stats-basic';
 	public const STATS_COMMERCIAL                  = 'stats-commercial';
 	public const STATS_FREE                        = 'stats-free';
+	public const STATS_FULL_HISTORY                = 'stats-full-history';
 	public const STATS_PAID                        = 'stats-paid';
 	public const STUDIO_SYNC                       = 'studio-sync';
 	public const SUBSCRIBE_FORM_RULES              = 'subscribe-form-rules';
@@ -725,6 +765,7 @@ class WPCOM_Features {
 		// Plans that grant unlimited Big Sky usage and exit the Big Sky free trial.
 		self::BIG_SKY                           => array(
 			self::WPCOM_PERSONAL_AND_HIGHER_PLANS,
+			self::WPCOM_BLOGGER_PLANS,
 		),
 		self::BLAZE_CREDITS_VOUCHER             => array(
 			array(
@@ -962,6 +1003,7 @@ class WPCOM_Features {
 		),
 		self::GLOBAL_STYLES                     => array(
 			self::WPCOM_PERSONAL_AND_HIGHER_PLANS,
+			self::WPCOM_BLOGGER_PLANS,
 		),
 		self::GOOGLE_ANALYTICS                  => array(
 			self::JETPACK_PREMIUM_AND_HIGHER,
@@ -1138,6 +1180,15 @@ class WPCOM_Features {
 			self::WPCOM_PERSONAL_PLANS,
 			self::WPCOM_PREMIUM_AND_HIGHER_PLANS,
 		),
+		// NO_NEWSLETTER_EMAIL_PROMO - Newsletter emails leave out the "Start your own newsletter" line.
+		self::NO_NEWSLETTER_EMAIL_PROMO         => array(
+			self::WPCOM_BLOGGER_AND_HIGHER_PLANS,
+			self::EXCLUDE_PLANS => array(
+				self::WPCOM_MIGRATION_TRIAL_PLANS,
+				self::WPCOM_HOSTING_TRIAL_PLANS,
+				self::WPCOM_ECOMMERCE_TRIAL_PLANS,
+			),
+		),
 		// NO_WPCOM_BRANDING - Enable the ability to hide the WP.com branding in the site footer.
 		self::NO_WPCOM_BRANDING                 => array(
 			self::WPCOM_PRO_PLANS,
@@ -1180,6 +1231,9 @@ class WPCOM_Features {
 			),
 			self::WPCOM_PREMIUM_AND_HIGHER_PLANS,
 			self::JETPACK_ALL_SITES,
+		),
+		self::PAYWALL_RULES                     => array(
+			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
 		),
 		self::PERFORMANCE                       => array(
 			self::WPCOM_BUSINESS_AND_HIGHER_PLANS,
@@ -1529,6 +1583,15 @@ class WPCOM_Features {
 			),
 			self::WPCOM_FLEX_CACHE_SITE_FREE_PLANS,
 		),
+		// Beta list for the AI tab in Jetpack Stats; VIP sites read it from /sites/%d. Only the stickers decide, no plan does.
+		self::STATS_AI_TAB                      => array(
+			array(
+				'required_sticker'    => self::STICKER_STATS_AI_TAB_BETA,
+				'sticker_not_present' => self::STICKER_STATS_AI_TAB_DISABLED,
+				self::JETPACK_ALL_SITES,
+				self::WPCOM_ALL_SITES,
+			),
+		),
 		// Gives near full access to all stats features. All features except new commercial level modules like UTM and device stats.
 		self::STATS_FREE                        => array(
 			self::JETPACK_STATS_PLANS,
@@ -1552,18 +1615,7 @@ class WPCOM_Features {
 		),
 		// Provides personal sites and higher access to all stats features except commercial level modules.
 		// Features: Posts/Locations/Emails/File downloads/Referrers/Clicks
-		self::STATS_PAID                        => array(
-			self::WPCOM_PERSONAL_AND_HIGHER_PLANS,
-			self::WP_P2_PLUS_MONTHLY,
-			self::JETPACK_STATS_PWYW,
-			self::JETPACK_STATS_MONTHLY,
-			self::JETPACK_STATS_BI_YEARLY,
-			self::JETPACK_STATS_YEARLY,
-			self::JETPACK_COMPLETE_PLANS,
-			self::JETPACK_PRO_PLANS,
-			self::JETPACK_BUSINESS_PLANS,
-			self::JETPACK_GROWTH_PLANS,
-		),
+		self::STATS_PAID                        => self::STATS_PAID_PLANS,
 		// Provides premium sites and higher access to all stats features.
 		// Features: STATS_PAID + UTM & Devices modules
 		self::STATS_COMMERCIAL                  => array(
@@ -1578,6 +1630,24 @@ class WPCOM_Features {
 			// A4A Jetpack Stats plans
 			self::A4A_JETPACK_STATS_MONTHLY,
 			self::A4A_JETPACK_STATS_YEARLY,
+		),
+		// Sites without it get a limited Stats date window. The free Stats product doesn't grant it.
+		self::STATS_FULL_HISTORY                => array(
+			self::STATS_PAID_PLANS,
+			array(
+				// `before` includes the given time, so end a second early: midnight on the cutoff day counts as new.
+				'before' => self::STATS_FREE_LIMITS_CUTOFF_DATE . ' -1 second',
+				self::JETPACK_ALL_SITES,
+				self::WPCOM_ALL_SITES,
+			),
+		),
+		// UTM, devices and regions/cities for self-hosted sites registered from the cutoff on, whatever
+		// their plan. Other sites keep reaching those modules through stats-paid / stats-commercial.
+		self::STATS_ADVANCED_MODULES            => array(
+			array(
+				'after' => self::STATS_FREE_LIMITS_CUTOFF_DATE,
+				self::JETPACK_ALL_SITES,
+			),
 		),
 		self::STUDIO_SYNC                       => array(
 			self::WPCOM_PRO_PLANS,

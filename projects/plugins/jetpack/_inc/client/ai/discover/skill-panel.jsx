@@ -4,10 +4,11 @@
  * dialog there (see main.jsx).
  */
 
+import { speak } from '@wordpress/a11y';
 import { useViewportMatch } from '@wordpress/compose';
 import { useCallback, useEffect, useRef } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { close, copySmall } from '@wordpress/icons';
+import { close, copy } from '@wordpress/icons';
 import { Button, Card, IconButton, Stack, Text } from '@wordpress/ui';
 import LoadingSpinner from '../components/loading-spinner';
 import { EVENTS, recordAiHubEvent } from '../tracks';
@@ -66,7 +67,15 @@ function PanelSection( { title, action, children } ) {
  * @return {object} Component markup.
  */
 function SkillInstructions( { skill } ) {
-	const { body, isLoading, hasError } = useSkillBody( skill.slug );
+	const { body, isLoading, hasError, error } = useSkillBody( skill.slug );
+	const failedText = __( 'The instructions couldn’t be loaded.', 'jetpack' );
+
+	useEffect( () => {
+		if ( hasError ) {
+			recordAiHubEvent( EVENTS.DISCOVER_SKILL_LOAD_FAILED, { skill: skill.slug, reason: error } );
+			speak( failedText );
+		}
+	}, [ hasError, error, skill.slug, failedText ] );
 
 	if ( isLoading ) {
 		return <LoadingSpinner />;
@@ -74,7 +83,7 @@ function SkillInstructions( { skill } ) {
 	if ( hasError ) {
 		return (
 			<Text render={ <p /> } variant="body-md">
-				{ __( 'The instructions couldn’t be loaded.', 'jetpack' ) }
+				{ failedText }
 			</Text>
 		);
 	}
@@ -176,9 +185,8 @@ export function SkillPanel( {
 							className="jetpack-ai-skill-panel__copy"
 							onClick={ handleCopy }
 						>
-							{ /* copySmall is the smallest copy glyph @wordpress/icons has;
-							     at 14 it sits under the 13px label's cap height. */ }
-							<Button.Icon icon={ copySmall } size={ 14 } />
+							{ /* At 14 the glyph sits under the 13px label's cap height. */ }
+							<Button.Icon icon={ copy } size={ 14 } />
 							{ __( 'Copy', 'jetpack' ) }
 						</Button>
 					}
@@ -197,7 +205,8 @@ export function SkillPanel( {
 				</PanelSection>
 
 				<PanelSection title={ __( 'Instructions', 'jetpack' ) }>
-					<SkillInstructions skill={ skill } />
+					{ /* Keyed, so a skill's earlier failure isn't shown, or recorded again, while it refetches. */ }
+					<SkillInstructions key={ skill.slug } skill={ skill } />
 				</PanelSection>
 			</Stack>
 		</section>

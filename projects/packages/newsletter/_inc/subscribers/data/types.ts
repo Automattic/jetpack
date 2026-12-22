@@ -252,6 +252,13 @@ export type NewsletterCategoriesData = {
 export type AddSubscribersPayload = {
 	emails: string[];
 	categories?: number[];
+	// Left out when the user didn't change the checkbox, so WP.com applies the site's default.
+	sendWelcomeEmail?: boolean;
+};
+
+export type WelcomeEmailDefault = {
+	send_welcome_email: boolean;
+	reason: 'live' | 'staging' | 'coming_soon' | 'private';
 };
 
 export type SubscriberStats = {

@@ -67,5 +67,8 @@ phpcs.xml
 # Cursor / Playwright MCP local logs and snapshots
 .playwright-mcp/
 
+# Stylelint hack
+/.stylelintignore.built
+
 .pnpm-debug.log
 .pnpm-error.log

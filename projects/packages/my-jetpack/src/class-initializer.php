@@ -50,7 +50,7 @@ class Initializer {
 	 *
 	 * @var string
 	 */
-	const PACKAGE_VERSION = '6.23.3';
+	const PACKAGE_VERSION = '6.24.0';
 
 	/**
 	 * Feature flag that swaps the single-screen onboarding takeover for the setup wizard.
@@ -265,6 +265,10 @@ class Initializer {
 
 		Red_Bubble_Notifications::register_cache_invalidation();
 
+		// The Jetpack plugin keeps the stored plan current from its own hooks; the standalone plugins rely on these.
+		add_action( 'jetpack_site_data_fetched', array( Current_Plan::class, 'update_from_site_record' ) );
+		add_action( 'admin_init', array( __CLASS__, 'maybe_refresh_stale_plan' ) );
+
 		if ( self::is_licensing_ui_enabled() ) {
 			Licensing::instance()->initialize();
 		}
@@ -355,7 +359,9 @@ class Initializer {
 			) {
 				\Jetpack_Modules_Overrides::instance()->clear_cache();
 			}
+			// Older Jetpack versions read a single Monitor setting for the whole site.
 			add_filter( 'default_option_monitor_receive_notifications', '__return_false' );
+			add_filter( 'default_option_monitor_receive_notifications' . get_current_user_id(), '__return_false' );
 			add_filter( 'default_option_post_by_email_address' . get_current_user_id(), '__return_false' );
 		}
 		return $response;
@@ -373,6 +379,7 @@ class Initializer {
 	public static function restore_module_options( $response, $handler, $request ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable -- WordPress REST filter signature.
 		if ( '/jetpack/v4/module/all' === $request->get_route() ) {
 			remove_filter( 'default_option_monitor_receive_notifications', '__return_false' );
+			remove_filter( 'default_option_monitor_receive_notifications' . get_current_user_id(), '__return_false' );
 			remove_filter( 'default_option_post_by_email_address' . get_current_user_id(), '__return_false' );
 		}
 		return $response;
@@ -2341,6 +2348,21 @@ class Initializer {
 		 * @param bool $enabled Whether to enable offline Features. Default true.
 		 */
 		return (bool) apply_filters( 'jetpack_my_jetpack_offline_features', true );
+	}
+
+	/**
+	 * Refresh the stored plan when an admin loads a wp-admin page and it was last received over a day ago.
+	 *
+	 * Cron cannot be relied on, and refresh_if_stale() tries at most once a day, so one page load a day pays for it.
+	 *
+	 * @return void
+	 */
+	public static function maybe_refresh_stale_plan() {
+		if ( wp_doing_ajax() || ! current_user_can( 'manage_options' ) || ! method_exists( Current_Plan::class, 'refresh_if_stale' ) ) {
+			return;
+		}
+
+		Current_Plan::refresh_if_stale( array( 'timeout' => 5 ) );
 	}
 
 	/**

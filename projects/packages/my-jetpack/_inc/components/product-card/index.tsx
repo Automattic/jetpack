@@ -1,7 +1,8 @@
 import { __ } from '@wordpress/i18n';
 import clsx from 'clsx';
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useContext, useEffect, useId, useState } from 'react';
 import { PRODUCT_STATUSES } from '../../constants';
+import { PageViewContext } from '../../context/page-view-context';
 import { useAllProducts } from '../../data/products/use-all-products';
 import useProductsByOwnership from '../../data/products/use-products-by-ownership';
 import useAnalytics from '../../hooks/use-analytics';
@@ -74,6 +75,7 @@ const ProductCard: FC< ProductCardProps > = props => {
 	let { secondaryAction } = props;
 
 	const [ isTracksFired, setIsTracksFired ] = useState( false );
+	const isPageViewRecorded = useContext( PageViewContext );
 	const {
 		data: { ownedProducts },
 	} = useProductsByOwnership();
@@ -119,6 +121,7 @@ const ProductCard: FC< ProductCardProps > = props => {
 			properties: { from: connectFrom },
 		},
 		from: connectFrom,
+		trackingPlacement: 'product_card',
 	} );
 	const isLoading =
 		isActionLoading || ( siteIsRegistering && status === PRODUCT_STATUSES.SITE_CONNECTION_ERROR );
@@ -163,7 +166,7 @@ const ProductCard: FC< ProductCardProps > = props => {
 	 */
 	useEffect( () => {
 		const isDataReady = ! isDataLoading && ! isAllProductsLoading;
-		const shouldTrackEvent = isDataReady && ! isTracksFired;
+		const shouldTrackEvent = isPageViewRecorded && isDataReady && ! isTracksFired;
 
 		if ( ! shouldTrackEvent ) {
 			return;
@@ -180,6 +183,7 @@ const ProductCard: FC< ProductCardProps > = props => {
 		slug,
 		status,
 		customLoadTracks,
+		isPageViewRecorded,
 		isDataLoading,
 		isAllProductsLoading,
 		isTracksFired,

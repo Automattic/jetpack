@@ -1565,7 +1565,14 @@ class PayPal_Payment_Buttons {
 		$hosted_button_id = $attributes['hostedButtonId'] ?? '';
 		$button_text      = $attributes['buttonText'] ?? '';
 
-		if ( empty( $button_type ) || empty( $hosted_button_id ) ) {
+		if ( empty( $button_type ) ) {
+			return;
+		}
+
+		// The id lands in a CSS selector and the PayPal URL path, so allow only PayPal's id format.
+		// Trimmed first: early versions of the editor saved ids with stray whitespace.
+		$hosted_button_id = is_string( $hosted_button_id ) ? trim( $hosted_button_id ) : '';
+		if ( ! preg_match( '/^[A-Za-z0-9_-]+$/', $hosted_button_id ) ) {
 			return;
 		}
 
@@ -1957,19 +1964,14 @@ class PayPal_Payment_Buttons {
 	}
 
 	/**
-	 * Register the PayPal REST routes when the API-managed buttons are enabled.
+	 * Register the PayPal REST routes.
 	 *
-	 * The flag is read here rather than in init_rest_api() so a filter added
-	 * after the bootstrap ran still decides.
+	 * Access is checked per request.
 	 *
 	 * @since 0.9.0
 	 * @return void
 	 */
 	public static function register_rest_routes() {
-		if ( ! self::is_api_managed_enabled() ) {
-			return;
-		}
-
 		PayPal_REST_Controller::register_routes();
 	}
 

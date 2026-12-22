@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+AI Launchpad: Don't mark older sites' launch task as done when the no-guidance cutoff changes.

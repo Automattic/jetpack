@@ -15,6 +15,7 @@ import FetchErrorNotice from '../../src/dashboard/components/fetch-error-notice'
 import FreeTierNotice, {
 	FREE_TIER_AT_LIMIT_MESSAGE,
 } from '../../src/dashboard/components/free-tier-notice';
+import { VIDEOPRESS_NOT_ON_PLAN_MESSAGE } from '../../src/dashboard/components/free-tier-notice/constants';
 import { buildLibraryActions } from '../../src/dashboard/components/library/actions';
 import { libraryFields } from '../../src/dashboard/components/library/fields';
 import { UploadActionsProvider } from '../../src/dashboard/components/library/upload-actions-context';
@@ -115,7 +116,7 @@ const StageInner = () => {
 	// table) until the post-delete refetch removes them from the listing.
 	const [ deletingIds, setDeletingIds ] = useState< Set< string > >( () => new Set() );
 
-	const { uploadQueue, retryUpload } = useUpload();
+	const { uploadQueue, cancelUpload, retryUpload } = useUpload();
 	// Every byte is sent but the server is still creating the attachment, which
 	// a poll would list half-made; the upload's response triggers the refetch.
 	const isFinalizingUpload = uploadQueue.some( u => u.status === 'uploading' && u.progress >= 1 );
@@ -144,7 +145,16 @@ const StageInner = () => {
 	const { mutateAsync: deleteVideo } = useDeleteVideo();
 	const { mutateAsync: setPrivacyAsync } = useSetPrivacy();
 	const { mutateAsync: uploadFromLibrary } = useUploadFromLibrary();
-	const { isAtLimit, isFree, isUnlimited, videoCount, videoCountKnown } = useFreeTier();
+	const { isAtLimit, isIneligible, isFree, isUnlimited, limit, videoCount, videoCountKnown } =
+		useFreeTier();
+	// Refused either at the free limit or because the plan has no VideoPress.
+	const isBlocked = isAtLimit || isIneligible;
+	// Ineligible sites have no free allowance, so they get the plan copy, not the limit.
+	const blockedMessage = isIneligible ? VIDEOPRESS_NOT_ON_PLAN_MESSAGE : FREE_TIER_AT_LIMIT_MESSAGE;
+	// Several files at once, unless the plan hosts a single video. The free tier
+	// hosts `limit` videos, and the upload intake keeps a selection to the slots
+	// left, so a larger pick ends in one skipped-files notice, not a failure.
+	const allowsSeveralFiles = ! isFree || isUnlimited || limit > 1;
 	const runUpgrade = useVideoPressUpgrade( 'library_at_limit' );
 
 	const onChangeView = useCallback(
@@ -166,11 +176,11 @@ const StageInner = () => {
 
 	const filePickerRef = useRef< HTMLInputElement >( null );
 	const onClickHeaderUpload = useCallback( () => {
-		if ( isAtLimit ) {
+		if ( isBlocked ) {
 			return;
 		}
 		filePickerRef.current?.click();
-	}, [ isAtLimit ] );
+	}, [ isBlocked ] );
 
 	const navigate = useNavigate();
 
@@ -231,6 +241,7 @@ const StageInner = () => {
 		() =>
 			buildLibraryActions( {
 				promoteLocal,
+				cancelUpload,
 				retryUpload,
 				openVideoDetails,
 				manageCaptions: ( item: LibraryItem ) => {
@@ -371,6 +382,7 @@ const StageInner = () => {
 			} ),
 		[
 			promoteLocal,
+			cancelUpload,
 			retryUpload,
 			deleteVideo,
 			setPrivacyAsync,
@@ -496,9 +508,10 @@ const StageInner = () => {
 							<UploadDropzone
 								onFiles={ handleFilesSelected }
 								onRefused={ onUploadRefused }
-								disabled={ isAtLimit }
-								allowMultiple={ ! isFree || isUnlimited }
+								disabled={ isBlocked }
+								allowMultiple={ allowsSeveralFiles }
 								onUpgrade={ runUpgrade }
+								blockedMessage={ blockedMessage }
 							/>
 						</Card.Content>
 					</Card.Root>
@@ -526,10 +539,9 @@ const StageInner = () => {
 							aria-label={ __( 'Choose videos', 'jetpack-videopress-pkg' ) }
 							type="file"
 							accept="video/*"
-							// The capped free tier can only ever host `limit` videos, so
-							// multi-select there would only produce skipped-file notices;
-							// paid and grandfathered-unlimited plans get bulk selection.
-							multiple={ ! isFree || isUnlimited }
+							// See `allowsSeveralFiles`: bulk selection unless the plan
+							// hosts a single video.
+							multiple={ allowsSeveralFiles }
 							style={ { display: 'none' } }
 							onChange={ onFilePicked }
 						/>
@@ -540,37 +552,39 @@ const StageInner = () => {
 										className="vp-library__upload-button"
 										size="compact"
 										onClick={ onClickHeaderUpload }
-										aria-disabled={ isAtLimit }
+										aria-disabled={ isBlocked }
 									/>
 								}
 							>
 								{ __( 'Upload video', 'jetpack-videopress-pkg' ) }
 							</Tooltip.Trigger>
 							<Tooltip.Popup>
-								{ isAtLimit
-									? FREE_TIER_AT_LIMIT_MESSAGE
+								{ isBlocked
+									? blockedMessage
 									: __( 'Upload a new video', 'jetpack-videopress-pkg' ) }
 							</Tooltip.Popup>
 						</Tooltip.Root>
 						<RecordVideoButton
 							size="compact"
 							onRecorded={ file => handleFilesSelected( [ file ] ) }
-							disabled={ isAtLimit }
+							disabled={ isBlocked }
 						/>
 					</>
 				)
 			}
 		>
-			{ isAtLimit && (
+			{ isBlocked && (
 				<div className="vp-library__notice">
 					<FreeTierNotice
 						location="library_at_limit"
-						message={ FREE_TIER_AT_LIMIT_MESSAGE }
+						message={ blockedMessage }
 						videoCount={ videoCountKnown ? videoCount : undefined }
 					/>
 				</div>
 			) }
-			<UploadActionsProvider value={ { promoteLocal, retryUpload, openVideoDetails } }>
+			<UploadActionsProvider
+				value={ { promoteLocal, cancelUpload, retryUpload, openVideoDetails } }
+			>
 				<div className={ `vp-library__viewport vp-library__viewport--${ view.type }` }>
 					<DropZone
 						label={ __( 'Drop videos to upload', 'jetpack-videopress-pkg' ) }

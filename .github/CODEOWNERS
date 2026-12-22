@@ -26,6 +26,7 @@
 /projects/js-packages/babel-plugin-replace-textdomain @Automattic/jetpack-monorepo
 /projects/js-packages/eslint-changed @Automattic/jetpack-monorepo
 /projects/js-packages/eslint-config-target-es @Automattic/jetpack-monorepo
+/projects/js-packages/eslint-plugin-composer-json @Automattic/jetpack-monorepo
 /projects/js-packages/i18n-check-webpack-plugin @Automattic/jetpack-monorepo
 /projects/js-packages/i18n-loader-webpack-plugin @Automattic/jetpack-monorepo
 /projects/js-packages/remove-asset-webpack-plugin @Automattic/jetpack-monorepo

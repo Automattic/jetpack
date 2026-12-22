@@ -82,7 +82,7 @@ class Turned_Off_Page {
 	private static $feature = null;
 
 	/**
-	 * The product marks the Features tab shows, without their dark tile, keyed by product; rendered from `_inc/components/products-table-view/icons`.
+	 * The product marks the Features tab shows, without their dark tile, keyed by product; rendered from `_inc/components/product-icons`.
 	 * `features/test/turned-off-card-icons.test.tsx` fails when either list drifts from the Features tab.
 	 */
 	const PRODUCT_ICONS = array(

@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Prevent repeated Login Protection math questions on newly transferred or reset Atomic sites.

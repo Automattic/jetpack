@@ -34,6 +34,31 @@ describe( 'describeError', () => {
 		expect( descriptor ).not.toHaveProperty( 'actions' );
 	} );
 
+	it.each( [
+		[
+			'names the first day the plan covers',
+			{ feature: 'history', earliest_date: '2026-11-22' },
+			'Your plan includes this data from November 22, 2026. Upgrade to access your full history.',
+		],
+		[
+			'falls back when the refusal names no day',
+			{ feature: 'utm' },
+			"Your plan doesn't include this data. Upgrade to access it.",
+		],
+		[
+			'falls back when the refusal carries no data',
+			undefined,
+			"Your plan doesn't include this data. Upgrade to access it.",
+		],
+	] )( 'tells a plan refusal apart from a 403: %s', ( _, data, description ) => {
+		expect(
+			describeError(
+				{ error: 'jetpack_stats_requires_plan', data, status: 403 },
+				{ retryDescription: RETRY_DESCRIPTION, onRetry: jest.fn() }
+			)
+		).toEqual( { description } );
+	} );
+
 	it( 'keeps a no_connection 403 retryable — a broken connection can heal', () => {
 		const onRetry = jest.fn();
 		const descriptor = describeError(

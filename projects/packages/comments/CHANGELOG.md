@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.9] - 2026-12-21
+### Changed
+- Update package dependencies. [#56457]
+
+### Fixed
+- Show optional labels and instructions in the guest comment dialog when name and email are not required. [#56432]
+
+## [0.9.8] - 2026-12-17
+### Changed
+- Internal updates.
+
+## [0.9.7] - 2026-12-16
+### Changed
+- Update package dependencies. [#55217]
+
 ## [0.9.6] - 2026-12-11
 ### Changed
 - Update dependencies. [#56025]
@@ -177,6 +192,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add an on-site comment form with a textarea, guest name and email fields, and reply threading when the `jetpack_comments_new_hotness` filter returns true. [#51466]
 - Initial version. [#51210]
 
+[0.9.9]: https://github.com/Automattic/jetpack-comments/compare/v0.9.8...v0.9.9
+[0.9.8]: https://github.com/Automattic/jetpack-comments/compare/v0.9.7...v0.9.8
+[0.9.7]: https://github.com/Automattic/jetpack-comments/compare/v0.9.6...v0.9.7
 [0.9.6]: https://github.com/Automattic/jetpack-comments/compare/v0.9.5...v0.9.6
 [0.9.5]: https://github.com/Automattic/jetpack-comments/compare/v0.9.4...v0.9.5
 [0.9.4]: https://github.com/Automattic/jetpack-comments/compare/v0.9.3...v0.9.4

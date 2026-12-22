@@ -42,6 +42,9 @@ class Jetpack_Mu_Wpcom {
 			require_once __DIR__ . '/features/plugin-conflicts-guardian/probe-confirm-bootstrap.php';
 		}
 
+		// View tokens have to read the request before anything determines the current user.
+		self::load_view_token();
+
 		/*
 		 * Feature flag overrides answer the jetpack-feature-flags resolution
 		 * filter, and a flag can be checked well before plugins_loaded, so this
@@ -54,8 +57,11 @@ class Jetpack_Mu_Wpcom {
 		 */
 		require_once __DIR__ . '/features/wpcom-feature-flags/class-wpcom-feature-flags.php';
 		\Automattic\Jetpack\Jetpack_Mu_Wpcom\Wpcom_Feature_Flags::init();
+		require_once __DIR__ . '/features/wpcom-feature-flags/my-jetpack-all-atomic-plans-flag.php';
 		require_once __DIR__ . '/features/wpcom-feature-flags/class-wpcom-admin-shell-rollout.php';
 		\Automattic\Jetpack\Jetpack_Mu_Wpcom\Wpcom_Admin_Shell_Rollout::init();
+		require_once __DIR__ . '/features/wpcom-feature-flags/class-wpcom-paypal-buttons-rollout.php';
+		\Automattic\Jetpack\Jetpack_Mu_Wpcom\Wpcom_PayPal_Buttons_Rollout::init();
 
 		// Load features that don't need any special loading considerations.
 		add_action( 'plugins_loaded', array( __CLASS__, 'load_features' ) );
@@ -496,6 +502,10 @@ class Jetpack_Mu_Wpcom {
 		// the client of an agency-managed site, is told whose plan it is, and the
 		// legacy notice the feature replaces stands down only once this has loaded.
 		require_once __DIR__ . '/features/expiry-notices/expiry-notices.php';
+		require_once __DIR__ . '/features/icann-verification-notice/icann-verification-notice.php';
+
+		// Every admin, too: whoever needs an upgrade must find the plan owner, WordPress.com user or not.
+		require_once __DIR__ . '/features/wpcom-users-plan-owner/wpcom-users-plan-owner.php';
 
 		// Its handlers check the user at event time: API and CLI requests set it after plugins_loaded.
 		require_once __DIR__ . '/features/wpcom-themes/wpcom-theme-tracking.php';
@@ -508,6 +518,7 @@ class Jetpack_Mu_Wpcom {
 			require_once __DIR__ . '/features/survicate/class-survicate.php';
 		}
 		require_once __DIR__ . '/features/ai-assistant-banner/ai-assistant-banner.php';
+		require_once __DIR__ . '/features/wpcom-gift-banner/wpcom-gift-banner.php';
 		require_once __DIR__ . '/features/html-block-restricted-tags/html-block-restricted-tags.php';
 		require_once __DIR__ . '/features/pages/pages.php';
 		require_once __DIR__ . '/features/replace-site-visibility/replace-site-visibility.php';
@@ -715,6 +726,14 @@ class Jetpack_Mu_Wpcom {
 		) {
 			require_once __DIR__ . '/features/coming-soon/coming-soon.php';
 		}
+	}
+
+	/**
+	 * Load view tokens, which let the owner's apps frame their site past Coming Soon.
+	 */
+	public static function load_view_token() {
+		require_once __DIR__ . '/features/wpcom-view-token/class-view-token-request.php';
+		\Automattic\Jetpack\Jetpack_Mu_Wpcom\View_Token_Request::init();
 	}
 
 	/**
