@@ -350,7 +350,7 @@ export default function () {
 											'jetpack-my-jetpack'
 										) }
 									</div>
-									{ /* Only a non-admin reaches this page unregistered, and Jetpack blocks don't load until the site connects. */ }
+									{ /* Only a user who can't connect the site reaches this page unregistered, and outside offline mode Jetpack blocks don't load until it connects. */ }
 									{ isRegistered && (
 										<Button
 											className={ styles[ 'product-interstitial__usage-videos-link' ] }
