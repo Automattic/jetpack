@@ -770,14 +770,20 @@ describe( 'NewsletterSettingsApp', () => {
 
 		afterEach( () => getScriptData.mockReturnValue( { newsletter: undefined } ) );
 
-		it( 'hides the email footer card when the plan does not include it', async () => {
-			render( <NewsletterSettingsApp /> );
+		it.each( [
+			[ 'legacy', <NewsletterSettingsApp key="legacy" /> ],
+			[ 'modernized', <NewsletterSettingsBody key="modernized" isModernized /> ],
+		] )(
+			'hides the email footer card from the %s settings when the plan does not include it',
+			async ( _layout, settings ) => {
+				render( settings );
 
-			await expect(
-				screen.findByTestId( 'email-sender-settings-section' )
-			).resolves.toBeInTheDocument();
-			expect( screen.queryByTestId( 'email-footer-section' ) ).not.toBeInTheDocument();
-		} );
+				await expect(
+					screen.findByTestId( 'email-sender-settings-section' )
+				).resolves.toBeInTheDocument();
+				expect( screen.queryByTestId( 'email-footer-section' ) ).not.toBeInTheDocument();
+			}
+		);
 
 		it.each( [
 			[ 'legacy', <NewsletterSettingsApp key="legacy" /> ],
@@ -819,6 +825,33 @@ describe( 'NewsletterSettingsApp', () => {
 			expect( console ).toHaveErrored();
 			expect( emailFooterProps.current.hasChanges ).toBe( true );
 			expect( emailFooterProps.current.isSaving ).toBe( false );
+		} );
+
+		it( 'keeps footer text typed while an earlier save is pending', async () => {
+			getScriptData.mockReturnValue( { newsletter: { customEmailFooterSupported: true } } );
+			let resolveSave;
+			const pendingSave = new Promise( resolve => {
+				resolveSave = resolve;
+			} );
+			updateSettings.mockReturnValueOnce( pendingSave );
+			render( <NewsletterSettingsApp /> );
+
+			await expect( screen.findByTestId( 'email-footer-section' ) ).resolves.toBeInTheDocument();
+			act( () => {
+				emailFooterProps.current.onChange( { jetpack_subscriptions_copyright: 'First name' } );
+			} );
+			act( () => emailFooterProps.current.onSave() );
+			await waitFor( () => expect( emailFooterProps.current.isSaving ).toBe( true ) );
+			act( () => {
+				emailFooterProps.current.onChange( { jetpack_subscriptions_copyright: 'Second name' } );
+			} );
+			await act( async () => {
+				resolveSave( {} );
+				await pendingSave;
+			} );
+
+			expect( emailFooterProps.current.hasChanges ).toBe( true );
+			expect( emailFooterProps.current.data.jetpack_subscriptions_copyright ).toBe( 'Second name' );
 		} );
 	} );
 } );
