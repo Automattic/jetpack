@@ -16,8 +16,8 @@
 	padding: min(88px, 10vh) var(--wpds-dimension-padding-2xl) var(--wpds-dimension-padding-2xl);
 	text-align: center;
 
-	// Nested, to outrank the unlayered heading and paragraph resets that
-	// `Text` brings against WP Admin's styles.
+	// Nested, to outrank the unlayered heading reset that `Text` brings
+	// against WP Admin's styles.
 	& &__title {
 		font-family: wpcom-agent-teaser-recoleta, Georgia, serif;
 		// The design's 44px over 52px, down to 32px on a narrow screen.
@@ -31,7 +31,6 @@
 	& &__description {
 		max-inline-size: 653px;
 		color: var(--wpds-color-foreground-content-neutral-weak);
-		text-wrap: pretty;
 	}
 
 	& &__note {
