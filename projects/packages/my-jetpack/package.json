@@ -70,7 +70,6 @@
 		"@wordpress/components": "45.0.0",
 		"@wordpress/compose": "9.2.0",
 		"@wordpress/data": "11.2.0",
-		"@wordpress/dataviews": "22.1.0",
 		"@wordpress/date": "6.2.0",
 		"@wordpress/element": "10.2.0",
 		"@wordpress/i18n": "7.2.0",

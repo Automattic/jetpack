@@ -2607,6 +2607,9 @@ importers:
       '@automattic/jetpack-idc':
         specifier: workspace:*
         version: link:../../js-packages/idc
+      '@wordpress/a11y':
+        specifier: 5.2.0
+        version: 5.2.0
       '@wordpress/components':
         specifier: 45.0.0
         version: 45.0.0(@date-fns/tz@1.5.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -3786,9 +3789,6 @@ importers:
       '@wordpress/data':
         specifier: 11.2.0
         version: 11.2.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
-      '@wordpress/dataviews':
-        specifier: 22.1.0
-        version: 22.1.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       '@wordpress/date':
         specifier: 6.2.0
         version: 6.2.0
