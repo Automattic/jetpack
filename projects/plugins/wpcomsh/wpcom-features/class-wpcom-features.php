@@ -515,6 +515,7 @@ class WPCOM_Features {
 	public const GLOBAL_STYLES                     = 'global-styles';
 	public const GOOGLE_ANALYTICS                  = 'google-analytics';
 	public const GOOGLE_MY_BUSINESS                = 'google-my-business';
+	public const HIDE_NEWSLETTER_BRANDING          = 'hide-newsletter-branding';
 	public const IMAGE_CDN_LIAR                    = 'image-cdn-liar';
 	public const IMAGE_CDN_QUALITY                 = 'image-cdn-quality';
 	public const IMAGE_SIZE_ANALYSIS               = 'image-size-analysis';
@@ -1033,6 +1034,19 @@ class WPCOM_Features {
 			self::JETPACK_PRO_PLANS,
 			self::JETPACK_SECURITY_T1_PLANS,
 			self::JETPACK_SECURITY_T2_PLANS,
+		),
+		// The owner can leave WordPress.com and Jetpack branding out of newsletters.
+		self::HIDE_NEWSLETTER_BRANDING          => array(
+			self::WPCOM_BUSINESS_PLANS,
+			self::WPCOM_ECOMMERCE_PLANS,
+			self::JETPACK_GROWTH_PLANS,
+			self::JETPACK_COMPLETE_PLANS,
+			self::JETPACK_PRO_PLANS,
+			self::JETPACK_CREATOR_PLANS,
+			self::EXCLUDE_PLANS => array(
+				self::WPCOM_MIGRATION_TRIAL_PLANS,
+				self::WPCOM_HOSTING_TRIAL_PLANS,
+			),
 		),
 		self::IMAGE_CDN_LIAR                    => array(
 			self::JETPACK_BOOST_PLANS,

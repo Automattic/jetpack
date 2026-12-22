@@ -516,6 +516,7 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 						'jetpack_subscriptions_from_name'  => (string) get_option( 'jetpack_subscriptions_from_name' ),
 						'jetpack_subscriptions_mailing_address' => (string) get_option( 'jetpack_subscriptions_mailing_address' ),
 						'jetpack_subscriptions_copyright'  => (string) get_option( 'jetpack_subscriptions_copyright' ),
+						'jetpack_subscriptions_hide_branding' => (bool) get_option( 'jetpack_subscriptions_hide_branding' ),
 						'show_on_front'                    => (string) get_option( 'show_on_front' ),
 						'page_on_front'                    => (string) get_option( 'page_on_front' ),
 						'page_for_posts'                   => (string) get_option( 'page_for_posts' ),
@@ -1357,6 +1358,11 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 					if ( update_option( $key, $sanitized_value ) ) {
 						$updated[ $key ] = $sanitized_value;
 					}
+					break;
+
+				case 'jetpack_subscriptions_hide_branding':
+					update_option( $key, (int) (bool) $value );
+					$updated[ $key ] = (bool) $value;
 					break;
 
 				case 'instant_search_enabled':
