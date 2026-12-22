@@ -692,7 +692,8 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 		// The client shows the wizard when there is no AI output and ?all_tasks=1 is off (decideInitialView()
 		// in js/lib/orchestration.ts). The banners never render there, so the offers, and the ExPlat assignments
 		// they make, are skipped while it shows. The list reads this endpoint again once the wizard finishes, and
-		// that read carries the offers. A completed list hides the banners too, so it skips the agent's offer.
+		// that read carries the offers. A completed list hides the banners too, so it skips the agent's offer; the
+		// DIFM offer's read is left as it was.
 		$shows_wizard      = ! is_array( $ai_output ) && ! $all_tasks;
 		$starts_on_ai_tool = $request instanceof WP_REST_Request && 'ai-tool' === $request->get_param( 'start' );
 		$offers_agent      = ! $shows_wizard && ! get_option( self::OPTION_COMPLETED ) && $request instanceof WP_REST_Request && $request->get_param( 'agent_teaser' );
