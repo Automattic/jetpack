@@ -74,9 +74,8 @@ class Autoloader {
 		/** @var Hook_Manager $hook_manager */
 		$hook_manager = $container->get( Hook_Manager::class );
 
-		// A plugin that no option stores was loaded by code, so it needs a cache entry even if the filter that marked it
-		// active is gone at shutdown. A stored one that is gone by then was deactivated, and must not be cached.
-		$record_unknown = ! $was_included_by_autoloader && ! in_array( $current_plugin, $plugins_handler->get_stored_plugins(), true );
+		// Decide this now: at shutdown, a plugin whose activation filter is gone looks the same as a deactivated one.
+		$record_unknown = ! $was_included_by_autoloader && in_array( $current_plugin, $plugins_handler->get_active_plugins( false, false, false ), true );
 
 		// Register a shutdown handler to clean up the autoloader.
 		$hook_manager->add_action( 'shutdown', new Shutdown_Handler( $plugins_handler, $cached_plugins, $record_unknown ) );

@@ -374,12 +374,8 @@ abstract class Acceptance_TestCase extends TestCase {
 	 * Asserts that the autoloader cache is empty.
 	 */
 	protected function assertAutoloaderCacheEmpty() {
-		$transient = get_transient( Plugins_Handler::TRANSIENT_KEY );
-		if ( empty( $transient ) ) {
-			$transient = array();
-		}
-
-		$this->assertEmpty( $transient, 'The autoloader cache was not empty.' );
+		// A missing transient is not an empty cache.
+		$this->assertSame( array(), get_transient( Plugins_Handler::TRANSIENT_KEY ), 'The autoloader cache was not empty.' );
 	}
 
 	/**

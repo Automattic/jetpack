@@ -79,12 +79,9 @@ class AutoloaderTest extends TestCase {
 		$autoloader_handler->expects( $this->once() )
 			->method( 'is_initializing' )
 			->willReturn( false );
-		$plugins_handler->expects( $this->once() )
+		$plugins_handler->expects( $this->exactly( 2 ) )
 			->method( 'get_active_plugins' )
-			->willReturn( array( TEST_PLUGIN_DIR ) );
-		$plugins_handler->expects( $this->once() )
-			->method( 'get_stored_plugins' )
-			->willReturn( array( TEST_PLUGIN_DIR ) );
+			->willReturnOnConsecutiveCalls( array( TEST_PLUGIN_DIR ), array() );
 		$guard->expects( $this->once() )
 			->method( 'should_stop_init' )
 			->with(

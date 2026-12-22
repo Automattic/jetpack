@@ -40,10 +40,11 @@ class Plugins_Handler {
 	 *
 	 * @param bool $include_deactivating When true, plugins deactivating this request will be considered active.
 	 * @param bool $record_unknown When true, the current plugin will be marked as active and recorded when unknown.
+	 * @param bool $include_stored When false, the plugins stored in the options are left out, which saves resolving their paths.
 	 *
 	 * @return string[]
 	 */
-	public function get_active_plugins( $include_deactivating, $record_unknown ) {
+	public function get_active_plugins( $include_deactivating, $record_unknown, $include_stored = true ) {
 		global $jetpack_autoloader_activating_plugins_paths;
 
 		// We're going to build a unique list of plugins from a few different sources
@@ -62,14 +63,14 @@ class Plugins_Handler {
 		}
 
 		// This option contains all of the plugins that have been activated.
-		$plugins = $this->plugin_locator->find_using_option( 'active_plugins' );
+		$plugins = $this->plugin_locator->find_using_option( 'active_plugins', false, $include_stored );
 		foreach ( $plugins as $path ) {
 			$active_plugins[ $path ] = $path;
 		}
 
 		// This option contains all of the multisite plugins that have been activated.
 		if ( is_multisite() ) {
-			$plugins = $this->plugin_locator->find_using_option( 'active_sitewide_plugins', true );
+			$plugins = $this->plugin_locator->find_using_option( 'active_sitewide_plugins', true, $include_stored );
 			foreach ( $plugins as $path ) {
 				$active_plugins[ $path ] = $path;
 			}
@@ -108,20 +109,6 @@ class Plugins_Handler {
 	}
 
 	/**
-	 * Gets the plugins that are stored in an option, leaving out those that only a filter adds or that a filter removes.
-	 *
-	 * @return string[]
-	 */
-	public function get_stored_plugins() {
-		$plugins = $this->plugin_locator->find_using_stored_option( 'active_plugins' );
-		if ( is_multisite() ) {
-			$plugins = array_merge( $plugins, $this->plugin_locator->find_using_stored_option( 'active_sitewide_plugins', true ) );
-		}
-
-		return $plugins;
-	}
-
-	/**
 	 * Gets the plugins that the next request needs to find in the cache.
 	 *
 	 * Those are mu-plugins and plugins loaded by code, even if a filter then adds them to an option. A plugin stored
@@ -132,7 +119,16 @@ class Plugins_Handler {
 	 * @return string[]
 	 */
 	public function get_plugins_to_cache( $record_unknown ) {
-		$plugins = array_diff( $this->get_active_plugins( false, $record_unknown ), $this->get_stored_plugins() );
+		$plugins = $this->get_active_plugins( false, $record_unknown, false );
+		if ( empty( $plugins ) ) {
+			return array();
+		}
+
+		// A plugin that was unknown when it loaded may have been activated since.
+		$plugins = array_diff( $plugins, $this->plugin_locator->find_using_stored_option( 'active_plugins' ) );
+		if ( is_multisite() ) {
+			$plugins = array_diff( $plugins, $this->plugin_locator->find_using_stored_option( 'active_sitewide_plugins', true ) );
+		}
 
 		// The paths should be sorted for easy comparisons with those loaded from the cache.
 		sort( $plugins );

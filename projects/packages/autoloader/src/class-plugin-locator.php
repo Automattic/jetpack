@@ -45,15 +45,21 @@ class Plugin_Locator {
 	/**
 	 * Checks a given option for plugin paths.
 	 *
-	 * @param string $option_name  The option that we want to check for plugin information.
-	 * @param bool   $site_option  Indicates whether or not we want to check the site option.
+	 * @param string $option_name    The option that we want to check for plugin information.
+	 * @param bool   $site_option    Indicates whether or not we want to check the site option.
+	 * @param bool   $include_stored When false, only the plugins that a filter adds to the option are returned.
 	 *
 	 * @return array $plugin_paths The list of absolute paths we've found.
 	 */
-	public function find_using_option( $option_name, $site_option = false ) {
+	public function find_using_option( $option_name, $site_option = false, $include_stored = true ) {
 		$raw = $site_option ? get_site_option( $option_name ) : get_option( $option_name );
 		if ( false === $raw ) {
 			return array();
+		}
+
+		if ( ! $include_stored ) {
+			$stored = $this->get_stored_value( $option_name, $site_option );
+			$raw    = $site_option ? array_diff_key( (array) $raw, $stored ) : array_diff( (array) $raw, $stored );
 		}
 
 		return $this->convert_plugins_to_paths( $raw );
@@ -62,8 +68,6 @@ class Plugin_Locator {
 	/**
 	 * Checks a given option for plugin paths, leaving out those that only a filter adds or that a filter removes.
 	 *
-	 * It reads the stored values from the caches that WordPress filled for this request, so it adds no database query.
-	 *
 	 * @param string $option_name  The option that we want to check for plugin information.
 	 * @param bool   $site_option  Indicates whether or not we want to check the site option.
 	 *
@@ -71,18 +75,26 @@ class Plugin_Locator {
 	 */
 	public function find_using_stored_option( $option_name, $site_option = false ) {
 		// Read the option first, as that fills the cache again if it was flushed during the request.
-		// The site option has the plugins as its keys, the option as its values.
-		if ( $site_option ) {
-			$visible = (array) get_site_option( $option_name );
-			$stored  = wp_cache_get( get_current_network_id() . ':' . $option_name, 'site-options' );
-			$plugins = array_intersect_key( (array) maybe_unserialize( $stored ), $visible );
-		} else {
-			$visible = (array) get_option( $option_name );
-			$stored  = wp_load_alloptions()[ $option_name ] ?? wp_cache_get( $option_name, 'options' );
-			$plugins = array_intersect( (array) maybe_unserialize( $stored ), $visible );
-		}
+		$raw    = (array) ( $site_option ? get_site_option( $option_name ) : get_option( $option_name ) );
+		$stored = $this->get_stored_value( $option_name, $site_option );
 
-		return $this->convert_plugins_to_paths( $plugins );
+		return $this->convert_plugins_to_paths( $site_option ? array_intersect_key( $stored, $raw ) : array_intersect( $stored, $raw ) );
+	}
+
+	/**
+	 * Gets an option's value without filters, from the caches WordPress filled when the option was read.
+	 *
+	 * @param string $option_name The option to get.
+	 * @param bool   $site_option Indicates whether or not to get the site option.
+	 *
+	 * @return array The plugins, as keys for the site option and as values otherwise.
+	 */
+	private function get_stored_value( $option_name, $site_option ) {
+		$stored = $site_option
+			? wp_cache_get( get_current_network_id() . ':' . $option_name, 'site-options' )
+			: ( wp_load_alloptions()[ $option_name ] ?? wp_cache_get( $option_name, 'options' ) );
+
+		return (array) maybe_unserialize( $stored );
 	}
 
 	/**
