@@ -1,3 +1,4 @@
+@use "@automattic/jetpack-base-styles/admin-page-widths" as widths;
 @use "@wordpress/base-styles/breakpoints";
 @use "@wordpress/base-styles/mixins";
 @use "@wordpress/base-styles/variables";
@@ -16,9 +17,19 @@
 	margin-block-end: -1px;
 }
 
+$content-padding: 3rem;
+
+@mixin overview-width {
+	--max-container-width: calc(#{widths.$overview} + 2 * #{$content-padding});
+}
+
+.overview {
+	@include overview-width;
+}
+
 .tab-content-wrapper {
 	padding-block-start: 2.5rem;
-	padding-inline: 3rem;
+	padding-inline: $content-padding;
 
 	@media (max-width: breakpoints.$break-medium ) {
 		padding-inline: 1.5rem;

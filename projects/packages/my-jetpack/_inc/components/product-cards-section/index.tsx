@@ -196,11 +196,7 @@ const ProductCardsSection: FC< ProductCardsSectionProps > = ( { noticeMessage } 
 	const { filteredOwnedProducts, isLoading, isLoadingError } = useFilteredProducts();
 
 	return (
-		<Container
-			horizontalSpacing={ 0 }
-			horizontalGap={ noticeMessage ? 3 : 6 }
-			className={ styles[ 'products-container' ] }
-		>
+		<Container horizontalSpacing={ 0 } horizontalGap={ noticeMessage ? 3 : 6 } fluid>
 			<Col>
 				<DisplayItems
 					isLoading={ isLoading }
