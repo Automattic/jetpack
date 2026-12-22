@@ -48,8 +48,11 @@ function AgentTeaserDialog( {
 	titleRef: RefObject< HTMLHeadingElement | null >;
 } ) {
 	useEffect( () => {
-		recordTeaserEvent( 'calypso_agents_manager_teaser_view', { section: TEASER_SECTION } );
-	}, [] );
+		recordTeaserEvent( 'calypso_agents_manager_teaser_view', {
+			section: TEASER_SECTION,
+			variation: offer.variation,
+		} );
+	}, [ offer.variation ] );
 
 	return (
 		<>
@@ -64,13 +67,13 @@ function AgentTeaserDialog( {
 					<AgentTeaserVideo videoUrl={ offer.video_url } posterUrl={ offer.image_url } />
 					<Text render={ <p /> }>
 						{ __(
-							'Describe your site idea — the Agent builds it and helps you run it. Ask to swap colors, try a new layout, or rewrite a headline, and it happens.',
+							'An AI agent, built right into your site. Ask it to refine your copy, update your design, or handle day-to-day tasks.',
 							'jetpack-mu-wpcom'
 						) }
 					</Text>
 					<Text variant="body-sm" render={ <p /> } className="ai-launchpad-agent-teaser__note">
 						{ __(
-							'Included in every paid plan, with a 14-day money-back guarantee.',
+							'Included in every paid plan, with a money-back guarantee.',
 							'jetpack-mu-wpcom'
 						) }
 					</Text>
@@ -92,6 +95,7 @@ function AgentTeaserDialog( {
 					onClick={ () =>
 						recordTeaserEvent( 'calypso_agents_manager_teaser_upgrade_click', {
 							section: TEASER_SECTION,
+							variation: offer.variation,
 							use_beacon: true,
 						} )
 					}
@@ -144,11 +148,11 @@ export function AgentTeaserBanner( { offer, onDismiss }: Props ) {
 		<Notice.Root className="ai-launchpad-agent-teaser" icon={ null }>
 			<img className="ai-launchpad-agent-teaser__image" src={ offer.image_url } alt="" />
 			<Notice.Title>
-				{ __( 'Your dream site is just a prompt away', 'jetpack-mu-wpcom' ) }
+				{ __( 'An AI agent, built right into your site', 'jetpack-mu-wpcom' ) }
 			</Notice.Title>
 			<Notice.Description>
 				{ __(
-					'Describe your site idea and watch it build, customize, and launch your site. Included in every paid plan.',
+					'Ask the WordPress Agent to refine your copy, update your design, or handle day-to-day tasks. Included in every paid plan.',
 					'jetpack-mu-wpcom'
 				) }
 			</Notice.Description>
@@ -158,7 +162,7 @@ export function AgentTeaserBanner( { offer, onDismiss }: Props ) {
 						render={ <Notice.ActionButton variant="outline" /> }
 						onClick={ () => recordDifmOfferEvent( CLICK_EVENT, tracksProps ) }
 					>
-						{ __( 'Explore the AI Website Builder', 'jetpack-mu-wpcom' ) }
+						{ __( 'Meet the WordPress Agent', 'jetpack-mu-wpcom' ) }
 					</Dialog.Trigger>
 					{ /* The wizard's portal class lifts the dialog and its tooltips above the admin bar and menu. */ }
 					{ /* Focus on the title: its name is read first and no control looks selected. */ }
