@@ -70,13 +70,16 @@ class Plugin_Locator {
 	 * @return array $plugin_paths The list of absolute paths we've found.
 	 */
 	public function find_using_stored_option( $option_name, $site_option = false ) {
+		// Read the option first, as that fills the cache again if it was flushed during the request.
 		// The site option has the plugins as its keys, the option as its values.
 		if ( $site_option ) {
+			$visible = (array) get_site_option( $option_name );
 			$stored  = wp_cache_get( get_current_network_id() . ':' . $option_name, 'site-options' );
-			$plugins = array_intersect_key( (array) maybe_unserialize( $stored ), (array) get_site_option( $option_name ) );
+			$plugins = array_intersect_key( (array) maybe_unserialize( $stored ), $visible );
 		} else {
+			$visible = (array) get_option( $option_name );
 			$stored  = wp_load_alloptions()[ $option_name ] ?? wp_cache_get( $option_name, 'options' );
-			$plugins = array_intersect( (array) maybe_unserialize( $stored ), (array) get_option( $option_name ) );
+			$plugins = array_intersect( (array) maybe_unserialize( $stored ), $visible );
 		}
 
 		return $this->convert_plugins_to_paths( $plugins );

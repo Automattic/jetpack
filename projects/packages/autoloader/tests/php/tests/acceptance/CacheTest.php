@@ -275,6 +275,42 @@ class CacheTest extends Acceptance_TestCase {
 	}
 
 	/**
+	 * Tests that a plugin loaded by code is cached when the filter that marked it active is gone at shutdown.
+	 *
+	 * @dataProvider provide_options
+	 *
+	 * @param bool $sitewide Whether the filter is on the network option.
+	 */
+	#[DataProvider( 'provide_options' )]
+	public function test_autoloader_caches_plugin_when_its_filter_is_removed( $sitewide ) {
+		global $test_filters;
+		set_test_is_multisite( $sitewide );
+
+		$slug   = Test_Plugin_Factory::CURRENT . '/' . Test_Plugin_Factory::CURRENT . '.php';
+		$filter = $sitewide ? 'site_option_active_sitewide_plugins' : 'option_active_plugins';
+		add_filter( $filter, fn() => $sitewide ? array( $slug => 1 ) : array( $slug ) );
+		$this->load_plugin_autoloader( Test_Plugin_Factory::CURRENT );
+		unset( $test_filters[ $filter ] );
+		$this->trigger_shutdown( true );
+
+		$this->assertAutoloaderCacheEquals( Test_Plugin_Factory::CURRENT );
+	}
+
+	/**
+	 * Tests that a network active plugin is not cached when the object cache was flushed during the request.
+	 */
+	public function test_autoloader_does_not_cache_network_plugin_after_flush() {
+		set_test_is_multisite( true );
+		$this->activate_autoloader( Test_Plugin_Factory::CURRENT, true );
+
+		$this->load_plugin_autoloader( Test_Plugin_Factory::CURRENT );
+		wp_cache_flush();
+		$this->trigger_shutdown( true );
+
+		$this->assertAutoloaderCacheEmpty();
+	}
+
+	/**
 	 * Tests that a plugin loaded by code is cached when a filter hides it from the options.
 	 *
 	 * @dataProvider provide_options

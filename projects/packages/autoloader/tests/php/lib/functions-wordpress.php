@@ -121,11 +121,27 @@ if ( ! function_exists( 'get_option' ) ) {
 	 *
 	 * @param string $key   The cache key.
 	 * @param string $group The cache group.
-	 * @return mixed The stored, unfiltered value, or false.
+	 * @return mixed The stored, unfiltered value, or false when the option was not read since the last flush.
 	 */
 	function wp_cache_get( $key, $group = '' ) {
-		global $test_site_options;
-		return 'site-options' === $group ? $test_site_options[ substr( $key, strlen( '1:' ) ) ] ?? false : false;
+		global $test_site_options, $test_cached_site_options;
+		$option = substr( $key, strlen( '1:' ) );
+		if ( 'site-options' !== $group || ! isset( $test_cached_site_options[ $option ] ) ) {
+			return false;
+		}
+
+		return $test_site_options[ $option ] ?? false;
+	}
+
+	/**
+	 * A drop-in for a WordPress core function.
+	 *
+	 * @return bool
+	 */
+	function wp_cache_flush() {
+		global $test_cached_site_options;
+		$test_cached_site_options = array();
+		return true;
 	}
 
 	/**
@@ -166,7 +182,10 @@ if ( ! function_exists( 'get_option' ) ) {
 	 * @return mixed Value set for the option.
 	 */
 	function get_site_option( $option, $default = false ) {
-		global $test_site_options;
+		global $test_site_options, $test_cached_site_options;
+
+		// WordPress caches a network option when it is read.
+		$test_cached_site_options[ $option ] = true;
 
 		return apply_test_option_filters( "site_option_$option", $test_site_options[ $option ] ?? $default );
 	}

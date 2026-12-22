@@ -38,6 +38,7 @@ class ShutdownHandlerTest extends TestCase {
 	public function test_shutdown_caches_plugins() {
 		$this->plugins_handler->expects( $this->once() )
 			->method( 'get_plugins_to_cache' )
+			->with( true )
 			->willReturn( array( TEST_PLUGIN_DIR ) );
 		$this->plugins_handler->expects( $this->once() )
 			->method( 'cache_plugins' )
@@ -46,7 +47,7 @@ class ShutdownHandlerTest extends TestCase {
 		// Mark that the plugins have been loaded so that we can perform a safe shutdown.
 		do_action( 'plugins_loaded' );
 
-		$handler = new Shutdown_Handler( $this->plugins_handler, array() );
+		$handler = new Shutdown_Handler( $this->plugins_handler, array(), true );
 		$handler();
 	}
 
@@ -57,6 +58,7 @@ class ShutdownHandlerTest extends TestCase {
 		$this->plugins_handler->method( 'has_cache' )->willReturn( true );
 		$this->plugins_handler->expects( $this->once() )
 			->method( 'get_plugins_to_cache' )
+			->with( true )
 			->willReturn( array( TEST_PLUGIN_DIR ) );
 		$this->plugins_handler->expects( $this->never() )
 			->method( 'cache_plugins' );
@@ -64,7 +66,7 @@ class ShutdownHandlerTest extends TestCase {
 		// Mark that the plugins have been loaded so that we can perform a safe shutdown.
 		do_action( 'plugins_loaded' );
 
-		$handler = new Shutdown_Handler( $this->plugins_handler, array( TEST_PLUGIN_DIR ) );
+		$handler = new Shutdown_Handler( $this->plugins_handler, array( TEST_PLUGIN_DIR ), true );
 		$handler();
 	}
 
@@ -78,7 +80,7 @@ class ShutdownHandlerTest extends TestCase {
 
 		// Do NOT run plugins_loaded so that the shutdown can be considered early.
 
-		$handler = new Shutdown_Handler( $this->plugins_handler, array( TEST_PLUGIN_DIR ) );
+		$handler = new Shutdown_Handler( $this->plugins_handler, array( TEST_PLUGIN_DIR ), true );
 		$handler();
 	}
 
@@ -88,6 +90,7 @@ class ShutdownHandlerTest extends TestCase {
 	public function test_shutdown_handles_exceptions() {
 		$this->plugins_handler->expects( $this->once() )
 			->method( 'get_plugins_to_cache' )
+			->with( true )
 			->willThrowException( new \RuntimeException() );
 		$this->plugins_handler->expects( $this->once() )
 			->method( 'cache_plugins' )
@@ -96,7 +99,7 @@ class ShutdownHandlerTest extends TestCase {
 		// Mark that the plugins have been loaded so that we can perform a safe shutdown.
 		do_action( 'plugins_loaded' );
 
-		$handler = new Shutdown_Handler( $this->plugins_handler, array( TEST_PLUGIN_DIR ) );
+		$handler = new Shutdown_Handler( $this->plugins_handler, array( TEST_PLUGIN_DIR ), true );
 		$handler();
 	}
 }

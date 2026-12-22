@@ -77,6 +77,7 @@ class RollingBuildOrderTest extends TestCase {
 		$plugins_handler = $this->createStub( Plugins_Handler::class );
 		$plugins_handler->method( 'get_active_plugins' )->willReturn( $active_plugins );
 		$plugins_handler->method( 'get_cached_plugins' )->willReturn( array( self::RETIRED_BUILD ) );
+		$plugins_handler->method( 'get_stored_plugins' )->willReturn( $active_plugins );
 		$test_container->replace( Plugins_Handler::class, $plugins_handler );
 
 		$guard = $this->createStub( Latest_Autoloader_Guard::class );
