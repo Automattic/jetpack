@@ -1,0 +1,5 @@
+Significance: patch
+Type: other
+Comment: Let the owner authorization handler take an empty or missing redirect URI and a missing auth type without PHP notices; the Connection package's new stored-connection command passes an empty one. No change for sites.
+
+

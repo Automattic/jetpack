@@ -1153,12 +1153,23 @@ class Manager {
 		// removal for free: a user absent from the new set is never visited.
 		foreach ( $value as $user_id => $token ) {
 			if ( ( $previous[ $user_id ] ?? null ) !== $token ) {
-				Utils::delete_wpcom_user_id( $user_id );
-				delete_user_meta( $user_id, 'jetpack_tracks_wpcom_id' );
-				// Otherwise both IDs can be re-resolved from the previous account's cached data.
-				delete_transient( "jetpack_connected_user_data_$user_id" );
+				$this->unbind_wpcom_user_id( $user_id );
 			}
 		}
+	}
+
+	/**
+	 * Drop what the site remembers of the WordPress.com account a user's previous token named.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param int $user_id The local user ID.
+	 */
+	public function unbind_wpcom_user_id( $user_id ) {
+		Utils::delete_wpcom_user_id( $user_id );
+		delete_user_meta( $user_id, 'jetpack_tracks_wpcom_id' );
+		// Otherwise both IDs can be re-resolved from the previous account's cached data.
+		delete_transient( "jetpack_connected_user_data_$user_id" );
 	}
 
 	/**

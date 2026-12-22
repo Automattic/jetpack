@@ -111,25 +111,7 @@ class External_Storage {
 	 * @return mixed The value from external storage, or null for database fallback.
 	 */
 	public static function get_value( $key ) {
-		if ( ! self::$init_fired ) {
-			self::$init_fired = true;
-
-			/**
-			 * Fires before the first external storage read.
-			 *
-			 * Use this hook to register your storage provider via
-			 * External_Storage::register_provider(). This fires after the connection
-			 * package classes are loaded but before any connection status checks read
-			 * from external storage.
-			 *
-			 * Useful for mu-plugins that load before the plugin providing External_Storage,
-			 * since add_action() does not require the action or any classes to exist at
-			 * hook-registration time.
-			 *
-			 * @since 8.3.0
-			 */
-			do_action( 'jetpack_external_storage_init' );
-		}
+		self::maybe_fire_init();
 
 		$provider = self::$provider;
 
@@ -170,6 +152,49 @@ class External_Storage {
 
 		// Provider couldn't provide value, return null for database fallback
 		return null;
+	}
+
+	/**
+	 * Whether a registered provider is available and serves the given option.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param string $key The option name.
+	 * @return bool
+	 */
+	public static function serves( $key ) {
+		self::maybe_fire_init();
+
+		return null !== self::$provider && self::$provider->is_available() && self::$provider->should_handle( $key );
+	}
+
+	/**
+	 * Fire `jetpack_external_storage_init` once, before the first use of storage.
+	 *
+	 * @since $$next-version$$
+	 */
+	private static function maybe_fire_init() {
+		if ( self::$init_fired ) {
+			return;
+		}
+
+		self::$init_fired = true;
+
+		/**
+		 * Fires before the first external storage read.
+		 *
+		 * Use this hook to register your storage provider via
+		 * External_Storage::register_provider(). This fires after the connection
+		 * package classes are loaded but before any connection status checks read
+		 * from external storage.
+		 *
+		 * Useful for mu-plugins that load before the plugin providing External_Storage,
+		 * since add_action() does not require the action or any classes to exist at
+		 * hook-registration time.
+		 *
+		 * @since 8.3.0
+		 */
+		do_action( 'jetpack_external_storage_init' );
 	}
 
 	/**
