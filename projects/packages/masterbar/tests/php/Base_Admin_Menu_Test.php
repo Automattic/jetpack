@@ -106,6 +106,28 @@ class Base_Admin_Menu_Test extends TestCase {
 	}
 
 	/**
+	 * A menu with other visible items gets the new URL as its first item, and one without takes the URL itself.
+	 */
+	public function test_update_menu_url() {
+		global $menu, $submenu;
+
+		$url = 'https://wordpress.com/example';
+
+		$this->assertFalse( static::$admin_menu->update_menu( 'missing.php', $url ) );
+
+		static::$admin_menu->update_menu( 'plugins.php', $url );
+		$this->assertSame( 'plugins.php', $menu[65][2] );
+		$this->assertSame( $url, array_values( $submenu['plugins.php'] )[0][2] );
+
+		$submenu['plugins.php'] = static::$submenu_data['plugins.php'];
+		static::$admin_menu->hide_submenu_page( 'plugins.php', 'plugin-install.php' );
+		static::$admin_menu->hide_submenu_page( 'plugins.php', 'plugin-editor.php' );
+		static::$admin_menu->update_menu( 'plugins.php', $url );
+		$this->assertSame( $url, $menu[65][2] );
+		$this->assertFalse( static::$admin_menu->has_visible_items( $submenu['plugins.php'] ) );
+	}
+
+	/**
 	 * Tests add_admin_menu_separator
 	 */
 	public function test_add_admin_menu_separator() {
