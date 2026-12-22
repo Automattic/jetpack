@@ -70,10 +70,15 @@ class Wpcom_Products_Purchases_Test extends TestCase {
 
 		remove_filter( 'pre_http_request', array( $this, 'fail_http_request' ) );
 		remove_filter( 'pre_http_request', array( $this, 'succeed_http_request' ) );
+		remove_filter( 'pre_http_request', array( $this, 'answer_http_request_with_unreadable_body' ) );
 		remove_filter( 'pre_set_transient_' . Wpcom_Products::MY_JETPACK_PURCHASES_TRANSIENT_KEY, '__return_false' );
-		foreach ( array( 'add_option_jetpack_active_plan', 'update_option_jetpack_active_plan', 'add_option_jetpack_site_products', 'update_option_jetpack_site_products', 'jetpack_site_registered', 'jetpack_site_disconnected' ) as $hook ) {
-			remove_all_actions( $hook );
+		remove_filter( 'pre_http_request', array( $this, 'invalidate_during_http_request' ), 5 );
+		foreach ( array( 'jetpack_active_plan', 'jetpack_site_products' ) as $option ) {
+			remove_action( "add_option_{$option}", array( Wpcom_Products::class, 'expire_stored_purchases' ) );
+			remove_action( "update_option_{$option}", array( Wpcom_Products::class, 'expire_stored_purchases' ) );
 		}
+		remove_action( 'jetpack_site_registered', array( Wpcom_Products::class, 'reset_purchases_cache' ) );
+		remove_action( 'jetpack_site_disconnected', array( Wpcom_Products::class, 'reset_purchases_cache' ) );
 		Wpcom_Products::reset_purchases_cache();
 		wp_cache_flush();
 		wp_using_ext_object_cache( false );
@@ -109,6 +114,33 @@ class Wpcom_Products_Purchases_Test extends TestCase {
 				JSON_UNESCAPED_SLASHES
 			),
 		);
+	}
+
+	/**
+	 * Answers every outbound HTTP request with a 200 whose body is not a purchases list.
+	 *
+	 * @return array
+	 */
+	public function answer_http_request_with_unreadable_body() {
+		++$this->http_calls;
+		return array(
+			'response' => array(
+				'code'    => 200,
+				'message' => 'OK',
+			),
+			'body'     => '',
+		);
+	}
+
+	/**
+	 * Invalidate the stored purchases while the purchases request is in flight, as another request would.
+	 *
+	 * @param false|array $pre The preempted response.
+	 * @return false|array
+	 */
+	public function invalidate_during_http_request( $pre ) {
+		Wpcom_Products::expire_stored_purchases();
+		return $pre;
 	}
 
 	/**
@@ -223,23 +255,22 @@ class Wpcom_Products_Purchases_Test extends TestCase {
 	}
 
 	/**
-	 * Stored purchases answer for an hour, only for the site they were fetched for, unless a refresh is forced.
+	 * Stored purchases answer for an hour, and only for the site they were fetched for.
 	 *
 	 * @param ?int $age              Seconds since the stored purchases were fetched, or null when none are stored.
 	 * @param int  $blog_id          The site they were fetched for.
-	 * @param bool $force_refresh    Whether the caller forces a refresh.
 	 * @param int  $expected_fetches How many times WPCOM should be asked.
 	 *
 	 * @dataProvider provide_stored_purchases
 	 */
 	#[DataProvider( 'provide_stored_purchases' )]
-	public function test_stored_purchases_answer_within_the_hour( $age, $blog_id, $force_refresh, $expected_fetches ) {
+	public function test_stored_purchases_answer_within_the_hour( $age, $blog_id, $expected_fetches ) {
 		add_filter( 'pre_http_request', array( $this, 'succeed_http_request' ) );
 		if ( null !== $age ) {
 			$this->store_purchases( $age, $blog_id );
 		}
 
-		$purchases = Wpcom_Products::get_site_current_purchases( $force_refresh );
+		$purchases = Wpcom_Products::get_site_current_purchases();
 
 		$this->assertSame( $expected_fetches, $this->http_calls );
 		$this->assertSame( array( $expected_fetches ? 'jetpack_complete' : 'jetpack_security_t1' ), $this->product_slugs( $purchases ) );
@@ -255,11 +286,10 @@ class Wpcom_Products_Purchases_Test extends TestCase {
 	 */
 	public static function provide_stored_purchases() {
 		return array(
-			'under an hour old' => array( 30 * MINUTE_IN_SECONDS, 123, false, 0 ),
-			'over an hour old'  => array( HOUR_IN_SECONDS + 1, 123, false, 1 ),
-			'for another site'  => array( 60, 456, false, 1 ),
-			'refresh forced'    => array( 60, 123, true, 1 ),
-			'nothing stored'    => array( null, 123, false, 1 ),
+			'under an hour old' => array( 30 * MINUTE_IN_SECONDS, 123, 0 ),
+			'over an hour old'  => array( HOUR_IN_SECONDS + 1, 123, 1 ),
+			'for another site'  => array( 60, 456, 1 ),
+			'nothing stored'    => array( null, 123, 1 ),
 		);
 	}
 
@@ -311,24 +341,41 @@ class Wpcom_Products_Purchases_Test extends TestCase {
 	}
 
 	/**
-	 * A failed lookup holds later requests off WPCOM, which serve stored purchases meanwhile when there are any.
+	 * A failed lookup holds later requests off WPCOM for longer when stored purchases can answer meanwhile.
 	 *
-	 * @param int|null $stored_age Seconds since the stored purchases were fetched, or null when none are stored.
+	 * @param int|null $stored_age       Seconds since the stored purchases were fetched, or null when none are stored.
+	 * @param bool     $registered       Whether the site has a site ID.
+	 * @param int|null $expected_backoff How long the back-off lasts, or null when none is set.
+	 * @param string   $answer           The HTTP answer: a transport failure, or a 200 with an unreadable body.
+	 * @param int|null $expected_status  The HTTP status the first error carries, when one is returned.
 	 *
 	 * @dataProvider provide_failure_backoff
 	 */
 	#[DataProvider( 'provide_failure_backoff' )]
-	public function test_failed_lookup_backs_off_across_requests( $stored_age ) {
-		add_filter( 'pre_http_request', array( $this, 'fail_http_request' ) );
+	public function test_failed_lookup_backs_off_across_requests( $stored_age, $registered, $expected_backoff, $answer = 'fail_http_request', $expected_status = 400 ) {
+		add_filter( 'pre_http_request', array( $this, $answer ) );
 		if ( null !== $stored_age ) {
 			$this->store_purchases( $stored_age );
+		}
+		if ( ! $registered ) {
+			Jetpack_Options::delete_option( 'id' );
 		}
 
 		$first = Wpcom_Products::get_site_current_purchases();
 		$this->start_new_request();
 		$second = Wpcom_Products::get_site_current_purchases();
 
-		$this->assertSame( 1, $this->http_calls );
+		$this->assertSame( $registered ? 1 : 0, $this->http_calls );
+		$this->assertFalse( get_transient( Wpcom_Products::MY_JETPACK_PURCHASES_TRANSIENT_KEY ) );
+		if ( null === $stored_age && $registered ) {
+			$this->assertSame( $expected_status, $first->get_error_data()['status'] ?? null );
+		}
+		$timeout = get_option( '_transient_timeout_' . Wpcom_Products::PURCHASES_BACKOFF_TRANSIENT_KEY );
+		if ( null === $expected_backoff ) {
+			$this->assertFalse( $timeout );
+		} else {
+			$this->assertEqualsWithDelta( time() + $expected_backoff, (int) $timeout, 5 );
+		}
 		foreach ( array( $first, $second ) as $purchases ) {
 			if ( null === $stored_age ) {
 				$this->assertInstanceOf( WP_Error::class, $purchases );
@@ -345,8 +392,49 @@ class Wpcom_Products_Purchases_Test extends TestCase {
 	 */
 	public static function provide_failure_backoff() {
 		return array(
-			'nothing stored'         => array( null ),
-			'stale purchases stored' => array( DAY_IN_SECONDS ),
+			'nothing stored'           => array( null, true, Wpcom_Products::PURCHASES_COLD_BACKOFF_DURATION ),
+			'stale purchases stored'   => array( DAY_IN_SECONDS, true, Wpcom_Products::PURCHASES_BACKOFF_DURATION ),
+			'no site ID'               => array( null, false, null ),
+			'200 with unreadable body' => array( null, true, Wpcom_Products::PURCHASES_COLD_BACKOFF_DURATION, 'answer_http_request_with_unreadable_body', 400 ),
+		);
+	}
+
+	/**
+	 * A refresh that an invalidation overtakes stores its answer as stale, not fresh for an hour.
+	 *
+	 * @param bool $during_fetch Whether the invalidation lands while the request is in flight, rather than before it.
+	 *
+	 * @dataProvider provide_invalidation_timing
+	 */
+	#[DataProvider( 'provide_invalidation_timing' )]
+	public function test_invalidation_during_a_refresh_keeps_it_stale( $during_fetch ) {
+		add_filter( 'pre_http_request', array( $this, 'succeed_http_request' ) );
+		$this->store_purchases( DAY_IN_SECONDS );
+		if ( $during_fetch ) {
+			add_filter( 'pre_http_request', array( $this, 'invalidate_during_http_request' ), 5 );
+		} else {
+			$stored                   = get_option( Wpcom_Products::PURCHASES_LAST_FETCHED_OPTION );
+			$stored['invalidated_at'] = time() - 10;
+			update_option( Wpcom_Products::PURCHASES_LAST_FETCHED_OPTION, $stored, false );
+		}
+
+		$purchases = Wpcom_Products::get_site_current_purchases();
+
+		$stored = get_option( Wpcom_Products::PURCHASES_LAST_FETCHED_OPTION );
+		$this->assertSame( array( 'jetpack_complete' ), $this->product_slugs( $purchases ) );
+		$this->assertSame( array( 'jetpack_complete' ), $this->product_slugs( $stored['data'] ?? null ) );
+		$this->assertEqualsWithDelta( $during_fetch ? 0 : time(), $stored['fetched_at'] ?? -1, $during_fetch ? 0 : 5 );
+	}
+
+	/**
+	 * Data provider for test_invalidation_during_a_refresh_keeps_it_stale.
+	 *
+	 * @return array
+	 */
+	public static function provide_invalidation_timing() {
+		return array(
+			'invalidated during the fetch' => array( true ),
+			'invalidated before the fetch' => array( false ),
 		);
 	}
 

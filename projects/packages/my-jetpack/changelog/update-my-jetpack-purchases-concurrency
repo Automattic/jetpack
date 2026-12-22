@@ -1,4 +1,4 @@
 Significance: patch
 Type: changed
 
-Reuse the site's purchases for up to an hour, refreshing them in one request at a time and after a plan or product change, so WordPress.com is asked far less often.
+Reuse the site's purchases for up to an hour to reduce requests to WordPress.com.
