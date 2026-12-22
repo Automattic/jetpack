@@ -137,9 +137,9 @@ class WPCOM_Agent_Teaser_AI_Editor_Page extends WPCOM_WP_Build_Page {
 	public static function get_menu_position() {
 		global $submenu;
 
-		// Every row counts, as add_submenu_page() counts them, even one without a slug.
+		// By row, as add_submenu_page() counts them, not by the submenu's own keys.
 		foreach ( array_values( $submenu[ static::PARENT_SLUG ] ?? array() ) as $index => $item ) {
-			if ( str_starts_with( (string) ( $item[2] ?? '' ), 'site-editor.php' ) ) {
+			if ( str_starts_with( $item[2], 'site-editor.php' ) ) {
 				return $index;
 			}
 		}
