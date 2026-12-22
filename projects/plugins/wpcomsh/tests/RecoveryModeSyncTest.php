@@ -32,8 +32,8 @@ class RecoveryModeSyncTest extends WP_UnitTestCase {
 		parent::set_up();
 
 		$this->start_new_request();
-		Jetpack_Options::update_option( 'id', 1234 );
-		Jetpack_Options::update_option( 'blog_token', 'token.secret' );
+		update_option( 'jetpack_options', array( 'id' => 1234 ) );
+		update_option( 'jetpack_private_options', array( 'blog_token' => 'token.secret' ) );
 		add_filter( 'pre_http_request', array( $this, 'record_post' ), 10, 3 );
 	}
 
@@ -68,13 +68,14 @@ class RecoveryModeSyncTest extends WP_UnitTestCase {
 		$this->record_fatal_email( time() - 60 );
 
 		$this->finish_wpcom_request();
-		$this->finish_wpcom_request();
-
 		$this->assertCount( 1, $this->posts );
 		$this->assertGreaterThan(
 			$this->posts[0]['recovery_mode_email_last_sent'],
 			$this->posts[0]['recovery_mode_resolved_at']
 		);
+
+		$this->finish_wpcom_request();
+		$this->assertCount( 1, $this->posts );
 	}
 
 	/**
@@ -107,6 +108,8 @@ class RecoveryModeSyncTest extends WP_UnitTestCase {
 		$this->response_code = 500;
 
 		$this->finish_wpcom_request();
+		$this->assertCount( 1, $this->posts );
+
 		$this->finish_wpcom_request();
 		$this->assertCount( 1, $this->posts );
 
