@@ -237,6 +237,8 @@ class WPCOM_Agent_Teaser {
 		$content    = self::get_content();
 
 		$inline_data['teaser'] = array(
+			// The arm the teaser's Tracks events record.
+			'variation'  => self::TREATMENT,
 			// The agent opens its chat for `ai-open`, so the new customer lands in it.
 			'upgradeUrl' => self::get_upgrade_url(
 				'agent-discovery-editor',

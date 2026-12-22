@@ -722,14 +722,15 @@ class WPCOM_Agent_Teaser_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * The teaser gets its upgrade link and the design's video, tour and poster.
+	 * The teaser gets the arm it shows, its upgrade link and the design's video, tour and poster.
 	 */
 	public function test_teaser_data_carries_the_content_urls() {
 		$this->activate_teaser();
 
 		$teaser = WPCOM_Agent_Teaser::add_inline_data( array() )['teaser'];
 
-		$this->assertSame( array( 'upgradeUrl', 'videoUrl', 'tourUrl', 'posterUrl' ), array_keys( $teaser ) );
+		$this->assertSame( array( 'variation', 'upgradeUrl', 'videoUrl', 'tourUrl', 'posterUrl' ), array_keys( $teaser ) );
+		$this->assertSame( 'wp_agent_promotion', $teaser['variation'] );
 		$this->assertSame( 'https://wordpress.com/wp-content/uploads/2026/10/ai-web-builder_final-compressed.mp4-1.mp4', $teaser['videoUrl'] );
 		$this->assertSame( 'https://www.youtube.com/watch?v=kkNxMbiA9iI', $teaser['tourUrl'] );
 		$this->assertStringEndsWith( '/src/features/wpcom-agent-teaser/images/agent-teaser-poster.webp', $teaser['posterUrl'] );
