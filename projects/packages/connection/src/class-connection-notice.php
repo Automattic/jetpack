@@ -216,7 +216,7 @@ class Connection_Notice {
 			echo ' hidden data-owner-id="' . esc_attr( (string) $demote['owner'] ) . '" data-admin-roles="' . esc_attr( (string) wp_json_encode( $demote['admin_roles'], JSON_UNESCAPED_SLASHES ) ) . '"';
 		}
 		echo '>';
-		echo '<h2 id="jetpack-notice-switch-connection-owner-title">' . esc_html__( 'Important notice about your Jetpack connection:', 'jetpack-connection' ) . '</h2>';
+		echo '<h2>' . esc_html__( 'Important notice about your Jetpack connection:', 'jetpack-connection' ) . '</h2>';
 		echo '<p class="jetpack-notice-switch-connection-owner__warning">' . sprintf(
 			esc_html( $args['warning'] ),
 			esc_html( $user )
