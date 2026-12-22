@@ -26,8 +26,6 @@ export {
 	MetricTabsChart,
 	MetricTabsChartSkeleton,
 	type MetricTab,
-	type MetricTabDatum,
-	type MetricTabsChartProps,
 	type MetricTabsChartType,
 	ChartsProvider,
 	WidgetRoot,
@@ -102,6 +100,8 @@ export {
 	type PostDetailLinkProps,
 	AuthorDetailLink,
 	authorDetailLinkProps,
+	AiCompanyDetailLink,
+	aiCompanyDetailLinkProps,
 	HighlightField,
 	HighlightGroup,
 	type HighlightFieldProps,
@@ -206,11 +206,14 @@ export {
 	aggregateClickRows,
 	aggregateSearchTermRows,
 	aggregateUtmRows,
+	AI_PAGES_REPORT_ROW_LIMIT,
 	aiCompaniesCsvExporter,
+	aiPagesCsvExporter,
 	annualInsightsCsvExporter,
 	archivesCsvExporter,
 	authorPostsCsvExporter,
 	authorsCsvExporter,
+	buildAiPageRecords,
 	buildArchiveRows,
 	buildLocationRows,
 	clicksCsvExporter,
@@ -256,6 +259,7 @@ export {
 	utmCsvExporters,
 	videosCsvExporter,
 	type AiCompanyRecord,
+	type AiPageRecord,
 	type ArchiveRow,
 	type AuthorRow,
 	type ClickRow,
@@ -364,12 +368,17 @@ export {
 	useTrackEvent,
 	useTrackedDateRangeApply,
 	useWidgetDrillDown,
+	TrackedWidgetProvider,
+	TrackingPageProvider,
+	joinLayoutTypes,
+	useTrackView,
+	useTrackWidgetEvent,
 } from './hooks';
 
 /**
  * Types
  */
-export type { CountLabel, DataFormat, WidgetStatus } from './types';
+export type { CountLabel, DataFormat, MetricMessage, WidgetStatus } from './types';
 
 /**
  * Charts passthrough. Widgets must import chart components from here, never

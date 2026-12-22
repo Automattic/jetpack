@@ -170,8 +170,12 @@ $hover-reserve: var(--wpds-dimension-gap-2xl);
 }
 
 // Set apart from the pair before it, so the columns read as separate figures.
-.figureValue {
+.figureValue,
+.figureHeading {
 	margin-inline-start: var(--wpds-dimension-gap-md);
+}
+
+.figureValue {
 	font-variant-numeric: tabular-nums;
 }
 
@@ -207,6 +211,30 @@ $hover-reserve: var(--wpds-dimension-gap-2xl);
 // needs no runtime cascade and never lands on the DOM as an unprefixed var.
 $focus-ring-width: var(--wpds-border-width-focus);
 
+.headings {
+	color: var(--a8c-charts-color-label-secondary);
+	white-space: nowrap;
+
+	&--overlay .headingLabel {
+		padding-inline-start: var(--a8c-charts-dimension-leaderboard-label-inset);
+	}
+
+	// A heading covers its value and the change after it.
+	&--comparison .heading {
+		grid-column: span 2;
+	}
+}
+
+.headingLabel {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.heading {
+	justify-self: end;
+}
+
 .rowItem {
 	display: grid;
 	grid-column: 1 / -1;
@@ -222,6 +250,26 @@ $focus-ring-width: var(--wpds-border-width-focus);
 	// this on the shared wrapper ensures that adding or removing an action never
 	// changes the row height or subgrid column edges.
 	padding: $focus-ring-width;
+}
+
+// A section heading: bold, ruled off from its rows, and set apart from the
+// section before it.
+.headingRow {
+	border-block-end:
+		var(--wpds-border-width-xs) solid
+		var(--wpds-color-stroke-surface-neutral);
+	padding-block-end: var(--wpds-dimension-padding-sm);
+
+	&:not(:first-child) {
+		margin-block-start: var(--wpds-dimension-gap-lg);
+	}
+
+	// The label and value, not the change. Set on the text, which sets a
+	// weight of its own.
+	.label,
+	.valueContainer > :first-child {
+		font-weight: var(--wpds-typography-font-weight-emphasis);
+	}
 }
 
 .interactiveRow {

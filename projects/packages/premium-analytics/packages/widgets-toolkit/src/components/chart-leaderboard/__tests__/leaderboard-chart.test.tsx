@@ -1,13 +1,16 @@
 /**
  * External dependencies
  */
+import analytics from '@automattic/jetpack-analytics';
 import { GlobalChartsProvider } from '@jetpack-premium-analytics/externals';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 /**
  * Internal dependencies
  */
+import { TrackedWidgetProvider, TrackingPageProvider } from '../../../hooks/use-widget-tracking';
 import { LeaderboardChart, type LeaderboardChartData } from '../leaderboard-chart';
+import { buildLeaderboardRow } from '../leaderboard-row';
 import type { ComponentProps } from 'react';
 
 // The shared stub empties every stylesheet; the warning color is only observable through this.
@@ -34,6 +37,63 @@ describe( 'LeaderboardChart', () => {
 
 	afterEach( () => {
 		jest.useRealTimers();
+	} );
+
+	it( 'records a drill-down and a followed link with the widget type and the tab it sits on', async () => {
+		const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
+		const recordEvent = jest.spyOn( analytics.tracks, 'recordEvent' ).mockImplementation();
+		const stayOnPage = ( event: Event ) => event.preventDefault();
+		document.addEventListener( 'click', stayOnPage );
+		const drillDown = jest.fn();
+		const data: LeaderboardChartData = [
+			{
+				id: 'google',
+				currentValue: 10,
+				...buildLeaderboardRow( {
+					label: 'Google',
+					media: { kind: 'none' },
+					action: { kind: 'drillDown', onClick: drillDown, ariaLabel: 'View Google' },
+				} ),
+			},
+			{
+				id: 'hello',
+				currentValue: 5,
+				...buildLeaderboardRow( {
+					label: 'Hello world',
+					media: { kind: 'none' },
+					action: { kind: 'link', href: '/hello-world/' },
+				} ),
+			},
+		];
+		render(
+			<GlobalChartsProvider>
+				<TrackingPageProvider surface="dashboard" section="traffic">
+					<TrackedWidgetProvider widgetType="jpa/referrers">
+						<LeaderboardChart data={ data } dataFormat={ COMPACT } />
+					</TrackedWidgetProvider>
+				</TrackingPageProvider>
+			</GlobalChartsProvider>
+		);
+
+		const link = screen.getByRole( 'link', { name: /Hello world/ } );
+		await user.click( link );
+		await user.pointer( [ { keys: '[MouseMiddle]', target: link } ] );
+		await user.pointer( [ { keys: '[MouseRight]', target: link } ] );
+		await user.click( screen.getByRole( 'button', { name: 'View Google' } ) );
+
+		const where = { widget_type: 'jpa/referrers', surface: 'dashboard', section: 'traffic' };
+		const linkClick = [
+			'jetpack_premium_analytics_widget_link_click',
+			{ ...where, destination: 'site' },
+		];
+		expect( recordEvent.mock.calls ).toEqual( [
+			linkClick,
+			linkClick,
+			[ 'jetpack_premium_analytics_widget_drill_down', where ],
+		] );
+		expect( drillDown ).toHaveBeenCalledTimes( 1 );
+		document.removeEventListener( 'click', stayOnPage );
+		recordEvent.mockRestore();
 	} );
 
 	it( 'names the rows and the metric above the values', () => {

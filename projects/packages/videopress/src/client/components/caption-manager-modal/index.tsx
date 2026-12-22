@@ -179,7 +179,7 @@ function CaptionManagerModalInner( {
 	// Editor-wide bits the cue blocks can't receive as props; see caption-editor-context.ts.
 	const editorContext = useMemo( () => ( { pendingFocusClientIdRef } ), [] );
 
-	const { managedTracks, setManagedTracks, previewAspectRatio } = useVideoTracks( {
+	const { managedTracks, setManagedTracks, previewAspectRatio, hasLoadedTracks } = useVideoTracks( {
 		guid,
 		isOpen,
 		isPrivate,
@@ -1009,6 +1009,7 @@ function CaptionManagerModalInner( {
 								<TrackList
 									rows={ trackRows }
 									isLoading={ isLoadingCaptionTracks }
+									canLoadContent={ hasLoadedTracks }
 									emptyMessage={ __(
 										'No subtitle tracks have been added to this video yet.',
 										'jetpack-videopress-pkg'

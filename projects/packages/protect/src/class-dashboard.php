@@ -11,6 +11,8 @@ use Automattic\Jetpack\Admin_UI\Admin_Menu;
 use Automattic\Jetpack\Admin_UI\Admin_Shell;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Modules;
+use Automattic\Jetpack\Protect\Abilities\Firewall_Abilities;
+use Automattic\Jetpack\Protect\Abilities\Protect_Abilities;
 use Automattic\Jetpack\Protect_Status\Plan;
 use Automattic\Jetpack\Protect_Status\Scan_Status;
 use Automattic\Jetpack\Protect_Status\Status as Protect_Status;
@@ -35,7 +37,7 @@ class Dashboard {
 	 *
 	 * @var string
 	 */
-	const PACKAGE_VERSION = '0.7.2';
+	const PACKAGE_VERSION = '0.9.0';
 
 	/**
 	 * Sidebar menu slug, shared with the Jetpack Protect plugin so the page address never changes.
@@ -126,6 +128,14 @@ class Dashboard {
 		}
 		Threat_Count::init();
 		Settings::init();
+		// On plugins_loaded, so any plugin can turn abilities off with `jetpack_wp_abilities_enabled`.
+		if ( did_action( 'plugins_loaded' ) ) {
+			Protect_Abilities::init();
+			Firewall_Abilities::init();
+		} else {
+			add_action( 'plugins_loaded', array( Protect_Abilities::class, 'init' ) );
+			add_action( 'plugins_loaded', array( Firewall_Abilities::class, 'init' ) );
+		}
 		add_action( 'add_option_' . Scan_Status::OPTION_NAME, array( Dashboard_Threats::class, 'prune_on_stored_scan' ), 10, 2 );
 		add_action( 'update_option_' . Scan_Status::OPTION_NAME, array( Dashboard_Threats::class, 'prune_on_stored_scan' ), 10, 2 );
 

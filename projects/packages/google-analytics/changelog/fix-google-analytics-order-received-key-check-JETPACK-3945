@@ -1,0 +1,4 @@
+Significance: patch
+Type: security
+
+Only output WooCommerce purchase tracking on the order-received page when the request carries the order's key, and the customer is logged in for orders tied to an account.

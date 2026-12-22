@@ -1,13 +1,8 @@
 {
 	"name": "automattic/babel-plugin-replace-textdomain",
 	"description": "A Babel plugin to replace the textdomain in gettext-style function calls.",
-	"type": "library",
 	"license": "GPL-2.0-or-later",
-	"require": {},
-	"scripts": {
-		"test-js": "pnpm run test",
-		"test-js-coverage": "pnpm run test-coverage"
-	},
+	"type": "library",
 	"repositories": [
 		{
 			"type": "path",
@@ -20,10 +15,14 @@
 	"minimum-stability": "dev",
 	"prefer-stable": true,
 	"extra": {
-		"npmjs-autopublish": true,
-		"mirror-repo": "Automattic/babel-plugin-replace-textdomain",
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/babel-plugin-replace-textdomain/compare/v${old}...v${new}"
-		}
+		},
+		"mirror-repo": "Automattic/babel-plugin-replace-textdomain",
+		"npmjs-autopublish": true
+	},
+	"scripts": {
+		"test-js": "pnpm run test",
+		"test-js-coverage": "pnpm run test-coverage"
 	}
 }

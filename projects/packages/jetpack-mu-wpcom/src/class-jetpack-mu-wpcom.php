@@ -14,7 +14,7 @@ define( 'WPCOM_ADMIN_BAR_UNIFICATION', true );
  * Jetpack_Mu_Wpcom main class.
  */
 class Jetpack_Mu_Wpcom {
-	const PACKAGE_VERSION = '6.11.0';
+	const PACKAGE_VERSION = '6.12.0';
 	const PKG_DIR         = __DIR__ . '/../';
 	const BASE_DIR        = __DIR__ . '/';
 	const BASE_FILE       = __FILE__;
@@ -42,6 +42,9 @@ class Jetpack_Mu_Wpcom {
 			require_once __DIR__ . '/features/plugin-conflicts-guardian/probe-confirm-bootstrap.php';
 		}
 
+		// View tokens have to read the request before anything determines the current user.
+		self::load_view_token();
+
 		/*
 		 * Feature flag overrides answer the jetpack-feature-flags resolution
 		 * filter, and a flag can be checked well before plugins_loaded, so this
@@ -56,6 +59,8 @@ class Jetpack_Mu_Wpcom {
 		\Automattic\Jetpack\Jetpack_Mu_Wpcom\Wpcom_Feature_Flags::init();
 		require_once __DIR__ . '/features/wpcom-feature-flags/class-wpcom-admin-shell-rollout.php';
 		\Automattic\Jetpack\Jetpack_Mu_Wpcom\Wpcom_Admin_Shell_Rollout::init();
+		require_once __DIR__ . '/features/wpcom-feature-flags/class-wpcom-paypal-buttons-rollout.php';
+		\Automattic\Jetpack\Jetpack_Mu_Wpcom\Wpcom_PayPal_Buttons_Rollout::init();
 
 		// Load features that don't need any special loading considerations.
 		add_action( 'plugins_loaded', array( __CLASS__, 'load_features' ) );
@@ -116,6 +121,7 @@ class Jetpack_Mu_Wpcom {
 
 		if ( ( defined( 'IS_WPCOM' ) && IS_WPCOM ) || Constants::is_true( 'IS_ATOMIC' ) ) {
 			add_filter( 'jetpack_feature_upgrade', array( \Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Feature_Upgrades::class, 'filter_monetize_upgrade' ), 10, 2 );
+			add_filter( 'jetpack_my_jetpack_feature_definitions', array( \Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Feature_Definitions::class, 'filter_feature_definitions' ) );
 		}
 
 		// At mu-plugin scope, because the Jetpack plugin can resolve these filters before plugins_loaded loads the pages.
@@ -495,6 +501,10 @@ class Jetpack_Mu_Wpcom {
 		// the client of an agency-managed site, is told whose plan it is, and the
 		// legacy notice the feature replaces stands down only once this has loaded.
 		require_once __DIR__ . '/features/expiry-notices/expiry-notices.php';
+		require_once __DIR__ . '/features/icann-verification-notice/icann-verification-notice.php';
+
+		// Every admin, too: whoever needs an upgrade must find the plan owner, WordPress.com user or not.
+		require_once __DIR__ . '/features/wpcom-users-plan-owner/wpcom-users-plan-owner.php';
 
 		// Its handlers check the user at event time: API and CLI requests set it after plugins_loaded.
 		require_once __DIR__ . '/features/wpcom-themes/wpcom-theme-tracking.php';
@@ -714,6 +724,14 @@ class Jetpack_Mu_Wpcom {
 		) {
 			require_once __DIR__ . '/features/coming-soon/coming-soon.php';
 		}
+	}
+
+	/**
+	 * Load view tokens, which let the owner's apps frame their site past Coming Soon.
+	 */
+	public static function load_view_token() {
+		require_once __DIR__ . '/features/wpcom-view-token/class-view-token-request.php';
+		\Automattic\Jetpack\Jetpack_Mu_Wpcom\View_Token_Request::init();
 	}
 
 	/**
@@ -965,7 +983,7 @@ class Jetpack_Mu_Wpcom {
 	/**
 	 * Start the Jetpack admin shell, which stays inert until its `jetpack-admin-shell` flag is on.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.12.0
 	 *
 	 * @return void
 	 */
@@ -983,7 +1001,7 @@ class Jetpack_Mu_Wpcom {
 	/**
 	 * Load the Monetize page on Simple while its feature flag is on.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.12.0
 	 *
 	 * @return void
 	 */
@@ -1038,7 +1056,7 @@ class Jetpack_Mu_Wpcom {
 	/**
 	 * Limit the Premium Analytics Settings tab on Simple to the Stats settings WordPress.com honors there.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.12.0
 	 */
 	public static function load_premium_analytics_stats_settings_fields() {
 		require_once __DIR__ . '/features/premium-analytics/stats-settings-fields.php';

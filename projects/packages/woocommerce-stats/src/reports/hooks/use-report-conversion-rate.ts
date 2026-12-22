@@ -4,6 +4,7 @@
 import { useReport } from '@automattic/jetpack-premium-analytics-sdk';
 import { reportConversionRateQuery } from '../queries/report-conversion-rate-query';
 import { type ReportParams } from '../utils/types';
+import { useRefusableReport } from './use-refusable-report';
 
 type UseReportConversionRateOptions = {
 	enabled?: boolean;
@@ -13,8 +14,10 @@ export function useReportConversionRate(
 	params: ReportParams,
 	options?: UseReportConversionRateOptions
 ) {
-	return useReport( p => reportConversionRateQuery( p ), params, {
-		enabled: options?.enabled,
-		disabledComparisonKey: [ 'reports', 'conversion-rate', '__comparison__', 'disabled' ],
-	} );
+	return useRefusableReport(
+		useReport( p => reportConversionRateQuery( p ), params, {
+			enabled: options?.enabled,
+			disabledComparisonKey: [ 'reports', 'conversion-rate', '__comparison__', 'disabled' ],
+		} )
+	);
 }

@@ -43,13 +43,13 @@ add_action( 'init', __NAMESPACE__ . '\register_block' );
  * @return string
  */
 function load_assets( $attr, $content ) {
-	global $wp;
-
 	/*
 	 * Enqueue necessary scripts and styles.
 	 */
 	Jetpack_Gutenberg::load_assets_as_required( __DIR__ );
-	$current_location = home_url( $wp->request );
+	// Keep in sync with Jetpack_Subscriptions_Widget::get_form_source_url(), a class that may not be loaded here.
+	$current_location = is_singular() ? get_permalink( get_queried_object_id() ) : false;
+	$current_location = esc_url( $current_location ? $current_location : home_url( '/' ) );
 	$is_wpcom         = ( defined( 'IS_WPCOM' ) && IS_WPCOM );
 
 	$form_content = <<<HTML
@@ -144,7 +144,7 @@ function has_opml( $post ) {
 /**
  * The blocks of a post that every visitor can see, so gated blogrolls stay out of the OPML.
  *
- * Mirrors add_paywall(): a gated post is public only above its Paywall block.
+ * Mirrors add_paywall(): a gated post is public only above its first Paywall block, direct or in a synced pattern.
  *
  * @param \WP_Post $post Post object.
  * @return array Parsed blocks.
@@ -161,7 +161,7 @@ function get_public_blocks( $post ) {
 	}
 
 	foreach ( $blocks as $i => $block ) {
-		if ( 'jetpack/paywall' === $block['blockName'] ) {
+		if ( \Jetpack_Memberships::blocks_have_block( 'jetpack/paywall', array( $block ) ) ) {
 			return array_slice( $blocks, 0, $i );
 		}
 	}

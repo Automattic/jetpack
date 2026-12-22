@@ -33,6 +33,13 @@ class Premium_Features {
 	const CLOUD_CSS_ACTIVATED_OPTION = 'jetpack_boost_cloud_css_plan_activated';
 
 	/**
+	 * Unfiltered features fetched in this request, by site ID.
+	 *
+	 * @var array<int, string[]>
+	 */
+	private static $request_features = array();
+
+	/**
 	 * Record a verified plan baseline when the site connects, without activating Cloud CSS.
 	 *
 	 * @since 4.8.2
@@ -106,14 +113,21 @@ class Premium_Features {
 	public static function get_features( &$verified = null ) {
 		$available_features = Transient::get( self::TRANSIENT_KEY, false );
 		$verified           = false;
+		$site_id            = get_current_blog_id();
+
+		if ( ! is_array( $available_features ) ) {
+			// A concurrent cache write can leave this request seeing a cache miss after it fetches.
+			$available_features = self::$request_features[ $site_id ] ?? false;
+		}
 
 		if ( ! is_array( $available_features ) ) {
 			$available_features = Boost_API::get( 'features' );
 			$verified           = is_array( $available_features );
-			if ( ! is_array( $available_features ) ) {
+			if ( ! $verified ) {
 				$available_features = array();
 			}
-			Transient::set( self::TRANSIENT_KEY, $available_features, 3 * DAY_IN_SECONDS );
+			self::$request_features[ $site_id ] = $available_features;
+			Transient::set( self::TRANSIENT_KEY, $available_features, $verified ? 3 * DAY_IN_SECONDS : 5 * MINUTE_IN_SECONDS );
 		}
 
 		$features = array();
@@ -145,17 +159,51 @@ class Premium_Features {
 	 * @return bool
 	 */
 	public static function is_cache_confirmed() {
+		return true === self::compare_cache_with_site_features();
+	}
+
+	/**
+	 * Refetch the cached features when My Jetpack reports different ones, keeping the cache if either lookup fails.
+	 *
+	 * A menu hover in another Jetpack dashboard runs this too, so a failed lookup must not make a paid site look free.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return void
+	 */
+	public static function refresh_if_contradicted() {
+		if ( false !== self::compare_cache_with_site_features() ) {
+			return;
+		}
+
+		$features = Boost_API::get( 'features' );
+		if ( ! is_array( $features ) ) {
+			return;
+		}
+
+		self::$request_features[ get_current_blog_id() ] = $features;
+		Transient::set( self::TRANSIENT_KEY, $features, 3 * DAY_IN_SECONDS );
+	}
+
+	/**
+	 * Compare the cached features, except priority support, with the site features My Jetpack fetches.
+	 *
+	 * @return bool|null True when they match, false when they differ, null when there is no cache, no connection or no answer from My Jetpack.
+	 */
+	private static function compare_cache_with_site_features() {
 		$cached = Transient::get( self::TRANSIENT_KEY, false );
 		if ( ! is_array( $cached ) || ! is_callable( array( Product::class, 'get_site_features_from_wpcom' ) ) || ! ( new Connection() )->is_connected() ) {
-			return false;
+			return null;
 		}
 
 		$site_features = Product::get_site_features_from_wpcom();
 		if ( ! is_array( $site_features ) || ! isset( $site_features['active'] ) || ! is_array( $site_features['active'] ) ) {
-			return false;
+			return null;
 		}
 
-		foreach ( array_unique( array_merge( self::ALL_FEATURES, $cached ) ) as $feature ) {
+		// My Jetpack's site features do not list priority support, so a plan that includes it would never match and would refetch on each check.
+		$compared = array_diff( array_unique( array_merge( self::ALL_FEATURES, $cached ) ), array( self::PRIORITY_SUPPORT ) );
+		foreach ( $compared as $feature ) {
 			if ( in_array( $feature, $cached, true ) !== in_array( $feature, $site_features['active'], true ) ) {
 				return false;
 			}
@@ -169,6 +217,7 @@ class Premium_Features {
 	}
 
 	public static function clear_cache() {
+		unset( self::$request_features[ get_current_blog_id() ] );
 		Transient::delete( self::TRANSIENT_KEY );
 	}
 }

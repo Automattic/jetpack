@@ -1,7 +1,6 @@
 import { currentUserCan } from '@automattic/jetpack-script-data';
 import {
 	DASHBOARD_PREFERENCES_SCOPE,
-	isPlanDateLimitedSection,
 	orderSections,
 	PeriodChangeSignalProvider,
 	queryClient,
@@ -33,10 +32,13 @@ import {
 	PromoCard,
 	StatsOptionsMenu,
 	ResetLayoutAction,
+	TrackingPageProvider,
 	useHostLinkSearch,
 	usePromoSlot,
+	joinLayoutTypes,
 	useTrackCustomize,
 	useTrackedDateRangeApply,
+	useTrackView,
 } from '@jetpack-premium-analytics/widgets-toolkit';
 import { Page } from '@wordpress/admin-ui';
 import { Spinner } from '@wordpress/components';
@@ -50,7 +52,7 @@ import {
 	isPremiumAnalyticsInitialSyncFinished,
 	isPremiumAnalyticsSiteConnected,
 } from '../site-readiness';
-import { useStatsDateLimits } from '../use-stats-date-limits';
+import { useDateLimits } from '../use-date-limits';
 import { useWidgetModules } from '../use-widget-modules';
 import { useWidgetModuleResolver, useWidgetTypesWithI18n } from '../widget-module-i18n';
 import {
@@ -251,6 +253,17 @@ function Dashboard(): JSX.Element {
 		}
 	}, [ editMode, canCustomizeSection, onEditChange ] );
 
+	// Recorded with the widgets the tab arrives with, so a tab's view counts its widgets' views.
+	useTrackView(
+		'jetpack_premium_analytics_section_view',
+		hasResolvedSections && isSectionCommitted ? activeSection : null,
+		{
+			surface: 'dashboard',
+			section: activeSection,
+			widget_types: needsConnection( activeSection ) ? '' : joinLayoutTypes( visibleLayout ),
+		}
+	);
+
 	const resetToDefault = useCallback( () => {
 		trackCustomize.reset();
 		// A locked section resets only what it shows, so an upgrade brings back the rest as arranged.
@@ -265,9 +278,9 @@ function Dashboard(): JSX.Element {
 		includeAll: editMode,
 	} );
 
-	const { dateLimits, offersComparison: planOffersComparison } = useStatsDateLimits(
-		isPlanDateLimitedSection( activeSection )
-	);
+	const { dateLimits, offersComparison: limitsOfferComparison } = useDateLimits( {
+		section: activeSection,
+	} );
 
 	useDateWindowNotice();
 	const lockedIntervals = dateLimits?.lockedIntervals;
@@ -288,10 +301,10 @@ function Dashboard(): JSX.Element {
 		isSectionCommitted
 	);
 
-	// Server-driven, like the surface above, and only where the plan has room for one.
+	// Server-driven, like the surface above, and only where the date limits have room for one.
 	const offersComparison =
 		offersDateComparison( dateFilterSurface, activeSectionRecord?.date_filter_options ) &&
-		planOffersComparison;
+		limitsOfferComparison;
 
 	// The tour's anchors, handed in by the elements below once they mount.
 	const [ optionsMenuFrame, setOptionsMenuFrame ] = useState< HTMLDivElement | null >( null );
@@ -665,7 +678,9 @@ function Dashboard(): JSX.Element {
 
 														{ ! isSectionLocked && <WidgetDashboard.NoWidgetsState /> }
 														<div ref={ setWidgetsFrame }>
-															<WidgetDashboard.Widgets className={ styles.widgets } />
+															<TrackingPageProvider surface="dashboard" section={ section.slug }>
+																<WidgetDashboard.Widgets className={ styles.widgets } />
+															</TrackingPageProvider>
 														</div>
 														{ isSectionLocked && <LockedSection section={ section.slug } /> }
 														{ ! editMode && ! isSectionLocked && (

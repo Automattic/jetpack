@@ -30,6 +30,11 @@ import { reportError } from '@jetpack-premium-analytics/error-reporting';
  * Internal dependencies
  */
 import { resolvePlanLockedWidgetModule, withPlanLockedRenderModules } from './plan-locked-widgets';
+import {
+	parseTrackedRenderModule,
+	withTrackedRenderModules,
+	withTrackedWidget,
+} from './tracked-widgets';
 import type {
 	ResolveWidgetModule,
 	WidgetModuleRecord,
@@ -262,12 +267,20 @@ export function createWidgetModuleResolver(
 			catalogs.set( record.widget_module, catalog );
 		}
 	}
+	const resolve = ( moduleId: string ) =>
+		resolveWidgetModuleWithI18n( moduleId, importModule, catalogs.get( moduleId ) );
+
 	return moduleId => {
 		const locked = resolvePlanLockedWidgetModule( moduleId );
+		if ( locked ) {
+			return Promise.resolve( locked );
+		}
 
-		return locked
-			? Promise.resolve( locked )
-			: resolveWidgetModuleWithI18n( moduleId, importModule, catalogs.get( moduleId ) );
+		const tracked = parseTrackedRenderModule( moduleId );
+
+		return tracked
+			? withTrackedWidget( tracked.widgetType, resolve( tracked.moduleId ) )
+			: resolve( moduleId );
 	};
 }
 
@@ -561,7 +574,10 @@ export function useWidgetTypesWithI18n(
 	}
 
 	const [ resolvedTypes, resolving ] = useWidgetTypes( gatedRecords );
-	const types = useMemo( () => withPlanLockedRenderModules( resolvedTypes ), [ resolvedTypes ] );
+	const types = useMemo(
+		() => withTrackedRenderModules( withPlanLockedRenderModules( resolvedTypes ) ),
+		[ resolvedTypes ]
+	);
 	// The gate closes during render — a render-phase `setNeededNames` widens the
 	// scope, which yields a new `scopedRecords` array the same pass — but
 	// `useWidgetTypes` only raises its own flag from an effect, one commit

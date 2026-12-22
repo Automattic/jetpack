@@ -5,6 +5,7 @@ use Automattic\Jetpack\Sync\Health;
 use Automattic\Jetpack\Sync\Modules;
 use Automattic\Jetpack\Sync\Modules\Full_Sync;
 use Automattic\Jetpack\Sync\Settings;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 // phpcs:disable Universal.Files.SeparateFunctionsFromOO.Mixed
 
@@ -203,6 +204,24 @@ class Jetpack_Sync_Full_Immediately_Test extends Jetpack_Sync_TestBase {
 		$this->assertCount( 11, $comments );
 	}
 
+	public function test_full_sync_sends_comments_hidden_from_visitors() {
+		require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/subscriptions/subscriptions.php';
+		Jetpack_Options::update_option( 'active_modules', array( 'subscriptions' ) );
+		\Automattic\Jetpack\Extensions\Subscriptions\register_block();
+		$post = self::factory()->post->create();
+		update_post_meta( $post, '_jetpack_newsletter_access', 'subscribers' );
+		self::factory()->comment->create_post_comments( $post, 3 );
+		// Full Sync sends on shutdown of a visitor's request, such as a comment POST.
+		wp_set_current_user( 0 );
+		$this->server_replica_storage->reset();
+		$this->sender->reset_data();
+
+		$this->full_sync->start();
+		$this->sender->do_full_sync();
+
+		$this->assertCount( 3, $this->server_replica_storage->get_comments() );
+	}
+
 	public function test_full_sync_sends_all_terms() {
 		$number_of_terms_to_create = 11;
 		$this->server_replica_storage->reset();
@@ -328,7 +347,7 @@ class Jetpack_Sync_Full_Immediately_Test extends Jetpack_Sync_TestBase {
 	}
 
 	/**
-	 * Full Sync is limited to contributor and above users based on wp_user_level.
+	 * Full Sync is limited to users whose role is contributor or above.
 	 * This test verifies only contributors are sent.
 	 */
 	public function test_full_sync_sends_all_users() {
@@ -357,6 +376,66 @@ class Jetpack_Sync_Full_Immediately_Test extends Jetpack_Sync_TestBase {
 
 		// Lets make sure that we don't send users passwords around.
 		$this->assertFalse( isset( $user->data->user_pass ) );
+	}
+
+	/**
+	 * Capabilities and user_level (null for no row) of a user, and whether full sync sends it.
+	 *
+	 * @return array
+	 */
+	public static function user_role_and_level_provider() {
+		return array(
+			'administrator, no user level' => array( array( 'administrator' => true ), true ),
+			'administrator, integer value' => array( array( 'administrator' => 1 ), true ),
+			'administrator, string value'  => array( array( 'administrator' => '1' ), true ),
+			'administrator, user level 0'  => array( array( 'administrator' => true ), true, '0' ),
+			'contributor, no user level'   => array( array( 'contributor' => true ), true ),
+			'subscriber, no user level'    => array( array( 'subscriber' => true ), false ),
+			'subscriber, user level 0'     => array( array( 'subscriber' => true ), false, '0' ),
+			'subscriber, user level 10'    => array( array( 'subscriber' => true ), false, '10' ),
+			'no role, user level 10'       => array( array(), false, '10' ),
+		);
+	}
+
+	/**
+	 * @dataProvider user_role_and_level_provider
+	 *
+	 * @param array       $capabilities Value of the user's capabilities meta.
+	 * @param bool        $is_synced    Whether full sync should send the user.
+	 * @param string|null $user_level   Value of the user's user_level meta, or null for no row.
+	 */
+	#[DataProvider( 'user_role_and_level_provider' )]
+	public function test_full_sync_selects_users_by_role_not_user_level( $capabilities, $is_synced, $user_level = null ) {
+		global $wpdb;
+		$user_id = self::factory()->user->create();
+		update_user_meta( $user_id, $wpdb->prefix . 'capabilities', $capabilities );
+		if ( null === $user_level ) {
+			delete_user_meta( $user_id, $wpdb->prefix . 'user_level' );
+		} else {
+			update_user_meta( $user_id, $wpdb->prefix . 'user_level', $user_level );
+		}
+
+		$this->server_replica_storage->reset();
+		$this->full_sync->start();
+		$this->sender->do_full_sync();
+
+		$this->assertSame( $is_synced, null !== $this->server_replica_storage->get_user( $user_id ) );
+	}
+
+	public function test_full_sync_sends_users_hidden_from_user_queries() {
+		global $wpdb;
+		$user_id = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$hide    = static function ( $query ) use ( $wpdb, $user_id ) {
+			$query->query_where .= $wpdb->prepare( " AND {$wpdb->users}.ID != %d", $user_id ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		};
+		add_action( 'pre_user_query', $hide );
+
+		$this->server_replica_storage->reset();
+		$this->full_sync->start();
+		$this->sender->do_full_sync();
+		remove_action( 'pre_user_query', $hide );
+
+		$this->assertNotNull( $this->server_replica_storage->get_user( $user_id ) );
 	}
 
 	public function test_full_sync_sends_previous_interval_end_for_users() {

@@ -1,13 +1,8 @@
 {
 	"name": "automattic/jetpack-remove-asset-webpack-plugin",
 	"description": "A Webpack plugin to remove assets from the build.",
-	"type": "library",
 	"license": "GPL-2.0-or-later",
-	"require": {},
-	"scripts": {
-		"test-js": "pnpm run test",
-		"test-js-coverage": "pnpm run test-coverage"
-	},
+	"type": "library",
 	"repositories": [
 		{
 			"type": "path",
@@ -20,10 +15,14 @@
 	"minimum-stability": "dev",
 	"prefer-stable": true,
 	"extra": {
-		"npmjs-autopublish": true,
-		"mirror-repo": "Automattic/remove-asset-webpack-plugin",
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/remove-asset-webpack-plugin/compare/v${old}...v${new}"
-		}
+		},
+		"mirror-repo": "Automattic/remove-asset-webpack-plugin",
+		"npmjs-autopublish": true
+	},
+	"scripts": {
+		"test-js": "pnpm run test",
+		"test-js-coverage": "pnpm run test-coverage"
 	}
 }

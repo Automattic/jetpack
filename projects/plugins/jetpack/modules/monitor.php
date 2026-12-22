@@ -162,5 +162,5 @@ class Jetpack_Monitor {
 
 new Jetpack_Monitor();
 
-// Register Jetpack Monitor abilities (WordPress Abilities API, WP 6.9+).
+require_once __DIR__ . '/monitor/abilities/class-monitor-abilities.php';
 \Automattic\Jetpack\Plugin\Abilities\Monitor_Abilities::init();

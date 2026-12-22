@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Stop hiding podcast category posts without an audio block from Query block previews in the editor.

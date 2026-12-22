@@ -28,6 +28,7 @@ module.exports = async () => {
 				'expiry-notices-editor-notice': './src/features/expiry-notices/js/editor-notice.tsx',
 				'expiry-notices-frontend-banner': './src/features/expiry-notices/css/frontend-banner.scss',
 				'holiday-snow': './src/features/holiday-snow/holiday-snow.scss',
+				'icann-verification-notice': './src/features/icann-verification-notice/js/notice.ts',
 				'html-block-restricted-tags':
 					'./src/features/html-block-restricted-tags/html-block-restricted-tags.tsx',
 				'jetpack-global-styles': './src/features/jetpack-global-styles/index.js',
@@ -79,6 +80,8 @@ module.exports = async () => {
 				'wpcom-plugins-banner': './src/features/wpcom-plugins/js/banner.js',
 				'wpcom-plugins-banner-style': './src/features/wpcom-plugins/css/banner.css',
 				'wpcom-marketplace-tab': './src/features/wpcom-plugins/js/marketplace-tab.ts',
+				'wpcom-marketplace-included-install':
+					'./src/features/wpcom-plugins/js/marketplace-included-install.ts',
 				'wpcom-themes-tab-tracks': './src/features/wpcom-themes/js/themes-tab-tracks-entry.ts',
 				'wpcom-profile-settings-link-to-wpcom':
 					'./src/features/wpcom-profile-settings/profile-settings-link-to-wpcom.ts',
@@ -144,6 +147,20 @@ module.exports = async () => {
 							presets: [
 								'@automattic/jetpack-webpack-config/babel/preset',
 								[ '@babel/preset-react', { runtime: 'automatic' } ],
+							],
+						},
+					} ),
+
+					// newspack-components has i18n calls.
+					jetpackWebpackConfig.TranspileRule( {
+						includeNodeModules: [ 'newspack-components/' ],
+						babelOpts: {
+							configFile: false,
+							plugins: [
+								[
+									require.resolve( '@automattic/babel-plugin-replace-textdomain' ),
+									{ textdomain: 'jetpack-mu-wpcom' },
+								],
 							],
 						},
 					} ),

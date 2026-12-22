@@ -66,6 +66,7 @@ class Remote_Request_Test extends BaseTestCase {
 		remove_all_filters( 'jetpack_constant_default_value' );
 		Constants::clear_constants();
 		\Jetpack_Options::delete_option( 'id' );
+		\Jetpack_Options::delete_option( 'fallback_no_verify_ssl_certs' );
 
 		$this->error_handler->delete_all_errors();
 
@@ -259,6 +260,40 @@ class Remote_Request_Test extends BaseTestCase {
 		} else {
 			$this->assertIsArray( $result );
 		}
+	}
+
+	/**
+	 * Test that the signature goes in the URL only when `JETPACK_CLIENT__AUTH_LOCATION` asks for it.
+	 *
+	 * @dataProvider provide_auth_locations
+	 *
+	 * @param string|null $location        Value of the constant, or null to leave it undefined.
+	 * @param bool        $in_query_string Whether the auth parameters belong in the URL.
+	 */
+	#[DataProvider( 'provide_auth_locations' )]
+	public function test_build_signed_request_auth_location( $location, $in_query_string ) {
+		Jetpack_Options::update_option( 'blog_token', 'asdasd.123' );
+		if ( null !== $location ) {
+			Constants::set_constant( 'JETPACK_CLIENT__AUTH_LOCATION', $location );
+		}
+
+		$result = Client::build_signed_request( array( 'url' => 'https://public-api.wordpress.com/wpcom/v2/sites/1' ) );
+
+		$this->assertMatchesRegularExpression( '/^X_JETPACK .*signature="[^"]+"/', $result['request']['headers']['Authorization'] );
+		$this->assertSame( $in_query_string, str_contains( $result['url'], 'token=' ) );
+		$this->assertSame( $in_query_string, str_contains( $result['url'], 'signature=' ) );
+	}
+
+	/**
+	 * Auth location constant values, and whether the auth parameters belong in the URL.
+	 *
+	 * @return array
+	 */
+	public static function provide_auth_locations() {
+		return array(
+			'undefined'    => array( null, false ),
+			'query string' => array( 'query_string', true ),
+		);
 	}
 
 	/**
@@ -470,7 +505,7 @@ class Remote_Request_Test extends BaseTestCase {
 		add_filter(
 			'pre_http_request',
 			static function ( $response, $args, $url ) use ( &$sent ) {
-				$sent[] = array( $url, $args['method'], $args['headers']['X-Test'] ?? null );
+				$sent[] = array( $url, $args['method'], $args['headers']['X-Test'] ?? null, $args['headers']['Authorization'] ?? '' );
 				return array(
 					'headers'  => array(),
 					'body'     => (string) wp_json_encode( array( 'url' => $url ), JSON_UNESCAPED_SLASHES ),
@@ -495,9 +530,10 @@ class Remote_Request_Test extends BaseTestCase {
 
 		$this->assertSame( array( 'visits', 'posts' ), array_keys( $responses ) );
 		$this->assertCount( 2, $sent );
-		foreach ( $sent as list( $url, $method, $header ) ) {
+		foreach ( $sent as list( $url, $method, $header, $auth ) ) {
 			$this->assertStringStartsWith( 'https://public-api.wordpress.com/rest/v1.', $url );
-			$this->assertStringContainsString( 'signature=', $url );
+			$this->assertStringNotContainsString( 'signature=', $url );
+			$this->assertMatchesRegularExpression( '/^X_JETPACK .*signature="[^"]+"/', $auth );
 			$this->assertSame( 'GET', $method );
 			$this->assertSame( 'filtered', $header );
 		}
@@ -624,6 +660,90 @@ class Remote_Request_Test extends BaseTestCase {
 		$responses = Client::wpcom_json_api_get_multiple_as_blog( array( array( 'path' => '/sites/12345/stats' ) ) );
 
 		$this->assertSame( 'http_request_not_executed', $responses[0]->get_error_code() );
+	}
+
+	/**
+	 * Test that a saved certificate fallback flag does not turn certificate checks off and is reset to 0.
+	 *
+	 * @dataProvider provide_signed_request_paths
+	 *
+	 * @param bool $batch Whether to send through the batch path.
+	 */
+	#[DataProvider( 'provide_signed_request_paths' )]
+	public function test_saved_fallback_flag_keeps_certificate_checks( $batch ) {
+		Jetpack_Options::update_option( 'blog_token', 'asdasd.123' );
+		Jetpack_Options::update_option( 'fallback_no_verify_ssl_certs', 1700000000 );
+		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
+		$sslverify = array();
+		add_filter(
+			'pre_http_request',
+			static function ( $response, $args ) use ( &$sslverify ) {
+				$sslverify[] = $args['sslverify'];
+				return array(
+					'headers'  => array(),
+					'body'     => '{}',
+					'response' => array( 'code' => 200 ),
+				);
+			},
+			20,
+			2
+		);
+
+		if ( $batch ) {
+			Client::wpcom_json_api_get_multiple_as_blog(
+				array(
+					'stats'  => array( 'path' => '/sites/12345/stats' ),
+					'visits' => array( 'path' => '/sites/12345/stats/visits' ),
+				)
+			);
+		} else {
+			Client::wpcom_json_api_request_as_blog( '/sites/12345/stats' );
+		}
+
+		$this->assertSame( $batch ? array( true, true ) : array( true ), $sslverify );
+		$this->assertSame( 0, Jetpack_Options::get_option( 'fallback_no_verify_ssl_certs' ) );
+	}
+
+	/**
+	 * Single and batch signed request paths.
+	 *
+	 * @return array
+	 */
+	public static function provide_signed_request_paths() {
+		return array(
+			'single' => array( false ),
+			'batch'  => array( true ),
+		);
+	}
+
+	/**
+	 * Test that a certificate failure is returned without an unverified retry or a saved fallback flag.
+	 */
+	public function test_certificate_failure_is_not_retried_without_verification() {
+		$sslverify = array();
+		add_filter(
+			'pre_http_request',
+			static function ( $response, $args ) use ( &$sslverify ) {
+				$sslverify[] = $args['sslverify'];
+				return $args['sslverify']
+					? new \WP_Error( 'http_request_failed', 'cURL error 60: Peer certificate cannot be authenticated with given CA certificates' )
+					: array(
+						'headers'  => array(),
+						'body'     => '',
+						'response' => array( 'code' => 200 ),
+					);
+			},
+			20,
+			2
+		);
+
+		// Registration passes `true` for the third argument.
+		$response = Client::_wp_remote_request( 'https://jetpack.wordpress.com/jetpack.register/1/', array( 'method' => 'POST' ), true );
+
+		$this->assertInstanceOf( 'WP_Error', $response );
+		$this->assertSame( 'http_request_failed', $response->get_error_code() );
+		$this->assertSame( array( true ), $sslverify );
+		$this->assertSame( 0, Jetpack_Options::get_option( 'fallback_no_verify_ssl_certs' ) );
 	}
 
 	/**

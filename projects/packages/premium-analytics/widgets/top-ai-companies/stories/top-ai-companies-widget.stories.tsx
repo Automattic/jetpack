@@ -10,6 +10,7 @@ import { withWidgetCanvas } from '../../stories/with-widget-canvas';
 import { registerReportMocks } from '../../../packages/widgets-toolkit/src/stories/mocks/register-report-mocks';
 import { registerStatsMocks } from '../../../packages/widgets-toolkit/src/stories/mocks/register-stats-mocks';
 import { forceStatsMockState } from '../../stories/force-stats-mock-state';
+import { withStoryRouter } from '../../stories/with-story-router';
 import TopAiCompaniesRender from '../render';
 import widgetManifest from '../widget.json';
 import type { Meta, StoryObj } from '@storybook/react';
@@ -57,19 +58,19 @@ type Story = StoryObj< ComponentProps< typeof TopAiCompaniesRender > >;
 
 export const Default: Story = {
 	render: () => renderOnPreset( 'last-30-days' ),
-	decorators: [ withWidgetCanvas ],
+	decorators: [ withWidgetCanvas, withStoryRouter ],
 };
 
 export const WithComparison: Story = {
 	render: () => renderOnPreset( 'last-30-days', true ),
-	decorators: [ withWidgetCanvas ],
+	decorators: [ withWidgetCanvas, withStoryRouter ],
 };
 
 export const Loading: Story = {
 	render: () => renderOnPreset( 'last-90-days' ),
 	// Off the shared autodocs page — path-keyed override; see forceStatsMockState.
 	tags: [ '!autodocs' ],
-	decorators: [ withWidgetCanvas ],
+	decorators: [ withWidgetCanvas, withStoryRouter ],
 	beforeEach: () => {
 		forceStatsMockState( ENDPOINT, 'loading' );
 		return () => forceStatsMockState( ENDPOINT, null );
@@ -79,7 +80,7 @@ export const Loading: Story = {
 export const Error: Story = {
 	render: () => renderOnPreset( 'last-7-days' ),
 	tags: [ '!autodocs' ],
-	decorators: [ withWidgetCanvas ],
+	decorators: [ withWidgetCanvas, withStoryRouter ],
 	beforeEach: () => {
 		forceStatsMockState( ENDPOINT, 'error' );
 		return () => forceStatsMockState( ENDPOINT, null );
@@ -89,7 +90,7 @@ export const Error: Story = {
 export const ErrorRetryable: Story = {
 	render: () => renderOnPreset( 'last-12-months' ),
 	tags: [ '!autodocs' ],
-	decorators: [ withWidgetCanvas ],
+	decorators: [ withWidgetCanvas, withStoryRouter ],
 	beforeEach: () => {
 		forceStatsMockState( ENDPOINT, 'error-retryable' );
 		return () => forceStatsMockState( ENDPOINT, null );
@@ -99,7 +100,7 @@ export const ErrorRetryable: Story = {
 export const Empty: Story = {
 	render: () => renderOnPreset( 'last-year' ),
 	tags: [ '!autodocs' ],
-	decorators: [ withWidgetCanvas ],
+	decorators: [ withWidgetCanvas, withStoryRouter ],
 	beforeEach: () => {
 		forceStatsMockState( ENDPOINT, 'empty' );
 		return () => forceStatsMockState( ENDPOINT, null );

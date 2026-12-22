@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-JSON API: Prevent fatal errors when listing posts on a site whose sticky posts option is corrupted, or when combining the sticky and exclude filters.

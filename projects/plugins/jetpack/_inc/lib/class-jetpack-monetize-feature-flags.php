@@ -42,7 +42,7 @@ class Jetpack_Monetize_Feature_Flags {
 	/**
 	 * Send Newsletter's plan buttons to the Payments tab even while the module is off, where My Jetpack offers to turn it on.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 *
 	 * @param string $url Where the buttons go.
 	 * @return string
@@ -57,7 +57,7 @@ class Jetpack_Monetize_Feature_Flags {
 	/**
 	 * The Monetize page's URL for a tab, so links can open it instead of WordPress.com's Earn page.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 *
 	 * @param string $tab The tab, as `Dashboard::get_tab_url()` takes it.
 	 * @return string The URL, or '' where the current user can't open the page.
@@ -69,7 +69,7 @@ class Jetpack_Monetize_Feature_Flags {
 	/**
 	 * Whether the site has the Monetize page, whoever is looking, so links should stop going to WordPress.com or Jetpack Cloud.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 *
 	 * @return bool
 	 */
@@ -92,7 +92,7 @@ class Jetpack_Monetize_Feature_Flags {
 	/**
 	 * Whether the module can load: it needs a connection, so it never loads offline or disconnected.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 *
 	 * @return bool
 	 */
@@ -103,7 +103,7 @@ class Jetpack_Monetize_Feature_Flags {
 	/**
 	 * Give the Settings page the Payments tab's URL for its payment cards.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 *
 	 * @param array $data Script data.
 	 * @return array

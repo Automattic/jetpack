@@ -2,6 +2,8 @@
  * Type definitions for newsletter settings
  */
 
+import type { SubscribeFormRules } from './sections/placement-rules';
+
 /**
  * Where replies to newsletter emails go. `custom` needs an address WordPress.com has confirmed.
  */
@@ -31,11 +33,19 @@ export interface ReplyToStatus {
  */
 export interface NewsletterSettings {
 	subscriptions: boolean;
+	comments?: boolean;
+	enable_verbum_commenting?: boolean;
 	stb_enabled: boolean;
 	stc_enabled: boolean;
+	jetpack_verbum_subscription_modal?: boolean;
 	sm_enabled: boolean;
 	jetpack_subscribe_overlay_enabled: boolean;
+	/** Missing when the Jetpack plugin is too old to know the rules. */
+	jetpack_subscribe_overlay_rules?: SubscribeFormRules;
+	jetpack_subscribe_modal_rules?: SubscribeFormRules;
 	jetpack_subscribe_floating_button_enabled: boolean;
+	/** Missing when the Jetpack plugin is too old to know the rules. */
+	jetpack_subscribe_floating_button_rules?: SubscribeFormRules;
 	jetpack_subscriptions_subscribe_post_end_enabled: boolean;
 	jetpack_subscriptions_login_navigation_enabled: boolean;
 	jetpack_subscriptions_subscribe_navigation_enabled: boolean;
@@ -78,11 +88,15 @@ export interface NewsletterScriptData {
 	customReplyToEnabled?: boolean;
 	/** The site's stored confirmed reply-to address, used until the status loads. */
 	replyToEmail?: string;
+	/** The `newsletter-form-rules` feature flag, which shows the "Edit rules" links. */
+	formRulesEnabled?: boolean;
 	isSubscriptionSiteEditSupported: boolean;
 	setupPaymentPlansUrl: string;
 	/** Null when this site has no email design screen to link to. */
 	emailDesignUrl?: string | null;
 	isSitePublic: boolean;
+	/** Whether the plan lets the site edit the form rules; missing when the Jetpack plugin is too old. */
+	subscribeFormRulesSupported?: boolean;
 	tracksUserData?:
 		| {
 				userid: number;

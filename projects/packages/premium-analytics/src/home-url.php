@@ -10,7 +10,7 @@ namespace Automattic\Jetpack\PremiumAnalytics;
 /**
  * Configures the home URL script data.
  *
- * @since $$next-version$$
+ * @since 0.21.0
  *
  * @return void
  */
@@ -22,7 +22,7 @@ function configure_home_url() {
  * Injects the site's home URL into JetpackScriptData. The client would otherwise read it from
  * `/wp/v2/settings`, which needs `manage_options`, and a Stats reader may not have that.
  *
- * @since $$next-version$$
+ * @since 0.21.0
  *
  * @param array $data The script data passed by the assets package.
  * @return array

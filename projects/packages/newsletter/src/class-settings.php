@@ -23,7 +23,7 @@ use Jetpack_Tracks_Client;
  */
 class Settings {
 
-	const PACKAGE_VERSION = '0.19.2';
+	const PACKAGE_VERSION = '0.21.1';
 
 	const ADMIN_PAGE_SLUG = 'jetpack-newsletter';
 
@@ -54,6 +54,11 @@ class Settings {
 	 * Feature flag for the custom reply-to address option. Off until WordPress.com's confirmation flow ships.
 	 */
 	const CUSTOM_REPLY_TO_FEATURE_FLAG = 'newsletter-custom-reply-to';
+
+	/**
+	 * Feature flag for the "Edit rules" links on the subscribe forms that show by themselves.
+	 */
+	const FORM_RULES_FEATURE_FLAG = 'newsletter-form-rules';
 
 	/**
 	 * Whether the class has been initialized
@@ -96,6 +101,15 @@ class Settings {
 			array(
 				'default'     => false,
 				'description' => 'Let site admins send newsletter replies to a confirmed email address of their choice.',
+				'owner'       => 'jetpack-newsletter',
+			)
+		);
+
+		Feature_Flags::register(
+			self::FORM_RULES_FEATURE_FLAG,
+			array(
+				'default'     => true,
+				'description' => 'Show "Edit rules" for when the subscribe overlay, pop-up and floating button appear.',
 				'owner'       => 'jetpack-newsletter',
 			)
 		);
@@ -431,7 +445,7 @@ class Settings {
 		/**
 		 * Filters where the Paid newsletter card's "Add plans" and "Manage plans" buttons go.
 		 *
-		 * @since $$next-version$$
+		 * @since 0.20.0
 		 *
 		 * @param string $url The site's Payments page on WordPress.com or Jetpack Cloud.
 		 */
@@ -460,6 +474,7 @@ class Settings {
 			'overviewEnabled'                 => Feature_Flags::is_enabled( self::OVERVIEW_FEATURE_FLAG ),
 			'customReplyToEnabled'            => Feature_Flags::is_enabled( self::CUSTOM_REPLY_TO_FEATURE_FLAG ),
 			'replyToEmail'                    => $this->get_reply_to_email(),
+			'formRulesEnabled'                => Feature_Flags::is_enabled( self::FORM_RULES_FEATURE_FLAG ),
 			'isSubscriptionSiteEditSupported' => $is_block_theme,
 			'setupPaymentPlansUrl'            => $setup_payment_plan_url,
 			'isSitePublic'                    => ! $status->is_private_site() && ! $status->is_coming_soon(),

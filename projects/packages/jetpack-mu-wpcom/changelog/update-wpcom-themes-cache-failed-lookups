@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Themes tab: Ask WordPress.com only once per page load when a theme lookup fails, so an outage no longer stacks up timeouts.

@@ -66,7 +66,7 @@ async function mountSection( saved: ReplyToOption, status: ReplyToStatus = makeS
 	// When the email field shows, wait until it holds the status's address, so the status has been applied.
 	const expected = status.pending?.email || status.email;
 	if ( expected && ( saved === 'custom' || status.pending ) ) {
-		await screen.findByDisplayValue( expected );
+		await expect( screen.findByDisplayValue( expected ) ).resolves.toBeInTheDocument();
 	}
 	return onChange;
 }

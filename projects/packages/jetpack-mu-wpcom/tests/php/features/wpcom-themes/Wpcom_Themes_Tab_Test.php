@@ -158,6 +158,16 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * Turn the flag off on a host that would otherwise show the tab.
+	 *
+	 * @return void
+	 */
+	private function disable_tab() {
+		$this->pretend_atomic();
+		add_filter( self::FLAG_FILTER, '__return_false' );
+	}
+
+	/**
 	 * Make is_woa_site() true, which the tab requires.
 	 *
 	 * @return void
@@ -484,6 +494,40 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * A partner's demo is linked to as it is, with the screenshot the preview shows in its place.
+	 *
+	 * @dataProvider provide_partner_screenshots
+	 *
+	 * @param array  $screenshots The theme's `screenshots` field, if it has one.
+	 * @param string $expected    The screenshot the preview should show.
+	 */
+	#[DataProvider( 'provide_partner_screenshots' )]
+	public function test_a_partner_demo_is_linked_rather_than_framed( array $screenshots, string $expected ) {
+		$this->enable_tab();
+		$this->answer_with_theme( array_merge( self::THEME, array( 'theme_type' => 'managed-external' ), $screenshots ) );
+
+		$theme = $this->query( array( 'theme' => 'organic-stax' ) )->themes[0];
+
+		$this->assertTrue( $theme->is_externally_managed );
+		$this->assertSame( self::THEME['demo_uri'], $theme->preview_url );
+		$this->assertSame( $expected, $theme->preview_screenshot_url );
+	}
+
+	/**
+	 * The theme endpoint carries a full-length screenshot, but the catalog does not.
+	 *
+	 * @return array
+	 */
+	public static function provide_partner_screenshots() {
+		$full = 'https://i0.wp.com/theme.wordpress.com/wp-content/uploads/2023/02/stax-screenshot.png?ssl=1';
+
+		return array(
+			'full-length screenshot' => array( array( 'screenshots' => array( $full ) ), $full ),
+			'card screenshot'        => array( array(), self::THEME['screenshot'] ),
+		);
+	}
+
+	/**
 	 * A preview link for a theme WordPress.com does not have is left to WordPress.org.
 	 */
 	public function test_leaves_other_preview_links_to_core() {
@@ -511,6 +555,7 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 	 * With the flag off, neither the tab nor its results appear, and nothing is fetched.
 	 */
 	public function test_does_nothing_when_flag_is_off() {
+		$this->disable_tab();
 		$this->answer_with_themes( array( self::THEME ), 1 );
 
 		$this->assertFalse( $this->query( array( 'browse' => WPCOM_THEMES_TAB ) ) );
@@ -599,6 +644,8 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 	 * With the flag off the screen keeps core's own default view.
 	 */
 	public function test_no_default_view_when_flag_is_off() {
+		$this->disable_tab();
+
 		$this->assertFalse( wpcom_themes_tab_is_default_view( array() ) );
 	}
 
@@ -1193,15 +1240,64 @@ class Wpcom_Themes_Tab_Test extends \WorDBless\BaseTestCase {
 		} else {
 			$this->pretend_simple();
 		}
-		if ( $tab_enabled ) {
-			add_filter( self::FLAG_FILTER, '__return_true' );
-		}
+		add_filter( self::FLAG_FILTER, $tab_enabled ? '__return_true' : '__return_false' );
 		$from_wporg = $this->answer_with_twins();
 		$themes     = $from_wporg->themes;
 
 		$result = wpcom_themes_tab_prefer_wpcom_copies( $from_wporg, 'query_themes' );
 
 		$this->assertSame( $themes, $result->themes );
+	}
+
+	/**
+	 * Every listed theme says where it is listed, as a purchase click's source.
+	 *
+	 * @param array  $args   Themes API arguments.
+	 * @param string $source The source each theme carries.
+	 * @dataProvider provide_sources
+	 */
+	#[DataProvider( 'provide_sources' )]
+	public function test_listed_themes_say_where_they_are_listed( array $args, string $source ) {
+		$this->enable_tab();
+		$listed = (object) array( 'themes' => array( (object) array( 'slug' => 'astra' ) ) );
+
+		$result = wpcom_themes_tab_add_source( $listed, 'query_themes', (object) $args );
+
+		$this->assertSame( $source, $result->themes[0]->wpcom_source );
+	}
+
+	/**
+	 * A failed WordPress.org request passes through untouched.
+	 */
+	public function test_a_failed_listing_is_left_alone() {
+		$this->enable_tab();
+		$failed = new WP_Error( 'themes_api_failed' );
+
+		$this->assertSame( $failed, wpcom_themes_tab_add_source( $failed, 'query_themes', (object) array( 'browse' => 'popular' ) ) );
+	}
+
+	/**
+	 * Requests core's theme.js sends, and the source each one is.
+	 *
+	 * @return array<string, array{0: array, 1: string}>
+	 */
+	public static function provide_sources(): array {
+		return array(
+			'the Marketplace tab'             => array( array( 'browse' => WPCOM_THEMES_TAB ), 'marketplace' ),
+			'a core tab'                      => array( array( 'browse' => 'popular' ), 'popular' ),
+			'the Block Themes tab'            => array( array( 'tag' => 'full-site-editing' ), 'block-themes' ),
+			'the Site Editor feature filter'  => array( array( 'tag' => array( 'full-site-editing' ) ), '' ),
+			'a search'                        => array( array( 'search' => 'portfolio' ), 'search' ),
+			'a search for an author'          => array(
+				array(
+					'search' => '',
+					'author' => 'automattic',
+				),
+				'search',
+			),
+			'a feature filter on no tab'      => array( array( 'tag' => array( 'blog' ) ), '' ),
+			'a tab this screen does not have' => array( array( 'browse' => 'featured' ), '' ),
+		);
 	}
 
 	/**

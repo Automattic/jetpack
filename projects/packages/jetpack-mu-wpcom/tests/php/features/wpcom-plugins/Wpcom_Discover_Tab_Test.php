@@ -219,6 +219,65 @@ class Wpcom_Discover_Tab_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * The Featured tab lists our favorites first, then WordPress.org's picks without the ones already shown.
+	 */
+	public function test_featured_tab_lists_our_favorites_first() {
+		$result = wpcom_discover_splice_featured( $this->wporg_featured(), 'query_plugins', (object) array( 'browse' => 'featured' ) );
+
+		$this->assertSame(
+			array( 'woocommerce', 'gravityforms', 'mailpoet', 'astra-pro', 'google-site-kit', 'wpzoom-ai-connect', 'mailpuff' ),
+			array_column( $result->plugins, 'slug' )
+		);
+	}
+
+	/**
+	 * Other tabs and later pages keep WordPress.org's answer as it is.
+	 *
+	 * @dataProvider provide_unspliced_requests
+	 *
+	 * @param array $args Plugin API arguments.
+	 */
+	#[DataProvider( 'provide_unspliced_requests' )]
+	public function test_only_the_featured_tabs_first_page_is_spliced( $args ) {
+		$result = $this->wporg_featured();
+
+		$this->assertSame( $result->plugins, wpcom_discover_splice_featured( $result, 'query_plugins', (object) $args )->plugins );
+	}
+
+	/**
+	 * Requests the Featured tab splice leaves alone.
+	 *
+	 * @return array
+	 */
+	public static function provide_unspliced_requests() {
+		return array(
+			'Popular tab'      => array( array( 'browse' => 'popular' ) ),
+			'Featured, page 2' => array(
+				array(
+					'browse' => 'featured',
+					'page'   => 2,
+				),
+			),
+		);
+	}
+
+	/**
+	 * WordPress.org's Featured tab, with one of our favorites among its picks.
+	 *
+	 * @return object
+	 */
+	private function wporg_featured() {
+		return (object) array(
+			'info'    => array( 'results' => 3 ),
+			'plugins' => array(
+				array( 'slug' => 'wpzoom-ai-connect' ),
+				array( 'slug' => 'woocommerce' ),
+				array( 'slug' => 'mailpuff' ),
+			),
+		);
+	}
+
+	/**
 	 * Each Browse all leads to the tab that lists the rest of its section, and collections have none.
 	 */
 	public function test_browse_all_links_lead_to_the_full_list() {
@@ -266,13 +325,16 @@ class Wpcom_Discover_Tab_Test extends \WorDBless\BaseTestCase {
 			'default view' => array( '', WPCOM_DISCOVER_TAB ),
 			'Discover'     => array( WPCOM_DISCOVER_TAB, WPCOM_DISCOVER_TAB ),
 			'Premium'      => array( WPCOM_MARKETPLACE_TAB, WPCOM_MARKETPLACE_TAB ),
+			'Featured'     => array( 'featured', 'featured' ),
 		);
 	}
 
 	/**
-	 * Only sites whose plan can't install plugins get the banner, on every tab, and checkout brings them back.
+	 * Only sites whose plan can't install plugins get the banner, on every tab, and checkout brings them
+	 * back to the tab. WordPress.com picks the plans page or checkout with Personal, for an A/B test.
 	 *
 	 * @param bool $can_install Whether the site's plan installs plugins.
+	 * @param bool $to_checkout Whether the banner goes straight to checkout.
 	 * @dataProvider provide_plans
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
@@ -280,8 +342,9 @@ class Wpcom_Discover_Tab_Test extends \WorDBless\BaseTestCase {
 	#[DataProvider( 'provide_plans' )]
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_upgrade_banner_on_every_tab_only_on_plans_without_plugins( $can_install ) {
+	public function test_upgrade_banner_on_every_tab_only_on_plans_without_plugins( $can_install, $to_checkout ) {
 		Functions\when( 'wpcom_site_has_feature' )->justReturn( $can_install );
+		add_filter( 'wpcom_plugins_upgrade_to_checkout', $to_checkout ? '__return_true' : '__return_false' );
 
 		wpcom_discover_banner_start( WP_Screen::get( 'plugin-install' ) );
 		apply_filters( 'install_plugins_tabs', array_fill_keys( array( WPCOM_DISCOVER_TAB, 'featured', 'search' ), '' ) );
@@ -294,15 +357,20 @@ class Wpcom_Discover_Tab_Test extends \WorDBless\BaseTestCase {
 			return;
 		}
 
+		$GLOBALS['tab'] = 'featured'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The tab being drawn.
+
 		ob_start();
 		wpcom_discover_banner();
 		$banner = ob_get_clean();
 
 		preg_match( '/href="([^"]+)"/', $banner, $href );
-		wp_parse_str( (string) wp_parse_url( html_entity_decode( $href[1] ), PHP_URL_QUERY ), $query );
+		$url  = html_entity_decode( $href[1] );
+		$site = wp_parse_url( home_url(), PHP_URL_HOST );
+		wp_parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $query );
 
-		$this->assertSame( WPCOM_DISCOVER_PLAN, $query['plan'] );
-		$this->assertStringContainsString( 'tab=' . WPCOM_DISCOVER_TAB, $query['redirect_to'] );
+		$this->assertStringStartsWith( $to_checkout ? "https://wordpress.com/checkout/{$site}/personal-bundle?" : "https://wordpress.com/plans/{$site}?", $url );
+		$this->assertStringContainsString( 'tab=featured', $query['redirect_to'] );
+		$this->assertSame( $to_checkout, str_contains( $banner, 'Personal plan' ) );
 	}
 
 	/**
@@ -312,8 +380,9 @@ class Wpcom_Discover_Tab_Test extends \WorDBless\BaseTestCase {
 	 */
 	public static function provide_plans() {
 		return array(
-			'free plan'     => array( false ),
-			'Personal plan' => array( true ),
+			'free plan'              => array( false, false ),
+			'free plan, to checkout' => array( false, true ),
+			'Personal plan'          => array( true, false ),
 		);
 	}
 }

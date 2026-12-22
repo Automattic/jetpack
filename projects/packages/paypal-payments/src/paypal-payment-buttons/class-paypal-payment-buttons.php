@@ -800,8 +800,9 @@ class PayPal_Payment_Buttons {
 	/**
 	 * Side-load the sibling style.css and register it under STYLE_HANDLE.
 	 *
-	 * Not the block's `style` arg: sites that opt out of on-demand block assets load every
-	 * block's style on every page. Only the BUTTON and QR formats enqueue it, as they render.
+	 * A `file:` style in block.json would also make core register the editor bundle a
+	 * second time, so the block takes this handle as its `style` arg. Both bootstraps
+	 * call it.
 	 *
 	 * @since 0.9.0
 	 * @return void
@@ -830,6 +831,7 @@ class PayPal_Payment_Buttons {
 			array(
 				'render_callback' => array( __CLASS__, 'render_block' ),
 				'plan_check'      => true,
+				'style'           => self::STYLE_HANDLE,
 			)
 		);
 	}
@@ -1209,8 +1211,6 @@ class PayPal_Payment_Buttons {
 				)
 				: '';
 
-			wp_enqueue_style( self::STYLE_HANDLE );
-
 			// No attribution line: the `Show "Powered by PayPal"` checkbox is
 			// the button's alone, so the QR draws the code and its caption and
 			// nothing else.
@@ -1373,8 +1373,6 @@ class PayPal_Payment_Buttons {
 		$button_class = 'jetpack-paypal-button__checkout-link wp-element-button'
 			. ( self::is_outline_button( $attributes ) ? ' is-style-outline' : '' );
 		$button_style = self::style_attr( self::get_button_style( $attributes ) );
-
-		wp_enqueue_style( self::STYLE_HANDLE );
 
 		return sprintf(
 			'<div %6$s>
@@ -1567,7 +1565,14 @@ class PayPal_Payment_Buttons {
 		$hosted_button_id = $attributes['hostedButtonId'] ?? '';
 		$button_text      = $attributes['buttonText'] ?? '';
 
-		if ( empty( $button_type ) || empty( $hosted_button_id ) ) {
+		if ( empty( $button_type ) ) {
+			return;
+		}
+
+		// The id lands in a CSS selector and the PayPal URL path, so allow only PayPal's id format.
+		// Trimmed first: early versions of the editor saved ids with stray whitespace.
+		$hosted_button_id = is_string( $hosted_button_id ) ? trim( $hosted_button_id ) : '';
+		if ( ! preg_match( '/^[A-Za-z0-9_-]+$/', $hosted_button_id ) ) {
 			return;
 		}
 
@@ -1669,8 +1674,6 @@ class PayPal_Payment_Buttons {
 			)
 		);
 		wp_enqueue_style( $handle );
-		// The canvas previews the block with its front-end styles.
-		wp_enqueue_style( self::STYLE_HANDLE );
 	}
 
 	/**
@@ -1961,19 +1964,14 @@ class PayPal_Payment_Buttons {
 	}
 
 	/**
-	 * Register the PayPal REST routes when the API-managed buttons are enabled.
+	 * Register the PayPal REST routes.
 	 *
-	 * The flag is read here rather than in init_rest_api() so a filter added
-	 * after the bootstrap ran still decides.
+	 * Access is checked per request.
 	 *
 	 * @since 0.9.0
 	 * @return void
 	 */
 	public static function register_rest_routes() {
-		if ( ! self::is_api_managed_enabled() ) {
-			return;
-		}
-
 		PayPal_REST_Controller::register_routes();
 	}
 

@@ -155,7 +155,7 @@ class Blocks {
 	 * Core enqueues every block's `style` on every page there, but only enqueues a `viewStyle` at render. Running
 	 * before wp_common_block_scripts_and_styles() keeps on-demand sites, and core's placement of these styles, as is.
 	 *
-	 * @since $$next-version$$
+	 * @since 4.0.2
 	 */
 	public static function load_styles_only_where_blocks_render() {
 		if ( wp_should_load_block_assets_on_demand() ) {
@@ -175,7 +175,7 @@ class Blocks {
 	/**
 	 * Move a block type's styles to its view styles, so they load only on pages where the block renders.
 	 *
-	 * @since $$next-version$$
+	 * @since 4.0.2
 	 *
 	 * @param \WP_Block_Type $block_type Block type to update.
 	 */

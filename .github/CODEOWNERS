@@ -26,6 +26,7 @@
 /projects/js-packages/babel-plugin-replace-textdomain @Automattic/jetpack-monorepo
 /projects/js-packages/eslint-changed @Automattic/jetpack-monorepo
 /projects/js-packages/eslint-config-target-es @Automattic/jetpack-monorepo
+/projects/js-packages/eslint-plugin-composer-json @Automattic/jetpack-monorepo
 /projects/js-packages/i18n-check-webpack-plugin @Automattic/jetpack-monorepo
 /projects/js-packages/i18n-loader-webpack-plugin @Automattic/jetpack-monorepo
 /projects/js-packages/remove-asset-webpack-plugin @Automattic/jetpack-monorepo
@@ -72,6 +73,12 @@
 /projects/packages/sync/src/class-package-version.php # No owner - too noisy
 /projects/packages/videopress/src @Automattic/VideoPress
 /projects/packages/videopress/src/class-package-version.php # No owner - too noisy
+
+# WordPress Design System agent skills (temporary copies until @wordpress/ui and @wordpress/theme ship them).
+/.agents/skills/wp-package-theme @simison
+/.agents/skills/wp-package-ui @simison
+/.claude/skills/wp-package-theme @simison
+/.claude/skills/wp-package-ui @simison
 
 # Plugins
 

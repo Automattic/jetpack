@@ -82,12 +82,17 @@ export const route = {
 					...( resolvedSection ? { section: resolvedSection } : {} ),
 				};
 				// Reports are site-wide: drop the detail-page scopes `normalizeReportParams`
-				// keeps, so a link carrying one can't scope a report to a post or author.
+				// keeps, so a link carrying one can't scope a report to a post, author or company.
 				delete seeded.post_id;
 				delete seeded.author_id;
+				delete seeded.company;
 				return seeded;
 			},
-			needsSeed: needsSectionSeed || 'post_id' in currentSearch || 'author_id' in currentSearch,
+			needsSeed:
+				needsSectionSeed ||
+				'post_id' in currentSearch ||
+				'author_id' in currentSearch ||
+				'company' in currentSearch,
 			requested: currentSearch,
 		} );
 		if ( limited ) {

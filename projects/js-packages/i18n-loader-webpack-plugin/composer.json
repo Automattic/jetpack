@@ -1,13 +1,8 @@
 {
 	"name": "automattic/i18n-loader-webpack-plugin",
 	"description": "A Webpack plugin to load WordPress i18n when Webpack lazy-loads a bundle.",
-	"type": "library",
 	"license": "GPL-2.0-or-later",
-	"require": {},
-	"scripts": {
-		"test-js": "pnpm run test",
-		"test-js-coverage": "pnpm run test-coverage"
-	},
+	"type": "library",
 	"repositories": [
 		{
 			"type": "path",
@@ -20,10 +15,14 @@
 	"minimum-stability": "dev",
 	"prefer-stable": true,
 	"extra": {
-		"npmjs-autopublish": true,
-		"mirror-repo": "Automattic/i18n-loader-webpack-plugin",
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/i18n-loader-webpack-plugin/compare/v${old}...v${new}"
-		}
+		},
+		"mirror-repo": "Automattic/i18n-loader-webpack-plugin",
+		"npmjs-autopublish": true
+	},
+	"scripts": {
+		"test-js": "pnpm run test",
+		"test-js-coverage": "pnpm run test-coverage"
 	}
 }

@@ -1,6 +1,5 @@
 {
-	extends: [ 'config:recommended', 'abandonments:recommended', 'group:definitelyTyped' ],
-	abandonmentThreshold: '2 years',
+	extends: [ 'config:recommended', 'group:definitelyTyped' ],
 	labels: [ 'Task', '[Status] Needs Review' ],
 	reviewers: [ 'team:jetpack-monorepo' ],
 	prHourlyLimit: 1,
@@ -9,6 +8,12 @@
 	updateNotScheduled: false,
 	semanticCommits: 'disabled',
 	// Note: constraints.php is set in renovate-config.js where we can read it in code.
+
+	minimumReleaseAge: '1 day',
+	minimumReleaseAgePackageManagerSync: true,
+	toolSettings: {
+		minimumReleaseAgeExcludeSecurityUpdates: true,
+	},
 
 	// Paths and files for renovate to ignore.
 	// We have to override this because the default from config:base catches projects/plugins/*/tests/e2e/package.json which we do want processed.
@@ -53,6 +58,8 @@
 			prPriority: 1,
 			// Gutenberg releases every two weeks; open the PR as soon as updates are available.
 			schedule: [ 'at any time' ],
+			// Fetching changelogs for this monorepo is slow and will be truncated anyway.
+			fetchChangeLogs: 'off',
 			// Teams that can help test the bundled packages (dataviews, ui, build, the widget
 			// dashboard...), which are not externalized to WordPress and can change product UIs.
 			additionalReviewers: [
