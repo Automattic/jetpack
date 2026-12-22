@@ -343,8 +343,9 @@ class Jetpack_Media {
 
 			array_splice( $revision_history, $from, 1 );
 
-			// Restoring and editing again adds the original as a revision, but it's still needed for the next restore.
-			if ( ! $original || $original->file !== $removed_item[0]->file ) {
+			// Keep a revision's file when it's the original's (the edit after a restore saves one), as "Restore original" needs it.
+			$is_original_file = $original && $original->file === $removed_item[0]->file;
+			if ( ! $is_original_file ) {
 				self::delete_media_history_file( $media_id, $removed_item[0]->file );
 			}
 		}
