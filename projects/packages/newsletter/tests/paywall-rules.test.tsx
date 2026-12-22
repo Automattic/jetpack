@@ -33,8 +33,11 @@ const options = {
 	tiers: [
 		{ id: 7, name: 'Gold' },
 		{ id: 8, name: 'Silver' },
+		{ id: 9, name: 'Bronze' },
+		{ id: 10, name: 'Platinum' },
 	],
 };
+const fiveTierOptions = { ...options, tiers: [ ...options.tiers, { id: 42, name: 'Founders' } ] };
 
 beforeEach( () => {
 	jest.resetAllMocks();
@@ -212,6 +215,50 @@ it( 'keeps draft tier changes until the administrator confirms discard', async (
 	fireEvent.click( await screen.findByRole( 'button', { name: 'Discard changes' } ) );
 	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 	expect( restApi.updateSettings ).not.toHaveBeenCalled();
+} );
+
+it( 'searches five tiers and saves the selected tier ID', async () => {
+	const next = { ...state, rules: [ { ...rule, tier_id: 42 }, other ] };
+	const onChange = jest.fn();
+	jest.mocked( restApi.updateSettings ).mockResolvedValue( { jetpack_paywall_rules: next } );
+	render(
+		<PaywallRulesSection state={ state } options={ fiveTierOptions } onChange={ onChange } />
+	);
+	fireEvent.click( screen.getByRole( 'button', { name: 'Edit Travel' } ) );
+	const picker = await screen.findByRole( 'combobox', { name: 'Newsletter tier' } );
+	expect( picker ).toHaveTextContent( 'Gold' );
+	fireEvent.click( picker );
+	fireEvent.change( await screen.findByPlaceholderText( 'Search' ), {
+		target: { value: 'found' },
+	} );
+	expect( screen.queryByRole( 'option', { name: 'Gold' } ) ).not.toBeInTheDocument();
+	fireEvent.click( await screen.findByRole( 'option', { name: 'Founders' } ) );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Save changes' } ) );
+	await waitFor( () => expect( onChange ).toHaveBeenCalledWith( next ) );
+	expect( restApi.updateSettings ).toHaveBeenCalledWith( {
+		jetpack_paywall_rules: { revision: 'r1', rules: next.rules },
+	} );
+} );
+
+it( 'requires an explicit selection to replace a deleted tier with all paid subscribers', async () => {
+	const current = { ...state, rules: [ { ...rule, tier_id: 99 } ] };
+	const next = { ...state, rules: [ { ...rule, tier_id: 0 } ] };
+	jest.mocked( restApi.updateSettings ).mockResolvedValue( { jetpack_paywall_rules: next } );
+	render(
+		<PaywallRulesSection state={ current } options={ fiveTierOptions } onChange={ jest.fn() } />
+	);
+	fireEvent.click( screen.getByRole( 'button', { name: 'Edit Travel' } ) );
+	const picker = await screen.findByRole( 'combobox', { name: 'Newsletter tier' } );
+	const save = screen.getByRole( 'button', { name: 'Save changes' } );
+	expect( screen.getByText( /This plan is unavailable/ ) ).toBeInTheDocument();
+	expect( save ).toHaveAttribute( 'aria-disabled', 'true' );
+	fireEvent.click( picker );
+	fireEvent.click( await screen.findByRole( 'option', { name: 'All paid subscribers' } ) );
+	fireEvent.click( save );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	expect( restApi.updateSettings ).toHaveBeenCalledWith( {
+		jetpack_paywall_rules: { revision: 'r1', rules: next.rules },
+	} );
 } );
 
 it( 'keeps a failed removal open and reloads stale rules without reporting a removal', async () => {

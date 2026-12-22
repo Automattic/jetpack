@@ -12,6 +12,7 @@ import {
 	Radio,
 	RadioGroup,
 	RadioGroupControl,
+	SearchableSelectControl,
 	Stack,
 	Text,
 	Link,
@@ -29,6 +30,7 @@ import type { PaywallFilter, PaywallOptions, PaywallRule, PaywallState } from '.
 import type { RefObject } from 'react';
 
 const AUDIENCE_ITEM = <Stack gap="sm" align="start" />;
+const TIER_SEARCH_THRESHOLD = 5;
 
 export type Action = { type: 'add' } | { type: 'edit' | 'remove'; rule: PaywallRule };
 
@@ -143,6 +145,16 @@ export default function PaywallRuleDialog( {
 		} ) ),
 	];
 	const selected = plans.find( plan => plan.value === String( tier ) );
+	const showTierControl = paid && ( options.tiers.length > 1 || tier > 0 );
+	const tierControlProps = {
+		label: __( 'Newsletter tier', 'jetpack-newsletter' ),
+		description: __(
+			'Subscribers on other tiers can also read these posts if they pay the same or more in the same currency. Monthly and yearly prices are compared separately.',
+			'jetpack-newsletter'
+		),
+		items: plans,
+		disabled: saving,
+	};
 	const invalid =
 		( paid && ( ! options.hasActivePlan || ! selected ) ) ||
 		terms.some( term => {
@@ -268,6 +280,10 @@ export default function PaywallRuleDialog( {
 	}, [] );
 	const handleAudience = useCallback( ( value: string ) => setPaid( value === 'paid' ), [] );
 	const handleTier = useCallback( ( value: string ) => setTier( Number( value ) ), [] );
+	const handleTierSelect = useCallback(
+		( item: { value: string } | null ) => item && handleTier( item.value ),
+		[ handleTier ]
+	);
 	const validateName = useCallback( () => {
 		const input = nameInput.current;
 		if ( input && ! input.validity.valid ) {
@@ -380,19 +396,20 @@ export default function PaywallRuleDialog( {
 								} ) }
 							</Fieldset.Root>
 						</Field.Root>
-						{ paid && ( options.tiers.length > 1 || tier > 0 ) && (
-							<RadioGroupControl
-								label={ __( 'Newsletter tier', 'jetpack-newsletter' ) }
-								description={ __(
-									'Subscribers on other tiers can also read these posts if they pay the same or more in the same currency. Monthly and yearly prices are compared separately.',
-									'jetpack-newsletter'
-								) }
-								items={ plans }
-								value={ String( tier ) }
-								disabled={ saving }
-								onValueChange={ handleTier }
-							/>
-						) }
+						{ showTierControl &&
+							( options.tiers.length >= TIER_SEARCH_THRESHOLD ? (
+								<SearchableSelectControl
+									{ ...tierControlProps }
+									value={ selected ?? null }
+									onValueChange={ handleTierSelect }
+								/>
+							) : (
+								<RadioGroupControl
+									{ ...tierControlProps }
+									value={ String( tier ) }
+									onValueChange={ handleTier }
+								/>
+							) ) }
 						{ paid && ! selected && (
 							<Text>
 								{ __( 'This plan is unavailable. Select another plan.', 'jetpack-newsletter' ) }
