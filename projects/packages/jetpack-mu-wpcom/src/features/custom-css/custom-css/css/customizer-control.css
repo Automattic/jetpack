@@ -127,11 +127,6 @@
 	margin: 12px 0;
 }
 
-#sub-accordion-section-custom_css .customize-control-jetpackCss {
-	margin: 0 -12px;
-	width: calc(100% + 24px);
-}
-
 #customize-theme-controls #sub-accordion-section-custom_css .customize-control-title {
 	margin-left: 0;
 	margin-right: 0;
@@ -147,8 +142,4 @@ body.editing-css .wp-full-overlay-sidebar {
 
 body.editing-css .wp-full-overlay.expanded {
 	margin-left: 500px;
-}
-
-input[type="jetpackCss"] {
-	display: none;
 }
