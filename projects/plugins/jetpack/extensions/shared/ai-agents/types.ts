@@ -5,7 +5,8 @@ export type AgentTask =
 	| 'feedback'
 	| 'seo-title'
 	| 'seo-description'
-	| 'alt-text';
+	| 'alt-text'
+	| 'replace-alt-text';
 
 export type AgentRoute =
 	| 'wordpress-agent'

@@ -2,10 +2,12 @@ import { useAnalytics } from '@automattic/jetpack-shared-extension-utils';
 import { __, sprintf } from '@wordpress/i18n';
 import { chevronDown } from '@wordpress/icons';
 import { Button, IconButton, Menu, VisuallyHidden } from '@wordpress/ui';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import AgentIcon from './agent-icon';
+import ConfirmDialog from './confirm-dialog';
 import UnsavedChangesDialog from './unsaved-changes-dialog';
 import useAgentAction from './use-agent-action';
+import type { Confirmation } from './confirm-dialog';
 import type { AgentChoice } from './types';
 import type { AgentActionOptions } from './use-agent-action';
 import type { JSX } from 'react';
@@ -17,6 +19,8 @@ type AgentSplitButtonProps = AgentActionOptions & {
 	isBusy?: boolean;
 	/** Shown beside Jetpack AI in the menu, on plans that count requests. */
 	jetpackAiRequestsLeft?: number;
+	/** Asked before the task runs, when it would replace something. */
+	confirmation?: Confirmation;
 };
 
 /**
@@ -53,6 +57,7 @@ export default function AgentSplitButton( {
 	label,
 	isBusy = false,
 	jetpackAiRequestsLeft,
+	confirmation,
 	...options
 }: AgentSplitButtonProps ): JSX.Element {
 	const { tracks } = useAnalytics();
@@ -60,6 +65,7 @@ export default function AgentSplitButton( {
 	const { choice, choices, setChoice, run, isDisabled, opensNewTab, unsavedChanges } =
 		useAgentAction( options );
 	const { placement } = options;
+	const [ isConfirming, setIsConfirming ] = useState( false );
 
 	const choose = ( agent: AgentChoice ) => {
 		tracks.recordEvent( 'jetpack_ai_agent_choice_change', { agent, placement } );
@@ -73,7 +79,7 @@ export default function AgentSplitButton( {
 					className="jetpack-ai-agent-split-button__action"
 					variant="outline"
 					tone="brand"
-					onClick={ run }
+					onClick={ confirmation ? () => setIsConfirming( true ) : run }
 					disabled={ isDisabled }
 					loading={ isBusy }
 					loadingAnnouncement={ __( 'Jetpack AI is writing', 'jetpack' ) }
@@ -134,6 +140,15 @@ export default function AgentSplitButton( {
 					</Menu.Popup>
 				</Menu.Root>
 			</div>
+			{ confirmation && (
+				<ConfirmDialog
+					confirmation={ confirmation }
+					agentName={ getAgentName( choice ) }
+					isOpen={ isConfirming }
+					onClose={ () => setIsConfirming( false ) }
+					onConfirm={ run }
+				/>
+			) }
 			<UnsavedChangesDialog unsavedChanges={ unsavedChanges } />
 		</>
 	);

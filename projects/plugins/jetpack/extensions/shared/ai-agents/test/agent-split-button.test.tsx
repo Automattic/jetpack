@@ -277,6 +277,38 @@ describe( 'AgentSplitButton', () => {
 		} );
 	} );
 
+	describe( 'the question before it replaces something', () => {
+		const confirmation = {
+			title: 'Replace everything?',
+			getDescription: ( name: string ) => `${ name } will replace it.`,
+			confirmButtonText: 'Replace all',
+		};
+		const ask = async () => {
+			mockPreferences = { agentChoice: 'jetpack-ai' };
+			const user = setupButton( { confirmation } );
+			await user.click( actionButton() );
+			await expect( screen.findByRole( 'alertdialog' ) ).resolves.toHaveTextContent(
+				'Jetpack AI will replace it.'
+			);
+			expect( onGenerateWithJetpackAi ).not.toHaveBeenCalled();
+			return user;
+		};
+
+		it( 'runs the task on yes', async () => {
+			const user = await ask();
+			await user.click( screen.getByRole( 'button', { name: 'Replace all' } ) );
+
+			expect( onGenerateWithJetpackAi ).toHaveBeenCalledTimes( 1 );
+		} );
+
+		it( 'does nothing on cancel', async () => {
+			const user = await ask();
+			await user.click( screen.getByRole( 'button', { name: 'Cancel' } ) );
+
+			expect( onGenerateWithJetpackAi ).not.toHaveBeenCalled();
+		} );
+	} );
+
 	describe( 'unsaved changes', () => {
 		beforeEach( () => {
 			mockHasUnsavedChanges = true;

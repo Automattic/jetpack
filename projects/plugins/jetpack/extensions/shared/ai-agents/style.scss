@@ -17,10 +17,11 @@
 // Two library buttons that share one outline, with a divider between them.
 // Doubled selectors outrank the component library's own single-class rules.
 .jetpack-ai-agent-split-button {
-	display: inline-flex;
-	max-inline-size: 100%;
+	display: flex;
+	inline-size: 100%;
 
 	&__action#{&}__action {
+		flex: 1;
 		gap: var(--wpds-dimension-gap-xs);
 		min-inline-size: 0;
 		padding-inline: var(--wpds-dimension-padding-sm) var(--wpds-dimension-padding-md);
@@ -118,6 +119,7 @@
 
 .jetpack-ai-connect-menu {
 	&__trigger#{&}__trigger {
+		align-self: stretch;
 		gap: var(--wpds-dimension-gap-xs);
 		padding-inline: var(--wpds-dimension-padding-sm);
 		background: var(--wpds-color-background-surface-neutral-strong);

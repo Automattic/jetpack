@@ -44,7 +44,8 @@ jest.mock( '../../../shared/ai-agents', () => ( {
 	},
 } ) );
 
-const NOTHING_WRITTEN = { count: 0, images: [], track: write => write(), undo: jest.fn() };
+const mockUndo = jest.fn();
+const NOTHING_WRITTEN = { images: [], track: write => write( mockUndo ) };
 const renderBox = ( props = {} ) =>
 	render(
 		<WriteMissing
@@ -75,19 +76,45 @@ describe( 'WriteMissing', () => {
 		expect( mockUpdateSeoData ).toHaveBeenCalledWith( {
 			trigger: 'manual',
 			features: [ 'seo-title', 'images-alt-text' ],
+			onUndo: mockUndo,
 		} );
+		expect( lastButtonProps().confirmation ).toBeUndefined();
 	} );
 
 	it.each( [
-		[ 'every image has alt text', [ true, true ] ],
-		[ 'the post has no images', [] ],
-	] )( 'has nothing to write once the fields are filled and %s', ( _label, images ) => {
-		mockStatus = { hasTitle: true, hasDescription: true, images };
-		renderBox();
+		[
+			'with alt text when the post has images',
+			[ true, true ],
+			[ 'images-alt-text' ],
+			[ 'replace-alt-text' ],
+			/alt text/,
+		],
+		[ 'without alt text when it has none', [], [], [], /title and SEO description,/ ],
+	] )(
+		'asks before it replaces filled fields, %s',
+		async ( _label, images, extra, extraTasks, text ) => {
+			const user = userEvent.setup();
+			mockStatus = { hasTitle: true, hasDescription: true, images };
+			renderBox();
 
-		expect( screen.getByRole( 'button', { name: 'Write what’s missing' } ) ).toBeDisabled();
-		expect( screen.queryByText( /missing$/, { selector: 'span' } ) ).not.toBeInTheDocument();
-	} );
+			expect( lastButtonProps().tasks ).toEqual( [
+				'seo-title',
+				'seo-description',
+				...extraTasks,
+			] );
+			expect( lastButtonProps().confirmation.getDescription( 'Claude' ) ).toMatch( /^Claude will/ );
+			expect( lastButtonProps().confirmation.getDescription( 'Claude' ) ).toMatch( text );
+			expect( screen.queryByText( /missing$/, { selector: 'span' } ) ).not.toBeInTheDocument();
+
+			await user.click( screen.getByRole( 'button', { name: 'Rewrite all' } ) );
+
+			expect( mockUpdateSeoData ).toHaveBeenCalledWith( {
+				trigger: 'manual',
+				features: [ 'seo-title', 'seo-meta-description', ...extra ],
+				onUndo: mockUndo,
+			} );
+		}
+	);
 
 	it( 'offers the user’s own AI and an upgrade when the requests run out', () => {
 		mockRequireUpgrade = true;
@@ -105,18 +132,6 @@ describe( 'WriteMissing', () => {
 		renderBox();
 
 		expect( lastButtonProps().jetpackAiRequestsLeft ).toBe( 14 );
-	} );
-
-	it( 'says what was added, and undoes it', async () => {
-		const user = userEvent.setup();
-		const undo = jest.fn();
-		mockStatus = { hasTitle: true, hasDescription: true, images: [ true ] };
-		renderBox( { written: { ...NOTHING_WRITTEN, count: 3, undo } } );
-
-		expect( screen.getByRole( 'status' ) ).toHaveTextContent( '3 added' );
-		await user.click( screen.getByRole( 'button', { name: 'Undo' } ) );
-
-		expect( undo ).toHaveBeenCalledTimes( 1 );
 	} );
 
 	it( 'leaves Jetpack AI out where the site cannot use it', () => {

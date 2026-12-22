@@ -14,56 +14,59 @@ const readImages = () =>
 			.map( block => [ block.clientId, block.attributes.alt ] )
 	);
 
-// What was empty before and is filled now.
-const getAdded = ( before, after ) =>
+// What changed, with the text from before and after.
+const getChanges = ( before, after ) =>
 	Object.fromEntries(
-		Object.entries( after ).filter( ( [ key, value ] ) => value && ! before[ key ] )
+		Object.entries( after )
+			.filter( ( [ key, text ] ) => text && text !== before[ key ] )
+			.map( ( [ key, text ] ) => [ key, { before: before[ key ] ?? '', after: text } ] )
 	);
 
 /**
- * Remembers what Jetpack AI added to the empty SEO fields, so it can be shown and undone.
+ * Remembers what Jetpack AI wrote in the SEO fields, so it can be shown and undone.
  *
- * @return {object} `count` of fields added, the `images` that got alt text,
- * `track( write )` to run a write and remember what it added, and `undo()`.
+ * @return {object} `images` that got new alt text, and `track( write )`, which runs a write
+ * and hands it an `undo` to offer once it is done.
  */
 export default function useWrittenSeo() {
 	const { editPost } = useDispatch( editorStore );
 	const { updateBlockAttributes } = useDispatch( 'core/block-editor' );
-	const [ written, setWritten ] = useState( { meta: {}, images: {} } );
+	const [ images, setImages ] = useState( [] );
 
-	const track = useCallback( async write => {
-		const before = { meta: readMeta(), images: readImages() };
-		await write();
-		const { [ TITLE ]: title, [ DESCRIPTION ]: description } = readMeta();
-		setWritten( {
-			meta: getAdded( before.meta, { [ TITLE ]: title, [ DESCRIPTION ]: description } ),
-			images: getAdded( before.images, readImages() ),
-		} );
-	}, [] );
+	const track = useCallback(
+		async write => {
+			const before = { meta: readMeta(), images: readImages() };
+			let changes = { meta: {}, images: {} };
 
-	const undo = () => {
-		// Text the user changed since is theirs now, so it stays.
-		const current = { meta: readMeta(), images: readImages() };
-		const isUntouched = kind => key => current[ kind ][ key ] === written[ kind ][ key ];
+			const undo = () => {
+				// Text the user changed since is theirs now, so it stays.
+				const current = { meta: readMeta(), images: readImages() };
+				const getUntouched = kind =>
+					Object.entries( changes[ kind ] ).filter(
+						( [ key, { after } ] ) => current[ kind ][ key ] === after
+					);
 
-		const metaKeys = Object.keys( written.meta ).filter( isUntouched( 'meta' ) );
-		if ( metaKeys.length ) {
-			editPost( { meta: Object.fromEntries( metaKeys.map( key => [ key, '' ] ) ) } );
-		}
-		const imageIds = Object.keys( written.images ).filter( isUntouched( 'images' ) );
-		if ( imageIds.length ) {
-			updateBlockAttributes( imageIds, { alt: '' } );
-		}
-		setWritten( { meta: {}, images: {} } );
-	};
+				const meta = getUntouched( 'meta' ).map( ( [ key, change ] ) => [ key, change.before ] );
+				if ( meta.length ) {
+					editPost( { meta: Object.fromEntries( meta ) } );
+				}
+				getUntouched( 'images' ).forEach( ( [ clientId, change ] ) =>
+					updateBlockAttributes( clientId, { alt: change.before } )
+				);
+				setImages( [] );
+			};
 
-	const imageIds = Object.keys( written.images );
+			await write( undo );
 
-	return {
-		// All alt text counts as one field, as it does in "3 missing".
-		count: Object.keys( written.meta ).length + ( imageIds.length ? 1 : 0 ),
-		images: imageIds,
-		track,
-		undo,
-	};
+			const { [ TITLE ]: title, [ DESCRIPTION ]: description } = readMeta();
+			changes = {
+				meta: getChanges( before.meta, { [ TITLE ]: title, [ DESCRIPTION ]: description } ),
+				images: getChanges( before.images, readImages() ),
+			};
+			setImages( Object.keys( changes.images ) );
+		},
+		[ editPost, updateBlockAttributes ]
+	);
+
+	return { images, track };
 }
