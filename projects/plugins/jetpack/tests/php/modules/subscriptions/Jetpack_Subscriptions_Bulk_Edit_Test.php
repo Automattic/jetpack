@@ -75,10 +75,13 @@ class Jetpack_Subscriptions_Bulk_Edit_Test extends WP_UnitTestCase {
 	 * @param int[]  $post_ids Post IDs to edit.
 	 * @param string $status   Target `_status` value.
 	 * @param array  $extra    Extra request parameters.
+	 * @param bool   $blocks   Whether the Blocks module is on, so the Subscriptions block registers.
 	 * @return array Result returned by `bulk_edit_posts()`.
 	 */
-	private function run_bulk_edit( array $post_ids, $status = 'publish', array $extra = array() ) {
-		register_subscription_block();
+	private function run_bulk_edit( array $post_ids, $status = 'publish', array $extra = array(), $blocks = true ) {
+		if ( $blocks ) {
+			register_subscription_block();
+		}
 		$_REQUEST = array_merge(
 			array(
 				'bulk_edit' => 'Update',
@@ -109,6 +112,20 @@ class Jetpack_Subscriptions_Bulk_Edit_Test extends WP_UnitTestCase {
 
 		foreach ( array( $post_1, $post_2 ) as $post_id ) {
 			$this->assertSame( '1', (string) get_post_meta( $post_id, META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS, true ) );
+			$this->assertFalse( Jetpack_Subscriptions::init()->should_email_post_to_subscribers( get_post( $post_id ) ) );
+		}
+	}
+
+	public function test_bulk_publish_skips_emails_by_default_when_blocks_module_is_off() {
+		$post_1 = self::factory()->post->create( array( 'post_status' => 'draft' ) );
+		$post_2 = self::factory()->post->create( array( 'post_status' => 'draft' ) );
+
+		// Load the module again now that the test is on an admin screen, as a wp-admin request would.
+		new Jetpack_Subscriptions();
+		$this->run_bulk_edit( array( $post_1, $post_2 ), 'publish', array(), false );
+
+		foreach ( array( $post_1, $post_2 ) as $post_id ) {
+			$this->assertSame( 'publish', get_post_status( $post_id ) );
 			$this->assertFalse( Jetpack_Subscriptions::init()->should_email_post_to_subscribers( get_post( $post_id ) ) );
 		}
 	}

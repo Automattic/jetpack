@@ -247,6 +247,7 @@ function register_block() {
 		Jetpack_Subscription_Site::init()->handle_subscribe_block_placements();
 	}
 
+	// Also loaded from modules/subscriptions.php; WordPress.com Simple only loads this file.
 	require_once JETPACK__PLUGIN_DIR . 'modules/subscriptions/bulk-edit/class-jetpack-subscriptions-bulk-edit.php';
 	\Jetpack_Subscriptions_Bulk_Edit::init();
 }

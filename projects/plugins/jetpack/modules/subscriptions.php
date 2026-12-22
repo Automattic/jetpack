@@ -160,6 +160,10 @@ class Jetpack_Subscriptions {
 
 		$newsletter_settings = new Newsletter_Settings();
 		$newsletter_settings::init();
+
+		// The Subscriptions block also loads this, but it never registers when the Blocks module is off.
+		require_once __DIR__ . '/subscriptions/bulk-edit/class-jetpack-subscriptions-bulk-edit.php';
+		Jetpack_Subscriptions_Bulk_Edit::init();
 	}
 
 	/**
