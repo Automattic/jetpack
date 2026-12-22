@@ -1,13 +1,18 @@
 /**
  * External dependencies
  */
-import { ReportScopeProvider } from '@jetpack-premium-analytics/data';
-import { PRESET_CUSTOM, type PrimaryPresetId } from '@jetpack-premium-analytics/datetime';
+import { ReportScopeProvider, rememberComparison } from '@jetpack-premium-analytics/data';
+import {
+	PRESET_ALL_TIME,
+	PRESET_CUSTOM,
+	type PrimaryPresetId,
+} from '@jetpack-premium-analytics/datetime';
 import { Icon } from '@jetpack-premium-analytics/externals';
 import { jetpack, lookupWidgetIcon } from '@jetpack-premium-analytics/icons';
 import {
 	DashboardWidgetHostProvider,
 	decodeDateSearchParam,
+	hasPrimaryDateDraft,
 	pickReportDateParams,
 	pickReportNavigationParams,
 	usePeriodHost,
@@ -43,6 +48,7 @@ import { getReportDefinition } from '../../reports/registry';
 import { useDateLimits } from '../../use-date-limits';
 import { useWidgetModules } from '../../use-widget-modules';
 import { useWidgetModuleResolver, useWidgetTypesWithI18n } from '../../widget-module-i18n';
+import { readComparisonEdit } from './comparison-edit';
 import { SinglePageLayout } from './components';
 import { buildControlFields, type ControlsItem } from './controls';
 import { useActiveSection, useDetailBreadcrumbs, useDetailDateControls } from './hooks';
@@ -145,7 +151,7 @@ export function ReportPage( {
 
 	useDateWindowNotice();
 
-	const { dateLimits } = useDateLimits( { page } );
+	const { dateLimits, offersComparison: limitsOfferComparison } = useDateLimits( { page } );
 	const lockedIntervals = dateLimits?.lockedIntervals;
 
 	const dateFilters = useReportDateFilters( routeFrom, { dateLimits } );
@@ -222,6 +228,10 @@ export function ReportPage( {
 		summary.isLoading || summary.isError
 	);
 
+	const pageOffersComparison = !! page.with_date_comparison && limitsOfferComparison && ! isPinned;
+	// Nothing comes before All time to compare it with.
+	const offersComparison = pageOffersComparison && dateFilters.appliedPresetId !== PRESET_ALL_TIME;
+
 	const { trackedOnChange, trackedOnApply } = useTrackedDateRangeApply(
 		{
 			presetId: dateFilters.presetId,
@@ -230,7 +240,7 @@ export function ReportPage( {
 			comparisonPresetId: dateFilters.comparisonPresetId,
 			appliedComparisonRange: dateFilters.appliedComparisonRange,
 		},
-		{ surface, offersComparison: false, lockedIntervals }
+		{ surface, offersComparison: pageOffersComparison, lockedIntervals }
 	);
 
 	// A pinned section offers no window to choose.
@@ -248,7 +258,12 @@ export function ReportPage( {
 		[ search, summary.allTimeStart ]
 	);
 
-	const { onChange: changeDateRange, onApply: applyDateRange, timeZone } = dateFilters;
+	const {
+		onChange: changeDateRange,
+		onComparisonChange: changeComparison,
+		onApply: applyDateRange,
+		timeZone,
+	} = dateFilters;
 
 	// Through the date controller, so a new named preset starts from its own default bucket: there
 	// is no bucket control here to fix one carried over.
@@ -258,19 +273,45 @@ export function ReportPage( {
 			if ( ! next ) {
 				return;
 			}
-			const range = {
-				from: decodeDateSearchParam( next.from as string | undefined, timeZone ),
-				to: decodeDateSearchParam( next.to as string | undefined, timeZone ),
-			};
-			const presetId = next.preset as PrimaryPresetId | undefined;
-			// The control already moved a custom `to` to the end of its day.
-			const options = { exactRange: true };
-			changeDateRange( range, presetId, options );
-			trackedOnChange( range, presetId, options );
-			applyDateRange();
-			trackedOnApply();
+			const comparison = offersComparison
+				? readComparisonEdit( pickReportDateParams( search ), next, timeZone )
+				: undefined;
+			const changesWindow = ! comparison || hasPrimaryDateDraft( search, next );
+
+			if ( changesWindow ) {
+				const range = {
+					from: decodeDateSearchParam( next.from as string | undefined, timeZone ),
+					to: decodeDateSearchParam( next.to as string | undefined, timeZone ),
+				};
+				const presetId = next.preset as PrimaryPresetId | undefined;
+				// The control already moved a custom `to` to the end of its day.
+				const options = { exactRange: true };
+				changeDateRange( range, presetId, options );
+				trackedOnChange( range, presetId, options );
+			}
+
+			// A comparison change commits by itself, together with the window staged above.
+			if ( comparison ) {
+				changeComparison( comparison.range, comparison.presetId );
+				rememberComparison( comparison.range, comparison.presetId );
+			} else {
+				applyDateRange();
+			}
+
+			if ( changesWindow ) {
+				trackedOnApply();
+			}
 		},
-		[ changeDateRange, applyDateRange, timeZone, trackedOnChange, trackedOnApply ]
+		[
+			search,
+			offersComparison,
+			changeDateRange,
+			changeComparison,
+			applyDateRange,
+			timeZone,
+			trackedOnChange,
+			trackedOnApply,
+		]
 	);
 
 	// A card can set the period (the All-time traffic card opens a month): the change is read
@@ -408,6 +449,7 @@ export function ReportPage( {
 		<>
 			<PeriodChangeStatus periodChange={ attention } />
 			<ReportScopeProvider
+				offersComparison={ offersComparison }
 				openPeriod={ onOpenPeriod }
 				attentionId={ attention?.id }
 				dateLimits={ dateLimits }

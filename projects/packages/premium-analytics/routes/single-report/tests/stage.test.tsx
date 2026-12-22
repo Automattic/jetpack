@@ -1,6 +1,10 @@
 import analytics from '@automattic/jetpack-analytics';
 import { TZDate } from '@date-fns/tz';
-import { useReportScope, useStatsEmailClicksBreakdown } from '@jetpack-premium-analytics/data';
+import {
+	rememberComparison,
+	useReportScope,
+	useStatsEmailClicksBreakdown,
+} from '@jetpack-premium-analytics/data';
 import { PRESET_ALL_TIME, computePrimaryRange } from '@jetpack-premium-analytics/datetime';
 import { useStoredDetailLayout } from '@jetpack-premium-analytics/widgets-toolkit';
 import { act, render, screen, within } from '@testing-library/react';
@@ -29,6 +33,7 @@ let mockDashboardProps: {
 const mockNavigate = jest.fn();
 const mockChangeDateRange = jest.fn();
 const mockApplyDateRange = jest.fn();
+const mockChangeComparison = jest.fn();
 type AnySummary = EntitySummary & Record< string, unknown >;
 const mockUseSummary = jest.fn< AnySummary, [ string ] >();
 let mockAdapters: Record< string, ReportPageAdapter > = {};
@@ -60,6 +65,7 @@ const POST_PAGE = {
 	feature: null,
 	icon: 'jpa/post',
 	reports_page: 'posts',
+	with_date_comparison: true,
 	preferences_scope: 'jetpack-premium-analytics/post-detail',
 	default_layout: [],
 	sections: [
@@ -111,10 +117,21 @@ const RECAP_PAGE = {
 	preferences_scope: 'jetpack-premium-analytics/recap-detail',
 };
 
+// A page with one layout that offers a comparison.
+const EPISODE_PAGE = {
+	...VIDEO_PAGE,
+	id: 'demo/episode',
+	path: 'episode',
+	label: 'Episode',
+	reports_page: null,
+	with_date_comparison: true,
+};
+
 jest.mock( '@jetpack-premium-analytics/data', () => ( {
 	...jest.requireActual( '@jetpack-premium-analytics/data' ),
 	AnalyticsQueryClientProvider: ( { children }: { children: ReactNode } ) => <>{ children }</>,
 	useStatsEmailClicksBreakdown: jest.fn(),
+	rememberComparison: jest.fn(),
 } ) );
 
 jest.mock( '@jetpack-premium-analytics/routing', () => ( {
@@ -131,6 +148,7 @@ jest.mock( '@jetpack-premium-analytics/routing', () => ( {
 			},
 			replaceRange: () => {},
 			onChange: mockChangeDateRange,
+			onComparisonChange: mockChangeComparison,
 			onApply: mockApplyDateRange,
 			timeZone: 'UTC',
 			interval: 'day',
@@ -170,6 +188,19 @@ function MockDateControl( { data, onChange }: DataFormControlProps< ControlItem 
 			} ),
 		[ onChange ]
 	);
+	const comparePreviousPeriod = useCallback(
+		() =>
+			onChange( {
+				reportParams: {
+					...data.reportParams,
+					comp: '1',
+					compare_preset: 'previous-period',
+					compare_from: '2026-05-16T00:00:00',
+					compare_to: '2026-05-31T23:59:59',
+				},
+			} ),
+		[ onChange, data.reportParams ]
+	);
 
 	return (
 		<div>
@@ -178,6 +209,7 @@ function MockDateControl( { data, onChange }: DataFormControlProps< ControlItem 
 			<div>{ `All time from ${ data.allTimeStart ?? 'none' }` }</div>
 			<div>{ attentionId === undefined ? 'No attention' : `Attention ${ attentionId }` }</div>
 			<button onClick={ applyLastSevenDays }>Apply last 7 days</button>
+			<button onClick={ comparePreviousPeriod }>Compare previous period</button>
 		</div>
 	);
 }
@@ -368,7 +400,7 @@ describe( 'single-report stage', () => {
 			value: {
 				premium_analytics: {
 					has_videopress: true,
-					single_report_pages: [ VIDEO_PAGE, POST_PAGE, CLIP_PAGE, RECAP_PAGE ],
+					single_report_pages: [ VIDEO_PAGE, POST_PAGE, CLIP_PAGE, RECAP_PAGE, EPISODE_PAGE ],
 				},
 				user: { current_user: { capabilities: {} } },
 			},
@@ -606,9 +638,23 @@ describe( 'single-report stage', () => {
 		);
 	} );
 
-	// A single-report page offers no comparison: the control hides Compare and `WidgetRoot` strips
-	// the params. This asserts the page's declaration.
-	it( 'declares no comparison for the widgets it renders', () => {
+	it( 'commits and remembers a comparison the reader picks, leaving the window alone', async () => {
+		mockParams = { kind: 'episode', id: '42' };
+
+		render( stage() );
+		await userEvent.click( screen.getByRole( 'button', { name: 'Compare previous period' } ) );
+
+		const comparison = [
+			{ from: expect.any( Date ), to: expect.any( Date ) },
+			'previous-period',
+		] as const;
+		expect( mockChangeComparison ).toHaveBeenCalledWith( ...comparison );
+		expect( rememberComparison ).toHaveBeenCalledWith( ...comparison );
+		expect( mockChangeDateRange ).not.toHaveBeenCalled();
+		expect( mockApplyDateRange ).not.toHaveBeenCalled();
+	} );
+
+	it( 'offers no comparison on a page whose record declares none', () => {
 		mockSummary( { title: 'Launch recap' } );
 
 		render( stage() );
@@ -855,6 +901,18 @@ describe( 'single-report stage', () => {
 				'post-traffic',
 				POST_PAGE.sections[ 0 ].default_layout
 			);
+		} );
+
+		it.each( [
+			[ 'a fixed range', 'last-7-days', 'Scope offers comparison' ],
+			[ 'all time', PRESET_ALL_TIME, 'Scope offers no comparison' ],
+		] )( 'declares whether %s compares', ( _, appliedPresetId, declared ) => {
+			mockDateFilterOverrides = { appliedPresetId };
+			mockSummary( { title: 'Hello world', type: 'post' } );
+
+			render( stage() );
+
+			expect( screen.getByText( declared ) ).toBeInTheDocument();
 		} );
 
 		it( 'names the tab and the cards for a page, and hides the email sections it is never sent as', () => {

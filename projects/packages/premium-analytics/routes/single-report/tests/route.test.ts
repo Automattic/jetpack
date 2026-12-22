@@ -71,6 +71,7 @@ const POST_PAGE = {
 	label: 'Post',
 	feature: null,
 	reports_page: 'posts',
+	with_date_comparison: true,
 	default_layout: [],
 	sections: [
 		{ slug: 'traffic', label: 'Traffic', default_layout: [], controls: null },
@@ -215,6 +216,25 @@ describe( 'single-report route.beforeLoad', () => {
 			search: expect.objectContaining( { post_id: '42' } ),
 		} );
 	} );
+
+	it.each( [
+		[ 'keeps', 'post', '1' ],
+		[ 'drops', 'video', undefined ],
+	] )(
+		'%s the comparison of a link to a %s page, as its record declares',
+		async ( _, kind, comp ) => {
+			jest
+				.mocked( normalizeReportParams )
+				.mockImplementationOnce( search => ( { ...search } ) as never );
+
+			const redirect = await beforeLoad(
+				{ kind, id: '42' },
+				{ preset: 'last-7-days', comp: '1' }
+			).catch( thrown => thrown );
+
+			expect( redirect.search.comp ).toBe( comp );
+		}
+	);
 
 	it( 'drops a foreign scope while seeding its own', async () => {
 		const redirect = beforeLoad( video, { ...settledSearch, post_id: '7', author_id: '3' } );
