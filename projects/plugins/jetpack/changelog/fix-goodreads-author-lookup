@@ -1,4 +1,4 @@
 Significance: patch
 Type: bugfix
 
-Goodreads block: Make embedding author profile links more reliable on slower connections.
+Goodreads: Accept user IDs and bookshelf links, improve lookup errors, and show a fallback link when books cannot load.

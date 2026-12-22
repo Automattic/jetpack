@@ -60,31 +60,30 @@ class WPCOM_REST_API_V2_Endpoint_Goodreads extends WP_REST_Controller {
 	public function get_goodreads_user_id( $request ) {
 		$profile_id    = (int) $request->get_param( 'id' );
 		$transient_key = 'jetpack_goodreads_user_id_' . $profile_id;
-		$not_found     = new WP_Error( 'not_found', 'Goodreads user not found.', array( 'status' => 404 ) );
+		$not_found     = new WP_Error( 'not_found', __( 'Could not find the Goodreads user ID.', 'jetpack' ), array( 'status' => 404 ) );
 
-		// A cached 0 records an author page that had no linked user.
 		$cached = get_transient( $transient_key );
-		if ( false !== $cached ) {
-			return $cached ? (int) $cached : $not_found;
+		if ( is_numeric( $cached ) && (int) $cached > 0 ) {
+			return (int) $cached;
 		}
 
 		$url      = 'https://www.goodreads.com/author/show/' . $profile_id;
 		$response = wp_remote_get( esc_url_raw( $url ), array( 'timeout' => 15 ) );
 
-		if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
-			return new WP_Error( 'goodreads_unavailable', 'Could not reach Goodreads.', array( 'status' => 502 ) );
+		if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) || '' === trim( wp_remote_retrieve_body( $response ) ) ) {
+			return new WP_Error( 'goodreads_unavailable', __( 'Could not reach Goodreads.', 'jetpack' ), array( 'status' => 502 ) );
 		}
 
 		$body    = wp_remote_retrieve_body( $response );
 		$pattern = '/goodreads\.com\/user\/updates_rss\/(\d+)/';
 
-		if ( preg_match( $pattern, $body, $matches ) ) {
+		if ( preg_match( $pattern, $body, $matches ) && (int) $matches[1] > 0 ) {
 			$user_id = (int) $matches[1];
 			set_transient( $transient_key, $user_id, MONTH_IN_SECONDS );
 			return $user_id;
 		}
 
-		set_transient( $transient_key, 0, HOUR_IN_SECONDS );
+		// A page without the link may be incomplete or an interstitial.
 		return $not_found;
 	}
 }

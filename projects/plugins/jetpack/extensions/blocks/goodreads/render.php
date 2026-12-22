@@ -106,6 +106,8 @@ function get_validated_script_url( $url ) {
 function render_implementation( $attr ) {
 	Jetpack_Gutenberg::load_assets_as_required( __DIR__ );
 
+	$content = '';
+
 	if ( isset( $attr['id'] ) ) {
 		if ( isset( $attr['link'] ) ) {
 			$script_url = get_validated_script_url( $attr['link'] );
@@ -118,6 +120,17 @@ function render_implementation( $attr ) {
 					JETPACK__VERSION,
 					true
 				);
+
+				// Goodreads replaces the container contents when the widget loads.
+				$parts = wp_parse_url( $script_url );
+				if ( is_array( $parts ) && preg_match( '~^/review/(?:custom|grid)_widget/([0-9]+)\.~', rawurldecode( $parts['path'] ), $matches ) ) {
+					wp_parse_str( $parts['query'], $query );
+					$shelf_url = 'https://www.goodreads.com/review/list/' . $matches[1];
+					if ( isset( $query['shelf'] ) ) {
+						$shelf_url = add_query_arg( 'shelf', rawurlencode( $query['shelf'] ), $shelf_url );
+					}
+					$content = sprintf( '<a href="%s">%s</a>', esc_url( $shelf_url ), esc_html__( 'View this bookshelf on Goodreads', 'jetpack' ) );
+				}
 			}
 		}
 
@@ -129,8 +142,9 @@ function render_implementation( $attr ) {
 	$classes = esc_attr( Blocks::classes( Blocks::get_block_feature( __DIR__ ), $attr ) );
 
 	return sprintf(
-		'<div id="%1$s" class="%2$s"></div>',
+		'<div id="%1$s" class="%2$s">%3$s</div>',
 		$id,
-		$classes
+		$classes,
+		$content
 	);
 }

@@ -124,7 +124,9 @@ class WPCOM_REST_API_V2_Endpoint_Goodreads_Test extends Jetpack_REST_TestCase {
 
 		return array(
 			'linked user'    => array( $page( 200, '<a href="https://www.goodreads.com/user/updates_rss/1234567">RSS</a>' ), 200, 1234567, 1 ),
-			'no linked user' => array( $page( 200, '<html></html>' ), 404, 'not_found', 1 ),
+			'no linked user' => array( $page( 200, '<html></html>' ), 404, 'not_found', 2 ),
+			'empty response' => array( $page( 200, '' ), 502, 'goodreads_unavailable', 2 ),
+			'challenge'      => array( $page( 202, '' ), 502, 'goodreads_unavailable', 2 ),
 			'blocked'        => array( $page( 403, '<a href="https://www.goodreads.com/user/updates_rss/1234567">RSS</a>' ), 502, 'goodreads_unavailable', 2 ),
 			'timeout'        => array( new WP_Error( 'http_request_failed', 'cURL error 28: Operation timed out' ), 502, 'goodreads_unavailable', 2 ),
 		);
