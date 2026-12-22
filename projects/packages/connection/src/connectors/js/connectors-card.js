@@ -822,9 +822,10 @@ function ProtectedOwnerSection() {
  * @param {object}   props              - Component props.
  * @param {Function} props.onConnect    - Callback to start the authorization flow.
  * @param {boolean}  props.isConnecting - Whether a connection attempt is in progress.
+ * @param {object}   props.buttonRef    - Ref to the connect button.
  * @return {object} React element.
  */
-function ConnectPrompt( { onConnect, isConnecting } ) {
+function ConnectPrompt( { onConnect, isConnecting, buttonRef } ) {
 	const { isRegistered, isConnected, isOfflineMode, owner, currentUser, canTakeOwnerSlot } =
 		useCardConnection();
 	const promptKind = getUserConnectKind( {
@@ -859,6 +860,7 @@ function ConnectPrompt( { onConnect, isConnecting } ) {
 		createElement(
 			Button,
 			{
+				ref: buttonRef,
 				variant: 'secondary',
 				size: 'small',
 				onClick: onConnect,
@@ -1607,12 +1609,14 @@ function SafeModeScreen( { onMigrated } ) {
  * @param {boolean}  props.isConnecting          - Whether a user connection is in progress.
  * @param {Function} props.onConnect             - Callback to start user authorization flow.
  * @param {object}   props.connectionErrorNotice - The card's useConnectionErrorNotice() result, or null offline.
+ * @param {object}   props.toggleRef             - Ref to the card's Details toggle.
  * @return {object} React element.
  */
 function ExpandedDetails( {
 	isConnecting = false,
 	onConnect = null,
 	connectionErrorNotice = null,
+	toggleRef,
 } ) {
 	const {
 		viewer,
@@ -1636,6 +1640,17 @@ function ExpandedDetails( {
 	const canOfferTransfer = Boolean( viewer ) && ( canChangeOwner ?? viewer.isOwner );
 	const confirmTriggerRef = useRef( null );
 	const disconnectAccountRef = useRef( null );
+	const connectAccountRef = useRef( null );
+	const hasUnlinkedRef = useRef( false );
+
+	// The unlink removes the button that opened the dialog, so focus what replaces it once that has rendered.
+	useEffect( () => {
+		if ( isDisconnectUserOpen || ! hasUnlinkedRef.current ) {
+			return;
+		}
+		hasUnlinkedRef.current = false;
+		focusWhenReady( connectAccountRef.current ?? toggleRef.current );
+	}, [ isDisconnectUserOpen, toggleRef ] );
 
 	const isErrorBannerShown = Boolean( connectionErrorNotice?.hasConnectionError );
 	const sections = getAccountSections( {
@@ -1721,6 +1736,7 @@ function ExpandedDetails( {
 			? createElement( ConnectPrompt, {
 					onConnect,
 					isConnecting,
+					buttonRef: connectAccountRef,
 				} )
 			: null,
 
@@ -1830,6 +1846,7 @@ function ExpandedDetails( {
 							window.location.reload();
 							return;
 						}
+						hasUnlinkedRef.current = true;
 						setIsDisconnectUserOpen( false );
 					},
 					onClose: () => {
@@ -1924,6 +1941,7 @@ function JetpackConnectorCard( { name, label, description, logo, icon } ) {
 		data.authError ? { message: data.authError, detail: null } : null
 	);
 	const connectButtonRef = useRef( null );
+	const toggleRef = useRef( null );
 	const errorNotice = useConnectionErrorNotice( {
 		trackingContext: TRACKING_CONTEXT,
 		reconnectRedirectUrl: connectorsUrl,
@@ -2025,6 +2043,7 @@ function JetpackConnectorCard( { name, label, description, logo, icon } ) {
 		// that surfaces the identity-crisis options. Once expanded it reverts to
 		// a neutral "Close".
 		const toggleProps = {
+			ref: toggleRef,
 			variant: 'secondary',
 			size: 'compact',
 			onClick: () => {
@@ -2084,6 +2103,7 @@ function JetpackConnectorCard( { name, label, description, logo, icon } ) {
 							isConnecting: needsUserConnection ? isConnecting : false,
 							onConnect: needsUserConnection ? handleConnect : null,
 							connectionErrorNotice,
+							toggleRef,
 						} )
 			);
 		}

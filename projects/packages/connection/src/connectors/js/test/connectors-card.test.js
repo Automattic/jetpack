@@ -519,18 +519,30 @@ describe( 'Connectors card', () => {
 	} );
 
 	describe( 'account dialogs', () => {
-		it( 'closes the disconnect-account dialog without reloading when a second admin unlinks', async () => {
-			const { user, connection } = renderCard( {
-				state: connectedAsSecondAdmin,
-				search: '?connector=wordpress_com',
-			} );
+		it.each( [
+			[ 'Connect account', { hasConnectionError: false } ],
+			[ 'Close', { hasConnectionError: true } ],
+		] )(
+			'closes the disconnect-account dialog without reloading when a second admin unlinks, with focus on %s',
+			async ( focused, errorNotice ) => {
+				const { user, connection } = renderCard( {
+					state: connectedAsSecondAdmin,
+					search: '?connector=wordpress_com',
+					errorNotice,
+				} );
 
-			await user.click( screen.getByRole( 'button', { name: 'Disconnect account' } ) );
-			act( () => connection.DisconnectUserDialog.mock.lastCall[ 0 ].onUnlinked() );
+				await user.click( screen.getByRole( 'button', { name: 'Disconnect account' } ) );
+				const { dispatch } = require( '@wordpress/data' );
+				act( () => {
+					dispatch( connection.CONNECTION_STORE_ID ).disconnectUserSuccess();
+				} );
+				act( () => connection.DisconnectUserDialog.mock.lastCall[ 0 ].onUnlinked() );
 
-			expect( screen.queryByTestId( 'disconnect-user-dialog' ) ).not.toBeInTheDocument();
-			expect( console ).not.toHaveErrored();
-		} );
+				expect( screen.queryByTestId( 'disconnect-user-dialog' ) ).not.toBeInTheDocument();
+				expect( screen.getByRole( 'button', { name: focused } ) ).toHaveFocus();
+				expect( console ).not.toHaveErrored();
+			}
+		);
 
 		it( 'updates in place once the disconnect-site dialog is left, with focus on Connect', async () => {
 			const { user, connection } = renderCard( {
