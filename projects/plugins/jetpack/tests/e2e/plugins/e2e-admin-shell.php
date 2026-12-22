@@ -75,8 +75,8 @@ add_filter(
 );
 
 /*
- * A menu hover fetches the hovered dashboard's guest data, which must save nothing: the dashboard's own
- * page load does that. Log every option and user meta write made while serving that request.
+ * A dashboard's guest data, which the shell fetches to open it in place, must save nothing: the dashboard's
+ * own page load does that. Log every option and user meta write made while serving that request.
  */
 const E2E_ADMIN_SHELL_GUEST_WRITES = 'e2e_admin_shell_guest_writes_';
 
@@ -130,8 +130,8 @@ if ( wp_doing_ajax() && isset( $_GET['action'] ) && 'jetpack_admin_shell_guest' 
 }
 
 /*
- * The hover test reads that log here. With `reset=1` it also clears the log and the values earlier hover
- * bugs saved, so a rerun on the same site can catch them again.
+ * hover-side-effects.test.ts reads that log here. With `reset=1` it also clears the log and the values
+ * earlier bugs saved, so a rerun on the same site can catch them again.
  */
 add_action(
 	'wp_ajax_e2e_admin_shell_guest_writes',

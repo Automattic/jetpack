@@ -366,7 +366,7 @@ describe( 'admin shell leave guard', () => {
 } );
 
 describe( 'admin shell prewarm', () => {
-	it( 'prewarms only the link the pointer rests on, not those it sweeps past', async () => {
+	it( 'downloads only the code of the link the pointer rests on, not those it sweeps past', async () => {
 		jest.useFakeTimers();
 		pointer( 'guest-a', 'pointerover' );
 		jest.advanceTimersByTime( 60 );
@@ -378,11 +378,9 @@ describe( 'admin shell prewarm', () => {
 		jest.advanceTimersByTime( 100 );
 		await jest.advanceTimersByTimeAsync( 0 );
 
-		expect(
-			require( '../../../src/admin-shell/guest-assets' ).applyGuestAssets.mock.calls.map(
-				( [ , slug ] ) => slug
-			)
-		).toEqual( [ 'guest-a2' ] );
+		expect( require( '../../../src/admin-shell/adapter' ).preloadModules.mock.calls ).toEqual( [
+			[ [ 'test-guest-a/init', 'test-guest-a2/route' ] ],
+		] );
 	} );
 
 	it( 'waits for the click while the user saves data', async () => {
@@ -397,17 +395,17 @@ describe( 'admin shell prewarm', () => {
 			delete navigator.connection;
 		}
 
-		expect( mockInits.a ).not.toHaveBeenCalled();
+		expect( require( '../../../src/admin-shell/adapter' ).preloadModules ).not.toHaveBeenCalled();
 	} );
 
 	it( "retries a guest's init after it failed, without holding up other guests", async () => {
 		mockInits.a.mockRejectedValueOnce( new Error( 'apiFetch failed' ) );
 
-		hover( 'guest-a' );
+		open( 'guest-a' );
 		await settle();
-		hover( 'guest-b' );
+		open( 'guest-b' );
 		await settle();
-		hover( 'guest-a' );
+		open( 'guest-a' );
 		await settle();
 
 		expect( mockInits.a ).toHaveBeenCalledTimes( 2 );
@@ -418,22 +416,22 @@ describe( 'admin shell prewarm', () => {
 		jest.useFakeTimers();
 		mockInits.a.mockReturnValue( new Promise( () => {} ) );
 
-		hover( 'guest-a' );
-		hover( 'guest-b' );
+		open( 'guest-a' );
+		open( 'guest-b' );
 		await jest.advanceTimersByTimeAsync( 15000 );
-		hover( 'guest-a' );
+		open( 'guest-a' );
 		await jest.advanceTimersByTimeAsync( 0 );
 
 		expect( mockInits.b ).toHaveBeenCalledTimes( 1 );
 		expect( mockInits.a ).toHaveBeenCalledTimes( 2 );
 	} );
 
-	it( 'runs an init module shared by two pages once when both prewarm together', async () => {
+	it( 'runs an init module shared by two pages once when both open together', async () => {
 		let finishA;
 		mockInits.a.mockReturnValue( new Promise( resolve => ( finishA = resolve ) ) );
 
-		hover( 'guest-a' );
-		hover( 'guest-a2' );
+		open( 'guest-a' );
+		open( 'guest-a2' );
 		await settle();
 		finishA();
 		await settle();
@@ -451,9 +449,9 @@ describe( 'admin shell prewarm', () => {
 			globalThis.jetpackConfig = { consumer_slug: 'b' };
 		} );
 
-		hover( 'guest-a' );
+		open( 'guest-a' );
 		await settle();
-		hover( 'guest-b' );
+		open( 'guest-b' );
 		await settle();
 		finishA();
 		await settle();
@@ -464,7 +462,7 @@ describe( 'admin shell prewarm', () => {
 	it.each( [
 		[ 'its landing route', 'guest-a', { a: 'a' } ],
 		[ 'the route its link opens', 'guest-a&p=%2Fother', { aOther: 'a' } ],
-	] )( 'prewarms only %s', async ( _, page, captured ) => {
+	] )( 'evaluates only %s', async ( _, page, captured ) => {
 		mockInits.a.mockImplementation( () => {
 			globalThis.jetpackConfig = { consumer_slug: 'a' };
 		} );
@@ -475,12 +473,7 @@ describe( 'admin shell prewarm', () => {
 				`<li><a id="link" href="/wp-admin/admin.php?page=${ page }">A</a></li>`
 			);
 
-		jest.useFakeTimers();
-		document
-			.getElementById( 'link' )
-			.dispatchEvent( new Event( 'pointerover', { bubbles: true } ) );
-		jest.advanceTimersByTime( 100 );
-		jest.useRealTimers();
+		document.getElementById( 'link' ).click();
 		await settle();
 
 		expect( mockCapturedSlug ).toEqual( captured );
@@ -506,7 +499,9 @@ describe( 'admin shell prewarm', () => {
 		click( '/wp-admin/admin.php?page=guest-a' );
 		await settle();
 		mockInits.b.mockImplementation( () => new Promise( () => {} ) );
-		hover( 'guest-b' );
+		open( 'guest-b' );
+		await settle();
+		click( '/wp-admin/admin.php?page=guest-a' );
 		await settle();
 
 		const loading = mockRouteLoaders[ 0 ]( 'test-guest-a/other' );
@@ -529,7 +524,7 @@ describe( 'admin shell prewarm', () => {
 		} );
 
 		for ( const slug of [ 'guest-a', 'guest-b', 'guest-a2', 'guest-h2' ] ) {
-			hover( slug );
+			open( slug );
 			await settle();
 		}
 
@@ -544,7 +539,7 @@ describe( 'admin shell prewarm', () => {
 			return new Promise( resolve => ( finishB = resolve ) );
 		} );
 
-		hover( 'guest-b' );
+		open( 'guest-b' );
 		await settle();
 		const hostConfig = { consumer_slug: 'host' };
 		globalThis.jetpackConfig = hostConfig;
@@ -557,10 +552,10 @@ describe( 'admin shell prewarm', () => {
 
 	it( "gives a page sharing an init that set no Jetpack config the page's current one", async () => {
 		globalThis.jetpackConfig = { consumer_slug: 'old' };
-		hover( 'guest-a' );
+		open( 'guest-a' );
 		await settle();
 		globalThis.jetpackConfig = { consumer_slug: 'host' };
-		hover( 'guest-a2' );
+		open( 'guest-a2' );
 		await settle();
 
 		expect( mockCapturedSlug ).toEqual( { a: 'old', a2: 'host' } );
@@ -584,7 +579,7 @@ describe( 'admin shell prewarm', () => {
 				return fail();
 			} );
 
-			hover( 'guest-a' );
+			open( 'guest-a' );
 			await settle();
 
 			expect( globalThis.jetpackConfig ).toBe( pageConfig );
@@ -876,40 +871,30 @@ describe( 'admin shell live-app limit', () => {
 		mockConfigExtra = {};
 	} );
 
-	// Fill the limit: the host, guest A mounted or only prewarmed, and guest B mounted.
-	const fill = async prewarmOnly => {
-		if ( prewarmOnly ) {
-			hover( 'guest-a' );
-		} else {
-			click( A );
-		}
+	// Fill the limit: the host, guest A and guest B mounted.
+	const fill = async () => {
+		click( A );
 		await settle();
 		click( '/wp-admin/admin.php?page=guest-b' );
 		await settle();
 		kept = undefined;
 	};
 
-	it.each( [
-		[ 'mounted', false ],
-		[ 'only prewarmed', true ],
-	] )(
-		'loads the page for a new dashboard once the limit is reached with one %s',
-		async ( _, prewarmOnly ) => {
-			await fill( prewarmOnly );
-			click( '/wp-admin/admin.php?page=guest-a2' );
-			await settle();
+	it( 'loads the page for a new dashboard once the limit is reached', async () => {
+		await fill();
+		click( '/wp-admin/admin.php?page=guest-a2' );
+		await settle();
 
-			expect( kept ).toBe( false );
-			expect( stateOf( 'guest-a2' ) ).toBeUndefined();
-			expect( prewarmed() ).toEqual( [ 'guest-a', 'guest-b' ] );
-		}
-	);
+		expect( kept ).toBe( false );
+		expect( stateOf( 'guest-a2' ) ).toBeUndefined();
+		expect( prewarmed() ).toEqual( [ 'guest-a', 'guest-b' ] );
+	} );
 
 	const A2 = '/wp-admin/admin.php?page=guest-a2';
 	const loaded = () => require( '../../../src/admin-shell/adapter' ).loadPage.mock.calls;
 
 	it( 'loads the page for Back/Forward to a new dashboard once the limit is reached', async () => {
-		await fill( false );
+		await fill();
 		const back = popTo( A2 );
 		await settle();
 
@@ -945,7 +930,7 @@ describe( 'admin shell live-app limit', () => {
 		[ 'a click', () => click( A2 ) ],
 		[ 'Back/Forward', () => popTo( A2 ) ],
 	] )( 'stays past the limit when a hidden dashboard keeps its edits, on %s', async ( _, go ) => {
-		await fill( false );
+		await fill();
 		mockStay.mockClear();
 		window.addEventListener( 'jetpack-admin-shell:before-leave', mockStay );
 		go();
@@ -988,31 +973,25 @@ describe( 'admin shell live-app limit', () => {
 		expect( where() ).toBe( '?page=guest-b' );
 	} );
 
-	it.each( [
-		[ 'back to a mounted one', false, '/wp-admin/admin.php?page=host', 'host' ],
-		[ 'to one only prewarmed', true, A, 'guest-a' ],
-	] )( 'switches in place at the limit %s', async ( _, prewarmOnly, href, shown ) => {
-		await fill( prewarmOnly );
-		click( href );
+	it( 'switches in place at the limit back to a mounted one', async () => {
+		await fill();
+		click( '/wp-admin/admin.php?page=host' );
 		await settle();
 
 		expect( kept ).toBe( true );
-		expect( stateOf( shown ) ).toBe( 'visible' );
+		expect( stateOf( 'host' ) ).toBe( 'visible' );
 	} );
 
-	it( 'keeps the last slot for a click rather than a hover', async () => {
+	it( 'spends no slot on a hover', async () => {
 		hover( 'guest-a' );
 		await settle();
-		hover( 'guest-b' );
-		await settle();
-
-		expect( prewarmed() ).toEqual( [ 'guest-a' ] );
-
 		click( '/wp-admin/admin.php?page=guest-b' );
+		await settle();
+		click( A2 );
 		await settle();
 
 		expect( kept ).toBe( true );
-		expect( stateOf( 'guest-b' ) ).toBe( 'visible' );
+		expect( stateOf( 'guest-a2' ) ).toBe( 'visible' );
 	} );
 } );
 
@@ -1152,7 +1131,7 @@ describe( 'admin shell turned-off features', () => {
 		}
 	);
 
-	it( 'does not prewarm a page on hover once its check said its feature is off', async () => {
+	it( 'does not download a page on hover once its check said its feature is off', async () => {
 		mockFeature.on = false;
 		open( 'guest-b' );
 		await settle();
@@ -1162,8 +1141,9 @@ describe( 'admin shell turned-off features', () => {
 		hover( 'guest-b' );
 		await settle();
 
-		const { applyGuestAssets } = require( '../../../src/admin-shell/guest-assets' );
-		expect( applyGuestAssets ).not.toHaveBeenCalledWith( expect.anything(), 'guest-b' );
+		expect( require( '../../../src/admin-shell/adapter' ).preloadModules ).not.toHaveBeenCalledWith(
+			expect.arrayContaining( [ 'test-guest-b/init' ] )
+		);
 	} );
 
 	it( 'counts the panel as neither showing nor hiding the page', async () => {
