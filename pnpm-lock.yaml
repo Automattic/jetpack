@@ -7527,6 +7527,9 @@ importers:
       eslint-import-resolver-typescript:
         specifier: 4.4.6
         version: 4.4.6(eslint-plugin-import@2.32.0)(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))(supports-color@10.2.2)
+      eslint-plugin-composer-json:
+        specifier: workspace:*
+        version: link:../../projects/js-packages/eslint-plugin-composer-json
       eslint-plugin-es-x:
         specifier: 10.1.0
         version: 10.1.0(eslint@10.17.0(jiti@2.7.0)(supports-color@10.2.2))

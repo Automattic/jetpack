@@ -1,8 +1,8 @@
 {
 	"name": "automattic/jetpack-analyzer",
 	"description": "Analyze differences between Jetpack versions",
-	"type": "jetpack-library",
 	"license": "GPL-2.0-or-later",
+	"type": "jetpack-library",
 	"keywords": [
 		"jetpack",
 		"static analysis"
@@ -10,26 +10,6 @@
 	"require": {
 		"php": ">=7.4",
 		"nikic/php-parser": "^5.0"
-	},
-	"require-dev": {
-		"php": "^7.4 || ^8.0"
-	},
-	"autoload": {
-		"classmap": [
-			"src/",
-			"scripts"
-		]
-	},
-	"scripts": {
-		"example": [
-			"php ./scripts/example.php"
-		],
-		"core-calls": [
-			"Automattic\\Jetpack\\Analyzer\\CoreCalls::callback"
-		],
-		"core-definitions": [
-			"Automattic\\Jetpack\\Analyzer\\CoreDefinitions::callback"
-		]
 	},
 	"repositories": [
 		{
@@ -42,13 +22,30 @@
 	],
 	"minimum-stability": "dev",
 	"prefer-stable": true,
+	"autoload": {
+		"classmap": [
+			"src/",
+			"scripts"
+		]
+	},
 	"extra": {
-		"mirror-repo": "Automattic/jetpack-analyzer",
+		"branch-alias": {
+			"dev-trunk": "4.0.x-dev"
+		},
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/jetpack-analyzer/compare/v${old}...v${new}"
 		},
-		"branch-alias": {
-			"dev-trunk": "4.0.x-dev"
-		}
+		"mirror-repo": "Automattic/jetpack-analyzer"
+	},
+	"scripts": {
+		"core-calls": [
+			"Automattic\\Jetpack\\Analyzer\\CoreCalls::callback"
+		],
+		"core-definitions": [
+			"Automattic\\Jetpack\\Analyzer\\CoreDefinitions::callback"
+		],
+		"example": [
+			"php ./scripts/example.php"
+		]
 	}
 }
