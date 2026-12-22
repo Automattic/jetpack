@@ -11,6 +11,8 @@ use Automattic\Jetpack\Assets\Shared_Stores_Assets;
 use Automattic\Jetpack\Extensions\Contact_Form\Contact_Form_Block;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use WorDBless\BaseTestCase;
 use WP_Block;
 use WP_Block_Type_Registry;
@@ -123,7 +125,9 @@ class Contact_Form_Block_Test extends BaseTestCase {
 	 * block — it is removed again by the time we return.
 	 */
 	public function test_pre_render_contact_form_synced_form_does_not_leak_the_filter() {
-		Contact_Form_Block::pre_render_contact_form(
+		add_filter( 'wp_doing_ajax', '__return_false' );
+
+		$rendered = Contact_Form_Block::pre_render_contact_form(
 			'<div>rendered by someone else</div>',
 			array(
 				'blockName'   => 'jetpack/contact-form',
@@ -132,7 +136,30 @@ class Contact_Form_Block_Test extends BaseTestCase {
 			)
 		);
 
+		$this->assertNotSame( '<div>rendered by someone else</div>', $rendered, 'The ref path should short-circuit on the frontend' );
 		// gutenblock_render_form() ran as part of the ref path and removed the filter.
+		$this->assertSame( 'a', apply_filters( 'jetpack_button_default_element', 'a' ) );
+	}
+
+	/**
+	 * Email renderers lay blocks out in `render_block`, so a synced form's fallback link
+	 * must reach it rather than being short-circuited in `pre_render_block`.
+	 */
+	public function test_synced_form_fallback_reaches_render_block() {
+		Contact_Form_Block::register_block();
+		$filtered = '';
+		$capture  = function ( $content, $block ) use ( &$filtered ) {
+			if ( 'jetpack/contact-form' === $block['blockName'] ) {
+				$filtered = $content;
+			}
+			return $content;
+		};
+		add_filter( 'render_block', $capture, 10, 2 );
+
+		do_blocks( '<!-- wp:jetpack/contact-form {"ref":123} /-->' );
+
+		remove_filter( 'render_block', $capture, 10 );
+		$this->assertStringContainsString( 'Submit a form.', $filtered );
 		$this->assertSame( 'a', apply_filters( 'jetpack_button_default_element', 'a' ) );
 	}
 
@@ -500,6 +527,37 @@ class Contact_Form_Block_Test extends BaseTestCase {
 		}
 
 		remove_filter( 'jetpack_contact_form_can_manage_block', '__return_false' );
+	}
+
+	/**
+	 * With the Forms module off, admins get only the activation placeholder in the editor.
+	 * Isolated because the stub defines the global Jetpack class for the rest of the process.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_register_block_loads_only_the_placeholder_while_the_module_is_off() {
+		require_once __DIR__ . '/../fixtures/jetpack-class-stub.php';
+		add_filter(
+			'jetpack_active_modules',
+			static function () {
+				return array( 'blocks' );
+			}
+		);
+		add_filter( 'jetpack_contact_form_can_manage_block', '__return_true' );
+		// Bootstrap already registered the block before the stub existed.
+		remove_all_actions( 'enqueue_block_editor_assets' );
+		remove_all_filters( 'block_editor_rest_api_preload_paths' );
+
+		Contact_Form_Block::register_block();
+		do_action( 'enqueue_block_editor_assets' );
+
+		$this->assertTrue( wp_script_is( 'jp-forms-blocks-inactive', 'enqueued' ) );
+		$this->assertFalse( wp_script_is( 'jp-forms-blocks', 'enqueued' ), 'The full Forms editor should not load.' );
+		$this->assertFalse( has_filter( 'block_editor_rest_api_preload_paths', array( Contact_Form_Block::class, 'preload_endpoints' ) ) );
+		$this->assertContains( 'jetpack-blocks-editor', wp_scripts()->registered['jp-forms-blocks-inactive']->deps );
 	}
 
 	/**
@@ -925,6 +983,27 @@ class Contact_Form_Block_Test extends BaseTestCase {
 
 		// Cleanup
 		wp_delete_post( $post_id, true );
+	}
+
+	/**
+	 * The email renderer skips its own block gap for blocks with a render_email_callback.
+	 * Isolated because the stub defines the WooCommerce class for the rest of the process.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_render_email_keeps_the_email_block_gap() {
+		require_once __DIR__ . '/../fixtures/class-table-wrapper-helper.php';
+		$parsed_block = array(
+			'attrs'       => array(),
+			'email_attrs' => array( 'margin-top' => '20px' ),
+		);
+
+		$result = Contact_Form_Block::render_email( '', $parsed_block, (object) array() );
+
+		$this->assertStringStartsWith( '<table style="margin-top:20px; border-collapse: separate;"><tbody><tr><td><div class="wp-block-jetpack-contact-form">', $result );
 	}
 
 	/**

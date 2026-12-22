@@ -178,9 +178,10 @@ The `jetpack-stats` write is the one body the proxy rewrites: it gains the submi
 `user_email` (`inject_user_email`), because the blog token names no user and WPCOM would
 otherwise attribute the feedback to the first administrator it finds.
 
-The one response rewrite is `redact`: `stats/followers` drops subscriber addresses (and refuses
+Two rewrites change responses. `redact`: `stats/followers` drops subscriber addresses (and refuses
 `search`) for readers without `manage_options`, and `stats/comments` unlinks guest commenters for
-readers without `moderate_comments`. See `redact_emails()` for why it runs after the cache.
+readers without `moderate_comments`. See `redact_emails()` for why it runs after the cache. Every
+`stats/` reply also loses the posts the reader cannot open (`remove_hidden_posts()`, after the cache too).
 
 ### Notices
 
@@ -583,8 +584,8 @@ it owns the list with flags, the map and the states. Everything else renders its
 `<WidgetState>` from `@jetpack-premium-analytics/widgets-toolkit`
 rather than hand-rolling `if ( isError )` / empty branches or a `WidgetLoadingOverlay`. Map the
 data/view hook's result to its four signals. For Stats API errors, pass the raw `error` to the
-shared `describeError()` mapper so failures a retry cannot fix (403 access failures, an
-unusable response, the author post limit and an outdated WooCommerce analytics schema) get
+shared `describeError()` mapper so failures a retry cannot fix (403 access failures, data the
+site's plan refuses, an unusable response, the author post limit and an outdated WooCommerce analytics schema) get
 their own copy and no retry action, while other failures — including the proxy's
 `no_connection` 403, which can heal after reconnecting — offer Retry. Pass the retryable copy
 as a full sentence (not a fragment interpolated into a shared frame) so translators see the whole

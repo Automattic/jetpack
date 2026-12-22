@@ -1,3 +1,4 @@
+import { getHostUpgradeUrl, isPlanLocked } from '../feature-state';
 import { getFeatureStatusLabel } from '../module-availability';
 import { filterMoreFeatures, getModuleFeatureState, groupMoreFeatures } from '../use-more-features';
 import type { MyJetpackModule } from '../../../../types';
@@ -73,6 +74,30 @@ describe( 'groupMoreFeatures', () => {
 			[ 'Security', [ 'monitor', 'sso', 'waf' ] ],
 			[ 'Other', [ 'alpha' ] ],
 		] );
+	} );
+
+	const plansUrl = 'https://wordpress.com/setup/plan-upgrade?feature=wordads-instant';
+
+	it.each( [
+		[ 'locks Ads with the host\u2019s upgrade', { url: plansUrl }, true, plansUrl ],
+		[ 'locks Ads with no upgrade where the host sells nothing', { url: '' }, true, '' ],
+		[ 'leaves Ads unavailable where no host answers', {}, false, null ],
+	] )( '%s, as the Monetize card carries it', ( _name, upgrade, locked, url ) => {
+		const monetize = {
+			slug: 'monetize',
+			module: 'monetize',
+			upgrade: { path: '', name: 'WordPress.com', ...upgrade },
+		} as MainFeature;
+		const [ earn ] = groupMoreFeatures(
+			[ monetize ],
+			groups,
+			{ wordads: mod( 'wordads', { available: false } ) },
+			{},
+			{}
+		);
+
+		expect( isPlanLocked( earn.states[ 0 ] ) ).toBe( locked );
+		expect( getHostUpgradeUrl( earn.states[ 0 ].feature ) ).toBe( url );
 	} );
 
 	it( 'lists settings entries under the heading that names them, else under Other, as rows with no switch', () => {

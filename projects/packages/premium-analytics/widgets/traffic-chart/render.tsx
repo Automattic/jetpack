@@ -10,6 +10,7 @@ import {
 	MetricTabsChartSkeleton,
 	WidgetRoot,
 	WidgetState,
+	describeError,
 	metricTabsToCsv,
 	useReportActions,
 	useOpenChartBucket,
@@ -17,13 +18,14 @@ import {
 	type ReportParamsFieldAttributes,
 } from '@jetpack-premium-analytics/widgets-toolkit';
 import { __ } from '@wordpress/i18n';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 /**
  * Internal dependencies
  */
 import { useNoPublishedPosts } from '../use-no-published-posts';
 import { usePreviousPeriodShown } from '../use-previous-period-shown';
 import { trafficIntervalExtension } from './interval-extension';
+import { saveStatsV1ChartType } from './stats-v1-chart-type';
 import styles from './style.module.css';
 import useTrafficChart from './use-traffic-chart';
 import { TRAFFIC_PERIODS, defaultChartType } from './widget';
@@ -76,6 +78,7 @@ function TrafficChartInner( { chartType, interval }: TrafficChartInnerProps ) {
 		isLoading,
 		isFetching,
 		isError,
+		error,
 		csvIsError,
 		csvIsPlaceholderData,
 		timezone,
@@ -125,13 +128,13 @@ function TrafficChartInner( { chartType, interval }: TrafficChartInnerProps ) {
 				// `useTrafficChart` already gates `isError` per query on that query
 				// having no rows, so a transient refetch failure keeps the chart.
 				isError={ isError }
-				error={ {
-					description: __(
+				error={ describeError( error, {
+					retryDescription: __(
 						"We couldn't load traffic data. Please try again in a moment.",
 						'jetpack-premium-analytics-pkg'
 					),
-					actions: [ { label: __( 'Retry', 'jetpack-premium-analytics-pkg' ), onClick: refetch } ],
-				} }
+					onRetry: refetch,
+				} ) }
 				renderLoading={ <MetricTabsChartSkeleton /> }
 			>
 				<MetricTabsChart
@@ -166,6 +169,14 @@ function TrafficChartInner( { chartType, interval }: TrafficChartInnerProps ) {
 }
 
 export default function TrafficChart( { attributes = {}, setError }: TrafficChartWidgetProps ) {
+	const savedChartType = attributes.chartType;
+	// The admin bar's Stats chart reads this browser's copy, which can lag the layout's choice.
+	useEffect( () => {
+		if ( savedChartType ) {
+			saveStatsV1ChartType( savedChartType );
+		}
+	}, [ savedChartType ] );
+
 	return (
 		<WidgetRoot attributes={ attributes } setError={ setError } options={ { from: '/' } }>
 			<TrafficChartInner

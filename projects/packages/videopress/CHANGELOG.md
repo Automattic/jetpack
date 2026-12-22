@@ -5,6 +5,78 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.70.0] - 2026-12-21
+### Added
+- Add a feature flag for AI chapter suggestions in the chapters editor, off by default. [#56345]
+- Chapters: Preview suggested chapters on the timeline before you accept them. [#56384]
+
+### Changed
+- Update package dependencies. [#56457]
+
+### Fixed
+- Onboarding modal: Remember the dismissal for each user, so it stays closed in every browser. [#56369]
+- VideoPress: Show SRT subtitle files in the subtitle upload file picker on macOS. [#56450]
+
+## [0.69.0] - 2026-12-18
+### Added
+- Add abilities that let AI agents read and update videos, set posters, and read and change the VideoPress settings. [#56243]
+
+### Fixed
+- Pricing: Show the same discount percentage as the upgrade screen in My Jetpack. [#56254]
+- Save a video's rating on the site when its details had no rating before. [#56243]
+- Tests: Ensure compatibility with WP 7.3+. [#56352]
+- Video block: Only show the "finish your video upload" notice when someone tries to save or publish during an upload, and stop "Save draft" from saving the post before the video is uploaded. [#56262]
+- VideoPress: Refuse uploads on WoA plans without VideoPress with the plan copy, not the free-plan limit. [#56298]
+
+## [0.68.1] - 2026-12-17
+### Fixed
+- Private videos: Count a video as part of a page only when the page itself displays it.
+- Private videos: Harden Paid Content plan checks.
+
+## [0.68.0] - 2026-12-16
+### Added
+- VideoPress library: add Cancel for uploads that are queued or still sending. A cancelled upload stops and leaves the library. [#56250]
+
+### Changed
+- Explain on the video details page why a private video may have appeared after a plan change, and how to restore access. [#56146]
+- Free plan: up to 5 videos; deleting one opens a slot. Update the dashboard limit, the upgrade copy and the editor upload error. [#56093]
+- Update dependencies. [#56045]
+- Update package dependencies. [#55217]
+
+## [0.67.0] - 2026-12-10
+### Changed
+- Admin UI: Remove design token fallback for WordPress <7.1. [#55960]
+
+## [0.66.1] - 2026-12-09
+### Fixed
+- Caption manager: Allow managing a video's caption tracks only on the site that video belongs to.
+- Caption manager: Show a video's caption tracks only to people who can edit that video.
+- Channel: Show a video's transcript only to people who may watch the video.
+- Channel: Show no title, description or poster for private or 17+ videos, and none for videos from other sites.
+- Dashboard: Open a video or playlist page only when its link holds a valid ID, and show the not-found page otherwise.
+- Media Library: Match each video only to the attachment that stores its exact VideoPress ID, and keep users from changing that ID through custom fields.
+- Newsletter emails: Show a link to the post instead of a video's poster or thumbnail for a Video block whose video is private, rated 17+ or no longer served.
+- Playlist: Only load VideoPress player addresses into the playlist player.
+- Playlists: Leave playlists from password-protected, subscriber-only and paywalled posts out of the site playlist list, while keeping them in the dashboard for their editors.
+- Private videos: Apply a Paid Content block's plans to videos a Latest Videos Playlist inside it shows.
+- Private videos: Only let a post authorize the videos shown on its own page.
+- Subtitles: Send a private video's playback token only with requests for its own subtitle and chapter files, and offer Edit and Download once its track list has loaded.
+- Video block: Send poster, track and video detail requests only for a valid VideoPress ID.
+- Video block: Wait for a video's details to load before they can be edited, and save only the details changed in the block settings.
+
+## [0.66.0] - 2026-12-07
+### Added
+- Add a site setting that turns off downloads for every video and stops them from being turned on for individual videos. [#55716]
+
+### Changed
+- Update package dependencies. [#55595] [#55619] [#55621] [#55738]
+- Video block: Explain why a video preview failed to load, show the error in the standard error style, and make "Choose another video" return to the upload screen. [#55604]
+
+### Fixed
+- Newsletter: Show a sharp video thumbnail in emails. [#55728]
+- Stats: Fix an error when another plugin replaces the response from WordPress.com. [#55617]
+- VideoPress: Keep saving a video on its edit screen instead of redirecting to the VideoPress dashboard, which showed a blank or plan page. [#55775]
+
 ## [0.65.0] - 2026-11-30
 ### Changed
 - VideoPress block and shortcode: play videos in the page on iPhones by default, instead of opening the system fullscreen player. Turning "Play Inline" off still gets the fullscreen player. [#55068]
@@ -2473,6 +2545,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Created empty package [#24952]
 
+[0.70.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.69.0...v0.70.0
+[0.69.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.68.1...v0.69.0
+[0.68.1]: https://github.com/Automattic/jetpack-videopress/compare/v0.68.0...v0.68.1
+[0.68.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.67.0...v0.68.0
+[0.67.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.66.1...v0.67.0
+[0.66.1]: https://github.com/Automattic/jetpack-videopress/compare/v0.66.0...v0.66.1
+[0.66.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.65.0...v0.66.0
 [0.65.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.64.0...v0.65.0
 [0.64.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.63.1...v0.64.0
 [0.63.1]: https://github.com/Automattic/jetpack-videopress/compare/v0.63.0...v0.63.1

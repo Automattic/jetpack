@@ -23,6 +23,7 @@ import {
 	type StatsReferrersComparisonItem,
 	type StatsSearchTermsItem,
 	type StatsTagsItem,
+	type StatsTopAiUrl,
 	type StatsTopAuthorsComparisonItem,
 	type StatsTopPostsComparisonItem,
 	type StatsUtmComparisonItem,
@@ -41,6 +42,7 @@ import { statsLocationsQuery, type StatsLocationsParams } from './stats-location
 import { statsReferrersQuery } from './stats-referrers-query';
 import { statsSearchTermsQuery } from './stats-search-terms-query';
 import { statsTagsQuery, type StatsTagsParams } from './stats-tags-query';
+import { statsTopAiUrlsQuery, type StatsTopAiUrlsParams } from './stats-top-ai-urls-query';
 import { statsTopAuthorsQuery } from './stats-top-authors-query';
 import { statsTopPostsQuery } from './stats-top-posts-query';
 import { statsUtmQuery, type StatsUtmParams } from './stats-utm-query';
@@ -114,6 +116,14 @@ export async function fetchStatsAiCompanies(
 	params: StatsReportParams
 ): Promise< StatsAiCompany[] > {
 	const report = await fetchReport( statsAiCompaniesQuery( params ) );
+	return report.data;
+}
+
+/** Fetch the URLs AI bots requested in a report window, up to `limit`. */
+export async function fetchStatsTopAiUrls(
+	params: StatsTopAiUrlsParams
+): Promise< StatsTopAiUrl[] > {
+	const report = await fetchReport( statsTopAiUrlsQuery( params ) );
 	return report.data;
 }
 

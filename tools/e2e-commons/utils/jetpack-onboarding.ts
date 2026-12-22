@@ -155,6 +155,21 @@ export class JetpackOnboarding {
 	 * @return A promise that resolves when the connect account button is clicked.
 	 */
 	async approveConnection() {
+		// Approve stays disabled until the account-ownership box is ticked, when the
+		// connect page shows it (email mismatch or unverified account).
+		const confirmation = this.page.getByRole( 'checkbox', {
+			name: 'This WordPress.com account is mine, and I want to connect it.',
+		} );
+		const confirmationShown = await confirmation
+			.waitFor( { state: 'visible', timeout: 5000 } )
+			.then( () => true )
+			.catch( () => false );
+
+		if ( confirmationShown ) {
+			logger.info( 'Confirm that the WordPress.com account is the user’s' );
+			await confirmation.check();
+		}
+
 		logger.info( 'Click on the approve button and wait for redirect from wp.com connect page' );
 
 		await this.page

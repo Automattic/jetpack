@@ -7,7 +7,10 @@
 
 namespace Automattic\Jetpack\My_Jetpack;
 
+use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Plugins_Installer;
+use Automattic\Jetpack\Redirect;
+use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Status\Host;
 
 /**
@@ -72,6 +75,19 @@ class Main_Features {
 	private const FILTER_GROUPS = array( 'security', 'growth' );
 
 	/**
+	 * The catalog fields `jetpack_my_jetpack_feature_definitions` may change, and the type each must keep.
+	 */
+	private const HOST_FIELDS = array(
+		'description'               => 'string',
+		'long_description'          => 'string',
+		'included_long_description' => 'string',
+		'free_highlights'           => 'list',
+		'paid_highlights'           => 'list',
+		'included_highlights'       => 'list',
+		'paid_feature'              => 'string',
+	);
+
+	/**
 	 * Whether module metadata proves it can run without either connection.
 	 *
 	 * @since 6.10.0
@@ -90,7 +106,9 @@ class Main_Features {
 	 * Keyed by feature slug. `delivery` says what switches the feature: Protect ships inside
 	 * Jetpack too, but its switch is its own plugin, so it sets `jetpack` false and names
 	 * only that. `needs_account` repeats the feature module's "Requires User Connection" header.
-	 * `offline_long_description` replaces `long_description` in offline Features.
+	 * `offline_long_description` replaces `long_description` in offline Features, and `included_long_description` does for sites that pay.
+	 *
+	 * @since 6.22.0 Applies the `jetpack_my_jetpack_feature_definitions` filter.
 	 *
 	 * @return array<string, array<string, mixed>> Feature definitions keyed by feature slug.
 	 */
@@ -103,72 +121,78 @@ class Main_Features {
 		$locale = get_user_locale();
 
 		if ( isset( $definitions[ $locale ] ) ) {
-			return $definitions[ $locale ];
+			return self::apply_host_changes( $definitions[ $locale ] );
 		}
-
-		$is_wpcom_platform = ( new Host() )->is_wpcom_platform();
 
 		$definitions[ $locale ] = array(
 			'activity-log'      => array(
-				'info_url'         => 'https://jetpack.com/security/activity-log/',
-				'docs_url'         => 'https://jetpack.com/support/activity-log/',
-				'name'             => __( 'Activity Log', 'jetpack-my-jetpack' ),
-				'description'      => __( 'See what changed on your site, when it happened, and who did it.', 'jetpack-my-jetpack' ),
-				'long_description' => __( 'When something breaks, see exactly what changed and who changed it, from published posts to plugin updates and logins. Every connected site gets its 20 most recent events for free.', 'jetpack-my-jetpack' ),
-				'icon'             => 'list',
+				'docs_url'            => 'https://jetpack.com/support/activity-log/',
+				'name'                => __( 'Activity Log', 'jetpack-my-jetpack' ),
+				'description'         => __( 'See what changed on your site, when it happened, and who did it.', 'jetpack-my-jetpack' ),
+				'long_description'    => __( 'When something breaks, see exactly what changed and who changed it, from published posts to plugin updates and logins. Every connected site gets its 20 most recent events for free.', 'jetpack-my-jetpack' ),
+				'icon'                => 'list',
 				// The page a feature opens; `off_pages` lists its others. Each shows the turned-off card while the feature is off.
-				'admin_page'       => 'jetpack-activity-log',
-				'module'           => 'activity-log',
-				'needs_account'    => true,
-				'free_highlights'  => array(
+				'admin_page'          => 'jetpack-activity-log',
+				'module'              => 'activity-log',
+				'needs_account'       => true,
+				'free_highlights'     => array(
 					__( 'Your 20 most recent events', 'jetpack-my-jetpack' ),
 					__( 'Who changed what, from posts to plugin updates and logins', 'jetpack-my-jetpack' ),
 				),
-				// WordPress.com does not sell the bundles that the history line names.
-				'paid_highlights'  => array_merge(
-					$is_wpcom_platform ? array() : array( __( '30 days of history with VaultPress Backup or Jetpack Security, a full year with Jetpack Complete', 'jetpack-my-jetpack' ) ),
-					array( __( 'Filter events by activity type and date range', 'jetpack-my-jetpack' ) )
+				'paid_highlights'     => array(
+					self::get_activity_log_history_line(),
+					__( 'Filter events by activity type and date range', 'jetpack-my-jetpack' ),
 				),
-				'delivery'         => array(
+				// Free and paid lines that state a tier's limit don't read as one list, so sites that pay get their own.
+				'included_highlights' => array(
+					__( 'Who changed what, from posts to plugin updates and logins', 'jetpack-my-jetpack' ),
+					__( 'Filter events by activity type and date range', 'jetpack-my-jetpack' ),
+				),
+				'delivery'            => array(
 					'jetpack' => true,
 					'plugin'  => '',
 					'free'    => true,
 				),
-				'plans'            => array( 'backup', 'security', 'pro', 'complete' ),
+				'plans'               => array( 'backup', 'security', 'pro', 'complete' ),
 				// The WordPress.com site feature the Activity Log package gates its paid history on.
-				'paid_feature'     => 'full-activity-log',
+				'paid_feature'        => 'full-activity-log',
 			),
 			'anti-spam'         => array(
-				'info_url'         => 'https://akismet.com/',
-				'docs_url'         => 'https://akismet.com/support/',
-				'name'             => __( 'Akismet Anti-spam', 'jetpack-my-jetpack' ),
-				'description'      => __( 'Stop comment and form spam without making visitors solve CAPTCHAs.', 'jetpack-my-jetpack' ),
-				'long_description' => __( 'Akismet filters spam out of your comments and form submissions in the background, so you stop moderating junk and visitors never have to prove they are human. When it gets one wrong, mark it and Akismet learns from your correction.', 'jetpack-my-jetpack' ),
-				'icon'             => 'comment',
-				'product'          => 'anti-spam',
-				'interstitial'     => '/add-akismet',
-				'free_highlights'  => array(
+				'docs_url'            => 'https://akismet.com/support/',
+				'name'                => __( 'Akismet Anti-spam', 'jetpack-my-jetpack' ),
+				'description'         => __( 'Stop comment and form spam without making visitors solve CAPTCHAs.', 'jetpack-my-jetpack' ),
+				'long_description'    => __( 'Akismet filters spam out of your comments and form submissions in the background, so you stop moderating junk and visitors never have to prove they are human. When it gets one wrong, mark it and Akismet learns from your correction.', 'jetpack-my-jetpack' ),
+				'icon'                => 'comment',
+				'product'             => 'anti-spam',
+				'interstitial'        => '/add-akismet',
+				'free_highlights'     => array(
 					__( 'Comment and form spam filtering', 'jetpack-my-jetpack' ),
 					__( 'No CAPTCHAs for your visitors', 'jetpack-my-jetpack' ),
 					__( 'For personal, non-commercial sites', 'jetpack-my-jetpack' ),
 				),
-				'paid_highlights'  => array(
+				'paid_highlights'     => array(
 					__( 'Use it on business and commercial sites', 'jetpack-my-jetpack' ),
 					__( 'Advanced stats and diagnostics for your spam activity', 'jetpack-my-jetpack' ),
 					__( 'Email support', 'jetpack-my-jetpack' ),
 				),
-				'delivery'         => array(
+				'included_highlights' => array(
+					__( 'Comment and form spam filtering', 'jetpack-my-jetpack' ),
+					__( 'No CAPTCHAs for your visitors', 'jetpack-my-jetpack' ),
+					__( 'Use it on business and commercial sites', 'jetpack-my-jetpack' ),
+					__( 'Advanced stats and diagnostics for your spam activity', 'jetpack-my-jetpack' ),
+					__( 'Email support', 'jetpack-my-jetpack' ),
+				),
+				'delivery'            => array(
 					'jetpack'     => false,
 					'plugin'      => 'akismet',
 					'plugin_name' => __( 'Akismet Anti-spam', 'jetpack-my-jetpack' ),
 					'plugin_url'  => 'https://wordpress.org/plugins/akismet/',
 					'free'        => true,
 				),
-				'plans'            => array( 'security', 'pro', 'complete' ),
-				'paid_product'     => __( 'Jetpack Akismet Anti-spam', 'jetpack-my-jetpack' ),
+				'plans'               => array( 'security', 'pro', 'complete' ),
+				'paid_product'        => __( 'Jetpack Akismet Anti-spam', 'jetpack-my-jetpack' ),
 			),
 			'backup'            => array(
-				'info_url'         => 'https://jetpack.com/backup/',
 				'docs_url'         => 'https://jetpack.com/support/backup/',
 				'name'             => __( 'VaultPress Backup', 'jetpack-my-jetpack' ),
 				'description'      => __( 'Get your site back online in one click if anything goes wrong.', 'jetpack-my-jetpack' ),
@@ -196,7 +220,6 @@ class Main_Features {
 				'paid_product'     => __( 'Jetpack VaultPress Backup', 'jetpack-my-jetpack' ),
 			),
 			'blaze'             => array(
-				'info_url'         => 'https://jetpack.com/blaze/',
 				'docs_url'         => 'https://jetpack.com/support/blaze/',
 				'name'             => __( 'Blaze Ads', 'jetpack-my-jetpack' ),
 				'description'      => __( 'Put your best posts in front of new readers on WordPress.com and Tumblr.', 'jetpack-my-jetpack' ),
@@ -219,7 +242,6 @@ class Main_Features {
 				),
 			),
 			'boost'             => array(
-				'info_url'         => 'https://jetpack.com/boost/',
 				'docs_url'         => 'https://jetpack.com/support/jetpack-boost/',
 				'name'             => __( 'Boost', 'jetpack-my-jetpack' ),
 				'description'      => __( 'Make your site load faster in a few clicks, no developer required.', 'jetpack-my-jetpack' ),
@@ -249,7 +271,6 @@ class Main_Features {
 				'paid_product'     => __( 'Jetpack Boost', 'jetpack-my-jetpack' ),
 			),
 			'crm'               => array(
-				'info_url'         => 'https://jetpackcrm.com/',
 				'docs_url'         => 'https://kb.jetpackcrm.com/article-categories/getting-started/',
 				'name'             => __( 'Jetpack CRM', 'jetpack-my-jetpack' ),
 				'description'      => __( 'Keep every lead and customer in one place, right inside WordPress.', 'jetpack-my-jetpack' ),
@@ -278,78 +299,69 @@ class Main_Features {
 				'paid_product'     => __( 'Jetpack CRM Entrepreneur', 'jetpack-my-jetpack' ),
 			),
 			'jetpack-ai'        => array(
-				'info_url'         => 'https://jetpack.com/ai/',
-				'docs_url'         => 'https://jetpack.com/support/create-better-content-with-jetpack-ai/',
-				'name'             => __( 'Jetpack AI', 'jetpack-my-jetpack' ),
-				'description'      => __( 'Turn your ideas into ready-to-publish content without leaving the editor.', 'jetpack-my-jetpack' ),
-				'long_description' => __( 'Generate posts, tables, forms and images from a prompt, then change the tone, translate, or fix unclear sentences to make your writing easier to read. Before you publish, improve your title and create a featured image in one click.', 'jetpack-my-jetpack' ),
-				'icon'             => 'star',
-				'product'          => 'jetpack-ai',
-				'off_pages'        => array( 'jetpack-ai' ),
-				'needs_account'    => true,
-				'interstitial'     => '/add-jetpack-ai',
-				'free_highlights'  => array(
+				'docs_url'            => 'https://jetpack.com/support/create-better-content-with-jetpack-ai/',
+				'name'                => __( 'Jetpack AI', 'jetpack-my-jetpack' ),
+				'description'         => self::get_ai_description(),
+				'long_description'    => self::get_ai_long_description(),
+				'icon'                => 'star',
+				'product'             => 'jetpack-ai',
+				'off_pages'           => array( 'jetpack-ai' ),
+				'needs_account'       => true,
+				'interstitial'        => '/add-jetpack-ai',
+				'free_highlights'     => array(
 					/* translators: %d is the number of free requests, such as 20. */
 					sprintf( _n( '%d request to try it out', '%d requests to try it out', Products\Jetpack_Ai::FREE_REQUESTS, 'jetpack-my-jetpack' ), Products\Jetpack_Ai::FREE_REQUESTS ),
 					__( 'Generate, rewrite and translate in the editor', 'jetpack-my-jetpack' ),
 				),
-				'paid_highlights'  => array(
+				'paid_highlights'     => array(
 					/* translators: %d is the number of free requests, such as 20. */
 					sprintf( _n( 'Keep creating after your %d free request runs out', 'Keep creating after your %d free requests run out', Products\Jetpack_Ai::FREE_REQUESTS, 'jetpack-my-jetpack' ), Products\Jetpack_Ai::FREE_REQUESTS ),
 					__( 'Generate a logo for your site', 'jetpack-my-jetpack' ),
 					__( 'Priority support', 'jetpack-my-jetpack' ),
 				),
-				'delivery'         => array(
+				'included_highlights' => array(
+					__( 'Generate, rewrite and translate in the editor', 'jetpack-my-jetpack' ),
+					__( 'Generate a logo for your site', 'jetpack-my-jetpack' ),
+					__( 'Priority support', 'jetpack-my-jetpack' ),
+				),
+				'delivery'            => array(
 					'jetpack' => true,
 					'plugin'  => '',
 					'free'    => true,
 				),
-				'plans'            => array( 'pro', 'complete' ),
-				'paid_product'     => __( 'Jetpack AI Assistant', 'jetpack-my-jetpack' ),
+				'plans'               => array( 'pro', 'complete' ),
+				'paid_product'        => __( 'Jetpack AI', 'jetpack-my-jetpack' ),
 			),
 			'jetpack-forms'     => array(
-				'info_url'                 => 'https://jetpack.com/forms/',
-				'docs_url'                 => 'https://jetpack.com/support/jetpack-blocks/contact-form/',
-				'name'                     => __( 'Forms', 'jetpack-my-jetpack' ),
-				// WordPress.com plans sell multi-step forms, conditional logic and integrations with file uploads; self-hosted Jetpack gives them away.
-				'description'              => $is_wpcom_platform
-					? __( 'Build contact forms and get every response by email and in your dashboard.', 'jetpack-my-jetpack' )
-					: __( 'From quick contact forms to multistep surveys, everything you need is included.', 'jetpack-my-jetpack' ),
-				'long_description'         => $is_wpcom_platform
-					? __( 'Get every response by email and in your dashboard, with no limit on responses. Upgrade your plan to add file uploads, multi-step forms, conditional logic and integrations.', 'jetpack-my-jetpack' )
-					: __( 'Break long forms into steps with a progress bar, and get every response by email and in your dashboard, with no limit on responses. Upgrade to add secure file uploads that keep harmful files off your server.', 'jetpack-my-jetpack' ),
-				'offline_long_description' => __( 'Break long forms into steps with a progress bar, and get every response by email and in your dashboard, with no limit on responses. File uploads, AI, Google Sheets and push notifications need a WordPress.com connection.', 'jetpack-my-jetpack' ),
-				'icon'                     => 'list-bullets',
-				'product'                  => 'jetpack-forms',
-				'off_pages'                => array( 'jetpack-forms-responses-wp-admin', 'jetpack-forms-admin' ),
-				'essential'                => true,
-				'free_highlights'          => array_merge(
-					array( __( 'Unlimited responses, by email and in your dashboard', 'jetpack-my-jetpack' ) ),
-					$is_wpcom_platform ? array() : array( __( 'Multi-step forms with a progress bar', 'jetpack-my-jetpack' ) )
+				'docs_url'                  => 'https://jetpack.com/support/jetpack-blocks/contact-form/',
+				'name'                      => __( 'Forms', 'jetpack-my-jetpack' ),
+				'description'               => __( 'From quick contact forms to multistep surveys, everything you need is included.', 'jetpack-my-jetpack' ),
+				'long_description'          => __( 'Break long forms into steps with a progress bar, and get every response by email and in your dashboard, with no limit on responses. Upgrade to add secure file uploads that keep harmful files off your server.', 'jetpack-my-jetpack' ),
+				'included_long_description' => __( 'Break long forms into steps with a progress bar, and get every response by email and in your dashboard, with no limit on responses. Visitors can upload files securely, and harmful files stay off your server.', 'jetpack-my-jetpack' ),
+				'offline_long_description'  => __( 'Break long forms into steps with a progress bar, and get every response by email and in your dashboard, with no limit on responses. File uploads, AI, Google Sheets and push notifications need a WordPress.com connection.', 'jetpack-my-jetpack' ),
+				'icon'                      => 'list-bullets',
+				'product'                   => 'jetpack-forms',
+				'off_pages'                 => array( 'jetpack-forms-responses-wp-admin', 'jetpack-forms-admin' ),
+				'essential'                 => true,
+				'free_highlights'           => array(
+					__( 'Unlimited responses, by email and in your dashboard', 'jetpack-my-jetpack' ),
+					__( 'Multi-step forms with a progress bar', 'jetpack-my-jetpack' ),
 				),
-				'paid_highlights'          => $is_wpcom_platform
-					? array(
-						__( 'Secure file uploads that keep harmful files off your server', 'jetpack-my-jetpack' ),
-						__( 'Multi-step forms with a progress bar', 'jetpack-my-jetpack' ),
-						__( 'Fields that show or hide based on earlier answers', 'jetpack-my-jetpack' ),
-						__( 'Send responses to Google Sheets, Salesforce and other apps, or to a webhook', 'jetpack-my-jetpack' ),
-					)
-					: array(
-						__( 'Secure file uploads that keep harmful files off your server', 'jetpack-my-jetpack' ),
-						__( 'Visitors’ files stay private, visible only to you and your editors', 'jetpack-my-jetpack' ),
-						__( 'Up to 10 files per field, 20 MB each', 'jetpack-my-jetpack' ),
-					),
-				'delivery'                 => array(
+				'paid_highlights'           => array(
+					__( 'Secure file uploads that keep harmful files off your server', 'jetpack-my-jetpack' ),
+					__( 'Visitors’ files stay private, visible only to you and your editors', 'jetpack-my-jetpack' ),
+					__( 'Up to 10 files per field, 20 MB each', 'jetpack-my-jetpack' ),
+				),
+				'delivery'                  => array(
 					'jetpack' => true,
 					'plugin'  => '',
 					'free'    => true,
 				),
-				'plans'                    => array( 'pro', 'complete' ),
+				'plans'                     => array( 'pro', 'complete' ),
 				// The WordPress.com site feature that gates the file upload field.
-				'paid_feature'             => 'field-file',
+				'paid_feature'              => 'field-file',
 			),
 			'monetize'          => array(
-				'info_url'         => 'https://jetpack.com/growth/',
 				'docs_url'         => 'https://jetpack.com/support/features-earn/',
 				'name'             => __( 'Monetize', 'jetpack-my-jetpack' ),
 				'description'      => __( 'Earn from your site with paid subscriptions, donations, and ads.', 'jetpack-my-jetpack' ),
@@ -373,53 +385,48 @@ class Main_Features {
 					'plugin'  => '',
 					'free'    => true,
 				),
-				// WordPress.com's half of the Monetize page's ads check; the bundles in `plans` cover self-hosted.
-				'paid_feature'     => ( new Host() )->is_wpcom_platform() ? 'wordads' : '',
 				'plans'            => array( 'pro', 'complete' ),
 				'also_included_in' => array( 'creator', 'growth' ),
 			),
 			'newsletter'        => array(
-				'info_url'         => 'https://jetpack.com/newsletter/',
-				'docs_url'         => 'https://jetpack.com/support/newsletter/',
-				'name'             => __( 'Newsletter', 'jetpack-my-jetpack' ),
-				'description'      => __( 'Build your subscriber list and email your newsletter automatically.', 'jetpack-my-jetpack' ),
-				'long_description' => __( 'Every post you publish goes out by email, with no cap on subscribers or sends. New readers find you through the WordPress.com Reader, and when you’re ready, you can charge for your newsletter.', 'jetpack-my-jetpack' ),
-				'icon'             => 'envelope',
-				'product'          => 'newsletter',
-				'module'           => 'subscriptions',
-				'off_pages'        => array( 'jetpack-newsletter' ),
-				'needs_account'    => true,
-				// No fee lines on WordPress.com, where the plan sets the fee (as in Monetize).
-				'free_highlights'  => array_merge(
-					array(
-						__( 'No limit on subscribers or email sends', 'jetpack-my-jetpack' ),
-						__( 'Import up to 100 subscribers', 'jetpack-my-jetpack' ),
-						__( 'Subscribe forms and pop-ups to collect subscribers on your site', 'jetpack-my-jetpack' ),
-						__( 'New subscribers from the WordPress.com Reader', 'jetpack-my-jetpack' ),
-					),
-					$is_wpcom_platform ? array() : array(
-						/* translators: %d is the percentage fee, such as 10. */
-						sprintf( __( 'Paid newsletter with a %d%% fee on subscriptions', 'jetpack-my-jetpack' ), 10 ),
-					)
+				'docs_url'            => 'https://jetpack.com/support/newsletter/',
+				'name'                => __( 'Newsletter', 'jetpack-my-jetpack' ),
+				'description'         => __( 'Build your subscriber list and email your newsletter automatically.', 'jetpack-my-jetpack' ),
+				'long_description'    => __( 'Every post you publish goes out by email, with no cap on subscribers or sends. New readers find you through the WordPress.com Reader, and when you’re ready, you can charge for your newsletter.', 'jetpack-my-jetpack' ),
+				'icon'                => 'envelope',
+				'product'             => 'newsletter',
+				'module'              => 'subscriptions',
+				'off_pages'           => array( 'jetpack-newsletter' ),
+				'needs_account'       => true,
+				'free_highlights'     => array(
+					__( 'No limit on subscribers or email sends', 'jetpack-my-jetpack' ),
+					__( 'Import up to 100 subscribers', 'jetpack-my-jetpack' ),
+					__( 'Subscribe forms and pop-ups to collect subscribers on your site', 'jetpack-my-jetpack' ),
+					__( 'New subscribers from the WordPress.com Reader', 'jetpack-my-jetpack' ),
+					/* translators: %d is the percentage fee, such as 10. */
+					sprintf( __( 'Paid newsletter with a %d%% fee on subscriptions', 'jetpack-my-jetpack' ), 10 ),
 				),
-				'paid_highlights'  => array_merge(
-					array( __( 'Import as many subscribers as you like', 'jetpack-my-jetpack' ) ),
-					$is_wpcom_platform ? array() : array(
-						/* translators: %d is the percentage fee, such as 10. */
-						sprintf( __( 'Paid newsletter with a %d%% fee on subscriptions', 'jetpack-my-jetpack' ), 2 ),
-					)
+				'paid_highlights'     => array(
+					__( 'Import as many subscribers as you like', 'jetpack-my-jetpack' ),
+					/* translators: %d is the percentage fee, such as 10. */
+					sprintf( __( 'Paid newsletter with a %d%% fee on subscriptions', 'jetpack-my-jetpack' ), 2 ),
 				),
-				'delivery'         => array(
+				'included_highlights' => array(
+					__( 'No limit on subscribers or email sends', 'jetpack-my-jetpack' ),
+					__( 'Import as many subscribers as you like', 'jetpack-my-jetpack' ),
+					__( 'Subscribe forms and pop-ups to collect subscribers on your site', 'jetpack-my-jetpack' ),
+					__( 'New subscribers from the WordPress.com Reader', 'jetpack-my-jetpack' ),
+					/* translators: %d is the percentage fee, such as 10. */
+					sprintf( __( 'Paid newsletter with a %d%% fee on subscriptions', 'jetpack-my-jetpack' ), 2 ),
+				),
+				'delivery'            => array(
 					'jetpack' => true,
 					'plugin'  => '',
 					'free'    => true,
 				),
-				'plans'            => array( 'growth', 'pro', 'complete' ),
-				// Every WordPress.com plan can run a paid newsletter; the plan sets the fee.
-				'paid_feature'     => $is_wpcom_platform ? 'recurring-payments' : '',
+				'plans'               => array( 'growth', 'pro', 'complete' ),
 			),
 			'podcast'           => array(
-				'info_url'         => 'https://jetpack.com/podcast/',
 				'docs_url'         => 'https://jetpack.com/support/jetpack-podcast/',
 				'name'             => __( 'Podcast', 'jetpack-my-jetpack' ),
 				'description'      => __( 'Start a podcast on your own site and reach listeners on every major app.', 'jetpack-my-jetpack' ),
@@ -445,11 +452,8 @@ class Main_Features {
 					'free'    => true,
 				),
 				'plans'            => array( 'growth', 'pro', 'complete' ),
-				// WordPress.com's half of Podcast_Gate::has_product_access(); the bundles in `plans` cover self-hosted.
-				'paid_feature'     => ( new Host() )->is_wpcom_platform() ? 'podcasting' : '',
 			),
 			'protect-dashboard' => array(
-				'info_url'         => 'https://jetpack.com/protect/',
 				'docs_url'         => 'https://jetpack.com/support/jetpack-protect/',
 				'name'             => __( 'Protect', 'jetpack-my-jetpack' ),
 				'description'      => __( 'Get warned about vulnerable plugins and stop login attacks on your site.', 'jetpack-my-jetpack' ),
@@ -483,38 +487,42 @@ class Main_Features {
 				'paid_product'     => __( 'Jetpack Scan', 'jetpack-my-jetpack' ),
 			),
 			'search'            => array(
-				'info_url'         => 'https://jetpack.com/search/',
-				'docs_url'         => 'https://jetpack.com/support/search/',
-				'name'             => __( 'Search', 'jetpack-my-jetpack' ),
-				'description'      => __( 'Help your visitors find the right post or product as they type.', 'jetpack-my-jetpack' ),
-				'long_description' => __( 'Visitors see relevant results as they type and can filter by category, tag, date or author, so they find what they need instead of leaving. Match search to your theme without writing code.', 'jetpack-my-jetpack' ),
-				'icon'             => 'search',
-				'product'          => 'search',
-				'off_pages'        => array( 'jetpack-search' ),
-				'interstitial'     => '/add-search',
-				'setup_note'       => __( 'To start using it, choose a plan next, including a free one.', 'jetpack-my-jetpack' ),
-				'free_highlights'  => array(
+				'docs_url'            => 'https://jetpack.com/support/search/',
+				'name'                => __( 'Search', 'jetpack-my-jetpack' ),
+				'description'         => __( 'Help your visitors find the right post or product as they type.', 'jetpack-my-jetpack' ),
+				'long_description'    => __( 'Visitors see relevant results as they type and can filter by category, tag, date or author, so they find what they need instead of leaving. Match search to your theme without writing code.', 'jetpack-my-jetpack' ),
+				'icon'                => 'search',
+				'product'             => 'search',
+				'off_pages'           => array( 'jetpack-search' ),
+				'interstitial'        => '/add-search',
+				'setup_note'          => __( 'To start using it, choose a plan next, including a free one.', 'jetpack-my-jetpack' ),
+				'free_highlights'     => array(
 					__( 'Up to 500 search requests per month', 'jetpack-my-jetpack' ),
 					__( 'Results as visitors type', 'jetpack-my-jetpack' ),
 					__( 'Filters for category, tag, date and author', 'jetpack-my-jetpack' ),
 				),
-				'paid_highlights'  => array(
+				'paid_highlights'     => array(
 					__( 'Room for more records and monthly searches as your site grows', 'jetpack-my-jetpack' ),
 					__( 'AI Answers', 'jetpack-my-jetpack' ),
 					__( 'No Jetpack branding, plus priority support', 'jetpack-my-jetpack' ),
 				),
-				'delivery'         => array(
+				'included_highlights' => array(
+					__( 'Results as visitors type', 'jetpack-my-jetpack' ),
+					__( 'Filters for category, tag, date and author', 'jetpack-my-jetpack' ),
+					__( 'AI Answers', 'jetpack-my-jetpack' ),
+					__( 'No Jetpack branding, plus priority support', 'jetpack-my-jetpack' ),
+				),
+				'delivery'            => array(
 					'jetpack'     => true,
 					'plugin'      => 'jetpack-search',
 					'plugin_name' => __( 'Jetpack Search', 'jetpack-my-jetpack' ),
 					'plugin_url'  => 'https://wordpress.org/plugins/jetpack-search/',
 					'free'        => true,
 				),
-				'plans'            => array( 'pro', 'complete' ),
-				'paid_product'     => __( 'Jetpack Search', 'jetpack-my-jetpack' ),
+				'plans'               => array( 'pro', 'complete' ),
+				'paid_product'        => __( 'Jetpack Search', 'jetpack-my-jetpack' ),
 			),
 			'seo'               => array(
-				'info_url'         => 'https://jetpack.com/support/seo-tools/',
 				'docs_url'         => 'https://jetpack.com/support/seo-tools/',
 				'name'             => __( 'SEO', 'jetpack-my-jetpack' ),
 				'description'      => __( 'Control how your site appears in search results, social shares, and AI tools.', 'jetpack-my-jetpack' ),
@@ -538,7 +546,6 @@ class Main_Features {
 				'plans'            => array(),
 			),
 			'social'            => array(
-				'info_url'         => 'https://jetpack.com/social/',
 				'docs_url'         => 'https://jetpack.com/support/jetpack-social/',
 				'name'             => __( 'Social', 'jetpack-my-jetpack' ),
 				'description'      => __( 'Share your posts to your social networks automatically when you publish.', 'jetpack-my-jetpack' ),
@@ -569,7 +576,6 @@ class Main_Features {
 				'paid_product'     => __( 'Jetpack Social', 'jetpack-my-jetpack' ),
 			),
 			'stats'             => array(
-				'info_url'         => 'https://jetpack.com/stats/',
 				'docs_url'         => 'https://jetpack.com/support/jetpack-stats/',
 				'name'             => __( 'Stats', 'jetpack-my-jetpack' ),
 				'description'      => __( 'See how many people visit your site and which posts they read.', 'jetpack-my-jetpack' ),
@@ -599,37 +605,98 @@ class Main_Features {
 				'paid_product'     => __( 'Jetpack Stats', 'jetpack-my-jetpack' ),
 			),
 			'videopress'        => array(
-				'info_url'         => 'https://jetpack.com/videopress/',
-				'docs_url'         => 'https://jetpack.com/support/jetpack-videopress/',
-				'name'             => __( 'VideoPress', 'jetpack-my-jetpack' ),
-				'description'      => __( 'Share ad-free, high-quality video that keeps visitors on your site.', 'jetpack-my-jetpack' ),
-				'long_description' => __( 'Keep the focus on your videos with ad-free playback that fits your brand. Drag and drop videos into the WordPress editor to get started.', 'jetpack-my-jetpack' ),
-				'icon'             => 'video',
-				'product'          => 'videopress',
-				'off_pages'        => array( 'jetpack-videopress' ),
-				'interstitial'     => '/add-videopress',
-				'free_highlights'  => array(
-					__( 'Host one video', 'jetpack-my-jetpack' ),
+				'docs_url'            => 'https://jetpack.com/support/jetpack-videopress/',
+				'name'                => __( 'VideoPress', 'jetpack-my-jetpack' ),
+				'description'         => __( 'Share ad-free, high-quality video that keeps visitors on your site.', 'jetpack-my-jetpack' ),
+				'long_description'    => __( 'Keep the focus on your videos with ad-free playback that fits your brand. Drag and drop videos into the WordPress editor to get started.', 'jetpack-my-jetpack' ),
+				'icon'                => 'video',
+				'product'             => 'videopress',
+				'off_pages'           => array( 'jetpack-videopress' ),
+				'interstitial'        => '/add-videopress',
+				'free_highlights'     => array(
+					__( 'Host 5 videos', 'jetpack-my-jetpack' ),
 					__( 'Ad-free playback up to 4K', 'jetpack-my-jetpack' ),
 					__( 'Match the player to your brand', 'jetpack-my-jetpack' ),
 				),
-				'paid_highlights'  => array(
+				'paid_highlights'     => array(
 					__( 'Host unlimited videos', 'jetpack-my-jetpack' ),
 					__( 'Up to 1TB of video storage', 'jetpack-my-jetpack' ),
 				),
-				'delivery'         => array(
+				'included_highlights' => array(
+					__( 'Host unlimited videos', 'jetpack-my-jetpack' ),
+					__( 'Up to 1TB of video storage', 'jetpack-my-jetpack' ),
+					__( 'Ad-free playback up to 4K', 'jetpack-my-jetpack' ),
+					__( 'Match the player to your brand', 'jetpack-my-jetpack' ),
+				),
+				'delivery'            => array(
 					'jetpack'     => true,
 					'plugin'      => 'jetpack-videopress',
 					'plugin_name' => __( 'Jetpack VideoPress', 'jetpack-my-jetpack' ),
 					'plugin_url'  => 'https://wordpress.org/plugins/jetpack-videopress/',
 					'free'        => true,
 				),
-				'plans'            => array( 'pro', 'complete' ),
-				'paid_product'     => __( 'Jetpack VideoPress', 'jetpack-my-jetpack' ),
+				'plans'               => array( 'pro', 'complete' ),
+				'paid_product'        => __( 'Jetpack VideoPress', 'jetpack-my-jetpack' ),
 			),
 		);
 
-		return $definitions[ $locale ];
+		return self::apply_host_changes( $definitions[ $locale ] );
+	}
+
+	/**
+	 * The catalog with a host's changes, applied on every read so the cache never holds them.
+	 *
+	 * @param array<string, array<string, mixed>> $definitions The catalog, as built.
+	 * @return array<string, array<string, mixed>> The catalog's slugs, with any valid host values.
+	 */
+	private static function apply_host_changes( array $definitions ) {
+		static $applying = false;
+
+		if ( $applying || ! has_filter( 'jetpack_my_jetpack_feature_definitions' ) ) {
+			return $definitions;
+		}
+
+		$applying = true;
+		try {
+			/**
+			 * Filters the My Jetpack › Features catalog, so a host can describe a feature the way it sells it.
+			 *
+			 * Only `description`, `long_description`, `included_long_description`, `paid_feature` ('' for none) and the string lists `free_highlights`,
+			 * `paid_highlights` and `included_highlights` are read back, each while it keeps its type. To hide a feature, use `jetpack_my_jetpack_feature_visibility`.
+			 * A host that rewrites a feature's tiers or upgrade pitch sets its `included_*` fields too, or sites that pay get the catalog's; an empty list shows them none.
+			 * Runs on every read of the catalog, so a callback should do no lookups. A read of My Jetpack's features or products from inside it gets the catalog as built.
+			 *
+			 * @since 6.22.0
+			 * @since 6.23.7 Also reads `included_highlights` and `included_long_description`.
+			 *
+			 * @param array<string, array<string, mixed>> $definitions Feature definitions keyed by feature slug, as Main_Features::get_feature_definitions() describes them.
+			 */
+			$filtered = apply_filters( 'jetpack_my_jetpack_feature_definitions', $definitions );
+		} finally {
+			$applying = false;
+		}
+
+		if ( ! is_array( $filtered ) ) {
+			return $definitions;
+		}
+
+		foreach ( array_keys( $definitions ) as $slug ) {
+			if ( ! is_array( $filtered[ $slug ] ?? null ) ) {
+				continue;
+			}
+
+			foreach ( self::HOST_FIELDS as $field => $type ) {
+				$value = $filtered[ $slug ][ $field ] ?? null;
+
+				if ( 'string' === $type && is_string( $value ) ) {
+					$definitions[ $slug ][ $field ] = $value;
+				} elseif ( 'list' === $type && is_array( $value ) && array_filter( $value, 'is_string' ) === $value ) {
+					$definitions[ $slug ][ $field ] = array_values( $value );
+				}
+			}
+		}
+
+		return $definitions;
 	}
 
 	/**
@@ -731,6 +798,20 @@ class Main_Features {
 		}
 
 		return $result;
+	}
+
+	/**
+	 * Where a feature's "Learn more" link goes: a Jetpack redirect, with its own source on WordPress.com.
+	 *
+	 * Add both sources to the redirects manager before adding a feature: an unknown source opens the Jetpack connection page.
+	 *
+	 * @param string $slug The My Jetpack feature slug.
+	 * @return string
+	 */
+	private static function get_info_url( $slug ) {
+		$prefix = ( new Host() )->is_wpcom_platform() ? 'my-jetpack-learn-more-wpcom-' : 'my-jetpack-learn-more-';
+
+		return Redirect::get_url( $prefix . $slug );
 	}
 
 	/**
@@ -884,6 +965,93 @@ class Main_Features {
 	}
 
 	/**
+	 * Whether the site pays for a feature now: an unexpired purchase, or a site feature, that covers it.
+	 *
+	 * Unlike is_included_in_plan(), an expired purchase doesn't count, so a lapsed site still sees what it would buy.
+	 *
+	 * @param array       $definition    One feature's catalog entry.
+	 * @param string|null $product_class The product behind the feature, if any.
+	 * @return bool
+	 */
+	private static function pays_now( $definition, $product_class ) {
+		if ( $product_class ) {
+			$slugs         = array_merge( $product_class::get_paid_plan_product_slugs(), $product_class::get_paid_bundles_that_include_product() );
+			$free_slug     = $product_class::get_wpcom_free_product_slug();
+			$free_purchase = $free_slug && self::holds_purchase( array( $free_slug ) );
+			if ( ( ! $free_purchase && $product_class::has_paid_plan_from_site_feature() ) || self::holds_purchase( $slugs, $free_slug, true ) ) {
+				return true;
+			}
+		}
+
+		foreach ( self::get_bundle_classes( $definition ) as $bundle_class ) {
+			if ( $bundle_class::has_paid_plan_from_site_feature() || self::holds_purchase( $bundle_class::get_paid_plan_product_slugs(), null, true ) ) {
+				return true;
+			}
+		}
+
+		return ! empty( $definition['paid_feature'] ) && Product::does_site_have_feature( $definition['paid_feature'] );
+	}
+
+	/**
+	 * The bundles that include a feature, cheapest first: those `also_included_in` names, then those it sells.
+	 *
+	 * @param array $definition One feature's catalog entry.
+	 * @return string[] Product classes.
+	 */
+	private static function get_bundle_classes( $definition ) {
+		$plans = array_merge( $definition['also_included_in'] ?? array(), $definition['plans'] ?? array() );
+
+		return array_values( array_filter( array_map( array( Products::class, 'get_product_class' ), $plans ) ) );
+	}
+
+	/**
+	 * The bundle or product a paying site bought that includes a feature, named for display.
+	 *
+	 * Unexpired purchases only: site features also come with WordPress.com plans, which would name a product the site never bought.
+	 *
+	 * @param array       $definition    One feature's catalog entry.
+	 * @param string|null $product_class The product behind the feature, if any.
+	 * @return string The most complete bundle bought, else the product bought on its own, else ''.
+	 */
+	private static function get_included_with( $definition, $product_class ) {
+		foreach ( array_reverse( self::get_bundle_classes( $definition ) ) as $bundle_class ) {
+			if ( self::holds_purchase( $bundle_class::get_paid_plan_product_slugs(), null, true ) ) {
+				return $bundle_class::get_title();
+			}
+		}
+
+		// `paid_product` names what the site buys: Protect's purchase is Jetpack Scan.
+		return $product_class && self::holds_purchase( $product_class::get_paid_plan_product_slugs(), $product_class::get_wpcom_free_product_slug(), true )
+			? ( $definition['paid_product'] ?? $product_class::get_title() )
+			: '';
+	}
+
+	/**
+	 * Whether the site holds a purchase whose slug contains one of the given product slugs.
+	 *
+	 * @param string[]    $slugs       Product slugs, matched as substrings of the purchase's slug.
+	 * @param string|null $free_slug   A free plan's slug to skip: `jetpack_search_free` contains the paid slug `jetpack_search`.
+	 * @param bool        $active_only Skip expired purchases.
+	 * @return bool
+	 */
+	private static function holds_purchase( array $slugs, $free_slug = null, $active_only = false ) {
+		$purchases = Wpcom_Products::get_site_current_purchases();
+
+		foreach ( is_array( $purchases ) ? $purchases : array() as $purchase ) {
+			if ( ( $active_only && Products::STATUS_EXPIRED === ( $purchase->expiry_status ?? '' ) ) || ( $free_slug && false !== strpos( $purchase->product_slug, $free_slug ) ) ) {
+				continue;
+			}
+			foreach ( $slugs as $slug ) {
+				if ( false !== strpos( $purchase->product_slug, $slug ) ) {
+					return true;
+				}
+			}
+		}
+
+		return false;
+	}
+
+	/**
 	 * Whether the site pays for a product, not counting the product's own free plan.
 	 *
 	 * @param string $product_class The product behind the feature.
@@ -894,35 +1062,16 @@ class Main_Features {
 			return false;
 		}
 
+		// A free plan such as `jetpack_search_free` gets the same site feature, so only a purchase besides it counts.
 		$free_slug = $product_class::get_wpcom_free_product_slug();
-		$purchases = Wpcom_Products::get_site_current_purchases();
-		$purchases = is_array( $purchases ) ? $purchases : array();
-		$paid      = $free_slug
-			? array_filter( $purchases, fn( $purchase ) => false === strpos( $purchase->product_slug, $free_slug ) )
-			: $purchases;
-
-		if ( count( $paid ) === count( $purchases ) ) {
+		if ( ! $free_slug || ! self::holds_purchase( array( $free_slug ) ) ) {
 			return true;
 		}
 
-		/*
-		 * A free plan such as `jetpack_search_free` matches the paid slug by substring and gets the
-		 * same site feature, so only a purchase besides it counts.
-		 */
-		$paid_slugs = array_merge(
-			$product_class::get_paid_bundles_that_include_product(),
-			$product_class::get_paid_plan_product_slugs()
+		return self::holds_purchase(
+			array_merge( $product_class::get_paid_bundles_that_include_product(), $product_class::get_paid_plan_product_slugs() ),
+			$free_slug
 		);
-
-		foreach ( $paid as $purchase ) {
-			foreach ( $paid_slugs as $paid_slug ) {
-				if ( false !== strpos( $purchase->product_slug, $paid_slug ) ) {
-					return true;
-				}
-			}
-		}
-
-		return false;
 	}
 
 	/**
@@ -1257,8 +1406,30 @@ class Main_Features {
 			return array( Google_Analytics_Settings::get_entry() );
 		}
 
+		$upgrade = self::get_google_analytics_upgrade();
+
+		return null === $upgrade ? array() : array( Google_Analytics_Settings::get_upgrade_entry( $upgrade ) );
+	}
+
+	/**
+	 * Whether Features lists Google Analytics with an Upgrade for the current user, which replaces Jetpack › Settings' upsell.
+	 *
+	 * @since 6.22.0
+	 *
+	 * @return bool
+	 */
+	public static function offers_google_analytics_upgrade() {
+		return null !== self::get_google_analytics_upgrade();
+	}
+
+	/**
+	 * The upgrade the Google Analytics row offers on a plan without it.
+	 *
+	 * @return array|null The host's upgrade, or null where Features offers none.
+	 */
+	private static function get_google_analytics_upgrade() {
 		if ( ! Google_Analytics_Settings::is_upgradable() ) {
-			return array();
+			return null;
 		}
 
 		// No Jetpack plan includes it, so the row shows only where the host sells one that does: an empty `url` sells nothing.
@@ -1271,7 +1442,7 @@ class Main_Features {
 			false
 		);
 
-		return empty( $upgrade['url'] ) ? array() : array( Google_Analytics_Settings::get_upgrade_entry( $upgrade ) );
+		return empty( $upgrade['url'] ) ? null : $upgrade;
 	}
 
 	/**
@@ -1330,6 +1501,19 @@ class Main_Features {
 			$included      = ! $local && self::is_included_in_plan( $definition, $product_class );
 			$upgrade       = $local ? null : self::filter_upgrade( self::get_upgrade( $definition, $product_class, $included ), $slug, $included );
 
+			if ( 'jetpack-ai' === $slug && self::has_ai_hub() ) {
+				$definition['admin_page']   = 'jetpack-ai';
+				$definition['search_terms'] = _x( 'MCP, Model Context Protocol, AI agents, MCP and Connectors, MCP access, MCP server, ChatGPT, Claude Code, Cursor, OpenAI', 'Comma-separated search keywords for Jetpack AI', 'jetpack-my-jetpack' );
+				if ( ! ( new Status() )->is_offline_mode() ) {
+					if ( self::get_ai_description() === $definition['description'] ) {
+						$definition['description'] .= ' ' . __( 'Connect AI agents to your site via MCP.', 'jetpack-my-jetpack' );
+					}
+					if ( self::get_ai_long_description() === $definition['long_description'] ) {
+						$definition['long_description'] .= ' ' . __( 'Open Jetpack AI and go to Settings to manage what AI agents can read and write via MCP.', 'jetpack-my-jetpack' );
+					}
+				}
+			}
+
 			$feature = array(
 				'slug'             => $slug,
 				'name'             => $definition['name'],
@@ -1358,7 +1542,7 @@ class Main_Features {
 				'plans'            => self::get_plan_badges( $definition, $local ),
 				// The filter pills' categories, kept when those bundles go off sale and drop out of `plans`.
 				'groups'           => array_values( array_intersect( array_merge( $definition['plans'] ?? array(), $definition['also_included_in'] ?? array() ), self::FILTER_GROUPS ) ),
-				'info_url'         => $definition['info_url'],
+				'info_url'         => self::get_info_url( $slug ),
 				'docs_url'         => self::filter_docs_url( $definition['docs_url'], $slug ),
 				// Join keys: the UI reads live state from the module and plugin it names,
 				// so the catalog never ships a status of its own.
@@ -1367,11 +1551,19 @@ class Main_Features {
 				// Read even without Jetpack, whose module list would otherwise say so.
 				'needs_account'    => ! empty( $definition['needs_account'] ),
 			);
-			if ( 'activity-log' === $slug && ! $local && ! ( new Host() )->is_wpcom_platform() ) {
+			// Only the catalog's own line follows pricing: a host may have replaced or removed it.
+			if ( 'activity-log' === $slug && ! $local && self::get_activity_log_history_line() === ( $feature['paid_highlights'][0] ?? null ) ) {
 				if ( true === ( Products\Pro::get_pricing_for_ui()['catalog_available'] ?? false ) ) {
 					$feature['paid_highlights'][0] = __( '30 days of history with VaultPress Backup or Jetpack Pro, a full year with Jetpack Complete', 'jetpack-my-jetpack' );
 				} elseif ( false === ( Products\Security::get_pricing_for_ui()['available'] ?? null ) ) {
 					$feature['paid_highlights'][0] = __( '30 days of history with VaultPress Backup, a full year with Jetpack Complete', 'jetpack-my-jetpack' );
+				}
+			}
+			if ( $included && self::pays_now( $definition, $product_class ) ) {
+				$feature['included_highlights'] = $definition['included_highlights'] ?? array_merge( $feature['free_highlights'], $feature['paid_highlights'] );
+				$feature['included_with']       = self::get_included_with( $definition, $product_class );
+				if ( ! $local && isset( $definition['included_long_description'] ) ) {
+					$feature['long_description'] = $definition['included_long_description'];
 				}
 			}
 			if ( $local ) {
@@ -1388,6 +1580,56 @@ class Main_Features {
 		);
 
 		return $features;
+	}
+
+	/**
+	 * Whether Features can open the AI Hub, including where its feature switches are hidden.
+	 *
+	 * @return bool
+	 */
+	private static function has_ai_hub() {
+		if ( ! current_user_can( 'manage_options' ) || ! method_exists( '\\Jetpack', 'is_connection_ready' ) || ! \Jetpack::is_connection_ready() ) {
+			return false;
+		}
+
+		if ( ( new Host() )->is_wpcom_simple() ) {
+			// Simple loads the page through its optional mu-plugin integration.
+			return class_exists( 'Jetpack_AI_Page', false );
+		}
+
+		$connection = new Connection_Manager();
+		return Products\Jetpack_Ai::is_plugin_active()
+			&& defined( 'JETPACK__PLUGIN_DIR' )
+			&& file_exists( JETPACK__PLUGIN_DIR . '_inc/lib/admin-pages/class-jetpack-ai-page.php' )
+			&& $connection->is_connected()
+			&& $connection->has_connected_owner();
+	}
+
+	/**
+	 * Default AI card copy before a host replaces it.
+	 *
+	 * @return string
+	 */
+	private static function get_ai_description() {
+		return __( 'Turn your ideas into ready-to-publish content without leaving the editor.', 'jetpack-my-jetpack' );
+	}
+
+	/**
+	 * Default AI dialog copy before a host replaces it.
+	 *
+	 * @return string
+	 */
+	private static function get_ai_long_description() {
+		return __( 'Generate posts, tables, forms and images from a prompt, then change the tone, translate, or fix unclear sentences to make your writing easier to read. Before you publish, improve your title and create a featured image in one click.', 'jetpack-my-jetpack' );
+	}
+
+	/**
+	 * The Activity Log history line the catalog lists, which get_features() swaps for the bundles on sale.
+	 *
+	 * @return string
+	 */
+	private static function get_activity_log_history_line() {
+		return __( '30 days of history with VaultPress Backup or Jetpack Security, a full year with Jetpack Complete', 'jetpack-my-jetpack' );
 	}
 
 	/**
@@ -1432,6 +1674,11 @@ class Main_Features {
 			// Protect's normal destination depends on ownership, which is unknown offline.
 			if ( $local && 'protect' === ( $definition['product'] ?? '' ) ) {
 				return Products\Protect::has_protect_page() ? admin_url( 'admin.php?page=jetpack-protect' ) : '';
+			}
+
+			// The AI product may still link to the Hub when the host prevents page registration.
+			if ( 'jetpack-ai' === ( $definition['product'] ?? '' ) ) {
+				return $local ? '' : admin_url( 'admin.php?page=my-jetpack#/jetpack-ai' );
 			}
 
 			$url = (string) $product_class::get_manage_url();

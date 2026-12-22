@@ -24,7 +24,7 @@ jest.mock( '$lib/stores/getting-started', () => ( {
 	useGettingStarted: jest.fn(),
 } ) );
 jest.mock( '$lib/navigation/navigation-context', () => ( {
-	useBoostNavigation: () => ( { returnToSettings: jest.fn() } ),
+	useBoostNavigation: () => ( { returnToSettings: mockReturnToSettings } ),
 } ) );
 jest.mock( '$features/module/lib/stores', () => ( {
 	useSingleModuleState: () => [ false, jest.fn() ],
@@ -35,11 +35,14 @@ jest.mock( '../../../../../../_inc/overview/lib/upgrade-bridge', () => ( {
 	upgradeHref: '#shared-boost-upgrade',
 } ) );
 
+const BOOST_GETTING_STARTED = '/wp-admin/admin.php?page=jetpack-boost#/getting-started';
 const mockMarkGettingStartedComplete = jest.fn();
+const mockCancelReturn = jest.fn();
+const mockReturnToSettings = jest.fn( () => mockCancelReturn );
 
 beforeEach( () => {
 	jest.clearAllMocks();
-	window.history.replaceState( null, '', '/wp-admin/admin.php?page=my-jetpack' );
+	window.history.replaceState( null, '', BOOST_GETTING_STARTED );
 	jest.mocked( useGettingStarted ).mockReturnValue( {
 		shouldGetStarted: true,
 		markGettingStartedComplete: mockMarkGettingStartedComplete,
@@ -91,7 +94,9 @@ test.each( [
 		view.rerender( <GettingStarted /> );
 		expect( window.location.hash ).toBe( destination );
 		expect( jest.mocked( getUpgradeURL ).mock.calls ).toEqual(
-			destination === '#checkout' ? [ [ 'example.com', true, '123' ] ] : []
+			destination === '#checkout'
+				? [ [ 'example.com', true, '123', `http://localhost${ BOOST_GETTING_STARTED }` ] ]
+				: []
 		);
 	}
 );
@@ -107,3 +112,48 @@ test( 'keeps the modern premium selection tracking event and properties', async 
 	);
 	expect( recordBoostEvent ).toHaveBeenCalledTimes( 1 );
 } );
+
+test( 'returns to Settings from Getting Started, and cancels a return still waiting on unmount', async () => {
+	const view = renderFreeSite( MODERN_ROOT_ID, {}, [ 'cloud-css' ] );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Get Boost' } ) );
+	await waitFor( () => expect( mockMarkGettingStartedComplete ).toHaveBeenCalled() );
+	jest.mocked( useGettingStarted ).mockReturnValue( {
+		shouldGetStarted: false,
+		markGettingStartedComplete: mockMarkGettingStartedComplete,
+	} );
+	view.rerender( <GettingStarted /> );
+	expect( mockReturnToSettings ).toHaveBeenCalledWith( { replace: true, from: 'getting-started' } );
+
+	view.unmount();
+
+	expect( mockCancelReturn ).toHaveBeenCalledTimes( 1 );
+} );
+
+test.each( [
+	{ backOn: BOOST_GETTING_STARTED, hash: '#checkout' },
+	{ backOn: '/wp-admin/admin.php?page=jetpack-boost#/cache-debug-log', hash: '#/cache-debug-log' },
+] )(
+	"waits for Boost's page before opening checkout from another dashboard (%o)",
+	async ( { backOn, hash } ) => {
+		const view = renderFreeSite( MODERN_ROOT_ID, { myJetpack: false } );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Get Boost' } ) );
+		await waitFor( () => expect( mockMarkGettingStartedComplete ).toHaveBeenCalled() );
+		window.history.pushState( null, '', '/wp-admin/admin.php?page=jetpack-social' );
+		jest.mocked( useGettingStarted ).mockReturnValue( {
+			shouldGetStarted: false,
+			markGettingStartedComplete: mockMarkGettingStartedComplete,
+		} );
+		view.rerender( <GettingStarted /> );
+		expect( window.location.search ).toBe( '?page=jetpack-social' );
+		expect( window.location.hash ).toBe( '' );
+
+		window.history.pushState( null, '', backOn );
+		window.dispatchEvent(
+			new CustomEvent( 'jetpack-admin-shell:page-shown', { detail: { page: 'jetpack-boost' } } )
+		);
+
+		expect( window.location.search ).toBe( '?page=jetpack-boost' );
+		expect( window.location.hash ).toBe( hash );
+		view.unmount();
+	}
+);

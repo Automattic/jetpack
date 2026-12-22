@@ -29,6 +29,13 @@ class Newspack_Blocks {
 	private static $content_render_depth = 0;
 
 	/**
+	 * Per-request memoization for self::asset_version().
+	 *
+	 * @var array<string, string>
+	 */
+	private static $asset_version_cache = [];
+
+	/**
 	 * Stack of routes for the REST requests currently being served, innermost
 	 * last. Pushed on `rest_request_before_callbacks` and popped on
 	 * `rest_request_after_callbacks`, which bracket the endpoint callback on every
@@ -51,6 +58,7 @@ class Newspack_Blocks {
 		add_post_type_support( 'page', 'newspack_blocks' );
 		add_action( 'jetpack_register_gutenberg_extensions', [ __CLASS__, 'disable_jetpack_donate' ], 99 );
 		add_filter( 'the_content', [ __CLASS__, 'hide_post_content_when_iframe_block_is_fullscreen' ] );
+		add_filter( 'newspack_popups_assess_has_disabled_popups', [ __CLASS__, 'disable_prompts_on_fullscreen_iframe_page' ] );
 		add_filter( 'the_content', [ __CLASS__, 'start_content_render_pass' ], PHP_INT_MIN );
 		add_filter( 'the_content', [ __CLASS__, 'end_content_render_pass' ], PHP_INT_MAX );
 		add_filter( 'body_class', [ __CLASS__, 'add_body_classes' ] );
@@ -75,37 +83,82 @@ class Newspack_Blocks {
 	/**
 	 * Hide the post content when it contains an iframe block that is set to fullscreen mode.
 	 *
+	 * Excerpts are left alone: they are built from the same filter, and swapping the text
+	 * for the iframe would leave the excerpt empty.
+	 *
 	 * @param string $content post content from the_content hook.
 	 * @return string the post content.
 	 */
 	public static function hide_post_content_when_iframe_block_is_fullscreen( $content ) {
-		if ( has_block( 'newspack-blocks/iframe' ) ) {
-			$blocks = parse_blocks( get_post()->post_content );
+		if ( doing_filter( 'get_the_excerpt' ) || ! has_block( 'newspack-blocks/iframe' ) ) {
+			return $content;
+		}
 
-			foreach ( $blocks as $block ) {
-				if ( 'newspack-blocks/iframe' === $block['blockName']
-					&& is_array( $block['attrs'] )
-					&& array_key_exists( 'isFullScreen', $block['attrs'] )
-					&& $block['attrs']['isFullScreen']
-					) {
-					// we don't need the post content since the iframe will be fullscreen.
-					$content = render_block( $block );
-
-					add_filter(
-						'body_class',
-						function( $classes ) {
-							$classes[] = 'newspack-post-with-fullscreen-iframe';
-							return $classes;
-						}
-					);
-
-					// we don't need to show Newspack popups since the iframe will take over them.
-					add_filter( 'newspack_popups_assess_has_disabled_popups', '__return_true' );
-				}
-			}
+		$block = self::get_fullscreen_iframe_block( get_post() );
+		if ( $block ) {
+			// we don't need the post content since the iframe will be fullscreen.
+			$content = render_block( $block );
 		}
 
 		return $content;
+	}
+
+	/**
+	 * Get a post's top-level fullscreen Iframe block, if it has one.
+	 *
+	 * @param WP_Post|null $post Post to check.
+	 * @return array|null The block, or null.
+	 */
+	private static function get_fullscreen_iframe_block( $post ) {
+		static $found = [];
+
+		if ( ! $post instanceof WP_Post ) {
+			return null;
+		}
+		if ( array_key_exists( $post->ID, $found ) ) {
+			return $found[ $post->ID ];
+		}
+
+		$found[ $post->ID ] = null;
+		foreach ( parse_blocks( $post->post_content ) as $block ) {
+			// A block with no usable source renders nothing, so it must not take over the page.
+			if ( 'newspack-blocks/iframe' === $block['blockName'] && ! empty( $block['attrs']['isFullScreen'] )
+				&& '' !== newspack_blocks_get_iframe_src( $block['attrs']['src'] ?? '' ) ) {
+				$found[ $post->ID ] = $block;
+				break;
+			}
+		}
+
+		return $found[ $post->ID ];
+	}
+
+	/**
+	 * Whether this request is the page of a post taken over by a fullscreen Iframe block.
+	 *
+	 * Decided from the queried post rather than while its content renders, so the answer is
+	 * the same for the whole request: the body class is printed before the loop runs, and a
+	 * fullscreen post rendered inside another post's page must not affect that page.
+	 *
+	 * This says the post is built to take over the page, not that the iframe is on screen:
+	 * a content gate can swap the block for its teaser, on the server or in the browser once
+	 * a metered reader runs out, and neither is known when the body class prints. The
+	 * stylesheet hides the rest of the page only while the block's iframe is present, which
+	 * is what keeps the gate visible to that reader.
+	 *
+	 * @return bool
+	 */
+	private static function is_fullscreen_iframe_page() {
+		return is_singular() && null !== self::get_fullscreen_iframe_block( get_queried_object() );
+	}
+
+	/**
+	 * Suppress Newspack prompts on the page of a fullscreen Iframe post, which the iframe covers.
+	 *
+	 * @param bool $disabled Whether prompts are already disabled.
+	 * @return bool
+	 */
+	public static function disable_prompts_on_fullscreen_iframe_page( $disabled ) {
+		return $disabled || self::is_fullscreen_iframe_page();
 	}
 
 	/**
@@ -115,6 +168,10 @@ class Newspack_Blocks {
 	 * @return string|array Modified array or string of body class names.
 	 */
 	public static function add_body_classes( $classes ) {
+		if ( is_array( $classes ) && self::is_fullscreen_iframe_page() ) {
+			$classes[] = 'newspack-post-with-fullscreen-iframe';
+		}
+
 		if ( wp_is_block_theme() ) {
 			// Handle string (admin) vs array (frontend) cases.
 			if ( is_string( $classes ) ) {
@@ -151,6 +208,57 @@ class Newspack_Blocks {
 
 		$script_data['script_path'] = plugins_url( $script_path, NEWSPACK_BLOCKS__PLUGIN_FILE );
 		return $script_data;
+	}
+
+	/**
+	 * Resolve the cache-busting version for a built dist asset.
+	 *
+	 * Reads the content hash the build writes to `dist/<name>.asset.php`, so an
+	 * asset's URL changes when its file changes, and only then. The plugin
+	 * version can't do that: it stays the same when a build is reinstalled
+	 * without a version bump, so browsers keep the cached file. The hash covers
+	 * every file in the entry, so an entry's `.css` can use the same name as
+	 * its `.js`.
+	 *
+	 * A trimmed copy of `Newspack::asset_version()` in newspack-plugin, without
+	 * its cache reset or logging. This plugin must work without newspack-plugin,
+	 * so it can't call that one. newspack-ads, newspack-blocks, newspack-listings
+	 * and newspack-newsletters each carry this copy; a change to the name check
+	 * belongs in all of them and in the original.
+	 *
+	 * @param string $name Asset path relative to `dist/`, without the extension.
+	 *                     Examples: 'modal', 'carousel/view'.
+	 * @return string The content hash, or NEWSPACK_BLOCKS__VERSION when the
+	 *                `.asset.php` file is missing or malformed.
+	 */
+	public static function asset_version( string $name ): string {
+		if ( isset( self::$asset_version_cache[ $name ] ) ) {
+			return self::$asset_version_cache[ $name ];
+		}
+		$version = NEWSPACK_BLOCKS__VERSION;
+		// Accept only entry-shaped names, so a caller can't include a file
+		// outside dist/. The second pattern rejects `..` segments, which the
+		// first pattern's character set would otherwise let through.
+		if (
+			preg_match( '#^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$#', $name )
+			&& ! preg_match( '#(^|/)\.\.(/|$)#', $name )
+		) {
+			/**
+			 * Filters the directory asset_version() reads `.asset.php` files from.
+			 * Tests point this at a temp dir instead of writing into dist/.
+			 *
+			 * @param string $dir  Absolute path with a trailing slash.
+			 * @param string $name Asset name being resolved.
+			 */
+			$dist_dir = apply_filters( 'newspack_blocks_asset_dist_dir', NEWSPACK_BLOCKS__PLUGIN_DIR . 'dist/', $name );
+			$path     = $dist_dir . $name . '.asset.php';
+			$asset    = file_exists( $path ) ? include $path : null;
+			if ( is_array( $asset ) && ! empty( $asset['version'] ) && is_string( $asset['version'] ) ) {
+				$version = $asset['version'];
+			}
+		}
+		self::$asset_version_cache[ $name ] = $version;
+		return $version;
 	}
 
 	/**
@@ -227,7 +335,7 @@ class Newspack_Blocks {
 	 * @return bool True if available, false if not.
 	 */
 	public static function can_use_name_your_price() {
-		// If the donation platform is NRH, the Donate block should behave as if Name Your Price is available.
+		// If the donation platform is RevEngine, the Donate block should behave as if Name Your Price is available.
 		if ( method_exists( 'Newspack\Donations', 'is_platform_nrh' ) && \Newspack\Donations::is_platform_nrh() ) {
 			return true;
 		}
@@ -288,6 +396,12 @@ class Newspack_Blocks {
 				$localized_data
 			);
 
+			wp_add_inline_script(
+				'newspack-blocks-editor',
+				'if ( undefined === window.newspackIsBlockTheme ) { window.newspackIsBlockTheme = ' . ( wp_is_block_theme() ? 'true' : 'false' ) . '; }',
+				'before'
+			);
+
 			wp_set_script_translations(
 				'newspack-blocks-editor',
 				'jetpack-mu-wpcom',
@@ -301,7 +415,7 @@ class Newspack_Blocks {
 			$handle,
 			$editor_style,
 			array(),
-			NEWSPACK_BLOCKS__VERSION
+			self::asset_version( 'editor' )
 		);
 		wp_style_add_data( $handle, 'rtl', 'replace' );
 	}
@@ -359,7 +473,7 @@ class Newspack_Blocks {
 				$handle,
 				plugins_url( $style_path, NEWSPACK_BLOCKS__PLUGIN_FILE ),
 				array(),
-				NEWSPACK_BLOCKS__VERSION
+				self::asset_version( 'block_styles' )
 			);
 			wp_style_add_data( $handle, 'rtl', 'replace' );
 		}
@@ -388,7 +502,7 @@ class Newspack_Blocks {
 				$handle,
 				plugins_url( $style_path, NEWSPACK_BLOCKS__PLUGIN_FILE ),
 				array(),
-				NEWSPACK_BLOCKS__VERSION
+				self::asset_version( $type . '/view' )
 			);
 			wp_style_add_data( $handle, 'rtl', 'replace' );
 		}
@@ -816,6 +930,50 @@ class Newspack_Blocks {
 	}
 
 	/**
+	 * Restrict a list of post types to those a Homepage Posts or Carousel query may
+	 * read: publicly-viewable types, plus any explicitly allow-listed via the
+	 * `newspack_blocks_articles_allowed_post_types` filter.
+	 *
+	 * Every query those blocks build goes through this, so the front end, the editor
+	 * routes (open to anyone who can edit posts, Contributors included) and the
+	 * public articles route all serve the same post types. Disallowed types are
+	 * dropped; the returned list may be empty when none qualify (the caller then
+	 * returns no results).
+	 *
+	 * An empty request means `post`: blocks saved before the post type picker required
+	 * a selection carry `"postType":[]`. WP_Query's own default widened to every type
+	 * sharing a queried custom taxonomy, which this deliberately does not.
+	 *
+	 * @param array|string $post_types Requested post type(s).
+	 * @return array Allowed post types (may be empty).
+	 */
+	public static function filter_viewable_post_types( $post_types ) {
+		if ( empty( $post_types ) ) {
+			$post_types = [ 'post' ];
+		}
+		/**
+		 * Post types Homepage Posts and Carousel blocks may query in addition to the
+		 * publicly-viewable ones. Each entry is an explicit, per-CPT decision to
+		 * expose that type's published posts to unauthenticated callers, including
+		 * through the public articles REST route — do not add types whose published
+		 * content should stay off it. A non-viewable type that declares `newspack_blocks`
+		 * support but is left off this list can still be picked in the block's post
+		 * type panel, but its blocks render empty.
+		 *
+		 * @param string[] $allowed Post type slugs to allow. Default empty.
+		 */
+		$allowed = (array) apply_filters( 'newspack_blocks_articles_allowed_post_types', [] );
+		return array_values(
+			array_filter(
+				(array) $post_types,
+				function ( $type ) use ( $allowed ) {
+					return is_string( $type ) && ( is_post_type_viewable( $type ) || in_array( $type, $allowed, true ) );
+				}
+			)
+		);
+	}
+
+	/**
 	 * Builds and returns query args based on block attributes.
 	 *
 	 * @param array $attributes An array of block attributes.
@@ -836,11 +994,11 @@ class Newspack_Blocks {
 			$newspack_blocks_all_specific_posts_ids = self::get_specific_posts_from_blocks( $blocks, $block_name );
 		}
 
-		$post_type              = isset( $attributes['postType'] ) ? $attributes['postType'] : [ 'post' ];
-		$included_post_statuses = [ 'publish' ];
-		if ( current_user_can( 'edit_others_posts' ) && isset( $attributes['includedPostStatuses'] ) ) {
-			$included_post_statuses = $attributes['includedPostStatuses'];
-		}
+		// Every block render goes through here, including core's block-renderer route and draft
+		// previews, which are open to anyone who can edit posts. So the post type restriction
+		// lives here rather than in each caller.
+		$post_type              = self::filter_viewable_post_types( isset( $attributes['postType'] ) ? $attributes['postType'] : [ 'post' ] );
+		$included_post_statuses = self::get_included_post_statuses( $attributes );
 		$authors                    = isset( $attributes['authors'] ) ? $attributes['authors'] : array();
 		$categories                 = isset( $attributes['categories'] ) ? $attributes['categories'] : array();
 		$include_subcategories      = isset( $attributes['includeSubcategories'] ) ? intval( $attributes['includeSubcategories'] ) : false;
@@ -991,11 +1149,19 @@ class Newspack_Blocks {
 			}
 		}
 
+		if ( empty( $post_type ) ) {
+			// Every requested post type was disallowed. Match nothing rather than let
+			// WP_Query fall back to its default post type.
+			$args['post__in'] = [ 0 ];
+		}
+
 		/**
 		 * Customize the WP_Query arguments to fetch post articles before the actual query is executed.
 		 *
 		 * The filter is called after the build_articles_query() function is called by a Newspack block to
 		 * build the WP_Query arguments based on the given attributes and block requesting the query.
+		 * When no requested post type is allowed, `post__in` is `[ 0 ]` so the query matches nothing;
+		 * allow a post type through `newspack_blocks_articles_allowed_post_types` rather than here.
 		 *
 		 * @param array     $args       WP_Query arguments as created by build_articles_query()
 		 * @param array     $attributes The attributes initial passed to build_articles_query()
@@ -1394,6 +1560,19 @@ class Newspack_Blocks {
 				// If we don't, built an excerpt but allow no tags.
 				$excerpt      = $post->post_content;
 				$allowed_tags = '';
+
+				// Jetpack's paywall only applies to the_content, which this excerpt skips, so ensure
+				// gated posts get the text above the Paywall block or nothing. Like Access Control,
+				// this applies to every reader, not just those without access, so the block's render
+				// cache stays safe to share.
+				if (
+					has_filter( 'the_content', 'Automattic\Jetpack\Extensions\Subscriptions\add_paywall' )
+					&& method_exists( 'Jetpack_Memberships', 'get_post_access_level' )
+					&& 'everybody' !== \Jetpack_Memberships::get_post_access_level( $post->ID )
+				) {
+					$paywall_block = '<!-- wp:jetpack/paywall /-->';
+					$excerpt       = false !== strpos( $excerpt, $paywall_block ) ? strstr( $excerpt, $paywall_block, true ) : '';
+				}
 			}
 
 			// Recreate logic from wp_trim_excerpt (https://developer.wordpress.org/reference/functions/wp_trim_excerpt/).
@@ -1598,6 +1777,23 @@ class Newspack_Blocks {
 	}
 
 	/**
+	 * Get the post statuses a block query may use for the current user.
+	 *
+	 * @param array $attributes Block attributes, or request params carrying the same key.
+	 * @return string[] Post statuses.
+	 */
+	public static function get_included_post_statuses( $attributes ) {
+		if ( ! current_user_can( 'edit_others_posts' ) || empty( $attributes['includedPostStatuses'] ) ) {
+			return [ 'publish' ];
+		}
+		// Only the statuses the block editor offers. Anything else (private, or core's request-*
+		// statuses) would let the editor routes read content the block was never meant to show.
+		// An empty list would let WP_Query choose, which adds private posts.
+		$post_statuses = array_values( array_intersect( (array) $attributes['includedPostStatuses'], [ 'publish', 'draft', 'future' ] ) );
+		return empty( $post_statuses ) ? [ 'publish' ] : $post_statuses;
+	}
+
+	/**
 	 * Get post status label.
 	 */
 	public static function get_post_status_label() {
@@ -1619,10 +1815,13 @@ class Newspack_Blocks {
 	 * Pick either black or white text, whichever reads better on the given background.
 	 *
 	 * Scores pure black and pure white as text against the background and returns
-	 * whichever produces the greater APCA lightness contrast (Lc); ties fall to
+	 * whichever reads better by APCA: the greater lightness contrast (Lc), ties to
 	 * black. The constants are the SA98G set from apca-w3 0.1.9.
 	 *
-	 * Keep in sync with getColorForContrast() in src/blocks/donate/utils.ts.
+	 * Keep in sync with: getColorForContrast() in src/blocks/donate/utils.ts, newspack_get_color_contrast() (newspack-theme),
+	 * \Newspack\newspack_get_color_contrast() (newspack-plugin), getContrastColor() in contrast-color.js (packages/components),
+	 * Newspack_Popups_Model::contrast_text_color() (newspack-popups) and Newspack_Listings\Curated_List_Block\contrast_text_color() (newspack-listings).
+	 * The block theme's Newspack_Block_Theme\Contrast::get_text_color() makes the same pick (it leaves the property unset for unparseable input).
 	 *
 	 * @param string $hex Hexadecimal background color (#RGB, #RRGGBB or #RRGGBBAA, with or without #).
 	 * @return string Either 'black' or 'white' (literal CSS color keywords).
@@ -1636,30 +1835,67 @@ class Newspack_Blocks {
 	}
 
 	/**
-	 * Compute the soft-clamped APCA screen luminance (Y) of a hex color.
+	 * Whether a Donate block button left at the default color should render as the site's own button.
+	 *
+	 * @param array $attributes Block attributes.
+	 * @return bool
+	 */
+	public static function donate_button_uses_site_style( array $attributes ): bool {
+		if ( ! wp_is_block_theme() ) {
+			return false;
+		}
+		$color = strtolower( (string) ( $attributes['buttonColor'] ?? '' ) );
+		return '' === $color || '#dd3333' === $color;
+	}
+
+	/**
+	 * Parse a hex color into its 0-255 channels.
 	 *
 	 * Accepts #RGB, #RRGGBB and #RRGGBBAA (the alpha pair is stripped), with or
-	 * without the leading #, case-insensitively. Unparseable input is treated as
-	 * white (luminance 1.0) so callers fall back to black text.
+	 * without the leading #, case-insensitively. Unparseable input returns null.
+	 *
+	 * @param string $hex Hexadecimal color.
+	 * @return int[]|null [ $r, $g, $b ] as 0..255 integers, or null when unparseable.
+	 */
+	private static function parse_hex_channels( $hex ): ?array {
+		$hex = ltrim( trim( (string) $hex ), '#' );
+		if ( 3 === strlen( $hex ) ) {
+			$hex = $hex[0] . $hex[0] . $hex[1] . $hex[1] . $hex[2] . $hex[2];
+		} elseif ( 8 === strlen( $hex ) ) {
+			$hex = substr( $hex, 0, 6 );
+		}
+		if ( 6 !== strlen( $hex ) || ! ctype_xdigit( $hex ) ) {
+			return null;
+		}
+
+		return [
+			hexdec( substr( $hex, 0, 2 ) ),
+			hexdec( substr( $hex, 2, 2 ) ),
+			hexdec( substr( $hex, 4, 2 ) ),
+		];
+	}
+
+	/**
+	 * Compute the soft-clamped APCA screen luminance (Y) of a hex color.
+	 *
+	 * Accepts the same formats as parse_hex_channels(). Unparseable input is
+	 * treated as white (luminance 1.0) so callers fall back to black text.
 	 *
 	 * @param string $hex Hexadecimal color.
 	 * @return float Soft-clamped luminance in the 0..1 range.
 	 */
 	private static function get_apca_luminance( $hex ) {
-		$hex = ltrim( trim( (string) $hex ), '#' );
-		if ( 3 === strlen( $hex ) ) {
-			$hex = $hex[0] . $hex[0] . $hex[1] . $hex[1] . $hex[2] . $hex[2];
-		} elseif ( 8 === strlen( $hex ) ) {
-			// Drop the alpha pair from #RRGGBBAA.
-			$hex = substr( $hex, 0, 6 );
-		}
-		if ( 6 !== strlen( $hex ) || ! ctype_xdigit( $hex ) ) {
+		$channels = self::parse_hex_channels( $hex );
+		if ( null === $channels ) {
 			return 1.0;
 		}
 
-		$r = hexdec( substr( $hex, 0, 2 ) ) / 255;
-		$g = hexdec( substr( $hex, 2, 2 ) ) / 255;
-		$b = hexdec( substr( $hex, 4, 2 ) ) / 255;
+		list( $r, $g, $b ) = array_map(
+			function ( $channel ) {
+				return $channel / 255;
+			},
+			$channels
+		);
 
 		$y = 0.2126729 * pow( $r, 2.4 ) + 0.7151522 * pow( $g, 2.4 ) + 0.0721750 * pow( $b, 2.4 );
 
@@ -1769,6 +2005,49 @@ class Newspack_Blocks {
 		$date_format    = get_option( 'date_format' );
 		$date_formatted = date_i18n( $date_format, $date->getTimestamp() );
 		return apply_filters( 'newspack_blocks_formatted_displayed_post_date', $date_formatted, $post );
+	}
+
+	/**
+	 * Whether a post's card shows when the post was last updated instead of
+	 * when it was published.
+	 *
+	 * @param WP_Post $post Post object.
+	 * @return bool
+	 */
+	public static function should_display_updated_date( $post = null ) {
+		$post = get_post( $post );
+		if ( ! $post ) {
+			return false;
+		}
+		/**
+		 * Filters whether a post's card shows when the post was last updated
+		 * instead of when it was published.
+		 *
+		 * With the Newspack plugin active, a card shows it only where the
+		 * post's byline would too, so a plugin turning it on for a post may
+		 * also need `newspack_updated_date_override`.
+		 *
+		 * @param bool    $display Whether to show the updated date. Default false.
+		 * @param WP_Post $post    Post object.
+		 */
+		return (bool) apply_filters( 'newspack_blocks_display_updated_date', false, $post );
+	}
+
+	/**
+	 * Get the post's updated date to be displayed, formatted.
+	 *
+	 * @param WP_Post $post Post object.
+	 * @return string Formatted date.
+	 */
+	public static function get_formatted_displayed_updated_date( $post = null ) {
+		$post = get_post( $post );
+		/**
+		 * Filters the formatted date a post's card shows as its updated date.
+		 *
+		 * @param string  $date_formatted Formatted date.
+		 * @param WP_Post $post           Post object.
+		 */
+		return apply_filters( 'newspack_blocks_formatted_displayed_updated_date', get_the_modified_date( '', $post ), $post );
 	}
 
 	/**

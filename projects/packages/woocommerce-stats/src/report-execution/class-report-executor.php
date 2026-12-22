@@ -164,7 +164,10 @@ class Report_Executor {
 			'unsupported_provider',
 			/* translators: %s: provider name, such as wpcom or local. */
 			sprintf( __( 'This report cannot be served by the %s provider.', 'jetpack-woocommerce-stats-pkg' ), $name ),
-			array( 'status' => 422 )
+			array(
+				'status'  => 422,
+				'refusal' => Report_Refusal::SOURCE,
+			)
 		);
 	}
 
@@ -221,7 +224,10 @@ class Report_Executor {
 				'unsupported_parameter',
 				/* translators: %s: comma-separated query param names. */
 				sprintf( __( 'This provider cannot apply: %s.', 'jetpack-woocommerce-stats-pkg' ), implode( ', ', $unsupported ) ),
-				array( 'status' => 422 )
+				array(
+					'status'  => 422,
+					'refusal' => Report_Refusal::SOURCE,
+				)
 			);
 		}
 
@@ -231,7 +237,10 @@ class Report_Executor {
 				'unsupported_fields',
 				/* translators: %s: comma-separated field names. */
 				sprintf( __( 'This provider cannot produce: %s.', 'jetpack-woocommerce-stats-pkg' ), implode( ', ', $unsupported ) ),
-				array( 'status' => 422 )
+				array(
+					'status'  => 422,
+					'refusal' => Report_Refusal::SOURCE,
+				)
 			);
 		}
 

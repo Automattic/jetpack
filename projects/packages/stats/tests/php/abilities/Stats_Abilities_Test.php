@@ -8,6 +8,7 @@
 namespace Automattic\Jetpack\Stats\Abilities;
 
 use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Stats\Main;
 use Automattic\Jetpack\Stats\Options;
 use Automattic\Jetpack\Stats\Plan_Window;
@@ -16,6 +17,8 @@ use Automattic\Jetpack\Stats\StatsBaseTestCase;
 use Automattic\Jetpack\Stats\WPCOM_Stats;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 /**
  * Unit tests for Stats_Abilities registration and execution.
@@ -109,6 +112,7 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	 */
 	public function tear_down() {
 		Constants::clear_single_constant( 'IS_WPCOM' );
+		Constants::clear_single_constant( 'WPCOM_IS_VIP_ENV' );
 		remove_filter( 'jetpack_wp_abilities_enabled', '__return_true' );
 		remove_all_filters( 'jetpack_wp_abilities_should_register' );
 		remove_all_filters( 'jetpack_stats_abilities_wpcom_stats' );
@@ -708,6 +712,90 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 		$result = Stats_Abilities::get_top_content( array() );
 		$this->assertInstanceOf( \WP_Error::class, $result );
 		$this->assertSame( 'jetpack_stats_missing_type', $result->get_error_code() );
+	}
+
+	public function test_post_lists_leave_out_posts_the_reader_cannot_open(): void {
+		$admin_id = wp_insert_user(
+			array(
+				'user_login' => 'abilities_list_admin',
+				'user_pass'  => 'pass',
+				'role'       => 'administrator',
+			)
+		);
+		$post_of  = static function ( string $status ) use ( $admin_id ) {
+			return wp_insert_post(
+				array(
+					'post_title'  => 'Plans',
+					'post_status' => $status,
+					'post_author' => $admin_id,
+				)
+			);
+		};
+		$public   = $post_of( 'publish' );
+		$private  = $post_of( 'private' );
+		$row      = static function ( int $id, int $views ) {
+			return array(
+				'id'    => $id,
+				'title' => 'Plans',
+				'views' => $views,
+				'href'  => 'https://x/?p=' . $id,
+			);
+		};
+		$this->filter_wpcom_stats(
+			array(
+				'get_top_posts'     => self::days_fixture( 'postviews', array( $row( $private, 90 ), $row( $public, 40 ) ) ),
+				'get_email_summary' => array( 'posts' => array( $row( $private, 90 ), $row( $public, 40 ) ) ),
+				'get_utm_views'     => array( 'top_utm_values' => array( 'email' => 130 ) ),
+				'get_utm_top_posts' => array( 'top_posts' => array( $row( $private, 90 ), $row( $public, 40 ) ) ),
+				'get_video_details' => array(
+					'pages_detail' => array(
+						array( 'url' => home_url( '/?p=' . $private ) ),
+						array( 'url' => home_url( '/?p=' . $public ) ),
+					),
+				),
+			) + self::overview_responses()
+		);
+		wp_set_current_user(
+			wp_insert_user(
+				array(
+					'user_login' => 'abilities_list_reader',
+					'user_pass'  => 'pass',
+					'role'       => 'subscriber',
+				)
+			)
+		);
+
+		$top_content = Stats_Abilities::get_top_content(
+			array(
+				'type' => 'posts',
+				'date' => '2026-04-23',
+			)
+		);
+		$top_one     = Stats_Abilities::get_top_content(
+			array(
+				'type' => 'posts',
+				'date' => '2026-04-23',
+				'max'  => 1,
+			)
+		);
+		$utm         = Stats_Abilities::get_top_content(
+			array(
+				'type'      => 'utm',
+				'utm_param' => 'utm_source',
+				'max'       => 2,
+				'expand'    => true,
+			)
+		);
+		$video       = Stats_Abilities::get_video_stats( array( 'video_id' => (string) wp_insert_post( array( 'post_type' => 'attachment' ) ) ) );
+		$overview    = Stats_Abilities::get_site_overview();
+		$emails      = Stats_Abilities::get_email_stats();
+
+		$this->assertSame( array( $public ), array_column( $top_content['items'], 'id' ) );
+		$this->assertTrue( $top_one['truncated'], 'a hidden row still shows WordPress.com had more' );
+		$this->assertSame( array( $public ), array_column( $utm['items'][0]['children'], 'id' ) );
+		$this->assertSame( array( home_url( '/?p=' . $public ) ), array_column( $video['pages'], 'url' ) );
+		$this->assertSame( $public, $overview['top_post']['id'] );
+		$this->assertSame( array( $public ), array_column( $emails['posts'], 'id' ) );
 	}
 
 	public function test_get_top_content_posts_uniform_shape(): void {
@@ -1716,42 +1804,36 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	/**
 	 * Sites and requests the plan window covers, and those it refuses.
 	 *
-	 * @return array<string, array{0: ?string, 1: string, 2: string[], 3: array, 4: bool}> Window start, site creation day, active plan features, get-visits input, whether it is refused.
+	 * @return array<string, array{0: string[], 1: array, 2: bool, 3?: bool}> Active plan features, get-visits input, whether it is refused, whether the site is on VIP.
 	 */
 	public static function plan_window_cases(): array {
-		$free = array( 'akismet' );
-		$paid = array( 'stats-paid' );
-		$long = array(
+		$limited = array( 'akismet' );
+		$long    = array(
 			'period' => 'day',
 			'num'    => 31,
 		);
 		return array(
-			'switched off'                      => array( null, '2026-05-01', $free, $long, false ),
-			'new free site, last 30 days'       => array( '2026-01-01', '2026-05-01', $free, array( 'num' => 30 ), false ),
-			'new free site, 31 days'            => array( '2026-01-01', '2026-05-01', $free, $long, true ),
-			'new free site, compared window'    => array(
-				'2026-01-01',
-				'2026-05-01',
-				$free,
+			'full history'                             => array( array( 'akismet', 'stats-full-history' ), $long, false ),
+			'without full history, last 30 days'       => array( $limited, array( 'num' => 30 ), false ),
+			'without full history, 31 days'            => array( $limited, $long, true ),
+			'without full history, compared'           => array(
+				$limited,
 				array(
 					'num'     => 7,
 					'compare' => 'previous-period',
 				),
 				false,
 			),
-			'new free site, last year compared' => array(
-				'2026-01-01',
-				'2026-05-01',
-				$free,
+			'without full history, last year compared' => array(
+				$limited,
 				array(
 					'num'     => 7,
 					'compare' => 'previous-year',
 				),
 				true,
 			),
-			'site created before the start'     => array( '2026-01-01', '2025-12-31', $free, $long, false ),
-			'new paid site'                     => array( '2026-01-01', '2026-05-01', $paid, $long, false ),
-			'new site, plan not synced'         => array( '2026-01-01', '2026-05-01', array(), $long, false ),
+			'plan not synced'                          => array( array(), $long, false ),
+			'VIP without full history'                 => array( $limited, $long, false, true ),
 		);
 	}
 
@@ -1759,15 +1841,9 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	 * @dataProvider plan_window_cases
 	 */
 	#[DataProvider( 'plan_window_cases' )]
-	public function test_get_visits_follows_the_plan_window( ?string $start, string $created, array $features, array $input, bool $refused ): void {
-		add_filter(
-			'jetpack_stats_plan_window_start',
-			static function () use ( $start ) {
-				return $start;
-			}
-		);
-		set_transient( 'jetpack_assumed_site_creation_date', $created . ' 10:00:00' );
-		update_option( 'jetpack_active_plan', array( 'features' => array( 'active' => $features ) ) );
+	public function test_get_visits_follows_the_plan_window( array $features, array $input, bool $refused, bool $vip = false ): void {
+		Constants::set_constant( 'WPCOM_IS_VIP_ENV', $vip );
+		Current_Plan::update_from_site_record( array( 'plan' => array( 'features' => array( 'active' => $features ) ) ) );
 		$this->filter_wpcom_stats(
 			array(
 				'get_visits' => array(
@@ -1779,8 +1855,6 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 
 		$result = Stats_Abilities::get_visits( $input );
 
-		remove_all_filters( 'jetpack_stats_plan_window_start' );
-		delete_transient( 'jetpack_assumed_site_creation_date' );
 		delete_option( 'jetpack_active_plan' );
 		if ( ! $refused ) {
 			$this->assertIsArray( $result );
@@ -1798,6 +1872,99 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 			$result->get_error_data()
 		);
 		$this->assertStringContainsString( $earliest, $result->get_error_message() );
+	}
+
+	/**
+	 * Features WordPress.com knows and those the site has, with the days of history the site gets.
+	 *
+	 * @return array<string, array{0: string[], 1: string[], 2: ?int, 3?: string[]}> The last item is the active features of an Atomic site's cached plan.
+	 */
+	public static function wpcom_feature_cases(): array {
+		$feature = array( 'stats-full-history' );
+		$plan    = array( 'akismet' );
+		return array(
+			'feature not yet on WordPress.com'          => array( array(), array(), null ),
+			'site has the feature'                      => array( $feature, $feature, null ),
+			'site lacks the feature'                    => array( $feature, array(), 30 ),
+			'Atomic site has the feature'               => array( $feature, $feature, null, $plan ),
+			'Atomic site has the feature in its plan'   => array( $feature, array(), null, array_merge( $plan, $feature ) ),
+			'Atomic site lacks the feature in its plan' => array( $feature, array(), 30, $plan ),
+		);
+	}
+
+	/**
+	 * @dataProvider wpcom_feature_cases
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[DataProvider( 'wpcom_feature_cases' )]
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_wpcom_site_follows_the_feature( array $known, array $site, ?int $days, ?array $atomic_plan = null ): void {
+		require_once dirname( __DIR__ ) . '/mocks/wpcom-features-mock.php';
+		$GLOBALS['jetpack_stats_test_wpcom_features'] = array(
+			'exists' => $known,
+			'site'   => $site,
+		);
+		if ( null === $atomic_plan ) {
+			Constants::set_constant( 'IS_WPCOM', true );
+		} else {
+			Constants::set_constant( 'ATOMIC_SITE_ID', 1 );
+			Constants::set_constant( 'ATOMIC_CLIENT_ID', 1 );
+			Constants::set_constant( 'WPCOMSH__PLUGIN_FILE', true );
+			Current_Plan::update_from_site_record( array( 'plan' => array( 'features' => array( 'active' => $atomic_plan ) ) ) );
+		}
+
+		$this->assertSame( $days, Plan_Window::get_days() );
+	}
+
+	/**
+	 * What WordPress.com answers when a stale plan without full history is refreshed.
+	 *
+	 * @return array<string, array{0: ?string[], 1: bool}> Active features WordPress.com answers, or null when the refresh fails; whether 31 days are refused.
+	 */
+	public static function stale_plan_cases(): array {
+		return array(
+			'refreshed with full history'    => array( array( 'akismet', 'stats-full-history' ), false ),
+			'refreshed without full history' => array( array( 'akismet' ), true ),
+			'refresh failed'                 => array( null, false ),
+		);
+	}
+
+	/**
+	 * @dataProvider stale_plan_cases
+	 */
+	#[DataProvider( 'stale_plan_cases' )]
+	public function test_a_stale_plan_is_refreshed_before_limiting_history( ?array $refreshed, bool $refused ): void {
+		update_option( Current_Plan::PLAN_OPTION, array( 'features' => array( 'active' => array( 'akismet' ) ) ) );
+		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
+		$respond = static function () use ( $refreshed ) {
+			return null === $refreshed
+				? new \WP_Error( 'http_request_failed' )
+				: array(
+					'response' => array( 'code' => 200 ),
+					'body'     => wp_json_encode( array( 'plan' => array( 'features' => array( 'active' => $refreshed ) ) ), JSON_UNESCAPED_SLASHES ),
+				);
+		};
+		add_filter( 'pre_http_request', $respond );
+		$this->filter_wpcom_stats(
+			array(
+				'get_visits' => array(
+					'fields' => array( 'period', 'views' ),
+					'data'   => array(),
+				),
+			)
+		);
+
+		$result = Stats_Abilities::get_visits(
+			array(
+				'period' => 'day',
+				'num'    => 31,
+			)
+		);
+
+		remove_filter( 'pre_http_request', $respond );
+		$this->assertSame( $refused, is_wp_error( $result ) );
 	}
 
 	/**
@@ -1825,19 +1992,10 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	 */
 	#[DataProvider( 'dated_reader_cases' )]
 	public function test_dated_readers_refuse_days_before_the_plan_window( string $method, array $input ): void {
-		add_filter(
-			'jetpack_stats_plan_window_start',
-			static function () {
-				return '2026-01-01';
-			}
-		);
-		set_transient( 'jetpack_assumed_site_creation_date', '2026-05-01 10:00:00' );
-		update_option( 'jetpack_active_plan', array( 'features' => array( 'active' => array( 'akismet' ) ) ) );
+		Current_Plan::update_from_site_record( array( 'plan' => array( 'features' => array( 'active' => array( 'akismet' ) ) ) ) );
 
 		$result = Stats_Abilities::$method( $input );
 
-		remove_all_filters( 'jetpack_stats_plan_window_start' );
-		delete_transient( 'jetpack_assumed_site_creation_date' );
 		delete_option( 'jetpack_active_plan' );
 		$this->assertInstanceOf( \WP_Error::class, $result );
 		$this->assertSame( 'jetpack_stats_requires_plan', $result->get_error_code() );
@@ -1916,15 +2074,9 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	 */
 	#[DataProvider( 'download_history_cases' )]
 	public function test_download_history_pages_the_whole_history_on_a_limited_plan( array $input, array $read, string $from, string $to, ?string $next_from ): void {
-		// A new free site, which the other readers limit to the last 30 days.
-		add_filter(
-			'jetpack_stats_plan_window_start',
-			static function () {
-				return '2020-01-01';
-			}
-		);
+		// A site without full history, which the other readers limit to the last 30 days.
 		set_transient( 'jetpack_assumed_site_creation_date', '2020-03-15 10:00:00' );
-		update_option( 'jetpack_active_plan', array( 'features' => array( 'active' => array( 'akismet' ) ) ) );
+		Current_Plan::update_from_site_record( array( 'plan' => array( 'features' => array( 'active' => array( 'akismet' ) ) ) ) );
 		$requests = $this->filter_wpcom_stats(
 			array(
 				'get_visits' => array(
@@ -1936,7 +2088,6 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 
 		$result = Stats_Abilities::download_history( $input );
 
-		remove_all_filters( 'jetpack_stats_plan_window_start' );
 		delete_transient( 'jetpack_assumed_site_creation_date' );
 		delete_option( 'jetpack_active_plan' );
 		$this->assertSame(

@@ -8,7 +8,9 @@ jest.mock( 'components/pointer-card', () => ( {
 jest.mock( '../blaze', () => () => 'blaze card' );
 jest.mock( '../google-analytics', () => ( { GoogleAnalytics: () => 'ga card' } ) );
 jest.mock( '../google-analytics-moved', () => ( {
-	GoogleAnalyticsMoved: ( { href } ) => <a href={ href }>ga pointer</a>,
+	GoogleAnalyticsMoved: ( { href, upgrade } ) => (
+		<a href={ href }>{ upgrade ? 'ga upgrade pointer' : 'ga pointer' }</a>
+	),
 } ) );
 jest.mock( '../related-posts', () => ( { RelatedPosts: () => 'related-posts card' } ) );
 jest.mock( '../related-posts-moved', () => ( {
@@ -42,6 +44,7 @@ const findsOnly = {
 };
 
 const PANEL_URL = 'admin.php?page=my-jetpack&p=%2Ffeatures%3Fconfigure%3Dgoogle-analytics';
+const UPGRADE_URL = 'admin.php?page=my-jetpack#/features?search=google%20analytics';
 
 describe( 'Traffic settings', () => {
 	it.each( [
@@ -90,11 +93,16 @@ describe( 'Traffic settings', () => {
 		[ 'ga', 'on without the panel', true, '', [ 'ga card' ], 'woa', false ],
 		[ 'ga', 'on without the panel, in a search', true, 'analytics', [ 'ga card' ], 'woa', false ],
 		[ 'ga', 'on without the panel, in another search', true, 'sitemap', [], 'woa', false ],
+		[ 'ga', 'on where Features sells it', true, '', [], 'woa', false, UPGRADE_URL ],
 	] )(
 		'shows %s with the settings flag %s',
-		( module, _when, flag, searchTerm, expected, host, gaPanel = PANEL_URL ) => {
+		( module, _when, flag, searchTerm, expected, host, gaPanel = PANEL_URL, gaUpgrade = false ) => {
 			window.JetpackScriptData = {
-				myJetpack: { settingsConsolidation: flag, googleAnalyticsPanel: gaPanel },
+				myJetpack: {
+					settingsConsolidation: flag,
+					googleAnalyticsPanel: gaPanel,
+					googleAnalyticsUpgrade: gaUpgrade,
+				},
 				site: { host },
 			};
 			try {
@@ -131,19 +139,27 @@ describe( 'Traffic settings', () => {
 	} );
 } );
 
-it( 'links the Google Analytics pointer to the panel URL from My Jetpack', () => {
-	window.JetpackScriptData = {
-		myJetpack: { settingsConsolidation: true, googleAnalyticsPanel: PANEL_URL },
-		site: { host: 'woa' },
-	};
-	try {
-		render( <Traffic active searchTerm="google" isModuleFound={ findsOnly.ga } /> );
+it.each( [
+	[ 'panel', { googleAnalyticsPanel: PANEL_URL }, 'ga pointer', PANEL_URL ],
+	[
+		'upgrade row',
+		{ googleAnalyticsPanel: false, googleAnalyticsUpgrade: UPGRADE_URL },
+		'ga upgrade pointer',
+		UPGRADE_URL,
+	],
+] )(
+	'links the Google Analytics pointer to the %s URL from My Jetpack',
+	( _target, gaUrls, pointer, href ) => {
+		window.JetpackScriptData = {
+			myJetpack: { settingsConsolidation: true, ...gaUrls },
+			site: { host: 'woa' },
+		};
+		try {
+			render( <Traffic active searchTerm="google" isModuleFound={ findsOnly.ga } /> );
 
-		expect( screen.getByRole( 'link', { name: 'ga pointer' } ) ).toHaveAttribute(
-			'href',
-			PANEL_URL
-		);
-	} finally {
-		delete window.JetpackScriptData;
+			expect( screen.getByRole( 'link', { name: pointer } ) ).toHaveAttribute( 'href', href );
+		} finally {
+			delete window.JetpackScriptData;
+		}
 	}
-} );
+);

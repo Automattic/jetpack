@@ -133,6 +133,13 @@ class Search extends Hybrid_Product {
 	public static $requires_user_connection = true;
 
 	/**
+	 * The search module runs without an owner
+	 *
+	 * @var bool
+	 */
+	public static $works_without_user_connection = true;
+
+	/**
 	 * The feature slug that identifies the paid plan
 	 *
 	 * @var string

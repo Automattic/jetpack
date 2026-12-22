@@ -1,8 +1,8 @@
 {
 	"name": "automattic/jetpack-admin-ui",
 	"description": "Generic Jetpack wp-admin UI elements",
-	"type": "jetpack-library",
 	"license": "GPL-2.0-or-later",
+	"type": "jetpack-library",
 	"require": {
 		"php": ">=7.4",
 		"automattic/jetpack-feature-flags": "@dev",
@@ -10,19 +10,48 @@
 		"automattic/jetpack-status": "@dev"
 	},
 	"require-dev": {
-		"yoast/phpunit-polyfills": "^4.0.0",
 		"automattic/jetpack-connection": "@dev",
 		"automattic/jetpack-logo": "@dev",
 		"automattic/jetpack-test-environment": "@dev",
-		"automattic/phpunit-select-config": "@dev"
+		"automattic/phpunit-select-config": "@dev",
+		"yoast/phpunit-polyfills": "^4.0.0"
 	},
 	"suggest": {
 		"automattic/jetpack-autoloader": "Allow for better interoperability with other plugins that use this package."
 	},
+	"repositories": [
+		{
+			"type": "path",
+			"url": "../../packages/*",
+			"options": {
+				"monorepo": true
+			}
+		}
+	],
+	"minimum-stability": "dev",
+	"prefer-stable": true,
 	"autoload": {
 		"classmap": [
 			"src/"
 		]
+	},
+	"extra": {
+		"branch-alias": {
+			"dev-trunk": "0.18.x-dev"
+		},
+		"changelogger": {
+			"link-template": "https://github.com/Automattic/jetpack-admin-ui/compare/${old}...${new}"
+		},
+		"dependencies": {
+			"test-only": [
+				"packages/connection"
+			]
+		},
+		"mirror-repo": "Automattic/jetpack-admin-ui",
+		"textdomain": "jetpack-admin-ui",
+		"version-constants": {
+			"::PACKAGE_VERSION": "src/class-admin-menu.php"
+		}
 	},
 	"scripts": {
 		"build-development": [
@@ -42,34 +71,5 @@
 			"Composer\\Config::disableProcessTimeout",
 			"pnpm run watch"
 		]
-	},
-	"repositories": [
-		{
-			"type": "path",
-			"url": "../../packages/*",
-			"options": {
-				"monorepo": true
-			}
-		}
-	],
-	"minimum-stability": "dev",
-	"prefer-stable": true,
-	"extra": {
-		"mirror-repo": "Automattic/jetpack-admin-ui",
-		"textdomain": "jetpack-admin-ui",
-		"changelogger": {
-			"link-template": "https://github.com/Automattic/jetpack-admin-ui/compare/${old}...${new}"
-		},
-		"branch-alias": {
-			"dev-trunk": "0.17.x-dev"
-		},
-		"dependencies": {
-			"test-only": [
-				"packages/connection"
-			]
-		},
-		"version-constants": {
-			"::PACKAGE_VERSION": "src/class-admin-menu.php"
-		}
 	}
 }

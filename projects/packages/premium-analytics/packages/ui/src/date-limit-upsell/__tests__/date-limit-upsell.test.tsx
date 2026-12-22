@@ -1,33 +1,31 @@
 import { render, screen } from '@testing-library/react';
 import { DateLimitUpsell } from '../date-limit-upsell';
 
-const LINKS = { supportUrl: 'https://example.com/help', upgradeUrl: 'https://example.com/plans' };
+const COPY = {
+	description: 'See <link>what is included</link>.',
+	linkUrl: 'https://example.com/help',
+	action: { label: 'More', url: 'https://example.com/more' },
+};
 
 describe( 'DateLimitUpsell', () => {
-	it( 'links the copy that carries a link tag', () => {
-		render(
-			<DateLimitUpsell upsell={ { description: 'See <link>what is included</link>.', ...LINKS } } />
-		);
+	it( 'links the copy that carries a link tag, and draws the action under its label', () => {
+		render( <DateLimitUpsell upsell={ COPY } /> );
 
 		expect( screen.getByRole( 'link', { name: /what is included/ } ) ).toHaveAttribute(
 			'href',
-			LINKS.supportUrl
+			COPY.linkUrl
 		);
-		expect( screen.getByRole( 'link', { name: 'Upgrade' } ) ).toHaveAttribute(
+		expect( screen.getByRole( 'link', { name: 'More' } ) ).toHaveAttribute(
 			'href',
-			LINKS.upgradeUrl
+			COPY.action.url
 		);
 	} );
 
 	it.each( [
-		{ emptied: 'supportUrl', kept: /^Upgrade$/ },
-		{ emptied: 'upgradeUrl', kept: /what is included/ },
-	] )( 'keeps the copy but drops the link of an empty $emptied', ( { emptied, kept } ) => {
-		render(
-			<DateLimitUpsell
-				upsell={ { description: 'See <link>what is included</link>.', ...LINKS, [ emptied ]: '' } }
-			/>
-		);
+		{ dropped: 'link', copy: { ...COPY, linkUrl: '' }, kept: /^More$/ },
+		{ dropped: 'action', copy: { ...COPY, action: undefined }, kept: /what is included/ },
+	] )( 'keeps the copy without the $dropped it lacks', ( { copy, kept } ) => {
+		render( <DateLimitUpsell upsell={ copy } /> );
 
 		expect( screen.getByText( /what is included/ ) ).toBeInTheDocument();
 		expect( screen.getByRole( 'link' ) ).toHaveAccessibleName( kept );

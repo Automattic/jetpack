@@ -95,7 +95,7 @@ class Jetpack_Options {
 			'protected_owner',                     // (array)  Anchor identifying the locked connection owner. WordPress.com is authoritative; this is a local cache. Keys: wpcom_user_id, local_user_id, confirmed_at.
 			'version',                             // (string) Used during upgrade procedure to auto-activate new modules. version:time.
 			'old_version',                         // (string) Used to determine which modules are the most recently added. previous_version:time.
-			'fallback_no_verify_ssl_certs',        // (int)    Flag for determining if this host must skip SSL Certificate verification due to misconfigured SSL.
+			'fallback_no_verify_ssl_certs',        // (int)    Retired flag once saved when this host failed SSL certificate verification. Ignored; the Connection client resets it to 0 on its next request.
 			'time_diff',                           // (int)    Offset between Jetpack server's clocks and this server's clocks. Jetpack Server Time = time() + (int) Jetpack_Options::get_option( 'time_diff' )
 			'public',                              // (int|bool) If we think this site is public or not (1, 0), false if we haven't yet tried to figure it out.
 			'videopress',                          // (array)  VideoPress options array.
@@ -683,11 +683,9 @@ class Jetpack_Options {
 			'jetpack_testimonial',
 			'jetpack_testimonial_posts_per_page',
 			'sharedaddy_disable_resources',
-			'sharing-options',
 			'sharing-services',
 			'site_icon_temp_data',
 			'featured-content',
-			'site_logo',
 			'jetpack_dismissed_notices',
 			'jetpack-twitter-cards-site-tag',
 			'jetpack-sitemap-state',

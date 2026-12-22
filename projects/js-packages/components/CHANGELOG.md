@@ -2,6 +2,50 @@
 
 ### This is a list detailing changes for the Jetpack RNA Components package releases.
 
+## [10.0.3] - 2026-12-21
+### Changed
+- Update package dependencies. [#56457]
+
+## [10.0.2] - 2026-12-17
+### Changed
+- Internal updates.
+
+## [10.0.1] - 2026-12-17
+### Changed
+- Update dependencies.
+
+## [10.0.0] - 2026-12-16
+### Added
+- Pricing table: Add a shared comparison for free, paid and bundle offers. [#56157]
+- ProductPrice: Allow callers to provide a discount percentage calculated from unrounded prices. [#56154]
+
+### Changed
+- Update package dependencies. [#55217]
+
+### Removed
+- CheckboxCard: Replace the `previewUrl` and `onPreviewClick` props with an `actions` slot, so each consumer renders its own links under the title. [#55909]
+
+### Fixed
+- Pricing: Show consistent discounts and billing periods when comparing plans. [#56253]
+- Pricing table: Place a header's only element at the bottom of the header, where a priced header puts its button. [#56015]
+
+## [9.0.2] - 2026-12-10
+### Changed
+- Update dependencies.
+
+## [9.0.1] - 2026-12-10
+### Added
+- HighlightBanner: Add an optional icon before the copy. [#53942]
+
+## [9.0.0] - 2026-12-10
+### Removed
+- Remove the unused `BoostScoreGraph` and `Popover` components, the `isFirstMonthTrial` helper, and the unexported `getSiteAdminUrl` tool. Use `Popover` from `@wordpress/ui` instead of the removed `Popover`. [#55951]
+- Remove the `AutomatticBylineLogo` export; the byline is now rendered directly by `JetpackFooter`. [#55952]
+
+## [8.0.3] - 2026-12-07
+### Changed
+- Update dependencies.
+
 ## [8.0.2] - 2026-12-04
 ### Changed
 - Update package dependencies. [#55619] [#55621]
@@ -2108,6 +2152,14 @@
 ### Changed
 - Update node version requirement to 14.16.1
 
+[10.0.3]: https://github.com/Automattic/jetpack-components/compare/10.0.2...10.0.3
+[10.0.2]: https://github.com/Automattic/jetpack-components/compare/10.0.1...10.0.2
+[10.0.1]: https://github.com/Automattic/jetpack-components/compare/10.0.0...10.0.1
+[10.0.0]: https://github.com/Automattic/jetpack-components/compare/9.0.2...10.0.0
+[9.0.2]: https://github.com/Automattic/jetpack-components/compare/9.0.1...9.0.2
+[9.0.1]: https://github.com/Automattic/jetpack-components/compare/9.0.0...9.0.1
+[9.0.0]: https://github.com/Automattic/jetpack-components/compare/8.0.3...9.0.0
+[8.0.3]: https://github.com/Automattic/jetpack-components/compare/8.0.2...8.0.3
 [8.0.2]: https://github.com/Automattic/jetpack-components/compare/8.0.1...8.0.2
 [8.0.1]: https://github.com/Automattic/jetpack-components/compare/8.0.0...8.0.1
 [8.0.0]: https://github.com/Automattic/jetpack-components/compare/7.1.0...8.0.0

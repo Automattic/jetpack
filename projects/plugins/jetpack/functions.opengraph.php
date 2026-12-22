@@ -294,7 +294,11 @@ function jetpack_og_tags() {
 
 	// Shorten the description if it's too long.
 	if ( isset( $tags['og:description'] ) ) {
-		$tags['og:description'] = strlen( $tags['og:description'] ) > $description_length ? mb_substr( $tags['og:description'], 0, $description_length ) . '…' : $tags['og:description'];
+		if ( strlen( $tags['og:description'] ) > $description_length ) {
+			$tags['og:description'] = mb_substr( $tags['og:description'], 0, $description_length );
+			// Drop an HTML entity cut off by the truncation (e.g. "&#821"), so it isn't escaped into visible text later.
+			$tags['og:description'] = preg_replace( '/&#?[a-zA-Z0-9]*$/', '', $tags['og:description'] ) . '…';
+		}
 	}
 
 	// Try to add OG locale tag if the WP->FB data mapping exists.
@@ -902,6 +906,11 @@ function jetpack_og_get_description( $description = '', $data = null ) {
 	 * This limit can be customized with the wp_trim_words filter.
 	 */
 	$description = wp_trim_words( $description );
+
+	// In languages where that limit counts characters, it can cut an HTML entity in half. Drop what's left of it (e.g. "&#821").
+	if ( str_starts_with( wp_get_word_count_type(), 'characters' ) ) {
+		$description = preg_replace( '/&(?!#?[a-zA-Z0-9]+;)#?[a-zA-Z0-9]*/', '', $description );
+	}
 
 	// Let's set a default if we have no text by now.
 	if ( empty( $description ) ) {

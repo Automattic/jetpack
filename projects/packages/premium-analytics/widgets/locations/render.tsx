@@ -12,6 +12,7 @@ import {
 	WidgetRoot,
 	WidgetState,
 	buildLeaderboardRow,
+	describeError,
 	flagUrl,
 	getLocationsReportSection,
 	getLocationsSectionLabel,
@@ -101,7 +102,7 @@ function LocationsInner( { geoGranularity }: LocationsInnerProps ) {
 		filter: scope,
 	} );
 
-	const { isLoading, isFetching, isError, refetch } = views;
+	const { isLoading, isFetching, isError, error, refetch } = views;
 	const {
 		data,
 		hasComparison,
@@ -254,15 +255,13 @@ function LocationsInner( { geoGranularity }: LocationsInnerProps ) {
 					isFetching={ isFetching }
 					isError={ isError }
 					isEmpty={ data.length === 0 }
-					error={ {
-						description: __(
+					error={ describeError( error, {
+						retryDescription: __(
 							"We couldn't load location data. Please try again in a moment.",
 							'jetpack-premium-analytics-pkg'
 						),
-						actions: [
-							{ label: __( 'Retry', 'jetpack-premium-analytics-pkg' ), onClick: refetch },
-						],
-					} }
+						onRetry: refetch,
+					} ) }
 					empty={ emptyState.empty }
 				>
 					<div className={ styles.chartArea }>

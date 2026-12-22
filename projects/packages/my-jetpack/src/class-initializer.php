@@ -50,7 +50,7 @@ class Initializer {
 	 *
 	 * @var string
 	 */
-	const PACKAGE_VERSION = '6.21.0';
+	const PACKAGE_VERSION = '6.24.0';
 
 	/**
 	 * Feature flag that swaps the single-screen onboarding takeover for the setup wizard.
@@ -263,6 +263,12 @@ class Initializer {
 		// Set up the REST authentication hooks.
 		Connection_Rest_Authentication::init();
 
+		Red_Bubble_Notifications::register_cache_invalidation();
+
+		// The Jetpack plugin keeps the stored plan current from its own hooks; the standalone plugins rely on these.
+		add_action( 'jetpack_site_data_fetched', array( Current_Plan::class, 'update_from_site_record' ) );
+		add_action( 'admin_init', array( __CLASS__, 'maybe_refresh_stale_plan' ) );
+
 		if ( self::is_licensing_ui_enabled() ) {
 			Licensing::instance()->initialize();
 		}
@@ -353,7 +359,9 @@ class Initializer {
 			) {
 				\Jetpack_Modules_Overrides::instance()->clear_cache();
 			}
+			// Older Jetpack versions read a single Monitor setting for the whole site.
 			add_filter( 'default_option_monitor_receive_notifications', '__return_false' );
+			add_filter( 'default_option_monitor_receive_notifications' . get_current_user_id(), '__return_false' );
 			add_filter( 'default_option_post_by_email_address' . get_current_user_id(), '__return_false' );
 		}
 		return $response;
@@ -371,6 +379,7 @@ class Initializer {
 	public static function restore_module_options( $response, $handler, $request ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable -- WordPress REST filter signature.
 		if ( '/jetpack/v4/module/all' === $request->get_route() ) {
 			remove_filter( 'default_option_monitor_receive_notifications', '__return_false' );
+			remove_filter( 'default_option_monitor_receive_notifications' . get_current_user_id(), '__return_false' );
 			remove_filter( 'default_option_post_by_email_address' . get_current_user_id(), '__return_false' );
 		}
 		return $response;
@@ -810,7 +819,7 @@ class Initializer {
 	/**
 	 * Remember a registration that came from the setup wizard.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.22.0
 	 * @internal
 	 *
 	 * @param mixed            $result  Response to short-circuit with, or null.
@@ -832,7 +841,7 @@ class Initializer {
 	/**
 	 * Remember an account connection that returns to the setup wizard.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.22.0
 	 * @internal
 	 *
 	 * @param array|\ArrayAccess $data The authorize request: the browser's query, or WordPress.com's call.
@@ -845,7 +854,7 @@ class Initializer {
 	/**
 	 * Whether an authorize request sends the user back to the setup wizard.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.22.0
 	 *
 	 * @param array|\ArrayAccess $data The authorize request.
 	 * @return bool
@@ -887,7 +896,7 @@ class Initializer {
 	/**
 	 * Hold back the features step's modules while the setup wizard connects the site, and record them.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.22.0
 	 * @internal
 	 *
 	 * @param array $modules Modules Jetpack would otherwise switch on.
@@ -913,7 +922,7 @@ class Initializer {
 	 *
 	 * Read once and written once, so a request that exits mid-activation leaves the record whole.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.22.0
 	 * @internal
 	 *
 	 * @return void
@@ -964,7 +973,7 @@ class Initializer {
 	/**
 	 * Treat landing on My Jetpack outside the wizard, with modules still held back, as a skip.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.22.0
 	 * @internal
 	 *
 	 * @return void
@@ -993,7 +1002,7 @@ class Initializer {
 	/**
 	 * Drop one module from the held-back record once something switches it.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.22.0
 	 * @internal
 	 *
 	 * @param string $module Module slug.
@@ -1020,7 +1029,7 @@ class Initializer {
 	/**
 	 * Forget the held-back record: the features step has applied, or the site has disconnected.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.22.0
 	 * @internal
 	 *
 	 * @return void
@@ -1032,7 +1041,7 @@ class Initializer {
 	/**
 	 * Give any later activation Jetpack's full defaults again.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.22.0
 	 * @internal
 	 *
 	 * @return void
@@ -1395,6 +1404,7 @@ class Initializer {
 				'blogID'                 => Connection_Manager::get_site_id( true ),
 				'myJetpackVersion'       => self::PACKAGE_VERSION,
 				'planSlug'               => self::get_plan_slug(),
+				'tracks'                 => self::get_tracks_flags(),
 				'myJetpackFlags'         => self::get_my_jetpack_flags(),
 				'fileSystemWriteAccess'  => self::has_file_system_write_access(),
 				'loadAddLicenseScreen'   => self::is_licensing_ui_enabled(),
@@ -1462,6 +1472,28 @@ class Initializer {
 		$plan = Current_Plan::get();
 
 		return isset( $plan['product_slug'] ) ? (string) $plan['product_slug'] : '';
+	}
+
+	/**
+	 * Whether an Automattician is acting and whether the site is for testing, as Tracks events report them.
+	 *
+	 * Nested so `wp_localize_script()` keeps them booleans: it casts top-level scalars to strings.
+	 *
+	 * @since 6.23.0
+	 *
+	 * @return array{isA11n: bool, isTest: bool}
+	 */
+	private static function get_tracks_flags() {
+		$host = wp_parse_url( site_url(), PHP_URL_HOST );
+
+		return array(
+			'isA11n' => ( function_exists( 'is_automattician' ) && (bool) is_automattician() )
+				|| Jetpack_Constants::is_true( 'AT_PROXIED_REQUEST' ),
+			'isTest' => (bool) get_option( 'wpcom_is_staging_site' )
+				|| 'production' !== wp_get_environment_type()
+				|| ( new Status() )->is_local_site()
+				|| ( is_string( $host ) && 1 === preg_match( '/\.jurassic\.(ninja|tube)$/i', $host ) ),
+		);
 	}
 
 	/**
@@ -1724,11 +1756,17 @@ class Initializer {
 		$data['myJetpack']['productsSection']       = self::get_products_section();
 		$data['myJetpack']['settingsConsolidation'] = self::is_settings_consolidation_enabled();
 		$data['myJetpack']['showsSettingsNotices']  = self::shows_settings_notices();
+		// The admin shell loads a page as a guest, which names it as the member and sends no `page`.
+		$guest = method_exists( Admin_Shell::class, 'requested_guest' ) ? Admin_Shell::requested_guest() : null;
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only selects which navigation data to seed.
-		if ( in_array( $_GET['page'] ?? '', array( 'my-jetpack', 'jetpack-settings', 'jetpack' ), true ) ) {
+		if ( in_array( $_GET['page'] ?? $guest, array( 'my-jetpack', 'jetpack-settings', 'jetpack' ), true ) ) {
 			$data['myJetpack']['modulesManagementUrl'] = self::get_modules_management_url();
 			$data['myJetpack']['googleAnalyticsPanel'] = Google_Analytics_Settings::is_available()
 				? self::get_settings_panel_url( Google_Analytics_Settings::SLUG )
+				: false;
+			// Features finds this row by its translated name alone, so the link searches for that.
+			$data['myJetpack']['googleAnalyticsUpgrade'] = Main_Features::offers_google_analytics_upgrade()
+				? admin_url( 'admin.php?page=my-jetpack#/features?search=' . rawurlencode( Google_Analytics_Settings::get_upgrade_entry( array() )['name'] ) )
 				: false;
 		}
 
@@ -1795,7 +1833,7 @@ class Initializer {
 	/**
 	 * Get the base URL of the package's build directory, with a trailing slash.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.22.0
 	 *
 	 * @return string
 	 */
@@ -2313,6 +2351,21 @@ class Initializer {
 	}
 
 	/**
+	 * Refresh the stored plan when an admin loads a wp-admin page and it was last received over a day ago.
+	 *
+	 * Cron cannot be relied on, and refresh_if_stale() tries at most once a day, so one page load a day pays for it.
+	 *
+	 * @return void
+	 */
+	public static function maybe_refresh_stale_plan() {
+		if ( wp_doing_ajax() || ! current_user_can( 'manage_options' ) || ! method_exists( Current_Plan::class, 'refresh_if_stale' ) ) {
+			return;
+		}
+
+		Current_Plan::refresh_if_stale( array( 'timeout' => 5 ) );
+	}
+
+	/**
 	 * Hook into several connection-based actions to update the historically active Jetpack modules
 	 * If the transient that indicates the list needs to be synced, update it and delete the transient
 	 *
@@ -2527,6 +2580,8 @@ class Initializer {
 			$red_bubble_alerts = $cached_alerts;
 		}
 
+		$red_bubble_alerts = Red_Bubble_Notifications::remove_dismissed_alerts( $red_bubble_alerts, $_COOKIE ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Only checked for emptiness.
+
 		// Filter out silent alerts.
 		$red_bubble_alerts = array_filter(
 			$red_bubble_alerts,
@@ -2541,7 +2596,7 @@ class Initializer {
 
 		// Connection errors are owned by the Error Handler (the single source of truth):
 		// surface any it reports for this viewer as their own attention entry. Read live
-		// rather than from the red-bubble transient, since that cache is not viewer-keyed.
+		// rather than from the red-bubble transient, which can be an hour old.
 		$has_connection_error = self::has_connection_error();
 		if ( $has_connection_error ) {
 			Notification_Counts::register(

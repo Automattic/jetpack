@@ -20,7 +20,7 @@ class Jetpack_Sitemap_Stylist {
 	/**
 	 * Return the static layout followed by optional localized overrides.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 * @return string[] Stylesheet URLs in cascade order.
 	 */
 	public static function sitemap_stylesheet_urls() {
@@ -37,7 +37,7 @@ class Jetpack_Sitemap_Stylist {
 		/**
 		 * Filters the layout stylesheet followed by optional localized overrides.
 		 *
-		 * @since $$next-version$$
+		 * @since 16.5
 		 * @param string[] $urls Stylesheet URLs in cascade order, before scheme normalization.
 		 */
 		$urls = (array) apply_filters( 'jetpack_sitemap_stylesheet_urls', $urls );
@@ -47,7 +47,7 @@ class Jetpack_Sitemap_Stylist {
 	/**
 	 * Render escaped stylesheet instructions for manual XML writers.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 * @return string XML processing instructions.
 	 */
 	public static function sitemap_stylesheet_xml() {
@@ -61,7 +61,7 @@ class Jetpack_Sitemap_Stylist {
 	/**
 	 * Provide a localized browser presentation without transforming the XML.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 * @return string CSS stylesheet.
 	 */
 	public static function sitemap_css() {
@@ -73,7 +73,7 @@ class Jetpack_Sitemap_Stylist {
 	/**
 	 * Provide translated labels and direction without making layout depend on PHP.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.5
 	 * @return string Localized CSS overrides.
 	 */
 	public static function sitemap_labels_css() {

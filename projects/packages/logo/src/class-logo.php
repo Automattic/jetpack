@@ -124,7 +124,8 @@ class Logo {
 	 * Return a base64 encoded SVG of the Jetpack logo using the current admin menu color.
 	 *
 	 * This mirrors the fallback order in WordPress's wp_color_scheme_settings(), whose
-	 * JavaScript output recolors data URI SVG icons after the page loads.
+	 * JavaScript output recolors data URI SVG icons after the page loads. On WordPress 7.2
+	 * and later the logo is an outline mark that matches core's line icons.
 	 *
 	 * @since 4.0.1
 	 *
@@ -149,6 +150,10 @@ class Logo {
 			add_action( 'admin_init', array( __CLASS__, 'set_admin_menu_logo' ), PHP_INT_MAX );
 		}
 
+		if ( null === $color_scheme && function_exists( 'add_action' ) ) {
+			add_action( 'admin_enqueue_scripts', array( __CLASS__, 'add_admin_menu_logo_style' ) );
+		}
+
 		if ( null === $color_scheme ) {
 			$color_scheme = function_exists( 'get_user_option' ) ? get_user_option( 'admin_color' ) : '';
 		}
@@ -163,10 +168,59 @@ class Logo {
 		} elseif ( ! empty( $_wp_admin_css_colors['modern']->icon_colors['base'] ) ) {
 			$color = $_wp_admin_css_colors['modern']->icon_colors['base'];
 		} else {
-			$color = '#a7aaad';
+			// Core's last-resort icon color changed in 7.2.
+			$color = self::has_line_style_menu_icons() ? '#c3c4c7' : '#a7aaad';
+		}
+
+		if ( self::has_line_style_menu_icons() ) {
+			return $this->get_base64_outline_logo( $color );
 		}
 
 		return $this->get_base64_logo( $color );
+	}
+
+	/**
+	 * Whether WordPress draws its admin menu icons in the line style that 7.2 introduced.
+	 *
+	 * @since 4.0.3
+	 *
+	 * @return bool
+	 */
+	private static function has_line_style_menu_icons() {
+		global $wp_version;
+
+		// Compare against '7.2-beta', not '7.2': version_compare() ranks the 7.2 betas and RCs below '7.2'.
+		return is_string( $wp_version ) && version_compare( $wp_version, '7.2-beta', '>=' );
+	}
+
+	/**
+	 * Return a base64 encoded SVG of the Jetpack mark as an outline ring with filled bolts, in the style of core's line icons.
+	 *
+	 * @since 4.0.4
+	 *
+	 * @param string $color The color of the logo.
+	 *
+	 * @return string
+	 */
+	private function get_base64_outline_logo( $color ) {
+		// Core draws data URI icons 20px wide, so this 20-unit viewBox matches its 24px inline icons 1:1.
+		// Fill only, with the ring's hole wound in reverse: core's svg-painter.js recolors fills, not strokes.
+		$logo = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="2 2 20 20"><path fill="' . $color . '" d="M12,4A8,8,0,1,1,12,20A8,8,0,1,1,12,4Z M12,5.5A6.5,6.5,0,1,0,12,18.5A6.5,6.5,0,1,0,12,5.5Z M11.5,7V13H8.5Z M12.5,17V11H15.5Z"/></svg>';
+
+		return 'data:image/svg+xml;base64,' . base64_encode( $logo ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- The encoded version is used as data URI to use the logo in CSS.
+	}
+
+	/**
+	 * Keep the Jetpack menu icon vertically centered with core's icons in the folded and mobile menus.
+	 *
+	 * Core shrinks the box of data URI menu icons to 30px there, while its other icons stay centered in 34px.
+	 *
+	 * @since 4.0.3
+	 *
+	 * @return void
+	 */
+	public static function add_admin_menu_logo_style() {
+		wp_add_inline_style( 'admin-menu', '#adminmenu #toplevel_page_jetpack div.wp-menu-image.svg{block-size:34px}' );
 	}
 
 	/**

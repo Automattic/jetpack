@@ -49,15 +49,23 @@ body.jetpack_page_jetpack-activity-log {
 		}
 	}
 
-	// Visual half of the free-tier "overlay" approach: the effect in
-	// ActivityLog/index.tsx marks DataViews' real `.dataviews__search`
-	// cluster (search input + filter toggle) `inert` and adds a `title`
-	// for the upgrade tooltip. `inert` natively blocks pointer +
-	// keyboard interaction and hides descendants from a11y, so this
-	// rule only carries the visual disabled state.
-	.dataviews__search[inert] {
-		opacity: 0.5;
-		cursor: not-allowed;
+	// Matches the size of the DataViews search field it stands in for.
+	.jp-activity-log__locked-search.components-button {
+		flex-basis: 210px;
+		gap: 4px;
+		justify-content: start;
+		padding-inline: 4px 8px;
+		border: 1px solid var(--wpds-color-stroke-surface-neutral);
+		font-weight: 400;
+
+		svg:dir(ltr) {
+			transform: scaleX(-1);
+		}
+	}
+
+	.jp-activity-log__locked-search.components-button,
+	.jp-activity-log__locked-filter.components-button {
+		color: var(--wpds-color-foreground-content-neutral-weak);
 	}
 
 	// DataViews renders its own surface; don't double-pad it.

@@ -5,6 +5,38 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.23] - 2026-12-21
+### Changed
+- Update dependencies.
+
+## [2.1.22] - 2026-12-17
+### Changed
+- Update dependencies.
+
+## [2.1.21] - 2026-12-17
+### Changed
+- Update dependencies. [#56335]
+
+## [2.1.20] - 2026-12-16
+### Changed
+- Update package dependencies. [#55217]
+
+## [2.1.19] - 2026-12-10
+### Changed
+- Update dependencies.
+
+## [2.1.18] - 2026-12-10
+### Changed
+- Update dependencies.
+
+## [2.1.17] - 2026-12-10
+### Changed
+- Update dependencies.
+
+## [2.1.16] - 2026-12-07
+### Changed
+- Update dependencies.
+
 ## [2.1.15] - 2026-12-04
 ### Changed
 - Update package dependencies. [#55619] [#55621]
@@ -1172,6 +1204,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Core: prepare utility for release
 
+[2.1.23]: https://github.com/Automattic/jetpack-shared-extension-utils/compare/2.1.22...2.1.23
+[2.1.22]: https://github.com/Automattic/jetpack-shared-extension-utils/compare/2.1.21...2.1.22
+[2.1.21]: https://github.com/Automattic/jetpack-shared-extension-utils/compare/2.1.20...2.1.21
+[2.1.20]: https://github.com/Automattic/jetpack-shared-extension-utils/compare/2.1.19...2.1.20
+[2.1.19]: https://github.com/Automattic/jetpack-shared-extension-utils/compare/2.1.18...2.1.19
+[2.1.18]: https://github.com/Automattic/jetpack-shared-extension-utils/compare/2.1.17...2.1.18
+[2.1.17]: https://github.com/Automattic/jetpack-shared-extension-utils/compare/2.1.16...2.1.17
+[2.1.16]: https://github.com/Automattic/jetpack-shared-extension-utils/compare/2.1.15...2.1.16
 [2.1.15]: https://github.com/Automattic/jetpack-shared-extension-utils/compare/2.1.14...2.1.15
 [2.1.14]: https://github.com/Automattic/jetpack-shared-extension-utils/compare/2.1.13...2.1.14
 [2.1.13]: https://github.com/Automattic/jetpack-shared-extension-utils/compare/2.1.12...2.1.13

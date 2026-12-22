@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-Comment: Send old Reader links to Features without a search on WoA, where the Reader row is hidden.
-

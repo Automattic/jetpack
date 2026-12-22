@@ -16,7 +16,7 @@ import {
 	reloadToTurnOn,
 } from './connect-resume';
 import { UpgradeButton } from './feature-paid';
-import { getFeatureManageUrl, getForcedReason, offersConnect } from './feature-state';
+import { getFeatureManageUrl, getForcedReason, isPlanLocked, offersConnect } from './feature-state';
 import { useFeaturesTracking } from './features-tracking-context';
 import styles from './styles.module.scss';
 import { useFeaturePlugin } from './use-main-features';
@@ -91,6 +91,54 @@ function PluginToggle( { state, origin, plugin, isOn, name, describedby }: Plugi
 			aria-label={ getSwitchLabel( isOn, name ) }
 			aria-describedby={ describedby }
 		/>
+	);
+}
+
+type PlanLockedActionProps = {
+	state: FeatureState;
+	describedby?: string;
+};
+
+/**
+ * The control the plan would bring, disabled and off, with the host's Upgrade beside it.
+ *
+ * A plan-driven feature has no switch of its own, so a switch stands in: it reads like every
+ * other card's control, and says the feature is off.
+ *
+ * @param {PlanLockedActionProps} props             - The component props.
+ * @param {FeatureState}          props.state       - Live state for the feature.
+ * @param {string}                props.describedby - Id of the element saying why it is disabled.
+ * @return The rendered component.
+ */
+function PlanLockedAction( { state, describedby }: PlanLockedActionProps ) {
+	const { name } = state.feature;
+
+	return (
+		<>
+			{ state.settingsEntry ? (
+				<Button
+					variant="minimal"
+					size="compact"
+					disabled
+					aria-label={ sprintf(
+						/* translators: %s is the feature name. */
+						__( 'Configure %s', 'jetpack-my-jetpack' ),
+						name
+					) }
+					aria-describedby={ describedby }
+				>
+					{ __( 'Configure', 'jetpack-my-jetpack' ) }
+				</Button>
+			) : (
+				<Switch
+					checked={ false }
+					disabled
+					aria-label={ getSwitchLabel( false, name ) }
+					aria-describedby={ describedby }
+				/>
+			) }
+			<UpgradeButton state={ state } asLink />
+		</>
 	);
 }
 
@@ -206,6 +254,10 @@ export function FeatureAction( { state, describedby, origin = 'card' }: FeatureA
 
 	if ( offersConnect( state ) ) {
 		return <ConnectButton state={ state } origin={ origin } />;
+	}
+
+	if ( isPlanLocked( state ) ) {
+		return <PlanLockedAction state={ state } describedby={ describedby } />;
 	}
 
 	switch ( control.kind ) {

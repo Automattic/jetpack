@@ -413,13 +413,24 @@ describe( 'Connectors card', () => {
 			expect( screen.getByText( copy ) ).toBeInTheDocument();
 		} );
 
-		it( 'shows why registration failed and lets the admin retry', async () => {
-			const { user } = renderCard( { state: neverConnected } );
+		it( 'shows why registration failed, records its code and lets the admin retry', async () => {
+			const { user, connection } = renderCard( { state: neverConnected } );
 			respondWith( { code: 'unknown_code', message: 'The site said no.' }, false );
 
 			await user.click( screen.getByRole( 'button', { name: 'Connect' } ) );
 
 			await expect( screen.findByText( 'The site said no.' ) ).resolves.toBeInTheDocument();
+			expect(
+				connection.trackConnectionEvent.mock.calls.filter(
+					( [ event ] ) => event === 'jetpack_connection_registration_error'
+				)
+			).toEqual( [
+				[
+					'jetpack_connection_registration_error',
+					'connectors',
+					{ error_code: 'unknown_code', viewer_connection_type: 'site_only' },
+				],
+			] );
 			expect( screen.getByRole( 'button', { name: 'Connect' } ) ).toBeEnabled();
 		} );
 
@@ -439,6 +450,26 @@ describe( 'Connectors card', () => {
 			).resolves.toBeInTheDocument();
 		} );
 
+		it.each( [
+			[ 'Connect', neverConnected ],
+			[ 'Connect account', unlinkedAdmin ],
+		] )( 'tracks a missing authorization URL when clicking %s', async ( button, state ) => {
+			const { user, connection } = renderCard( { state, search: '?connector=wordpress_com' } );
+			respondWith( {} );
+
+			await user.click( screen.getByRole( 'button', { name: button } ) );
+
+			await expect(
+				screen.findByText( 'No authorization URL received' )
+			).resolves.toBeInTheDocument();
+			expect( connection.trackConnectionEvent ).toHaveBeenCalledWith(
+				'jetpack_connection_registration_error',
+				'connectors',
+				{ error_code: 'missing_authorize_url', viewer_connection_type: 'site_only' }
+			);
+			expect( screen.getByRole( 'button', { name: button } ) ).toBeEnabled();
+		} );
+
 		it( 'shows the auth error the server passed back after an aborted authorization', () => {
 			renderCard( {
 				state: neverConnected,
@@ -448,13 +479,28 @@ describe( 'Connectors card', () => {
 			expect( screen.getByText( 'Authorization was cancelled.' ) ).toBeInTheDocument();
 		} );
 
-		it( 'shows the fallback message when the request never reaches the server', async () => {
-			const { user } = renderCard( { state: neverConnected } );
-			window.fetch.mockRejectedValueOnce( new TypeError( 'Failed to fetch' ) );
+		it.each( [
+			[ 'FetchNetworkError', () => Promise.reject( new TypeError( 'Failed to fetch' ) ) ],
+			[
+				'JsonParseError',
+				() =>
+					Promise.resolve( {
+						ok: false,
+						json: () => Promise.reject( new SyntaxError( 'Invalid JSON' ) ),
+					} ),
+			],
+		] )( 'shows the fallback message and tracks %s', async ( errorCode, response ) => {
+			const { user, connection } = renderCard( { state: neverConnected } );
+			window.fetch.mockImplementationOnce( response );
 
 			await user.click( screen.getByRole( 'button', { name: 'Connect' } ) );
 
 			await expect( screen.findByText( 'Site registration failed.' ) ).resolves.toBeInTheDocument();
+			expect( connection.trackConnectionEvent ).toHaveBeenCalledWith(
+				'jetpack_connection_registration_error',
+				'connectors',
+				{ error_code: errorCode, viewer_connection_type: 'site_only' }
+			);
 		} );
 
 		it( 'resets the button when the page comes back from the back/forward cache', async () => {
@@ -484,6 +530,20 @@ describe( 'Connectors card', () => {
 
 			expect( screen.queryByTestId( 'disconnect-user-dialog' ) ).not.toBeInTheDocument();
 			expect( console ).not.toHaveErrored();
+		} );
+
+		it( 'keeps the disconnect-site dialog open once the store records the disconnect', async () => {
+			const { user, connection } = renderCard( { search: '?connector=wordpress_com' } );
+			await user.click( screen.getByRole( 'button', { name: 'Disconnect site' } ) );
+
+			const { dispatch } = require( '@wordpress/data' );
+			act( () => {
+				dispatch( connection.CONNECTION_STORE_ID ).disconnectSiteSuccess();
+			} );
+
+			expect( screen.getByTestId( 'disconnect-dialog' ) ).toBeInTheDocument();
+			act( () => connection.DisconnectDialog.mock.lastCall[ 0 ].onDisconnected() );
+			await expectNavigation();
 		} );
 
 		it( 'reloads after a transfer only once the dialog closes', async () => {
@@ -687,7 +747,7 @@ describe( 'Connectors card', () => {
 		} );
 
 		it( 'asks before disconnecting the site', async () => {
-			const { user } = renderCard( { state: safeMode, data: { apiRoot: '/wp-json/' } } );
+			const { user } = renderCard( { state: { ...safeMode, apiRoot: '/wp-json/' } } );
 			await user.click( screen.getByRole( 'button', { name: 'Resolve' } ) );
 
 			await user.click( screen.getByRole( 'button', { name: 'Disconnect site' } ) );
@@ -704,6 +764,20 @@ describe( 'Connectors card', () => {
 				expect.objectContaining( { body: JSON.stringify( { isActive: false } ) } )
 			);
 			await expectNavigation();
+		} );
+
+		it( "shows the server's message when the disconnect fails", async () => {
+			const { user } = renderCard( { state: { ...safeMode, apiRoot: '/wp-json/' } } );
+			await user.click( screen.getByRole( 'button', { name: 'Resolve' } ) );
+			await user.click( screen.getByRole( 'button', { name: 'Disconnect site' } ) );
+			respondWith( { message: 'The site is already disconnected.' }, false );
+
+			await user.click( screen.getByRole( 'button', { name: 'Disconnect' } ) );
+
+			await expect(
+				screen.findByText( 'The site is already disconnected.' )
+			).resolves.toBeInTheDocument();
+			expect( screen.getByRole( 'button', { name: 'Disconnect site' } ) ).toBeEnabled();
 		} );
 
 		it.each( [

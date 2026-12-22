@@ -83,6 +83,7 @@ describe( 'Main routes that leave Settings once settings move out', () => {
 		[ '/writing', 'admin.php?page=my-jetpack#/features' ],
 		[ '/discussion', 'admin.php?page=my-jetpack&p=%2Ffeatures%3Fconfigure%3Dcomments' ],
 		[ '/traffic', 'admin.php?page=my-jetpack#/features' ],
+		[ '/earn', 'admin.php?page=my-jetpack#/features' ],
 		[ '/settings', 'admin.php?page=my-jetpack#/features' ],
 		[ '/privacy', 'profile.php#jetpack-privacy' ],
 	] )( 'sends %s to %s with the settings flag on and no tab left', ( route, destination ) => {
@@ -101,6 +102,7 @@ describe( 'Main routes that leave Settings once settings move out', () => {
 		'/writing',
 		'/discussion',
 		'/traffic',
+		'/earn',
 		'/settings',
 		'/privacy',
 	] )( 'keeps %s on Settings with the settings flag off', route => {
@@ -129,6 +131,7 @@ describe( 'Main routes that leave Settings once settings move out', () => {
 
 	it.each( [
 		[ '/traffic', 'while the Traffic tab is left', [ 'traffic' ], '' ],
+		[ '/earn', 'while the Monetize tab is left', [ 'earn' ], '' ],
 		[ '/settings', 'while a tab is left', [ 'security' ], '' ],
 		[ '/settings', 'for a search', [], '?term=sso' ],
 	] )( 'keeps %s on Settings %s', ( pathname, _when, remainingTabs, search ) => {

@@ -63,6 +63,7 @@ $allowed = array(
 		'wp-components',
 		'wp-compose',
 		'wp-element',
+		'wp-primitives',
 	),
 	'podcast-player' => array(
 		'wp-compose',

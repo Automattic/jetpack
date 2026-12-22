@@ -6,6 +6,7 @@ import { isBulkRemoveActive } from '../data/use-bulk-remove';
 import { isNarrowed } from '../lib/bulk-remove-scope';
 import type { BulkRemoveJob } from '../data/types';
 import type { JSX } from 'react';
+import './bulk-remove-notice.scss';
 
 // A finished removal stays on the screen for a day, so someone who left the page sees how it went.
 const SHOW_FINISHED_FOR_SECONDS = 24 * 60 * 60;
@@ -40,7 +41,7 @@ function writeDismissed( jobId: number ): void {
 
 type Props = {
 	job: BulkRemoveJob | null;
-	enabled?: boolean;
+	enabled: boolean;
 };
 
 /**
@@ -53,7 +54,7 @@ type Props = {
  * @param props.enabled - Whether the site can start a removal.
  * @return Notice, or null when there is nothing to show.
  */
-export default function BulkRemoveNotice( { job, enabled = false }: Props ): JSX.Element | null {
+export default function BulkRemoveNotice( { job, enabled }: Props ): JSX.Element | null {
 	const [ dismissed, setDismissed ] = useState( readDismissed );
 	const dismiss = useCallback( () => {
 		if ( job ) {
@@ -66,7 +67,7 @@ export default function BulkRemoveNotice( { job, enabled = false }: Props ): JSX
 		return null;
 	}
 
-	const matching = isNarrowed( job.filters ?? [], job.search ?? '' );
+	const matching = isNarrowed( job.filters, job.search );
 	const total = job.total;
 
 	if ( isBulkRemoveActive( job ) && ! job.stalled ) {
@@ -116,6 +117,7 @@ export default function BulkRemoveNotice( { job, enabled = false }: Props ): JSX
 						value={ total ? processed : null }
 						max={ total || 1 }
 						aria-label={ __( 'Subscriber removal progress', 'jetpack-newsletter' ) }
+						className="jetpack-newsletter__bulk-remove-progress"
 					>
 						<Progress.Track>
 							<Progress.Indicator />

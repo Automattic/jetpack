@@ -1,15 +1,14 @@
 import { isWpcomPlatformSite } from '@automattic/jetpack-script-data';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
-import { starFilled } from '@wordpress/icons';
+import { check, starFilled } from '@wordpress/icons';
 import { Link, ButtonLink, Text } from '@wordpress/ui';
 import { useCallback } from 'react';
 import { isOfflineFeatures } from '../../../data/utils/offline-features';
 import useAnalytics from '../../../hooks/use-analytics';
-import { hostSellsNothing } from '../../../utils/host-sells-nothing';
 import { getFeaturePricingHref } from '../utils';
 import { FeatureHighlights } from './feature-highlights';
-import { isPlanExpired } from './feature-state';
+import { getHostUpgradeUrl, isPlanExpired, isPlanLocked } from './feature-state';
 import { useFeaturesTracking } from './features-tracking-context';
 import { getModuleAvailability } from './module-availability';
 import styles from './styles.module.scss';
@@ -107,8 +106,9 @@ function getUpgradeLink(
 	}
 
 	// Tracked as `host`: a host's URL can carry the site's address.
-	if ( feature.upgrade?.url ) {
-		return { href: feature.upgrade.url, target: 'host' };
+	const hostUrl = getHostUpgradeUrl( feature );
+	if ( hostUrl ) {
+		return { href: hostUrl, target: 'host' };
 	}
 
 	// Empty when the site already pays for the feature; the catalog decides that, not the client.
@@ -119,13 +119,15 @@ function getUpgradeLink(
 
 type UpgradeButtonProps = {
 	state: FeatureState;
+	asLink?: boolean;
 };
 
 /**
  * The button that opens the pricing page for a feature, kept in the header so it never scrolls away.
  *
- * @param {UpgradeButtonProps} props       - The component props.
- * @param {FeatureState}       props.state - Live state for the feature.
+ * @param {UpgradeButtonProps} props        - The component props.
+ * @param {FeatureState}       props.state  - Live state for the feature.
+ * @param {boolean}            props.asLink - Styled as a link, beside a control the plan locks.
  * @return The rendered component, or null when there is nothing to sell.
  */
 export function UpgradeButton( props: UpgradeButtonProps ) {
@@ -138,11 +140,12 @@ export function UpgradeButton( props: UpgradeButtonProps ) {
 /**
  * Render an upgrade with connected analytics.
  *
- * @param props       - The props.
- * @param props.state - The feature state.
+ * @param props        - The props.
+ * @param props.state  - The feature state.
+ * @param props.asLink - Styled as a link rather than a button.
  * @return The upgrade button.
  */
-function TrackedUpgradeButton( { state }: UpgradeButtonProps ) {
+function TrackedUpgradeButton( { state, asLink }: UpgradeButtonProps ) {
 	const { feature } = state;
 	const { recordEvent } = useAnalytics();
 	const link = getUpgradeLink( state );
@@ -160,30 +163,65 @@ function TrackedUpgradeButton( { state }: UpgradeButtonProps ) {
 		return null;
 	}
 
+	const props = {
+		href: link.href,
+		onClick: onUpgrade,
+		// Upselling is not what the modal is open to reach, so focus skips it.
+		'data-feature-upgrade': true,
+		'aria-label': link.renew
+			? sprintf(
+					/* translators: %s is a feature name, such as "Backup". */
+					__( 'Renew the plan for %s', 'jetpack-my-jetpack' ),
+					feature.name
+				)
+			: sprintf(
+					/* translators: %s is a product name, such as "Jetpack Akismet Anti-spam". */
+					__( 'Upgrade to %s', 'jetpack-my-jetpack' ),
+					feature.upgrade?.name || feature.name
+				),
+		children: link.renew
+			? __( 'Renew', 'jetpack-my-jetpack' )
+			: __( 'Upgrade', 'jetpack-my-jetpack' ),
+	};
+
+	return asLink ? (
+		<Link { ...props } />
+	) : (
+		<ButtonLink { ...props } variant="outline" size="compact" />
+	);
+}
+
+type FeatureIncludedProps = {
+	feature: MainFeature;
+};
+
+/**
+ * Everything a feature does, under the plan the site already pays for, in place of the free and paid tiers.
+ *
+ * @param {FeatureIncludedProps} props         - The component props.
+ * @param {MainFeature}          props.feature - The feature the site pays for.
+ * @return The rendered component, or null when the catalog lists no highlights.
+ */
+export function FeatureIncluded( { feature }: FeatureIncludedProps ) {
+	const items = feature.included_highlights ?? [];
+
+	if ( ! items.length ) {
+		return null;
+	}
+
 	return (
-		<ButtonLink
-			href={ link.href }
-			onClick={ onUpgrade }
-			variant="outline"
-			size="compact"
-			// Upselling is not what the modal is open to reach, so focus skips it.
-			data-feature-upgrade
-			aria-label={
-				link.renew
+		<section className={ styles[ 'detail-section' ] }>
+			<Text variant="heading-sm" render={ <h3 /> }>
+				{ feature.included_with
 					? sprintf(
-							/* translators: %s is a feature name, such as "Backup". */
-							__( 'Renew the plan for %s', 'jetpack-my-jetpack' ),
-							feature.name
+							/* translators: %s is a plan or product name, such as "Jetpack Complete" or "Jetpack AI". */
+							__( 'Included with %s', 'jetpack-my-jetpack' ),
+							feature.included_with
 						)
-					: sprintf(
-							/* translators: %s is a product name, such as "Jetpack Akismet Anti-spam". */
-							__( 'Upgrade to %s', 'jetpack-my-jetpack' ),
-							feature.upgrade?.name || feature.name
-						)
-			}
-		>
-			{ link.renew ? __( 'Renew', 'jetpack-my-jetpack' ) : __( 'Upgrade', 'jetpack-my-jetpack' ) }
-		</ButtonLink>
+					: __( 'Included with your plan', 'jetpack-my-jetpack' ) }
+			</Text>
+			<FeatureHighlights items={ items } icon={ check } />
+		</section>
 	);
 }
 
@@ -207,8 +245,7 @@ export function FeaturePaid( { state }: FeaturePaidProps ) {
 	const showPlans =
 		! isWpcomPlatformSite() &&
 		! isPurchaseBlocked( state ) &&
-		! feature.upgrade?.url &&
-		! hostSellsNothing( feature.upgrade?.url ) &&
+		getHostUpgradeUrl( feature ) === null &&
 		! isPlanExpired( state ) &&
 		plans.length > 0;
 
@@ -216,10 +253,15 @@ export function FeaturePaid( { state }: FeaturePaidProps ) {
 		return null;
 	}
 
+	// A plan that locks a feature may itself be paid, so the heading says "upgrade", not "paid plan".
+	const heading = isPlanLocked( state )
+		? __( 'With an upgrade', 'jetpack-my-jetpack' )
+		: __( 'With a paid plan', 'jetpack-my-jetpack' );
+
 	return (
 		<section className={ styles[ 'detail-section' ] }>
 			<Text variant="heading-sm" render={ <h3 /> }>
-				{ __( 'With a paid plan', 'jetpack-my-jetpack' ) }
+				{ heading }
 			</Text>
 
 			{ highlights.length ? <FeatureHighlights items={ highlights } icon={ starFilled } /> : null }

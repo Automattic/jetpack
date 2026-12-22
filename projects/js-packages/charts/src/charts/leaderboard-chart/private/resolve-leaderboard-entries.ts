@@ -35,14 +35,28 @@ export function resolveLeaderboardEntries(
 	const magnitude = clampNegative ? ( value: number ) => Math.max( value, 0 ) : Math.abs;
 	const clamp = ( share: number ) => ( clampNegative ? Math.max( share, 0 ) : share );
 
-	const max = data.slice( 0, scaledCount ).reduce( ( largest, { currentValue, previousValue } ) => {
+	// A heading starts a section with a max of its own, which the entries past `scaledCount` draw against too.
+	const sectionOf: number[] = [];
+	const maxes: number[] = [ 0 ];
+	data.forEach( ( { currentValue, previousValue, heading }, index ) => {
+		if ( heading && index > 0 ) {
+			maxes.push( 0 );
+		}
+		const section = maxes.length - 1;
+		sectionOf.push( section );
+		if ( heading || index >= scaledCount ) {
+			return;
+		}
 		const previous = includePrevious && previousValue != null ? magnitude( previousValue ) : 0;
-		return Math.max( largest, magnitude( currentValue ), previous );
-	}, 0 );
+		maxes[ section ] = Math.max( maxes[ section ], magnitude( currentValue ), previous );
+	} );
 
 	return data.map( ( entry, index ) => {
 		const share = ( value: number ) => {
-			const derived = toShare( value, max );
+			if ( entry.heading ) {
+				return 0;
+			}
+			const derived = toShare( value, maxes[ sectionOf[ index ] ] );
 			return index < scaledCount ? derived : Math.max( -100, Math.min( 100, derived ) );
 		};
 		const passedOrDerivedPrevious =

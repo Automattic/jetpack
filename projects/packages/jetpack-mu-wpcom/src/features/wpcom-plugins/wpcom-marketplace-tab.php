@@ -249,6 +249,40 @@ function wpcom_marketplace_needs_plan() {
 }
 
 /**
+ * The software slugs of the products a plan with the Woo bundle includes.
+ *
+ * @return string[]
+ */
+function wpcom_marketplace_included_slugs() {
+	/**
+	 * Filters the Marketplace products a plan with the Woo bundle includes at no extra cost.
+	 *
+	 * @since 6.12.0
+	 *
+	 * @param string[] $slugs Software slugs.
+	 */
+	return (array) apply_filters( 'wpcom_marketplace_included_slugs', array( 'woocommerce-bookings', 'woocommerce-subscriptions' ) );
+}
+
+/**
+ * Whether this site's plan includes a product, so it installs it rather than buys it.
+ *
+ * Decided per request, never in the catalog: the catalog transient is shared by every user of the site.
+ *
+ * @param array $card Normalized product data.
+ * @return bool
+ */
+function wpcom_marketplace_is_included( array $card ) {
+	// The slug first, so only the bundle's cards pay for the feature check.
+	if ( ! in_array( (string) ( $card['slug'] ?? '' ), wpcom_marketplace_included_slugs(), true ) ) {
+		return false;
+	}
+
+	// A string, not a WPCOM_Features constant: an older wpcomsh has none, and a missing constant is fatal.
+	return function_exists( 'wpcom_site_has_feature' ) && wpcom_site_has_feature( 'woo-bundle-extensions' );
+}
+
+/**
  * The billing term the cards price and sell at, when a product has it.
  *
  * Checkout lets people change the term there with the product in front of them.
@@ -312,6 +346,13 @@ function wpcom_marketplace_card_description( array $card ) {
  * @return array{headline: string, note: string} Escaped markup, empty when there is nothing to show.
  */
 function wpcom_marketplace_price_rows( array $card ) {
+	if ( wpcom_marketplace_is_included( $card ) ) {
+		return array(
+			'headline' => '<span class="wpcom-marketplace-card__amount">' . esc_html__( 'Included with your plan', 'jetpack-mu-wpcom' ) . '</span>',
+			'note'     => '',
+		);
+	}
+
 	// The vendor sets a referral's price, so it gets Calypso's list-card wording, not the store's figures.
 	if ( Marketplace_Catalog::is_referral( $card ) ) {
 		return array(
@@ -360,7 +401,7 @@ function wpcom_marketplace_price_rows( array $card ) {
 }
 
 /**
- * The card's action, which is a purchase unless the plugin is already here.
+ * The card's action, which is a purchase unless the plugin is already here or the plan includes it.
  *
  * Installed products keep core's button: Marketplace_Products_Updater already gives
  * core the right package URL, so Activate, Update and Active all behave.
@@ -376,6 +417,17 @@ function wpcom_marketplace_card_button( array $card, $back_url = '' ) {
 		return function_exists( 'wp_get_plugin_action_button' )
 			? wp_get_plugin_action_button( $name, $card, true, true )
 			: '';
+	}
+
+	// The plan already pays for it. WordPress.com installs it, so there is no URL to follow.
+	if ( wpcom_marketplace_is_included( $card ) ) {
+		return sprintf(
+			'<button type="button" class="button button-compact wpcom-marketplace-card__include" data-wpcom-marketplace-track="included_install" data-wpcom-marketplace-slug="%s" aria-label="%s">%s</button>',
+			esc_attr( (string) $card['slug'] ),
+			/* translators: %s: Plugin name. */
+			esc_attr( sprintf( __( 'Install %s', 'jetpack-mu-wpcom' ), $name ) ),
+			esc_html__( 'Install', 'jetpack-mu-wpcom' )
+		);
 	}
 
 	/*
@@ -521,12 +573,12 @@ function wpcom_marketplace_body_class( $classes ) {
 /**
  * Says what these plugins are, above the cards.
  *
- * @deprecated $$next-version$$ The tab no longer has an intro.
+ * @deprecated 6.12.0 The tab no longer has an intro.
  *
  * @return void
  */
 function wpcom_marketplace_intro() {
-	_deprecated_function( __FUNCTION__, 'jetpack-mu-wpcom-$$next-version$$' );
+	_deprecated_function( __FUNCTION__, 'jetpack-mu-wpcom-6.12.0' );
 
 	printf(
 		'<p class="wpcom-marketplace-intro">%s</p>',

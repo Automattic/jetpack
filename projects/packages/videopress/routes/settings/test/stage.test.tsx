@@ -118,6 +118,7 @@ const freeTierState = ( overrides: Partial< FreeTierState > = {} ): FreeTierStat
 	videoCountKnown: true,
 	limit: 1,
 	isAtLimit: false,
+	isIneligible: false,
 	...overrides,
 } );
 
@@ -136,7 +137,9 @@ describe( 'Settings stage', () => {
 		render( <Stage /> );
 
 		expect(
-			screen.getByText( 'You’ve reached the free plan’s 1-video limit. Upgrade to upload more.' )
+			screen.getByText(
+				'You’ve reached the free plan’s 5-video limit. Delete a video or upgrade to upload more.'
+			)
 		).toBeInTheDocument();
 		expect( screen.getByRole( 'link', { name: 'Upgrade' } ) ).toBeInTheDocument();
 		expect( useVideoPressUpgrade ).toHaveBeenCalledWith( 'settings_at_limit' );
@@ -148,7 +151,9 @@ describe( 'Settings stage', () => {
 		render( <Stage /> );
 
 		expect(
-			screen.queryByText( 'You’ve reached the free plan’s 1-video limit. Upgrade to upload more.' )
+			screen.queryByText(
+				'You’ve reached the free plan’s 5-video limit. Delete a video or upgrade to upload more.'
+			)
 		).not.toBeInTheDocument();
 		expect( screen.queryByRole( 'link', { name: 'Upgrade' } ) ).not.toBeInTheDocument();
 	} );

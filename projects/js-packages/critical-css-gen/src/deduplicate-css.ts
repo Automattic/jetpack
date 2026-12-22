@@ -208,34 +208,38 @@ export function deduplicateCss( css: string ): string {
 		} );
 	};
 
-	const positionRegistrations = ( children: csstree.List< csstree.CssNode > ) => {
+	const isRegistrationBoundary = ( node: csstree.CssNode ) =>
+		node.type === 'Atrule' && [ 'layer', 'namespace', 'import' ].includes( nameOf( node ) );
+	const positionRegistrations = ( children: csstree.List< csstree.CssNode > ): boolean => {
+		let containsBoundary = false;
 		let start: csstree.ListItem< csstree.CssNode > | null | undefined;
 		children.forEach( ( node, item ) => {
 			if ( start === undefined ) {
 				start = item;
 			}
 			if ( isLayerStatement( node ) ) {
+				containsBoundary = true;
 				if ( item !== start ) {
 					children.remove( item );
 					children.insert( item, start );
 				} else {
 					start = item.next;
 				}
-			} else if (
-				csstree.find(
-					node,
-					child =>
-						child.type === 'Atrule' &&
-						[ 'layer', 'namespace', 'import' ].includes( nameOf( child ) )
-				)
-			) {
+				return;
+			}
+			// Use each block's result so parent groups do not search its contents again.
+			const boundary =
+				node.type === 'Atrule'
+					? ( node.block && positionRegistrations( node.block.children ) ) ||
+						isRegistrationBoundary( node )
+					: csstree.find( node, isRegistrationBoundary );
+			if ( boundary ) {
 				// Do not cross layer registrations or conditions containing order-sensitive declarations.
+				containsBoundary = true;
 				start = item.next;
 			}
-			if ( node.type === 'Atrule' && node.block ) {
-				positionRegistrations( node.block.children );
-			}
 		} );
+		return containsBoundary;
 	};
 
 	// Run after minification so it cannot discard the layer registration statements we retain.

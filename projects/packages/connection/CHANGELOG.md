@@ -5,6 +5,59 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [9.24.0] - 2026-12-21
+### Added
+- Health tests: Report when the site cannot verify WordPress.com's SSL certificate, and only recommend reconnecting when it can fix the failure. [#56301]
+
+### Changed
+- Connectors card: Disconnect the site through the connection store. [#55911]
+- Send connected users' role changes to WordPress.com signed with the blog token, so they reach it whoever makes the change, and hand the connection to another connected administrator when its owner is no longer one, where the site allows it. [#55840]
+- Update package dependencies. [#56457]
+
+## [9.23.2] - 2026-12-17
+### Changed
+- Update dependencies.
+
+## [9.23.1] - 2026-12-17
+### Changed
+- Update dependencies.
+
+## [9.23.0] - 2026-12-17
+### Fixed
+- Improve the security of requests to WordPress.com.
+
+## [9.22.0] - 2026-12-16
+### Added
+- Track failed connection attempts on the Connectors card, and record the connection entry point when site registration starts. [#55653]
+
+### Changed
+- Let any connected administrator transfer connection ownership from the Connectors card and the manage connection dialog, where the site allows it. [#55900]
+- Update package dependencies. [#55217]
+
+### Fixed
+- Options: Stop deleting the WordPress core site logo when Jetpack options are removed. [#56051]
+
+## [9.21.3] - 2026-12-10
+### Changed
+- Update dependencies.
+
+## [9.21.2] - 2026-12-10
+### Changed
+- Update dependencies.
+
+## [9.21.1] - 2026-12-10
+### Fixed
+- SSO: Stop hiding the fields of other plugins that reuse the login form, such as the Two-Factor code step. [#55892]
+
+## [9.21.0] - 2026-12-09
+### Changed
+- Send request signatures in a header instead of the URL by default. Sites can define `JETPACK_CLIENT__AUTH_LOCATION` as `query_string` to opt out.
+- Signed requests: Require a plain host and an unambiguous request URI before checking the signature.
+
+## [9.20.1] - 2026-12-07
+### Changed
+- Safe Mode: Show the logos of the plugins that share the connection, followed by "Safe Mode", in the admin bar item when the connection-idc-screen feature flag is on. [#55844]
+
 ## [9.20.0] - 2026-12-04
 ### Added
 - Client: Add a method that sends several WordPress.com REST API reads as the site in parallel. [#55398]
@@ -2306,6 +2359,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Separate the connection library into its own package.
 
+[9.24.0]: https://github.com/Automattic/jetpack-connection/compare/v9.23.2...v9.24.0
+[9.23.2]: https://github.com/Automattic/jetpack-connection/compare/v9.23.1...v9.23.2
+[9.23.1]: https://github.com/Automattic/jetpack-connection/compare/v9.23.0...v9.23.1
+[9.23.0]: https://github.com/Automattic/jetpack-connection/compare/v9.22.0...v9.23.0
+[9.22.0]: https://github.com/Automattic/jetpack-connection/compare/v9.21.3...v9.22.0
+[9.21.3]: https://github.com/Automattic/jetpack-connection/compare/v9.21.2...v9.21.3
+[9.21.2]: https://github.com/Automattic/jetpack-connection/compare/v9.21.1...v9.21.2
+[9.21.1]: https://github.com/Automattic/jetpack-connection/compare/v9.21.0...v9.21.1
+[9.21.0]: https://github.com/Automattic/jetpack-connection/compare/v9.20.1...v9.21.0
+[9.20.1]: https://github.com/Automattic/jetpack-connection/compare/v9.20.0...v9.20.1
 [9.20.0]: https://github.com/Automattic/jetpack-connection/compare/v9.19.1...v9.20.0
 [9.19.1]: https://github.com/Automattic/jetpack-connection/compare/v9.19.0...v9.19.1
 [9.19.0]: https://github.com/Automattic/jetpack-connection/compare/v9.18.3...v9.19.0

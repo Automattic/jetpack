@@ -95,7 +95,7 @@ function configure_promos() {
  * Every registered promo, not every available one: an import map entry downloads nothing, and the
  * admin shell builds this map on pages where a promo's availability rule has no business running.
  *
- * @since $$next-version$$
+ * @since 0.21.0
  *
  * @param array $boot_dependencies Boot dependencies for the page.
  * @return array Updated boot dependencies.
@@ -140,7 +140,7 @@ function inject_promos_script_data( array $data ): array {
 
 			if ( null === $section ) {
 				/* translators: 1: Promo slug. 2: Namespaced dashboard section ID. */
-				_doing_it_wrong( __FUNCTION__, esc_html( sprintf( __( 'Promo "%1$s" targets the unregistered dashboard section "%2$s".', 'jetpack-premium-analytics-pkg' ), $promo->slug, $promo->target ) ), 'jetpack-premium-analytics-$$next-version$$' );
+				_doing_it_wrong( __FUNCTION__, esc_html( sprintf( __( 'Promo "%1$s" targets the unregistered dashboard section "%2$s".', 'jetpack-premium-analytics-pkg' ), $promo->slug, $promo->target ) ), 'jetpack-premium-analytics-0.21.0' );
 				continue;
 			}
 

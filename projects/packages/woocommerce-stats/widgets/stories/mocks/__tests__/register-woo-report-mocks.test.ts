@@ -2,21 +2,38 @@
  * External dependencies
  */
 import apiFetch from '@wordpress/api-fetch';
+import { addQueryArgs } from '@wordpress/url';
 /**
  * Internal dependencies
  */
+import { fetchReportBookings } from '../../../../src/reports/api/report-bookings-fetch';
 import { fetchReportConversionRate } from '../../../../src/reports/api/report-conversion-rate-fetch';
+import { fetchReportCouponsByDate } from '../../../../src/reports/api/report-coupons-by-date-fetch';
+import { fetchReportCoupons } from '../../../../src/reports/api/report-coupons-fetch';
+import { fetchReportCustomersByDate } from '../../../../src/reports/api/report-customers-by-date-fetch';
 import { fetchReportCustomers } from '../../../../src/reports/api/report-customers-fetch';
+import { fetchReportOrders } from '../../../../src/reports/api/report-orders-fetch';
 import { fetchReportProducts } from '../../../../src/reports/api/report-products-fetch';
+import { fetchReportVisitorsByLocation } from '../../../../src/reports/api/report-visitors-by-location-fetch';
+import {
+	FULFILLED_ORDERS_FILTER,
+	PAYMENT_STATUS_FILTERS,
+	UNFULFILLED_ORDERS_FILTER,
+} from '../../../../src/reports/utils/order-filters';
 import {
 	BOOKINGS_FILTER,
 	PHYSICAL_PRODUCTS_FILTER,
 } from '../../../../src/reports/utils/product-filters';
+import refusals from '../../../../tests/fixtures/report-refusals.json';
 import { storyReportParams } from '../../story-report-params';
 import {
 	forceWooReportState,
+	forceWooReportStates,
 	registerWooReportMocks,
+	setWooReportMockPlan,
 	setWooReportMockState,
+	withMockedSite,
+	withRealToday,
 	WOO_REPORT_PATHS,
 } from '../register-woo-report-mocks';
 import type { APIFetchMiddleware } from '@wordpress/api-fetch';
@@ -205,6 +222,47 @@ it( 'moves the margin and keeps total sales above net sales', async () => {
 	);
 } );
 
+describe( 'orders report filtered by order status', () => {
+	const ordersParams = { ...PRIMARY_WINDOW, interval: STORY_PARAMS.interval };
+
+	it( 'splits the store between fulfilled and unfulfilled orders', async () => {
+		const store = await fetchReportOrders( ordersParams );
+		const fulfilled = await fetchReportOrders( {
+			...ordersParams,
+			filters: [ FULFILLED_ORDERS_FILTER ],
+		} );
+		const unfulfilled = await fetchReportOrders( {
+			...ordersParams,
+			filters: [ UNFULFILLED_ORDERS_FILTER ],
+		} );
+
+		const storeOrders = Number( store.summary.orders_no );
+		const fulfilledOrders = Number( fulfilled.summary.orders_no );
+		const unfulfilledOrders = Number( unfulfilled.summary.orders_no );
+
+		expect( unfulfilledOrders ).toBeGreaterThan( 0 );
+		expect( unfulfilledOrders ).toBeLessThan( fulfilledOrders );
+		// Each bucket rounds its own count, so the two sides sum to the store within a few orders.
+		expect( Math.abs( fulfilledOrders + unfulfilledOrders - storeOrders ) ).toBeLessThan(
+			store.data.length
+		);
+	} );
+
+	it( 'adds pending orders to the unpaid revenue only for the payment status filter', async () => {
+		const store = await fetchReportOrders( ordersParams );
+		const withPending = await fetchReportOrders( {
+			...ordersParams,
+			filters: PAYMENT_STATUS_FILTERS,
+		} );
+
+		expect( Number( withPending.summary.unpaid_net_sales ) ).toBeGreaterThan(
+			Number( store.summary.unpaid_net_sales )
+		);
+		expect( withPending.summary.paid_net_sales ).toBe( store.summary.paid_net_sales );
+		expect( withPending.summary.refunds ).toBe( store.summary.refunds );
+	} );
+} );
+
 it( 'ranks products by net revenue and honours `limit`', async () => {
 	const { data } = await request< ProductsResponse >( productsPath( PRIMARY_WINDOW ) );
 	const revenues = data.map( row => Number( row.product_net_revenue ) );
@@ -291,6 +349,119 @@ describe( 'customers new-returning report', () => {
 			);
 			expect( Number( bookings.summary[ field ] ) ).toBeGreaterThan( 0 );
 		}
+	} );
+} );
+
+const couponParams = ( reportWindow: ReportWindow ) => ( {
+	...reportWindow,
+	interval: STORY_PARAMS.interval,
+} );
+
+it( 'reads lower with and without coupons in the comparison window, as strings', async () => {
+	const primary = await fetchReportCouponsByDate( couponParams( PRIMARY_WINDOW ) );
+	const comparison = await fetchReportCouponsByDate( couponParams( COMPARISON_WINDOW ) );
+
+	expect( primary.data ).toHaveLength( daysInWindow( PRIMARY_WINDOW ) );
+	for ( const field of [ 'sales_with_coupon', 'sales_without_coupon' ] as const ) {
+		expect( typeof primary.summary[ field ] ).toBe( 'string' );
+		expect( typeof primary.data[ 0 ][ field ] ).toBe( 'string' );
+		expect( Number( comparison.summary[ field ] ) ).toBeLessThan(
+			Number( primary.summary[ field ] )
+		);
+		expect( Number( comparison.summary[ field ] ) ).toBeGreaterThan( 0 );
+	}
+} );
+
+describe( 'coupons report', () => {
+	it( 'ranks more coupons than a widget charts by total sales, as strings', async () => {
+		const { data } = await fetchReportCoupons( couponParams( PRIMARY_WINDOW ) );
+		const sales = data.map( row => Number( row.total_sales ) );
+
+		expect( data.length ).toBeGreaterThan( 3 );
+		expect( sales ).toEqual( [ ...sales ].sort( ( a, b ) => b - a ) );
+		data.forEach( row => {
+			expect( typeof row.total_sales ).toBe( 'string' );
+			expect( typeof row.orders_count ).toBe( 'string' );
+		} );
+	} );
+
+	it( 'gives every coupon a different figure in the comparison window', async () => {
+		const primary = await fetchReportCoupons( couponParams( PRIMARY_WINDOW ) );
+		const comparison = await fetchReportCoupons( couponParams( COMPARISON_WINDOW ) );
+		const earlier = new Map( comparison.data.map( row => [ row.coupon_code, row.total_sales ] ) );
+
+		primary.data.forEach( row => {
+			expect( earlier.has( row.coupon_code ) ).toBe( true );
+			expect( earlier.get( row.coupon_code ) ).not.toBe( row.total_sales );
+		} );
+		expect( Number( comparison.summary.total_sales ) ).toBeLessThan(
+			Number( primary.summary.total_sales )
+		);
+	} );
+} );
+
+it.each( [
+	'attendance_status_booked',
+	'attendance_status_checked_in',
+	'attendance_status_no_show',
+	'status_cancelled',
+] as const )( 'reads %s lower in the comparison window, as a string', async field => {
+	const params = { interval: STORY_PARAMS.interval };
+	const primary = await fetchReportBookings( { ...PRIMARY_WINDOW, ...params } );
+	const comparison = await fetchReportBookings( { ...COMPARISON_WINDOW, ...params } );
+
+	expect( typeof primary.summary[ field ] ).toBe( 'string' );
+	expect( typeof primary.data[ 0 ][ field ] ).toBe( 'string' );
+	expect( Number( comparison.summary[ field ] ) ).toBeGreaterThan( 0 );
+	expect( Number( comparison.summary[ field ] ) ).toBeLessThan(
+		Number( primary.summary[ field ] )
+	);
+} );
+
+describe( 'customers by date report', () => {
+	const customersParams = ( reportWindow: ReportWindow ) => ( {
+		...reportWindow,
+		interval: STORY_PARAMS.interval,
+	} );
+
+	it( 'splits the customers of every bucket into new and returning, as strings', async () => {
+		const { data, summary } = await fetchReportCustomersByDate( customersParams( PRIMARY_WINDOW ) );
+		const rowTotal = data.reduce( ( total, row ) => total + Number( row.total_customers ), 0 );
+
+		expect( data ).toHaveLength( daysInWindow( PRIMARY_WINDOW ) );
+		[ summary, ...data ].forEach( row => {
+			expect( typeof row.total_customers ).toBe( 'string' );
+			expect( typeof row.new_customers ).toBe( 'string' );
+			expect( typeof row.returning_customers ).toBe( 'string' );
+			expect( Number( row.new_customers ) + Number( row.returning_customers ) ).toBe(
+				Number( row.total_customers )
+			);
+		} );
+		expect( Number( summary.total_customers ) ).toBe( rowTotal );
+		expect( Number( summary.new_customers ) ).toBeGreaterThan( 0 );
+	} );
+
+	it( 'never counts more customers in a bucket than the orders report has orders', async () => {
+		const customers = await fetchReportCustomersByDate( customersParams( PRIMARY_WINDOW ) );
+		const orders = await fetchReportOrders( customersParams( PRIMARY_WINDOW ) );
+
+		customers.data.forEach( ( row, index ) => {
+			expect( row.orders_count ).toBe( orders.data[ index ].orders_no );
+			expect( Number( row.total_customers ) ).toBeLessThanOrEqual( Number( row.orders_count ) );
+		} );
+		expect( customers.data.some( row => row.total_customers === '0' ) ).toBe( true );
+		expect( customers.summary.total_net_sales ).toBe( orders.summary.orders_value_net );
+	} );
+
+	it( 'serves fewer customers of both types for the comparison window', async () => {
+		const primary = await fetchReportCustomersByDate( customersParams( PRIMARY_WINDOW ) );
+		const comparison = await fetchReportCustomersByDate( customersParams( COMPARISON_WINDOW ) );
+
+		( [ 'new_customers', 'returning_customers' ] as const ).forEach( field =>
+			expect( Number( comparison.summary[ field ] ) ).toBeLessThan(
+				Number( primary.summary[ field ] )
+			)
+		);
 	} );
 } );
 
@@ -516,15 +687,60 @@ it( 'answers the by-product attribution endpoint flat, one window at a time', as
 	expect( Number( comparison.data[ 0 ].value ) ).toBeLessThan( Number( primary.data[ 0 ].value ) );
 } );
 
+describe( 'visitors by location report', () => {
+	const locationParams = ( reportWindow: ReportWindow ) => ( {
+		...reportWindow,
+		interval: STORY_PARAMS.interval,
+		group_by: 'country' as const,
+		limit: 15,
+	} );
+
+	it( 'ranks countries by visitors as strings and honours `limit`', async () => {
+		const { data, summary } = await fetchReportVisitorsByLocation(
+			locationParams( PRIMARY_WINDOW )
+		);
+		const visitors = data.map( row => Number( row.visitors ) );
+
+		expect( data ).toHaveLength( 15 );
+		expect( visitors ).toEqual( [ ...visitors ].sort( ( a, b ) => b - a ) );
+		data.forEach( row => expect( typeof row.visitors ).toBe( 'string' ) );
+		expect( Number( summary?.visitors ) ).toBeGreaterThan(
+			visitors.reduce( ( total, value ) => total + value, 0 )
+		);
+	} );
+
+	it( 'serves fewer visitors and no row for a new country in the comparison window', async () => {
+		const primary = await fetchReportVisitorsByLocation( locationParams( PRIMARY_WINDOW ) );
+		const comparison = await fetchReportVisitorsByLocation( locationParams( COMPARISON_WINDOW ) );
+		const codes = ( report: typeof primary ) => report.data.map( row => row.country_code );
+
+		expect( Number( comparison.summary?.visitors ) ).toBeLessThan(
+			Number( primary.summary?.visitors )
+		);
+		expect( codes( primary ) ).toContain( 'JP' );
+		expect( codes( comparison ) ).not.toContain( 'JP' );
+	} );
+} );
+
 it( 'falls through for a path it does not own', async () => {
 	await expect( request( '/wp/v2/settings' ) ).resolves.toBe( FELL_THROUGH );
-	await expect( request( `${ REPORTS }/coupons` ) ).resolves.toBe( FELL_THROUGH );
+	await expect( request( `${ REPORTS }/taxes` ) ).resolves.toBe( FELL_THROUGH );
 } );
 
 describe( 'setWooReportMockState', () => {
 	afterEach( () => {
 		setWooReportMockState( 'orders/by-date', null );
 		setWooReportMockState( 'products', null );
+		setWooReportMockState( WOO_REPORT_PATHS.coupons, null );
+	} );
+
+	it( 'leaves a report alone when the forced path is only a prefix of its own', async () => {
+		setWooReportMockState( WOO_REPORT_PATHS.coupons, 'error' );
+
+		const params = couponParams( PRIMARY_WINDOW );
+
+		await expect( fetchReportCoupons( params ) ).rejects.toMatchObject( { status: 403 } );
+		await expect( fetchReportCouponsByDate( params ) ).resolves.toHaveProperty( 'data' );
 	} );
 
 	it( 'rejects with a 403 permission envelope for `error`', async () => {
@@ -543,6 +759,12 @@ describe( 'setWooReportMockState', () => {
 			code: 'no_connection',
 			data: { status: 403 },
 		} );
+	} );
+
+	it( 'rejects with the refusal the proxy answers for `needs-connection`', async () => {
+		setWooReportMockState( 'orders/by-date', 'needs-connection' );
+
+		await expect( request( PRIMARY_ORDERS ) ).rejects.toEqual( refusals.needs_connection );
 	} );
 
 	it( 'resolves with no rows for `empty`', async () => {
@@ -583,6 +805,224 @@ describe( 'setWooReportMockState', () => {
 	} );
 } );
 
+describe( 'setWooReportMockPlan', () => {
+	afterEach( () => {
+		setWooReportMockPlan( null );
+	} );
+
+	it( 'refuses a limited report only for a window that starts before the plan', async () => {
+		setWooReportMockPlan( 'free' );
+
+		await expect( request( visitorsPath( COMPARISON_WINDOW ) ) ).rejects.toMatchObject( {
+			code: 'jetpack_stats_requires_plan',
+			data: {
+				...refusals.jetpack_stats_requires_plan.data,
+				earliest_date: PRIMARY_WINDOW.from.slice( 0, 10 ),
+			},
+		} );
+		await expect( request( visitorsPath( PRIMARY_WINDOW ) ) ).resolves.toHaveProperty( 'data' );
+		await expect( request( ordersPath( COMPARISON_WINDOW ) ) ).resolves.toHaveProperty( 'data' );
+	} );
+} );
+
+const REFUSED = 'jetpack_stats_requires_plan';
+
+const outcomeOf = ( path: string ) =>
+	request( path ).then(
+		() => 'served',
+		( error: { code?: string } ) => error.code
+	);
+
+describe( 'withMockedSite', () => {
+	let restore = () => {};
+
+	afterEach( () => restore() );
+
+	it.each( [
+		[
+			'follows the toolbar plan on a story viewed on its own',
+			{ sitePlan: 'free' },
+			'story',
+			REFUSED,
+		],
+		[ 'sets no limit on a docs page', { sitePlan: 'free' }, 'docs', 'served' ],
+		[ 'sets no limit for a value that names no plan', { sitePlan: 'toString' }, 'story', 'served' ],
+		[
+			'follows the toolbar connection on a story viewed on its own',
+			{ siteConnection: 'disconnected' },
+			'story',
+			'no_connection',
+		],
+		[ 'keeps the connection on a docs page', { siteConnection: 'disconnected' }, 'docs', 'served' ],
+	] )( '%s', async ( _name, globals, viewMode, outcome ) => {
+		restore = withMockedSite( { globals, viewMode } );
+
+		await expect( outcomeOf( visitorsPath( COMPARISON_WINDOW ) ) ).resolves.toBe( outcome );
+
+		restore();
+
+		await expect( outcomeOf( visitorsPath( COMPARISON_WINDOW ) ) ).resolves.toBe( 'served' );
+	} );
+
+	it.each( [
+		[ 'a report', PRIMARY_ORDERS, refusals.no_connection ],
+		[
+			'a report that names its provider',
+			`${ PRIMARY_ORDERS }&provider=auto`,
+			refusals.needs_connection,
+		],
+	] )(
+		'refuses %s as the proxy does on a site without a connection',
+		async ( _name, path, refusal ) => {
+			restore = withMockedSite( {
+				globals: { siteConnection: 'disconnected', siteDataSource: 'wpcom' },
+				viewMode: 'story',
+			} );
+
+			await expect( request( path ) ).rejects.toEqual( refusal );
+		}
+	);
+
+	describe( 'the data source', () => {
+		const channel = { emit: jest.fn() };
+		const scope = globalThis as { __STORYBOOK_ADDONS_CHANNEL__?: typeof channel };
+		const LOCAL_FIELDS = '&report_fields=orders_no,total_sales';
+		const AUTO_ORDERS = `${ ordersPath( COMPARISON_WINDOW ) }&provider=auto`;
+		const AUTO_VISITORS = `${ visitorsPath( COMPARISON_WINDOW ) }&provider=auto`;
+
+		beforeEach( () => {
+			scope.__STORYBOOK_ADDONS_CHANNEL__ = channel;
+		} );
+
+		afterEach( () => {
+			delete scope.__STORYBOOK_ADDONS_CHANNEL__;
+		} );
+
+		it.each( [
+			[ 'a paid, connected site', {}, AUTO_ORDERS + LOCAL_FIELDS, 'wpcom', null ],
+			[ 'a free site', { sitePlan: 'free' }, AUTO_ORDERS + LOCAL_FIELDS, 'local', null ],
+			[ 'a free site', { sitePlan: 'free' }, AUTO_VISITORS, 'wpcom', 'plan' ],
+			[
+				'a disconnected site',
+				{ siteConnection: 'disconnected' },
+				AUTO_ORDERS + LOCAL_FIELDS,
+				'local',
+				null,
+			],
+			[
+				'a disconnected site',
+				{ siteConnection: 'disconnected' },
+				AUTO_VISITORS,
+				'wpcom',
+				'connection',
+			],
+			[
+				'a field the store lacks',
+				{ sitePlan: 'free' },
+				`${ AUTO_ORDERS }${ LOCAL_FIELDS },total_items_refunded`,
+				'wpcom',
+				null,
+			],
+			[ 'a whole report', { sitePlan: 'free' }, AUTO_ORDERS, 'wpcom', null ],
+			[
+				'a param the store lacks',
+				{ sitePlan: 'free' },
+				`${ AUTO_ORDERS }${ LOCAL_FIELDS }&status=completed`,
+				'wpcom',
+				null,
+			],
+			[
+				'a site set to local',
+				{ siteDataSource: 'local' },
+				AUTO_ORDERS + LOCAL_FIELDS,
+				'local',
+				null,
+			],
+			[ 'a site set to local', { siteDataSource: 'local' }, AUTO_VISITORS, null, 'source' ],
+			[
+				'a request without a provider',
+				{ siteDataSource: 'local' },
+				ordersPath( COMPARISON_WINDOW ) + LOCAL_FIELDS,
+				'wpcom',
+				null,
+			],
+		] )( 'of %s with %j: %s', async ( _name, globals, path, provider, refusal ) => {
+			restore = withMockedSite( { id: path, globals, viewMode: 'story' } );
+
+			await request( path ).catch( () => {} );
+
+			expect( channel.emit ).toHaveBeenLastCalledWith( expect.any( String ), [
+				expect.objectContaining( { provider, refusal } ),
+			] );
+		} );
+
+		it( 'lists two requests for one report and period apart', async () => {
+			const local = AUTO_ORDERS + LOCAL_FIELDS;
+			const remote = `${ AUTO_ORDERS }&report_fields=total_items_refunded`;
+			restore = withMockedSite( {
+				id: 'two-requests',
+				globals: { sitePlan: 'free' },
+				viewMode: 'story',
+			} );
+
+			await request( local );
+			await request( remote );
+
+			expect( channel.emit ).toHaveBeenLastCalledWith( expect.any( String ), [
+				expect.objectContaining( { fields: 'orders_no, total_sales', provider: 'local' } ),
+				expect.objectContaining( { fields: 'total_items_refunded', provider: 'wpcom' } ),
+			] );
+		} );
+
+		it( 'lists the filter that tells two requests for one report and period apart', async () => {
+			const interval = `interval=${ STORY_PARAMS.interval }`;
+			restore = withMockedSite( { id: 'two-filters', globals: {}, viewMode: 'story' } );
+
+			await request( addQueryArgs( AUTO_ORDERS, { filters: [ FULFILLED_ORDERS_FILTER ] } ) );
+			await request( addQueryArgs( AUTO_ORDERS, { filters: [ UNFULFILLED_ORDERS_FILTER ] } ) );
+
+			expect( channel.emit ).toHaveBeenLastCalledWith( expect.any( String ), [
+				expect.objectContaining( { params: [ interval, 'fulfillment_status = fulfilled' ] } ),
+				expect.objectContaining( {
+					params: [ interval, 'fulfillment_status IN unfulfilled, no_fulfillments' ],
+				} ),
+			] );
+		} );
+	} );
+} );
+
+describe( 'withRealToday', () => {
+	const windowFrom = ( day: string ): ReportWindow => ( {
+		from: `${ day }T00:00:00.000+00:00`,
+		to: '2026-12-10T23:59:59.999+00:00',
+	} );
+
+	afterEach( () => {
+		jest.useRealTimers();
+		setWooReportMockPlan( null );
+	} );
+
+	it( 'counts the days of the plan back from the real day', async () => {
+		jest.useFakeTimers( { now: Date.parse( '2026-12-10T12:00:00Z' ) } );
+		setWooReportMockPlan( 'free' );
+
+		const restore = withRealToday();
+
+		await expect( outcomeOf( visitorsPath( windowFrom( '2026-11-11' ) ) ) ).resolves.toBe(
+			'served'
+		);
+		await expect( outcomeOf( visitorsPath( windowFrom( '2026-11-10' ) ) ) ).resolves.toBe(
+			REFUSED
+		);
+
+		restore();
+
+		await expect( outcomeOf( visitorsPath( windowFrom( '2026-11-10' ) ) ) ).resolves.toBe(
+			'served'
+		);
+	} );
+} );
+
 describe( 'forceWooReportState', () => {
 	afterEach( () => {
 		jest.useRealTimers();
@@ -603,6 +1043,43 @@ describe( 'forceWooReportState', () => {
 
 		await Promise.all( [
 			expect( unmatched.afterEach() ).rejects.toThrow( /No request matched/ ),
+			jest.advanceTimersByTimeAsync( 1000 ),
+		] );
+	} );
+} );
+
+describe( 'forceWooReportStates', () => {
+	const FORCED = [ WOO_REPORT_PATHS.ordersByDate, WOO_REPORT_PATHS.sessionsByDate ];
+	const PRIMARY_VISITORS = visitorsPath( PRIMARY_WINDOW );
+
+	afterEach( () => {
+		jest.useRealTimers();
+		FORCED.forEach( forced => setWooReportMockState( forced, null ) );
+	} );
+
+	it( 'forces every listed report and releases them all on cleanup', async () => {
+		const clear = forceWooReportStates( FORCED, 'empty' ).beforeEach();
+
+		await expect( request( PRIMARY_ORDERS ) ).resolves.toMatchObject( { data: [] } );
+		await expect( request( PRIMARY_VISITORS ) ).resolves.toMatchObject( { data: [] } );
+
+		clear();
+
+		const visitors = await request< VisitorsResponse >( PRIMARY_VISITORS );
+		expect( visitors.data ).toHaveLength( daysInWindow( PRIMARY_WINDOW ) );
+	} );
+
+	it( 'fails the story naming only the forced report no request matched', async () => {
+		const hooks = forceWooReportStates( FORCED, 'error' );
+		hooks.beforeEach();
+		await request( PRIMARY_ORDERS ).catch( () => {} );
+
+		jest.useFakeTimers();
+
+		await Promise.all( [
+			expect( hooks.afterEach() ).rejects.toThrow(
+				`No request matched the forced report path "${ WOO_REPORT_PATHS.sessionsByDate }",`
+			),
 			jest.advanceTimersByTimeAsync( 1000 ),
 		] );
 	} );

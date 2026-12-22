@@ -188,12 +188,22 @@ publishes no gates gets `OPEN_DATE_POLICY`.
 
 ### `getSectionDatePolicy( section )`
 
-Returns `getStatsDatePolicy()` for a dashboard section whose registration sets
-`follows_plan_date_limits` (Traffic, and the reports and ranges opened on it), and
-`OPEN_DATE_POLICY` for any other.
-`isPlanDateLimitedSection( section )` answers the same question as a boolean.
+Returns the date policy a dashboard section follows: the `data_policy` its registration
+declares, else `getStatsDatePolicy()` when it sets `follows_plan_date_limits` (Traffic, and the
+reports and ranges opened on it), else `OPEN_DATE_POLICY`.
 
 **Returns:** `StatsDatePolicy`
+
+### `getSurfaceDatePolicy( surface )`
+
+Returns the date policy of a dashboard section or a report page, and the copy its registration
+declares beside what the policy locks. A page that declares no policy follows its section. See
+[Report data policy](../../docs/report-data-policy.md).
+
+- `surface.section`: `string | undefined` - A dashboard section's slug
+- `surface.page`: a page record, which carries a `DataPolicyDeclaration` and its `dashboard_section`
+
+**Returns:** `{ datePolicy, upsell? }` - `upsell` is set when the policy is a declared one
 
 ### `applyStatsDatePolicy( params, policy, landingPresetId? )`
 
@@ -218,14 +228,15 @@ own by default), or the policy's fallback when the policy locks it.
 
 ### `isPresetLockedByPolicy( presetId, policy )`
 
-Returns whether the policy locks a preset. Either date limit locks every single-year preset.
+Returns whether the policy locks a preset. A policy that limits the window locks every
+single-year preset.
 
 **Returns:** `boolean`
 
 ### `isDateLimitedPolicy( policy )`
 
-Returns whether the policy sets any limit: a locked feature, or a locked bucket. `OPEN_DATE_POLICY`
-sets none.
+Returns whether the policy sets any limit: a limited window, a locked bucket, or a withheld
+comparison. `OPEN_DATE_POLICY` sets none.
 
 **Returns:** `boolean`
 
@@ -233,8 +244,30 @@ sets none.
 
 The date options the surface's plan locks, as `DateLimits`: the policy's `lockedPresetIds`,
 `earliestDate` and `lockedIntervals`, plus the `upsell` for locked periods and the
-`intervalUpsell` for locked chart intervals, each copy carrying its own `onUpgradeClick`.
+`intervalUpsell` for locked chart intervals, each copy carrying its own `action`.
 The date controls read it through `useReportScope()`; absent where the host applies no limits.
+
+### `datePolicyFromDataPolicy( policy, timeZone )`
+
+Turns a `ReportDataPolicy` into a `StatsDatePolicy`, so the date controls and
+`applyStatsDatePolicy()` read a declared policy as they read the plan's. Its fallback preset is
+the longest of the last 365, 90, 30 or 7 days the period still allows, else today. See
+[Report data policy](../../docs/report-data-policy.md).
+
+- `policy`: `ReportDataPolicy | null | undefined` - What the data allows; none sets no limit
+- `timeZone`: `string` - The site's reporting timezone
+
+**Returns:** `StatsDatePolicy`
+
+### `reportScopeFromDatePolicy( datePolicy, upsell? )`
+
+Turns a date policy into what `ReportScopeProvider` takes: the `dateLimits` and
+`offersComparison` that reflect it.
+
+- `datePolicy`: `StatsDatePolicy`
+- `upsell`: `{ period?, intervals? }` - The `DateLimitUpsellCopy` beside the locked periods and the locked intervals
+
+**Returns:** `{ dateLimits?, offersComparison }`
 
 ### Period changes a widget sets
 
@@ -339,11 +372,13 @@ This package exports the following public API:
 - `deriveComparisonRange` - The comparison window a range offers for a comparison preset, else its previous period
 - `getStatsDatePolicy` - The date limits the site's plan sets
 - `getSectionDatePolicy` - The date limits a dashboard section follows
-- `isPlanDateLimitedSection` - Whether a dashboard section's dates follow the plan
+- `getSurfaceDatePolicy` - The date limits a dashboard section or a report page follows, and their declared copy
 - `applyStatsDatePolicy` - Keep report params within a date policy
 - `getPolicyDefaultPreset` - The preset a page opens on within a date policy
 - `isPresetLockedByPolicy` - Whether a date policy locks a preset
 - `isDateLimitedPolicy` - Whether a date policy sets any limit
+- `datePolicyFromDataPolicy` - The date policy a data policy sets
+- `reportScopeFromDatePolicy` - What a report scope takes to reflect a date policy
 - `downloadReport` - Download one report as a CSV file
 
 ### Core Settings
@@ -360,7 +395,8 @@ This package exports the following public API:
 - `LockableInterval` - A bucket a plan can lock (`week`, `month`, `quarter`, `year`)
 - `IntervalRange` - A range as the interval helpers read it (`preset`, `from`, `to`)
 - `IntervalExtension` - The buckets a widget adds to its range (`extra`) or lists unpickable with a hint (`unavailable`)
-- `StatsDatePolicy` - The date limits a plan sets: open, the last 7 days, or no long presets
+- `StatsDatePolicy` - The date limits a plan or a data policy sets
 - `DateLimitFeature` - The Stats gate a date limit comes from
 - `DateLimits` - The date limits a report scope declares to its controls
-- `DateLimitUpsellCopy` - The copy, links and upgrade callback of an upsell beside locked date options
+- `DateLimitUpsellCopy` - The copy, link and action of an upsell beside locked date options
+- `ReportDataPolicy` - What the data of a report allows: its period, its intervals and its comparison
