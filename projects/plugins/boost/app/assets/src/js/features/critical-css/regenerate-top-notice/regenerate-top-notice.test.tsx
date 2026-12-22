@@ -8,9 +8,11 @@ let mockReason: string | null;
 let mockStatus: string;
 let mockGenerating: boolean;
 let mockModule: { active: boolean; available: boolean };
+let mockCloudCss: { active: boolean; available: boolean };
+let mockProviders: { status: string }[];
 
 jest.mock( '../lib/stores/critical-css-state', () => ( {
-	useCriticalCssState: () => [ { status: mockStatus, providers: [] } ],
+	useCriticalCssState: () => [ { status: mockStatus, providers: mockProviders } ],
 	useRegenerateCriticalCssAction: () => ( { mutate: mockRegenerate } ),
 } ) );
 jest.mock( '../lib/stores/suggest-regenerate', () => ( {
@@ -20,7 +22,7 @@ jest.mock( '../critical-css-context/critical-css-context-provider', () => ( {
 	useLocalCriticalCssGeneratorStatus: () => ( { isGenerating: mockGenerating } ),
 } ) );
 jest.mock( '$features/module/lib/stores', () => ( {
-	useSingleModuleState: () => [ mockModule ],
+	useSingleModuleState: ( slug: string ) => [ slug === 'cloud_css' ? mockCloudCss : mockModule ],
 } ) );
 jest.mock( '$lib/utils/analytics', () => ( { recordBoostEvent: jest.fn() } ) );
 
@@ -31,11 +33,12 @@ beforeEach( () => {
 	mockStatus = 'generated';
 	mockGenerating = false;
 	mockModule = { active: true, available: true };
+	mockCloudCss = { active: false, available: false };
+	mockProviders = [];
 	mockRegenerate.mockClear();
 	setCount.mockClear();
 	Object.assign( window, { jetpackMenuBadges: { setCount } } );
-	document.body.innerHTML =
-		'<span data-jp-menu-badge="jetpack-boost" data-jp-menu-count="2"></span>';
+	document.body.innerHTML = '';
 } );
 
 test( 'says why, and Regenerate starts a run and moves to its progress', () => {
@@ -72,15 +75,40 @@ test.each( [
 	expect( screen.queryByText( 'Regenerate Critical CSS' ) ).toBeNull();
 } );
 
-test.each( [
-	[ 'drops by one once Critical CSS no longer needs regenerating', 'plugin_change', null, 1 ],
-	[ 'rises by one when a change on the page makes it needed', null, 'cornerstone_page_saved', 3 ],
-] )( 'the menu badge %s', ( _case, from, to, expected ) => {
-	mockReason = from;
-	const { rerender } = render( <RegenerateTopNotice />, { reactStrictMode: true } );
-	expect( setCount ).not.toHaveBeenCalled();
+const off = { active: false, available: false };
+const on = { active: true, available: true };
 
-	mockReason = to;
+test.each( [
+	[ 'a needed regeneration', 1, () => {} ],
+	[
+		'a page that failed',
+		1,
+		() => ( ( mockReason = null ), ( mockProviders = [ { status: 'error' } ] ) ),
+	],
+	[ 'both', 2, () => ( mockProviders = [ { status: 'success' }, { status: 'error' } ] ) ],
+	[
+		'a Cloud CSS failure',
+		1,
+		() => ( ( mockModule = off ), ( mockCloudCss = on ), ( mockStatus = 'error' ) ),
+	],
+	[
+		'nothing while Critical CSS is off',
+		0,
+		() => ( ( mockModule = off ), ( mockStatus = 'error' ) ),
+	],
+] )( 'the menu badge counts %s', ( _case, expected, arrange ) => {
+	arrange();
+	render( <RegenerateTopNotice /> );
+	expect( setCount ).toHaveBeenLastCalledWith( 'jetpack-boost', expected );
+} );
+
+test( 'the menu badge keeps counting failed pages once regeneration is no longer needed', () => {
+	mockProviders = [ { status: 'error' } ];
+	const { rerender } = render( <RegenerateTopNotice /> );
+	mockReason = null;
 	rerender( <RegenerateTopNotice /> );
-	expect( setCount.mock.calls ).toEqual( [ [ 'jetpack-boost', expected ] ] );
+	expect( setCount.mock.calls ).toEqual( [
+		[ 'jetpack-boost', 2 ],
+		[ 'jetpack-boost', 1 ],
+	] );
 } );

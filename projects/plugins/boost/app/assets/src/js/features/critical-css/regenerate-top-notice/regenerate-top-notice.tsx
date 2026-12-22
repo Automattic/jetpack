@@ -6,9 +6,9 @@ import {
 	useRegenerateCriticalCssAction,
 } from '../lib/stores/critical-css-state';
 import { useRegenerationReason } from '../lib/stores/suggest-regenerate';
+import { useMenuBadge } from '../lib/use-menu-badge';
 import { RegenerateCriticalCssSuggestion } from '../regenerate-critical-css-suggestion/regenerate-critical-css-suggestion';
 import { useSingleModuleState } from '$features/module/lib/stores';
-import { adjustMenuBadge } from '$lib/utils/adjust-menu-badge';
 import { recordBoostEvent } from '$lib/utils/analytics';
 
 /**
@@ -25,13 +25,7 @@ export default function RegenerateTopNotice() {
 	// The same check the server makes before it counts this in the menu badge.
 	const needsRegeneration = Boolean( criticalCss?.active && criticalCss.available && reason );
 
-	const wasCounted = useRef( needsRegeneration );
-	useEffect( () => {
-		if ( wasCounted.current !== needsRegeneration ) {
-			wasCounted.current = needsRegeneration;
-			adjustMenuBadge( needsRegeneration ? 1 : -1 );
-		}
-	}, [ needsRegeneration ] );
+	useMenuBadge( needsRegeneration );
 
 	// Generation runs in this tab, so show its progress and its "don't leave this page" message.
 	const startedHere = useRef( false );
