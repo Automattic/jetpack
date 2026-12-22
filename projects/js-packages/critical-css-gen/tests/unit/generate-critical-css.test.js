@@ -67,6 +67,7 @@ describe( 'Stylesheet order', () => {
 	const override = '.top{font-size:32px}';
 	const layeredReset = '@layer reset{.top{color:red}}';
 	const layeredTheme = '@layer theme{.top{color:#00f}}';
+	const layeredOverride = '@layer override{.top{color:green}}';
 
 	let browserInterface;
 
@@ -141,6 +142,7 @@ describe( 'Stylesheet order', () => {
 
 	it.each( [
 		[ 'puts a stylesheet new to a later page where that page links it', [ 'ac', 'abc' ], 'abc' ],
+		[ 'puts a stylesheet new to a later page first if that page does', [ 'b', 'ab' ], 'ab' ],
 		[ 'follows a later page that relates two unrelated stylesheets', [ 'ac', 'bc', 'ba' ], 'bac' ],
 		[ 'falls back to first-seen order where pages disagree', [ 'ab', 'ba' ], 'ab' ],
 		[ 'keeps agreed positions around a disagreement', [ 'ab', 'ba', 'ca' ], 'cab' ],
@@ -214,6 +216,30 @@ describe( 'Stylesheet order', () => {
 			},
 			'@media screen{' + base + '}' + theme + base,
 		],
+		[
+			'keeps the first page right when only a later page repeats it',
+			{
+				[ firstPage ]: [ '/base.css', '/plain.css' ],
+				[ secondPage ]: [ '/base.css', '/plain.css', '/base.css' ],
+			},
+			base + theme,
+		],
+		[
+			'keeps the first page right when later pages do not repeat it',
+			{
+				[ firstPage ]: [ '/base.css', '/plain.css', '/base.css' ],
+				[ secondPage ]: [ '/base.css', '/plain.css' ],
+			},
+			theme + base,
+		],
+		[
+			'keeps the media query each page links it with',
+			{
+				[ firstPage ]: [ { url: '/base.css', media: 'screen' }, '/plain.css' ],
+				[ secondPage ]: [ '/base.css', '/plain.css' ],
+			},
+			'@media screen{' + base + '}' + base + theme,
+		],
 	] )( 'A repeated stylesheet %s', async ( _case, includes, expected ) => {
 		const result = generate( includes, {
 			'/reset.css': { css: layeredReset, delay: 10 },
@@ -228,6 +254,31 @@ describe( 'Stylesheet order', () => {
 
 		await jest.runAllTimersAsync();
 		await expect( result ).resolves.toEqual( [ expected, [] ] );
+	} );
+
+	it( 'Registers a layer new to a later page where that page links it', async () => {
+		const result = generate(
+			{
+				[ firstPage ]: [ '/reset.css', '/override.css' ],
+				[ secondPage ]: [ '/reset.css', '/theme.css', '/override.css' ],
+			},
+			{
+				'/reset.css': { css: layeredReset, delay: 10 },
+				'/theme.css': { css: layeredTheme, delay: 10 },
+				'/override.css': { css: layeredOverride, delay: 10 },
+			}
+		);
+
+		await jest.runAllTimersAsync();
+		await expect( result ).resolves.toEqual( [
+			'@layer reset;' +
+				layeredReset +
+				'@layer theme;' +
+				layeredTheme +
+				'@layer override;' +
+				layeredOverride,
+			[],
+		] );
 	} );
 
 	it( 'Reads every stylesheet link from a page, including repeated ones', () => {

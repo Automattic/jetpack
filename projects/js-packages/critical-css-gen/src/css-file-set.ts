@@ -11,7 +11,7 @@ type CSSFile = {
 	css: string;
 	ast: StyleAST;
 	pages: Set< string >;
-	// One entry per time a single page links this CSS.
+	// One entry per time a single page links this CSS, last link first.
 	copies: CSSFileCopy[];
 };
 
@@ -48,12 +48,13 @@ export class CSSFileSet {
 		// Keep every copy of a repeated stylesheet: its first sets the @layer order, its last wins the cascade.
 		const copyCounts = new Map< CSSFile, number >();
 		const pageOrder: CSSFileCopy[] = [];
-		for ( const file of files ) {
+		// Count from the last copy, which decides the cascade, so it lines up with the same CSS on other pages.
+		for ( const file of files.reverse() ) {
 			if ( file ) {
 				const index = copyCounts.get( file ) ?? 0;
 				copyCounts.set( file, index + 1 );
 				file.copies[ index ] ??= { file };
-				pageOrder.push( file.copies[ index ] );
+				pageOrder.unshift( file.copies[ index ] );
 			}
 		}
 
