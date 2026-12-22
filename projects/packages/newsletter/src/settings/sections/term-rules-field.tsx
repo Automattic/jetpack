@@ -18,7 +18,7 @@ const MODE_ITEMS: Array< { value: TermMode; label: string } > = [
 ];
 
 /** Offered when the site's taxonomies fail to load. */
-const BUILT_IN_TAXONOMIES: RuleTaxonomy[] = [
+export const BUILT_IN_TAXONOMIES: RuleTaxonomy[] = [
 	{
 		slug: 'category',
 		restBase: 'categories',
