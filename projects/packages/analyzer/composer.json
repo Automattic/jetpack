@@ -9,7 +9,7 @@
 	],
 	"require": {
 		"php": ">=7.4",
-		"nikic/php-parser": "^4.19"
+		"nikic/php-parser": "^5.0"
 	},
 	"repositories": [
 		{

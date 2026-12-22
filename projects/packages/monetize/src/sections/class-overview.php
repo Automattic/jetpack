@@ -50,6 +50,7 @@ class Overview implements Dashboard_Section {
 			'upgradeCommission' => $is_wpcom && ! self::has_hundred_year_plan() ? 0 : 0.02,
 			// WordPress.com's upgrade flow with every higher plan, since the shared upgrade link asks for the Ads feature.
 			'feeUpgradeUrl'     => $is_wpcom ? self::get_wpcom_upgrade_url() : '',
+			'isWpcomStaging'    => $is_wpcom && (bool) get_option( 'wpcom_is_staging_site' ),
 		);
 	}
 

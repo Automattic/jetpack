@@ -162,23 +162,32 @@ function forwardCellClickToRowButton( event: MouseEvent< HTMLDivElement > ) {
 	event.currentTarget.querySelector< HTMLButtonElement >( ':scope > button' )?.click();
 }
 
+// Level 3 sits under the dashboard widget's own title, an h2.
+const headingProps = { role: 'heading', 'aria-level': 3 } as const;
+
 const BarLabel = ( {
 	label,
 	isInteractiveRow,
+	isHeading = false,
 }: {
 	label: LeaderboardEntry[ 'label' ];
 	isInteractiveRow: boolean;
-} ) => (
-	<>
-		{ typeof label === 'string' ? (
-			<Text className={ styles.label } title={ isInteractiveRow ? label : undefined }>
-				{ label }
-			</Text>
-		) : (
-			label
-		) }
-	</>
-);
+	isHeading?: boolean;
+} ) => {
+	if ( typeof label !== 'string' ) {
+		return isHeading ? <div { ...headingProps }>{ label }</div> : <>{ label }</>;
+	}
+
+	return (
+		<Text
+			className={ styles.label }
+			title={ isInteractiveRow ? label : undefined }
+			{ ...( isHeading ? headingProps : undefined ) }
+		>
+			{ label }
+		</Text>
+	);
+};
 
 /** The largest negative and positive share magnitudes, which size each side of zero. */
 type DivergingScale = { negative: number; positive: number };
@@ -285,8 +294,12 @@ const BarWithLabel = ( {
 			} ) }
 			data-testid={ divergingScale ? 'leaderboard-chart-diverging-row' : undefined }
 		>
-			<BarLabel label={ entry.label } isInteractiveRow={ Boolean( entry.onClick ) } />
-			{ bars }
+			<BarLabel
+				label={ entry.label }
+				isInteractiveRow={ Boolean( entry.onClick ) }
+				isHeading={ entry.heading }
+			/>
+			{ ! entry.heading && bars }
 		</div>
 	);
 };
@@ -423,6 +436,17 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 		);
 	const shouldFitRows = fitRows && isMeasurable;
 
+	// A heading whose rows are all hidden goes with them, so a section never ends at its heading.
+	const shownCount = useMemo( () => {
+		const pinned = new Set( pinnedIndices );
+		const leading = ( data ?? [] ).filter( ( _, index ) => ! pinned.has( index ) );
+		let count = fittedCount;
+		while ( count > 0 && count < leading.length && leading[ count - 1 ].heading ) {
+			count--;
+		}
+		return count;
+	}, [ data, pinnedIndices, fittedCount ] );
+
 	// Where each row sits once rows are hidden: among the leading rows, or in the tail after
 	// them, which opens with the overflow row when there is one.
 	const rowSlots = useMemo( () => {
@@ -440,12 +464,13 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 		}
 		// Empty for one render when the data shrinks, until the rows are measured again.
 		// Pinned rows past the shown tail fold in too; the overflow row holds the tail's first slot.
-		const hidden = data.filter( ( _, index ) => {
+		// A heading sums rows of its own, so it never adds to the overflow row.
+		const hidden = data.filter( ( entry, index ) => {
 			const slot = rowSlots[ index ];
-			return slot.position >= ( slot.tail ? tailCount : fittedCount );
+			return ! entry.heading && slot.position >= ( slot.tail ? tailCount : shownCount );
 		} );
 		return hidden.length > 0 ? getOverflowEntry( hidden ) : undefined;
-	}, [ shouldFitRows, needsOverflow, getOverflowEntry, data, rowSlots, fittedCount, tailCount ] );
+	}, [ shouldFitRows, needsOverflow, getOverflowEntry, data, rowSlots, shownCount, tailCount ] );
 
 	// The overflow row draws against the rows' scale without setting it, so their bars keep their length.
 	const resolvedData = useMemo(
@@ -602,7 +627,7 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 						[ styles[ 'leaderboardChart__content--fit' ] ]: shouldFitRows,
 					} ) }
 				>
-					{ shouldFitRows && fittedCount + tailCount === 0 && ! allSeriesHidden && (
+					{ shouldFitRows && shownCount + tailCount === 0 && ! allSeriesHidden && (
 						// Overlaid, not swapped in: the rows must stay laid out to stay measurable.
 						<div className={ clsx( styles.emptyState, styles.fitEmptyState ) }>
 							{ __( 'Not enough space to display data', 'jetpack-charts' ) }
@@ -663,7 +688,7 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 								const isOverflowRow = rowIndex === rowSlots.length;
 								const slot = isOverflowRow ? OVERFLOW_ROW_SLOT : rowSlots[ rowIndex ];
 								const isShown =
-									! shouldFitRows || slot.position < ( slot.tail ? tailCount : fittedCount );
+									! shouldFitRows || slot.position < ( slot.tail ? tailCount : shownCount );
 								// Hidden rows go last so the tail closes up to the shown ones.
 								const rowStyle = shouldFitRows
 									? {
@@ -801,7 +826,7 @@ const LeaderboardChartInternal: FC< LeaderboardChartProps > = ( {
 										role="listitem"
 										{ ...rowMarker }
 										style={ rowStyle }
-										className={ styles.row }
+										className={ clsx( styles.row, entry.heading && styles.headingRow ) }
 									>
 										{ rowCells }
 									</div>

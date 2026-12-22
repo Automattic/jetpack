@@ -28,7 +28,7 @@
 		"@automattic/explat-client-react-helpers": "0.1.2",
 		"@wordpress/api-fetch": "8.2.0",
 		"@wordpress/url": "5.2.0",
-		"cookie": "1.0.2",
+		"cookie": "2.0.2",
 		"debug": "4.4.3",
 		"react": "19.3.0",
 		"wpcom-proxy-request": "^7.0.7"

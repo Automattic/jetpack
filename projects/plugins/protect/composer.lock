@@ -740,7 +740,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/connection",
-                "reference": "2970a5f74ed673d7588d46ee4b50493283817fde"
+                "reference": "4a9d157ad7bfd8b145bc17419ead62ec7d7a38b1"
             },
             "require": {
                 "automattic/jetpack-a8c-mc-stats": "@dev",
@@ -769,7 +769,7 @@
             "type": "jetpack-library",
             "extra": {
                 "branch-alias": {
-                    "dev-trunk": "9.23.x-dev"
+                    "dev-trunk": "9.24.x-dev"
                 },
                 "changelogger": {
                     "link-template": "https://github.com/Automattic/jetpack-connection/compare/v${old}...v${new}"
@@ -1429,7 +1429,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/my-jetpack",
-                "reference": "7add8da0283ad35627bb8136447b4f1027b5ffa4"
+                "reference": "cc0e58a0db2f01a16b3063cbbea4fe47179ea8ae"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -1467,7 +1467,7 @@
             "type": "jetpack-library",
             "extra": {
                 "branch-alias": {
-                    "dev-trunk": "6.23.x-dev"
+                    "dev-trunk": "6.24.x-dev"
                 },
                 "changelogger": {
                     "link-template": "https://github.com/Automattic/jetpack-my-jetpack/compare/${old}...${new}"
@@ -1713,7 +1713,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/protect",
-                "reference": "6a92d822ddcf47f8cd5bc8f3ea764a09a547c40d"
+                "reference": "5f74814c6329c594c337ad21fd8e613bb8fab512"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -1741,7 +1741,7 @@
             "type": "jetpack-library",
             "extra": {
                 "branch-alias": {
-                    "dev-trunk": "0.8.x-dev"
+                    "dev-trunk": "0.9.x-dev"
                 },
                 "changelogger": {
                     "link-template": "https://github.com/Automattic/jetpack-protect/compare/v${old}...v${new}"

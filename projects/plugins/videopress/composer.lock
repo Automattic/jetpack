@@ -620,7 +620,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/connection",
-                "reference": "2970a5f74ed673d7588d46ee4b50493283817fde"
+                "reference": "4a9d157ad7bfd8b145bc17419ead62ec7d7a38b1"
             },
             "require": {
                 "automattic/jetpack-a8c-mc-stats": "@dev",
@@ -649,7 +649,7 @@
             "type": "jetpack-library",
             "extra": {
                 "branch-alias": {
-                    "dev-trunk": "9.23.x-dev"
+                    "dev-trunk": "9.24.x-dev"
                 },
                 "changelogger": {
                     "link-template": "https://github.com/Automattic/jetpack-connection/compare/v${old}...v${new}"
@@ -1245,7 +1245,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/my-jetpack",
-                "reference": "7add8da0283ad35627bb8136447b4f1027b5ffa4"
+                "reference": "cc0e58a0db2f01a16b3063cbbea4fe47179ea8ae"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -1283,7 +1283,7 @@
             "type": "jetpack-library",
             "extra": {
                 "branch-alias": {
-                    "dev-trunk": "6.23.x-dev"
+                    "dev-trunk": "6.24.x-dev"
                 },
                 "changelogger": {
                     "link-template": "https://github.com/Automattic/jetpack-my-jetpack/compare/${old}...${new}"
@@ -1902,12 +1902,13 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/videopress",
-                "reference": "cfdad2e5ef20e1e8e7af598b7d1773c65b6505ab"
+                "reference": "27872fbd708eea23780d88dac730455f617a4073"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
                 "automattic/jetpack-assets": "@dev",
                 "automattic/jetpack-connection": "@dev",
+                "automattic/jetpack-feature-flags": "@dev",
                 "automattic/jetpack-my-jetpack": "@dev",
                 "automattic/jetpack-plans": "@dev",
                 "automattic/jetpack-status": "@dev",
@@ -1929,7 +1930,7 @@
             "type": "jetpack-library",
             "extra": {
                 "branch-alias": {
-                    "dev-trunk": "0.69.x-dev"
+                    "dev-trunk": "0.70.x-dev"
                 },
                 "changelogger": {
                     "link-template": "https://github.com/Automattic/jetpack-videopress/compare/v${old}...v${new}"

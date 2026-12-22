@@ -93,7 +93,7 @@ class Utils {
 	/**
 	 * Get string representation of a passed object
 	 *
-	 * @param any $object Any object type.
+	 * @param mixed $object Any value.
 	 * @return string
 	 */
 	public static function maybe_stringify( $object ) {

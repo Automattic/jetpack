@@ -29975,7 +29975,7 @@ namespace SebastianBergmann\Diff\Output;
 abstract class AbstractChunkOutputBuilder implements \SebastianBergmann\Diff\Output\DiffOutputBuilderInterface
 {
     /**
-     * @return array<int, positive-int>
+     * @return array<non-negative-int, non-negative-int>
      */
     protected function getCommonChunks(array $diff, int $lineThreshold = 5): array
     {

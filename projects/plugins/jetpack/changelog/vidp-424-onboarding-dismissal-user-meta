@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-VideoPress: Stop the onboarding modal from reopening in new browsers after it is dismissed.

@@ -43,7 +43,7 @@
 	"extra": {
 		"autorelease": true,
 		"branch-alias": {
-			"dev-trunk": "2.3.x-dev"
+			"dev-trunk": "2.4.x-dev"
 		},
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/jetpack-podcast/compare/v${old}...v${new}"
