@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import MediaBrowser from '../index';
 
 jest.mock( '@automattic/jetpack-shared-extension-utils', () => ( {
@@ -28,42 +29,39 @@ const renderBrowser = ( props = {} ) =>
 		/>
 	);
 
-const selectFirst = count => {
-	for ( let i = 0; i < count; i++ ) {
-		fireEvent.click( screen.getByRole( 'option', { name: `Select item: Photo ${ i }` } ) );
-	}
-};
-
 describe( 'MediaBrowser selection limit', () => {
-	it( 'blocks new selections at the limit but still allows deselecting', () => {
-		renderBrowser();
-		selectFirst( 50 );
-
-		fireEvent.click( screen.getByRole( 'option', { name: 'Select item: Photo 50' } ) );
-		expect( screen.getByRole( 'option', { name: 'Select item: Photo 50' } ) ).toHaveAttribute(
-			'aria-checked',
-			'false'
-		);
-		expect( screen.getByRole( 'option', { name: 'Deselect item: Photo 0' } ) ).toHaveAttribute(
-			'aria-checked',
-			'true'
-		);
-
-		fireEvent.click( screen.getByRole( 'option', { name: 'Deselect item: Photo 0' } ) );
-		expect( screen.getByRole( 'option', { name: 'Select item: Photo 0' } ) ).toHaveAttribute(
-			'aria-checked',
-			'false'
-		);
+	it( 'keeps the selected items at the limit and allows a new selection after deselecting', async () => {
+		const user = userEvent.setup( { delay: null } );
+		const onCopy = jest.fn();
+		renderBrowser( { onCopy } );
+		for ( let i = 0; i < 49; i++ ) {
+			await user.click( screen.getByRole( 'option', { name: `Select item: Photo ${ i }` } ) );
+		}
 		expect( screen.queryByText( LIMIT_MESSAGE ) ).not.toBeInTheDocument();
-	} );
 
-	it.each( [
-		[ 'below the limit', 49, false ],
-		[ 'at the limit', 50, true ],
-	] )( 'shows the limit message only at the limit (%s)', ( _, count, shown ) => {
-		renderBrowser();
-		selectFirst( count );
+		await user.click( screen.getByRole( 'option', { name: 'Select item: Photo 49' } ) );
+		expect( screen.getByRole( 'status' ) ).toHaveTextContent( LIMIT_MESSAGE );
 
-		expect( screen.getByRole( 'status' ).textContent ).toBe( shown ? LIMIT_MESSAGE : '' );
+		await user.click( screen.getByRole( 'option', { name: 'Select item: Photo 50' } ) );
+		expect( screen.getByRole( 'option', { name: 'Select item: Photo 50' } ) ).not.toBeChecked();
+		expect( screen.getByRole( 'option', { name: 'Deselect item: Photo 0' } ) ).toBeChecked();
+
+		await user.click( screen.getByRole( 'option', { name: 'Deselect item: Photo 0' } ) );
+		expect( screen.getByRole( 'option', { name: 'Select item: Photo 0' } ) ).not.toBeChecked();
+		expect( screen.queryByText( LIMIT_MESSAGE ) ).not.toBeInTheDocument();
+
+		await user.click( screen.getByRole( 'option', { name: 'Select item: Photo 50' } ) );
+		await user.click( screen.getByRole( 'button', { name: 'Select' } ) );
+		expect( onCopy ).toHaveBeenCalledWith( media.slice( 1 ) );
+	}, 30000 );
+
+	it( 'preserves single selection behavior', async () => {
+		const user = userEvent.setup();
+		const onCopy = jest.fn();
+		renderBrowser( { multiple: false, onCopy } );
+		await user.click( screen.getByRole( 'option', { name: 'Select item: Photo 0' } ) );
+		await user.click( screen.getByRole( 'option', { name: 'Select item: Photo 1' } ) );
+		await user.click( screen.getByRole( 'button', { name: 'Select' } ) );
+		expect( onCopy ).toHaveBeenCalledWith( [ media[ 1 ] ] );
 	} );
 } );
