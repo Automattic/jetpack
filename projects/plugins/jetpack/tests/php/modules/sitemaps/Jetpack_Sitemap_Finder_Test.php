@@ -43,24 +43,35 @@ class Jetpack_Sitemap_Finder_Test extends WP_UnitTestCase {
 		$this->assertEquals( 'sitemap.xml', $result['sitemap_name'] );
 	}
 
-	public function test_recognizes_published_sitemaps_when_only_the_homepage_has_a_language_prefix() {
+	/** @dataProvider mismatched_home_paths */
+	#[DataProvider( 'mismatched_home_paths' )]
+	public function test_recognizes_published_urls_when_home_paths_differ( $bare_path, $file_path, $uri, $expected ) {
 		global $wp_rewrite;
-		$original = $wp_rewrite->permalink_structure;
-		$filter   = static function ( $url, $path ) {
-			return '' === $path ? $url . '/en/' : $url;
+		$filter = static function ( $url, $path ) use ( $bare_path, $file_path ) {
+			return 'http://' . WP_TESTS_DOMAIN . ( '' === $path ? $bare_path : $file_path . $path );
 		};
 		$wp_rewrite->set_permalink_structure( '/%postname%/' );
 		add_filter( 'home_url', $filter, 10, 2 );
 		try {
-			$finder = new Jetpack_Sitemap_Finder();
-			foreach ( array( 'sitemap.xml', 'sitemap-1.xml', 'news-sitemap.xml' ) as $file ) {
-				$this->assertSame( $file, $finder->recognize_sitemap_uri( '/' . $file )['sitemap_name'] );
-			}
-			$this->assertNull( $finder->recognize_sitemap_uri( '/other/sitemap.xml' )['sitemap_name'] );
+			$this->assertSame( $expected, ( new Jetpack_Sitemap_Finder() )->recognize_sitemap_uri( $uri )['sitemap_name'] );
 		} finally {
 			remove_filter( 'home_url', $filter );
-			$wp_rewrite->set_permalink_structure( $original );
+			$wp_rewrite->set_permalink_structure( '' );
 		}
+	}
+
+	public static function mismatched_home_paths() {
+		return array(
+			'bare trailing slash'       => array( '/', '', '/sitemap.xml', 'sitemap.xml' ),
+			'bare language path'        => array( '/en/', '', '/sitemap.xml', 'sitemap.xml' ),
+			'child sitemap'             => array( '/en/', '', '/sitemap-1.xml', 'sitemap-1.xml' ),
+			'news sitemap'              => array( '/en/', '', '/news-sitemap.xml', 'news-sitemap.xml' ),
+			'published language path'   => array( '', '/en', '/en/sitemap.xml', 'sitemap.xml' ),
+			'legacy bare path'          => array( '', '/en', '/sitemap.xml', 'sitemap.xml' ),
+			'query string'              => array( '', '', '/sitemap.xml?lang=en', 'sitemap.xml' ),
+			'unrelated directory'       => array( '/en/', '', '/other/sitemap.xml', null ),
+			'sitemap only in the query' => array( '', '', '/about/?ref=sitemap.xml', null ),
+		);
 	}
 
 	/** @dataProvider label_routes */

@@ -50,25 +50,42 @@ class Jetpack_Sitemap_Manager_Test extends WP_UnitTestCase {
 		);
 	}
 
-	public function test_core_index_does_not_redirect_the_jetpack_url_to_itself() {
-		$librarian = new Jetpack_Sitemap_Librarian();
-		$librarian->store_sitemap_data( '0', JP_MASTER_SITEMAP_TYPE, '<sitemapindex/>', '' );
+	/** @dataProvider core_index_requests */
+	#[DataProvider( 'core_index_requests' )]
+	public function test_core_index_redirects_unless_already_at_the_jetpack_url( $uri, $redirects ) {
+		global $wp_rewrite;
+		( new Jetpack_Sitemap_Librarian() )->store_sitemap_data( '0', JP_MASTER_SITEMAP_TYPE, '<sitemapindex/>', '' );
 		$original = $_SERVER['REQUEST_URI'];
+		/** @return never */
 		$redirect = static function ( $location ) {
-			self::fail( 'Unexpected redirect to ' . $location );
+			throw new RuntimeException( $location );
 		};
+		$location = null;
+		$wp_rewrite->set_permalink_structure( '/%postname%/' );
 		add_filter( 'wp_sitemaps_enabled', '__return_true' );
 		add_filter( 'wp_redirect', $redirect );
 		try {
-			$_SERVER['REQUEST_URI'] = wp_make_link_relative( jetpack_sitemap_uri() );
+			$_SERVER['REQUEST_URI'] = $uri;
 			set_query_var( 'sitemap', 'index' );
 			$this->manager->callback_redirect_core_index();
-			$this->assertFalse( has_action( 'template_redirect', 'redirect_canonical' ) );
+		} catch ( RuntimeException $e ) {
+			$location = $e->getMessage();
 		} finally {
 			$_SERVER['REQUEST_URI'] = $original;
 			remove_filter( 'wp_redirect', $redirect );
 			remove_filter( 'wp_sitemaps_enabled', '__return_true' );
+			$wp_rewrite->set_permalink_structure( '' );
 		}
+		$this->assertSame( $redirects ? 'http://' . WP_TESTS_DOMAIN . '/sitemap.xml' : null, $location );
+		$this->assertSame( $redirects, false !== has_action( 'template_redirect', 'redirect_canonical' ) );
+	}
+
+	public static function core_index_requests() {
+		return array(
+			'core index'             => array( '/wp-sitemap.xml', true ),
+			'Jetpack URL'            => array( '/sitemap.xml', false ),
+			'Jetpack URL with query' => array( '/sitemap.xml?lang=en', false ),
+		);
 	}
 
 	public function test_core_fallback_honors_noindex_before_pagination_and_preserves_other_queries() {
