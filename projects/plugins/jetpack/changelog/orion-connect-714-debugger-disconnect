@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Connection: Disconnect the site from the Debugging Center link and on deactivation again when no other plugin uses the connection, and tell the user which plugins keep it connected.
