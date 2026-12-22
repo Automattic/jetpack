@@ -73,6 +73,7 @@
 		"@wordpress/compose": "9.2.0",
 		"@wordpress/data": "11.2.0",
 		"@wordpress/data-controls": "5.2.0",
+		"@wordpress/dataviews": "22.1.0",
 		"@wordpress/date": "6.2.0",
 		"@wordpress/dom": "5.2.0",
 		"@wordpress/dom-ready": "^5.0.0",
@@ -104,7 +105,9 @@
 		"lodash": "4.18.1",
 		"moment": "2.31.0",
 		"newspack-colors": "1.1.5",
+		"newspack-components": "4.14.2",
 		"newspack-icons": "1.2.0",
+		"newspack-motion": "1.0.0",
 		"preact": "10.28.2",
 		"react": "19.3.0",
 		"react-dom": "19.3.0",
@@ -116,6 +119,7 @@
 		"yjs": "13.6.29"
 	},
 	"devDependencies": {
+		"@automattic/babel-plugin-replace-textdomain": "workspace:*",
 		"@automattic/jetpack-webpack-config": "workspace:*",
 		"@automattic/jetpack-wp-build-polyfills": "workspace:*",
 		"@babel/core": "7.29.16",
@@ -132,7 +136,7 @@
 		"@typescript/native-preview": "7.0.0-dev.20260707.2",
 		"@wordpress/browserslist-config": "7.2.0",
 		"@wordpress/build": "0.28.0",
-		"@wordpress/theme-build-tools": "1.1.0",
+		"@wordpress/theme-build-tools": "1.3.1",
 		"autoprefixer": "10.4.20",
 		"babel-plugin-transform-rename-properties": "0.1.0",
 		"browserslist": "^4.24.0",
@@ -144,7 +148,7 @@
 		"sass-embedded": "1.97.3",
 		"sass-loader": "16.0.5",
 		"wait-for-expect": "3.0.2",
-		"webpack": "5.113.0",
+		"webpack": "5.114.1",
 		"webpack-cli": "7.2.1"
 	},
 	"wpPlugin": {

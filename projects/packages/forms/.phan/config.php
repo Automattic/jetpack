@@ -20,6 +20,8 @@ return make_phan_config(
 		'exclude_file_list'  => array(
 			// Test stand-in for class Jetpack, which a reference file below declares.
 			'tests/php/fixtures/jetpack-class-stub.php',
+			// Test stand-in for the optional WooCommerce email editor's Table_Wrapper_Helper.
+			'tests/php/fixtures/class-table-wrapper-helper.php',
 		),
 		'parse_file_list'    => array(
 			// Reference files to handle code checking for stuff from Jetpack-the-plugin or other in-monorepo plugins.

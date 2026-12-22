@@ -417,7 +417,10 @@ class Jetpack_Core_API_Data extends Jetpack_Core_API_XMLRPC_Consumer_Endpoint {
 			if ( current_user_can( 'manage_options' ) ) {
 				require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships-paywall-rules-settings.php';
 				if ( Jetpack_Memberships_Paywall_Rules::is_enabled() ) {
-					$response->data['jetpack_paywall_rules'] = Jetpack_Memberships_Paywall_Rules_Settings::get();
+					$rules = Jetpack_Memberships_Paywall_Rules_Settings::get();
+					if ( ! is_wp_error( $rules ) ) {
+						$response->data['jetpack_paywall_rules'] = $rules;
+					}
 				}
 			}
 			return $response;

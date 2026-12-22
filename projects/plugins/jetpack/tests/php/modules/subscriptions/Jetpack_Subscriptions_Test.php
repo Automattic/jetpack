@@ -1486,6 +1486,37 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		$this->assertSame( $expected, $comment_ids );
 	}
 
+	public function test_xmlrpc_comments_load_posts_together_and_hide_gated_comments() {
+		global $wpdb;
+		require_once ABSPATH . WPINC . '/class-IXR.php';
+		require_once ABSPATH . WPINC . '/class-wp-xmlrpc-server.php';
+
+		list( $gated_post_id ) = $this->create_post_with_comment( 'subscribers' );
+		$public_post_ids       = self::factory()->post->create_many( 3 );
+		foreach ( $public_post_ids as $post_id ) {
+			self::factory()->comment->create( array( 'comment_post_ID' => $post_id ) );
+		}
+		$user = self::factory()->user->create_and_get( array( 'user_pass' => 'password' ) );
+		foreach ( array_merge( $public_post_ids, array( $gated_post_id ) ) as $post_id ) {
+			clean_post_cache( $post_id );
+		}
+
+		$post_queries = 0;
+		add_filter(
+			'query',
+			static function ( $query ) use ( $wpdb, &$post_queries ) {
+				if ( str_contains( $query, "FROM $wpdb->posts WHERE ID" ) ) {
+					++$post_queries;
+				}
+				return $query;
+			}
+		);
+		$comments = ( new wp_xmlrpc_server() )->wp_getComments( array( 1, $user->user_login, 'password', array( 'status' => 'approve' ) ) );
+		$this->assertIsArray( $comments );
+		$this->assertEqualsCanonicalizing( $public_post_ids, array_column( $comments, 'post_id' ) );
+		$this->assertSame( 1, $post_queries );
+	}
+
 	/**
 	 * Repeating an archive comment feed query costs one query, as core's Tests_Query_CommentFeed::test_archive_comment_feed expects.
 	 */

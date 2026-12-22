@@ -94,7 +94,9 @@ test.each( [
 		view.rerender( <GettingStarted /> );
 		expect( window.location.hash ).toBe( destination );
 		expect( jest.mocked( getUpgradeURL ).mock.calls ).toEqual(
-			destination === '#checkout' ? [ [ 'example.com', true, '123' ] ] : []
+			destination === '#checkout'
+				? [ [ 'example.com', true, '123', `http://localhost${ BOOST_GETTING_STARTED }` ] ]
+				: []
 		);
 	}
 );

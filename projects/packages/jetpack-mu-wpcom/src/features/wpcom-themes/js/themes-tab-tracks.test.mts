@@ -11,7 +11,7 @@ describe( 'clickEvent', () => {
 				themeTier: 'premium',
 				requiredPlan: 'value_bundle',
 				context: 'card',
-				source: 'tab',
+				source: 'marketplace',
 			} ),
 			[
 				'wpcom_marketplace_tab_theme_purchase_click',
@@ -21,7 +21,7 @@ describe( 'clickEvent', () => {
 					action: 'upgrade',
 					required_plan: 'value_bundle',
 					context: 'card',
-					source: 'tab',
+					source: 'marketplace',
 				},
 			]
 		);
@@ -49,6 +49,17 @@ describe( 'clickEvent', () => {
 				},
 			]
 		);
+	} );
+
+	it( 'sends the source the link names, and tab for a link that names none or is malformed', () => {
+		const sourceOf = ( source?: string ) =>
+			clickEvent( { wpcomThemesTrack: 'upgrade', theme: 'astra', source } )?.[ 1 ].source;
+
+		assert.equal( sourceOf( 'block-themes' ), 'block-themes' );
+		assert.equal( sourceOf(), 'tab' );
+		assert.equal( sourceOf( '' ), 'tab' );
+		assert.equal( sourceOf( 'Popular <b>' ), 'tab' );
+		assert.equal( sourceOf( 'a'.repeat( 33 ) ), 'tab' );
 	} );
 
 	it( 'ignores a link it does not know, or one with no theme', () => {

@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.6.1] - 2026-12-21
+### Changed
+- Update package dependencies. [#56457]
+
+## [8.6.0] - 2026-12-18
+### Added
+- Instant Search: Let a group static filter offer a wider search scope when a scoped search finds nothing. [#56116]
+
+### Fixed
+- Pricing: Show the same discount percentage as the upgrade screen in My Jetpack. [#56254]
+
 ## [8.5.1] - 2026-12-16
 ### Changed
 - Instant Search: Describe the results by their sort order, instead of always as "popular", when the search box is empty. Products sorted by relevance are still shown as popular. [#55984]
@@ -2040,6 +2051,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Updated package dependencies.
 - Update PHPUnit configs to include just what needs coverage rather than include everything then try to exclude stuff that doesn't.
 
+[8.6.1]: https://github.com/Automattic/jetpack-search/compare/v8.6.0...v8.6.1
+[8.6.0]: https://github.com/Automattic/jetpack-search/compare/v8.5.1...v8.6.0
 [8.5.1]: https://github.com/Automattic/jetpack-search/compare/v8.5.0...v8.5.1
 [8.5.0]: https://github.com/Automattic/jetpack-search/compare/v8.4.7...v8.5.0
 [8.4.7]: https://github.com/Automattic/jetpack-search/compare/v8.4.6...v8.4.7

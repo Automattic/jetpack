@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.10.3] - 2026-12-18
+### Fixed
+- Page Cache: Fix expired cache files piling up on some servers. [#56340]
+
 ## [4.10.2] - 2026-12-17
 ### Fixed
 - Admin shell: Open the Boost dashboard, not Getting Started, when you switch to Boost from another Jetpack dashboard after buying a plan that includes Boost. [#56226]
@@ -1203,6 +1207,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - First public alpha release
 
+[4.10.3]: https://github.com/Automattic/jetpack-boost-production/compare/4.10.2...4.10.3
 [4.10.2]: https://github.com/Automattic/jetpack-boost-production/compare/4.10.1...4.10.2
 [4.10.1]: https://github.com/Automattic/jetpack-boost-production/compare/4.10.0...4.10.1
 [4.10.0]: https://github.com/Automattic/jetpack-boost-production/compare/4.10.0-beta...4.10.0

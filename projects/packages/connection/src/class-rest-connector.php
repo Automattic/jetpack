@@ -1139,28 +1139,14 @@ class REST_Connector {
 	/**
 	 * Users this connection's ownership could be handed to.
 	 *
-	 * Filtered by what `Manager::update_connection_owner()` requires of a new owner, so the
-	 * list cannot offer someone the change would then refuse.
-	 *
 	 * @since 9.11.0
 	 *
 	 * @return \WP_REST_Response
 	 */
 	public static function get_connection_owner_candidates() {
-		$connection = new Manager();
-		$owner_id   = (int) $connection->get_connection_owner_id();
-		$admin_cap  = ( new Roles() )->translate_role_to_cap( 'administrator' );
 		$candidates = array();
 
-		if ( ! $admin_cap ) {
-			return rest_ensure_response( $candidates );
-		}
-
-		foreach ( $connection->get_connected_users( $admin_cap ) as $user ) {
-			if ( (int) $user->ID === $owner_id ) {
-				continue;
-			}
-
+		foreach ( ( new Manager() )->get_owner_candidates() as $user ) {
 			$candidates[] = array(
 				'id'          => (int) $user->ID,
 				'login'       => $user->user_login,

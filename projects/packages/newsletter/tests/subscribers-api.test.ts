@@ -97,12 +97,13 @@ describe( 'addSubscribers', () => {
 		expect( requestedOptions().data ).toEqual( { emails: [ 'reader@example.com' ] } );
 	} );
 
-	it( 'includes selected category ids in the payload', async () => {
-		await addSubscribers( [ 'reader@example.com' ], [ 7, 12 ] );
+	it( 'includes selected category ids and a welcome email opt-out in the payload', async () => {
+		await addSubscribers( [ 'reader@example.com' ], [ 7, 12 ], false );
 
 		expect( requestedOptions().data ).toEqual( {
 			emails: [ 'reader@example.com' ],
 			categories: [ 7, 12 ],
+			send_welcome_email: false,
 		} );
 	} );
 

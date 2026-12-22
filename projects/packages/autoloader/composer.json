@@ -1,8 +1,8 @@
 {
 	"name": "automattic/jetpack-autoloader",
 	"description": "Creates a custom autoloader for a plugin or theme.",
-	"type": "composer-plugin",
 	"license": "GPL-2.0-or-later",
+	"type": "composer-plugin",
 	"keywords": [
 		"autoload",
 		"autoloader",
@@ -16,27 +16,9 @@
 		"composer-plugin-api": "^2.2"
 	},
 	"require-dev": {
+		"automattic/phpunit-select-config": "@dev",
 		"composer/composer": "^2.2",
-		"yoast/phpunit-polyfills": "^4.0.0",
-		"automattic/phpunit-select-config": "@dev"
-	},
-	"autoload": {
-		"classmap": [
-			"src/AutoloadGenerator.php"
-		],
-		"psr-4": {
-			"Automattic\\Jetpack\\Autoloader\\": "src"
-		}
-	},
-	"scripts": {
-		"phpunit": [
-			"phpunit-select-config phpunit.#.xml.dist --colors=always"
-		],
-		"test-php": "@composer phpunit",
-		"test-php-coverage": [
-			"php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"./tests/php/tmp/coverage-report.php\"",
-			"php ./tests/php/bin/test-coverage.php \"$COVERAGE_DIR/php.cov\""
-		]
+		"yoast/phpunit-polyfills": "^4.0.0"
 	},
 	"repositories": [
 		{
@@ -49,17 +31,35 @@
 	],
 	"minimum-stability": "dev",
 	"prefer-stable": true,
+	"autoload": {
+		"psr-4": {
+			"Automattic\\Jetpack\\Autoloader\\": "src"
+		},
+		"classmap": [
+			"src/AutoloadGenerator.php"
+		]
+	},
 	"extra": {
-		"class": "Automattic\\Jetpack\\Autoloader\\CustomAutoloaderPlugin",
-		"mirror-repo": "Automattic/jetpack-autoloader",
+		"branch-alias": {
+			"dev-trunk": "6.0.x-dev"
+		},
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/jetpack-autoloader/compare/v${old}...v${new}"
 		},
+		"class": "Automattic\\Jetpack\\Autoloader\\CustomAutoloaderPlugin",
+		"mirror-repo": "Automattic/jetpack-autoloader",
 		"version-constants": {
 			"::VERSION": "src/AutoloadGenerator.php"
-		},
-		"branch-alias": {
-			"dev-trunk": "6.0.x-dev"
 		}
+	},
+	"scripts": {
+		"phpunit": [
+			"phpunit-select-config phpunit.#.xml.dist --colors=always"
+		],
+		"test-php": "@composer phpunit",
+		"test-php-coverage": [
+			"php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"./tests/php/tmp/coverage-report.php\"",
+			"php ./tests/php/bin/test-coverage.php \"$COVERAGE_DIR/php.cov\""
+		]
 	}
 }

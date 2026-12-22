@@ -116,6 +116,13 @@ class Manager {
 	private static $disconnected_users = array();
 
 	/**
+	 * Connected users' roles before their first change this request, by blog ID and user ID.
+	 *
+	 * @var array
+	 */
+	private static $user_roles_before = array();
+
+	/**
 	 * Cached connection status.
 	 *
 	 * @var bool|null True if the site is connected, false if not, null if not determined yet.
@@ -206,9 +213,15 @@ class Manager {
 		add_action( 'pre_update_jetpack_option_user_tokens', array( $manager, 'unbind_wpcom_user_ids_for_new_tokens' ), 10, 2 );
 		add_action( 'jetpack_user_authorized', array( $manager, 'reconcile_protected_owner' ) );
 
+		// While the owner still exists, so get_connection_owner_id() still finds them.
+		add_action( 'delete_user', array( $manager, 'maybe_replace_removed_owner' ), 9, 1 );
+		add_action( 'remove_user_from_blog', array( $manager, 'maybe_replace_removed_owner' ), 8, 1 );
+
 		// Unlink user before deleting the user from WP.com.
 		add_action( 'deleted_user', array( $manager, 'disconnect_user_force' ), 9, 1 );
 		add_action( 'remove_user_from_blog', array( $manager, 'disconnect_user_force' ), 9, 1 );
+
+		add_action( 'update_user_meta', array( $manager, 'remember_user_role' ), 10, 3 );
 
 		// Add hooks for cleaning up account mismatch transients
 		$user_account_status = new User_Account_Status();
@@ -881,6 +894,31 @@ class Manager {
 		}
 
 		return $connected_users;
+	}
+
+	/**
+	 * The connected administrators other than the owner, who are the users update_connection_owner() accepts as a new owner.
+	 *
+	 * @since 9.24.0
+	 *
+	 * @return WP_User[]
+	 */
+	public function get_owner_candidates() {
+		$admin_cap = ( new Roles() )->translate_role_to_cap( 'administrator' );
+		if ( ! $admin_cap ) {
+			return array();
+		}
+
+		$owner_id = (int) $this->get_connection_owner_id();
+
+		return array_values(
+			array_filter(
+				$this->get_connected_users( $admin_cap ),
+				function ( $user ) use ( $owner_id ) {
+					return (int) $user->ID !== $owner_id;
+				}
+			)
+		);
 	}
 
 	/**
@@ -2151,17 +2189,21 @@ class Manager {
 	 * @since 9.3.0 Refused while ownership is locked.
 	 * @since 9.9.0 The anchored owner passes the lock, and moving the site off them
 	 *                         releases the anchor.
+	 * @since 9.24.0 Added the `$signer_id` parameter.
 	 *
-	 * @param int $new_owner_id The ID of the user to become the connection owner.
+	 * @param int      $new_owner_id The ID of the user to become the connection owner.
+	 * @param int|null $signer_id    The user whose token signs the change, 0 for the blog token. Defaults to the current user.
 	 *
 	 * @return true|WP_Error True if owner successfully changed, WP_Error otherwise.
 	 */
-	public function update_connection_owner( $new_owner_id ) {
+	public function update_connection_owner( $new_owner_id, $signer_id = null ) {
+		$signer_id = null === $signer_id ? null : (int) $signer_id;
+
 		// Answered before the arguments are validated: no candidate is valid while ownership is
 		// locked, and an argument error would suggest a retry that cannot work.
 		// The anchored owner may still move it. The local check is only a hint: WordPress.com decides,
 		// marking a switch `po_signed` only when the signing token belongs to the owner of record.
-		$may_move_locked = $this->is_user_connected( get_current_user_id() ) && $this->current_user_holds_anchor();
+		$may_move_locked = null === $signer_id && $this->is_user_connected( get_current_user_id() ) && $this->current_user_holds_anchor();
 		if ( ! $this->is_ownership_transferable() && ! $may_move_locked ) {
 			return new WP_Error(
 				'ownership_locked',
@@ -2198,7 +2240,7 @@ class Manager {
 		}
 
 		// Notify WPCOM about the connection owner change.
-		$owner_updated_wpcom = $this->update_connection_owner_wpcom( $new_owner_id );
+		$owner_updated_wpcom = $this->update_connection_owner_wpcom( $new_owner_id, $signer_id );
 
 		if ( $owner_updated_wpcom ) {
 			// Update the connection owner in Jetpack only if they were successfully updated on WPCOM.
@@ -2210,8 +2252,12 @@ class Manager {
 
 			$this->release_anchor_after_transfer( $new_owner_id, $owner_updated_wpcom );
 
-			// Track it.
-			( new Tracking() )->record_user_event( 'set_connection_owner_success' );
+			// Track it. A change the site signs wasn't made by a user, so it's recorded for the new owner.
+			if ( 0 === $signer_id ) {
+				( new Tracking() )->record_user_event( 'set_connection_owner_success', array( 'automatic' => true ), get_userdata( $new_owner_id ) );
+			} else {
+				( new Tracking() )->record_user_event( 'set_connection_owner_success' );
+			}
 
 			return true;
 		}
@@ -2304,16 +2350,19 @@ class Manager {
 	 * @since 9.9.0 Returns what WordPress.com answered rather than casting it, so a
 	 *                         report of what the switch did can be read. Still falsy on failure.
 	 *
-	 * @param int $new_owner_id The ID of the user to become the connection owner.
+	 * @since 9.24.0 Added the `$signer_id` parameter.
+	 *
+	 * @param int      $new_owner_id The ID of the user to become the connection owner.
+	 * @param int|null $signer_id    The user whose token signs the request, 0 for the blog token. Defaults to the current user.
 	 *
 	 * @return bool|array False if the transfer failed, otherwise what WordPress.com answered:
 	 *                    `true`, or a non-empty report such as `array( 'released' => bool )`.
 	 */
-	public function update_connection_owner_wpcom( $new_owner_id ) {
+	public function update_connection_owner_wpcom( $new_owner_id, $signer_id = null ) {
 		// Notify WPCOM about the connection owner change.
 		$xml = new Jetpack_IXR_Client(
 			array(
-				'user_id' => get_current_user_id(),
+				'user_id' => null === $signer_id ? get_current_user_id() : (int) $signer_id,
 			)
 		);
 		$xml->query(
@@ -2756,6 +2805,22 @@ class Manager {
 	}
 
 	/**
+	 * The error for an HTTP status that means WordPress.com cannot take a registration request right now.
+	 *
+	 * @param int|string $code The HTTP status code.
+	 * @return WP_Error|null
+	 */
+	private static function get_register_status_error( $code ) {
+		if ( 5 === (int) ( (int) $code / 100 ) ) {
+			return new \WP_Error( 'wpcom_5??', $code );
+		}
+		if ( 408 === (int) $code ) {
+			return new \WP_Error( 'wpcom_408', $code );
+		}
+		return null;
+	}
+
+	/**
 	 * Takes the response from the Jetpack register new site endpoint and
 	 * verifies it worked properly.
 	 *
@@ -2782,11 +2847,9 @@ class Manager {
 			$registration_response = false;
 		}
 
-		$code_type = (int) ( $code / 100 );
-		if ( 5 === $code_type ) {
-			return new \WP_Error( 'wpcom_5??', $code );
-		} elseif ( 408 === $code ) {
-			return new \WP_Error( 'wpcom_408', $code );
+		$status_error = self::get_register_status_error( $code );
+		if ( $status_error ) {
+			return $status_error;
 		} elseif ( ! empty( $registration_response->error ) ) {
 			// WordPress.com can't parse the site's XML-RPC reply without PHP's XML extension; name that cause.
 			if ( 'xml_rpc-32700' === $registration_response->error && ! $this->is_xml_extension_available() ) {
@@ -3188,6 +3251,28 @@ class Manager {
 	 */
 	public function reconnect() {
 		( new Tracking() )->record_user_event( 'restore_connection_reconnect' );
+
+		// Check the registration endpoint before discarding the current connection.
+		// A HEAD to this POST endpoint can answer 404 or 405, so only errors registration would also hit fail it.
+		$response = Client::_wp_remote_request(
+			$this->api_url( 'register' ),
+			array(
+				'method'  => 'HEAD',
+				'timeout' => 15,
+			)
+		);
+		if ( is_wp_error( $response ) ) {
+			return new WP_Error( 'register_http_request_failed', $response->get_error_message() );
+		}
+		$code         = wp_remote_retrieve_response_code( $response );
+		$status_error = self::get_register_status_error( $code );
+		if ( $status_error ) {
+			return $status_error;
+		}
+		// Registration would also fail on a rate limit or a reply without a status.
+		if ( ! $code || 429 === (int) $code ) {
+			return new WP_Error( 'wpcom_bad_response', $code );
+		}
 
 		$this->disconnect_site_wpcom( true );
 
@@ -4119,6 +4204,138 @@ class Manager {
 	 */
 	public function sign_role( $role, $user_id = null ) {
 		return $this->get_tokens()->sign_role( $role, $user_id );
+	}
+
+	/**
+	 * Remembers a connected user's role before its first change this request, and schedules sending the changes.
+	 *
+	 * Runs before the capabilities meta is written, while get_userdata() still reads the old roles.
+	 *
+	 * @internal Hooked on `update_user_meta`.
+	 * @since 9.24.0
+	 *
+	 * @param int    $meta_id  The meta ID.
+	 * @param int    $user_id  The user whose meta is about to change.
+	 * @param string $meta_key The meta key.
+	 */
+	public function remember_user_role( $meta_id, $user_id, $meta_key ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+		global $wpdb;
+
+		$blog_id = get_current_blog_id();
+		$user_id = (int) $user_id;
+		if ( $wpdb->get_blog_prefix() . 'capabilities' !== $meta_key || isset( self::$user_roles_before[ $blog_id ][ $user_id ] ) ) {
+			return;
+		}
+
+		// A staging copy in Safe Mode still holds production's tokens, so it must not speak for production.
+		$status = new Status();
+		if ( $status->is_offline_mode() || $status->in_safe_mode() || ! $this->is_user_connected( $user_id ) ) {
+			return;
+		}
+
+		self::$user_roles_before[ $blog_id ][ $user_id ] = (string) ( new Roles() )->translate_user_to_role( get_userdata( $user_id ) );
+
+		// Queued before XMLRPC_Async_Call sends its calls at the default priority, and the handover follows them.
+		if ( ! has_action( 'shutdown', array( $this, 'send_user_role_changes' ) ) ) {
+			add_action( 'shutdown', array( $this, 'send_user_role_changes' ), 9 );
+			add_action( 'shutdown', array( $this, 'maybe_replace_demoted_owner' ), 11 );
+		}
+	}
+
+	/**
+	 * Sends WordPress.com the role of each connected user whose role changed this request, signed with the blog token so it does not matter who changed it.
+	 *
+	 * Compared once the request is done, so a role taken away and given back, or a second role, sends nothing.
+	 *
+	 * @internal Hooked on `shutdown` by remember_user_role().
+	 * @since 9.24.0
+	 */
+	public function send_user_role_changes() {
+		foreach ( self::$user_roles_before as $blog_id => $roles_before ) {
+			$switched = get_current_blog_id() !== $blog_id && switch_to_blog( $blog_id );
+
+			foreach ( $roles_before as $user_id => $role_before ) {
+				$user = get_userdata( $user_id );
+				// A user left with no Jetpack role is sent as an empty role, which WordPress.com accepts.
+				$role        = $user ? (string) ( new Roles() )->translate_user_to_role( $user ) : $role_before;
+				$signed_role = $role === $role_before ? false : $this->sign_role( $role, $user_id );
+
+				if ( $signed_role ) {
+					XMLRPC_Async_Call::add_call( 'jetpack.updateRole', 0, $user_id, $signed_role );
+				} else {
+					unset( self::$user_roles_before[ $blog_id ][ $user_id ] );
+				}
+			}
+
+			if ( $switched ) {
+				restore_current_blog();
+			}
+		}
+	}
+
+	/**
+	 * Hands the connection on where its owner's role was sent this request and they are no longer an administrator.
+	 *
+	 * Where it can't be handed on, the `connection_owner_not_admin` error tells the other administrators.
+	 *
+	 * @internal Hooked on `shutdown` by remember_user_role().
+	 * @since 9.24.0
+	 */
+	public function maybe_replace_demoted_owner() {
+		foreach ( self::$user_roles_before as $blog_id => $sent_roles ) {
+			$switched = get_current_blog_id() !== $blog_id && switch_to_blog( $blog_id );
+
+			if ( isset( $sent_roles[ (int) $this->get_connection_owner_id() ] ) && $this->is_connection_owner_not_admin() ) {
+				$this->maybe_transfer_owner_to_another_admin();
+			}
+
+			if ( $switched ) {
+				restore_current_blog();
+			}
+		}
+	}
+
+	/**
+	 * Hands the connection on when its owner is deleted or removed from the site, before disconnect_user_force() unlinks them.
+	 *
+	 * @internal Hooked on `delete_user` and `remove_user_from_blog`.
+	 * @since $$next-version$$
+	 *
+	 * @param int $user_id The user being deleted or removed.
+	 */
+	public function maybe_replace_removed_owner( $user_id ) {
+		if ( (int) $user_id !== (int) $this->get_connection_owner_id() ) {
+			return;
+		}
+
+		$status = new Status();
+		if ( $status->is_offline_mode() || $status->in_safe_mode() ) {
+			return;
+		}
+
+		$this->maybe_transfer_owner_to_another_admin();
+	}
+
+	/**
+	 * Hands the connection to the connected administrator with the lowest user ID other than its owner, as Sync used to pick.
+	 *
+	 * Where ownership is locked, the site is on VIP, nobody can take over, or the switch is refused, the owner stays.
+	 *
+	 * @since 9.24.0
+	 */
+	public function maybe_transfer_owner_to_another_admin() {
+		// A protected owner locks ownership to the current owner, whatever their role or connection.
+		if ( ! $this->is_ownership_transferable() || ( new Host() )->is_vip_site() ) {
+			return;
+		}
+
+		$admin_ids = wp_list_pluck( $this->get_owner_candidates(), 'ID' );
+		if ( ! $admin_ids ) {
+			return;
+		}
+
+		// Signed by the site, so it does not matter who made the change.
+		$this->update_connection_owner( min( $admin_ids ), 0 );
 	}
 
 	/**

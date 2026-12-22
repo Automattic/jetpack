@@ -69,6 +69,44 @@ class Utils {
 	}
 
 	/**
+	 * Gets the order for the order-received page, if this request may see it.
+	 *
+	 * Applies WooCommerce's own order-received checks: the order key from the URL, and the
+	 * customer's login for orders that belong to an account.
+	 *
+	 * @since $$next-version$$
+	 * @phan-suppress PhanUndeclaredClassMethod, PhanUndeclaredTypeReturnType
+	 *
+	 * @param int $order_id Order ID from the order-received URL.
+	 * @return \WC_Order|null The order, or null if it is missing or the request is not allowed to see it.
+	 */
+	public static function get_order_received_order( $order_id ) {
+		// @phan-suppress-next-line PhanUndeclaredFunction
+		$order = \wc_get_order( $order_id );
+		// @phan-suppress-next-line PhanUndeclaredClassInstanceof
+		if ( ! $order instanceof \WC_Order ) {
+			return null;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- The order key is the credential, as on WooCommerce's own page.
+		$key = isset( $_GET['key'] ) && is_string( $_GET['key'] ) ? sanitize_text_field( wp_unslash( $_GET['key'] ) ) : '';
+		/** This filter is documented in WooCommerce's WC_Shortcode_Checkout::order_received(). */
+		$key = apply_filters( 'woocommerce_thankyou_order_key', $key ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce core hook.
+		if ( ! is_string( $key ) || '' === $key || ! hash_equals( (string) $order->get_order_key(), $key ) ) {
+			return null;
+		}
+
+		/** This filter is documented in WooCommerce's WC_Shortcode_Checkout::order_received(). */
+		$verify_known_shoppers = apply_filters( 'woocommerce_order_received_verify_known_shoppers', true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce core hook.
+		$customer_id           = (int) $order->get_customer_id();
+		if ( $verify_known_shoppers && $customer_id && get_current_user_id() !== $customer_id ) {
+			return null;
+		}
+
+		return $order;
+	}
+
+	/**
 	 * Checks if filter is set and dnt is enabled.
 	 *
 	 * @return bool

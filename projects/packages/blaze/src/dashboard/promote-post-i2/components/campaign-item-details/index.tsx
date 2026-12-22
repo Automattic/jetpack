@@ -15,7 +15,7 @@ import {
 	Spinner,
 } from '@wordpress/ui';
 import clsx from 'clsx';
-import { parse as parseCookie, serialize as serializeCookie } from 'cookie';
+import { parseCookie, stringifySetCookie } from 'cookie';
 import moment from 'moment';
 import { useEffect, useRef, useState } from 'react';
 import { recordTracksEvent } from '../../../compat/analytics';
@@ -174,7 +174,9 @@ const ChartSourceDateRangeLabels = {
 const HIDE_TSP_METRICS_BANNER_COOKIE = 'blaze-hide-tsp-metrics-banner';
 
 const setHideTspMetricsBannerCookie = ( value: boolean ) => {
-	document.cookie = serializeCookie( HIDE_TSP_METRICS_BANNER_COOKIE, ( +value ).toString(), {
+	document.cookie = stringifySetCookie( {
+		name: HIDE_TSP_METRICS_BANNER_COOKIE,
+		value: ( +value ).toString(),
 		path: '/',
 		maxAge: 365 * 24 * 60 * 60, // 1 year
 	} );

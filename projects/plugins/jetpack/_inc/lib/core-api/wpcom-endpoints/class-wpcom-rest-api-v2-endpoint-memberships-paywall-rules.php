@@ -96,7 +96,7 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules extends WP_REST_Contr
 	/**
 	 * List the rules.
 	 *
-	 * @return WP_REST_Response
+	 * @return WP_REST_Response|WP_Error
 	 */
 	public function get_rules() {
 		return rest_ensure_response( Jetpack_Memberships_Paywall_Rules_Settings::get() );

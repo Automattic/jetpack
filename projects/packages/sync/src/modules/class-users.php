@@ -8,6 +8,7 @@
 namespace Automattic\Jetpack\Sync\Modules;
 
 use Automattic\Jetpack\Connection\Manager;
+use Automattic\Jetpack\Connection\Rest_Authentication;
 use Automattic\Jetpack\Constants as Jetpack_Constants;
 use Automattic\Jetpack\Password_Checker;
 use Automattic\Jetpack\Sync\Defaults;
@@ -110,7 +111,9 @@ class Users extends Module {
 	 * @return \WP_User|bool Filtered \WP_User object, or false if the object is not a user.
 	 */
 	public function get_object_by_id( $object_type, $id ) {
-		if ( 'user' === $object_type ) {
+		// On a network, only WordPress.com's own requests can look up users outside the current site.
+		$is_allowed = is_user_member_of_blog( (int) $id, get_current_blog_id() ) || Rest_Authentication::is_signed_with_blog_token();
+		if ( 'user' === $object_type && $is_allowed ) {
 			$user = get_user_by( 'id', (int) $id );
 			if ( $user ) {
 				return $this->sanitize_user_and_expand( $user );
@@ -786,7 +789,7 @@ class Users extends Module {
 	/**
 	 * SQL condition on usermeta matching the users that full sync and checksums cover: those with a role that has a user level.
 	 *
-	 * @since $$next-version$$
+	 * @since 5.9.2
 	 *
 	 * @param string $alias Optional usermeta table alias: letters, digits and underscores.
 	 * @return string SQL condition.
@@ -830,7 +833,7 @@ class Users extends Module {
 	/**
 	 * Load users by ID, in the given order, each once, skipping IDs with no user.
 	 *
-	 * @since $$next-version$$
+	 * @since 5.9.2
 	 *
 	 * @param int[] $user_ids User IDs.
 	 * @return \WP_User[] Users.

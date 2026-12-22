@@ -385,6 +385,11 @@ class Current_Plan {
 			)
 		);
 
+		// The defaults only cover top-level keys, and a null active list is fatal in the callers' in_array() checks.
+		if ( ! is_array( $plan['features']['active'] ?? null ) ) {
+			$plan['features'] = array( 'active' => array() ) + (array) $plan['features'];
+		}
+
 		list( $plan['class'], $supports ) = self::get_class_and_features( $plan['product_slug'] );
 
 		$modules = new Modules();

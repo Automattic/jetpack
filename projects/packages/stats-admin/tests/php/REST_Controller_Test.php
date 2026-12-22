@@ -371,6 +371,29 @@ class REST_Controller_Test extends Stats_TestCase {
 			'unknown remote error',
 			$error->get_error_message()
 		);
+
+		$error = $get_wp_error->invoke(
+			null,
+			array(
+				'error'   => 'jetpack_stats_requires_plan',
+				'message' => 'msg1',
+				'data'    => array(
+					'earliest_date' => '2026-11-22',
+					'status'        => 200,
+				),
+			),
+			403
+		);
+		$this->assertSame(
+			array(
+				'earliest_date' => '2026-11-22',
+				'status'        => 403,
+			),
+			$error->get_error_data()
+		);
+
+		$error = $get_wp_error->invoke( null, null, 502 );
+		$this->assertSame( array( 'status' => 502 ), $error->get_error_data() );
 	}
 
 	public function test_settings_read_returns_the_values_and_the_site_roles() {

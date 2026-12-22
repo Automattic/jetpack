@@ -78,6 +78,26 @@ function extensionFetchError( message = 'Failed to fetch', scheme = 'chrome-exte
 	return error;
 }
 
+/**
+ * Builds the rejection of an aborted signal as Chrome raises it in a query: our `onCancel` innermost.
+ *
+ * @param name    - The DOMException name.
+ * @param message - The browser's wording of it.
+ * @return The error.
+ */
+function signalRejection( name = 'AbortError', message = 'signal is aborted without reason' ) {
+	const error = new DOMException( message, name );
+	Object.defineProperty( error, 'stack', {
+		value: [
+			`${ name }: ${ message }`,
+			`    at Object.onCancel (${ ORIGIN }modules/data/index.min.js:2:31207)`,
+			`    at Object.cancel (${ ORIGIN }modules/data/index.min.js:2:27011)`,
+			`    at removeObserver (${ ORIGIN }modules/data/index.min.js:2:33620)`,
+		].join( '\n' ),
+	} );
+	return error;
+}
+
 const fetchMock = jest.fn();
 
 /**
@@ -591,6 +611,24 @@ describe( 'reportError', () => {
 		reportError( failure, 'unhandledrejection' );
 
 		expect( fetchMock ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( 'does not report the abort of a cancelled query that comes back as a rejection', () => {
+		reportError( signalRejection(), 'unhandledrejection' );
+
+		expect( fetchMock ).not.toHaveBeenCalled();
+	} );
+
+	it.each( [ 'error', 'boundary' ] as const )( 'reports an abort that arrives as %s', source => {
+		reportError( signalRejection(), source );
+
+		expect( sentPayload().properties?.error_name ).toBe( 'AbortError' );
+	} );
+
+	it( 'reports a timed-out signal that comes back as a rejection', () => {
+		reportError( signalRejection( 'TimeoutError', 'signal timed out' ), 'unhandledrejection' );
+
+		expect( sentPayload().properties?.error_name ).toBe( 'TimeoutError' );
 	} );
 
 	it( 'sends no tags for an ordinary error', () => {
