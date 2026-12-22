@@ -149,6 +149,7 @@ new WPCOM_JSON_API_Site_Settings_V1_4_Endpoint(
 			'jetpack_subscriptions_from_name'           => '(string) The from name for newsletter emails',
 			'jetpack_subscriptions_mailing_address'     => '(string) The mailing address in the footer of newsletter emails',
 			'jetpack_subscriptions_copyright'           => '(string) The copyright name in the footer of newsletter emails',
+			'jetpack_subscriptions_hide_branding'       => '(bool) Whether to hide WordPress.com and Jetpack branding in newsletter emails and subscribe pop-ups',
 			'show_on_front'                             => '(string) Whether homepage should display related posts or a static page. The expected value is \'posts\' or \'page\'.',
 			'page_on_front'                             => '(string) The page ID of the page to use as the site\'s homepage. It will apply only if \'show_on_front\' is set to \'page\'.',
 			'page_for_posts'                            => '(string) The page ID of the page to use as the site\'s posts page. It will apply only if \'show_on_front\' is set to \'page\'.',

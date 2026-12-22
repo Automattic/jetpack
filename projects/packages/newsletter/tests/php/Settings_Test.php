@@ -364,23 +364,37 @@ class Settings_Test extends BaseTestCase {
 		$this->assertFalse( ( new Settings() )->add_script_data( array() )['newsletter']['formRulesEnabled'] );
 	}
 
-	public function test_add_script_data_offers_the_email_footer_only_on_plans_that_include_it() {
+	/**
+	 * @dataProvider provide_email_footer_plan_features
+	 *
+	 * @param string $flag    Script data key.
+	 * @param string $feature Plan feature.
+	 */
+	#[DataProvider( 'provide_email_footer_plan_features' )]
+	public function test_add_script_data_offers_email_footer_settings_only_on_plans_that_include_them( $flag, $feature ) {
 		Current_Plan::update_from_site_record( array( 'plan' => array( 'product_slug' => 'jetpack_free' ) ) );
-		$this->assertFalse( ( new Settings() )->add_script_data( array() )['newsletter']['customEmailFooterSupported'] );
+		$this->assertFalse( ( new Settings() )->add_script_data( array() )['newsletter'][ $flag ] );
 
 		try {
 			Current_Plan::update_from_site_record(
 				array(
 					'plan' => array(
 						'product_slug' => 'jetpack_growth_yearly',
-						'features'     => array( 'active' => array( 'custom-newsletter-email-footer' ) ),
+						'features'     => array( 'active' => array( $feature ) ),
 					),
 				)
 			);
-			$this->assertTrue( ( new Settings() )->add_script_data( array() )['newsletter']['customEmailFooterSupported'] );
+			$this->assertTrue( ( new Settings() )->add_script_data( array() )['newsletter'][ $flag ] );
 		} finally {
 			Current_Plan::update_from_site_record( array( 'plan' => array( 'product_slug' => 'jetpack_free' ) ) );
 		}
+	}
+
+	public static function provide_email_footer_plan_features() {
+		return array(
+			'mailing address and copyright' => array( 'customEmailFooterSupported', 'custom-newsletter-email-footer' ),
+			'branding toggle'               => array( 'hideBrandingSupported', 'hide-newsletter-branding' ),
+		);
 	}
 
 	/**

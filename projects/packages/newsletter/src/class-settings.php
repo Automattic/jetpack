@@ -460,6 +460,7 @@ class Settings {
 			'overviewEnabled'                 => Feature_Flags::is_enabled( self::OVERVIEW_FEATURE_FLAG ),
 			'formRulesEnabled'                => Feature_Flags::is_enabled( self::FORM_RULES_FEATURE_FLAG ),
 			'customEmailFooterSupported'      => Current_Plan::supports( 'custom-newsletter-email-footer' ),
+			'hideBrandingSupported'           => Current_Plan::supports( 'hide-newsletter-branding' ),
 			'isSubscriptionSiteEditSupported' => $is_block_theme,
 			'setupPaymentPlansUrl'            => $setup_payment_plan_url,
 			'isSitePublic'                    => ! $status->is_private_site() && ! $status->is_coming_soon(),

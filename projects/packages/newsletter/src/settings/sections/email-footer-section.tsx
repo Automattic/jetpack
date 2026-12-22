@@ -10,8 +10,15 @@ import { Button, Card, Fieldset } from '@wordpress/ui';
 /**
  * Internal dependencies
  */
+import { Toggle } from '../components/toggle';
+import { getNewsletterScriptData } from '../script-data';
 import type { NewsletterSettings } from '../types';
-import type { JSX, FormEvent } from 'react';
+import type { ComponentProps, JSX, FormEvent } from 'react';
+
+// The setting stores "hide", and the toggle reads "show", so it's on by default.
+const ShowBrandingToggle = ( props: ComponentProps< typeof Toggle > ) => (
+	<Toggle { ...props } invert />
+);
 
 interface EmailFooterSectionProps {
 	data: NewsletterSettings;
@@ -25,7 +32,7 @@ interface EmailFooterSectionProps {
 }
 
 /**
- * Lets the site put its own mailing address and copyright name in the email footer.
+ * Lets the site put its own details in the email footer and, on some plans, remove our branding.
  *
  * @param {EmailFooterSectionProps} props - Component props
  * @return {JSX.Element} The email footer section
@@ -40,6 +47,7 @@ export function EmailFooterSection( {
 	isNewsletterEnabled,
 }: EmailFooterSectionProps ): JSX.Element {
 	const canSave = isNewsletterEnabled && hasChanges && ! isSaving;
+	const hideBrandingSupported = !! getNewsletterScriptData()?.hideBrandingSupported;
 
 	const handleSubmit = useCallback(
 		( event: FormEvent< HTMLFormElement > ) => {
@@ -79,6 +87,16 @@ export function EmailFooterSection( {
 				'jetpack-newsletter'
 			),
 		},
+		{
+			id: 'jetpack_subscriptions_hide_branding',
+			label: __( 'Show WordPress.com and Jetpack branding', 'jetpack-newsletter' ),
+			type: 'boolean' as const,
+			Edit: ShowBrandingToggle,
+			description: __(
+				'Also applies to subscribe pop-ups. Either way, emails come from a WordPress.com address and show Automattic’s mailing address until you add yours above.',
+				'jetpack-newsletter'
+			),
+		},
 	];
 
 	return (
@@ -100,6 +118,7 @@ export function EmailFooterSection( {
 								fields: [
 									'jetpack_subscriptions_mailing_address',
 									'jetpack_subscriptions_copyright',
+									...( hideBrandingSupported ? [ 'jetpack_subscriptions_hide_branding' ] : [] ),
 								],
 							} }
 							onChange={ onChange }

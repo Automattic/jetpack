@@ -674,6 +674,7 @@ class WPCOM_JSON_API_Site_Settings_V1_4_Endpoint_Test extends WP_UnitTestCase {
 					'jetpack_search_supported'             => '(bool) Jetpack Search supported',
 					'jetpack_protect_whitelist'            => '(array) List of IP addresses to always allow',
 					'jetpack_subscriptions_mailing_address' => '(string) Mailing address shown in newsletter emails',
+					'jetpack_subscriptions_hide_branding'  => '(bool) Hide branding in newsletters',
 					'infinite_scroll'                      => '(bool) Support infinite scroll of posts?',
 					'default_category'                     => '(int) Default post category',
 					'default_post_format'                  => '(string) Default post format',
@@ -889,6 +890,7 @@ class WPCOM_JSON_API_Site_Settings_V1_4_Endpoint_Test extends WP_UnitTestCase {
 			'woocommerce_onboarding_profile example'    => array( 'woocommerce_onboarding_profile', static::$onboarding_profile_example, static::$onboarding_profile_example ),
 			'show_on_front'                             => array( 'show_on_front', 'page', 'page' ),
 			'jetpack_subscriptions_mailing_address'     => array( 'jetpack_subscriptions_mailing_address', "<b>1 Main St</b>\nSpringfield", "1 Main St\nSpringfield" ),
+			'jetpack_subscriptions_hide_branding'       => array( 'jetpack_subscriptions_hide_branding', 'true', true ),
 			'jetpack_subscribe_modal_rules'             => array(
 				'jetpack_subscribe_modal_rules',
 				array(

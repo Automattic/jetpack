@@ -2228,6 +2228,13 @@ class Jetpack_Core_Json_Api_Endpoints {
 				'validate_callback' => __CLASS__ . '::validate_subscriptions_reply_to_name',
 				'jp_group'          => 'subscriptions',
 			),
+			'jetpack_subscriptions_hide_branding'       => array(
+				'description'       => 'Whether to hide WordPress.com and Jetpack branding in newsletter emails and subscribe pop-ups',
+				'type'              => 'boolean',
+				'default'           => 0,
+				'validate_callback' => __CLASS__ . '::validate_boolean',
+				'jp_group'          => 'subscriptions',
+			),
 			'sm_enabled'                                => array(
 				'description'       => esc_html__( 'Show popup Subscribe modal to readers.', 'jetpack' ),
 				'type'              => 'boolean',
