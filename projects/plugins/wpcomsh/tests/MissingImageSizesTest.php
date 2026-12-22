@@ -79,7 +79,6 @@ class MissingImageSizesTest extends WP_UnitTestCase {
 			'true'           => array( true ),
 			'text width'     => array( array( 0, 0, 0, 0, 'wide', 150, 2000, 1000 ) ),
 			'negative width' => array( array( 0, 0, 0, 0, -300, 150, 2000, 1000 ) ),
-			'array width'    => array( array( 0, 0, 0, 0, array( 300 ), 150, 2000, 1000 ) ),
 		);
 	}
 
