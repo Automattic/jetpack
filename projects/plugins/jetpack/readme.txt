@@ -279,10 +279,11 @@ There are opportunities for developers at all levels to contribute. [Learn more 
 
 
 == Changelog ==
-### 16.5.2 - 2026-12-21
+### 16.5.3 - 2026-12-22
 #### Bug fixes
-- Backup: Stop asking WordPress.com for the site's plan each time abilities load, which sent repeated requests on sites using plugins like Elementor.
-- My Jetpack: Prevent a fatal error when WordPress.com sends an empty or malformed list of site features.
+- Plans: Prevent a fatal error when WordPress.com sends a plan without a list of active features.
+- Sharing: Fix the Sharing settings screen showing a blank page.
+- Sync: Stop the plugin and theme file editors from emptying a file when WordPress reverts a rejected edit.
 
 --------
 

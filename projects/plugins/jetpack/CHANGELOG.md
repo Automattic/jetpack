@@ -2,6 +2,12 @@
 
 ### This is a list detailing changes for all Jetpack releases.
 
+## 16.5.3 - 2026-12-22
+### Bug fixes
+- Plans: Prevent a fatal error when WordPress.com sends a plan without a list of active features. [#56493]
+- Sharing: Fix the Sharing settings screen showing a blank page. [#56236]
+- Sync: Stop the plugin and theme file editors from emptying a file when WordPress reverts a rejected edit. [#56386]
+
 ## 16.5.2 - 2026-12-21
 ### Bug fixes
 - Backup: Stop asking WordPress.com for the site's plan each time abilities load, which sent repeated requests on sites using plugins like Elementor.
