@@ -6,6 +6,7 @@
  */
 
 use PHPUnit\Framework\Attributes\CoversFunction;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * @covers ::wpcomsh_add_missing_image_sizes
@@ -48,18 +49,38 @@ class MissingImageSizesTest extends WP_UnitTestCase {
 
 	/**
 	 * A plugin filtering `image_resize_dimensions` triggered "Undefined array key 4" and wrote sizes without dimensions.
+	 *
+	 * @param mixed $dimensions What the filter returns.
+	 *
+	 * @dataProvider data_unexpected_resize_dimensions
 	 */
-	public function test_unexpected_resize_dimensions_add_no_sizes() {
+	#[DataProvider( 'data_unexpected_resize_dimensions' )]
+	public function test_unexpected_resize_dimensions_add_no_sizes( $dimensions ) {
 		$this->skip_on_private_site();
 
 		add_filter(
 			'image_resize_dimensions',
-			function () {
-				return array( 0, 0, 0, 0 );
+			function () use ( $dimensions ) {
+				return $dimensions;
 			}
 		);
 
 		$this->assertSame( array(), wp_get_attachment_metadata( $this->create_image( array() ) )['sizes'] );
+	}
+
+	/**
+	 * Data provider for test_unexpected_resize_dimensions_add_no_sizes.
+	 *
+	 * @return array
+	 */
+	public static function data_unexpected_resize_dimensions() {
+		return array(
+			'short array'    => array( array( 0, 0, 0, 0 ) ),
+			'true'           => array( true ),
+			'text width'     => array( array( 0, 0, 0, 0, 'wide', 150, 2000, 1000 ) ),
+			'negative width' => array( array( 0, 0, 0, 0, -300, 150, 2000, 1000 ) ),
+			'array width'    => array( array( 0, 0, 0, 0, array( 300 ), 150, 2000, 1000 ) ),
+		);
 	}
 
 	/**
