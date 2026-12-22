@@ -12,6 +12,17 @@ import type { TermLookup, TermMode, TermRuleChange } from './placement-rules';
 import type { JSX } from 'react';
 import './term-rules-field.scss';
 
+const EMPTY_FILTERS: Record< string, { placeholder: string; help: string } > = {
+	category: {
+		placeholder: __( 'Every category', 'jetpack-newsletter' ),
+		help: __( 'Leave empty for every category.', 'jetpack-newsletter' ),
+	},
+	post_tag: {
+		placeholder: __( 'Every tag', 'jetpack-newsletter' ),
+		help: __( 'Leave empty for every tag.', 'jetpack-newsletter' ),
+	},
+};
+
 const MODE_ITEMS: Array< { value: TermMode; label: string } > = [
 	{ value: 'include', label: __( 'Include', 'jetpack-newsletter' ) },
 	{ value: 'exclude', label: __( 'Exclude', 'jetpack-newsletter' ) },
@@ -294,6 +305,7 @@ type Props = {
 	mode: TermMode | 'all';
 	ids: number[];
 	readOnly: boolean;
+	emptyMeansAll?: boolean;
 	onChange: ( taxonomy: string, patch: TermRuleChange ) => void;
 	onLookup?: ( taxonomy: string, lookup: TermLookup ) => void;
 };
@@ -309,6 +321,7 @@ export default function TermRulesField( {
 	mode,
 	ids,
 	readOnly,
+	emptyMeansAll = false,
 	onChange,
 	onLookup,
 }: Props ): JSX.Element {
@@ -321,6 +334,9 @@ export default function TermRulesField( {
 	const all = mode === 'all';
 	const placeholders = 'category' === slug ? CATEGORY_PLACEHOLDERS : TERM_PLACEHOLDERS;
 	let placeholder = all ? taxonomy.searchItems : copy[ mode ].placeholder;
+	if ( emptyMeansAll && ! ids.length ) {
+		placeholder = EMPTY_FILTERS[ slug ]?.placeholder ?? taxonomy.allItems;
+	}
 	if ( ! loaded ) {
 		placeholder = error ? placeholders.error : placeholders.loading;
 	}
@@ -331,7 +347,15 @@ export default function TermRulesField( {
 	}, [ slug, terms, loaded, error, onLookup ] );
 
 	let help = all ? null : copy[ mode ].help;
-	if ( ! all && loaded && ! ids.some( id => terms.has( id ) ) ) {
+	if ( emptyMeansAll && loaded ) {
+		help = [ help, EMPTY_FILTERS[ slug ]?.help ].join( ' ' );
+		if ( ids.some( id => ! terms.has( id ) ) ) {
+			help = __(
+				'Remove or replace deleted terms before saving. An empty filter matches all posts.',
+				'jetpack-newsletter'
+			);
+		}
+	} else if ( ! all && loaded && ! ids.some( id => terms.has( id ) ) ) {
 		const message = ids.length
 			? DELETED_HELP[ mode ]
 			: __( 'No terms are selected.', 'jetpack-newsletter' );
@@ -381,8 +405,9 @@ export default function TermRulesField( {
 	);
 
 	const modes = useMemo(
-		() => [ { value: 'all', label: taxonomy.allItems }, ...MODE_ITEMS ],
-		[ taxonomy.allItems ]
+		() =>
+			emptyMeansAll ? MODE_ITEMS : [ { value: 'all', label: taxonomy.allItems }, ...MODE_ITEMS ],
+		[ taxonomy.allItems, emptyMeansAll ]
 	);
 	const modeItem = modes.find( item => item.value === mode );
 

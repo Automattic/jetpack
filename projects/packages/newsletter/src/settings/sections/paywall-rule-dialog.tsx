@@ -1,7 +1,17 @@
-import { useCallback, useState } from '@wordpress/element';
+import { useCallback, useRef, useState } from '@wordpress/element';
 import { decodeEntities } from '@wordpress/html-entities';
 import { __, sprintf } from '@wordpress/i18n';
-import { Button, Dialog, InputControl, Notice, SelectControl, Stack, Text } from '@wordpress/ui';
+import {
+	AlertDialog,
+	Button,
+	Dialog,
+	ValidatedInputControl,
+	Notice,
+	RadioGroupControl,
+	Stack,
+	Text,
+	Link,
+} from '@wordpress/ui';
 import { fetchSettings, savePaywallRules } from '../api';
 import {
 	getTermRule,
@@ -12,6 +22,7 @@ import {
 } from './placement-rules';
 import TermRulesField, { BUILT_IN_TAXONOMIES } from './term-rules-field';
 import type { PaywallFilter, PaywallOptions, PaywallRule, PaywallState } from '../types';
+import type { RefObject } from 'react';
 
 export type Action = { type: 'add' } | { type: 'edit' | 'remove'; rule: PaywallRule };
 
@@ -19,6 +30,9 @@ type Props = {
 	state: PaywallState;
 	options: PaywallOptions;
 	action: Action;
+	plansUrl?: string;
+	returnFocus: RefObject< HTMLDivElement | null >;
+	onSaved: ( type: Action[ 'type' ] ) => void;
 	onChange: ( next: PaywallState ) => void;
 	onClose: () => void;
 };
@@ -32,7 +46,7 @@ type Props = {
  */
 function toFilter( terms: TermRule[], taxonomy: string ): PaywallFilter {
 	const rule = getTermRule( terms, taxonomy );
-	return rule ? { mode: rule.mode, terms: rule.ids } : null;
+	return rule?.ids.length ? { mode: rule.mode, terms: rule.ids } : null;
 }
 
 /**
@@ -41,7 +55,16 @@ function toFilter( terms: TermRule[], taxonomy: string ): PaywallFilter {
  * @param {Props} props - Dialog properties.
  * @return The rule dialog.
  */
-export default function PaywallRuleDialog( { state, options, action, onChange, onClose }: Props ) {
+export default function PaywallRuleDialog( {
+	state,
+	options,
+	action,
+	onChange,
+	onClose,
+	plansUrl,
+	returnFocus,
+	onSaved,
+}: Props ) {
 	const original = action.type === 'add' ? undefined : action.rule;
 	const removing = action.type === 'remove';
 	const originalName = decodeEntities( original?.name ?? '' );
@@ -72,9 +95,39 @@ export default function PaywallRuleDialog( { state, options, action, onChange, o
 	const handleTerms = useCallback( ( taxonomy: string, patch: TermRuleChange ) => {
 		setTerms( current => setTermRule( current, taxonomy, patch ) );
 	}, [] );
+	const rulesReplaced = useRef( false );
+	const removalFocus = useCallback(
+		() => ( rulesReplaced.current ? returnFocus.current : true ),
+		[ returnFocus ]
+	);
+	const nameInput = useRef< HTMLInputElement >( null );
+	const [ discard, setDiscard ] = useState< 'close' | 'reload' | null >( null );
+	const categories = toFilter( terms, 'category' );
+	const tags = toFilter( terms, 'post_tag' );
+	const dirty =
+		name !== originalName ||
+		paid !== ( original?.access === 'paid_subscribers' ) ||
+		( paid && tier !== ( original?.tier_id ?? 0 ) ) ||
+		JSON.stringify( categories ) !== JSON.stringify( original?.categories ?? null ) ||
+		JSON.stringify( tags ) !== JSON.stringify( original?.tags ?? null );
 	const audience = [
-		{ value: 'subscribers', label: __( 'Subscribers', 'jetpack-newsletter' ) },
-		{ value: 'paid', label: __( 'Paid subscribers', 'jetpack-newsletter' ) },
+		{
+			value: 'subscribers',
+			description: __(
+				'Free and paid subscribers can read them. Others see a preview and can subscribe.',
+				'jetpack-newsletter'
+			),
+			label: __( 'Subscribers', 'jetpack-newsletter' ),
+		},
+		{
+			value: 'paid',
+			disabled: ! options.hasActivePlan,
+			description: __(
+				'Only paid subscribers can read them. Others see a preview and can subscribe.',
+				'jetpack-newsletter'
+			),
+			label: __( 'Paid subscribers', 'jetpack-newsletter' ),
+		},
 	];
 	const plans = [
 		{ value: '0', label: __( 'All paid subscribers', 'jetpack-newsletter' ) },
@@ -85,13 +138,18 @@ export default function PaywallRuleDialog( { state, options, action, onChange, o
 	];
 	const selected = plans.find( plan => plan.value === String( tier ) );
 	const invalid =
-		! name.trim() ||
 		( paid && ( ! options.hasActivePlan || ! selected ) ) ||
-		terms.some(
-			term => ! term.ids.length || term.ids.some( id => ! lookups.get( term.taxonomy )?.has( id ) )
-		);
+		terms.some( term => {
+			const lookup = lookups.get( term.taxonomy );
+			return lookup !== null && term.ids.some( id => ! lookup?.has( id ) );
+		} );
 
 	const submit = useCallback( async () => {
+		if ( ! removing && ! stale && ! name.trim() ) {
+			nameInput.current?.reportValidity();
+			nameInput.current?.focus();
+			return;
+		}
 		setSaving( true );
 		setError( '' );
 		try {
@@ -105,8 +163,8 @@ export default function PaywallRuleDialog( { state, options, action, onChange, o
 					post_type: 'post',
 					access: paid ? 'paid_subscribers' : 'subscribers',
 					tier_id: paid ? tier : 0,
-					categories: toFilter( terms, 'category' ),
-					tags: toFilter( terms, 'post_tag' ),
+					categories,
+					tags,
 				};
 				let rules = state.rules;
 				if ( removing ) {
@@ -121,7 +179,11 @@ export default function PaywallRuleDialog( { state, options, action, onChange, o
 			if ( ! next ) {
 				throw new Error( __( 'Could not load paywall rules.', 'jetpack-newsletter' ) );
 			}
+			rulesReplaced.current = true;
 			onChange( next );
+			if ( ! stale ) {
+				onSaved( action.type );
+			}
 			onClose();
 		} catch ( caught ) {
 			const failure = caught as {
@@ -132,12 +194,16 @@ export default function PaywallRuleDialog( { state, options, action, onChange, o
 			if ( failure.status === 409 ) {
 				setStale( true );
 			}
-			setError(
+			const message = decodeEntities(
 				failure.response?.message ||
 					failure.message ||
 					__( 'Could not update paywall rules.', 'jetpack-newsletter' )
 			);
 			setSaving( false );
+			if ( removing ) {
+				return { error: message };
+			}
+			setError( message );
 		}
 	}, [
 		stale,
@@ -148,128 +214,188 @@ export default function PaywallRuleDialog( { state, options, action, onChange, o
 		name,
 		paid,
 		tier,
-		terms,
+		categories,
+		tags,
 		onChange,
 		onClose,
+		onSaved,
+		action.type,
 	] );
+
+	const cancel = useCallback( () => {
+		if ( saving ) {
+			return;
+		}
+		if ( dirty && ! removing ) {
+			setDiscard( 'close' );
+		} else {
+			onClose();
+		}
+	}, [ dirty, removing, saving, onClose ] );
 	const handleOpen = useCallback(
 		( open: boolean ) => {
-			if ( ! open && ! saving ) {
-				onClose();
+			if ( ! open ) {
+				cancel();
 			}
 		},
-		[ saving, onClose ]
+		[ cancel ]
 	);
-	const handleAudience = useCallback(
-		( item: { value: string } | null ) => setPaid( item?.value === 'paid' ),
-		[]
-	);
-	const handleTier = useCallback(
-		( item: { value: string } | null ) => setTier( Number( item?.value ?? 0 ) ),
-		[]
-	);
-	const title = {
-		add: __( 'Add rule', 'jetpack-newsletter' ),
+	const handleSave = useCallback( () => {
+		if ( stale && dirty ) {
+			setDiscard( 'reload' );
+		} else {
+			void submit();
+		}
+	}, [ stale, dirty, submit ] );
+	const handleDiscard = useCallback( () => {
+		if ( discard === 'reload' ) {
+			setDiscard( null );
+			void submit();
+		} else {
+			onClose();
+		}
+	}, [ discard, submit, onClose ] );
+	const keepEditing = useCallback( ( open: boolean ) => {
+		if ( ! open ) {
+			setDiscard( null );
+		}
+	}, [] );
+	const handleAudience = useCallback( ( value: string ) => setPaid( value === 'paid' ), [] );
+	const handleTier = useCallback( ( value: string ) => setTier( Number( value ) ), [] );
+	const validateName = useCallback( () => {
+		const input = nameInput.current;
+		if ( input && ! input.validity.valid ) {
+			// Native validation moves focus back to the field even when the user is tabbing away.
+			input.dispatchEvent( new Event( 'invalid' ) );
+		}
+	}, [] );
+	const reload = __( 'Reload rules', 'jetpack-newsletter' );
+	if ( removing ) {
+		return (
+			<AlertDialog.Root open onOpenChange={ handleOpen } onConfirm={ submit }>
+				<AlertDialog.Popup
+					finalFocus={ removalFocus }
+					intent={ stale ? 'default' : 'irreversible' }
+					title={ __( 'Remove rule?', 'jetpack-newsletter' ) }
+					description={ sprintf(
+						/* translators: %s: rule name. */
+						__(
+							'Removing “%s” may make some posts public. Other rules, individual access settings and Paywall blocks still apply.',
+							'jetpack-newsletter'
+						),
+						originalName
+					) }
+					confirmButtonText={ stale ? reload : __( 'Remove rule', 'jetpack-newsletter' ) }
+					cancelButtonText={ __( 'Cancel', 'jetpack-newsletter' ) }
+				/>
+			</AlertDialog.Root>
+		);
+	}
+	const titles = {
+		add: __( 'Add a rule', 'jetpack-newsletter' ),
 		edit: __( 'Edit rule', 'jetpack-newsletter' ),
-		remove: __( 'Remove rule', 'jetpack-newsletter' ),
-	}[ action.type ];
-	const submitLabel = removing ? title : __( 'Save rule', 'jetpack-newsletter' );
+	};
+	const labels = {
+		add: __( 'Add rule', 'jetpack-newsletter' ),
+		edit: __( 'Save changes', 'jetpack-newsletter' ),
+	};
 	return (
-		<Dialog.Root open onOpenChange={ handleOpen }>
-			<Dialog.Popup size="medium">
+		<Dialog.Root open disablePointerDismissal onOpenChange={ handleOpen }>
+			<Dialog.Popup size="medium" initialFocus={ nameInput }>
 				<Dialog.Header>
-					<Dialog.Title>{ title }</Dialog.Title>
-					<Dialog.CloseIconButton disabled={ saving } />
+					<Dialog.Title>{ titles[ action.type ] }</Dialog.Title>
 				</Dialog.Header>
 				<Dialog.Content>
-					<Stack direction="column" gap="lg">
-						{ removing ? (
-							<Dialog.Description>
-								{ sprintf(
-									/* translators: %s: rule name. */
-									__(
-										'Remove “%s”? Posts will follow other matching rules or their individual access settings.',
-										'jetpack-newsletter'
-									),
-									originalName
-								) }
-							</Dialog.Description>
-						) : (
-							<>
-								<Dialog.Description>
-									{ __(
-										'This rule applies to all posts unless you filter by category or tag.',
-										'jetpack-newsletter'
-									) }
-								</Dialog.Description>
-								<InputControl
-									label={ __( 'Rule name', 'jetpack-newsletter' ) }
-									value={ name }
-									maxLength={ 200 }
-									required
-									disabled={ saving }
-									onValueChange={ setName }
+					<Stack direction="column" gap="xl">
+						<ValidatedInputControl
+							ref={ nameInput }
+							label={ __( 'Name', 'jetpack-newsletter' ) }
+							description={ __( 'Shown in your list of rules.', 'jetpack-newsletter' ) }
+							value={ name }
+							maxLength={ 200 }
+							required
+							customValidity={
+								name.trim()
+									? undefined
+									: { type: 'invalid', message: __( 'Enter a name.', 'jetpack-newsletter' ) }
+							}
+							disabled={ saving }
+							onBlur={ validateName }
+							onValueChange={ setName }
+						/>
+						{ BUILT_IN_TAXONOMIES.map( taxonomy => {
+							const filter = getTermRule( terms, taxonomy.slug );
+							return (
+								<TermRulesField
+									key={ taxonomy.slug }
+									taxonomy={ taxonomy }
+									mode={ filter?.mode ?? 'include' }
+									emptyMeansAll
+									ids={ filter?.ids ?? [] }
+									readOnly={ saving }
+									onChange={ handleTerms }
+									onLookup={ handleLookup }
 								/>
-								<SelectControl
-									label={ __( 'Who can read', 'jetpack-newsletter' ) }
-									items={ audience }
-									value={ audience[ paid ? 1 : 0 ] }
-									disabled={ saving }
-									onValueChange={ handleAudience }
-								/>
-								{ paid && ! options.hasActivePlan && (
-									<Text>
-										{ __(
-											'Add a paid newsletter plan before selecting paid subscribers.',
-											'jetpack-newsletter'
-										) }
-									</Text>
+							);
+						} ) }
+						<RadioGroupControl
+							label={ __( 'Who can read', 'jetpack-newsletter' ) }
+							items={ audience }
+							value={ paid ? 'paid' : 'subscribers' }
+							disabled={ saving }
+							onValueChange={ handleAudience }
+							details={
+								! options.hasActivePlan && plansUrl ? (
+									<Link href={ plansUrl + '#add-tier-plan' } openInNewTab>
+										{ __( 'Turn on paid subscribers', 'jetpack-newsletter' ) }
+									</Link>
+								) : undefined
+							}
+						/>
+						{ paid && ( options.tiers.length > 1 || tier > 0 ) && (
+							<RadioGroupControl
+								label={ __( 'Newsletter tier', 'jetpack-newsletter' ) }
+								description={ __(
+									'Subscribers on other tiers can also read these posts if they pay the same or more in the same currency. Monthly and yearly prices are compared separately.',
+									'jetpack-newsletter'
 								) }
-								{ paid && ( options.tiers.length > 1 || tier > 0 ) && (
-									<SelectControl
-										label={ __( 'Newsletter plan', 'jetpack-newsletter' ) }
-										items={ plans }
-										value={ selected ?? null }
-										disabled={ saving }
-										onValueChange={ handleTier }
-									/>
-								) }
-								{ paid && ! selected && (
-									<Text>
-										{ __( 'This plan is unavailable. Select another plan.', 'jetpack-newsletter' ) }
-									</Text>
-								) }
-								{ BUILT_IN_TAXONOMIES.map( taxonomy => {
-									const filter = getTermRule( terms, taxonomy.slug );
-									return (
-										<TermRulesField
-											key={ taxonomy.slug }
-											taxonomy={ taxonomy }
-											mode={ filter?.mode ?? 'all' }
-											ids={ filter?.ids ?? [] }
-											readOnly={ saving }
-											onChange={ handleTerms }
-											onLookup={ handleLookup }
-										/>
-									);
-								} ) }
-							</>
+								items={ plans }
+								value={ String( tier ) }
+								disabled={ saving }
+								onValueChange={ handleTier }
+							/>
+						) }
+						{ paid && ! selected && (
+							<Text>
+								{ __( 'This plan is unavailable. Select another plan.', 'jetpack-newsletter' ) }
+							</Text>
 						) }
 						{ error && (
 							<Notice.Root intent="error">
-								<Notice.Description>{ decodeEntities( error ) }</Notice.Description>
+								<Notice.Description>{ error }</Notice.Description>
 							</Notice.Root>
 						) }
 					</Stack>
 				</Dialog.Content>
 				<Dialog.Footer>
-					<Button variant="outline" disabled={ saving } onClick={ onClose }>
+					<Button variant="minimal" tone="neutral" disabled={ saving } onClick={ cancel }>
 						{ __( 'Cancel', 'jetpack-newsletter' ) }
 					</Button>
-					<Button disabled={ saving || ( ! stale && ! removing && invalid ) } onClick={ submit }>
-						{ stale ? __( 'Reload rules', 'jetpack-newsletter' ) : submitLabel }
+					<Button disabled={ saving || ( ! stale && invalid ) } onClick={ handleSave }>
+						{ stale ? reload : labels[ action.type ] }
 					</Button>
 				</Dialog.Footer>
+				{ discard && (
+					<AlertDialog.Root open onOpenChange={ keepEditing } onConfirm={ handleDiscard }>
+						<AlertDialog.Popup
+							intent="irreversible"
+							title={ __( 'Discard unsaved changes?', 'jetpack-newsletter' ) }
+							description={ __( 'If you leave, your changes will be lost.', 'jetpack-newsletter' ) }
+							confirmButtonText={ __( 'Discard changes', 'jetpack-newsletter' ) }
+							cancelButtonText={ __( 'Keep editing', 'jetpack-newsletter' ) }
+						/>
+					</AlertDialog.Root>
+				) }
 			</Dialog.Popup>
 		</Dialog.Root>
 	);

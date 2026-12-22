@@ -1,0 +1,32 @@
+.paywall-rules__list {
+	align-self: stretch;
+	max-block-size: 480px;
+	overflow: auto;
+	padding: var(--wpds-dimension-gap-xs);
+	margin: calc(-1 * var(--wpds-dimension-gap-xs));
+}
+
+.paywall-rules__row {
+	padding-block: var(--wpds-dimension-gap-lg);
+
+	& + & {
+		border-block-start: var(--wpds-border-width-xs) solid var(--wpds-color-stroke-surface-neutral-weak);
+	}
+
+	&:first-child {
+		padding-block-start: 0;
+	}
+
+	&:last-child {
+		padding-block-end: 0;
+	}
+}
+
+.paywall-rules__summary {
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+.paywall-rules__detail {
+	color: var(--wpds-color-foreground-content-neutral-weak);
+}

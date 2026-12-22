@@ -1,7 +1,7 @@
 /* eslint-disable testing-library/prefer-user-event -- user-event is not a dependency of this package. */
 import restApi from '@automattic/jetpack-api';
 import { isSimpleSite } from '@automattic/jetpack-script-data';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import apiFetch from '@wordpress/api-fetch';
 import PaywallRulesSection from '../src/settings/sections/paywall-rules-section';
 import type { PaywallRule, PaywallState } from '../src/settings/types';
@@ -53,7 +53,7 @@ it( 'preserves the remaining rules on downgrade and waits for confirmation', asy
 		/>
 	);
 	expect( screen.queryByText( 'Edit' ) ).not.toBeInTheDocument();
-	expect( screen.queryByText( 'Add rule' ) ).not.toBeInTheDocument();
+	expect( screen.queryByText( 'Add a rule' ) ).not.toBeInTheDocument();
 	fireEvent.click( screen.getByRole( 'button', { name: 'Remove Travel' } ) );
 	expect( restApi.updateSettings ).not.toHaveBeenCalled();
 	fireEvent.click( await screen.findByRole( 'button', { name: 'Remove rule' } ) );
@@ -61,6 +61,32 @@ it( 'preserves the remaining rules on downgrade and waits for confirmation', asy
 	expect( restApi.updateSettings ).toHaveBeenCalledWith( {
 		jetpack_paywall_rules: { revision: 'r1', rules: [ other ] },
 	} );
+} );
+
+it( 'returns focus to the same rule when removal is cancelled', async () => {
+	render( <PaywallRulesSection state={ state } options={ options } onChange={ jest.fn() } /> );
+	const remove = screen.getByRole( 'button', { name: 'Remove Travel' } );
+	remove.focus();
+	fireEvent.click( remove );
+	const cancel = await screen.findByRole( 'button', { name: 'Cancel' } );
+	cancel.focus();
+	fireEvent.click( cancel );
+	await waitFor( () => expect( remove ).toHaveFocus() );
+} );
+
+it( 'shows the name error without taking focus back until submit', async () => {
+	render( <PaywallRulesSection state={ state } options={ options } onChange={ jest.fn() } /> );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Add a rule' } ) );
+	const name = await screen.findByRole( 'textbox', { name: /Name/ } );
+	const save = screen.getByRole( 'button', { name: 'Add rule' } );
+	await act( async () => {
+		name.focus();
+		save.focus();
+	} );
+	await expect( screen.findByText( 'Enter a name.' ) ).resolves.toBeInTheDocument();
+	expect( save ).toHaveFocus();
+	fireEvent.click( save );
+	expect( name ).toHaveFocus();
 } );
 
 it( 'adds a subscriber rule without sending other settings or conflicts', async () => {
@@ -73,10 +99,12 @@ it( 'adds a subscriber rule without sending other settings or conflicts', async 
 			onChange={ onChange }
 		/>
 	);
-	fireEvent.click( screen.getByRole( 'button', { name: 'Add rule' } ) );
-	const save = await screen.findByRole( 'button', { name: 'Save rule' } );
-	expect( save ).toHaveAttribute( 'aria-disabled', 'true' );
-	fireEvent.change( screen.getByRole( 'textbox', { name: /Rule name/ } ), {
+	fireEvent.click( screen.getByRole( 'button', { name: 'Add a rule' } ) );
+	const save = await screen.findByRole( 'button', { name: 'Add rule' } );
+	fireEvent.click( save );
+	await expect( screen.findByText( 'Enter a name.' ) ).resolves.toBeInTheDocument();
+	expect( restApi.updateSettings ).not.toHaveBeenCalled();
+	fireEvent.change( screen.getByRole( 'textbox', { name: /Name/ } ), {
 		target: { value: 'Travel' },
 	} );
 	fireEvent.click( save );
@@ -100,8 +128,8 @@ it.each( [
 		const onChange = jest.fn();
 		render( <PaywallRulesSection state={ state } options={ options } onChange={ onChange } /> );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Edit Price < 5' } ) );
-		const save = await screen.findByRole( 'button', { name: 'Save rule' } );
-		expect( screen.getByRole( 'textbox', { name: /Rule name/ } ) ).toHaveValue( 'Price < 5' );
+		const save = await screen.findByRole( 'button', { name: 'Save changes' } );
+		expect( screen.getByRole( 'textbox', { name: /Name/ } ) ).toHaveValue( 'Price < 5' );
 		jest.mocked( apiFetch ).mockRejectedValueOnce( { status, json: async () => ( { message } ) } );
 		fireEvent.click( save );
 		await expect(
@@ -114,7 +142,7 @@ it.each( [
 			data: { jetpack_paywall_rules: { revision: 'r1', rules: state.rules } },
 		} );
 		expect( onChange ).not.toHaveBeenCalled();
-		const button = status === 409 ? 'Reload rules' : 'Save rule';
+		const button = status === 409 ? 'Reload rules' : 'Save changes';
 		expect( screen.getByRole( 'button', { name: button } ) ).toBeInTheDocument();
 	}
 );
@@ -131,8 +159,8 @@ it( 'allows all paid subscribers when the site only has yearly plans', async () 
 		/>
 	);
 	fireEvent.click( screen.getByRole( 'button', { name: 'Edit Travel' } ) );
-	const save = await screen.findByRole( 'button', { name: 'Save rule' } );
-	fireEvent.change( screen.getByRole( 'textbox', { name: /Rule name/ } ), {
+	const save = await screen.findByRole( 'button', { name: 'Save changes' } );
+	fireEvent.change( screen.getByRole( 'textbox', { name: /Name/ } ), {
 		target: { value: 'Trips' },
 	} );
 	fireEvent.click( save );
@@ -170,3 +198,102 @@ it.each( [
 		expect( screen.getAllByText( 'Paid subscribers (Gold)' ) ).toHaveLength( 2 );
 	}
 );
+
+it( 'keeps draft tier changes until the administrator confirms discard', async () => {
+	render( <PaywallRulesSection state={ state } options={ options } onChange={ jest.fn() } /> );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Edit Travel' } ) );
+	const silver = await screen.findByRole( 'radio', { name: 'Silver' } );
+	fireEvent.click( silver );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Cancel' } ) );
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Keep editing' } ) );
+	await waitFor( () => expect( screen.queryByRole( 'alertdialog' ) ).not.toBeInTheDocument() );
+	expect( silver ).toBeChecked();
+	fireEvent.keyDown( silver, { key: 'Escape' } );
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Discard changes' } ) );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	expect( restApi.updateSettings ).not.toHaveBeenCalled();
+} );
+
+it( 'keeps a failed removal open and reloads stale rules without reporting a removal', async () => {
+	const onChange = jest.fn();
+	const onSuccess = jest.fn();
+	jest.mocked( restApi.updateSettings ).mockRejectedValue( { status: 409, message: 'Conflict' } );
+	jest.mocked( restApi.fetchSettings ).mockResolvedValue( { jetpack_paywall_rules: state } );
+	render(
+		<PaywallRulesSection
+			state={ state }
+			options={ options }
+			onChange={ onChange }
+			onSuccess={ onSuccess }
+		/>
+	);
+	fireEvent.click( screen.getByRole( 'button', { name: 'Remove Travel' } ) );
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Remove rule' } ) );
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Reload rules' } ) );
+	await waitFor( () => expect( onChange ).toHaveBeenCalledWith( state ) );
+	expect( onSuccess ).not.toHaveBeenCalled();
+	expect( restApi.updateSettings ).toHaveBeenCalledTimes( 1 );
+} );
+
+it( 'blocks an include filter with a deleted tag even when another tag resolves', async () => {
+	jest.mocked( apiFetch ).mockResolvedValue( [ { id: 1, name: 'Europe' } ] );
+	const tagged = { ...rule, tags: { mode: 'include' as const, terms: [ 1, 2 ] } };
+	render(
+		<PaywallRulesSection
+			state={ { ...state, rules: [ tagged ] } }
+			options={ options }
+			onChange={ jest.fn() }
+		/>
+	);
+	fireEvent.click( screen.getByRole( 'button', { name: 'Edit Travel' } ) );
+	await expect(
+		screen.findByText( /Remove or replace deleted terms/ )
+	).resolves.toBeInTheDocument();
+	expect( screen.getByRole( 'button', { name: 'Save changes' } ) ).toHaveAttribute(
+		'aria-disabled',
+		'true'
+	);
+} );
+
+it( 'retains the saved filter if a lookup fails during a rename', async () => {
+	jest.mocked( apiFetch ).mockRejectedValue( new Error( 'Unavailable' ) );
+	const tagged = { ...rule, tags: { mode: 'exclude' as const, terms: [ 8 ] } };
+	jest.mocked( restApi.updateSettings ).mockResolvedValue( { jetpack_paywall_rules: state } );
+	render(
+		<PaywallRulesSection
+			state={ { ...state, rules: [ tagged ] } }
+			options={ options }
+			onChange={ jest.fn() }
+		/>
+	);
+	fireEvent.click( screen.getByRole( 'button', { name: 'Edit Travel' } ) );
+	fireEvent.change( await screen.findByRole( 'textbox', { name: /Name/ } ), {
+		target: { value: 'Trips' },
+	} );
+	const save = screen.getByRole( 'button', { name: 'Save changes' } );
+	await waitFor( () => expect( save ).not.toHaveAttribute( 'aria-disabled', 'true' ) );
+	fireEvent.click( save );
+	await waitFor( () =>
+		expect( restApi.updateSettings ).toHaveBeenCalledWith( {
+			jetpack_paywall_rules: { revision: 'r1', rules: [ { ...tagged, name: 'Trips' } ] },
+		} )
+	);
+} );
+
+it( 'links to plan setup and disables paid access when there are no paid plans', async () => {
+	render(
+		<PaywallRulesSection
+			state={ { ...state, rules: [] } }
+			options={ { ...options, hasActivePlan: false, tiers: [] } }
+			plansUrl="https://example.com/plans"
+			onChange={ jest.fn() }
+		/>
+	);
+	fireEvent.click( screen.getByRole( 'button', { name: 'Add a rule' } ) );
+	const paid = await screen.findByRole( 'radio', { name: 'Paid subscribers' } );
+	expect( paid ).toHaveAttribute( 'aria-disabled', 'true' );
+	expect( screen.getByRole( 'link', { name: /Turn on paid subscribers/ } ) ).toHaveAttribute(
+		'href',
+		'https://example.com/plans#add-tier-plan'
+	);
+} );

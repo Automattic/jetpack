@@ -671,6 +671,8 @@ export function NewsletterSettingsBody( {
 				hasActivePlan: data.newsletter_has_active_plan,
 			} }
 			onChange={ setPaywall }
+			onSuccess={ createSuccessNotice }
+			plansUrl={ newsletterScriptData.setupPaymentPlansUrl }
 		/>
 	);
 

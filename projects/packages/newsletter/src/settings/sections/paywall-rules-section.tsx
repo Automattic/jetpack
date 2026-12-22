@@ -1,5 +1,5 @@
 import { getSiteData } from '@automattic/jetpack-script-data';
-import { useCallback, useContext, useEffect, useState } from '@wordpress/element';
+import { useCallback, useContext, useEffect, useRef, useState } from '@wordpress/element';
 import { decodeEntities } from '@wordpress/html-entities';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { Button, ButtonLink, Card, Notice, Stack, Text } from '@wordpress/ui';
@@ -7,6 +7,7 @@ import { fetchTerms, type Category } from '../api';
 import { CategoriesContext } from '../categories-context';
 import PaywallRuleDialog, { type Action } from './paywall-rule-dialog';
 import type { PaywallFilter, PaywallOptions, PaywallRule, PaywallState } from '../types';
+import './paywall-rules-section.scss';
 
 const EVERY_CATEGORY = __( 'Every category', 'jetpack-newsletter' );
 const EVERY_TAG = __( 'Every tag', 'jetpack-newsletter' );
@@ -104,6 +105,8 @@ function audienceLabel( rule: PaywallRule, tiers: PaywallOptions[ 'tiers' ] ) {
 type Props = {
 	state: PaywallState;
 	options: PaywallOptions;
+	plansUrl?: string;
+	onSuccess?: ( message: string ) => void;
 	onChange: ( next: PaywallState ) => void;
 };
 
@@ -113,12 +116,59 @@ type Props = {
  * @param {Props} props - Card properties.
  * @return The settings card.
  */
-export default function PaywallRulesSection( { state, options, onChange }: Props ) {
+export default function PaywallRulesSection( {
+	state,
+	options,
+	onChange,
+	onSuccess,
+	plansUrl,
+}: Props ) {
 	const { categories } = useContext( CategoriesContext );
 	const [ tags, setTags ] = useState< Category[] >( [] );
 	const [ action, setAction ] = useState< Action >();
 	const { rules, conflicts } = state;
 	const site = getSiteData();
+	const heading = useRef< HTMLDivElement >( null );
+	const list = useRef< HTMLDivElement >( null );
+	const [ overflowing, setOverflowing ] = useState( false );
+	const added = useRef( false );
+	const handleSaved = useCallback(
+		( type: Action[ 'type' ] ) => {
+			added.current = type === 'add';
+			onSuccess?.(
+				{
+					add: __( 'Rule added.', 'jetpack-newsletter' ),
+					edit: __( 'Rule updated.', 'jetpack-newsletter' ),
+					remove: __( 'Rule removed.', 'jetpack-newsletter' ),
+				}[ type ]
+			);
+		},
+		[ onSuccess ]
+	);
+	useEffect( () => {
+		const viewport = list.current;
+		if ( ! viewport || ! viewport.firstElementChild ) {
+			return;
+		}
+		if ( added.current ) {
+			viewport.scrollTop = viewport.scrollHeight;
+			added.current = false;
+		}
+		const observer = new ResizeObserver( () =>
+			setOverflowing( viewport.scrollHeight > viewport.clientHeight )
+		);
+		observer.observe( viewport );
+		observer.observe( viewport.firstElementChild );
+		return () => observer.disconnect();
+	}, [ rules ] );
+	const upgrade = (
+		<ButtonLink
+			href={ `https://wordpress.com/plans/${ site?.suffix || site?.wpcom?.blog_id || '' }` }
+			openInNewTab
+		>
+			{ __( 'Upgrade to Business', 'jetpack-newsletter' ) }
+		</ButtonLink>
+	);
 	const add = useCallback( () => setAction( { type: 'add' } ), [] );
 	const close = useCallback( () => setAction( undefined ), [] );
 	useEffect( () => {
@@ -142,36 +192,46 @@ export default function PaywallRulesSection( { state, options, onChange }: Props
 	return (
 		<Card.Root>
 			<Card.Header>
-				<Card.Title>{ __( 'Paywall rules', 'jetpack-newsletter' ) }</Card.Title>
+				<Stack direction="row" justify="space-between" align="center" gap="sm" wrap="wrap">
+					<Card.Title ref={ heading } tabIndex={ -1 } render={ <h2 /> }>
+						{ __( 'Paywall rules', 'jetpack-newsletter' ) }
+					</Card.Title>
+					{ options.canEdit && (
+						<Button size="compact" onClick={ add }>
+							{ __( 'Add a rule', 'jetpack-newsletter' ) }
+						</Button>
+					) }
+				</Stack>
 			</Card.Header>
 			<Card.Content>
-				<Stack direction="column" gap="lg">
-					{ ! rules.length && (
-						<Text>
+				<Stack direction="column" gap="xl" align="start">
+					{ options.canEdit || rules.length ? (
+						<Text render={ <p /> }>
 							{ __(
-								'Limit posts to subscribers or paid subscribers. Apply a rule to all posts or choose categories and tags.',
+								'Lock many posts with one rule. A rule decides who can read every post it covers, old and new. You can still pick a different setting for a single post in the editor.',
 								'jetpack-newsletter'
 							) }
 						</Text>
+					) : (
+						<>
+							<Text render={ <p /> }>
+								{ __(
+									'Instead of locking posts one by one, lock a whole category or tag with one rule. New posts also follow your rules, so none slips through.',
+									'jetpack-newsletter'
+								) }
+							</Text>
+							{ upgrade }
+						</>
 					) }
-					{ ! options.canEdit && (
+					{ ! options.canEdit && rules.length > 0 && (
 						<Notice.Root intent="info">
 							<Notice.Description>
-								{ rules.length
-									? __(
-											'Your rules still apply. You can remove them. Upgrade to Business to add or edit rules.',
-											'jetpack-newsletter'
-										)
-									: __( 'Upgrade to Business to add paywall rules.', 'jetpack-newsletter' ) }
+								{ __(
+									'Your rules still work. To add or change a rule, upgrade to Business.',
+									'jetpack-newsletter'
+								) }
 							</Notice.Description>
-							<Notice.Actions>
-								<ButtonLink
-									href={ `https://wordpress.com/plans/${ site?.suffix || site?.wpcom?.blog_id || '' }` }
-									openInNewTab
-								>
-									{ __( 'Upgrade to Business', 'jetpack-newsletter' ) }
-								</ButtonLink>
-							</Notice.Actions>
+							<Notice.Actions>{ upgrade }</Notice.Actions>
 						</Notice.Root>
 					) }
 					{ conflicts.map( ( [ a, b ] ) => (
@@ -189,27 +249,48 @@ export default function PaywallRulesSection( { state, options, onChange }: Props
 							</Notice.Description>
 						</Notice.Root>
 					) ) }
-					{ rules.map( rule => (
-						<Stack
-							key={ rule.id }
-							direction="row"
-							justify="space-between"
-							align="center"
-							wrap="wrap"
+					{ rules.length > 0 && (
+						<div
+							ref={ list }
+							className="paywall-rules__list"
+							role={ overflowing ? 'region' : undefined }
+							tabIndex={ overflowing ? 0 : undefined }
+							aria-label={ overflowing ? __( 'Paywall rules', 'jetpack-newsletter' ) : undefined }
 						>
-							<Stack direction="column" gap="xs">
-								<Text variant="heading-sm">{ decodeEntities( rule.name ) }</Text>
-								<Text variant="body-sm">{ audienceLabel( rule, options.tiers ) }</Text>
-								<Text variant="body-sm">{ filterLabel( rule.categories, true, categories ) }</Text>
-								<Text variant="body-sm">{ filterLabel( rule.tags, false, tags ) }</Text>
-							</Stack>
-							<RuleActions rule={ rule } canEdit={ options.canEdit } setAction={ setAction } />
-						</Stack>
-					) ) }
-					{ options.canEdit && (
-						<Stack>
-							<Button onClick={ add }>{ __( 'Add rule', 'jetpack-newsletter' ) }</Button>
-						</Stack>
+							<div>
+								{ rules.map( rule => (
+									<Stack
+										key={ rule.id }
+										className="paywall-rules__row"
+										gap="sm"
+										direction="row"
+										justify="space-between"
+										align="center"
+										wrap="wrap"
+									>
+										<Stack direction="column" className="paywall-rules__summary" gap="xs">
+											<Text variant="heading-md" render={ <h3 /> }>
+												{ decodeEntities( rule.name ) }
+											</Text>
+											<Text variant="body-sm" className="paywall-rules__detail">
+												{ audienceLabel( rule, options.tiers ) }
+											</Text>
+											<Text variant="body-sm" className="paywall-rules__detail">
+												{ filterLabel( rule.categories, true, categories ) }
+											</Text>
+											<Text variant="body-sm" className="paywall-rules__detail">
+												{ filterLabel( rule.tags, false, tags ) }
+											</Text>
+										</Stack>
+										<RuleActions
+											rule={ rule }
+											canEdit={ options.canEdit }
+											setAction={ setAction }
+										/>
+									</Stack>
+								) ) }
+							</div>
+						</div>
 					) }
 				</Stack>
 			</Card.Content>
@@ -219,6 +300,9 @@ export default function PaywallRulesSection( { state, options, onChange }: Props
 					options={ options }
 					action={ action }
 					onChange={ onChange }
+					onSaved={ handleSaved }
+					plansUrl={ plansUrl }
+					returnFocus={ heading }
 					onClose={ close }
 				/>
 			) }
@@ -250,7 +334,9 @@ function RuleActions( {
 		<Stack direction="row" gap="sm">
 			{ canEdit && (
 				<Button
-					variant="outline"
+					variant="minimal"
+					tone="neutral"
+					size="compact"
 					aria-label={ sprintf(
 						/* translators: %s: rule name. */
 						__( 'Edit %s', 'jetpack-newsletter' ),
@@ -263,6 +349,8 @@ function RuleActions( {
 			) }
 			<Button
 				variant="minimal"
+				tone="neutral"
+				size="compact"
 				aria-label={ sprintf(
 					/* translators: %s: rule name. */
 					__( 'Remove %s', 'jetpack-newsletter' ),
