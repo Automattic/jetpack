@@ -7,6 +7,8 @@ import { useCallback, useEffect, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { useSearch } from '@wordpress/route';
 import { Button, Notice, Tabs } from '@wordpress/ui';
+import EngagementTab from '../../_inc/components/engagement/engagement-tab';
+import ReadersGate from '../../_inc/components/engagement/readers-gate';
 import OverviewTab from '../../_inc/components/overview-tab';
 import SettingsTab from '../../_inc/components/settings-tab';
 import { TurnOnSocialProvider } from '../../_inc/components/settings-tab/turn-on-social-context';
@@ -104,13 +106,17 @@ const Dashboard = () => {
 	const socialOff = canToggleSocialModule() && ( ! isModuleActive || isEnabling );
 
 	const resolveTab = useCallback(
-		( tab: unknown ): SocialTab =>
-			socialOff || ( canManageOptions && tab === 'settings' ) ? 'settings' : 'overview',
-		[ socialOff, canManageOptions ]
+		( tab: unknown ): SocialTab => {
+			if ( canManageOptions && tab === 'readers' ) {
+				return 'readers';
+			}
+			return canManageOptions && tab === 'settings' ? 'settings' : 'overview';
+		},
+		[ canManageOptions ]
 	);
 	const activeTab = resolveTab( search.tab );
 
-	const actions = activeTab === 'overview' ? <AddAccountAction /> : null;
+	const actions = activeTab === 'overview' && ! socialOff ? <AddAccountAction /> : null;
 
 	// Initialize analytics once per mount so subsequent `recordEvent` calls
 	// queue with a user identity attached. Mirrors the Newsletter chassis.
@@ -123,19 +129,19 @@ const Dashboard = () => {
 
 	useTabView( activeTab, resolveTab );
 
-	// Social off → the lone turn-on surface; admins → the two tab panels;
-	// non-admins → the bare Overview (connection management) the shell hands us.
+	// Admins get the tab panels; non-admins get the bare Overview the shell hands us.
 	let content;
-	if ( socialOff ) {
-		content = <SettingsTab />;
-	} else if ( canManageOptions ) {
+	if ( canManageOptions || socialOff ) {
 		content = (
 			<>
 				<Tabs.Panel value="overview">
-					{ activeTab === 'overview' ? <OverviewTab /> : null }
+					{ activeTab === 'overview' ? <OverviewTab socialOff={ socialOff } /> : null }
 				</Tabs.Panel>
 				<Tabs.Panel value="settings">
 					{ activeTab === 'settings' ? <SettingsTab /> : null }
+				</Tabs.Panel>
+				<Tabs.Panel value="readers">
+					{ activeTab === 'readers' ? <EngagementTab /> : null }
 				</Tabs.Panel>
 			</>
 		);
@@ -146,9 +152,11 @@ const Dashboard = () => {
 	return (
 		<QueryClientProvider client={ queryClient }>
 			<TurnOnSocialProvider value={ { isEnabling, turnOn } }>
-				<SocialPage activeTab={ activeTab } actions={ actions } hideTabs={ socialOff }>
-					{ content }
-				</SocialPage>
+				<ReadersGate opening={ activeTab === 'readers' }>
+					<SocialPage activeTab={ activeTab } actions={ actions }>
+						{ content }
+					</SocialPage>
+				</ReadersGate>
 			</TurnOnSocialProvider>
 		</QueryClientProvider>
 	);

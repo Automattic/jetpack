@@ -11,7 +11,10 @@ import { store as socialStore } from '../../social-store';
 import { hasAdminUiV2 } from '../../utils/script-data';
 import { ConnectionFlowModal } from '../connection-flow';
 import ConnectionManagement from '../connection-management';
+import EngagementOverviewCard from '../engagement/engagement-overview-card';
+import useOpenEngagementTab from '../engagement/use-open-engagement-tab';
 import { ThemedConnectionsModal } from '../manage-connections-modal';
+import PublicizeInactiveEmptyState from '../settings-tab/publicize-inactive-empty-state';
 import TrafficChartCard from './traffic-chart-card';
 import type { JSX } from 'react';
 import './style.scss';
@@ -68,9 +71,11 @@ const NoConnectionsEmptyState = () => {
  * When the site has zero connections, the card body becomes an
  * `EmptyState` that points back at the same action.
  *
+ * @param props           - Component props.
+ * @param props.socialOff - Auto-sharing is off: offer to turn it on instead of listing accounts.
  * @return The Overview tab body.
  */
-export default function OverviewTab(): JSX.Element {
+export default function OverviewTab( { socialOff = false }: { socialOff?: boolean } ): JSX.Element {
 	const { hasConnectionError } = useConnectionErrorNotice();
 
 	const hasConnections = useSelect(
@@ -84,6 +89,20 @@ export default function OverviewTab(): JSX.Element {
 	// client-side, so gate the whole chart on `manage_options`: non-admins
 	// only get the connection-management UI below.
 	const canManageOptions = currentUserCan( 'manage_options' );
+	const openEngagementTab = useOpenEngagementTab();
+
+	if ( socialOff ) {
+		return (
+			<div className="jetpack-social-overview">
+				<Card.Root>
+					<Card.Content>
+						<PublicizeInactiveEmptyState />
+					</Card.Content>
+				</Card.Root>
+				{ canManageOptions && <EngagementOverviewCard onManage={ openEngagementTab } /> }
+			</div>
+		);
+	}
 
 	return (
 		<div className="jetpack-social-overview">
@@ -133,6 +152,7 @@ export default function OverviewTab(): JSX.Element {
 					) }
 				</Card.Content>
 			</Card.Root>
+			{ canManageOptions && <EngagementOverviewCard onManage={ openEngagementTab } /> }
 		</div>
 	);
 }

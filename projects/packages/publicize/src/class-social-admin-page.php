@@ -14,6 +14,7 @@ use Automattic\Jetpack\Connection\Initial_State as Connection_Initial_State;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Publicize\Publicize_Utils as Utils;
+use Automattic\Jetpack\Sharing_Likes\Settings_App\Settings_App as Sharing_Settings_App;
 use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Status\Host;
 
@@ -79,6 +80,9 @@ class Social_Admin_Page {
 		add_action( 'admin_menu', array( __CLASS__, 'maybe_load_wp_build' ), 1 );
 		add_action( 'admin_menu', array( $this, 'add_menu' ) );
 
+		// POC: Settings > Sharing moves into the Readers tab wherever this page exists.
+		add_filter( 'jetpack_sharing_likes_settings_url', array( $this, 'sharing_settings_url' ) );
+
 		if ( class_exists( Admin_Shell::class ) ) {
 			add_filter( 'jetpack_admin_shell_members', array( $this, 'add_admin_shell_member' ) );
 		}
@@ -104,12 +108,51 @@ class Social_Admin_Page {
 
 		self::load_wp_build_with_screen_alias();
 
+		// The Readers tab renders the Sharing settings sections, which start from this data.
+		if ( class_exists( Sharing_Settings_App::class ) ) {
+			add_filter( 'jetpack_admin_js_script_data', array( Sharing_Settings_App::class, 'add_script_data' ) );
+		}
+
+		if ( current_user_can( 'manage_options' ) ) {
+			add_filter( 'jetpack_social_jetpack_social_dashboard_wp_admin_preload_paths', array( __CLASS__, 'preload_reader_requests' ) );
+		}
+
 		// wp-build registers standalone modules (e.g. the init module) on
 		// wp_default_scripts, which has already fired by admin_menu. Register them
 		// directly so the init module makes it into the import map.
 		if ( function_exists( 'jetpack_social_register_script_modules' ) ) {
 			jetpack_social_register_script_modules(); // @phan-suppress-current-line PhanUndeclaredFunction -- Checked with function_exists(); defined in the generated build/modules.php, which Phan excludes.
 		}
+	}
+
+	/**
+	 * Embed the Readers tab's first requests in the page, so it opens without waiting on them.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param array $paths REST paths the page preloads.
+	 * @return array
+	 */
+	public static function preload_reader_requests( $paths ) {
+		$paths[] = '/wpcom/v2/sharing-likes/engagement';
+		if ( class_exists( Sharing_Settings_App::class ) ) {
+			$paths[] = '/wpcom/v2/sharing-likes/services';
+		}
+		return $paths;
+	}
+
+	/**
+	 * Point Settings > Sharing at the Readers tab, for users who can open it.
+	 *
+	 * @param string $url URL another screen already claimed, if any.
+	 * @return string
+	 */
+	public function sharing_settings_url( $url ) {
+		if ( ! current_user_can( 'manage_options' ) || ! $this->should_add_menu() ) {
+			return $url;
+		}
+
+		return admin_url( 'admin.php?page=jetpack-social&p=' . rawurlencode( '/?tab=readers' ) );
 	}
 
 	/**

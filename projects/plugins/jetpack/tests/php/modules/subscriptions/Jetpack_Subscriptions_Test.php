@@ -1291,7 +1291,7 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 	 */
 	#[DataProvider( 'closed_comment_form_posts_provider' )]
 	public function test_comment_form_post_is_retried_locally_when_access_closes_comments( $signing_secret, $only_once, $retried ) {
-		require_once JETPACK__PLUGIN_DIR . 'modules/comments/comments.php';
+		require_once \Automattic\Jetpack\Sharing_Likes\Modules::path( 'comments/comments.php' ); // phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.NotAbsolutePath -- Modules::path() returns an absolute path.
 		// The iframe comment form, used where the Comments package is turned off. A new instance hooks again for each test.
 		add_filter( 'jetpack_comments_enabled', '__return_false' );
 		new Jetpack_Comments(); // @phan-suppress-current-line PhanNoopNew -- The constructor adds the hooks.

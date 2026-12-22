@@ -1,7 +1,6 @@
-import { TextControl } from '@wordpress/components';
 import { useCallback, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { Button, Stack } from '@wordpress/ui';
+import { Button, Field, Input, Stack } from '@wordpress/ui';
 import { useSettings } from '../data/queries';
 import { useSaveSetting } from '../data/use-save-setting';
 import { useUnsavedChangesWarning } from '../hooks/use-unsaved-changes-warning';
@@ -65,21 +64,22 @@ export function TextSetting( {
 
 	return (
 		<form onSubmit={ handleSubmit }>
-			<Stack direction="column" gap="lg">
-				<TextControl
-					__next40pxDefaultSize
-					__nextHasNoMarginBottom
-					label={ label }
-					help={ help }
-					value={ value }
-					onChange={ setDraft }
-				/>
-				<Stack direction="row" justify="flex-end">
-					<Button type="submit" disabled={ ! isDirty } loading={ isSaving }>
-						{ __( 'Save', 'jetpack-sharing-likes' ) }
-					</Button>
+			<Field.Root>
+				<Stack direction="column" gap="sm">
+					<Field.Label>{ label }</Field.Label>
+					<Stack direction="row" gap="sm" align="center">
+						<Input
+							className="jetpack-sharing-likes__text-setting-input"
+							value={ value }
+							onValueChange={ setDraft }
+						/>
+						<Button type="submit" disabled={ ! isDirty } loading={ isSaving }>
+							{ __( 'Save', 'jetpack-sharing-likes' ) }
+						</Button>
+					</Stack>
+					{ help && <Field.Description>{ help }</Field.Description> }
 				</Stack>
-			</Stack>
+			</Field.Root>
 		</form>
 	);
 }

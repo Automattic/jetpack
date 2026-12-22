@@ -1,6 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
+import { SectionToggleContext } from '../components/section-toggle';
 import { SharingButtonsSection } from '../sections/sharing-buttons-section';
 import { apiCalls, baseSettings, baseStatus, renderWithData, setScriptData } from './helpers';
 import type { Services, Settings } from '../types';
@@ -92,12 +93,17 @@ describe( 'SharingButtonsSection', () => {
 	it.each( [
 		[
 			'the button style',
-			( user: User ) => user.selectOptions( screen.getByLabelText( 'Button style' ), 'icon' ),
+			( user: User ) => user.click( screen.getByRole( 'radio', { name: 'Icon only' } ) ),
 			{ button_style: 'icon' },
 		],
 		[
-			'Disable CSS and JS',
-			( user: User ) => user.click( screen.getByLabelText( 'Disable CSS and JS' ) ),
+			'the advanced resources switch',
+			async ( user: User ) => {
+				await user.click( screen.getByRole( 'button', { name: 'Advanced' } ) );
+				await user.click(
+					screen.getByRole( 'switch', { name: 'Don’t load the button styles and scripts' } )
+				);
+			},
 			{ disable_resources: true },
 		],
 	] )( 'saves %s as soon as it changes', async ( _name, interact, data ) => {
@@ -122,9 +128,9 @@ describe( 'SharingButtonsSection', () => {
 		delete rest.disable_resources;
 		renderWithData( <SharingButtonsSection />, { settings: rest } );
 
-		expect( screen.queryByLabelText( 'Button style' ) ).not.toBeInTheDocument();
-		expect( screen.queryByLabelText( 'Sharing label' ) ).not.toBeInTheDocument();
-		expect( screen.queryByLabelText( 'Disable CSS and JS' ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'radio', { name: 'Icon only' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByLabelText( 'Text above the buttons' ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'button', { name: 'Advanced' } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'does not ask for services unless the section configures', () => {
@@ -133,5 +139,26 @@ describe( 'SharingButtonsSection', () => {
 		} );
 
 		expect( apiCalls() ).toEqual( [] );
+	} );
+
+	it( 'hides its options and its own Turn on button behind a switch the host turned off', async () => {
+		servicesRespond( services );
+		const onCheckedChange = jest.fn();
+		renderWithData(
+			<SectionToggleContext.Provider value={ { sharing: { checked: false, onCheckedChange } } }>
+				<SharingButtonsSection />
+			</SectionToggleContext.Provider>,
+			{ status: { ...baseStatus, sharing: { state: 'off', managed_templates: [] } } }
+		);
+
+		await userEvent.click(
+			screen.getByRole( 'switch', { name: 'Show sharing buttons on your posts' } )
+		);
+
+		expect( onCheckedChange ).toHaveBeenCalledWith( true, expect.anything() );
+		expect(
+			screen.queryByRole( 'button', { name: 'Turn on sharing buttons' } )
+		).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'group', { name: 'Shown as buttons' } ) ).not.toBeInTheDocument();
 	} );
 } );

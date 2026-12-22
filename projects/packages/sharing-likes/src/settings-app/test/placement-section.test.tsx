@@ -27,7 +27,7 @@ describe( 'PlacementSection', () => {
 		const group = screen.getByRole( 'group', { name: 'Where sharing and Like buttons appear' } );
 		expect( within( group ).getByLabelText( 'Posts' ) ).toBeChecked();
 		expect(
-			within( group ).getByLabelText( 'Front Page, Archive Pages, and Search Results' )
+			within( group ).getByLabelText( 'Front page, archives and search results' )
 		).not.toBeChecked();
 	} );
 
@@ -70,7 +70,7 @@ describe( 'PlacementSection', () => {
 		const user = userEvent.setup();
 		renderWithData( <PlacementSection /> );
 
-		await user.click( screen.getByLabelText( 'Front Page, Archive Pages, and Search Results' ) );
+		await user.click( screen.getByLabelText( 'Front page, archives and search results' ) );
 
 		await waitFor( () =>
 			expect( apiCalls( 'PUT' )[ 0 ]?.data ).toEqual( { show: [ 'post', 'page', 'index' ] } )

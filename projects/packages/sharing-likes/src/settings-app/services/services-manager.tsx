@@ -9,6 +9,8 @@ import { AddServicesDialog } from './add-services-dialog';
 import { ConfirmRemovalDialog } from './confirm-removal-dialog';
 import { EditCustomServiceDialog } from './edit-custom-service-dialog';
 import { ServiceRow } from './service-row';
+import { TrashZone } from './trash-zone';
+import type { Dragging } from './service-chip';
 import type { CustomServiceFields, Service, ServiceRow as Row, Services, Status } from '../types';
 import type { JSX } from 'react';
 
@@ -29,6 +31,61 @@ function without( data: Services | undefined, ids: string[] ): ServiceLists {
 		visible: ( data?.visible ?? [] ).filter( other => ! ids.includes( other ) ),
 		hidden: ( data?.hidden ?? [] ).filter( other => ! ids.includes( other ) ),
 	};
+}
+
+/**
+ * A service's name.
+ *
+ * @param data - Services.
+ * @param id   - Service ID.
+ * @return Name, or the ID when the service is unknown.
+ */
+function nameOf( data: Services, id: string ): string {
+	return data.services.find( service => service.id === id )?.name ?? id;
+}
+
+/**
+ * The snackbar for a reordered button.
+ *
+ * @param data - Services.
+ * @param id   - Service ID.
+ * @return Message.
+ */
+function movedMessage( data: Services, id: string ): string {
+	/* translators: %s: sharing service name, such as "Facebook". */
+	return sprintf( __( '%s moved.', 'jetpack-sharing-likes' ), nameOf( data, id ) );
+}
+
+/**
+ * The snackbar for a dragged button.
+ *
+ * @param data    - Services.
+ * @param id      - Service ID.
+ * @param fromRow - Row it left.
+ * @param toRow   - Row it joined.
+ * @param lists   - Lists after the move.
+ * @return Message.
+ */
+function droppedMessage(
+	data: Services,
+	id: string,
+	fromRow: Row,
+	toRow: Row,
+	lists: ServiceLists
+): string {
+	if ( fromRow === toRow ) {
+		return movedMessage( data, id );
+	}
+	const name = nameOf( data, id );
+	if ( toRow === 'visible' ) {
+		/* translators: %s: sharing service name, such as "Facebook". */
+		return sprintf( __( '%s is now shown as a button.', 'jetpack-sharing-likes' ), name );
+	}
+	return lists.visible.length
+		? /* translators: %s: sharing service name, such as "Facebook". */
+			sprintf( __( '%s moved behind the More button.', 'jetpack-sharing-likes' ), name )
+		: /* translators: %s: sharing service name, such as "Facebook". */
+			sprintf( __( '%s moved behind the Share button.', 'jetpack-sharing-likes' ), name );
 }
 
 /**
@@ -60,6 +117,8 @@ export function ServicesManager(): JSX.Element {
 	const [ adding, setAdding ] = useState< Row | null >( null );
 	const [ editing, setEditing ] = useState< Service | null >( null );
 	const [ confirming, setConfirming ] = useState< Confirmation | null >( null );
+	const [ dragging, setDragging ] = useState< Dragging | null >( null );
+	const endDrag = useCallback( () => setDragging( null ), [] );
 	const [ focusTarget, setFocusTarget ] = useState< {
 		row: Row;
 		id: string;
@@ -79,7 +138,39 @@ export function ServicesManager(): JSX.Element {
 			const ids = data[ row ].filter( other => known.has( other ) );
 			const [ id ] = ids.splice( index, 1 );
 			ids.splice( index + delta, 0, id );
-			saveLists( { visible: data.visible, hidden: data.hidden, [ row ]: ids } );
+			saveLists(
+				{ visible: data.visible, hidden: data.hidden, [ row ]: ids },
+				{ message: movedMessage( data, id ) }
+			);
+		},
+		[ data, saveLists ]
+	);
+
+	const onDrop = useCallback(
+		( id: string, toRow: Row, toIndex: number ) => {
+			setDragging( null );
+			if ( ! data ) {
+				return;
+			}
+			// Indexes count the buttons on screen, which skip IDs whose service is gone.
+			const known = new Set( data.services.map( service => service.id ) );
+			const lists: ServiceLists = {
+				visible: data.visible.filter( other => known.has( other ) ),
+				hidden: data.hidden.filter( other => known.has( other ) ),
+			};
+			const fromRow: Row = lists.visible.includes( id ) ? 'visible' : 'hidden';
+			const from = lists[ fromRow ].indexOf( id );
+			if ( from === -1 ) {
+				return;
+			}
+			lists[ fromRow ].splice( from, 1 );
+			// Taking the button out shifts every later position in its own row down by one.
+			const at = fromRow === toRow && from < toIndex ? toIndex - 1 : toIndex;
+			if ( fromRow === toRow && at === from ) {
+				return;
+			}
+			lists[ toRow ].splice( at, 0, id );
+			saveLists( lists, { message: droppedMessage( data, id, fromRow, toRow, lists ) } );
 		},
 		[ data, saveLists ]
 	);
@@ -103,6 +194,17 @@ export function ServicesManager(): JSX.Element {
 		[ data, saveLists, status ]
 	);
 
+	const onTrash = useCallback(
+		( id: string ) => {
+			setDragging( null );
+			const service = data?.services.find( other => other.id === id );
+			if ( service ) {
+				onRemove( service, data?.hidden.includes( id ) ? 'hidden' : 'visible' );
+			}
+		},
+		[ data, onRemove ]
+	);
+
 	const onDelete = useCallback( ( service: Service ) => {
 		setSelectedId( null );
 		setConfirming( { kind: 'delete', service } );
@@ -114,11 +216,20 @@ export function ServicesManager(): JSX.Element {
 			if ( ! data || ! adding ) {
 				return;
 			}
-			saveLists( {
-				visible: data.visible,
-				hidden: data.hidden,
-				[ adding ]: [ ...data[ adding ], id ],
-			} );
+			saveLists(
+				{
+					visible: data.visible,
+					hidden: data.hidden,
+					[ adding ]: [ ...data[ adding ], id ],
+				},
+				{
+					message: sprintf(
+						/* translators: %s: sharing service name, such as "Facebook". */
+						__( '%s added.', 'jetpack-sharing-likes' ),
+						nameOf( data, id )
+					),
+				}
+			);
 		},
 		[ adding, data, saveLists ]
 	);
@@ -215,6 +326,10 @@ export function ServicesManager(): JSX.Element {
 		onEdit: setEditing,
 		onDelete,
 		onFocused: clearFocusTarget,
+		dragging,
+		onDragStart: setDragging,
+		onDragEnd: endDrag,
+		onDrop,
 	};
 	const focusAfterFor = ( row: Row ) => ( focusTarget?.row === row ? focusTarget : null );
 
@@ -250,6 +365,7 @@ export function ServicesManager(): JSX.Element {
 				focusAfter={ focusAfterFor( 'hidden' ) }
 				{ ...rowProps }
 			/>
+			<TrashZone dragging={ dragging } onDrop={ onTrash } />
 			{ shutDown.map( service => (
 				<Text key={ service.id } render={ <p /> }>
 					{ sprintf(

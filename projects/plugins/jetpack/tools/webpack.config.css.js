@@ -121,7 +121,6 @@ const entries = {
 
 // CSS that needs to have the rtl files renamed using the above RenamerPlugin.
 const weirdRtlEntries = {
-	'_inc/build/likes/style.min': path.join( __dirname, '../modules/likes/style.css' ),
 	'_inc/build/subscriptions/subscriptions.min': path.join(
 		__dirname,
 		'../modules/subscriptions/subscriptions.css'
@@ -137,7 +136,6 @@ for ( const name of [
 	'modules/shortcodes/css/recipes-print',
 	'modules/shortcodes/css/slideshow-shortcode',
 	'modules/post-by-email/post-by-email',
-	'modules/sharedaddy/admin-sharing',
 	'modules/videopress/videopress-admin',
 	'modules/videopress/css/editor',
 	'modules/videopress/css/videopress-editor-style',

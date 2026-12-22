@@ -1,6 +1,6 @@
-import { CheckboxControl, RadioControl, SelectControl, ToggleControl } from '@wordpress/components';
+import { CheckboxControl, RadioControl, SelectControl } from '@wordpress/components';
 import { useCallback, useMemo } from '@wordpress/element';
-import { Stack } from '@wordpress/ui';
+import { Stack, SwitchControl } from '@wordpress/ui';
 import type { Settings } from '../types';
 import type { DeepPartial, NormalizedField } from '@wordpress/dataviews';
 import type { JSX } from 'react';
@@ -39,12 +39,12 @@ export function ToggleEdit( { data, field, onChange }: EditProps ): JSX.Element 
 	);
 
 	return (
-		<ToggleControl
-			__nextHasNoMarginBottom
-			label={ field.label }
-			help={ field.description }
+		<SwitchControl
+			label={ typeof field.label === 'string' ? field.label : field.id }
+			description={ typeof field.description === 'string' ? field.description : undefined }
+			details={ typeof field.description === 'string' ? undefined : field.description }
 			checked={ checked }
-			onChange={ handleChange }
+			onCheckedChange={ handleChange }
 		/>
 	);
 }

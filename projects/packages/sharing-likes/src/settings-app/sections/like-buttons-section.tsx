@@ -3,10 +3,13 @@ import { __, _x } from '@wordpress/i18n';
 import { Text } from '@wordpress/ui';
 import { LIKES_ANCHOR } from '../anchors';
 import { AutoSaveFields } from '../components/auto-save-fields';
+import { booleanRadioCardEdit } from '../components/card-controls';
 import { booleanRadioEdit } from '../components/controls';
+import { LikesModeIllustration } from '../components/feature-illustrations';
 import { FeatureVariant } from '../components/feature-variant';
 import { PlacementSummary } from '../components/placement-summary';
 import { SectionCard, SettingGroup } from '../components/section-card';
+import { ToggleHeader, useSectionToggle } from '../components/section-toggle';
 import { useStatus } from '../data/queries';
 import { configures, type Settings } from '../types';
 import type { Field } from '@wordpress/dataviews';
@@ -23,9 +26,10 @@ export function sitewideLikesField( label: string ): Field< Settings > {
 		id: 'likes_enabled',
 		label,
 		type: 'boolean',
-		Edit: booleanRadioEdit(
-			__( 'On for all posts', 'jetpack-sharing-likes' ),
-			__( 'Turned on per post', 'jetpack-sharing-likes' )
+		Edit: booleanRadioCardEdit(
+			__( 'On every post', 'jetpack-sharing-likes' ),
+			__( 'Only on posts where I turn it on', 'jetpack-sharing-likes' ),
+			choice => <LikesModeIllustration everyPost={ choice === 'on' } />
 		),
 	};
 }
@@ -38,11 +42,11 @@ export function sitewideLikesField( label: string ): Field< Settings > {
 function reblogsField(): Field< Settings > {
 	return {
 		id: 'reblogs_enabled',
-		label: __( 'WordPress.com Reblog Button', 'jetpack-sharing-likes' ),
+		label: __( 'Reblog button', 'jetpack-sharing-likes' ),
 		type: 'boolean',
 		Edit: booleanRadioEdit(
-			__( 'Show the Reblog button on posts', 'jetpack-sharing-likes' ),
-			__( "Don't show the Reblog button on posts", 'jetpack-sharing-likes' )
+			__( 'Let readers reblog posts to their own WordPress.com site', 'jetpack-sharing-likes' ),
+			__( 'Hide the Reblog button', 'jetpack-sharing-likes' )
 		),
 	};
 }
@@ -54,9 +58,10 @@ function reblogsField(): Field< Settings > {
  */
 export function LikeButtonsSection(): JSX.Element | null {
 	const status = useStatus();
+	const toggle = useSectionToggle( 'likes' );
 	const fields = useMemo(
 		() => [
-			sitewideLikesField( __( 'WordPress.com Likes are', 'jetpack-sharing-likes' ) ),
+			sitewideLikesField( __( 'Show the Like button', 'jetpack-sharing-likes' ) ),
 			reblogsField(),
 		],
 		[]
@@ -68,7 +73,7 @@ export function LikeButtonsSection(): JSX.Element | null {
 
 	const title = _x( 'Like buttons', 'Settings header', 'jetpack-sharing-likes' );
 	const description = __(
-		'Let readers like your posts with their WordPress.com account.',
+		'Readers like your posts in one click with their WordPress.com account, so you see which posts land.',
 		'jetpack-sharing-likes'
 	);
 
@@ -89,6 +94,34 @@ export function LikeButtonsSection(): JSX.Element | null {
 	}
 
 	const state = status.likes.state;
+	const options = configures( state ) && (
+		<>
+			<PlacementSummary feature="likes" />
+			<AutoSaveFields fields={ fields } />
+		</>
+	);
+
+	if ( toggle ) {
+		return (
+			<SectionCard id={ LIKES_ANCHOR }>
+				<ToggleHeader
+					title={ title }
+					label={ __( 'Show Like buttons on your posts', 'jetpack-sharing-likes' ) }
+					description={ __(
+						'Readers like your posts with their WordPress.com account, so you see which posts land.',
+						'jetpack-sharing-likes'
+					) }
+					toggle={ toggle }
+					illustration={ <LikesModeIllustration everyPost /> }
+				/>
+				{ toggle.checked && state !== 'off' && (
+					<FeatureVariant feature="likes" state={ state }>
+						{ options }
+					</FeatureVariant>
+				) }
+			</SectionCard>
+		);
+	}
 
 	return (
 		<SectionCard id={ LIKES_ANCHOR } title={ title } description={ description }>

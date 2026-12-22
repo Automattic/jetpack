@@ -7,7 +7,7 @@
 
 use PHPUnit\Framework\Attributes\DataProvider;
 
-require_once JETPACK__PLUGIN_DIR . 'modules/sharedaddy/sharing-sources.php';
+require_once \Automattic\Jetpack\Sharing_Likes\Modules::path( 'sharedaddy/sharing-sources.php' ); // phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.NotAbsolutePath -- Modules::path() returns an absolute path.
 
 /**
  * Tests the Tumblr sharing source.

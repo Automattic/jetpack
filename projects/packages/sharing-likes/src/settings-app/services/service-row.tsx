@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useId, useRef } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
+import { useCallback, useEffect, useId, useRef, useState } from '@wordpress/element';
+import { __, isRTL } from '@wordpress/i18n';
 import { plus } from '@wordpress/icons';
 import { Button, Stack, Text } from '@wordpress/ui';
-import { ServiceChip, type ChipActions } from './service-chip';
+import { ServiceChip, type ChipActions, type DragActions } from './service-chip';
+import { ServiceIcon } from './service-icon';
 import type { ButtonStyle, Service, ServiceRow as Row } from '../types';
-import type { Dispatch, JSX, SetStateAction } from 'react';
+import type { DragEvent, Dispatch, JSX, SetStateAction } from 'react';
 
-interface RowProps extends ChipActions {
+interface RowProps extends ChipActions, DragActions {
+	onDrop: ( id: string, row: Row, index: number ) => void;
 	row: Row;
 	title: string;
 	addLabel: string;
@@ -35,6 +37,8 @@ interface RowProps extends ChipActions {
  * @param props.onAdd       - Opens the Add dialog for this row.
  * @param props.focusAfter  - A removed service, and the position whose button takes focus once it is gone.
  * @param props.onFocused   - Called once it has.
+ * @param props.dragging    - Service being dragged.
+ * @param props.onDrop      - Moves the dragged service to a position in this row.
  * @return Row.
  */
 export function ServiceRow( {
@@ -49,6 +53,8 @@ export function ServiceRow( {
 	onAdd,
 	focusAfter,
 	onFocused,
+	dragging,
+	onDrop,
 	...actions
 }: RowProps ): JSX.Element {
 	const titleId = useId();
@@ -57,6 +63,69 @@ export function ServiceRow( {
 
 	// Unknown IDs come from a service that went away; the server drops them on the next save.
 	const present = ids.filter( id => byId.has( id ) );
+	const [ dropIndex, setDropIndex ] = useState< number | null >( null );
+
+	const handleDragOver = useCallback(
+		( event: DragEvent< HTMLDivElement > ) => {
+			if ( ! dragging ) {
+				return;
+			}
+			event.preventDefault();
+			event.dataTransfer.dropEffect = 'move';
+			const chips = Array.from(
+				event.currentTarget.querySelectorAll< HTMLElement >( ':scope > [data-service-id]' )
+			);
+			const rtl = isRTL();
+			// The first button the pointer sits before, reading line by line as the row wraps.
+			const index = chips.findIndex( chip => {
+				const rect = chip.getBoundingClientRect();
+				if ( event.clientY < rect.top ) {
+					return true;
+				}
+				const middle = rect.left + rect.width / 2;
+				return (
+					event.clientY <= rect.bottom && ( rtl ? event.clientX > middle : event.clientX < middle )
+				);
+			} );
+			setDropIndex( index === -1 ? chips.length : index );
+		},
+		[ dragging ]
+	);
+	const handleDragLeave = useCallback( ( event: DragEvent< HTMLDivElement > ) => {
+		if ( ! event.currentTarget.contains( event.relatedTarget as Node | null ) ) {
+			setDropIndex( null );
+		}
+	}, [] );
+	const handleDrop = useCallback(
+		( event: DragEvent< HTMLDivElement > ) => {
+			event.preventDefault();
+			if ( dragging && dropIndex !== null ) {
+				onDrop( dragging.id, row, dropIndex );
+			}
+			setDropIndex( null );
+		},
+		[ dragging, dropIndex, onDrop, row ]
+	);
+	// A drag that ends anywhere else leaves no marker behind.
+	useEffect( () => {
+		if ( ! dragging ) {
+			setDropIndex( null );
+		}
+	}, [ dragging ] );
+	const draggedService = dragging ? byId.get( dragging.id ) : undefined;
+	// A dashed copy of the dragged button, the same size, where it will land.
+	const marker = ( key: string ) =>
+		draggedService && (
+			<span
+				key={ key }
+				className="jetpack-sharing-likes__drop-ghost"
+				aria-hidden="true"
+				style={ { inlineSize: dragging?.width, blockSize: dragging?.height } }
+			>
+				{ buttonStyle !== 'text' && <ServiceIcon service={ draggedService } /> }
+				{ buttonStyle !== 'icon' && draggedService.name }
+			</span>
+		);
 
 	// The removed button took keyboard focus with it: hand it to the one now in its place, or to Add.
 	useEffect( () => {
@@ -83,8 +152,12 @@ export function ServiceRow( {
 				role="group"
 				aria-labelledby={ titleId }
 				ref={ groupRef }
+				onDragOver={ handleDragOver }
+				onDragLeave={ handleDragLeave }
+				onDrop={ handleDrop }
 			>
-				{ present.map( ( id, index ) => (
+				{ present.map( ( id, index ) => [
+					dropIndex === index && marker( `marker-${ id }` ),
 					<ServiceChip
 						key={ id }
 						service={ byId.get( id ) as Service }
@@ -94,9 +167,11 @@ export function ServiceRow( {
 						buttonStyle={ buttonStyle }
 						selected={ selectedId === id }
 						onSelect={ onSelect }
+						dragging={ dragging }
 						{ ...actions }
-					/>
-				) ) }
+					/>,
+				] ) }
+				{ dropIndex === present.length && marker( 'marker-end' ) }
 				<Button variant="minimal" tone="brand" aria-label={ addLabel } onClick={ handleAdd }>
 					<Button.Icon icon={ plus } />
 					{ __( 'Add', 'jetpack-sharing-likes' ) }

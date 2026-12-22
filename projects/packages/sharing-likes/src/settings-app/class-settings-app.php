@@ -93,6 +93,10 @@ final class Settings_App {
 			return false;
 		}
 
+		if ( '' !== Settings_Page::moved_to() ) {
+			return false;
+		}
+
 		return (bool) apply_filters( self::FILTER, true );
 	}
 

@@ -10,5 +10,6 @@
 /src/**/*.tsx      production-exclude
 /src/**/*.scss     production-exclude
 /src/**/test/**    production-exclude
+/modules/**/test/** production-exclude
 packages/**        production-exclude
 routes/**          production-exclude

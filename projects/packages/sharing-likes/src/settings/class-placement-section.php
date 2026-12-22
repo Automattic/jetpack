@@ -299,7 +299,7 @@ final class Placement_Section {
 	 */
 	public static function label_for( string $choice ): string {
 		if ( 'index' === $choice ) {
-			return __( 'Front Page, Archive Pages, and Search Results', 'jetpack-sharing-likes' );
+			return __( 'Front page, archives and search results', 'jetpack-sharing-likes' );
 		}
 
 		$post_type = get_post_type_object( $choice );

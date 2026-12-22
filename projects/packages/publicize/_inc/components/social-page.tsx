@@ -14,18 +14,14 @@ import 'social-logos/colors.css';
 import './social-page.scss';
 import type { JSX, ReactNode } from 'react';
 
-export type SocialTab = 'overview' | 'settings';
+export type SocialTab = 'overview' | 'settings' | 'readers';
+
+const TABS: SocialTab[] = [ 'overview', 'readers', 'settings' ];
 
 type Props = {
 	activeTab: SocialTab;
 	actions?: ReactNode;
 	children: ReactNode;
-	/**
-	 * Hide the Overview/Settings tab chrome and render `children` on their own.
-	 * Used when Social is off: there's nothing to switch between, so the page
-	 * collapses to the single turn-on surface.
-	 */
-	hideTabs?: boolean;
 };
 
 const PRODUCT_NAME = 'Social'; /** "Social" is a product name, do not translate. */
@@ -35,6 +31,8 @@ const SUBTITLES: Record< SocialTab, () => string > = {
 		__( 'Connect your social accounts and see what drives traffic.', 'jetpack-publicize-pkg' ),
 	settings: () =>
 		__( 'Customize how your posts are shared to social media.', 'jetpack-publicize-pkg' ),
+	readers: () =>
+		__( 'Help readers share, like, and talk about your posts.', 'jetpack-publicize-pkg' ),
 };
 
 /**
@@ -51,15 +49,9 @@ const SUBTITLES: Record< SocialTab, () => string > = {
  * @param props.activeTab - Which tab the current route represents.
  * @param props.actions   - Optional actions slot (top-right of the Page header).
  * @param props.children  - `Tabs.Panel` children.
- * @param props.hideTabs  - Hide the tab chrome and render children on their own.
  * @return The unified Social page shell.
  */
-export default function SocialPage( {
-	activeTab,
-	actions,
-	children,
-	hideTabs = false,
-}: Props ): JSX.Element {
+export default function SocialPage( { activeTab, actions, children }: Props ): JSX.Element {
 	const navigate = useNavigate();
 
 	const { gate, dismissPricing } = useSocialGate();
@@ -68,20 +60,19 @@ export default function SocialPage( {
 	// Both the Settings tab and the Overview stats chart require admin-only
 	// capabilities (`manage_options` / stats reads), so non-admins have nothing
 	// to switch between — drop the tab chrome entirely and show the lone
-	// connection-management surface the Overview route hands us. `hideTabs` does
-	// the same when Social is off (single turn-on surface).
-	const showTabs = currentUserCan( 'manage_options' ) && ! hideTabs;
+	// connection-management surface the Overview route hands us.
+	const showTabs = currentUserCan( 'manage_options' );
 
 	// Keep the route at `/` and toggle tabs via a `?tab=` search param so the
 	// `Tabs.Root` mounts once and the active-tab indicator can animate.
 	const onTabChange = useCallback(
 		( next: string | null ) => {
-			if ( next !== 'overview' && next !== 'settings' ) {
+			if ( ! TABS.includes( next as SocialTab ) ) {
 				return;
 			}
 			navigate( {
 				search: {
-					tab: next === 'settings' ? 'settings' : undefined,
+					tab: next === 'overview' ? undefined : next,
 				},
 			} as unknown as Parameters< typeof navigate >[ 0 ] );
 		},
@@ -118,6 +109,7 @@ export default function SocialPage( {
 									<Tabs.Tab value="overview">
 										{ __( 'Overview', 'jetpack-publicize-pkg' ) }
 									</Tabs.Tab>
+									<Tabs.Tab value="readers">{ __( 'Readers', 'jetpack-publicize-pkg' ) }</Tabs.Tab>
 									<Tabs.Tab value="settings">
 										{ __( 'Settings', 'jetpack-publicize-pkg' ) }
 									</Tabs.Tab>

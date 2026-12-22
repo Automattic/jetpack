@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, createEvent, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 import { resetLocaleData, setLocaleData } from '@wordpress/i18n';
@@ -163,6 +163,84 @@ describe( 'ServicesManager', () => {
 				},
 			] )
 		);
+	} );
+
+	it.each( [
+		[
+			'drops a button just after itself without saving',
+			'Facebook',
+			'Shown as buttons',
+			120,
+			null,
+		],
+		[
+			'drags a button from behind More to the front of the buttons',
+			'Email',
+			'Shown as buttons',
+			10,
+			{ visible: [ 'email', 'facebook', 'x' ], hidden: [] },
+		],
+	] as const )( '%s', async ( _name, service, row, clientX, saved ) => {
+		// No layout in jsdom: lay each row's buttons out 100px apart, 80px wide.
+		jest.spyOn( Element.prototype, 'getBoundingClientRect' ).mockImplementation( function (
+			this: Element
+		) {
+			// eslint-disable-next-line testing-library/no-node-access -- Fake layout needs each button's place in its row.
+			const siblings = Array.from( this.parentElement?.children ?? [] ).filter( el =>
+				el.hasAttribute( 'data-service-id' )
+			);
+			const left = siblings.indexOf( this ) * 100;
+			return { left, right: left + 80, width: 80, top: 0, bottom: 40, height: 40 } as DOMRect;
+		} );
+		await renderManager();
+		const dataTransfer = { setData: jest.fn(), effectAllowed: '', dropEffect: '' };
+
+		fireEvent.dragStart( screen.getByRole( 'button', { name: service } ), { dataTransfer } );
+		// The button lifts out of the row on the next tick.
+		await act( () => new Promise( resolve => setTimeout( resolve ) ) );
+		const target = screen.getByRole( 'group', { name: row } );
+		// jsdom's drag events carry no pointer position, so set it on the event.
+		const over = createEvent.dragOver( target, { dataTransfer } );
+		Object.defineProperties( over, { clientX: { value: clientX }, clientY: { value: 10 } } );
+		fireEvent( target, over );
+		fireEvent.drop( target, { dataTransfer } );
+
+		await act( () => Promise.resolve() );
+		expect( apiCalls( 'PUT' ) ).toEqual(
+			saved ? [ { path: '/wpcom/v2/sharing-likes/services', method: 'PUT', data: saved } ] : []
+		);
+		jest.restoreAllMocks();
+	} );
+
+	it( 'removes a button dropped on the trash, with Undo, and shows the trash only while dragging', async () => {
+		await renderManager();
+		const dataTransfer = { setData: jest.fn(), effectAllowed: '', dropEffect: '' };
+		expect( screen.queryByText( 'Drag here to remove' ) ).not.toBeInTheDocument();
+
+		fireEvent.dragStart( screen.getByRole( 'button', { name: 'Email' } ), { dataTransfer } );
+		await act( () => new Promise( resolve => setTimeout( resolve ) ) );
+		const trash = screen.getByText( 'Drag here to remove' );
+		fireEvent.dragOver( trash, { dataTransfer } );
+		fireEvent.drop( trash, { dataTransfer } );
+
+		await waitFor( () =>
+			expect( apiCalls( 'PUT' ) ).toEqual( [
+				{
+					path: '/wpcom/v2/sharing-likes/services',
+					method: 'PUT',
+					data: { visible: [ 'facebook', 'x' ], hidden: [] },
+				},
+			] )
+		);
+		await waitFor( () =>
+			expect( notices() ).toContainEqual(
+				expect.objectContaining( {
+					content: 'Email removed.',
+					actions: [ expect.objectContaining( { label: 'Undo' } ) ],
+				} )
+			)
+		);
+		expect( screen.queryByText( 'Drag here to remove' ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'mirrors the movers in a right-to-left language, as the block editor does', async () => {

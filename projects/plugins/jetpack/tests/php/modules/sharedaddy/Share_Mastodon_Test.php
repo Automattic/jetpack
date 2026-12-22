@@ -10,7 +10,7 @@ declare( strict_types = 1 );
 use Automattic\Jetpack\Extensions\Sharing_Button_Block\Share_Mastodon_Block;
 use PHPUnit\Framework\Attributes\DataProvider;
 
-require_once JETPACK__PLUGIN_DIR . 'modules/sharedaddy/sharing-sources.php';
+require_once \Automattic\Jetpack\Sharing_Likes\Modules::path( 'sharedaddy/sharing-sources.php' ); // phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.NotAbsolutePath -- Modules::path() returns an absolute path.
 require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/sharing-button/sharing-button.php';
 
 /**

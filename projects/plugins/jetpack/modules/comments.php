@@ -13,51 +13,9 @@
  * @package automattic/jetpack
  */
 
-use Automattic\Jetpack\Assets;
-use Automattic\Jetpack\Comments\Comments;
-
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
 
-if ( Comments::is_enabled() ) {
-	Comments::init();
-} else {
-	Assets::add_resource_hint(
-		array(
-			'//jetpack.wordpress.com',
-			'//s0.wp.com',
-			'//public-api.wordpress.com',
-			'//secure.gravatar.com',
-		),
-		'dns-prefetch'
-	);
-}
-
-/*
- * Add the main commenting system.
- */
-require __DIR__ . '/comments/comments.php';
-require __DIR__ . '/comments/subscription-modal-on-comment/class-jetpack-subscription-modal-on-comment.php';
-
-if ( is_admin() ) {
-	/**
-	 * Add the admin functionality.
-	 */
-	require __DIR__ . '/comments/admin.php';
-}
-
-/**
- * Module loader.
- */
-function jetpack_comments_load() {
-	Jetpack::enable_module_configurable( __FILE__ );
-}
-
-add_action( 'jetpack_modules_loaded', 'jetpack_comments_load' );
-
-// The abilities save through the jetpack/v4/settings route, which WordPress.com Simple sites lack.
-if ( ! ( new \Automattic\Jetpack\Status\Host() )->is_wpcom_simple() ) {
-	require_once __DIR__ . '/comments/abilities/class-comments-abilities.php';
-	\Automattic\Jetpack\Plugin\Abilities\Comments_Abilities::init();
-}
+// The module's code lives in the jetpack-sharing-likes package, so Jetpack Social can run it too.
+\Automattic\Jetpack\Sharing_Likes\Modules::load( 'comments' );

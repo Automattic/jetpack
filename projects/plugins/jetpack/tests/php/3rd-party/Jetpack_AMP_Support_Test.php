@@ -9,7 +9,7 @@
  * Include the code to test.
  */
 require_once JETPACK__PLUGIN_DIR . '3rd-party/class.jetpack-amp-support.php';
-require_once JETPACK__PLUGIN_DIR . 'modules/sharedaddy/sharing-service.php';
+require_once \Automattic\Jetpack\Sharing_Likes\Modules::path( 'sharedaddy/sharing-service.php' ); // phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.NotAbsolutePath -- Modules::path() returns an absolute path.
 
 /**
  * Class Jetpack_AMP_Support_Test

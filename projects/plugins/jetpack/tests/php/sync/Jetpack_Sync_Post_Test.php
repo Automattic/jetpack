@@ -952,7 +952,7 @@ class Jetpack_Sync_Post_Test extends Jetpack_Sync_TestBase {
 		// force likes to be appended to the_content
 		add_filter( 'wpl_is_likes_visible', '__return_true' );
 
-		require_once JETPACK__PLUGIN_DIR . 'modules/likes.php';
+		require_once \Automattic\Jetpack\Sharing_Likes\Modules::path( 'likes.php' ); // phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.NotAbsolutePath -- Modules::path() returns an absolute path.
 		$jpl = Jetpack_Likes::init();
 		$jpl->action_init();
 
@@ -978,8 +978,8 @@ class Jetpack_Sync_Post_Test extends Jetpack_Sync_TestBase {
 		if ( class_exists( 'Sharing_Service' ) ) {
 			Sharing_Service::init();
 		} else {
-			require_once JETPACK__PLUGIN_DIR . 'modules/sharedaddy/sharing.php';
-			require_once JETPACK__PLUGIN_DIR . 'modules/sharedaddy/sharing-service.php';
+			require_once \Automattic\Jetpack\Sharing_Likes\Modules::path( 'sharedaddy/sharing.php' ); // phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.NotAbsolutePath -- Modules::path() returns an absolute path.
+			require_once \Automattic\Jetpack\Sharing_Likes\Modules::path( 'sharedaddy/sharing-service.php' ); // phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.NotAbsolutePath -- Modules::path() returns an absolute path.
 		}
 
 		set_current_screen( 'front' );

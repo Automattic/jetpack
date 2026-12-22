@@ -53,3 +53,121 @@ body.settings_page_sharing {
 	stroke: var(--wpds-color-background-surface-neutral-strong);
 	stroke-width: 1.5;
 }
+
+.jetpack-sharing-likes__wireframe-strong {
+	fill: var(--wpds-color-stroke-surface-neutral-strong);
+}
+
+.jetpack-sharing-likes__wireframe-frame {
+	fill: var(--wpds-color-background-surface-neutral-strong);
+	stroke: var(--wpds-color-stroke-surface-neutral);
+}
+
+// A button slot left empty: the post has no Like button.
+.jetpack-sharing-likes__wireframe-empty {
+	stroke: var(--wpds-color-stroke-surface-neutral);
+	stroke-dasharray: 2 2;
+}
+
+
+// Illustrated choices get a legend like the other fields'.
+.jetpack-sharing-likes__card-choices {
+	border: 0;
+	margin: 0;
+	min-inline-size: 0;
+	padding: 0;
+}
+
+// A setting with a picture of the feature beside it.
+.jetpack-sharing-likes__with-illustration {
+	align-items: flex-start;
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--wpds-dimension-gap-xl);
+}
+
+.jetpack-sharing-likes__with-illustration-body {
+	flex: 1 1 240px;
+}
+
+.jetpack-sharing-likes__side-illustration {
+	background-color: var(--wpds-color-background-surface-neutral);
+	border-radius: var(--wpds-border-radius-md);
+	flex: 0 0 168px;
+
+	svg {
+		block-size: auto;
+		display: block;
+		inline-size: 100%;
+	}
+}
+
+// The text grows; Save keeps its width beside it.
+.jetpack-sharing-likes__text-setting-input {
+	flex: 1;
+	min-inline-size: 0;
+}
+
+// On a phone the picture goes under the text, full width.
+@media (max-width: 600px) {
+
+	.jetpack-sharing-likes__side-illustration {
+		flex-basis: 100%;
+
+		svg {
+			inline-size: auto;
+			margin-inline: auto;
+			max-block-size: 120px;
+		}
+	}
+}
+
+// Sharing buttons can be dragged to reorder them, or between the two rows.
+.jetpack-sharing-likes__service-chip {
+	cursor: grab;
+
+	&[data-dragging] {
+		display: none;
+	}
+}
+
+// Where a dragged button will land, drawn like the button itself.
+.jetpack-sharing-likes__drop-ghost {
+	align-items: center;
+	background-color: var(--wpds-color-background-surface-brand);
+	border: 1px dashed var(--wpds-color-stroke-interactive-brand);
+	border-radius: var(--wpds-border-radius-sm);
+	box-sizing: border-box;
+	color: var(--wpds-color-foreground-interactive-brand);
+	display: inline-flex;
+	font-weight: var(--wpds-typography-font-weight-emphasis);
+	gap: var(--wpds-dimension-gap-sm);
+	justify-content: center;
+	opacity: 0.8;
+
+	svg {
+		fill: currentColor;
+	}
+}
+
+// Appears while a sharing button is dragged; dropping one here removes it.
+.jetpack-sharing-likes__trash-zone {
+	align-items: center;
+	border: 1px dashed var(--wpds-color-stroke-surface-error);
+	border-radius: var(--wpds-border-radius-sm);
+	color: var(--wpds-color-foreground-content-error);
+	display: flex;
+	gap: var(--wpds-dimension-gap-sm);
+	justify-content: center;
+	padding: var(--wpds-dimension-padding-lg);
+
+	svg {
+		fill: currentColor;
+	}
+
+	&[data-over] {
+		background-color: var(--wpds-color-background-surface-error-weak);
+		border-color: var(--wpds-color-stroke-surface-error-strong);
+		border-style: solid;
+	}
+}

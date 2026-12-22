@@ -575,7 +575,7 @@ class WPCOM_JSON_API_Site_Settings_V1_4_Endpoint_Test extends WP_UnitTestCase {
 	}
 
 	public function test_post_sharing_options_keeps_the_label_backslashes() {
-		require_once JETPACK__PLUGIN_DIR . 'modules/sharedaddy/sharing-service.php';
+		require_once \Automattic\Jetpack\Sharing_Likes\Modules::path( 'sharedaddy/sharing-service.php' ); // phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.NotAbsolutePath -- Modules::path() returns an absolute path.
 
 		$this->make_post_request( wp_json_encode( array( 'sharing_label' => 'Share \o/' ), JSON_UNESCAPED_SLASHES ) );
 		$response = $this->make_post_request( wp_json_encode( array( 'sharing_button_style' => 'icon' ), JSON_UNESCAPED_SLASHES ) );

@@ -1,0 +1,43 @@
+// Same column cap as the Settings tab, so switching tabs keeps it still.
+.jetpack-social-engagement {
+	margin-inline: auto;
+	max-inline-size: 660px;
+	inline-size: 100%;
+}
+
+// Indent options under the switch's label column, as the Settings tab does.
+.jetpack-social-engagement__options {
+	border-block-start: var(--wpds-border-width-xs) solid var(--wpds-color-stroke-surface-neutral);
+	padding-block-start: var(--wpds-dimension-padding-xl);
+	padding-inline-start: var(--wpds-dimension-gap-3xl);
+}
+
+.jetpack-social-engagement-overview__stats {
+	display: grid;
+	gap: var(--wpds-dimension-gap-lg);
+	grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+
+.jetpack-social-engagement-overview__list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+// Pushes each row's status or button to the end of the row.
+.jetpack-social-engagement-overview__name {
+	flex: 1;
+}
+
+.jetpack-social-engagement-overview__icon {
+	align-self: flex-start;
+	flex-shrink: 0;
+}
+
+.jetpack-social-engagement-overview__title {
+	font-weight: var(--wpds-typography-font-weight-emphasis);
+}
+
+.jetpack-social-engagement-overview__pitch {
+	color: var(--wpds-color-foreground-content-neutral-weak);
+}

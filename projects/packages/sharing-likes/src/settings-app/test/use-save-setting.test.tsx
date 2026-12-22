@@ -60,7 +60,9 @@ describe( 'useSaveSetting', () => {
 		await waitFor( () =>
 			expect( apiCalls() ).toContainEqual( { path: '/wpcom/v2/sharing-likes/status' } )
 		);
-		expect( snackbarMessages() ).toContain( 'Settings have been saved' );
+		expect( snackbarMessages() ).toContain(
+			'Likes now show only on posts where you turn them on.'
+		);
 	} );
 
 	it( 'replaces the stored settings with the response', async () => {

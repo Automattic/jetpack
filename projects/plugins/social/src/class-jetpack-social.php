@@ -15,6 +15,8 @@ use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Modules;
 use Automattic\Jetpack\My_Jetpack\Initializer as My_Jetpack_Initializer;
 use Automattic\Jetpack\Publicize\Social_Admin_Page;
+use Automattic\Jetpack\Sharing_Likes\Initializer as Sharing_Likes_Initializer;
+use Automattic\Jetpack\Sharing_Likes\Modules as Sharing_Likes_Modules;
 use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Terms_Of_Service;
 use Automattic\Jetpack\Tracking;
@@ -63,6 +65,13 @@ class Jetpack_Social {
 
 				// Identity crisis package.
 				$config->ensure( 'identity_crisis' );
+
+				// Sharing buttons, Likes and Comment Likes, plus their Settings > Sharing screen.
+				// Fallback: an older sharing-likes package loaded by another plugin may predate Modules.
+				if ( class_exists( Sharing_Likes_Modules::class ) ) {
+					Sharing_Likes_Initializer::init();
+					Sharing_Likes_Modules::init_standalone();
+				}
 
 				if ( ! $this->is_connected() ) {
 					return;

@@ -7,7 +7,7 @@
 
 require_once __DIR__ . '/../../../../modules/sharedaddy/abilities/class-sharing-abilities.php';
 require_once __DIR__ . '/../../../../modules/sharedaddy/sharing-service.php';
-require_once JETPACK__PLUGIN_DIR . 'modules/likes/jetpack-likes-settings.php';
+require_once \Automattic\Jetpack\Sharing_Likes\Modules::path( 'likes/jetpack-likes-settings.php' ); // phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.NotAbsolutePath -- Modules::path() returns an absolute path.
 require_once JETPACK__PLUGIN_DIR . '/tests/php/lib/Jetpack_REST_TestCase.php';
 
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;

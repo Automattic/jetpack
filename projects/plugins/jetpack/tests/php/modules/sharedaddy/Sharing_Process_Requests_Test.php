@@ -11,7 +11,7 @@ use Automattic\Jetpack\Extensions\Sharing_Button_Block\Share_Pinterest_Block;
 use Automattic\Jetpack\SEO\Content_Gate;
 use PHPUnit\Framework\Attributes\DataProvider;
 
-require_once JETPACK__PLUGIN_DIR . 'modules/sharedaddy/sharing-service.php';
+require_once \Automattic\Jetpack\Sharing_Likes\Modules::path( 'sharedaddy/sharing-service.php' ); // phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.NotAbsolutePath -- Modules::path() returns an absolute path.
 require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/sharing-button/sharing-button.php';
 
 /**

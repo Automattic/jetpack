@@ -1,8 +1,9 @@
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { store as noticesStore } from '@wordpress/notices';
 import { configures } from '../types';
 import * as api from './api';
 import { errorMessage } from './error-message';
+import { savedMessage } from './saved-message';
 import type { ThunkDispatch, ThunkSelect, WriteKind } from './store';
 import type {
 	CustomServiceFields,
@@ -101,10 +102,11 @@ export const saveSetting =
 				if ( isLastWrite( args, 'setting' ) ) {
 					dispatch.receive( 'settings', saved );
 				}
-				notices( args ).createSuccessNotice(
-					__( 'Settings have been saved', 'jetpack-sharing-likes' ),
-					{ type: 'snackbar' }
-				);
+				// One snackbar per setting, so repeated changes replace each other instead of stacking.
+				notices( args ).createSuccessNotice( savedMessage( key, value ), {
+					id: `sharing-likes-saved-${ key }`,
+					type: 'snackbar',
+				} );
 			} catch ( error ) {
 				// A later edit of the same setting replaced this value, and its own save settles it.
 				const current = select.getSettings();
@@ -264,15 +266,26 @@ function updateServiceList( args: ThunkArgs, update: ( list: Service[] ) => Serv
 }
 
 /**
- * The "Settings have been saved" snackbar.
+ * A snackbar saying what was saved.
  *
- * @param args - Thunk arguments.
+ * @param args    - Thunk arguments.
+ * @param message - What changed.
  */
-function notifySaved( args: ThunkArgs ) {
-	notices( args ).createSuccessNotice( __( 'Settings have been saved', 'jetpack-sharing-likes' ), {
-		type: 'snackbar',
-	} );
+function notifySaved( args: ThunkArgs, message: string ) {
+	notices( args ).createSuccessNotice( message, { type: 'snackbar' } );
 }
+
+const ACTION_DONE: Record< Feature, Record< api.FeatureAction, () => string > > = {
+	sharing: {
+		activate: () => __( 'Sharing buttons turned on.', 'jetpack-sharing-likes' ),
+		'switch-to-block': () =>
+			__( 'Switched to the Sharing Buttons block.', 'jetpack-sharing-likes' ),
+	},
+	likes: {
+		activate: () => __( 'Like buttons turned on.', 'jetpack-sharing-likes' ),
+		'switch-to-block': () => __( 'Switched to the Like block.', 'jetpack-sharing-likes' ),
+	},
+};
 
 const notSaved = () => __( 'The custom service could not be saved.', 'jetpack-sharing-likes' );
 
@@ -300,7 +313,11 @@ export const createCustomService =
 		// Read now rather than before the request: moves made meanwhile are already in the store.
 		const data = args.select.getServices();
 		const lists: ServiceLists = { visible: data?.visible ?? [], hidden: data?.hidden ?? [] };
-		await args.dispatch.saveServices( { ...lists, [ row ]: [ ...lists[ row ], service.id ] } );
+		await args.dispatch.saveServices(
+			{ ...lists, [ row ]: [ ...lists[ row ], service.id ] },
+			/* translators: %s: custom sharing service name. */
+			{ message: sprintf( __( '%s added.', 'jetpack-sharing-likes' ), service.name ) }
+		);
 		return true;
 	};
 
@@ -321,7 +338,8 @@ export const updateCustomService =
 				notSaved()
 			);
 			updateServiceList( args, list => list.map( item => ( item.id === id ? service : item ) ) );
-			notifySaved( args );
+			/* translators: %s: custom sharing service name. */
+			notifySaved( args, sprintf( __( '%s updated.', 'jetpack-sharing-likes' ), service.name ) );
 			return true;
 		} catch {
 			return false;
@@ -346,15 +364,22 @@ export const deleteCustomService =
 		} catch {
 			return false;
 		}
+		// Named before it leaves the list.
+		const name = args.select.getServices()?.services.find( item => item.id === id )?.name ?? '';
+		/* translators: %s: custom sharing service name. */
+		const message = sprintf( __( '%s deleted.', 'jetpack-sharing-likes' ), name );
 		updateServiceList( args, list => list.filter( item => item.id !== id ) );
 		const data = args.select.getServices();
 		if ( data && ( data.visible.includes( id ) || data.hidden.includes( id ) ) ) {
-			await args.dispatch.saveServices( {
-				visible: data.visible.filter( other => other !== id ),
-				hidden: data.hidden.filter( other => other !== id ),
-			} );
+			await args.dispatch.saveServices(
+				{
+					visible: data.visible.filter( other => other !== id ),
+					hidden: data.hidden.filter( other => other !== id ),
+				},
+				{ message }
+			);
 		} else {
-			notifySaved( args );
+			notifySaved( args, message );
 		}
 		return true;
 	};
@@ -374,7 +399,7 @@ export const runFeatureAction =
 			let failed = false;
 			try {
 				dispatch.receive( 'status', await api.runFeatureAction( feature, action ) );
-				notifySaved( args );
+				notifySaved( args, ACTION_DONE[ feature ][ action ]() );
 			} catch ( error ) {
 				failed = true;
 				notices( args ).createErrorNotice(

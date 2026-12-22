@@ -4,7 +4,7 @@ import { chevronLeft, chevronRight, closeSmall, pencil, trash } from '@wordpress
 import { Button, IconButton, Popover, Stack, VisuallyHidden } from '@wordpress/ui';
 import { ServiceIcon } from './service-icon';
 import type { ButtonStyle, Service, ServiceRow } from '../types';
-import type { Dispatch, JSX, SetStateAction } from 'react';
+import type { DragEvent, Dispatch, JSX, SetStateAction } from 'react';
 
 export interface ChipActions {
 	onMove: ( row: ServiceRow, index: number, delta: -1 | 1 ) => void;
@@ -13,7 +13,20 @@ export interface ChipActions {
 	onDelete: ( service: Service ) => void;
 }
 
-interface ChipProps extends ChipActions {
+/** The button being dragged, and its size so the drop preview can match it. */
+export interface Dragging {
+	id: string;
+	width: number;
+	height: number;
+}
+
+export interface DragActions {
+	dragging: Dragging | null;
+	onDragStart: ( dragging: Dragging ) => void;
+	onDragEnd: () => void;
+}
+
+interface ChipProps extends ChipActions, DragActions {
 	service: Service;
 	row: ServiceRow;
 	index: number;
@@ -38,6 +51,9 @@ interface ChipProps extends ChipActions {
  * @param props.onRemove    - Removes it from its row.
  * @param props.onEdit      - Edits a custom service.
  * @param props.onDelete    - Deletes a custom service.
+ * @param props.dragging    - Service being dragged.
+ * @param props.onDragStart - Called when this button starts being dragged.
+ * @param props.onDragEnd   - Called when a drag ends.
  * @return Button and its toolbar.
  */
 export function ServiceChip( {
@@ -52,6 +68,9 @@ export function ServiceChip( {
 	onRemove,
 	onEdit,
 	onDelete,
+	dragging,
+	onDragStart,
+	onDragEnd,
 }: ChipProps ): JSX.Element {
 	const showIcon = buttonStyle !== 'text';
 	const showName = buttonStyle !== 'icon';
@@ -74,6 +93,17 @@ export function ServiceChip( {
 	const remove = useCallback( () => onRemove( service, row ), [ onRemove, row, service ] );
 	const edit = useCallback( () => onEdit( service ), [ onEdit, service ] );
 	const deleteService = useCallback( () => onDelete( service ), [ onDelete, service ] );
+	const handleDragStart = useCallback(
+		( event: DragEvent ) => {
+			event.dataTransfer.effectAllowed = 'move';
+			event.dataTransfer.setData( 'text/plain', service.id );
+			onSelect( null );
+			const { width, height } = event.currentTarget.getBoundingClientRect();
+			// Lift the button out only after the browser has taken its drag image, or the drag cancels.
+			setTimeout( () => onDragStart( { id: service.id, width, height } ) );
+		},
+		[ onDragStart, onSelect, service.id ]
+	);
 
 	return (
 		<Popover.Root open={ selected } onOpenChange={ handleOpenChange }>
@@ -83,6 +113,12 @@ export function ServiceChip( {
 						variant="outline"
 						tone={ selected ? 'brand' : 'neutral' }
 						aria-label={ showName ? undefined : service.name }
+						className="jetpack-sharing-likes__service-chip"
+						data-service-id={ service.id }
+						data-dragging={ dragging?.id === service.id || undefined }
+						draggable
+						onDragStart={ handleDragStart }
+						onDragEnd={ onDragEnd }
 					/>
 				}
 			>

@@ -2,7 +2,8 @@ import { useMemo } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { PLACEMENT_ANCHOR } from '../anchors';
 import { AutoSaveFields } from '../components/auto-save-fields';
-import { CheckboxGroupEdit } from '../components/controls';
+import { checkboxCardGroupEdit } from '../components/card-controls';
+import { ShowOnIllustration } from '../components/feature-illustrations';
 import { SectionCard } from '../components/section-card';
 import { useStatus } from '../data/queries';
 import { placementHeading } from '../placement';
@@ -26,7 +27,7 @@ export function PlacementSection(): JSX.Element | null {
 				label: heading,
 				type: 'array',
 				elements: getPlacementChoices(),
-				Edit: CheckboxGroupEdit,
+				Edit: checkboxCardGroupEdit( choice => <ShowOnIllustration choice={ choice } /> ),
 			},
 		],
 		[ heading ]
@@ -47,10 +48,7 @@ export function PlacementSection(): JSX.Element | null {
 			title={ heading }
 			description={
 				<>
-					{ __(
-						'These choices apply to every feature named in the heading.',
-						'jetpack-sharing-likes'
-					) }
+					{ __( 'Choose the pages where readers see these buttons.', 'jetpack-sharing-likes' ) }
 					{ offersBlock &&
 						' ' +
 							__( 'Blocks you add to your templates aren’t affected.', 'jetpack-sharing-likes' ) }

@@ -51,7 +51,7 @@ describe( 'LikeButtonsSection', () => {
 		const user = userEvent.setup();
 		renderWithData( <LikeButtonsSection /> );
 
-		await user.click( screen.getByRole( 'radio', { name: 'Turned on per post' } ) );
+		await user.click( screen.getByRole( 'radio', { name: 'Only on posts where I turn it on' } ) );
 
 		await waitFor( () =>
 			expect( apiCalls( 'PUT' )[ 0 ]?.data ).toEqual( { likes_enabled: false } )
@@ -67,7 +67,9 @@ describe( 'LikeButtonsSection', () => {
 			renderWithData( <LikeButtonsSection />, { settings } );
 
 			expect(
-				screen.queryByRole( 'radio', { name: 'Show the Reblog button on posts' } ) !== null
+				screen.queryByRole( 'radio', {
+					name: 'Let readers reblog posts to their own WordPress.com site',
+				} ) !== null
 			).toBe( offered );
 		}
 	);
@@ -82,8 +84,8 @@ describe( 'LikeButtonsSection', () => {
 
 		await userEvent.click( screen.getByRole( 'button', { name: 'Turn on Like buttons' } ) );
 
-		await waitFor( () => expect( snackbarMessages() ).toContain( 'Settings have been saved' ) );
-		const radio = await screen.findByRole( 'radio', { name: 'On for all posts' } );
+		await waitFor( () => expect( snackbarMessages() ).toContain( 'Like buttons turned on.' ) );
+		const radio = await screen.findByRole( 'radio', { name: 'On every post' } );
 		// eslint-disable-next-line testing-library/no-node-access -- The focus target is a plain container no query can reach.
 		const variant = radio.closest( '.jetpack-sharing-likes__variant' );
 		await waitFor( () => expect( variant ).toHaveFocus() );

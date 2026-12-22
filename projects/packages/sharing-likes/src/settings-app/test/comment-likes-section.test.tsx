@@ -34,9 +34,9 @@ describe( 'CommentLikesSection', () => {
 			} );
 
 			expect(
-				screen.getByLabelText( 'Allow readers to like individual comments' )
+				screen.getByRole( 'switch', { name: 'Let readers like each other’s comments' } )
 			).toBeInTheDocument();
-			expect( screen.queryByRole( 'radio', { name: 'On for all posts' } ) !== null ).toBe( shown );
+			expect( screen.queryByRole( 'radio', { name: 'On every post' } ) !== null ).toBe( shown );
 		}
 	);
 
@@ -49,7 +49,9 @@ describe( 'CommentLikesSection', () => {
 			screen.getByRole( 'link', { name: 'Change this in Discussion settings' } )
 		).toHaveAttribute( 'href', 'https://example.com/wp-admin/options-discussion.php' );
 		// Each post can still turn comments on, so the switch stays usable.
-		expect( screen.getByLabelText( 'Allow readers to like individual comments' ) ).toBeEnabled();
+		expect(
+			screen.getByRole( 'switch', { name: 'Let readers like each other’s comments' } )
+		).toBeEnabled();
 	} );
 
 	it( 'says nothing about comments when new posts allow them', () => {
@@ -73,7 +75,7 @@ describe( 'CommentLikesSection', () => {
 			)
 		).toBeInTheDocument();
 		expect(
-			screen.queryByLabelText( 'Allow readers to like individual comments' )
+			screen.queryByRole( 'switch', { name: 'Let readers like each other’s comments' } )
 		).not.toBeInTheDocument();
 		expect( screen.queryByText( /Comments are turned off/ ) ).not.toBeInTheDocument();
 	} );

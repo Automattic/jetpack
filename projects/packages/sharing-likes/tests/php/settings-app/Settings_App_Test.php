@@ -265,7 +265,7 @@ class Settings_App_Test extends BaseTestCase {
 		$this->assertSame(
 			array(
 				'value' => 'index',
-				'label' => 'Front Page, Archive Pages, and Search Results',
+				'label' => 'Front page, archives and search results',
 			),
 			$choices[0]
 		);

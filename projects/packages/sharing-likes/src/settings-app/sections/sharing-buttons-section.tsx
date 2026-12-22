@@ -1,12 +1,16 @@
 import { useMemo } from '@wordpress/element';
 import { __, _x } from '@wordpress/i18n';
+import { AdvancedOptions } from '../components/advanced-options';
 import { AutoSaveFields } from '../components/auto-save-fields';
-import { SelectEdit, ToggleEdit } from '../components/controls';
+import { radioCardEdit } from '../components/card-controls';
+import { ToggleEdit } from '../components/controls';
+import { ButtonStyleIllustration } from '../components/feature-illustrations';
 import { FeatureVariant } from '../components/feature-variant';
 import { PlacementSummary } from '../components/placement-summary';
 import { SectionCard, SettingGroup } from '../components/section-card';
+import { ToggleHeader, useSectionToggle } from '../components/section-toggle';
 import { TextSetting } from '../components/text-setting';
-import { useServices, useStatus } from '../data/queries';
+import { useServices, useSettings, useStatus } from '../data/queries';
 import { ServicesManager } from '../services/services-manager';
 import { configures, type Settings } from '../types';
 import type { Field } from '@wordpress/dataviews';
@@ -28,7 +32,7 @@ function buttonStyleField(): Field< Settings > {
 			{ value: 'text', label: __( 'Text only', 'jetpack-sharing-likes' ) },
 			{ value: 'official', label: __( 'Official buttons', 'jetpack-sharing-likes' ) },
 		],
-		Edit: SelectEdit,
+		Edit: radioCardEdit( style => <ButtonStyleIllustration style={ style } /> ),
 	};
 }
 
@@ -40,9 +44,9 @@ function buttonStyleField(): Field< Settings > {
 function disableResourcesField(): Field< Settings > {
 	return {
 		id: 'disable_resources',
-		label: __( 'Disable CSS and JS', 'jetpack-sharing-likes' ),
+		label: __( 'Don’t load the button styles and scripts', 'jetpack-sharing-likes' ),
 		description: __(
-			'Advanced. If this option is checked, you must include these files in your theme manually for the sharing links to work.',
+			'Only for themes that already include them. Without them, the buttons stop working.',
 			'jetpack-sharing-likes'
 		),
 		type: 'boolean',
@@ -57,6 +61,7 @@ function disableResourcesField(): Field< Settings > {
  */
 function SharingOptions(): JSX.Element {
 	const services = useServices( true );
+	const settings = useSettings();
 	const hasServices =
 		!! services.data && services.data.visible.length + services.data.hidden.length > 0;
 	const styleFields = useMemo( () => [ buttonStyleField() ], [] );
@@ -71,9 +76,13 @@ function SharingOptions(): JSX.Element {
 			<AutoSaveFields fields={ styleFields } />
 			<TextSetting
 				settingKey="sharing_label"
-				label={ __( 'Sharing label', 'jetpack-sharing-likes' ) }
+				label={ __( 'Text above the buttons', 'jetpack-sharing-likes' ) }
 			/>
-			<AutoSaveFields fields={ resourceFields } />
+			{ !! settings && 'disable_resources' in settings && (
+				<AdvancedOptions>
+					<AutoSaveFields fields={ resourceFields } />
+				</AdvancedOptions>
+			) }
 		</>
 	);
 }
@@ -85,20 +94,40 @@ function SharingOptions(): JSX.Element {
  */
 export function SharingButtonsSection(): JSX.Element | null {
 	const status = useStatus();
+	const toggle = useSectionToggle( 'sharing' );
 	if ( ! status ) {
 		return null;
 	}
 
 	const state = status.sharing.state;
+	const title = _x( 'Sharing buttons', 'Settings header', 'jetpack-sharing-likes' );
+	const description = __(
+		'Readers share your posts in one click, bringing their friends to your site.',
+		'jetpack-sharing-likes'
+	);
+
+	if ( toggle ) {
+		return (
+			<SectionCard>
+				<ToggleHeader
+					title={ title }
+					label={ __( 'Show sharing buttons on your posts', 'jetpack-sharing-likes' ) }
+					description={ description }
+					toggle={ toggle }
+					illustration={ <ButtonStyleIllustration style="icon-text" /> }
+				/>
+				{ /* Until status catches up with the switch, it still reads off. */ }
+				{ toggle.checked && state !== 'off' && (
+					<FeatureVariant feature="sharing" state={ state }>
+						{ configures( state ) && <SharingOptions /> }
+					</FeatureVariant>
+				) }
+			</SectionCard>
+		);
+	}
 
 	return (
-		<SectionCard
-			title={ _x( 'Sharing buttons', 'Settings header', 'jetpack-sharing-likes' ) }
-			description={ __(
-				'Add sharing buttons to your blog and allow your visitors to share posts with their friends.',
-				'jetpack-sharing-likes'
-			) }
-		>
+		<SectionCard title={ title } description={ description }>
 			<FeatureVariant feature="sharing" state={ state }>
 				{ configures( state ) && <SharingOptions /> }
 			</FeatureVariant>

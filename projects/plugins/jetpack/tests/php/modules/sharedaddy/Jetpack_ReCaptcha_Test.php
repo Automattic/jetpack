@@ -1,5 +1,5 @@
 <?php
-require_once JETPACK__PLUGIN_DIR . 'modules/sharedaddy/recaptcha.php';
+require_once \Automattic\Jetpack\Sharing_Likes\Modules::path( 'sharedaddy/recaptcha.php' ); // phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.NotAbsolutePath -- Modules::path() returns an absolute path.
 
 class Jetpack_ReCaptcha_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;

@@ -9,7 +9,7 @@ export const SECTION_GAP = 'xl';
  *
  * @param props             - Props.
  * @param props.id          - Anchor other screens link to.
- * @param props.title       - Heading.
+ * @param props.title       - Heading; leave it out when the first setting names the section.
  * @param props.description - What the section is for.
  * @param props.children    - Settings.
  * @return Card.
@@ -21,15 +21,17 @@ export function SectionCard( {
 	children,
 }: {
 	id?: string;
-	title: string;
+	title?: string;
 	description?: ReactNode;
 	children: ReactNode;
 } ): JSX.Element {
 	return (
 		<Card.Root id={ id }>
-			<Card.Header>
-				<Card.Title render={ <h2 /> }>{ title }</Card.Title>
-			</Card.Header>
+			{ title && (
+				<Card.Header>
+					<Card.Title render={ <h2 /> }>{ title }</Card.Title>
+				</Card.Header>
+			) }
 			<Card.Content>
 				<Stack direction="column" gap={ SECTION_GAP }>
 					{ description && <Text render={ <p /> }>{ description }</Text> }

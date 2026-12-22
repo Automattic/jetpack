@@ -26,7 +26,7 @@ export const baseSettings: Settings = {
 };
 
 export const placementChoices: PlacementChoice[] = [
-	{ value: 'index', label: 'Front Page, Archive Pages, and Search Results' },
+	{ value: 'index', label: 'Front page, archives and search results' },
 	{ value: 'post', label: 'Posts' },
 	{ value: 'page', label: 'Pages' },
 ];

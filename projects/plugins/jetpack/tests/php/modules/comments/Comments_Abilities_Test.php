@@ -5,7 +5,7 @@
  * @package automattic/jetpack
  */
 
-require_once __DIR__ . '/../../../../modules/comments/abilities/class-comments-abilities.php';
+require_once \Automattic\Jetpack\Sharing_Likes\Modules::path( 'comments/abilities/class-comments-abilities.php' ); // phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.NotAbsolutePath -- Modules::path() returns an absolute path.
 require_once JETPACK__PLUGIN_DIR . '/tests/php/lib/Jetpack_REST_TestCase.php';
 
 use Automattic\Jetpack\Plugin\Abilities\Comments_Abilities;

@@ -10,6 +10,13 @@ jest.mock( '../../../social-store', () => ( { store: 'jetpack-social' } ) );
 // Stub the heavy children so this test isolates OverviewTab's gating — what
 // renders for admins vs non-admins.
 jest.mock( '../traffic-chart-card', () => () => <div data-testid="traffic-chart-card" /> );
+jest.mock( '../../engagement/engagement-overview-card', () => () => (
+	<div data-testid="engagement-overview-card" />
+) );
+jest.mock( '../../engagement/use-open-engagement-tab', () => () => jest.fn() );
+jest.mock( '../../settings-tab/publicize-inactive-empty-state', () => () => (
+	<div data-testid="turn-on-social" />
+) );
 jest.mock( '../../connection-management', () => () => <div data-testid="connection-management" /> );
 jest.mock( '../../manage-connections-modal', () => ( {
 	ThemedConnectionsModal: () => <div data-testid="connections-modal" />,
@@ -59,6 +66,16 @@ afterEach( () => {
 } );
 
 describe( 'OverviewTab', () => {
+	it( 'offers to turn auto-sharing on, and keeps the reader card, while it is off', () => {
+		setup( { hasConnections: true, manageOptions: true } );
+
+		render( <OverviewTab socialOff /> );
+
+		expect( screen.getByTestId( 'turn-on-social' ) ).toBeInTheDocument();
+		expect( screen.getByTestId( 'engagement-overview-card' ) ).toBeInTheDocument();
+		expect( screen.queryByTestId( 'connection-management' ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'shows the traffic chart to admins that have connections', () => {
 		setup( { hasConnections: true, manageOptions: true } );
 

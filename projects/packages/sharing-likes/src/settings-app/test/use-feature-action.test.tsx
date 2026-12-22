@@ -76,7 +76,7 @@ describe( 'useFeatureAction', () => {
 		[
 			'Sharing hands off to the block',
 			() => Promise.resolve( switched ),
-			'Settings have been saved',
+			'Switched to the Sharing Buttons block.',
 		],
 		[ 'the action is refused', () => Promise.reject( { message: 'Refused.' } ), 'Refused.' ],
 	] as [ string, () => Promise< unknown >, string ][] )(

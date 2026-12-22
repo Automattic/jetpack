@@ -19,22 +19,5 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
 
-if ( ! function_exists( 'sharing_init' ) ) {
-	require __DIR__ . '/sharedaddy/sharedaddy.php';
-}
-
-add_action( 'jetpack_modules_loaded', 'sharedaddy_loaded' );
-
-/**
- * Sharing module code loaded after all modules have been loaded.
- */
-function sharedaddy_loaded() {
-	Jetpack::enable_module_configurable( __FILE__ );
-	add_filter( 'jetpack_module_configuration_url_sharedaddy', 'get_sharing_buttons_customisation_url' );
-}
-
-// Another plugin's autoloader can serve a sharing-likes package from before these settings classes.
-if ( class_exists( \Automattic\Jetpack\Sharing_Likes\Settings\Sharing_Options::class ) ) {
-	require_once __DIR__ . '/sharedaddy/abilities/class-sharing-abilities.php';
-	\Automattic\Jetpack\Plugin\Abilities\Sharing_Abilities::init();
-}
+// The module's code lives in the jetpack-sharing-likes package, so Jetpack Social can run it too.
+\Automattic\Jetpack\Sharing_Likes\Modules::load( 'sharedaddy' );

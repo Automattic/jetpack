@@ -36,14 +36,48 @@ final class Settings_Page {
 	 */
 	public static function init(): void {
 		add_action( 'admin_menu', array( __CLASS__, 'register_menu' ) );
+		// Unregistered, the page now 404s (WP 7.2+) or is refused (older) before `admin_init`.
+		add_action( 'wp_admin_page_not_found', array( __CLASS__, 'redirect_if_moved' ) );
+		add_action( 'admin_page_access_denied', array( __CLASS__, 'redirect_if_moved' ) );
 		Settings_App::init();
+	}
+
+	/**
+	 * Where these settings live instead, when another screen took them over (Jetpack Social does).
+	 *
+	 * @return string Admin URL, or '' while this screen is still theirs.
+	 */
+	public static function moved_to(): string {
+		/**
+		 * Filters the admin URL that replaces Settings > Sharing. Return '' to keep the screen.
+		 *
+		 * @since $$next-version$$
+		 *
+		 * @param string $url Admin URL of the screen that took the settings over.
+		 */
+		return (string) apply_filters( 'jetpack_sharing_likes_settings_url', '' );
+	}
+
+	/**
+	 * Send old links to Settings > Sharing on to the screen that replaced it.
+	 */
+	public static function redirect_if_moved(): void {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- only picks a redirect target.
+		$page = isset( $_GET['page'] ) && is_string( $_GET['page'] ) ? sanitize_text_field( wp_unslash( $_GET['page'] ) ) : '';
+		$url  = self::moved_to();
+		if ( self::SLUG !== $page || '' === $url ) {
+			return;
+		}
+
+		wp_safe_redirect( $url );
+		exit( 0 );
 	}
 
 	/**
 	 * Add the submenu entry under Settings.
 	 */
 	public static function register_menu(): void {
-		if ( ! Environment::settings_screen_supported() ) {
+		if ( ! Environment::settings_screen_supported() || '' !== self::moved_to() ) {
 			return;
 		}
 

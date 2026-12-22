@@ -42,7 +42,7 @@ afterEach( () => {
 } );
 
 describe( 'SocialPage', () => {
-	it( 'renders the Overview and Settings tabs for admins', () => {
+	it( 'renders the Overview, Readers and Settings tabs for admins', () => {
 		mockCurrentUserCan.mockReturnValue( true );
 
 		render(
@@ -57,9 +57,7 @@ describe( 'SocialPage', () => {
 		);
 
 		const tabs = screen.getAllByRole( 'tab' );
-		expect( tabs ).toHaveLength( 2 );
-		expect( screen.getByRole( 'tab', { name: 'Overview' } ) ).toBeInTheDocument();
-		expect( screen.getByRole( 'tab', { name: 'Settings' } ) ).toBeInTheDocument();
+		expect( tabs.map( tab => tab.textContent ) ).toEqual( [ 'Overview', 'Readers', 'Settings' ] );
 	} );
 
 	it( 'renders no tab chrome for non-admins, only the content', () => {

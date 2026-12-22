@@ -80,7 +80,7 @@ describe( 'SettingsScreen', () => {
 			renderWithData( <SettingsScreen />, { status: { ...baseStatus, placement: false } } );
 
 			expect( scrollIntoView ).not.toHaveBeenCalled();
-			expect( screen.getByText( 'Other settings' ) ).toBeInTheDocument();
+			expect( screen.getByText( 'Credit on X' ) ).toBeInTheDocument();
 		}
 	);
 

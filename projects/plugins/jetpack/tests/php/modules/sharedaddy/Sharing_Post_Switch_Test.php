@@ -7,7 +7,7 @@
 
 declare( strict_types = 1 );
 
-require_once JETPACK__PLUGIN_DIR . 'modules/sharedaddy/sharing.php';
+require_once \Automattic\Jetpack\Sharing_Likes\Modules::path( 'sharedaddy/sharing.php' ); // phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.NotAbsolutePath -- Modules::path() returns an absolute path.
 
 use Automattic\Jetpack\Sharing_Likes\Post_Sharing_Switch;
 

@@ -44,5 +44,6 @@ final class Endpoints {
 		( new Settings_Controller() )->register_routes();
 		( new Status_Controller() )->register_routes();
 		( new Services_Controller() )->register_routes();
+		( new Engagement_Controller() )->register_routes();
 	}
 }

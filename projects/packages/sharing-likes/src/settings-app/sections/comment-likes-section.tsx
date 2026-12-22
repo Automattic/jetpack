@@ -4,8 +4,10 @@ import { Link, Text } from '@wordpress/ui';
 import { COMMENT_LIKES_ANCHOR } from '../anchors';
 import { AutoSaveFields } from '../components/auto-save-fields';
 import { ToggleEdit } from '../components/controls';
+import { CommentLikesIllustration } from '../components/feature-illustrations';
 import { PlacementSummary } from '../components/placement-summary';
 import { SectionCard, SettingGroup } from '../components/section-card';
+import { HeadedWithIllustration } from '../components/with-illustration';
 import { useStatus } from '../data/queries';
 import { commentsClosedByDefault, getDiscussionSettingsUrl } from '../script-data';
 import { configures, type Settings } from '../types';
@@ -21,7 +23,11 @@ import type { JSX } from 'react';
 function commentLikesField(): Field< Settings > {
 	return {
 		id: 'comment_likes_enabled',
-		label: __( 'Allow readers to like individual comments', 'jetpack-sharing-likes' ),
+		label: __( 'Let readers like each other’s comments', 'jetpack-sharing-likes' ),
+		description: __(
+			'Thoughtful replies get noticed, and more readers join in.',
+			'jetpack-sharing-likes'
+		),
 		type: 'boolean',
 		Edit: ToggleEdit,
 	};
@@ -63,13 +69,12 @@ export function CommentLikesSection(): JSX.Element | null {
 	const follows = status?.comment_likes.follows_likes_settings ?? false;
 	// The Like buttons section carries the default whenever it configures (`Comment_Likes_Section::render_fields()`).
 	const carriesDefault = !! status && follows && ! configures( status.likes.state );
-	const fields = useMemo(
-		() => [
-			commentLikesField(),
-			...( carriesDefault
-				? [ sitewideLikesField( __( 'Comment Likes are', 'jetpack-sharing-likes' ) ) ]
-				: [] ),
-		],
+	const switchFields = useMemo( () => [ commentLikesField() ], [] );
+	const defaultFields = useMemo(
+		() =>
+			carriesDefault
+				? [ sitewideLikesField( __( 'Show comment likes', 'jetpack-sharing-likes' ) ) ]
+				: [],
 		[ carriesDefault ]
 	);
 
@@ -77,7 +82,7 @@ export function CommentLikesSection(): JSX.Element | null {
 		return null;
 	}
 
-	const title = _x( 'Comment Likes', 'Settings header', 'jetpack-sharing-likes' );
+	const title = _x( 'Comment likes', 'Settings header', 'jetpack-sharing-likes' );
 
 	if ( ! status.comment_likes.supported ) {
 		return (
@@ -95,10 +100,13 @@ export function CommentLikesSection(): JSX.Element | null {
 	}
 
 	return (
-		<SectionCard id={ COMMENT_LIKES_ANCHOR } title={ title }>
+		<SectionCard id={ COMMENT_LIKES_ANCHOR }>
+			<HeadedWithIllustration title={ title } illustration={ <CommentLikesIllustration /> }>
+				<AutoSaveFields fields={ switchFields } />
+			</HeadedWithIllustration>
 			{ follows && <PlacementSummary feature="comment-likes" /> }
 			<CommentsClosedHint />
-			<AutoSaveFields fields={ fields } />
+			{ defaultFields.length > 0 && <AutoSaveFields fields={ defaultFields } /> }
 		</SectionCard>
 	);
 }
