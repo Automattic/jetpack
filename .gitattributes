@@ -38,7 +38,6 @@ phpunit.xml.dist       production-exclude
 tsconfig.json          production-exclude
 postcss.config.js      production-exclude
 postcss.config.[cm]js  production-exclude
-stylelint.config.mjs   production-exclude
 webpack.config.js      production-exclude
 webpack.config.[cm]js  production-exclude
 **/changelog/**        production-exclude

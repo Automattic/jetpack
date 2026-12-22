@@ -1,4 +1,4 @@
 Significance: patch
-Type: fixed
+Type: changed
+Comment: Lint for physical CSS properties, no visible change.
 
-Align chart legend values to the correct side in right-to-left languages.

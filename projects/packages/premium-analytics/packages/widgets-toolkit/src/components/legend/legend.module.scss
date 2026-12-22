@@ -23,7 +23,8 @@
 }
 
 .value {
-	text-align: end;
+	/* stylelint-disable-next-line declaration-property-value-disallowed-list -- Digits read LTR in either direction. */
+	text-align: right;
 	font-weight: 600;
 	white-space: nowrap;
 }
