@@ -2391,4 +2391,15 @@ class ManagerTest extends TestCase {
 
 		$this->assertTrue( $manager->restore() );
 	}
+
+	/**
+	 * REST endpoints return this error as is, so a missing site ID must not become a server error.
+	 */
+	public function test_get_site_id_error_is_forbidden_in_rest() {
+		$error = Manager::get_site_id();
+
+		$this->assertInstanceOf( WP_Error::class, $error );
+		$this->assertSame( 'unavailable_site_id', $error->get_error_code() );
+		$this->assertSame( 403, rest_convert_error_to_response( $error )->get_status() );
+	}
 }
