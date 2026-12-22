@@ -63,6 +63,13 @@ class VideoPress_Abilities_Test extends BaseTestCase {
 	private $posts = array();
 
 	/**
+	 * Content searches the abilities ran.
+	 *
+	 * @var string[]
+	 */
+	private $content_searches = array();
+
+	/**
 	 * Seconds the abilities waited between poster checks.
 	 *
 	 * @var int[]
@@ -76,7 +83,7 @@ class VideoPress_Abilities_Test extends BaseTestCase {
 		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
 		add_filter( 'pre_http_request', array( $this, 'reply' ), 10, 3 );
 		add_filter( 'posts_pre_query', array( $this, 'find_attachments' ), 10, 2 );
-		add_filter( 'posts_pre_query', array( $this, 'find_embeds' ), 10, 2 );
+		add_filter( 'wordbless_wpdb_query_results', array( $this, 'find_embeds' ), 10, 2 );
 		add_filter( 'pre_delete_attachment', array( Attachment_Handler::class, 'delete_video_wpcom' ), 10, 2 );
 		add_filter( 'rest_request_after_callbacks', array( Attachment_Handler::class, 'explain_rest_delete_failure' ) );
 		add_filter( 'user_has_cap', array( Attachment_Handler::class, 'disable_delete_if_disconnected' ), 10, 3 );
@@ -113,9 +120,6 @@ class VideoPress_Abilities_Test extends BaseTestCase {
 
 	public function tearDown(): void {
 		$this->set_wait( 'sleep' );
-		remove_filter( 'pre_delete_attachment', array( Attachment_Handler::class, 'delete_video_wpcom' ) );
-		remove_filter( 'rest_request_after_callbacks', array( Attachment_Handler::class, 'explain_rest_delete_failure' ) );
-		remove_filter( 'user_has_cap', array( Attachment_Handler::class, 'disable_delete_if_disconnected' ) );
 		foreach ( array_keys( VideoPress_Abilities::get_abilities() ) as $slug ) {
 			if ( wp_has_ability( $slug ) ) {
 				wp_unregister_ability( $slug );
@@ -209,34 +213,34 @@ class VideoPress_Abilities_Test extends BaseTestCase {
 	/**
 	 * Answer content searches, which WorDBless has no database for.
 	 *
-	 * @param array|null $posts Short-circuit value.
-	 * @param \WP_Query  $query The query.
-	 * @return array|null
+	 * @param array  $results Rows to return.
+	 * @param string $sql     The SQL query.
+	 * @return array
 	 */
-	public function find_embeds( $posts, $query ) {
-		if ( 'attachment' === $query->get( 'post_type' ) ) {
-			return $posts;
+	public function find_embeds( $results, $sql ) {
+		global $wpdb;
+
+		$sql = $wpdb->remove_placeholder_escape( $sql );
+		if ( ! preg_match( '/post_type IN \( (.+?) \)\s+AND post_status IN \( (.+?) \).+LIMIT (\d+)/s', $sql, $query )
+			|| ! preg_match_all( "/(post_content|post_excerpt) LIKE '%([^']*)%'/", $sql, $likes, PREG_SET_ORDER ) ) {
+			return $results;
 		}
-		$this->queries[] = $query;
-		$search          = (string) $query->get( 's' );
-		$found           = array_values(
-			array_filter(
-				$this->posts,
-				static function ( $id ) use ( $search, $query ) {
-					$post = get_post( $id );
-					return in_array( $post->post_type, (array) $query->get( 'post_type' ), true )
-						&& in_array( $post->post_status, (array) $query->get( 'post_status' ), true )
-						// As in WP_Query, the readable perm hides only other users' private posts.
-						&& ( 'readable' !== $query->get( 'perm' ) || 'private' !== $post->post_status || current_user_can( 'read_post', $id ) )
-						&& ( ! $query->get( 'author' ) || (int) $query->get( 'author' ) === (int) $post->post_author )
-						// As in WP_Query, an empty search matches every post.
-						&& false !== strpos( $post->post_content, $search );
-				}
-			)
+		$this->content_searches[] = $sql;
+
+		$types    = explode( "', '", trim( $query[1], "'" ) );
+		$statuses = explode( "', '", trim( $query[2], "'" ) );
+		$found    = array_filter(
+			$this->posts,
+			static function ( $id ) use ( $likes, $types, $statuses ) {
+				$post = get_post( $id );
+				return in_array( $post->post_type, $types, true )
+					&& in_array( $post->post_status, $statuses, true )
+					&& array_filter( $likes, static fn( $like ) => false !== strpos( $post->{$like[1]}, $like[2] ) );
+			}
 		);
 
-		$found = array_slice( $found, 0, (int) $query->get( 'posts_per_page' ) );
-		return 'ids' === $query->get( 'fields' ) ? $found : array_map( 'get_post', $found );
+		// The database returns every value as a string.
+		return array_map( static fn( $id ) => (object) array( 'ID' => (string) $id ), array_slice( $found, 0, (int) $query[3] ) );
 	}
 
 	/**
@@ -580,7 +584,25 @@ class VideoPress_Abilities_Test extends BaseTestCase {
 		$this->assertSame( array( array( '1' ), array( 'PG-13' ) ), array_column( $query->get( 'meta_query' ), 'value' ) );
 	}
 
-	public function test_get_videos_returns_an_empty_list_for_an_unknown_id(): void {
+	public static function provide_unknown_id_inputs(): array {
+		return array(
+			'video only'  => array( array( 'id' => 99999 ) ),
+			'with embeds' => array(
+				array(
+					'id'             => 99999,
+					'include_embeds' => true,
+				),
+			),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_unknown_id_inputs
+	 *
+	 * @param array $input Ability input.
+	 */
+	#[DataProvider( 'provide_unknown_id_inputs' )]
+	public function test_get_videos_returns_an_empty_list_for_an_unknown_id( array $input ): void {
 		$this->add_video();
 
 		$this->assertSame(
@@ -588,7 +610,7 @@ class VideoPress_Abilities_Test extends BaseTestCase {
 				'videos' => array(),
 				'total'  => 0,
 			),
-			self::run_ability( 'get-videos', array( 'id' => 99999 ) )
+			self::run_ability( 'get-videos', $input )
 		);
 	}
 
@@ -602,6 +624,209 @@ class VideoPress_Abilities_Test extends BaseTestCase {
 			),
 			self::run_ability( 'get-videos', array( 'page' => 2 ) )
 		);
+	}
+
+	/**
+	 * Get one video and the posts that embed it.
+	 *
+	 * @param int $id Video ID.
+	 * @return array
+	 */
+	private static function get_video_with_embeds( int $id ): array {
+		return self::run_ability(
+			'get-videos',
+			array(
+				'id'             => $id,
+				'include_embeds' => true,
+			)
+		)['videos'][0];
+	}
+
+	public function test_get_videos_lists_the_posts_that_embed_a_video(): void {
+		$id     = $this->add_video();
+		$embeds = array(
+			$this->add_post( '<!-- wp:videopress/video {"guid":"' . self::GUID . '"} /-->' ),
+			$this->add_post( '[videopress ' . self::GUID . ']', 'draft' ),
+			$this->add_post( '<!-- wp:videopress/video {"guid":"' . self::GUID . '"} /-->', 'publish', 'wp_block' ),
+			$this->add_post( '<!-- wp:videopress/video {"guid":"' . self::GUID . '"} /-->', 'publish', 'wp_template_part' ),
+		);
+		$this->add_post( 'https://videopress.com/v/' . self::GUID, 'trash' );
+		$this->add_post( '[videopress zzzz9999]' );
+
+		$result = self::get_video_with_embeds( $id );
+
+		$this->assertSame( 'Launch', $result['title'] );
+		$this->assertEqualsCanonicalizing( $embeds, $result['embeds'] );
+		$this->assertFalse( $result['more_embeds'] );
+	}
+
+	public function test_get_videos_lists_embeds_in_excerpts(): void {
+		$id   = $this->add_video();
+		$post = $this->add_post( 'No video here.' );
+		wp_update_post(
+			array(
+				'ID'           => $post,
+				'post_excerpt' => '[videopress ' . self::GUID . ']',
+			)
+		);
+
+		$this->assertSame( array( $post ), self::get_video_with_embeds( $id )['embeds'] );
+	}
+
+	public function test_get_videos_lists_page_embeds_when_the_site_limits_queries_to_posts(): void {
+		$id          = $this->add_video();
+		$page        = $this->add_post( '[videopress ' . self::GUID . ']', 'publish', 'page' );
+		$limit_types = static function ( $query ) {
+			if ( 'attachment' !== $query->get( 'post_type' ) ) {
+				$query->set( 'post_type', 'post' );
+			}
+		};
+
+		add_action( 'pre_get_posts', $limit_types );
+		$result = self::get_video_with_embeds( $id );
+
+		$this->assertSame( array( $page ), $result['embeds'] );
+	}
+
+	public function test_get_videos_lists_no_embeds_for_a_video_without_a_guid(): void {
+		$id = $this->add_video();
+		update_post_meta( $id, 'videopress_guid', '' );
+		$this->add_post( 'Any post at all.' );
+
+		$result = self::get_video_with_embeds( $id );
+
+		$this->assertSame( array(), $result['embeds'] );
+		$this->assertFalse( $result['more_embeds'] );
+	}
+
+	public function test_get_videos_lists_only_embeds_the_user_can_read(): void {
+		$this->add_post( '[videopress ' . self::GUID . ']', 'private' );
+		$this->add_post( '[videopress ' . self::GUID . ']', 'draft' );
+		$public = $this->add_post( '[videopress ' . self::GUID . ']' );
+		$this->connect( $this->login_as( 'author' ) );
+		$id  = $this->add_video();
+		$own = $this->add_post( '[videopress ' . self::GUID . ']', 'draft' );
+
+		$result = self::get_video_with_embeds( $id );
+
+		$this->assertSame( array( $public, $own ), $result['embeds'] );
+	}
+
+	public function test_get_videos_lists_other_users_embeds_with_a_custom_public_status(): void {
+		register_post_status( 'vp_archived', array( 'public' => true ) );
+		$archived = $this->add_post( '[videopress ' . self::GUID . ']', 'vp_archived' );
+		$this->connect( $this->login_as( 'author' ) );
+		$id = $this->add_video();
+
+		$result = self::get_video_with_embeds( $id );
+		unset( $GLOBALS['wp_post_statuses']['vp_archived'] );
+
+		$this->assertSame( array( $archived ), $result['embeds'] );
+	}
+
+	public function test_get_videos_lists_other_users_private_embeds_for_an_admin(): void {
+		$admin = get_current_user_id();
+		$id    = $this->add_video();
+		$this->login_as( 'author' );
+		$private = $this->add_post( '[videopress ' . self::GUID . ']', 'private' );
+		wp_set_current_user( $admin );
+
+		$result = self::get_video_with_embeds( $id );
+
+		$this->assertSame( array( $private ), $result['embeds'] );
+	}
+
+	public function test_get_videos_says_when_more_posts_embed_it_than_it_lists(): void {
+		$id = $this->add_video();
+		for ( $i = 0; $i <= VideoPress_Abilities::MAX_EMBEDS; $i++ ) {
+			$this->add_post( '[videopress ' . self::GUID . ']' );
+		}
+
+		$result = self::get_video_with_embeds( $id );
+
+		$this->assertCount( 50, $result['embeds'] );
+		$this->assertTrue( $result['more_embeds'] );
+	}
+
+	public function test_get_videos_says_there_may_be_more_when_unreadable_posts_fill_the_search(): void {
+		for ( $i = 0; $i <= VideoPress_Abilities::MAX_EMBEDS; $i++ ) {
+			$this->add_post( '[videopress ' . self::GUID . ']', 'draft' );
+		}
+		$this->connect( $this->login_as( 'author' ) );
+		$id = $this->add_video();
+
+		$result = self::get_video_with_embeds( $id );
+
+		$this->assertSame( array(), $result['embeds'] );
+		$this->assertTrue( $result['more_embeds'] );
+	}
+
+	public function test_get_videos_searches_every_post_type_that_is_searchable_or_people_can_edit(): void {
+		$types = array(
+			'vp_hidden_editor' => array(
+				'public'       => false,
+				'show_in_rest' => true,
+			),
+			'vp_public_plain'  => array(
+				'public'   => true,
+				'supports' => array( 'title' ),
+			),
+			'vp_hidden_plain'  => array(
+				'public'   => false,
+				'supports' => array( 'title' ),
+			),
+		);
+		$id    = $this->add_video();
+		$posts = array();
+		foreach ( $types as $type => $args ) {
+			register_post_type( $type, $args );
+			$posts[ $type ] = $this->add_post( '[videopress ' . self::GUID . ']', 'publish', $type );
+		}
+
+		$this->add_post( 'https://videopress.com/v/' . self::GUID, 'publish', 'oembed_cache' );
+
+		$result = self::get_video_with_embeds( $id );
+		array_map( 'unregister_post_type', array_keys( $types ) );
+
+		$this->assertEqualsCanonicalizing( array( $posts['vp_hidden_editor'], $posts['vp_public_plain'] ), $result['embeds'] );
+	}
+
+	public function test_get_videos_skips_the_embed_search_unless_asked(): void {
+		$id = $this->add_video();
+		$this->add_post( '[videopress ' . self::GUID . ']' );
+
+		$result = self::run_ability( 'get-videos', array( 'id' => $id ) )['videos'][0];
+
+		$this->assertArrayNotHasKey( 'embeds', $result );
+		$this->assertArrayNotHasKey( 'more_embeds', $result );
+		$this->assertSame( array(), $this->content_searches );
+	}
+
+	public function test_get_videos_says_when_the_embed_search_fails(): void {
+		global $wpdb;
+		$id   = $this->add_video();
+		$fail = static function ( $results, $sql ) use ( $wpdb ) {
+			if ( false !== strpos( $sql, 'post_excerpt LIKE' ) ) {
+				$wpdb->last_error = 'Query execution was interrupted';
+			}
+			return $results;
+		};
+
+		add_filter( 'wordbless_wpdb_query_results', $fail, 10, 2 );
+		$result           = self::run_ability(
+			'get-videos',
+			array(
+				'id'             => $id,
+				'include_embeds' => true,
+			)
+		);
+		$wpdb->last_error = '';
+
+		$this->assert_error( 'jetpack_videopress_embed_search_failed', 500, $result );
+	}
+
+	public function test_get_videos_needs_an_id_to_list_embeds(): void {
+		$this->assert_error( 'jetpack_videopress_missing_id', 400, self::run_ability( 'get-videos', array( 'include_embeds' => true ) ) );
 	}
 
 	public function test_update_video_changes_only_what_was_sent(): void {
@@ -1036,88 +1261,60 @@ class VideoPress_Abilities_Test extends BaseTestCase {
 		$this->assert_error( 'jetpack_videopress_not_connected', 403, self::run_ability( 'update-settings', array( 'share_menu' => false ) ) );
 	}
 
-	public function test_delete_video_without_confirm_describes_the_video_and_deletes_nothing(): void {
-		$id     = $this->add_video();
-		$embeds = array(
-			$this->add_post( '<!-- wp:videopress/video {"guid":"' . self::GUID . '"} /-->' ),
-			$this->add_post( '[videopress ' . self::GUID . ']', 'draft' ),
-			$this->add_post( '<!-- wp:videopress/video {"guid":"' . self::GUID . '"} /-->', 'publish', 'wp_block' ),
-			$this->add_post( '<!-- wp:videopress/video {"guid":"' . self::GUID . '"} /-->', 'publish', 'wp_template_part' ),
-		);
-		$this->add_post( 'https://videopress.com/v/' . self::GUID, 'trash' );
-		$this->add_post( '[videopress zzzz9999]' );
-
-		$result = self::run_ability( 'delete-video', array( 'id' => $id ) );
-
-		$this->assertFalse( $result['deleted'] );
-		$this->assertSame( 'Launch', $result['video']['title'] );
-		$this->assertSame( self::GUID, $result['video']['guid'] );
-		$this->assertEqualsCanonicalizing( $embeds, $result['embeds'] );
-		$this->assertFalse( $result['more_embeds'] );
-		$this->assertTrue( end( $this->queries )->get( 'no_found_rows' ) );
-		$this->assertInstanceOf( \WP_Post::class, get_post( $id ) );
-		$this->assertSame( array(), $this->requests );
-	}
-
-	public function test_delete_video_lists_no_embeds_for_a_video_without_a_guid(): void {
-		$id = $this->add_video();
-		update_post_meta( $id, 'videopress_guid', '' );
-		$this->add_post( 'Any post at all.' );
-
-		$result = self::run_ability( 'delete-video', array( 'id' => $id ) );
-
-		$this->assertFalse( $result['deleted'] );
-		$this->assertSame( array(), $result['embeds'] );
-		$this->assertFalse( $result['more_embeds'] );
-	}
-
-	public function test_delete_video_with_confirm_deletes_it_on_wordpress_com_and_the_site(): void {
+	public function test_delete_video_deletes_it_on_wordpress_com_and_the_site(): void {
 		$id            = $this->add_video();
 		$this->replies = array( '/videos/' . self::GUID . '/delete' => array( 'deleted' => true ) );
-		$this->add_post( '[videopress ' . self::GUID . ']' );
 
-		$result = self::run_ability(
-			'delete-video',
-			array(
-				'id'      => $id,
-				'confirm' => true,
-			)
-		);
+		$result = self::run_ability( 'delete-video', array( 'id' => $id ) );
 
 		$this->assertTrue( $result['deleted'] );
+		$this->assertTrue( $result['deleted_on_wordpress_com'] );
 		$this->assertSame( 'Launch', $result['video']['title'] );
-		$this->assertArrayNotHasKey( 'embeds', $result );
-		$this->assertSame( array(), array_filter( $this->queries, static fn( $query ) => '' !== (string) $query->get( 's' ) ) );
 		$this->assertNull( get_post( $id ) );
 		$this->assertCount( 1, $this->requests );
 		$this->assertStringContainsString( '/videos/' . self::GUID . '/delete', $this->requests[0]['url'] );
+	}
+
+	public static function provide_unlinked_guids(): array {
+		return array(
+			'no guid yet'                     => array( '' ),
+			'guid that differs from metadata' => array( 'zzzz9999' ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_unlinked_guids
+	 *
+	 * @param string $guid Stored GUID.
+	 */
+	#[DataProvider( 'provide_unlinked_guids' )]
+	public function test_delete_video_says_when_only_the_library_item_was_removed( string $guid ): void {
+		$id = $this->add_video();
+		update_post_meta( $id, 'videopress_guid', $guid );
+
+		$result = self::run_ability( 'delete-video', array( 'id' => $id ) );
+
+		$this->assertTrue( $result['deleted'] );
+		$this->assertFalse( $result['deleted_on_wordpress_com'] );
+		$this->assertNull( get_post( $id ) );
+		$this->assertSame( array(), $this->requests );
 	}
 
 	public function test_delete_video_keeps_the_video_when_wordpress_com_fails(): void {
 		$id            = $this->add_video();
 		$this->replies = array( '/videos/' . self::GUID . '/delete' => array( 'http_status' => 500 ) );
 
-		$result = self::run_ability(
-			'delete-video',
-			array(
-				'id'      => $id,
-				'confirm' => true,
-			)
-		);
+		$result = self::run_ability( 'delete-video', array( 'id' => $id ) );
 
 		$this->assert_error( 'jetpack_videopress_delete_failed', 502, $result );
 		$this->assertInstanceOf( \WP_Post::class, get_post( $id ) );
 	}
 
 	public function test_delete_video_refuses_videos_the_user_cannot_delete(): void {
-		$owner = get_current_user_id();
 		$id    = $this->add_video();
-		$input = array(
-			'id'      => $id,
-			'confirm' => true,
-		);
+		$input = array( 'id' => $id );
 
-		$this->assert_error( 'jetpack_videopress_video_not_found', 404, self::run_ability( 'delete-video', array( 'id' => $this->add_image() ) + $input ) );
+		$this->assert_error( 'jetpack_videopress_video_not_found', 404, self::run_ability( 'delete-video', array( 'id' => $this->add_image() ) ) );
 
 		$this->login_as( 'author' );
 		$this->assert_error( 'jetpack_videopress_not_connected', 403, self::run_ability( 'delete-video', $input ) );
@@ -1125,7 +1322,6 @@ class VideoPress_Abilities_Test extends BaseTestCase {
 		$this->connect( get_current_user_id() );
 		$this->assert_error( 'jetpack_videopress_cannot_delete_video', 403, self::run_ability( 'delete-video', $input ) );
 
-		wp_set_current_user( $owner );
 		$this->assertSame( array(), $this->requests );
 		$this->assertInstanceOf( \WP_Post::class, get_post( $id ) );
 	}
@@ -1135,45 +1331,5 @@ class VideoPress_Abilities_Test extends BaseTestCase {
 		$annotations = wp_get_ability( 'jetpack-videopress/delete-video' )->get_meta()['annotations'];
 
 		$this->assertTrue( $annotations['destructive'] );
-		$this->assertFalse( $annotations['readonly'] );
-	}
-
-	public function test_delete_video_lists_only_embeds_the_user_can_read(): void {
-		$this->add_post( '[videopress ' . self::GUID . ']', 'private' );
-		$this->add_post( '[videopress ' . self::GUID . ']', 'draft' );
-		$public = $this->add_post( '[videopress ' . self::GUID . ']' );
-		$this->connect( $this->login_as( 'author' ) );
-		$id  = $this->add_video();
-		$own = $this->add_post( '[videopress ' . self::GUID . ']', 'draft' );
-
-		$result = self::run_ability( 'delete-video', array( 'id' => $id ) );
-
-		$this->assertSame( array( $public, $own ), $result['embeds'] );
-	}
-
-	public function test_delete_video_lists_readable_embeds_past_other_users_drafts(): void {
-		for ( $i = 0; $i <= VideoPress_Abilities::MAX_EMBEDS; $i++ ) {
-			$this->add_post( '[videopress ' . self::GUID . ']', 'draft' );
-		}
-		$this->connect( $this->login_as( 'author' ) );
-		$id  = $this->add_video();
-		$own = $this->add_post( '[videopress ' . self::GUID . ']' );
-
-		$result = self::run_ability( 'delete-video', array( 'id' => $id ) );
-
-		$this->assertSame( array( $own ), $result['embeds'] );
-		$this->assertFalse( $result['more_embeds'] );
-	}
-
-	public function test_delete_video_says_when_more_posts_embed_it_than_it_lists(): void {
-		$id = $this->add_video();
-		for ( $i = 0; $i <= VideoPress_Abilities::MAX_EMBEDS; $i++ ) {
-			$this->add_post( '[videopress ' . self::GUID . ']' );
-		}
-
-		$result = self::run_ability( 'delete-video', array( 'id' => $id ) );
-
-		$this->assertCount( 50, $result['embeds'] );
-		$this->assertTrue( $result['more_embeds'] );
 	}
 }
