@@ -3,8 +3,8 @@
  * WordPress Agent teaser: shows Free sites in the experiment the agent's entry button and panel
  * in the block editor, with an upgrade prompt where the chat would be.
  *
- * It asks the Agents Manager for a bundle of its own, `gutenberg-teaser`, which holds no chat
- * code. The filters that turn the real agent on (`agents_manager_enabled_in_block_editor`,
+ * It asks the Agents Manager for a bundle of its own, `gutenberg-teaser`, which runs no chat: no
+ * agent, session or request. The filters that turn the real agent on (`agents_manager_enabled_in_block_editor`,
  * `agents_manager_should_load`) stay false, so a missing or old bundle shows nothing.
  *
  * @package automattic/jetpack-mu-wpcom
@@ -31,11 +31,6 @@ class WPCOM_Agent_Teaser {
 	 * The Agents Manager bundle that renders the teaser.
 	 */
 	const VARIANT = 'gutenberg-teaser';
-
-	/**
-	 * Hides the agent's admin bar button until the teaser bundle mounts and removes it.
-	 */
-	const PENDING_BUTTON_CLASS = 'agents-manager-teaser-pending';
 
 	/**
 	 * The video the teaser plays, from the design.
@@ -65,7 +60,6 @@ class WPCOM_Agent_Teaser {
 	public static function init() {
 		add_filter( 'agents_manager_variant', array( __CLASS__, 'filter_variant' ) );
 		add_filter( 'jetpack_ai_sidebar_agents_manager_data', array( __CLASS__, 'add_inline_data' ) );
-		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'add_pending_button_style' ) );
 		// After the Agents Manager's own nodes, which use the same priority.
 		add_action( 'admin_bar_menu', array( __CLASS__, 'add_admin_bar_button' ), 100 );
 		add_filter( 'agents_manager_should_pre_render_sidebar', array( __CLASS__, 'filter_pre_render_sidebar' ), 10, 2 );
@@ -117,22 +111,7 @@ class WPCOM_Agent_Teaser {
 			return false;
 		}
 
-		// ExPlat catches only \Exception, and an error must not break the page: it means not in the test group.
-		try {
-			return self::TREATMENT === \ExPlat\assign_current_user( self::EXPERIMENT );
-		} catch ( \Throwable $e ) {
-			// log2logstash() never throws.
-			\Automattic\Jetpack\Jetpack_Mu_Wpcom::log2logstash(
-				'atomic_agent_teaser',
-				'explat_error',
-				array(
-					'class'   => get_class( $e ),
-					'message' => $e->getMessage(),
-				)
-			);
-
-			return false;
-		}
+		return self::TREATMENT === \ExPlat\assign_current_user( self::EXPERIMENT );
 	}
 
 	/**
@@ -182,44 +161,39 @@ class WPCOM_Agent_Teaser {
 	}
 
 	/**
-	 * Whether this request shows the teaser: a block editor screen the Agents Manager can load on, for a user
-	 * in the treatment.
+	 * Whether this is a block editor screen the Agents Manager can load on. Checks no assignment.
 	 *
 	 * @return bool
 	 */
-	private static function is_teaser_request() {
+	private static function is_editor_request() {
 		return is_admin()
 			// An older Agents Manager, loaded by another plugin, keeps these checks private.
 			&& is_callable( array( Agents_Manager::class, 'passes_admin_checks' ) )
 			&& Agents_Manager::passes_admin_checks()
-			&& Agents_Manager::is_block_editor()
-			&& self::is_treatment();
+			&& Agents_Manager::is_block_editor();
 	}
 
 	/**
 	 * Asks the Agents Manager for the teaser bundle where it would load nothing.
 	 *
-	 * A variant that is already set is kept: the real agent, or another integration, is loading.
+	 * A variant that is already set is kept: the real agent, or another integration, is loading. The user is
+	 * assigned only here, after that check, so nobody enters the experiment where the teaser cannot show.
 	 *
 	 * @param string|null $variant The resolved variant, or null to not load.
 	 * @return string|null
 	 */
 	public static function filter_variant( $variant ) {
-		if ( null !== $variant || ! self::is_teaser_request() ) {
-			return $variant;
-		}
-
-		return self::VARIANT;
+		return null === $variant && self::is_editor_request() && self::is_treatment() ? self::VARIANT : $variant;
 	}
 
 	/**
-	 * Whether the Agents Manager is loading the teaser bundle on this request. Only a teaser request can, so
-	 * any other stops before the variant is resolved again.
+	 * Whether the Agents Manager is loading the teaser bundle on this request. Off an editor screen it
+	 * stops before the variant is resolved again.
 	 *
 	 * @return bool
 	 */
 	private static function is_teaser_active() {
-		return self::is_teaser_request() && self::VARIANT === Agents_Manager::get_active_variant();
+		return self::is_editor_request() && self::VARIANT === Agents_Manager::get_active_variant();
 	}
 
 	/**
@@ -260,46 +234,17 @@ class WPCOM_Agent_Teaser {
 	}
 
 	/**
-	 * Adds the agent's own button to the admin bar, hidden until the teaser bundle mounts and reveals it.
-	 * The Agents Manager only adds it where the full app is on.
+	 * Adds the agent's own button to the admin bar. The Agents Manager only adds it where the full app is on.
 	 *
 	 * @param \WP_Admin_Bar $wp_admin_bar The WP_Admin_Bar instance.
 	 */
 	public static function add_admin_bar_button( $wp_admin_bar ) {
-		if ( ! self::is_teaser_active() ) {
+		// The Agents Manager enqueues its script only for a bundle that is deployed, so a missing one leaves no button.
+		if ( ! self::is_teaser_active() || ! wp_script_is( 'agents-manager' ) ) {
 			return;
 		}
 
 		Agents_Manager::get_instance()->add_ai_chat_button( $wp_admin_bar );
-
-		// Replaces the Agents Manager's `is-chat-visible`, which hides the button's label when the user's saved
-		// chat state is open. That state belongs to their other sites.
-		$wp_admin_bar->add_node(
-			array(
-				'id'   => 'agents-manager-ai-chat',
-				'meta' => array( 'class' => self::PENDING_BUTTON_CLASS ),
-			)
-		);
-	}
-
-	/**
-	 * Hides the agent's admin bar button while it has the pending class, so a teaser bundle that never
-	 * loads leaves no button behind.
-	 *
-	 * Hooked to `admin_enqueue_scripts`, not added with the button: the admin bar's styles print in the
-	 * page head, and `admin_bar_menu` fires later, in the body.
-	 */
-	public static function add_pending_button_style() {
-		if ( ! self::is_teaser_active() ) {
-			return;
-		}
-
-		// The Agents Manager's stylesheet, which loads even when its script fails, shows the button on narrow
-		// screens with `display: block !important` on this chain of IDs. The same chain is needed to win.
-		wp_add_inline_style(
-			'admin-bar',
-			'#wpadminbar #wp-toolbar #wp-admin-bar-top-secondary #wp-admin-bar-agents-manager-ai-chat.' . self::PENDING_BUTTON_CLASS . ' { display: none !important; }'
-		);
 	}
 
 	/**
@@ -311,7 +256,7 @@ class WPCOM_Agent_Teaser {
 	 * @param string|null $variant           The active variant.
 	 * @return bool
 	 */
-	public static function filter_pre_render_sidebar( $should_pre_render, $variant = null ) {
+	public static function filter_pre_render_sidebar( $should_pre_render, $variant ) {
 		return self::VARIANT === $variant ? false : $should_pre_render;
 	}
 

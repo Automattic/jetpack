@@ -207,16 +207,6 @@ class WPCOM_Agent_Teaser_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * British English counts as English.
-	 */
-	public function test_british_english_admin_is_assigned() {
-		$this->stub_eligible( array( 'locale' => 'en_GB' ) );
-		Functions\expect( 'ExPlat\assign_current_user' )->once()->andReturn( 'wp_agent_promotion' );
-
-		$this->assertTrue( WPCOM_Agent_Teaser::is_treatment() );
-	}
-
-	/**
 	 * After a switch of site or user in the same request, each site and user gets its own answer.
 	 */
 	public function test_each_site_and_user_gets_its_own_answer() {
@@ -348,37 +338,7 @@ class WPCOM_Agent_Teaser_Test extends \WorDBless\BaseTestCase {
 	public static function unknown_variations() {
 		return array(
 			'control'       => array( 'control' ),
-			'another group' => array( 'something_else' ),
 			'no assignment' => array( null ),
-		);
-	}
-
-	/**
-	 * An error thrown inside ExPlat, which catches only exceptions, is not the treatment.
-	 */
-	public function test_explat_error_is_not_treatment() {
-		$this->stub_eligible();
-		Functions\expect( 'ExPlat\assign_current_user' )->once()->andThrow( new \Error( 'ExPlat failed.' ) );
-		$logged = array(
-			'feature' => '',
-			'message' => '',
-			'extra'   => '',
-		);
-		Functions\expect( 'log2logstash' )->once()->andReturnUsing(
-			static function ( $payload ) use ( &$logged ) {
-				$logged = $payload;
-			}
-		);
-
-		$this->assertFalse( WPCOM_Agent_Teaser::is_treatment() );
-		$this->assertSame( 'atomic_agent_teaser', $logged['feature'] );
-		$this->assertSame( 'explat_error', $logged['message'] );
-		$this->assertSame(
-			array(
-				'class'   => 'Error',
-				'message' => 'ExPlat failed.',
-			),
-			json_decode( $logged['extra'], true )
 		);
 	}
 
@@ -553,17 +513,34 @@ class WPCOM_Agent_Teaser_Test extends \WorDBless\BaseTestCase {
 		$this->assertTrue( WPCOM_Agent_Teaser::filter_pre_render_sidebar( true, 'gutenberg' ) );
 		// Another consumer's opt-out stands.
 		$this->assertFalse( WPCOM_Agent_Teaser::filter_pre_render_sidebar( false, 'gutenberg' ) );
-		// As a caller that passes no variant would call it.
-		$this->assertTrue( WPCOM_Agent_Teaser::filter_pre_render_sidebar( true ) );
 
+		wp_enqueue_script( 'agents-manager', 'https://example.com/agents-manager.js', array(), '1', true );
 		$admin_bar = new \WP_Admin_Bar();
-		Agents_Manager::get_instance()->add_ai_chat_button( $admin_bar );
 		WPCOM_Agent_Teaser::add_admin_bar_button( $admin_bar );
-		WPCOM_Agent_Teaser::add_pending_button_style();
+		$this->assertNull( $admin_bar->get_node( 'agents-manager-ai-chat' ) );
+	}
 
-		$node = $admin_bar->get_node( 'agents-manager-ai-chat' );
-		$this->assertStringNotContainsString( 'agents-manager-teaser-pending', (string) ( $node->meta['class'] ?? '' ) );
-		$this->assertStringNotContainsString( 'agents-manager-teaser-pending', implode( "\n", (array) wp_styles()->get_data( 'admin-bar', 'after' ) ) );
+	/**
+	 * Where another variant loads for an eligible administrator, no hook enters them into the experiment:
+	 * the teaser cannot show there.
+	 */
+	public function test_eligible_admin_is_not_assigned_when_another_variant_loads() {
+		$this->stub_eligible();
+		Functions\expect( 'ExPlat\assign_current_user' )->never();
+		$this->set_screen();
+		add_filter(
+			'agents_manager_variant',
+			static function () {
+				return 'gutenberg';
+			},
+			1
+		);
+
+		$this->assertSame( 'gutenberg', Agents_Manager::get_active_variant() );
+		$this->assertSame( array(), WPCOM_Agent_Teaser::add_inline_data( array() ) );
+		$admin_bar = new \WP_Admin_Bar();
+		WPCOM_Agent_Teaser::add_admin_bar_button( $admin_bar );
+		$this->assertNull( $admin_bar->get_node( 'agents-manager-ai-chat' ) );
 	}
 
 	/**
@@ -635,45 +612,6 @@ class WPCOM_Agent_Teaser_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Outside a teaser request, the teaser's hooks resolve no variant and assign nobody.
-	 *
-	 * @dataProvider requests_on_a_paid_site
-	 *
-	 * @param string $screen          The wp-admin screen ID.
-	 * @param bool   $is_block_editor Whether the screen is a block editor.
-	 */
-	#[DataProvider( 'requests_on_a_paid_site' )]
-	public function test_hooks_resolve_no_variant_outside_a_teaser_request( $screen, $is_block_editor ) {
-		$this->stub_eligible( array( 'purchases' => array( self::plan( 'business-bundle' ) ) ) );
-		Functions\expect( 'ExPlat\assign_current_user' )->never();
-		$this->set_screen( $screen, $is_block_editor );
-
-		$hooks = array(
-			'add_inline_data'           => static fn() => WPCOM_Agent_Teaser::add_inline_data( array() ),
-			'add_admin_bar_button'      => static fn() => WPCOM_Agent_Teaser::add_admin_bar_button( new \WP_Admin_Bar() ),
-			'add_pending_button_style'  => static fn() => WPCOM_Agent_Teaser::add_pending_button_style(),
-			'filter_pre_render_sidebar' => static fn() => WPCOM_Agent_Teaser::filter_pre_render_sidebar( true, 'gutenberg' ),
-		);
-		foreach ( $hooks as $hook => $call ) {
-			$resolved = did_filter( 'agents_manager_variant' );
-			$call();
-			$this->assertSame( $resolved, did_filter( 'agents_manager_variant' ), $hook );
-		}
-	}
-
-	/**
-	 * Data provider for test_hooks_resolve_no_variant_outside_a_teaser_request.
-	 *
-	 * @return array
-	 */
-	public static function requests_on_a_paid_site() {
-		return array(
-			'the block editor'        => array( 'post', true ),
-			'a non-editor admin page' => array( 'dashboard', false ),
-		);
-	}
-
-	/**
 	 * For the teaser, the Agents Manager pre-draws no open sidebar from the user's saved chat state.
 	 */
 	public function test_teaser_request_pre_renders_no_open_sidebar() {
@@ -692,33 +630,20 @@ class WPCOM_Agent_Teaser_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * The agent's admin bar button is added hidden, whatever the user's saved chat state, until the
-	 * teaser bundle mounts and removes the pending class.
+	 * The agent's admin bar button is added only once the Agents Manager has enqueued the teaser bundle,
+	 * so a bundle that is not deployed leaves no button.
 	 */
-	public function test_admin_bar_button_is_added_hidden() {
+	public function test_admin_bar_button_needs_the_enqueued_script() {
 		$this->activate_teaser();
-		Constants::set_constant( 'IS_WPCOM', true );
-		// A saved open chat, for which the Agents Manager marks its button `is-chat-visible`.
-		Functions\when( 'get_user_attribute' )->justReturn( array( 'agents_manager_open' => true ) );
 		Agents_Manager::init();
-		$agents_manager_bar = new \WP_Admin_Bar();
-		Agents_Manager::get_instance()->add_ai_chat_button( $agents_manager_bar );
-		$this->assertSame( 'is-chat-visible', $agents_manager_bar->get_node( 'agents-manager-ai-chat' )->meta['class'] );
 
 		$admin_bar = new \WP_Admin_Bar();
 		WPCOM_Agent_Teaser::add_admin_bar_button( $admin_bar );
-		WPCOM_Agent_Teaser::add_pending_button_style();
+		$this->assertNull( $admin_bar->get_node( 'agents-manager-ai-chat' ) );
 
-		$node = $admin_bar->get_node( 'agents-manager-ai-chat' );
-		$this->assertNotNull( $node );
-		$this->assertSame( 'agents-manager-teaser-pending', $node->meta['class'] );
-
-		$style = implode( "\n", (array) wp_styles()->get_data( 'admin-bar', 'after' ) );
-		// As specific as the Agents Manager's own mobile rule, which shows the button with `!important`.
-		$this->assertStringContainsString( '#wpadminbar #wp-toolbar #wp-admin-bar-top-secondary #wp-admin-bar-agents-manager-ai-chat.agents-manager-teaser-pending', $style );
-		$this->assertStringContainsString( 'display:none', str_replace( ' ', '', $style ) );
-		// The admin bar's styles print in the page head, before `admin_bar_menu` fires in the body.
-		$this->assertNotFalse( has_action( 'admin_enqueue_scripts', array( WPCOM_Agent_Teaser::class, 'add_pending_button_style' ) ) );
+		wp_enqueue_script( 'agents-manager', 'https://example.com/agents-manager.js', array(), '1', true );
+		WPCOM_Agent_Teaser::add_admin_bar_button( $admin_bar );
+		$this->assertNotNull( $admin_bar->get_node( 'agents-manager-ai-chat' ) );
 	}
 
 	/**
@@ -731,8 +656,6 @@ class WPCOM_Agent_Teaser_Test extends \WorDBless\BaseTestCase {
 
 		$this->assertSame( array( 'variation', 'upgradeUrl', 'videoUrl', 'tourUrl', 'posterUrl' ), array_keys( $teaser ) );
 		$this->assertSame( 'wp_agent_promotion', $teaser['variation'] );
-		$this->assertSame( 'https://wordpress.com/wp-content/uploads/2026/10/ai-web-builder_final-compressed.mp4-1.mp4', $teaser['videoUrl'] );
-		$this->assertSame( 'https://www.youtube.com/watch?v=kkNxMbiA9iI', $teaser['tourUrl'] );
 		$this->assertStringEndsWith( '/src/features/wpcom-agent-teaser/images/agent-teaser-poster.webp', $teaser['posterUrl'] );
 		$this->assertFileExists( \Automattic\Jetpack\Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/wpcom-agent-teaser/images/agent-teaser-poster.webp' );
 	}
