@@ -405,18 +405,18 @@ abstract class Product {
 		$site_id  = Jetpack_Options::get_option( 'id' );
 		$response = Client::wpcom_json_api_request_as_blog( sprintf( '/sites/%d/features', $site_id ), '1.1' );
 
-		if ( 200 !== wp_remote_retrieve_response_code( $response ) ) {
+		$feature_return = json_decode( wp_remote_retrieve_body( $response ) );
+
+		// Callers search the active list, which is fatal when it isn't an array, so a 200 without one is a failure too.
+		if ( 200 !== wp_remote_retrieve_response_code( $response ) || ! is_array( $feature_return->active ?? null ) ) {
 			self::$site_features_failure         = new WP_Error( 'site_features_fetch_failed' );
 			self::$site_features_failure_expires = time() + self::MY_JETPACK_SITE_FEATURES_CACHE_DURATION;
 			return self::$site_features_failure;
 		}
 
-		$body           = wp_remote_retrieve_body( $response );
-		$feature_return = json_decode( $body );
-
 		$features = array(
 			'active'    => $feature_return->active,
-			'available' => $feature_return->available,
+			'available' => $feature_return->available ?? null,
 		);
 
 		// set a short transient to help with multiple lookups on the same page load.
@@ -664,6 +664,17 @@ abstract class Product {
 	}
 
 	/**
+	 * Whether a site feature, rather than a purchase, shows the site has the product's paid plan.
+	 *
+	 * @since 6.23.7
+	 *
+	 * @return boolean
+	 */
+	public static function has_paid_plan_from_site_feature() {
+		return static::$feature_identifying_paid_plan && static::does_site_have_feature( static::$feature_identifying_paid_plan );
+	}
+
+	/**
 	 * Checks whether the site has a paid plan for the product.
 	 *
 	 * This function relies on the product's `$feature_identifying_paid_plan` and `get_paid_plan_product_slugs()` function.
@@ -674,11 +685,8 @@ abstract class Product {
 	 * @return boolean
 	 */
 	public static function has_paid_plan_for_product() {
-		// First check site features (if there's a feature that identifies the paid plan)
-		if ( static::$feature_identifying_paid_plan ) {
-			if ( static::does_site_have_feature( static::$feature_identifying_paid_plan ) ) {
-				return true;
-			}
+		if ( static::has_paid_plan_from_site_feature() ) {
+			return true;
 		}
 		// Otherwise check site purchases
 		$plans_with_product = array_merge(

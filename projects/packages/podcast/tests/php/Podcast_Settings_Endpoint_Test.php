@@ -205,4 +205,51 @@ class Podcast_Settings_Endpoint_Test extends BaseTestCase {
 		$this->assertSame( 403, $response->get_status() );
 		$this->assertSame( '', get_option( 'podcasting_title', '' ) );
 	}
+
+	public function test_put_clearing_category_id_deletes_legacy_archive_and_purges_feed_cache() {
+		if ( ! taxonomy_exists( 'category' ) ) {
+			register_taxonomy( 'category', 'post', array( 'hierarchical' => true ) );
+		}
+		$term = new \WP_Term(
+			(object) array(
+				'term_id'          => 55,
+				'name'             => 'Legacy Show',
+				'slug'             => 'legacy-show',
+				'taxonomy'         => 'category',
+				'term_taxonomy_id' => 55,
+			)
+		);
+		wp_cache_set( 55, $term, 'terms' );
+
+		$terms_filter = static function ( $terms, $query ) use ( $term ) {
+			if ( isset( $query->query_vars['slug'] ) && 'legacy-show' === $query->query_vars['slug'][0] ) {
+				return array( $term );
+			}
+			return $terms;
+		};
+		$purged       = array();
+		$purge_action = static function ( $urls ) use ( &$purged ) {
+			$purged[] = $urls;
+		};
+		add_filter( 'terms_pre_query', $terms_filter, 10, 2 );
+		add_action( 'edge_cache_purge_uris', $purge_action );
+
+		update_option( 'podcasting_category_id', 0 );
+		update_option( 'podcasting_archive', 'legacy-show' );
+		update_option( 'podcasting_redirect_url', 'https://feeds.transistor.fm/my-show' );
+
+		try {
+			$response = $this->put_settings( array( 'podcasting_category_id' => 0 ) );
+
+			$this->assertSame( 200, $response->get_status() );
+			$this->assertFalse( get_option( 'podcasting_archive', false ) );
+			$this->assertSame( 0, Settings::resolve_category_id() );
+			$this->assertSame( array( Settings::feed_cache_urls( 55 ) ), $purged );
+		} finally {
+			remove_filter( 'terms_pre_query', $terms_filter, 10 );
+			remove_action( 'edge_cache_purge_uris', $purge_action );
+			delete_option( 'podcasting_archive' );
+			wp_cache_flush();
+		}
+	}
 }

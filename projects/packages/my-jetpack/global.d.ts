@@ -422,7 +422,7 @@ type ProtectData = {
 		error_message?: string;
 		files: string[];
 		has_unchecked_items?: boolean;
-		last_checked: string;
+		last_checked: string | null;
 		last_scan_failed?: boolean;
 		num_plugins_threats: number;
 		num_themes_threats: number;
@@ -436,6 +436,8 @@ type ProtectData = {
 	threatCount: number | null;
 	// How many of those are critical; null when threatCount is.
 	criticalThreatCount: number | null;
+	// Date of the last check in the stored status those counts use; null until there is one, or when threatCount is null.
+	storedLastChecked: string | null;
 	// Fields marked optional are only sent to users with `manage_options`.
 	wafConfig: {
 		automatic_rules_available?: boolean;
@@ -568,6 +570,10 @@ type MainFeature = {
 	upgrade: { path: string; name: string; url?: string };
 	// Whether the site already pays for the feature, directly or through a bundle.
 	included?: boolean;
+	// What the site gets, in place of the free and paid tiers; sent only while an unexpired purchase or the site's plan covers it.
+	included_highlights?: string[];
+	// The bundle or product the site bought that includes it; empty otherwise, and sent with `included_highlights`.
+	included_with?: string;
 	// What to expect after turning it on, such as picking a plan.
 	setup_note?: string;
 	screenshot: string;

@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Remove the widget footer height override now that the widget dashboard keeps one footer height itself.

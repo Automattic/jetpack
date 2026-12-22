@@ -23,6 +23,7 @@ const analytics: AnalyticsApi = jetpackAnalytics;
  * One event per action; the surface is carried in the `context` property, not the event name.
  */
 export const CONNECTION_EVENTS = {
+	registrationError: 'jetpack_connection_registration_error',
 	/** The Connectors card rendered. */
 	cardView: 'jetpack_connection_card_view',
 	/** A link or button on the Connectors card was clicked; `action` says which. */
@@ -53,34 +54,51 @@ export type ConnectionEvent =
 
 export type TrackingProps = Record< string, string | number | boolean | null | undefined >;
 
+export type ConnectionTrackingCallback = ( event: ConnectionEvent, props: TrackingProps ) => void;
+
 /**
  * Record one connection event with the surface it happened on.
  *
  * A missing `context` is sent as null, so a caller that forgot it shows up in the data
  * instead of going untracked.
  *
- * @param event   - One of CONNECTION_EVENTS, or another event name that takes the same payload.
- * @param context - The surface reporting the event, e.g. 'connectors'.
- * @param props   - Event-specific properties.
+ * @param event            - One of CONNECTION_EVENTS, or another event name that takes the same payload.
+ * @param context          - The surface reporting the event, e.g. 'connectors'.
+ * @param props            - Event-specific properties.
+ * @param trackingCallback - Consumer analytics override; defaults to Tracks.
  */
 export function trackConnectionEvent(
 	event: ConnectionEvent,
 	context: string | undefined | null,
-	props: TrackingProps = {}
+	props: TrackingProps = {},
+	trackingCallback?: ConnectionTrackingCallback
 ): void {
 	try {
 		// `context` last so a same-named key in `props` cannot override it.
-		analytics.tracks.recordEvent( event, { ...props, context: context || null } );
+		const payload = { ...props, context: context || null };
+		if ( trackingCallback ) {
+			trackingCallback( event, payload );
+		} else {
+			analytics.tracks.recordEvent( event, payload );
+		}
 	} catch {
 		// Tracking must never break the UI, so a failed record is dropped.
 	}
 }
 
 /**
- * Where on a page a connection surface sits, sent as `placement`. Closed so Tracks data keeps
- * one spelling per place: register a new placement here before passing it.
+ * Where a connection surface sits, sent as `placement`: a spot on the page, or the full-page view
+ * the flow fills. Closed so Tracks data keeps one spelling per place: register new ones here.
  */
-export type ConnectionPlacement = 'header' | 'connection_card' | 'page_notice' | 'page_modal';
+export type ConnectionPlacement =
+	| 'header'
+	| 'connection_card'
+	| 'page_notice'
+	| 'page_modal'
+	| 'product_card'
+	| 'onboarding'
+	| 'product_interstitial'
+	| 'connection_screen';
 
 /**
  * The `placement` property for a payload, or nothing when the host gave none.

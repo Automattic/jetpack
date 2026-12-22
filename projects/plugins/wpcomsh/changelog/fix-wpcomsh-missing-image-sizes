@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Images: Load suitably sized images and show the Resolution setting for images uploaded before a site was transferred.

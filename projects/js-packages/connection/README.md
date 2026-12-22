@@ -173,6 +173,8 @@ If a parent consumer for example, were to update their connection status using t
 Because we made this design decision, and to ensure a non-breaking UX, the `Modal` (see `wordpress/components/modal`) used by the `DisconnectDialog` will not close (as usual) using either ESC key or clicking outside of the Dialog.
 This way we ensure that `onDisconnected` will always be called via clicking the "Return to WordPress" button, after successfully disconnecting the site.
 
+The disconnect itself runs through the store's `disconnectSite` action, which records the result as soon as the request succeeds, before `onDisconnected`. A host that reads connection state from the store must therefore not unmount the dialog when the site stops being registered, or the success step and `onDisconnected` are lost with it.
+
 
 ### Basic Usage
 ```jsx
@@ -311,11 +313,15 @@ The screen is built from these, which hosts can also use directly. They take all
 The text and support link overrides that plugins send through the `jetpack_idc_consumers` filter don't apply: every plugin gets the same wording.
 
 ## Tracking connection events
+Failed `registerSite` and `connectUser` store actions record `jetpack_connection_registration_error` once per failed attempt. Both actions and `useConnection()` accept `trackingContext` for the page (or `null` when omitted), `trackingPlacement` for the spot on that page or the full-page view the flow fills, such as `onboarding` (omitted when unset), and `trackingCallback( event, props )` to replace the default Tracks dispatch with consumer analytics. The payload includes `error_code` from `getRegistrationErrorCode()` (or `'unknown'`), without error messages or raw error objects. `ConnectScreen` takes the same three options as props and passes them to `useConnection()`. `from` remains the connection entry point and does not set the event's context.
+
+Failures that reach WordPress.com are also recorded there as `wpcom_jpc_register_fail`, with `from`. These events overlap with browser failures, so do not add their counts together.
+
 `ProtectedOwnerConfirmation`, `ProtectedOwnerRelease`, `TransferConnectionOwnership` and the transfer link in `DisconnectUserDialog` record Tracks events by default. The `trackingContext` prop (`context` for `DisconnectUserDialog`) is sent as the event's `context` property, or `null` when omitted. `context` names the page; when one page renders the same component in more than one place, `trackingPlacement` (`placement` for the dialogs) names which, and is left out of the event otherwise. Placements are a closed `ConnectionPlacement` type, in `helpers/connection-tracking.ts`: add a new one there before passing it.
 
 Only the page's own entry point sets `context`. A component that can render on more than one page, such as one exported from a package or loaded onto other dashboards through a shared script, takes `context` from its host and never hard-codes it; it may still set its own `placement`. For example, My Jetpack's shared header is told `my-jetpack` or `boost` by the page it renders on. The Safe Mode screen is the exception on the notice: shown across admin pages, it sends the admin screen id as `context` (see [Safe Mode events](#safe-mode-events)).
 
-The package also exports `CONNECTION_EVENTS` (the canonical event names), `trackConnectionEvent( event, context, props )`, `trackIdentityCrisisEvent( event, context, props )` (a Safe Mode event, with the properties every Safe Mode event carries) and `bumpConnectionStat( group, name )` (an MC stat) for hosts that cannot bundle `@automattic/jetpack-analytics`, such as the Connectors card. None of them throws. `bumpConnectionStat` skips the Tracks script, so check that the site allows tracking before calling it.
+The package also exports `CONNECTION_EVENTS` (the canonical event names), `trackConnectionEvent( event, context, props, trackingCallback? )`, `trackIdentityCrisisEvent( event, context, props )` (a Safe Mode event, with the properties every Safe Mode event carries) and `bumpConnectionStat( group, name )` (an MC stat) for hosts that cannot bundle `@automattic/jetpack-analytics`, such as the Connectors card. None of them throws. `bumpConnectionStat` skips the Tracks script, so check that the site allows tracking before calling it.
 
 ### Safe Mode events
 `IdentityCrisis` records these Tracks events through `trackIdentityCrisisEvent()`; send a host's own Safe Mode events, such as the Connectors card's Disconnect, through it too. Views and action starts keep the old Safe Mode screen's names, so one query counts both screens, split by `screen_version`. Unlike the components above, the screen's events always carry `placement`, set from its required `context` prop.

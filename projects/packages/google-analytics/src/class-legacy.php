@@ -256,9 +256,8 @@ class Legacy {
 		// @phan-suppress-next-line PhanUndeclaredFunction
 		if ( $minimum_woocommerce_active && \is_order_received_page() ) {
 			$order_id = $wp->query_vars['order-received'] ?? 0;
-			if ( 0 < $order_id && 1 !== (int) get_post_meta( $order_id, '_ga_tracked', true ) ) {
-				$order = new \WC_Order( $order_id );
-
+			$order    = 0 < $order_id ? Utils::get_order_received_order( $order_id ) : null;
+			if ( null !== $order && 1 !== (int) get_post_meta( $order_id, '_ga_tracked', true ) ) {
 				/**
 				 * [ '_add_Trans', '123', 'Site Title', '21.00', '1.00', '5.00', 'Snohomish', 'WA', 'USA' ]
 				 */

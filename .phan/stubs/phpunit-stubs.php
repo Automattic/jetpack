@@ -1,6 +1,6 @@
 <?php
 /**
- * Stubs automatically generated from PHPUnit 12.5.47
+ * Stubs automatically generated from PHPUnit 12.5.50
  * using the definition file `tools/stubs/phpunit-stub-defs.php` in the Jetpack monorepo.
  *
  * Do not edit this directly! Run tools/stubs/update-stubs.sh to regenerate it.
@@ -5757,7 +5757,7 @@ abstract class Assert
     {
     }
     /**
-     * @param array<mixed>|\ArrayAccess<array-key, covariant mixed> $array
+     * @param array<mixed>|\ArrayAccess<*, *> $array
      * @throws Exception
      * @throws ExpectationFailedException
      */
@@ -5765,7 +5765,7 @@ abstract class Assert
     {
     }
     /**
-     * @param array<mixed>|\ArrayAccess<array-key, covariant mixed> $array
+     * @param array<mixed>|\ArrayAccess<*, *> $array
      * @throws Exception
      * @throws ExpectationFailedException
      */
@@ -5783,6 +5783,7 @@ abstract class Assert
      * @param iterable<mixed> $haystack
      * @throws Exception
      * @throws ExpectationFailedException
+     * @phan-assert !=array{} $haystack
      */
     final public static function assertContains(mixed $needle, iterable $haystack, string $message = ''): void
     {
@@ -5790,6 +5791,7 @@ abstract class Assert
     /**
      * @param iterable<mixed> $haystack
      * @throws ExpectationFailedException
+     * @phan-assert !=array{} $haystack
      */
     final public static function assertContainsEquals(mixed $needle, iterable $haystack, string $message = ''): void
     {
@@ -6125,6 +6127,7 @@ abstract class Assert
     /**
      * @throws ExpectationFailedException
      * @throws GeneratorNotSupportedException
+     * @phan-assert \Countable|empty|\EmptyIterator $actual
      */
     final public static function assertEmpty(mixed $actual, string $message = ''): void
     {
@@ -6132,6 +6135,7 @@ abstract class Assert
     /**
      * @throws ExpectationFailedException
      * @throws GeneratorNotSupportedException
+     * @phan-assert !=empty $actual
      */
     final public static function assertNotEmpty(mixed $actual, string $message = ''): void
     {
@@ -6379,12 +6383,14 @@ abstract class Assert
     }
     /**
      * @throws ExpectationFailedException
+     * @phan-assert float $actual
      */
     final public static function assertInfinite(mixed $actual, string $message = ''): void
     {
     }
     /**
      * @throws ExpectationFailedException
+     * @phan-assert float $actual
      */
     final public static function assertNan(mixed $actual, string $message = ''): void
     {
@@ -6592,7 +6598,6 @@ abstract class Assert
     /**
      * @throws Exception
      * @throws ExpectationFailedException
-     * @phan-assert !resource $actual
      */
     final public static function assertIsNotClosedResource(mixed $actual, string $message = ''): void
     {
@@ -6662,7 +6667,10 @@ abstract class Assert
     {
     }
     /**
+     * @template NeedleType of string
+     * @param NeedleType $needle
      * @throws ExpectationFailedException
+     * @phan-assert (NeedleType is non-empty-string ? non-empty-string : string) $haystack
      */
     final public static function assertStringContainsStringIgnoringLineEndings(string $needle, string $haystack, string $message = ''): void
     {
@@ -6701,6 +6709,7 @@ abstract class Assert
      * @param non-empty-string $prefix
      * @throws ExpectationFailedException
      * @throws InvalidArgumentException
+     * @phan-assert non-empty-string $string
      */
     final public static function assertStringStartsWith(string $prefix, string $string, string $message = ''): void
     {
@@ -6714,13 +6723,19 @@ abstract class Assert
     {
     }
     /**
+     * @template NeedleType of string
+     * @param NeedleType $needle
      * @throws ExpectationFailedException
+     * @phan-assert (NeedleType is non-empty-string ? non-empty-string : string) $haystack
      */
     final public static function assertStringContainsString(string $needle, string $haystack, string $message = ''): void
     {
     }
     /**
+     * @template NeedleType of string
+     * @param NeedleType $needle
      * @throws ExpectationFailedException
+     * @phan-assert (NeedleType is non-empty-string ? non-empty-string : string) $haystack
      */
     final public static function assertStringContainsStringIgnoringCase(string $needle, string $haystack, string $message = ''): void
     {
@@ -6741,6 +6756,7 @@ abstract class Assert
      * @param non-empty-string $suffix
      * @throws ExpectationFailedException
      * @throws InvalidArgumentException
+     * @phan-assert non-empty-string $string
      */
     final public static function assertStringEndsWith(string $suffix, string $string, string $message = ''): void
     {
@@ -6804,6 +6820,7 @@ abstract class Assert
     }
     /**
      * @throws ExpectationFailedException
+     * @phan-assert non-empty-string $actual
      */
     final public static function assertJson(string $actual, string $message = ''): void
     {
@@ -7155,7 +7172,7 @@ function assertArrayIsIdenticalToArrayIgnoringListOfKeys(array $expected, array 
 {
 }
 /**
- * @param array<mixed>|\ArrayAccess<array-key, covariant mixed> $array
+ * @param array<mixed>|\ArrayAccess<*, *> $array
  * @throws Exception
  * @throws ExpectationFailedException
  * @no-named-arguments
@@ -7165,7 +7182,7 @@ function assertArrayHasKey(mixed $key, array|\ArrayAccess $array, string $messag
 {
 }
 /**
- * @param array<mixed>|\ArrayAccess<array-key, covariant mixed> $array
+ * @param array<mixed>|\ArrayAccess<*, *> $array
  * @throws Exception
  * @throws ExpectationFailedException
  * @no-named-arguments
@@ -7187,6 +7204,7 @@ function assertIsList(mixed $array, string $message = '', ...$func_get_args): vo
  * @param iterable<mixed> $haystack
  * @throws Exception
  * @throws ExpectationFailedException
+ * @phan-assert !=array{} $haystack
  * @no-named-arguments
  * @see Assert::assertContains
  */
@@ -7196,6 +7214,7 @@ function assertContains(mixed $needle, iterable $haystack, string $message = '',
 /**
  * @param iterable<mixed> $haystack
  * @throws ExpectationFailedException
+ * @phan-assert !=array{} $haystack
  * @no-named-arguments
  * @see Assert::assertContainsEquals
  */
@@ -7621,6 +7640,7 @@ function assertObjectNotEquals(object $expected, object $actual, string $method 
 /**
  * @throws ExpectationFailedException
  * @throws GeneratorNotSupportedException
+ * @phan-assert \Countable|empty|\EmptyIterator $actual
  * @no-named-arguments
  * @see Assert::assertEmpty
  */
@@ -7630,6 +7650,7 @@ function assertEmpty(mixed $actual, string $message = '', ...$func_get_args): vo
 /**
  * @throws ExpectationFailedException
  * @throws GeneratorNotSupportedException
+ * @phan-assert !=empty $actual
  * @no-named-arguments
  * @see Assert::assertNotEmpty
  */
@@ -7957,6 +7978,7 @@ function assertFinite(mixed $actual, string $message = '', ...$func_get_args): v
 }
 /**
  * @throws ExpectationFailedException
+ * @phan-assert float $actual
  * @no-named-arguments
  * @see Assert::assertInfinite
  */
@@ -7965,6 +7987,7 @@ function assertInfinite(mixed $actual, string $message = '', ...$func_get_args):
 }
 /**
  * @throws ExpectationFailedException
+ * @phan-assert float $actual
  * @no-named-arguments
  * @see Assert::assertNan
  */
@@ -8224,7 +8247,6 @@ function assertIsNotResource(mixed $actual, string $message = '', ...$func_get_a
 /**
  * @throws Exception
  * @throws ExpectationFailedException
- * @phan-assert !resource $actual
  * @no-named-arguments
  * @see Assert::assertIsNotClosedResource
  */
@@ -8312,7 +8334,10 @@ function assertNotSameSize(\Countable|iterable $expected, \Countable|iterable $a
 {
 }
 /**
+ * @template NeedleType of string
+ * @param NeedleType $needle
  * @throws ExpectationFailedException
+ * @phan-assert (NeedleType is non-empty-string ? non-empty-string : string) $haystack
  * @no-named-arguments
  * @see Assert::assertStringContainsStringIgnoringLineEndings
  */
@@ -8363,6 +8388,7 @@ function assertStringMatchesFormatFile(string $formatFile, string $string, strin
  * @param non-empty-string $prefix
  * @throws ExpectationFailedException
  * @throws InvalidArgumentException
+ * @phan-assert non-empty-string $string
  * @no-named-arguments
  * @see Assert::assertStringStartsWith
  */
@@ -8380,7 +8406,10 @@ function assertStringStartsNotWith(string $prefix, string $string, string $messa
 {
 }
 /**
+ * @template NeedleType of string
+ * @param NeedleType $needle
  * @throws ExpectationFailedException
+ * @phan-assert (NeedleType is non-empty-string ? non-empty-string : string) $haystack
  * @no-named-arguments
  * @see Assert::assertStringContainsString
  */
@@ -8388,7 +8417,10 @@ function assertStringContainsString(string $needle, string $haystack, string $me
 {
 }
 /**
+ * @template NeedleType of string
+ * @param NeedleType $needle
  * @throws ExpectationFailedException
+ * @phan-assert (NeedleType is non-empty-string ? non-empty-string : string) $haystack
  * @no-named-arguments
  * @see Assert::assertStringContainsStringIgnoringCase
  */
@@ -8415,6 +8447,7 @@ function assertStringNotContainsStringIgnoringCase(string $needle, string $hayst
  * @param non-empty-string $suffix
  * @throws ExpectationFailedException
  * @throws InvalidArgumentException
+ * @phan-assert non-empty-string $string
  * @no-named-arguments
  * @see Assert::assertStringEndsWith
  */
@@ -8496,6 +8529,7 @@ function assertThat(mixed $value, \PHPUnit\Framework\Constraint\Constraint $cons
 }
 /**
  * @throws ExpectationFailedException
+ * @phan-assert non-empty-string $actual
  * @no-named-arguments
  * @see Assert::assertJson
  */
@@ -12326,9 +12360,6 @@ final class TestDoubleState
     {
     }
 }
-/**
- * @no-named-arguments
- */
 interface InvocationStubber
 {
     /**
@@ -12350,6 +12381,8 @@ interface InvocationStubber
      */
     public function after(string $id): self;
     /**
+     * @see https://github.com/sebastianbergmann/phpunit/issues/6163
+     * @see https://github.com/sebastianbergmann/phpunit/issues/7221
      * @return $this
      */
     public function with(mixed ...$arguments): self;
@@ -16653,6 +16686,8 @@ final readonly class MetadataCollection implements \Countable, \IteratorAggregat
     /**
      * @phpstan-assert-if-true 0 $this->count()
      * @phpstan-assert-if-true array{} $this->asArray()
+     * @phpstan-assert-if-false positive-int $this->count()
+     * @phpstan-assert-if-false non-empty-list<Metadata> $this->asArray()
      */
     public function isEmpty(): bool
     {
@@ -16660,6 +16695,8 @@ final readonly class MetadataCollection implements \Countable, \IteratorAggregat
     /**
      * @phpstan-assert-if-true positive-int $this->count()
      * @phpstan-assert-if-true non-empty-list<Metadata> $this->asArray()
+     * @phpstan-assert-if-false 0 $this->count()
+     * @phpstan-assert-if-false array{} $this->asArray()
      */
     public function isNotEmpty(): bool
     {
@@ -25726,6 +25763,22 @@ final class Color
  * @no-named-arguments
  * @internal
  */
+final readonly class DeepCloner
+{
+    /**
+     * @template T
+     * @param T $value
+     * @throws ObjectIsNotCloneableException
+     * @return T
+     */
+    public static function clone(mixed $value): mixed
+    {
+    }
+}
+/**
+ * @no-named-arguments
+ * @internal
+ */
 interface Exception extends \Throwable
 {
 }
@@ -25753,6 +25806,19 @@ final class InvalidJsonException extends \RuntimeException implements \PHPUnit\U
 final class InvalidVersionOperatorException extends \RuntimeException implements \PHPUnit\Util\Exception
 {
     public function __construct(string $operator)
+    {
+    }
+}
+/**
+ * @no-named-arguments
+ * @internal
+ */
+final class ObjectIsNotCloneableException extends \RuntimeException implements \PHPUnit\Util\Exception
+{
+    /**
+     * @param class-string $className
+     */
+    public function __construct(string $className)
     {
     }
 }
@@ -26007,6 +26073,12 @@ final readonly class Xml
      * @see https://www.w3.org/TR/xml/#charsets
      */
     public static function prepareString(string $string): string
+    {
+    }
+    /**
+     * @see https://www.w3.org/TR/xml/#charsets
+     */
+    public static function sanitize(string $string): string
     {
     }
 }
@@ -29250,6 +29322,12 @@ final readonly class Xml
     public static function asString(\DOMDocument $document): string
     {
     }
+    /**
+     * @see https://www.w3.org/TR/xml/#charsets
+     */
+    public static function sanitize(string $string): string
+    {
+    }
 }
 namespace SebastianBergmann\Comparator;
 
@@ -29897,7 +29975,7 @@ namespace SebastianBergmann\Diff\Output;
 abstract class AbstractChunkOutputBuilder implements \SebastianBergmann\Diff\Output\DiffOutputBuilderInterface
 {
     /**
-     * @return array<int, positive-int>
+     * @return array<non-negative-int, non-negative-int>
      */
     protected function getCommonChunks(array $diff, int $lineThreshold = 5): array
     {

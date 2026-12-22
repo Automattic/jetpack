@@ -5,7 +5,6 @@ import { type DateLimitUpsellCopy } from '@jetpack-premium-analytics/data';
 import { ButtonLink } from '@jetpack-premium-analytics/externals';
 import { ExternalLink } from '@wordpress/components';
 import { createInterpolateElement } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
 import { Fragment } from 'react';
 /**
  * Internal dependencies
@@ -21,8 +20,8 @@ type DateLimitUpsellProps = {
  * Why some date options are locked, and where to unlock them.
  *
  * @param props               - Component props.
- * @param props.upsell        - The server's copy, where `<link>` wraps the support link, and URLs; an empty URL omits its link.
- * @param props.descriptionId - Ids the copy alone, to describe locked options without the Upgrade button.
+ * @param props.upsell        - The copy, where `<link>` wraps the link to its `linkUrl`, and its action; an empty `linkUrl` omits the link.
+ * @param props.descriptionId - Ids the copy alone, to describe locked options without the action.
  * @return The upsell.
  */
 export function DateLimitUpsell( { upsell, descriptionId }: DateLimitUpsellProps ) {
@@ -30,16 +29,16 @@ export function DateLimitUpsell( { upsell, descriptionId }: DateLimitUpsellProps
 		<div className={ styles.root }>
 			<p id={ descriptionId } className={ styles.description }>
 				{ createInterpolateElement( upsell.description, {
-					link: upsell.supportUrl ? (
-						<ExternalLink href={ upsell.supportUrl }>{ null }</ExternalLink>
+					link: upsell.linkUrl ? (
+						<ExternalLink href={ upsell.linkUrl }>{ null }</ExternalLink>
 					) : (
 						<Fragment />
 					),
 				} ) }
 			</p>
-			{ upsell.upgradeUrl && (
-				<ButtonLink href={ upsell.upgradeUrl } onClick={ upsell.onUpgradeClick }>
-					{ __( 'Upgrade', 'jetpack-premium-analytics-pkg' ) }
+			{ upsell.action && (
+				<ButtonLink href={ upsell.action.url } onClick={ upsell.action.onClick }>
+					{ upsell.action.label }
 				</ButtonLink>
 			) }
 		</div>

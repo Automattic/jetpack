@@ -1,3 +1,7 @@
+import type {
+	ConnectionPlacement,
+	ConnectionTrackingCallback,
+} from '../../helpers/connection-tracking.ts';
 import type { ConnectionOwner, WpcomUser } from '../../types.ts';
 import type { SyntheticEvent } from 'react';
 
@@ -28,6 +32,12 @@ export interface UseConnectionProps {
 	 * Value that represents the redirect origin.
 	 */
 	from?: string;
+	/** The page reporting connection failures. */
+	trackingContext?: string;
+	/** Where the connection flow starts: a spot on the page, or the full-page view it fills. */
+	trackingPlacement?: ConnectionPlacement;
+	/** Consumer analytics override for registration and hand-off failures. */
+	trackingCallback?: ConnectionTrackingCallback;
 	/**
 	 * Whether to skip user connection.
 	 */

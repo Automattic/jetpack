@@ -6,6 +6,7 @@ import { useId } from 'react';
 import { PRODUCT_STATUSES } from '../../../constants';
 import { PRODUCT_SLUGS } from '../../../data/constants';
 import useProductsByOwnership from '../../../data/products/use-products-by-ownership';
+import useLoadingAnnouncement from '../../../hooks/use-loading-announcement';
 import { getStatusLabel, getStatusTone } from '../../product-card/status';
 import styles from './style.module.scss';
 import useOverviewStatus from './use-overview-status';
@@ -26,6 +27,8 @@ export type OverviewItemLink = {
 	ariaLabel?: string;
 	// Only an action without a link can be disabled, as the product card's button is while it's busy.
 	disabled?: boolean;
+	// Whether it's busy with something the user asked for, not with loading.
+	isActing?: boolean;
 	openInNewTab?: boolean;
 	// Shown to users who can't manage the product too.
 	forEveryone?: boolean;
@@ -131,6 +134,7 @@ const OverviewItem: FC< OverviewItemProps > = ( {
 } ) => {
 	const { badge: ownStatusBadge, isHealthy } = useStatusBadge( slug );
 	const reasonId = useId();
+	const loadingAnnouncement = useLoadingAnnouncement( !! action?.disabled, !! action?.isActing );
 	// A host that forced the product off has the last word, whatever the plan.
 	const lock = forcedOffReason ? null : planLock;
 	let statusBadge = ownStatusBadge;
@@ -173,6 +177,7 @@ const OverviewItem: FC< OverviewItemProps > = ( {
 									onClick={ action.onClick }
 									disabled={ action.disabled }
 									loading={ action.disabled }
+									loadingAnnouncement={ loadingAnnouncement }
 								/>
 							),
 						} ) }

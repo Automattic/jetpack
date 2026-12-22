@@ -2,6 +2,7 @@
  * External dependencies
  */
 import apiFetch from '@wordpress/api-fetch';
+import { addQueryArgs } from '@wordpress/url';
 /**
  * Internal dependencies
  */
@@ -23,6 +24,7 @@ import {
 	BOOKINGS_FILTER,
 	PHYSICAL_PRODUCTS_FILTER,
 } from '../../../../src/reports/utils/product-filters';
+import refusals from '../../../../tests/fixtures/report-refusals.json';
 import { storyReportParams } from '../../story-report-params';
 import {
 	forceWooReportState,
@@ -759,6 +761,12 @@ describe( 'setWooReportMockState', () => {
 		} );
 	} );
 
+	it( 'rejects with the refusal the proxy answers for `needs-connection`', async () => {
+		setWooReportMockState( 'orders/by-date', 'needs-connection' );
+
+		await expect( request( PRIMARY_ORDERS ) ).rejects.toEqual( refusals.needs_connection );
+	} );
+
 	it( 'resolves with no rows for `empty`', async () => {
 		setWooReportMockState( 'orders/by-date', 'empty' );
 
@@ -807,7 +815,10 @@ describe( 'setWooReportMockPlan', () => {
 
 		await expect( request( visitorsPath( COMPARISON_WINDOW ) ) ).rejects.toMatchObject( {
 			code: 'jetpack_stats_requires_plan',
-			data: { status: 403, earliest_date: PRIMARY_WINDOW.from.slice( 0, 10 ) },
+			data: {
+				...refusals.jetpack_stats_requires_plan.data,
+				earliest_date: PRIMARY_WINDOW.from.slice( 0, 10 ),
+			},
 		} );
 		await expect( request( visitorsPath( PRIMARY_WINDOW ) ) ).resolves.toHaveProperty( 'data' );
 		await expect( request( ordersPath( COMPARISON_WINDOW ) ) ).resolves.toHaveProperty( 'data' );
@@ -823,18 +834,160 @@ const outcomeOf = ( path: string ) =>
 	);
 
 describe( 'withMockedSite', () => {
+	let restore = () => {};
+
+	afterEach( () => restore() );
+
 	it.each( [
-		[ 'follows the toolbar plan on a story viewed on its own', 'free', 'story', REFUSED ],
-		[ 'sets no limit on a docs page', 'free', 'docs', 'served' ],
-		[ 'sets no limit for a value that names no plan', 'toString', 'story', 'served' ],
-	] )( '%s', async ( _name, sitePlan, viewMode, outcome ) => {
-		const restore = withMockedSite( { globals: { sitePlan }, viewMode } );
+		[
+			'follows the toolbar plan on a story viewed on its own',
+			{ sitePlan: 'free' },
+			'story',
+			REFUSED,
+		],
+		[ 'sets no limit on a docs page', { sitePlan: 'free' }, 'docs', 'served' ],
+		[ 'sets no limit for a value that names no plan', { sitePlan: 'toString' }, 'story', 'served' ],
+		[
+			'follows the toolbar connection on a story viewed on its own',
+			{ siteConnection: 'disconnected' },
+			'story',
+			'no_connection',
+		],
+		[ 'keeps the connection on a docs page', { siteConnection: 'disconnected' }, 'docs', 'served' ],
+	] )( '%s', async ( _name, globals, viewMode, outcome ) => {
+		restore = withMockedSite( { globals, viewMode } );
 
 		await expect( outcomeOf( visitorsPath( COMPARISON_WINDOW ) ) ).resolves.toBe( outcome );
 
 		restore();
 
 		await expect( outcomeOf( visitorsPath( COMPARISON_WINDOW ) ) ).resolves.toBe( 'served' );
+	} );
+
+	it.each( [
+		[ 'a report', PRIMARY_ORDERS, refusals.no_connection ],
+		[
+			'a report that names its provider',
+			`${ PRIMARY_ORDERS }&provider=auto`,
+			refusals.needs_connection,
+		],
+	] )(
+		'refuses %s as the proxy does on a site without a connection',
+		async ( _name, path, refusal ) => {
+			restore = withMockedSite( {
+				globals: { siteConnection: 'disconnected', siteDataSource: 'wpcom' },
+				viewMode: 'story',
+			} );
+
+			await expect( request( path ) ).rejects.toEqual( refusal );
+		}
+	);
+
+	describe( 'the data source', () => {
+		const channel = { emit: jest.fn() };
+		const scope = globalThis as { __STORYBOOK_ADDONS_CHANNEL__?: typeof channel };
+		const LOCAL_FIELDS = '&report_fields=orders_no,total_sales';
+		const AUTO_ORDERS = `${ ordersPath( COMPARISON_WINDOW ) }&provider=auto`;
+		const AUTO_VISITORS = `${ visitorsPath( COMPARISON_WINDOW ) }&provider=auto`;
+
+		beforeEach( () => {
+			scope.__STORYBOOK_ADDONS_CHANNEL__ = channel;
+		} );
+
+		afterEach( () => {
+			delete scope.__STORYBOOK_ADDONS_CHANNEL__;
+		} );
+
+		it.each( [
+			[ 'a paid, connected site', {}, AUTO_ORDERS + LOCAL_FIELDS, 'wpcom', null ],
+			[ 'a free site', { sitePlan: 'free' }, AUTO_ORDERS + LOCAL_FIELDS, 'local', null ],
+			[ 'a free site', { sitePlan: 'free' }, AUTO_VISITORS, 'wpcom', 'plan' ],
+			[
+				'a disconnected site',
+				{ siteConnection: 'disconnected' },
+				AUTO_ORDERS + LOCAL_FIELDS,
+				'local',
+				null,
+			],
+			[
+				'a disconnected site',
+				{ siteConnection: 'disconnected' },
+				AUTO_VISITORS,
+				'wpcom',
+				'connection',
+			],
+			[
+				'a field the store lacks',
+				{ sitePlan: 'free' },
+				`${ AUTO_ORDERS }${ LOCAL_FIELDS },total_items_refunded`,
+				'wpcom',
+				null,
+			],
+			[ 'a whole report', { sitePlan: 'free' }, AUTO_ORDERS, 'wpcom', null ],
+			[
+				'a param the store lacks',
+				{ sitePlan: 'free' },
+				`${ AUTO_ORDERS }${ LOCAL_FIELDS }&status=completed`,
+				'wpcom',
+				null,
+			],
+			[
+				'a site set to local',
+				{ siteDataSource: 'local' },
+				AUTO_ORDERS + LOCAL_FIELDS,
+				'local',
+				null,
+			],
+			[ 'a site set to local', { siteDataSource: 'local' }, AUTO_VISITORS, null, 'source' ],
+			[
+				'a request without a provider',
+				{ siteDataSource: 'local' },
+				ordersPath( COMPARISON_WINDOW ) + LOCAL_FIELDS,
+				'wpcom',
+				null,
+			],
+		] )( 'of %s with %j: %s', async ( _name, globals, path, provider, refusal ) => {
+			restore = withMockedSite( { id: path, globals, viewMode: 'story' } );
+
+			await request( path ).catch( () => {} );
+
+			expect( channel.emit ).toHaveBeenLastCalledWith( expect.any( String ), [
+				expect.objectContaining( { provider, refusal } ),
+			] );
+		} );
+
+		it( 'lists two requests for one report and period apart', async () => {
+			const local = AUTO_ORDERS + LOCAL_FIELDS;
+			const remote = `${ AUTO_ORDERS }&report_fields=total_items_refunded`;
+			restore = withMockedSite( {
+				id: 'two-requests',
+				globals: { sitePlan: 'free' },
+				viewMode: 'story',
+			} );
+
+			await request( local );
+			await request( remote );
+
+			expect( channel.emit ).toHaveBeenLastCalledWith( expect.any( String ), [
+				expect.objectContaining( { fields: 'orders_no, total_sales', provider: 'local' } ),
+				expect.objectContaining( { fields: 'total_items_refunded', provider: 'wpcom' } ),
+			] );
+		} );
+
+		it( 'lists the filter that tells two requests for one report and period apart', async () => {
+			const interval = `interval=${ STORY_PARAMS.interval }`;
+			restore = withMockedSite( { id: 'two-filters', globals: {}, viewMode: 'story' } );
+
+			await request( addQueryArgs( AUTO_ORDERS, { filters: [ FULFILLED_ORDERS_FILTER ] } ) );
+			await request( addQueryArgs( AUTO_ORDERS, { filters: [ UNFULFILLED_ORDERS_FILTER ] } ) );
+
+			expect( channel.emit ).toHaveBeenLastCalledWith( expect.any( String ), [
+				expect.objectContaining( { params: [ interval, 'fulfillment_status = fulfilled' ] } ),
+				expect.objectContaining( {
+					params: [ interval, 'fulfillment_status IN unfulfilled, no_fulfillments' ],
+				} ),
+			] );
+		} );
 	} );
 } );
 

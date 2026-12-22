@@ -1,9 +1,9 @@
-import { __ } from '@wordpress/i18n';
 import { Icon, chevronDown, external, check } from '@wordpress/icons';
 import { Badge } from '@wordpress/ui';
 import clsx from 'clsx';
 import { useCallback, useState, useEffect, useMemo, useRef } from 'react';
 import useAnalytics from '../../hooks/use-analytics';
+import useLoadingAnnouncement from '../../hooks/use-loading-announcement';
 import useOutsideAlerter from '../../hooks/use-outside-alerter';
 import SecondaryButton, { type SecondaryButtonProps } from './secondary-button';
 import styles from './style.module.scss';
@@ -39,11 +39,13 @@ const ActionButton: FC< ActionButtonProps > = ( {
 	const dropdownRef = useRef( null );
 	const chevronRef = useRef( null );
 	const { recordEvent } = useAnalytics();
-	const { action, isBusy, forcedOffReason } = useProductStatusAction( slug, {
+	const { action, isBusy, isActing, forcedOffReason } = useProductStatusAction( slug, {
 		primaryActionOverride,
 		fixSiteConnectionHandler,
 		tracksIdentifier,
 	} );
+
+	const loadingAnnouncement = useLoadingAnnouncement( isBusy, isActing );
 
 	const hasAdditionalActions = additionalActions?.length > 0;
 	const labelledBy = `${ getActionButtonId( slug ) } ${ labelSuffixId || '' }`.trim();
@@ -53,10 +55,10 @@ const ActionButton: FC< ActionButtonProps > = ( {
 			variant: 'primary',
 			size: 'compact',
 			isLoading: isBusy,
-			loadingAnnouncement: __( 'Loading…', 'jetpack-my-jetpack' ),
+			loadingAnnouncement,
 			className,
 		};
-	}, [ isBusy, className ] );
+	}, [ isBusy, loadingAnnouncement, className ] );
 
 	const statusAction: SecondaryButtonProps = useMemo(
 		() => ( { ...buttonState, 'aria-labelledby': labelledBy, ...action } ),

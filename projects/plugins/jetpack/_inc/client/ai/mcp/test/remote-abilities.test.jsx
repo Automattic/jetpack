@@ -141,7 +141,6 @@ describe( 'McpHub badges', () => {
 					],
 				} }
 				blogId={ 1 }
-				activityLogUrl=""
 				savingToolIds={ new Set() }
 				onNavigate={ jest.fn() }
 				onUpdate={ jest.fn() }

@@ -43,29 +43,7 @@ function wpcom_register_native_activity_log_flag() {
 }
 wpcom_register_native_activity_log_flag();
 
-/**
- * Feature flag showing My Jetpack on Atomic Personal and Premium plans.
- */
-const WPCOM_MY_JETPACK_ALL_ATOMIC_PLANS_FLAG = 'wpcom-my-jetpack-all-atomic-plans';
-
-/**
- * Registers the feature flag for My Jetpack on Atomic Personal and Premium plans as this file loads.
- *
- * @since 6.12.0
- *
- * @return void
- */
-function wpcom_register_my_jetpack_all_atomic_plans_flag() {
-	Feature_Flags::register(
-		WPCOM_MY_JETPACK_ALL_ATOMIC_PLANS_FLAG,
-		array(
-			'default'     => false,
-			'description' => 'Show My Jetpack and Jetpack Settings on Atomic Personal and Premium plans and drop the Calypso Traffic menu item, instead of redirecting My Jetpack to Stats.',
-			'owner'       => 'jetpack-mu-wpcom',
-		)
-	);
-}
-wpcom_register_my_jetpack_all_atomic_plans_flag();
+require_once __DIR__ . '/../wpcom-feature-flags/my-jetpack-all-atomic-plans-flag.php';
 
 /**
  * Checks if the current user has a WordPress.com account connected.
@@ -152,7 +130,7 @@ function wpcom_add_my_home_menu() {
 	}
 
 	$domain = wp_parse_url( home_url(), PHP_URL_HOST );
-	// @phan-suppress-next-line PhanTypeMismatchArgumentProbablyReal -- Core should ideally document null for no-callback arg. https://core.trac.wordpress.org/ticket/52539.
+	// @phan-suppress-next-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 	add_menu_page( __( 'My Home', 'jetpack-mu-wpcom' ), __( 'My Home', 'jetpack-mu-wpcom' ), 'read', 'https://wordpress.com/home/' . $domain, null, 'dashicons-admin-home', 2.01 ); // The 2.01 position is to ensure it's above the VIP menu on P2 sites.'
 }
 add_action( 'admin_menu', 'wpcom_add_my_home_menu' );
@@ -173,7 +151,7 @@ function wpcom_add_hosting_menu() {
 		$menu_title,
 		'manage_options',
 		esc_url( "https://my.wordpress.com/sites/$domain" ),
-		null, // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal
+		null, // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		'dashicons-cloud',
 		2.98
 	);
@@ -227,7 +205,7 @@ function wpcom_add_upgrades_menu() {
 		$menu_title,
 		'manage_options',
 		$parent_slug,
-		null, // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal
+		null, // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		'dashicons-cart',
 		2.99
 	);
@@ -238,7 +216,7 @@ function wpcom_add_upgrades_menu() {
 		__( 'Plans', 'jetpack-mu-wpcom' ),
 		'manage_options',
 		esc_url( "https://wordpress.com/plans/$domain" ),
-		null, // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal
+		null, // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		1
 	);
 
@@ -248,7 +226,7 @@ function wpcom_add_upgrades_menu() {
 		__( 'Add-ons', 'jetpack-mu-wpcom' ),
 		'manage_options',
 		esc_url( "https://wordpress.com/add-ons/$domain" ),
-		null, // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal
+		null, // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		2
 	);
 
@@ -258,7 +236,7 @@ function wpcom_add_upgrades_menu() {
 		__( 'Domains', 'jetpack-mu-wpcom' ),
 		'manage_options',
 		esc_url( "https://wordpress.com/domains/manage/$domain" ),
-		null, // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal
+		null, // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		3
 	);
 
@@ -268,7 +246,7 @@ function wpcom_add_upgrades_menu() {
 		__( 'Emails', 'jetpack-mu-wpcom' ),
 		'manage_options',
 		esc_url( "https://wordpress.com/email/$domain" ),
-		null, // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal
+		null, // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		4
 	);
 
@@ -278,7 +256,7 @@ function wpcom_add_upgrades_menu() {
 		__( 'Purchases', 'jetpack-mu-wpcom' ),
 		'manage_options',
 		esc_url( "https://wordpress.com/purchases/subscriptions/$domain" ),
-		null, // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal
+		null, // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		5
 	);
 
@@ -463,7 +441,7 @@ function wpcom_add_jetpack_submenu() {
 			__( 'Traffic', 'jetpack-mu-wpcom' ),
 			'manage_options',
 			'https://wordpress.com/marketing/traffic/' . $domain,
-			null // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal -- Core should ideally document null for no-callback arg. https://core.trac.wordpress.org/ticket/52539.
+			null // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		);
 
 	}
@@ -481,7 +459,7 @@ function wpcom_add_jetpack_submenu() {
 			'Scan',
 			'manage_options',
 			'https://wordpress.com/scan/' . $domain,
-			null // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal -- Core should ideally document null for no-callback arg. https://core.trac.wordpress.org/ticket/52539.
+			null // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		);
 	}
 
@@ -497,7 +475,7 @@ function wpcom_add_jetpack_submenu() {
 			'Backup',
 			'manage_options',
 			'https://wordpress.com/backup/' . $domain,
-			null // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal -- Core should ideally document null for no-callback arg. https://core.trac.wordpress.org/ticket/52539.
+			null // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		);
 	}
 
@@ -509,7 +487,7 @@ function wpcom_add_jetpack_submenu() {
 			__( 'Monetize', 'jetpack-mu-wpcom' ),
 			'manage_options',
 			'https://wordpress.com/earn/' . $domain,
-			null // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal -- Core should ideally document null for no-callback arg. https://core.trac.wordpress.org/ticket/52539.
+			null // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		);
 	}
 
@@ -526,7 +504,7 @@ function wpcom_add_jetpack_submenu() {
 			__( 'Subscribers', 'jetpack-mu-wpcom' ),
 			'manage_options',
 			'https://wordpress.com/subscribers/' . $domain,
-			null // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal -- Core should ideally document null for no-callback arg. https://core.trac.wordpress.org/ticket/52539.
+			null // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		);
 	}
 
@@ -570,7 +548,7 @@ function wpcom_add_jetpack_submenu() {
 			__( 'Traffic', 'jetpack-mu-wpcom' ),
 			'manage_options',
 			'https://wordpress.com/marketing/traffic/' . $domain,
-			null // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal -- Core should ideally document null for no-callback arg. https://core.trac.wordpress.org/ticket/52539.
+			null // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		);
 	}
 
@@ -589,7 +567,7 @@ function wpcom_add_jetpack_submenu() {
 			'Activity Log',
 			'manage_options',
 			'https://wordpress.com/activity-log/' . $domain,
-			null // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal -- Core should ideally document null for no-callback arg. https://core.trac.wordpress.org/ticket/52539.
+			null // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		);
 	}
 
@@ -860,7 +838,7 @@ function wpcom_add_plugins_menu() {
 				__( 'Plugins', 'jetpack-mu-wpcom' ),
 				'manage_options', // Roughly means "is a site admin"
 				'plugins.php',
-				null, // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal
+				null, // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 				'dashicons-admin-plugins',
 				65
 			);
@@ -892,7 +870,7 @@ function wpcom_add_plugins_menu() {
 				__( 'Marketplace', 'jetpack-mu-wpcom' ),
 			'manage_options', // Roughly means "is a site admin"
 			'https://wordpress.com/plugins/' . $domain,
-			null // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal
+			null // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		);
 	}
 
@@ -908,7 +886,7 @@ function wpcom_add_plugins_menu() {
 				__( 'Scheduled Updates', 'jetpack-mu-wpcom' ),
 				'update_plugins',
 				esc_url( "https://wordpress.com/plugins/scheduled-updates/$domain" ),
-				null // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal
+				null // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 			);
 		}
 	}
