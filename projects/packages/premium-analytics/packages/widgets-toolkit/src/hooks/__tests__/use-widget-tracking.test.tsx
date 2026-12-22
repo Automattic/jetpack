@@ -54,7 +54,9 @@ describe( 'use-widget-tracking', () => {
 		);
 		const { result } = renderHook( () => useTrackWidgetEvent(), { wrapper } );
 
-		expect( () => result.current( 'jetpack_premium_analytics_widget_drill_down' ) ).not.toThrow();
+		result.current( 'jetpack_premium_analytics_widget_drill_down' );
+
+		expect( recordEvent ).not.toHaveBeenCalled();
 	} );
 
 	it.each( [
