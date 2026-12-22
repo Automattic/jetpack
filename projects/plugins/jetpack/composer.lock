@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "e76282c5ebe8cef77677c1efd1017764",
+    "content-hash": "dc74ade9ac7faf9df84fda9fac80840f",
     "packages": [
         {
             "name": "automattic/block-delimiter",
@@ -2673,20 +2673,20 @@
         },
         {
             "name": "automattic/jetpack-plans",
-            "version": "v0.17.0",
+            "version": "v0.17.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Automattic/jetpack-plans.git",
-                "reference": "3d079b459ebed99e1b75410ee67d9ff85fd392ce"
+                "reference": "7b0c50d12a61726c928e18a629d45bcbf78511b4"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Automattic/jetpack-plans/zipball/3d079b459ebed99e1b75410ee67d9ff85fd392ce",
-                "reference": "3d079b459ebed99e1b75410ee67d9ff85fd392ce",
+                "url": "https://api.github.com/repos/Automattic/jetpack-plans/zipball/7b0c50d12a61726c928e18a629d45bcbf78511b4",
+                "reference": "7b0c50d12a61726c928e18a629d45bcbf78511b4",
                 "shasum": ""
             },
             "require": {
-                "automattic/jetpack-connection": "^9.22.0",
+                "automattic/jetpack-connection": "^9.23.0",
                 "automattic/jetpack-constants": "^4.0.1",
                 "php": ">=7.4"
             },
@@ -2719,10 +2719,10 @@
             ],
             "description": "Fetch information about Jetpack Plans from wpcom",
             "support": {
-                "source": "https://github.com/Automattic/jetpack-plans/tree/v0.17.0"
+                "source": "https://github.com/Automattic/jetpack-plans/tree/v0.17.1"
             },
-            "time": "2026-12-16T16:58:37+00:00",
-            "published-time": "2026-12-16T16:58:53+00:00"
+            "time": "2026-12-22T18:01:46+00:00",
+            "published-time": "2026-12-22T18:02:09+00:00"
         },
         {
             "name": "automattic/jetpack-plugins-installer",
@@ -3497,21 +3497,21 @@
         },
         {
             "name": "automattic/jetpack-sharing-likes",
-            "version": "v0.6.6",
+            "version": "v0.6.7",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Automattic/jetpack-sharing-likes.git",
-                "reference": "3a3c086cc9d4d40cbc75b73f9160a7294d7b9010"
+                "reference": "ce8537d4ee11ebeaf2e0199209cbe82ea5c2fb62"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Automattic/jetpack-sharing-likes/zipball/3a3c086cc9d4d40cbc75b73f9160a7294d7b9010",
-                "reference": "3a3c086cc9d4d40cbc75b73f9160a7294d7b9010",
+                "url": "https://api.github.com/repos/Automattic/jetpack-sharing-likes/zipball/ce8537d4ee11ebeaf2e0199209cbe82ea5c2fb62",
+                "reference": "ce8537d4ee11ebeaf2e0199209cbe82ea5c2fb62",
                 "shasum": ""
             },
             "require": {
                 "automattic/jetpack-assets": "^5.0.26",
-                "automattic/jetpack-connection": "^9.22.0",
+                "automattic/jetpack-connection": "^9.23.0",
                 "automattic/jetpack-status": "^7.1.4",
                 "automattic/jetpack-wp-build-polyfills": "^0.8.4",
                 "php": ">=7.4"
@@ -3548,10 +3548,10 @@
             ],
             "description": "Sharing buttons and Like buttons for your posts.",
             "support": {
-                "source": "https://github.com/Automattic/jetpack-sharing-likes/tree/v0.6.6"
+                "source": "https://github.com/Automattic/jetpack-sharing-likes/tree/v0.6.7"
             },
-            "time": "2026-12-16T16:59:18+00:00",
-            "published-time": "2026-12-16T16:59:36+00:00"
+            "time": "2026-12-22T18:02:32+00:00",
+            "published-time": "2026-12-22T18:02:53+00:00"
         },
         {
             "name": "automattic/jetpack-stats",
@@ -3733,16 +3733,16 @@
         },
         {
             "name": "automattic/jetpack-sync",
-            "version": "v5.9.1",
+            "version": "v5.9.1.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Automattic/jetpack-sync.git",
-                "reference": "e5c010b6e18118fd491d184e342327e08e954df0"
+                "reference": "1eaa910998babaa413267c22720d7f79dad73e49"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Automattic/jetpack-sync/zipball/e5c010b6e18118fd491d184e342327e08e954df0",
-                "reference": "e5c010b6e18118fd491d184e342327e08e954df0",
+                "url": "https://api.github.com/repos/Automattic/jetpack-sync/zipball/1eaa910998babaa413267c22720d7f79dad73e49",
+                "reference": "1eaa910998babaa413267c22720d7f79dad73e49",
                 "shasum": ""
             },
             "require": {
@@ -3792,10 +3792,10 @@
             ],
             "description": "Everything needed to allow syncing to the WP.com infrastructure.",
             "support": {
-                "source": "https://github.com/Automattic/jetpack-sync/tree/v5.9.1"
+                "source": "https://github.com/Automattic/jetpack-sync/tree/v5.9.1.1"
             },
-            "time": "2026-12-17T17:17:53+00:00",
-            "published-time": "2026-12-17T17:18:10+00:00"
+            "time": "2026-12-22T18:36:59+00:00",
+            "published-time": "2026-12-22T18:37:18+00:00"
         },
         {
             "name": "automattic/jetpack-videopress",
