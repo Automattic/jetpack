@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Tracks: Record whether a submission had a signed token, and whether the site can encrypt and has Akismet active.
