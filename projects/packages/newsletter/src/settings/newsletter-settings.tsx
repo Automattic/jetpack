@@ -199,6 +199,8 @@ export function NewsletterSettingsBody( {
 
 	// Auto-saved sections stage nothing, so count their requests that are still in flight.
 	const [ pendingAutoSaves, setPendingAutoSaves ] = useState( 0 );
+	const lastAutoSave = useRef< Promise< unknown > >( Promise.resolve() );
+	const latestSaveByKey = useRef< Record< string, Promise< unknown > > >( {} );
 
 	const hasSubscriptionChanges = Object.keys( subscriptionChanges ).length > 0;
 	const hasSenderNameChanges = Object.keys( senderNameChanges ).length > 0;
@@ -370,7 +372,13 @@ export function NewsletterSettingsBody( {
 
 			// Save to backend.
 			setPendingAutoSaves( count => count + 1 );
-			updateSettings( updates )
+			// Send one save at a time, so the last click is the last one stored.
+			const save = lastAutoSave.current.then( () => updateSettings( updates ) );
+			lastAutoSave.current = save.catch( () => {} );
+			for ( const key of Object.keys( updates ) ) {
+				latestSaveByKey.current[ key ] = save;
+			}
+			save
 				.then( () => {
 					// Advance the saved baseline now that these values are persisted.
 					setSavedData( prev => ( { ...prev, ...updates } ) );
@@ -380,8 +388,16 @@ export function NewsletterSettingsBody( {
 					// eslint-disable-next-line no-console
 					console.error( 'Newsletter settings auto-save error:', err );
 					createErrorNotice( err.message || __( 'Failed to save settings', 'jetpack-newsletter' ) );
-					// Revert optimistic update on error.
-					setData( data );
+					// Put back only what this save changed, unless a newer save covers it.
+					setData( prev => {
+						const reverted = { ...prev };
+						for ( const key of Object.keys( updates ) ) {
+							if ( latestSaveByKey.current[ key ] === save ) {
+								reverted[ key ] = cachedSavedSettings?.[ key ];
+							}
+						}
+						return reverted;
+					} );
 				} )
 				.finally( () => {
 					setPendingAutoSaves( count => count - 1 );

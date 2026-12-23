@@ -455,6 +455,112 @@ describe( 'NewsletterSettingsApp', () => {
 			expect( leavePage() ).toBe( false );
 		} );
 
+		it( 'keeps an edit made while an auto-save was failing', async () => {
+			let failSave;
+			updateSettings.mockReturnValueOnce(
+				new Promise( ( resolve, reject ) => {
+					failSave = reject;
+				} )
+			);
+			render( <NewsletterSettingsApp /> );
+			await waitFor( () => expect( emailContentProps.current ).not.toBeNull() );
+
+			await act( async () => {
+				emailContentProps.current.onChange( { wpcom_featured_image_in_email: true } );
+			} );
+			await act( async () => {
+				senderSettingsProps.current.onChange( { jetpack_subscriptions_from_name: 'New sender' } );
+			} );
+			await act( async () => {
+				failSave( new Error( 'Network error' ) );
+			} );
+
+			expect( console ).toHaveErrored();
+			expect( emailContentProps.current.data.wpcom_featured_image_in_email ).toBe( false );
+			expect( senderSettingsProps.current.data.jetpack_subscriptions_from_name ).toBe(
+				'New sender'
+			);
+		} );
+
+		it( 'waits for one auto-save to finish before sending the next', async () => {
+			let finishSave;
+			updateSettings
+				.mockReturnValueOnce(
+					new Promise( resolve => {
+						finishSave = resolve;
+					} )
+				)
+				.mockResolvedValueOnce( {} );
+			render( <NewsletterSettingsApp /> );
+			await waitFor( () => expect( emailContentProps.current ).not.toBeNull() );
+
+			await act( async () => {
+				emailContentProps.current.onChange( { wpcom_featured_image_in_email: true } );
+			} );
+			await act( async () => {
+				emailContentProps.current.onChange( { wpcom_featured_image_in_email: false } );
+			} );
+			expect( updateSettings ).toHaveBeenCalledTimes( 1 );
+
+			await act( async () => {
+				finishSave( {} );
+			} );
+
+			expect( updateSettings ).toHaveBeenLastCalledWith( { wpcom_featured_image_in_email: false } );
+		} );
+
+		it( 'shows the last click when an earlier auto-save of the same setting fails', async () => {
+			let failSave;
+			updateSettings
+				.mockReturnValueOnce(
+					new Promise( ( resolve, reject ) => {
+						failSave = reject;
+					} )
+				)
+				.mockResolvedValue( {} );
+			render( <NewsletterSettingsApp /> );
+			await waitFor( () => expect( emailContentProps.current ).not.toBeNull() );
+
+			for ( const isOn of [ true, false, true ] ) {
+				await act( async () => {
+					emailContentProps.current.onChange( { wpcom_featured_image_in_email: isOn } );
+				} );
+			}
+			await act( async () => {
+				failSave( new Error( 'Network error' ) );
+			} );
+
+			expect( console ).toHaveErrored();
+			expect( updateSettings ).toHaveBeenCalledTimes( 3 );
+			expect( emailContentProps.current.data.wpcom_featured_image_in_email ).toBe( true );
+		} );
+
+		it( 'goes back to the stored value when two auto-saves of the same setting fail', async () => {
+			let failSave;
+			updateSettings
+				.mockReturnValueOnce(
+					new Promise( ( resolve, reject ) => {
+						failSave = reject;
+					} )
+				)
+				.mockRejectedValueOnce( new Error( 'Network error' ) );
+			render( <NewsletterSettingsApp /> );
+			await waitFor( () => expect( emailContentProps.current ).not.toBeNull() );
+
+			for ( const isOn of [ true, false ] ) {
+				await act( async () => {
+					emailContentProps.current.onChange( { wpcom_featured_image_in_email: isOn } );
+				} );
+			}
+			await act( async () => {
+				failSave( new Error( 'Network error' ) );
+			} );
+
+			expect( console ).toHaveErrored();
+			expect( updateSettings ).toHaveBeenCalledTimes( 2 );
+			expect( emailContentProps.current.data.wpcom_featured_image_in_email ).toBe( false );
+		} );
+
 		it( 'keeps asking while another section is still unsaved after one saves', async () => {
 			updateSettings.mockResolvedValue( {} );
 			await stageSubscribeModalChange();
