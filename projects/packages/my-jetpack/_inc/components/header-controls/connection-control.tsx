@@ -129,7 +129,8 @@ const ConnectionControl: FC< ConnectionControlProps > = ( { trackingContext } ) 
 		enabled: isOpen,
 		staleTime: Infinity,
 	} );
-	const aiUsage = useAiUsage( { enabled: isOpen, staleTime: Infinity } );
+	// Agents and the editor spend requests away from this page, so an open after a minute asks again.
+	const aiUsage = useAiUsage( { enabled: isOpen, staleTime: 60_000 } );
 
 	// The dialog cannot open on top of the popover: close it first and hand focus over.
 	const openManageDialog = useCallback( () => {

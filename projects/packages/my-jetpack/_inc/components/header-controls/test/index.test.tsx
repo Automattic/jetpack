@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 import HeaderControls, { getHeaderControls } from '../';
 import {
+	QUERY_AI_USAGE_KEY,
 	QUERY_PURCHASES_KEY,
 	REST_API_AI_USAGE_ENDPOINT,
 	REST_API_SITE_PURCHASES_ENDPOINT,
@@ -23,8 +24,10 @@ jest.mock( '../../../hooks/use-my-jetpack-connection' );
 jest.mock( '../../../data/notices/use-fetching-error-notice', () => ( {
 	useFetchingErrorNotice: jest.fn(),
 } ) );
+let mockIsWpcomPlatformSite = false;
 jest.mock( '@automattic/jetpack-script-data', () => ( {
 	getMyJetpackUrl: ( section = '' ) => `admin.php?page=my-jetpack${ section }`,
+	isWpcomPlatformSite: () => mockIsWpcomPlatformSite,
 } ) );
 const mockRestoreConnectionError = { current: '' };
 const mockManageConnectionDialog = jest.fn();
@@ -120,8 +123,15 @@ const openControl = async () => {
 	return screen.findByRole( 'dialog' );
 };
 
+const paidUsage = ( period: object, isOverLimit = false ) => ( {
+	'current-tier': { value: 1, limit: 999999999 },
+	'is-over-limit': isOverLimit,
+	'usage-period': { 'next-start': '2027-01-01 00:00:00', ...period },
+} );
+
 beforeEach( () => {
 	jest.clearAllMocks();
+	mockIsWpcomPlatformSite = false;
 	setPageState();
 	mockApiFetch.mockResolvedValue( [] );
 	mockUseAnalytics.mockReturnValue( { recordEvent: mockRecordEvent } );
@@ -450,6 +460,11 @@ describe( 'HeaderControls', () => {
 			[ 'Available AI requests', '3 of 20' ],
 		],
 		[
+			'the free plan with none left',
+			{ 'current-tier': { value: 0 }, 'requests-count': 20, 'requests-limit': 20 },
+			[ '0 of 20', 'No free requests left' ],
+		],
+		[
 			'a tiered plan',
 			{
 				'current-tier': { value: 1000, limit: 1000 },
@@ -466,6 +481,14 @@ describe( 'HeaderControls', () => {
 			},
 			[ 'Resets Jan 1' ],
 		],
+		[
+			'a tiered plan at its limit',
+			{
+				'current-tier': { value: 1000, limit: 1000 },
+				'usage-period': { 'requests-count': 1000, 'next-start': '2027-01-01 00:00:00' },
+			},
+			[ '0 of 1,000', 'Limit reached · resets Jan 1' ],
+		],
 	] )( 'meters the AI requests of %s', async ( _, usage, lines ) => {
 		mockAiUsage( usage );
 		render( <HeaderControls trackingContext="my-jetpack" /> );
@@ -477,8 +500,57 @@ describe( 'HeaderControls', () => {
 		}
 	} );
 
-	it( 'shows no AI requests on an unlimited plan', async () => {
-		mockAiUsage( { 'current-tier': { value: 1 }, 'requests-count': 132, 'requests-limit': 20 } );
+	it.each( [
+		[
+			'the free plan',
+			{ 'current-tier': { value: 0 }, 'requests-count': 17, 'requests-limit': 20 },
+			[ '3 of 20' ],
+			true,
+		],
+		[
+			'a paid plan well under the limit',
+			paidUsage( { 'requests-count': 400, 'fair-usage-limit': 500 } ),
+			[ 'Available AI requests', '100 of 500', 'Resets Jan 1' ],
+			false,
+		],
+		[
+			'a paid plan that the server says is over the limit',
+			paidUsage( { 'requests-count': 2990, 'fair-usage-limit': 3000 }, true ),
+			[ '0 of 3,000', 'Limit reached · resets Jan 1' ],
+			false,
+		],
+	] )(
+		'shows an admin the AI requests of %s, offering more only on the free plan',
+		async ( _, usage, lines, offersMore ) => {
+			mockAiUsage( usage );
+			Object.assign( window.myJetpackInitialState, {
+				userIsAdmin: true,
+				lifecycleStats: { isSiteConnected: true, isUserConnected: true },
+			} );
+			render( <HeaderControls trackingContext="my-jetpack" /> );
+
+			const dialog = await openControl();
+
+			for ( const line of lines ) {
+				await expect( within( dialog ).findByText( line ) ).resolves.toBeInTheDocument();
+			}
+			expect( !! within( dialog ).queryByRole( 'link', { name: 'Get more requests' } ) ).toBe(
+				offersMore
+			);
+		}
+	);
+
+	it.each( [
+		[ 'whose response leaves out its limit', paidUsage( { 'requests-count': 1240 } ), false ],
+		[
+			'over a limit its response leaves out',
+			paidUsage( { 'requests-count': 3000 }, true ),
+			false,
+		],
+		[ 'on WordPress.com', paidUsage( { 'requests-count': 1240, 'fair-usage-limit': 3000 } ), true ],
+	] )( 'shows no AI requests for a paid plan %s', async ( _, usage, isWpcomPlatformSite ) => {
+		mockIsWpcomPlatformSite = isWpcomPlatformSite;
+		mockAiUsage( usage );
 		render( <HeaderControls trackingContext="my-jetpack" /> );
 
 		const dialog = await openControl();
@@ -487,6 +559,24 @@ describe( 'HeaderControls', () => {
 		).resolves.toBeInTheDocument();
 
 		expect( within( dialog ).queryByText( 'Available AI requests' ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'asks for AI usage again once the last answer is a minute old', async () => {
+		mockAiUsage( paidUsage( { 'requests-count': 1300, 'fair-usage-limit': 3000 } ) );
+		const queryClient = new QueryClient();
+		queryClient.setQueryData(
+			getSimpleQueryKey( {
+				name: QUERY_AI_USAGE_KEY,
+				query: { path: REST_API_AI_USAGE_ENDPOINT },
+			} ),
+			paidUsage( { 'requests-count': 1240, 'fair-usage-limit': 3000 } ),
+			{ updatedAt: Date.now() - 61_000 }
+		);
+		render( <HeaderControls trackingContext="my-jetpack" />, queryClient );
+
+		const dialog = await openControl();
+
+		await expect( within( dialog ).findByText( '1,700 of 3,000' ) ).resolves.toBeInTheDocument();
 	} );
 
 	it.each( [
