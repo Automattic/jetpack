@@ -696,6 +696,7 @@ describe( 'NewsletterEmailDocumentSettings', () => {
 			id: 1,
 			meta: { [ META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS ]: true },
 		} );
+		expect( mockSaveEditedEntityRecord ).not.toHaveBeenCalled();
 	} );
 
 	test( 'turning the toggle off stores "don’t email" in post meta and saves the post', async () => {

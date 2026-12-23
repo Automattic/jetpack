@@ -5,6 +5,7 @@
  * @package automattic/jetpack
  */
 
+require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/paywall/paywall.php';
 require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/_inc/subscription-service/include.php';
 require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships.php';
 require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/subscriptions/subscriptions.php';
@@ -60,6 +61,8 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 	}
 
 	public function tear_down() {
+		// Rebuilding the REST server does not clear fields registered by a previous test.
+		unset( $GLOBALS['wp_rest_additional_fields']['post']['jetpack_newsletter_access'] );
 		delete_option( Jetpack_Memberships_Paywall_Rules::OPTION );
 		remove_all_filters( 'jetpack_is_connection_ready' );
 		remove_all_filters( 'jetpack_feature_flag_enabled_' . Jetpack_Memberships_Paywall_Rules::FLAG );
@@ -282,8 +285,26 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 		$this->assertNull( Jetpack_Memberships_Paywall_Rules::match( $id ) );
 		$request->set_param( 'tags', array( $this->terms['free'] ) );
 		$this->assertNull( rest_do_request( $request )->get_data()['rule'] );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'author' ) ) );
+		$this->assertSame( 403, rest_do_request( $request )->get_status() );
 		wp_set_current_user( 0 );
 		$this->assertSame( 401, rest_do_request( $request )->get_status() );
+	}
+
+	public function test_editor_omits_the_rule_field_and_preview_route_when_the_flag_is_off() {
+		remove_all_filters( 'jetpack_feature_flag_enabled_' . Jetpack_Memberships_Paywall_Rules::FLAG );
+		$this->register_editor_access();
+		$id      = $this->create_post();
+		$request = new WP_REST_Request( 'GET', "/wp/v2/posts/$id" );
+		$request->set_param( 'context', 'edit' );
+
+		$response = rest_do_request( $request );
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertArrayNotHasKey( 'jetpack_newsletter_access', $response->get_data() );
+
+		$preview = rest_do_request( new WP_REST_Request( 'POST', "/wpcom/v2/newsletter-access/$id/preview" ) );
+		$this->assertSame( 'rest_no_route', $preview->get_data()['code'] );
 	}
 
 	public function test_hand_mark_wins_over_rule() {
