@@ -1095,6 +1095,27 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 		$this->assertStringContainsString( '“A < B”', $rules[0]['emptied'] );
 	}
 
+	public function test_delete_warning_lists_rules_that_can_be_removed_first() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$this->set_rules(
+			array_map(
+				static fn( $mode ) => array(
+					'name' => $mode,
+					'tags' => array(
+						'mode'  => $mode,
+						'terms' => array( 'free' ),
+					),
+				),
+				array( 'exclude', 'include' )
+			)
+		);
+
+		$emptied = array_column( $this->get_delete_warning_data( 'post_tag' )['rules'], 'emptied' );
+
+		$this->assertStringContainsString( '“include”', $emptied[0] );
+		$this->assertStringContainsString( '“exclude”', $emptied[1] );
+	}
+
 	public function test_delete_warning_loads_only_when_a_rule_can_change() {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
 		$include_hot = array(

@@ -17,14 +17,23 @@
 		if ( ! rules ) {
 			return [ unreadable, outro ].join( '\n\n' );
 		}
-		const lines = rules.flatMap( ( { terms, kept, emptied } ) => {
-			const remaining = terms.filter( ( { id } ) => ! deleted.has( id ) );
+		const emptied = [];
+		const kept = [];
+		rules.forEach( rule => {
+			const remaining = rule.terms.filter( ( { id } ) => ! deleted.has( id ) );
 			if ( ! remaining.some( ( { covers } ) => covers.some( id => ids.includes( id ) ) ) ) {
-				return [];
+				return;
 			}
-			return remaining.every( ( { id } ) => ids.includes( id ) ) ? emptied : kept;
+			if ( remaining.every( ( { id } ) => ids.includes( id ) ) ) {
+				emptied.push( `• ${ rule.emptied }` );
+			} else {
+				kept.push( `• ${ rule.kept }` );
+			}
 		} );
-		return lines.length ? [ intro, ...lines, outro ].join( '\n\n' ) : '';
+		const lines = [ ...emptied, ...kept ];
+		return lines.length
+			? [ intro.replace( '%d', lines.length ), lines.join( '\n' ), outro ].join( '\n\n' )
+			: '';
 	}
 
 	/**

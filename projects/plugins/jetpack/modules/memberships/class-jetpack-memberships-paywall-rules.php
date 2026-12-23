@@ -513,7 +513,8 @@ class Jetpack_Memberships_Paywall_Rules {
 		}
 		$data = array(
 			'rules'      => $warnings,
-			'intro'      => __( 'Deleting this affects your paywall rules:', 'jetpack' ),
+			/* translators: %d: number of paywall rules. */
+			'intro'      => __( 'Paywall rules affected: %d', 'jetpack' ),
 			'unreadable' => __( 'Your paywall rules could not be read. Deleting this may change who can read your posts.', 'jetpack' ),
 			'outro'      => __( 'This action cannot be undone.', 'jetpack' ),
 		);
@@ -554,6 +555,8 @@ class Jetpack_Memberships_Paywall_Rules {
 		$children = _get_term_hierarchy( $taxonomy );
 		$is_tag   = 'post_tag' === $taxonomy;
 		$warnings = array();
+		// Browsers can cut off a long dialog, so list rules that may be removed before lost exceptions.
+		usort( $rules, static fn( $a, $b ) => strcmp( $b[ $key ]['mode'], $a[ $key ]['mode'] ) );
 		foreach ( $rules as $rule ) {
 			$terms = array_values( array_intersect( $rule[ $key ]['terms'], $existing ) );
 			if ( ! $terms ) {

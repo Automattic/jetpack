@@ -18,6 +18,9 @@ const row = id => `
 		<a class="delete-tag" id="delete-${ id }" href="edit-tags.php?action=delete&amp;tag_ID=${ id }"><span>Delete</span></a>
 	</td></tr>`;
 
+const message = ( ...lines ) =>
+	`Affected: ${ lines.length }\n\n${ lines.map( line => `• ${ line }` ).join( '\n' ) }\n\nOutro`;
+
 describe( 'Paywall rule warning before deleting terms', () => {
 	let deleteTerm;
 	let listeners;
@@ -25,7 +28,7 @@ describe( 'Paywall rule warning before deleting terms', () => {
 	const load = ( rules = RULES ) => {
 		window.jetpackPaywallTermDelete = {
 			rules,
-			intro: 'Intro',
+			intro: 'Affected: %d',
 			unreadable: 'Unreadable',
 			outro: 'Outro',
 		};
@@ -81,14 +84,12 @@ describe( 'Paywall rule warning before deleting terms', () => {
 	it.each( [
 		[ 'a term whose rule keeps others', [ NEWS ], [ 'Pair kept' ] ],
 		[ 'a sub-category covered through its parent', [ LOCAL ], [ 'Pair kept' ] ],
-		[ 'a term that affects two rules', [ OTHER ], [ 'Pair kept', 'Solo gone' ] ],
+		[ 'a term that affects two rules', [ OTHER ], [ 'Solo gone', 'Pair kept' ] ],
 		[ 'the last two terms together', [ NEWS, OTHER, UNRELATED ], [ 'Pair gone', 'Solo gone' ] ],
 	] )( 'warns in bulk about %s', ( name, ids, lines ) => {
 		load();
 		expect( submitBulk( ids ) ).toBe( true );
-		expect( window.confirm.mock.calls ).toEqual( [
-			[ [ 'Intro', ...lines, 'Outro' ].join( '\n\n' ) ],
-		] );
+		expect( window.confirm.mock.calls ).toEqual( [ [ message( ...lines ) ] ] );
 	} );
 
 	it( 'stops a cancelled bulk delete', () => {
@@ -113,16 +114,14 @@ describe( 'Paywall rule warning before deleting terms', () => {
 		load();
 		window.confirm.mockReturnValue( answer );
 		clickDelete( NEWS );
-		expect( window.confirm.mock.calls ).toEqual( [ [ 'Intro\n\nPair kept\n\nOutro' ] ] );
+		expect( window.confirm.mock.calls ).toEqual( [ [ message( 'Pair kept' ) ] ] );
 		expect( deleteTerm ).toHaveBeenCalledTimes( deletions );
 	} );
 
 	it( 'warns on the edit screen', () => {
 		load();
 		document.querySelector( '#edittag .delete' ).click();
-		expect( window.confirm.mock.calls ).toEqual( [
-			[ 'Intro\n\nPair kept\n\nSolo gone\n\nOutro' ],
-		] );
+		expect( window.confirm.mock.calls ).toEqual( [ [ message( 'Solo gone', 'Pair kept' ) ] ] );
 	} );
 
 	it( "keeps WordPress's dialog for an unrelated term", () => {
@@ -141,10 +140,10 @@ describe( 'Paywall rule warning before deleting terms', () => {
 	} );
 
 	it.each( [
-		[ 'succeeded', true, '1', 'Pair gone' ],
-		[ 'failed', true, '0', 'Pair kept' ],
-		[ 'was cancelled', false, null, 'Pair kept' ],
-	] )( 'accounts for an earlier delete that %s', ( name, answer, response, line ) => {
+		[ 'succeeded', true, '1', [ 'Pair gone', 'Solo gone' ] ],
+		[ 'failed', true, '0', [ 'Solo gone', 'Pair kept' ] ],
+		[ 'was cancelled', false, null, [ 'Solo gone', 'Pair kept' ] ],
+	] )( 'accounts for an earlier delete that %s', ( name, answer, response, lines ) => {
 		load();
 		window.confirm.mockReturnValueOnce( answer );
 		clickDelete( NEWS );
@@ -152,7 +151,7 @@ describe( 'Paywall rule warning before deleting terms', () => {
 			finishRequest( NEWS, response );
 		}
 		clickDelete( OTHER );
-		expect( window.confirm ).toHaveBeenLastCalledWith( `Intro\n\n${ line }\n\nSolo gone\n\nOutro` );
+		expect( window.confirm ).toHaveBeenLastCalledWith( message( ...lines ) );
 	} );
 
 	it( 'gives a general warning when the rules cannot be read', () => {
