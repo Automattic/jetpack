@@ -995,7 +995,7 @@ function CaptionManagerModalInner( {
 					</div>
 
 					{ validationNotice && (
-						<Notice.Root intent="error">
+						<Notice.Root intent="error" className="videopress-caption-manager__notice">
 							<Notice.Description>{ validationNotice }</Notice.Description>
 						</Notice.Root>
 					) }

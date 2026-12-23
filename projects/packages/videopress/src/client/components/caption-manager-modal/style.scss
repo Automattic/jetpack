@@ -36,6 +36,14 @@
 		flex-shrink: 0;
 		margin: 0;
 	}
+
+	// Matches the action bar and track list insets so the text lines up.
+	.videopress-caption-manager__notice {
+		flex-shrink: 0;
+		margin: 0;
+		padding-block: 10px;
+		padding-inline: 18px;
+	}
 }
 
 .videopress-caption-manager__action-bar {
