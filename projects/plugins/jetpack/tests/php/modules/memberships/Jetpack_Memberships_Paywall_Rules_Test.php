@@ -994,4 +994,160 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 			$rules[0]['categories']
 		);
 	}
+
+	public static function provide_delete_warnings() {
+		$include_news = array(
+			'mode'  => 'include',
+			'terms' => array( 'news' ),
+		);
+		$exclude_news = array( 'mode' => 'exclude' ) + $include_news;
+		$exclude_free = array(
+			'mode'  => 'exclude',
+			'terms' => array( 'free' ),
+		);
+		$include_free = array( 'mode' => 'include' ) + $exclude_free;
+		$news_covers  = array( 'news', 'local' );
+		return array(
+			'include category'                 => array( array( 'categories' => $include_news ), 'category', $news_covers, 'keep its remaining categories. Posts it covered only through what you delete may become public.', 'will be removed. Posts protected only by this rule may become public.' ),
+			'include category with tag filter' => array(
+				array(
+					'categories' => $include_news,
+					'tags'       => $include_free,
+				),
+				'category',
+				$news_covers,
+				'keep its remaining categories. Posts it covered only through what you delete may become public.',
+				'will be removed. Posts protected only by this rule may become public.',
+			),
+			'exclude category'                 => array( array( 'categories' => $exclude_news ), 'category', $news_covers, 'keep its remaining excluded categories. Posts it excluded only through what you delete may become restricted.', 'apply to all posts, except' ),
+			'exclude category with tag filter' => array(
+				array(
+					'categories' => $exclude_news,
+					'tags'       => $include_free,
+				),
+				'category',
+				$news_covers,
+				'keep its remaining excluded categories. Posts it excluded only through what you delete may become restricted.',
+				'match its tag filter',
+			),
+			'include tag'                      => array( array( 'tags' => $include_free ), 'post_tag', array( 'free' ), 'keep its remaining tags. Posts it covered only through what you delete may become public.', 'will be removed. Posts protected only by this rule may become public.' ),
+			'exclude tag'                      => array( array( 'tags' => $exclude_free ), 'post_tag', array( 'free' ), 'keep its remaining excluded tags. Posts it excluded only through what you delete may become restricted.', 'apply to all posts, except' ),
+			'exclude tag with category filter' => array(
+				array(
+					'categories' => $include_news,
+					'tags'       => $exclude_free,
+				),
+				'post_tag',
+				array( 'free' ),
+				'keep its remaining excluded tags. Posts it excluded only through what you delete may become restricted.',
+				'match its category filter',
+			),
+		);
+	}
+
+	/**
+	 * Load a term screen and return what the delete warning script receives.
+	 *
+	 * @param string $taxonomy Taxonomy.
+	 * @param string $hook     Admin page.
+	 * @return array Empty if the script isn't loaded.
+	 */
+	private function get_delete_warning_data( $taxonomy, $hook = 'edit-tags.php' ) {
+		$handle = 'jetpack-paywall-rules-term-delete';
+		wp_deregister_script( $handle );
+		set_current_screen( 'edit-' . $taxonomy );
+		Jetpack_Memberships_Paywall_Rules::enqueue_term_delete_warning( $hook );
+		$enqueued = wp_script_is( $handle );
+		$script   = $enqueued ? implode( '', wp_scripts()->get_data( $handle, 'before' ) ) : '';
+		wp_dequeue_script( $handle );
+		set_current_screen( 'front' );
+		return $enqueued ? json_decode( preg_replace( '/^.*? = (.*);$/s', '$1', $script ), true ) : array();
+	}
+
+	/**
+	 * @dataProvider provide_delete_warnings
+	 *
+	 * @param array    $lists    Rule lists.
+	 * @param string   $taxonomy Screen taxonomy.
+	 * @param string[] $covered  Term names covered by the list.
+	 * @param string   $kept     Part of the warning when other terms remain.
+	 * @param string   $emptied  Part of the warning when none remain.
+	 */
+	#[DataProvider( 'provide_delete_warnings' )]
+	public function test_delete_warning_describes_the_outcome( $lists, $taxonomy, $covered, $kept, $emptied ) {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$this->set_rules( array( array( 'name' => 'A &lt; B' ) + $lists ) );
+
+		$rules = $this->get_delete_warning_data( $taxonomy )['rules'];
+
+		$this->assertCount( 1, $rules );
+		$this->assertSame(
+			array(
+				array(
+					'id'     => $this->terms[ $covered[0] ],
+					'covers' => array_map( fn( $name ) => $this->terms[ $name ], $covered ),
+				),
+			),
+			$rules[0]['terms']
+		);
+		$this->assertStringContainsString( $kept, $rules[0]['kept'] );
+		$this->assertStringContainsString( $emptied, $rules[0]['emptied'] );
+		$this->assertStringContainsString( '“A < B”', $rules[0]['emptied'] );
+	}
+
+	public function test_delete_warning_lists_rules_that_can_be_removed_first() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$this->set_rules(
+			array_map(
+				static fn( $mode ) => array(
+					'name' => $mode,
+					'tags' => array(
+						'mode'  => $mode,
+						'terms' => array( 'free' ),
+					),
+				),
+				array( 'exclude', 'include' )
+			)
+		);
+
+		$emptied = array_column( $this->get_delete_warning_data( 'post_tag' )['rules'], 'emptied' );
+
+		$this->assertStringContainsString( '“include”', $emptied[0] );
+		$this->assertStringContainsString( '“exclude”', $emptied[1] );
+	}
+
+	public function test_delete_warning_loads_only_when_a_rule_can_change() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$include_hot = array(
+			'mode'  => 'include',
+			'terms' => array( 'hot' ),
+		);
+		$this->set_rules(
+			array(
+				array(
+					'name' => 'Hot posts',
+					'tags' => $include_hot,
+				),
+			)
+		);
+		$stored = Jetpack_Memberships_Paywall_Rules::get();
+
+		$this->assertSame( array(), $this->get_delete_warning_data( 'category' ) );
+		$this->assertSame( array(), $this->get_delete_warning_data( 'post_tag', 'edit.php' ) );
+		$this->assertCount( 1, $this->get_delete_warning_data( 'post_tag', 'term.php' )['rules'] );
+
+		$stored[0]['tags']['terms'][] = PHP_INT_MAX;
+		update_option( Jetpack_Memberships_Paywall_Rules::OPTION, $stored );
+		$rule = $this->get_delete_warning_data( 'post_tag' )['rules'][0];
+		$this->assertSame( array( $this->terms['hot'] ), array_column( $rule['terms'], 'id' ) );
+		$this->assertStringContainsString( 'will no longer match any posts', $rule['emptied'] );
+
+		$fail = static fn() => new WP_Error( 'paywall_rules_unavailable' );
+		add_filter( 'pre_option_' . Jetpack_Memberships_Paywall_Rules::OPTION, $fail );
+		$this->assertNull( $this->get_delete_warning_data( 'post_tag' )['rules'] );
+		remove_filter( 'pre_option_' . Jetpack_Memberships_Paywall_Rules::OPTION, $fail );
+
+		remove_all_filters( 'jetpack_feature_flag_enabled_' . Jetpack_Memberships_Paywall_Rules::FLAG );
+		$this->assertSame( array(), $this->get_delete_warning_data( 'post_tag' ) );
+	}
 }
