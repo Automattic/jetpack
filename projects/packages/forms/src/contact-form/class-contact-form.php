@@ -125,6 +125,13 @@ class Contact_Form extends Contact_Form_Shortcode {
 	private static $submission_errors = array();
 
 	/**
+	 * Whether a rendered form showed its submission error.
+	 *
+	 * @var bool
+	 */
+	private static $submission_error_shown = false;
+
+	/**
 	 * Whether to print the grunion.css style when processing the contact-form shortcode
 	 *
 	 * @var bool
@@ -1124,8 +1131,7 @@ class Contact_Form extends Contact_Form_Shortcode {
 	 * @return bool
 	 */
 	public static function can_issue_jwt() {
-		$key = str_repeat( '0', 32 );
-		return null !== ( self::openssl_encrypt_attributes( 'test', $key ) ?? self::sodium_encrypt( 'test', $key ) );
+		return null !== self::encrypt_attributes( 'test' );
 	}
 
 	/**
@@ -1134,12 +1140,7 @@ class Contact_Form extends Contact_Form_Shortcode {
 	 * @return string The JWT token, or an empty string when the attributes cannot be encrypted.
 	 */
 	public function get_jwt() {
-		$secret = self::get_secret();
-
-		// Derive separate keys using HKDF for proper key separation and context binding
-		$jwt_signing_key = hash_hkdf( 'sha256', $secret, 32, 'jetpack-forms-jwt-hmac-v2' );
-		$encryption_key  = hash_hkdf( 'sha256', $secret, 32, 'jetpack-forms-aes-gcm-v2' );
-		$sodium_key      = hash_hkdf( 'sha256', $secret, 32, 'jetpack-forms-secretbox-v2' );
+		$jwt_signing_key = hash_hkdf( 'sha256', self::get_secret(), 32, 'jetpack-forms-jwt-hmac-v2' );
 
 		$attributes   = $this->attributes;
 		$this->source = Feedback_Source::get_current( $attributes );
@@ -1147,7 +1148,7 @@ class Contact_Form extends Contact_Form_Shortcode {
 		// Only encrypt the attributes field as it contains sensitive information
 		// Content, hash, and source are not sensitive and can remain unencrypted
 		$plaintext = wp_json_encode( $attributes, JSON_UNESCAPED_SLASHES );
-		$encrypted = self::openssl_encrypt_attributes( $plaintext, $encryption_key ) ?? self::sodium_encrypt( $plaintext, $sodium_key );
+		$encrypted = self::encrypt_attributes( $plaintext );
 
 		// Without encryption no token is issued, and submissions rebuild the form on the server.
 		if ( null === $encrypted ) {
@@ -1156,6 +1157,10 @@ class Contact_Form extends Contact_Form_Shortcode {
 		}
 
 		list( $cipher, $encrypted_blob ) = $encrypted;
+
+		if ( self::SODIUM_CIPHER === $cipher ) {
+			do_action( 'jetpack_forms_log', 'jwt_encrypted_with_sodium' );
+		}
 
 		return JWT::encode(
 			array(
@@ -1168,6 +1173,20 @@ class Contact_Form extends Contact_Form_Shortcode {
 			),
 			$jwt_signing_key
 		);
+	}
+
+	/**
+	 * Encrypt with OpenSSL, or with sodium where OpenSSL is unavailable.
+	 *
+	 * @param string $plaintext The data to encrypt.
+	 * @return array{0: string, 1: string}|null The cipher and the encrypted blob, or null if this server cannot encrypt.
+	 */
+	private static function encrypt_attributes( $plaintext ) {
+		$secret = self::get_secret();
+
+		// Derive separate keys using HKDF for proper key separation and context binding
+		return self::openssl_encrypt_attributes( $plaintext, hash_hkdf( 'sha256', $secret, 32, 'jetpack-forms-aes-gcm-v2' ) )
+			?? self::sodium_encrypt( $plaintext, hash_hkdf( 'sha256', $secret, 32, 'jetpack-forms-secretbox-v2' ) );
 	}
 
 	/**
@@ -1296,7 +1315,6 @@ class Contact_Form extends Contact_Form_Shortcode {
 		try {
 			$nonce     = random_bytes( SODIUM_CRYPTO_SECRETBOX_NONCEBYTES );
 			$encrypted = $nonce . sodium_crypto_secretbox( $plaintext, $nonce, $key );
-			do_action( 'jetpack_forms_log', 'jwt_encrypted_with_sodium' );
 			return array( self::SODIUM_CIPHER, $encrypted );
 		} catch ( \Throwable $e ) {
 			return null;
@@ -1797,15 +1815,11 @@ class Contact_Form extends Contact_Form_Shortcode {
 		$error_messages = $form->get_error_messages();
 		if ( isset( self::$submission_errors[ $id ] ) ) {
 			array_unshift( $error_messages, self::$submission_errors[ $id ] );
+			self::$submission_error_shown = true;
 		}
 
 		if ( $error_messages ) {
-			// There are errors.  Display them
-			$r .= "<div class='form-error'>\n<h3>" . __( 'Error!', 'jetpack-forms' ) . "</h3>\n<ul class='form-errors'>\n";
-			foreach ( $error_messages as $message ) {
-				$r .= "\t<li class='form-error-message'>" . esc_html( $message ) . "</li>\n";
-			}
-			$r .= "</ul>\n</div>\n\n";
+			$r .= self::render_error_messages( $error_messages );
 		}
 
 		if ( $is_reload_after_success && $form->is_response_without_reload_enabled ) {
@@ -4315,12 +4329,13 @@ class Contact_Form extends Contact_Form_Shortcode {
 	 * This method is used to clear the static errors stored in the class.
 	 */
 	public static function reset_errors( $id = null ) {
-		if ( $id && isset( self::$static_errors[ $id ] ) ) {
-			unset( self::$static_errors[ $id ] );
+		if ( $id && ( isset( self::$static_errors[ $id ] ) || isset( self::$submission_errors[ $id ] ) ) ) {
+			unset( self::$static_errors[ $id ], self::$submission_errors[ $id ] );
 			return;
 		}
-		self::$static_errors     = array();
-		self::$submission_errors = array();
+		self::$static_errors          = array();
+		self::$submission_errors      = array();
+		self::$submission_error_shown = false;
 	}
 
 	/**
@@ -4350,6 +4365,32 @@ class Contact_Form extends Contact_Form_Shortcode {
 	 */
 	public static function set_submission_error( $id, $error_message ) {
 		self::$submission_errors[ $id ] = $error_message;
+		add_action( 'wp_footer', array( __CLASS__, 'render_unshown_submission_errors' ) );
+	}
+
+	/**
+	 * Print the submission error at the end of the page when the form did not render again to show it.
+	 *
+	 * @since $$next-version$$
+	 */
+	public static function render_unshown_submission_errors() {
+		if ( self::$submission_errors && ! self::$submission_error_shown ) {
+			echo self::render_error_messages( self::$submission_errors ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in the method.
+		}
+	}
+
+	/**
+	 * Render the errors of a full-page submission.
+	 *
+	 * @param string[] $messages The error messages.
+	 * @return string HTML. `autofocus` scrolls to the errors and announces them, even without JavaScript.
+	 */
+	private static function render_error_messages( $messages ) {
+		$html = "<div class='form-error' tabindex='-1' autofocus data-wp-bind--hidden='context.submissionSuccess'>\n<h3>" . esc_html__( 'Error!', 'jetpack-forms' ) . "</h3>\n<ul class='form-errors'>\n";
+		foreach ( $messages as $message ) {
+			$html .= "\t<li class='form-error-message'>" . esc_html( $message ) . "</li>\n";
+		}
+		return $html . "</ul>\n</div>\n\n";
 	}
 
 	/**

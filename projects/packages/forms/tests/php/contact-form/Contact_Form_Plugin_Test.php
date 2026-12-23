@@ -902,8 +902,34 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 		Contact_Form::reset_errors();
 
 		$this->assertStringContainsString( "<li class='form-error-message'>Your form was not submitted.", $html );
+		$this->assertMatchesRegularExpression( "/<div class='form-error'[^>]* autofocus/", $html, 'The page should scroll to the error.' );
 		$this->assertStringContainsString( 'Typed Name', $html );
 		$this->assertStringContainsString( "name='jetpack_contact_form_jwt'", $html );
+	}
+
+	/**
+	 * The error is printed in the footer only when no form showed it, such as when the form is gone from the page.
+	 */
+	public function test_submission_error_falls_back_to_footer() {
+		global $post;
+
+		$post = get_post( $this->create_published_post( 'Form page.' ) );
+		Contact_Form::set_submission_error( "{$post->ID}-1", 'Not submitted.' );
+		Contact_Form::$forms_context = array();
+
+		Contact_Form::parse( array(), '[contact-field label="Name" type="name" /]' );
+		ob_start();
+		Contact_Form::render_unshown_submission_errors();
+		$before = ob_get_clean();
+
+		Contact_Form::parse( array(), '[contact-field label="Name" type="name" /]' );
+		ob_start();
+		Contact_Form::render_unshown_submission_errors();
+		$after = ob_get_clean();
+		Contact_Form::reset_errors();
+
+		$this->assertStringContainsString( 'Not submitted.', $before );
+		$this->assertSame( '', $after );
 	}
 
 	/**
@@ -915,6 +941,63 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 		return array(
 			'missing' => array( null ),
 			'invalid' => array( 'not-a-token' ),
+		);
+	}
+
+	/**
+	 * A submission that fails after its token check must show why, on the form it came from.
+	 *
+	 * @dataProvider data_provider_late_failures
+	 *
+	 * @param bool        $with_token Whether the submission carries the form's token.
+	 * @param string|null $hash       The posted form hash, or null for the form's own.
+	 * @param string      $expected   The message the form should show.
+	 */
+	#[DataProvider( 'data_provider_late_failures' )]
+	public function test_late_failure_shows_error_on_rendered_form( $with_token, $hash, $expected ) {
+		global $post;
+
+		wp_set_current_user( 0 );
+		add_filter( 'jetpack_forms_require_jwt', '__return_false' );
+		add_filter( 'jetpack_contact_form_is_spam', array( $this, 'return_error_for_test' ) );
+		kses_remove_filters(); // Kses would leave the shortcode's quotes slashed in WorDBless.
+		$post = get_post( $this->create_published_post( '[contact-form][contact-field label="Name" type="name" /][/contact-form]' ) );
+		kses_init_filters();
+		$render = function () use ( $post ) {
+			return apply_filters( 'the_content', $post->post_content );
+		};
+
+		Contact_Form::$forms_context = array();
+		$html                        = $render();
+		preg_match( "/name='contact-form-hash' value='([0-9a-f]+)'/", $html, $form_hash );
+		preg_match( "/name='jetpack_contact_form_jwt' value='([^']+)'/", $html, $jwt );
+		$_POST = array(
+			'action'            => 'grunion-contact-form',
+			'contact-form-id'   => (string) $post->ID,
+			'contact-form-hash' => $hash ?? $form_hash[1],
+			"g{$post->ID}-name" => 'Typed Name',
+		) + ( $with_token ? array( 'jetpack_contact_form_jwt' => $jwt[1] ) : array() );
+
+		// The submission request starts with fresh per-request form state.
+		Contact_Form::$forms         = array();
+		Contact_Form::$forms_context = array();
+		Contact_Form_Plugin::init()->process_form_submission();
+		$html = $render();
+		Contact_Form::reset_errors();
+
+		$this->assertStringContainsString( "<li class='form-error-message'>{$expected}</li>", $html );
+	}
+
+	/**
+	 * Data provider for test_late_failure_shows_error_on_rendered_form.
+	 *
+	 * @return array
+	 */
+	public static function data_provider_late_failures() {
+		return array(
+			'aborted by the spam check'                 => array( true, null, 'check_spam form submission.' ),
+			'aborted by the spam check without a token' => array( false, null, 'check_spam form submission.' ),
+			'form not found without a token'            => array( false, 'abcdef', 'An error occurred. Please try again later.' ),
 		);
 	}
 
