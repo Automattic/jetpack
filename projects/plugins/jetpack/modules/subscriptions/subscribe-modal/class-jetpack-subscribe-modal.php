@@ -8,7 +8,6 @@
 
 use Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Abstract_Token_Subscription_Service;
 use Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules;
-use const Automattic\Jetpack\Extensions\Subscriptions\META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
@@ -278,23 +277,15 @@ HTML;
 		if ( ! Subscribe_Form_Rules::shows_on_current_page( 'modal' ) ) {
 			return false;
 		}
-		if ( defined( 'Automattic\\Jetpack\\Extensions\\Subscriptions\\META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS' ) ) {
-			$access_level = get_post_meta( $post->ID, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, true );
-		} else {
-			$access_level = get_post_meta( $post->ID, '_jetpack_newsletter_access', true );
-		}
-		require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/_inc/subscription-service/include.php';
-		$is_accessible_by_everyone = Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY === $access_level || empty( $access_level );
-		if ( ! $is_accessible_by_everyone ) {
+		require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships.php';
+		$access_level = Jetpack_Memberships::get_post_access_level( $post->ID );
+
+		if ( Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY !== $access_level ) {
 			return false;
 		}
 
-		// Don't show if user is subscribed to blog or awaiting subscription confirmation.
 		require_once __DIR__ . '/../views.php';
-		if ( ! class_exists( 'Jetpack_Memberships' ) || Jetpack_Memberships::is_current_user_subscribed() || Jetpack_Memberships::user_is_pending_subscriber() ) {
-			return false;
-		}
-		return true;
+		return ! Jetpack_Memberships::is_current_user_subscribed() && ! Jetpack_Memberships::user_is_pending_subscriber();
 	}
 }
 

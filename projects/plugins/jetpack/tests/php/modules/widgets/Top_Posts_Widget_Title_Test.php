@@ -14,6 +14,15 @@ require_once __DIR__ . '/../../../../modules/widgets/top-posts.php';
 class Top_Posts_Widget_Title_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 
+	public function set_up() {
+		parent::set_up();
+
+		// Isolated tests can reset the database and reuse post IDs still cached in this process.
+		if ( class_exists( 'Jetpack_Memberships', false ) ) {
+			Jetpack_Memberships::clear_post_access_level_cache();
+		}
+	}
+
 	/**
 	 * An untitled post is named after the start of its body only when the body is public.
 	 *

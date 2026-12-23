@@ -10,7 +10,6 @@
 use Automattic\Jetpack\Comments\Comments;
 use Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Abstract_Token_Subscription_Service;
 use Automattic\Jetpack\Status\Host;
-use const Automattic\Jetpack\Extensions\Subscriptions\META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
@@ -198,19 +197,10 @@ HTML;
 			return false;
 		}
 
-		if ( defined( 'Automattic\\Jetpack\\Extensions\\Subscriptions\\META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS' ) ) {
-			$access_level = get_post_meta( $post->ID, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, true );
-		} else {
-			$access_level = get_post_meta( $post->ID, '_jetpack_newsletter_access', true );
-		}
-		require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/_inc/subscription-service/include.php';
-		$is_accessible_by_everyone = Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY === $access_level || empty( $access_level );
+		require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships.php';
+		$access_level = Jetpack_Memberships::get_post_access_level( $post->ID );
 
-		if ( ! $is_accessible_by_everyone ) {
-			return false;
-		}
-
-		return true;
+		return Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY === $access_level;
 	}
 }
 

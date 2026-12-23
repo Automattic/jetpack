@@ -8,6 +8,8 @@
 namespace Automattic\Jetpack\SEO;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use WP_Post;
 
 /**
@@ -52,6 +54,24 @@ class ContentGateTest extends SeoTestCase {
 	 */
 	public function test_plain_post_is_not_gated() {
 		$this->assertFalse( Content_Gate::is_gated( $this->make_post() ) );
+	}
+
+	/**
+	 * Keep the host class and plugin path out of the standalone tests.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_preview_loads_memberships_and_resolves_the_requested_post() {
+		$locked          = $this->make_post();
+		$GLOBALS['post'] = $this->make_post();
+		define( 'JETPACK_TEST_GATED_POST_ID', $locked->ID );
+		define( 'JETPACK__PLUGIN_DIR', __DIR__ . '/stubs/' );
+
+		$this->assertTrue( Content_Gate::is_gated( $locked ) );
+		$this->assertFalse( Content_Gate::is_gated() );
 	}
 
 	/**
