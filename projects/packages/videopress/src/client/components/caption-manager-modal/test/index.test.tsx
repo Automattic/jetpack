@@ -173,8 +173,8 @@ jest.mock( '@wordpress/components', () => ( {
 			{ renderProp( { openFileDialog: jest.fn() } ) }
 		</>
 	),
-	Modal: ( { children, title, onRequestClose } ) => (
-		<div role="dialog" aria-label={ title }>
+	Modal: ( { children, title, onRequestClose, className } ) => (
+		<div role="dialog" aria-label={ title } className={ className }>
 			<button aria-label="Close dialog" onClick={ onRequestClose }>
 				Close dialog
 			</button>
@@ -1668,6 +1668,62 @@ describe( 'CaptionManagerModal', () => {
 
 		expect( screen.getByRole( 'alert' ) ).toHaveTextContent( /Accepted formats: \.vtt, \.srt/ );
 		expect( screen.queryByText( 'Upload track' ) ).not.toBeInTheDocument();
+	} );
+
+	describe( 'file drops outside the DropZone', () => {
+		const dispatchFileDrop = ( target: Element | Window, type: string, files: File[] ) => {
+			const event = new Event( type, { bubbles: true, cancelable: true } );
+			Object.defineProperty( event, 'dataTransfer', { value: { types: [ 'Files' ], files } } );
+			act( () => {
+				target.dispatchEvent( event );
+			} );
+			return event;
+		};
+		const subtitleFile = () => new File( [ 'WEBVTT' ], 'subs.vtt', { type: 'text/vtt' } );
+
+		it( 'accepts a subtitle file dropped on the modal frame', async () => {
+			render( <CaptionManagerModal { ...defaultProps } tracks={ [] } /> );
+			await waitFor( () =>
+				expect( screen.queryByText( /Loading subtitle tracks/ ) ).not.toBeInTheDocument()
+			);
+
+			dispatchFileDrop( screen.getByRole( 'dialog' ), 'drop', [ subtitleFile() ] );
+
+			expect( screen.getByText( 'Upload track' ) ).toBeInTheDocument();
+		} );
+
+		it( 'stops a file dropped outside the modal from opening the browser default', async () => {
+			render( <CaptionManagerModal { ...defaultProps } tracks={ [] } /> );
+
+			const event = dispatchFileDrop( document.body, 'drop', [ subtitleFile() ] );
+
+			expect( event.defaultPrevented ).toBe( true );
+			expect( screen.queryByText( 'Upload track' ) ).not.toBeInTheDocument();
+		} );
+
+		it( 'leaves a drop the DropZone already handled to the DropZone', async () => {
+			render( <CaptionManagerModal { ...defaultProps } tracks={ [] } /> );
+			const dialog = screen.getByRole( 'dialog' );
+			const handledInside = ( event: Event ) => event.preventDefault();
+			dialog.addEventListener( 'drop', handledInside );
+
+			dispatchFileDrop( dialog, 'drop', [ subtitleFile() ] );
+			dialog.removeEventListener( 'drop', handledInside );
+
+			expect( screen.queryByText( 'Upload track' ) ).not.toBeInTheDocument();
+		} );
+
+		it( 'does not intercept a drag that carries no files', async () => {
+			render( <CaptionManagerModal { ...defaultProps } tracks={ [] } /> );
+			const event = new Event( 'drop', { bubbles: true, cancelable: true } );
+			Object.defineProperty( event, 'dataTransfer', { value: { types: [ 'text/plain' ] } } );
+
+			act( () => {
+				document.body.dispatchEvent( event );
+			} );
+
+			expect( event.defaultPrevented ).toBe( false );
+		} );
 	} );
 
 	it( 'guards a file drop behind the discard prompt while cue edits are unsaved', async () => {
