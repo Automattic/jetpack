@@ -340,6 +340,10 @@ class Jetpack_Subscriptions_Widget extends WP_Widget {
 				case 'subscribed':
 					$message = __( 'Hey! You were already subscribed.', 'jetpack' );
 					break;
+				case 'resumed':
+					/* translators: %s is the URL of the reader's email settings. */
+					$message = sprintf( __( 'You’re subscribed and will get emails from this site. Emails from your other subscriptions are still off. <a href="%s">Manage email settings</a>', 'jetpack' ), 'https://wordpress.com/me/notifications/subscriptions' );
+					break;
 				case 'pending':
 					$message = __( 'It seems you already tried to subscribe. We just sent you another email so you can confirm the subscription.', 'jetpack' );
 					break;
@@ -640,6 +644,7 @@ class Jetpack_Subscriptions_Widget extends WP_Widget {
 					'flooded',
 					'spammed',
 					'subscribed',
+					'resumed',
 					'pending',
 				),
 				true
