@@ -12,6 +12,8 @@ import { subpageHref } from '$lib/modern/routes';
 import { recordBoostEvent } from '$lib/utils/analytics';
 import styles from './modern-critical-css-status.module.scss';
 
+export const CRITICAL_CSS_STATUS_ID = 'jb-critical-css-status';
+
 type Props = {
 	cssState: CriticalCssState;
 	isGenerating: boolean;
@@ -36,7 +38,12 @@ export default function ModernCriticalCssStatus( { cssState, isGenerating, progr
 
 	return (
 		<Stack direction="column" gap="md">
-			<div className={ styles.well } data-testid="critical-css-meta">
+			<div
+				id={ CRITICAL_CSS_STATUS_ID }
+				className={ styles.well }
+				tabIndex={ -1 }
+				data-testid="critical-css-meta"
+			>
 				<Stack direction="column" gap="sm">
 					<Stack direction="row" justify="space-between" align="center" gap="sm">
 						<Stack direction="row" align="center" gap="sm">

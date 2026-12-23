@@ -46,6 +46,7 @@ export const ONBOARDING_CHANGE_EVENT = 'jetpack-boost:onboarding-change';
 // Keep this slot ID stable for the webpack composition; it now sits below Overview.
 export const SETTINGS_SLOT_ID = 'jb-settings-tab-mount';
 export const SUBPAGE_SLOT_ID = 'jb-subpage-mount';
+export const TOP_NOTICE_SLOT_ID = 'jb-top-notice-mount';
 
 /**
  * Split a hash into its path and query, tolerating `#`, `#/` and trailing slashes.

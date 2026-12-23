@@ -5,6 +5,10 @@
 // <reference types ="@types/jquery"/>
 
 declare global {
+	interface Window {
+		jetpackMenuBadges?: { setCount: ( menuSlug: string, count: number ) => void };
+	}
+
 	const wpApiSettings: {
 		root: string;
 		nonce: string;
