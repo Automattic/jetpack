@@ -388,7 +388,9 @@ describe( 'SchemaCard', () => {
 			renderCard();
 			expandCard();
 
-			const buttons = screen.getAllByRole( 'button', { name: /^(gravatar|example)\.com\// } );
+			const buttons = within( screen.getByRole( 'group', { name: 'Fill in with' } ) ).getAllByRole(
+				'button'
+			);
 			expect( buttons.map( button => button.textContent ) ).toEqual( labels );
 			// eslint-disable-next-line testing-library/prefer-user-event -- single click; see note above.
 			fireEvent.click( buttons[ 0 ] );

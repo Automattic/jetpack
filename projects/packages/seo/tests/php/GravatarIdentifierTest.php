@@ -55,6 +55,7 @@ class GravatarIdentifierTest extends SeoTestCase {
 		delete_option( Schema_Settings::OPTION_NAME );
 		remove_all_filters( 'pre_http_request' );
 		remove_filter( 'rsm_jetpack_seo', '__return_true' );
+		remove_filter( 'jetpack_disable_seo_tools', '__return_true' );
 		self::set_seo_tools_active( true );
 		parent::tearDown();
 	}
@@ -196,10 +197,11 @@ class GravatarIdentifierTest extends SeoTestCase {
 
 	public static function settings_screens() {
 		return array(
-			'organization site'          => array( 'organization', '', true, false ),
-			'person, SEO tools off'      => array( 'person', '', false, false ),
-			'person, blank identifier'   => array( 'person', '', true, true ),
-			'person, its own identifier' => array( 'person', 'https://jane.example/#me', true, true ),
+			'organization site'                => array( 'organization', '', 'on', false ),
+			'person, SEO tools off'            => array( 'person', '', 'off', false ),
+			'person, paused by another plugin' => array( 'person', '', 'paused', false ),
+			'person, blank identifier'         => array( 'person', '', 'on', true ),
+			'person, its own identifier'       => array( 'person', 'https://jane.example/#me', 'on', true ),
 		);
 	}
 
@@ -207,13 +209,16 @@ class GravatarIdentifierTest extends SeoTestCase {
 	 * @dataProvider settings_screens
 	 * @param string $represents What the site represents.
 	 * @param string $identifier The saved Person identifier.
-	 * @param bool   $tools_on   Whether SEO tools are on.
+	 * @param string $tools      SEO tools: on, off, or paused by another SEO plugin.
 	 * @param bool   $asks       Whether the settings screen asks Gravatar.
 	 */
 	#[DataProvider( 'settings_screens' )]
-	public function test_only_sites_publishing_a_person_ask_from_the_settings_screen( $represents, $identifier, $tools_on, $asks ) {
+	public function test_only_sites_publishing_a_person_ask_from_the_settings_screen( $represents, $identifier, $tools, $asks ) {
 		add_filter( 'rsm_jetpack_seo', '__return_true' );
-		self::set_seo_tools_active( $tools_on );
+		self::set_seo_tools_active( 'off' !== $tools );
+		if ( 'paused' === $tools ) {
+			add_filter( 'jetpack_disable_seo_tools', '__return_true' );
+		}
 		$this->gravatar_answers( 200, '{"profile_url":"https://gravatar.com/janedemo"}' );
 		Schema_Settings::update(
 			array(

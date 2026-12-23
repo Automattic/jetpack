@@ -12,6 +12,7 @@ import type { FC } from 'react';
 
 const saveLabel = __( 'Save', 'jetpack-seo' );
 const SAVE_ERROR_ID = 'jetpack-seo-settings-person-save-error';
+const FILL_LABEL_ID = 'jetpack-seo-settings-person-identifier-fill';
 
 interface Props {
 	/** The schema-settings form controller, owned by the Schema card group. */
@@ -94,10 +95,16 @@ const PersonSection: FC< Props > = ( { form, disabled = false, disabledReasonId 
 				</div>
 				{ /* Same look as the title-part buttons in title-structure-field.tsx; each replaces the field. */ }
 				<Stack direction="column" gap="xs">
-					<Text variant="body-sm" className={ styles.muted }>
+					<Text variant="body-sm" className={ styles.muted } id={ FILL_LABEL_ID }>
 						{ __( 'Fill in with', 'jetpack-seo' ) }
 					</Text>
-					<Stack direction="row" gap="xs" wrap="wrap">
+					<Stack
+						direction="row"
+						gap="xs"
+						wrap="wrap"
+						role="group"
+						aria-labelledby={ FILL_LABEL_ID }
+					>
 						{ [ personDefaults.gravatar, personDefaults.identifier ].filter( Boolean ).map( url => (
 							<Button
 								key={ url }
@@ -105,6 +112,7 @@ const PersonSection: FC< Props > = ( { form, disabled = false, disabledReasonId 
 								tone="neutral"
 								size="small"
 								disabled={ disabled || isSaving }
+								aria-describedby={ disabled ? disabledReasonId : undefined }
 								onClick={ () => setPersonField( { identifier: url } ) }
 							>
 								{ url.replace( /^https?:\/\//, '' ) }

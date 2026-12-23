@@ -71,7 +71,7 @@ class Schema_Settings {
 					// What a blank identifier publishes.
 					'identifier'  => Schema_Node_Ids::site_person( '' ),
 					// Offered as a fill-in button; only sites that publish a Person ask Gravatar.
-					'gravatar'    => 'person' === $stored['siteRepresents'] && Initializer::is_seo_tools_active()
+					'gravatar'    => 'person' === $stored['siteRepresents'] && Initializer::is_seo_tools_active() && Seo_Tools::is_enabled()
 						? Gravatar_Identifier::url()
 						: '',
 				),
