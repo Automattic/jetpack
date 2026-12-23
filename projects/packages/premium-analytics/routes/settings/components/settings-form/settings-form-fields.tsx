@@ -41,7 +41,7 @@ export function getFields( roles: SiteRole[] ): Field< Partial< StatsSettings > 
 			description: (
 				<>
 					{ __(
-						'Displays a 48-hour traffic snapshot and information on your site activity, including visitors and popular posts or pages.',
+						'Displays your daily views for the last 7 days, with total views and visitors on hover.',
 						'jetpack-premium-analytics-pkg'
 					) }{ ' ' }
 					<Link href={ `${ CONFIGURE_STATS_URL }#see-a-48-hour-traffic-snapshot` } openInNewTab>
