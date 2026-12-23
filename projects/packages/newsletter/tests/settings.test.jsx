@@ -627,7 +627,10 @@ describe( 'NewsletterSettingsApp', () => {
 			expect( emailContentProps.current.data.wpcom_featured_image_in_email ).toBe( true );
 		} );
 
-		it( 'reverts the cached setting when an auto-save fails while unmounted', async () => {
+		it.each( [
+			[ 'while unmounted', false ],
+			[ 'after returning to the settings tab', true ],
+		] )( 'reverts the setting when an auto-save fails %s', async ( _when, remountBeforeFail ) => {
 			let failSave;
 			updateSettings.mockReturnValueOnce(
 				new Promise( ( resolve, reject ) => {
@@ -641,12 +644,17 @@ describe( 'NewsletterSettingsApp', () => {
 				emailContentProps.current.onChange( { wpcom_featured_image_in_email: true } );
 			} );
 			view.unmount();
+
+			fetchSettings.mockReturnValueOnce( new Promise( () => {} ) );
+			if ( remountBeforeFail ) {
+				render( <NewsletterSettingsBody /> );
+			}
 			await act( async () => {
 				failSave( new Error( 'Network error' ) );
 			} );
-
-			fetchSettings.mockReturnValueOnce( new Promise( () => {} ) );
-			render( <NewsletterSettingsBody /> );
+			if ( ! remountBeforeFail ) {
+				render( <NewsletterSettingsBody /> );
+			}
 
 			expect( console ).toHaveErrored();
 			expect( emailContentProps.current.data.wpcom_featured_image_in_email ).toBe( false );
@@ -682,7 +690,6 @@ describe( 'NewsletterSettingsApp', () => {
 
 		it( 'waits for an in-flight auto-save across a tab switch before refreshing or sending the next save', async () => {
 			let finishFirstSave;
-			let finishRefresh;
 			updateSettings
 				.mockReturnValueOnce(
 					new Promise( resolve => {
@@ -698,11 +705,7 @@ describe( 'NewsletterSettingsApp', () => {
 			} );
 			view.unmount();
 
-			fetchSettings.mockReturnValueOnce(
-				new Promise( resolve => {
-					finishRefresh = resolve;
-				} )
-			);
+			fetchSettings.mockReturnValueOnce( new Promise( () => {} ) );
 			render( <NewsletterSettingsBody /> );
 			await act( async () => {
 				emailBylineProps.current.onChange( { jetpack_author_in_email: true } );
@@ -718,11 +721,28 @@ describe( 'NewsletterSettingsApp', () => {
 
 			expect( fetchSettings ).toHaveBeenCalledTimes( 2 );
 			expect( updateSettings ).toHaveBeenNthCalledWith( 2, { jetpack_author_in_email: true } );
+		} );
 
+		it( 'keeps an auto-save made while a background refresh is in flight', async () => {
+			let finishRefresh;
+			updateSettings.mockResolvedValueOnce( {} );
+			const view = render( <NewsletterSettingsBody /> );
+			await waitFor( () => expect( emailBylineProps.current ).not.toBeNull() );
+			view.unmount();
+
+			fetchSettings.mockReturnValueOnce(
+				new Promise( resolve => {
+					finishRefresh = resolve;
+				} )
+			);
+			render( <NewsletterSettingsBody /> );
+
+			await act( async () => {
+				emailBylineProps.current.onChange( { jetpack_author_in_email: true } );
+			} );
 			await act( async () => {
 				finishRefresh( {
 					...defaultSettings,
-					wpcom_featured_image_in_email: true,
 					jetpack_author_in_email: false,
 				} );
 			} );
