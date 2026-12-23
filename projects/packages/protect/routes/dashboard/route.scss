@@ -1,5 +1,6 @@
 @use "sass:meta";
 @use "@automattic/jetpack-base-styles/admin-page-layout" as *;
+@use "@automattic/jetpack-base-styles/admin-page-widths" as widths;
 @include meta.load-css("@wordpress/dataviews/build-style/style.css");
 
 // Shared Jetpack layout: fixed header and tab strip, scrolling middle.
@@ -41,9 +42,15 @@ body.toplevel_page_jetpack-protect {
 	flex-direction: column;
 	gap: var(--wpds-dimension-gap-lg);
 
-	// The 660px column of the other Jetpack settings screens.
+	&--overview,
+	.jp-protect-dashboard__body:has(&--overview) > .jp-protect-dashboard__notice {
+		box-sizing: border-box;
+		max-inline-size: widths.$overview;
+		margin-inline: auto;
+	}
+
 	&--settings {
-		max-inline-size: 660px;
+		max-inline-size: widths.$settings;
 		margin-inline: auto;
 	}
 }

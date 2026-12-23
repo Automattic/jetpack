@@ -40,7 +40,7 @@ beforeEach( () => {
 } );
 
 describe( 'useAddSubscribersMutation', () => {
-	it( 'forwards selected category ids alongside the emails', async () => {
+	it( 'forwards selected category ids and the welcome email choice alongside the emails', async () => {
 		mockAddSubscribers.mockResolvedValue( { upload_id: 99 } );
 
 		const { result, invalidateSpy } = renderMutation();
@@ -48,12 +48,14 @@ describe( 'useAddSubscribersMutation', () => {
 			await result.current.mutateAsync( {
 				emails: [ 'one@example.com', 'two@example.com' ],
 				categories: [ 3, 8 ],
+				sendWelcomeEmail: false,
 			} );
 		} );
 
 		expect( mockAddSubscribers ).toHaveBeenCalledWith(
 			[ 'one@example.com', 'two@example.com' ],
-			[ 3, 8 ]
+			[ 3, 8 ],
+			false
 		);
 		expect( invalidateSpy ).toHaveBeenCalledWith( { queryKey: [ 'subscribers' ] } );
 		// The snackbar counts emails, not categories.
@@ -61,7 +63,7 @@ describe( 'useAddSubscribersMutation', () => {
 		expect( mockCreateSuccessNotice.mock.calls[ 0 ][ 0 ] ).toContain( '2' );
 	} );
 
-	it( 'passes undefined categories through untouched for a plain import', async () => {
+	it( 'passes undefined categories and welcome email choice through untouched for a plain import', async () => {
 		mockAddSubscribers.mockResolvedValue( { upload_id: 100 } );
 
 		const { result } = renderMutation();
@@ -69,7 +71,11 @@ describe( 'useAddSubscribersMutation', () => {
 			await result.current.mutateAsync( { emails: [ 'reader@example.com' ] } );
 		} );
 
-		expect( mockAddSubscribers ).toHaveBeenCalledWith( [ 'reader@example.com' ], undefined );
+		expect( mockAddSubscribers ).toHaveBeenCalledWith(
+			[ 'reader@example.com' ],
+			undefined,
+			undefined
+		);
 	} );
 
 	it( 'surfaces an error notice when the import fails', async () => {

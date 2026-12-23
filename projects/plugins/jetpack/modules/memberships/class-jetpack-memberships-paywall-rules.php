@@ -49,6 +49,26 @@ class Jetpack_Memberships_Paywall_Rules {
 				'owner'       => 'jetpack-newsletter',
 			)
 		);
+		add_filter(
+			'jetpack_admin_js_script_data',
+			static function ( $data ) {
+				if ( isset( $data['newsletter']['setupPaymentPlansUrl'] ) && self::is_enabled() && current_user_can( 'manage_options' ) && ( new Host() )->is_wpcom_platform() ) {
+					require_once __DIR__ . '/class-jetpack-memberships.php';
+					$data['newsletter']['paywallRules'] = array(
+						'canEdit' => self::plan_allows_editing(),
+						'tiers'   => array_map(
+							static fn( $id ) => array(
+								'id'   => $id,
+								'name' => get_the_title( $id ),
+							),
+							self::monthly_tier_ids()
+						),
+					);
+				}
+				return $data;
+			},
+			20
+		);
 		add_action( 'delete_term', array( __CLASS__, 'on_delete_term' ), 10, 3 );
 		add_filter( 'pre_option_' . self::OPTION, array( __CLASS__, 'read_persistent_rules' ), 10, 3 );
 		// Returning the old value stops update_option() if its own read failed.

@@ -409,7 +409,6 @@
 	"projects/plugins/jetpack/extensions/shared/components/loading-posts-grid/index.jsx",
 	"projects/plugins/jetpack/extensions/shared/components/product-management-controls/inspector-control.jsx",
 	"projects/plugins/jetpack/extensions/shared/memberships/settings.tsx",
-	"projects/plugins/jetpack/extensions/shared/memberships/subscribers-affirmation.tsx",
 	"projects/plugins/jetpack/extensions/shared/memberships/utils.jsx",
 	"projects/plugins/jetpack/extensions/shared/width-panel.jsx",
 	"projects/plugins/jetpack/modules/subscriptions/email-design-editor/src/index.jsx",

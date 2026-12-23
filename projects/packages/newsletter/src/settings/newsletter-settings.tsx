@@ -39,6 +39,7 @@ import {
 	SubscriptionsSection,
 	WelcomeEmailSection,
 } from './sections';
+import PaywallRulesSection from './sections/paywall-rules-section';
 import { getRulesSaveProperties } from './sections/placement-rules';
 import type { NewsletterSettings } from './types';
 import type { JSX } from 'react';
@@ -162,6 +163,7 @@ export function NewsletterSettingsBody( {
 	const [ savedData, setSavedData ] = useState< NewsletterSettings | null >(
 		() => cachedSavedSettings
 	);
+	const [ paywall, setPaywall ] = useState< NewsletterSettings[ 'jetpack_paywall_rules' ] >();
 	const [ isLoading, setIsLoading ] = useState( () => ! cachedSettings );
 	const [ error, setError ] = useState< string | null >( null );
 
@@ -271,6 +273,7 @@ export function NewsletterSettingsBody( {
 			.then( ( settings: Record< string, unknown > ) => {
 				const normalized = normalizeSettings( settings );
 				setData( normalized );
+				setPaywall( normalized.jetpack_paywall_rules );
 				// Server truth on load is both the optimistic value and the saved baseline.
 				setSavedData( normalized );
 				setIsLoading( false );
@@ -660,6 +663,19 @@ export function NewsletterSettingsBody( {
 		return null;
 	}
 
+	const paywallCard = paywall && newsletterScriptData?.paywallRules && (
+		<PaywallRulesSection
+			state={ paywall }
+			options={ {
+				...newsletterScriptData.paywallRules,
+				hasActivePlan: data.newsletter_has_active_plan,
+			} }
+			onChange={ setPaywall }
+			onSuccess={ createSuccessNotice }
+			plansUrl={ newsletterScriptData.setupPaymentPlansUrl }
+		/>
+	);
+
 	return (
 		<CategoriesProvider>
 			{ ! hasConnectedOwner && (
@@ -691,6 +707,7 @@ export function NewsletterSettingsBody( {
 									isNewsletterEnabled={ data.subscriptions }
 									hasActivePlan={ data.newsletter_has_active_plan }
 								/>
+								{ paywallCard }
 
 								<EmailDefaultsSection
 									data={ data }
@@ -790,6 +807,7 @@ export function NewsletterSettingsBody( {
 										isNewsletterEnabled={ data.subscriptions }
 										hasActivePlan={ data.newsletter_has_active_plan }
 									/>
+									{ paywallCard }
 
 									<NewsletterCategoriesSection
 										data={ data }
