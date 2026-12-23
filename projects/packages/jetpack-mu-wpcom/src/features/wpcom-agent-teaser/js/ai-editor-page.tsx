@@ -12,6 +12,7 @@ declare global {
 		/** WPCOM_Agent_Teaser_AI_Editor_Page::INITIAL_STATE_VAR. */
 		wpcomAgentTeaserAiEditorInitialState: {
 			variation: string;
+			isA11n: boolean;
 			upgradeUrl: string;
 			videoUrl: string;
 			posterUrl: string;
@@ -29,12 +30,16 @@ const SECTION = 'ai-editor-page';
  * @return The page.
  */
 export function AiEditorPage() {
-	const { variation, upgradeUrl, videoUrl, posterUrl, tourUrl } =
+	const { variation, isA11n, upgradeUrl, videoUrl, posterUrl, tourUrl } =
 		window.wpcomAgentTeaserAiEditorInitialState;
 
 	useEffect( () => {
-		recordTeaserEvent( 'calypso_agents_manager_teaser_view', { section: SECTION, variation } );
-	}, [ variation ] );
+		recordTeaserEvent( 'calypso_agents_manager_teaser_view', {
+			section: SECTION,
+			variation,
+			is_a11n: isA11n,
+		} );
+	}, [ variation, isA11n ] );
 
 	return (
 		<Stack
@@ -65,7 +70,12 @@ export function AiEditorPage() {
 			</Stack>
 			<Stack direction="column" align="center" gap="md">
 				<Stack gap="md" justify="center" wrap="wrap">
-					<AgentTeaserUpgradeLink href={ upgradeUrl } section={ SECTION } variation={ variation } />
+					<AgentTeaserUpgradeLink
+						href={ upgradeUrl }
+						section={ SECTION }
+						variation={ variation }
+						isA11n={ isA11n }
+					/>
 					<ButtonLink variant="outline" href={ tourUrl } openInNewTab rel="noopener noreferrer">
 						{ __( 'Watch the full tour', 'jetpack-mu-wpcom' ) }
 					</ButtonLink>
