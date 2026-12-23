@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Jetpack AI: Stop showing the free plan upgrade prompt in the editor's "Improve with AI" panel when a paid plan reaches its fair usage limit.
