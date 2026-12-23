@@ -77,10 +77,6 @@ function wpcomsh_map_feature_cap( $caps, $cap ) {
 				break;
 			}
 
-			if ( 'install_plugins' === $cap && wpcomsh_is_opening_add_plugins_screen() ) {
-				break;
-			}
-
 			if ( ! wpcom_site_has_feature( WPCOM_Features::INSTALL_PLUGINS ) ) {
 				$caps[] = 'do_not_allow';
 			}
@@ -102,18 +98,6 @@ function wpcomsh_map_feature_cap( $caps, $cap ) {
 	return $caps;
 }
 add_filter( 'map_meta_cap', 'wpcomsh_map_feature_cap', 10, 2 );
-
-/**
- * Whether core is checking who can open the Add Plugins screen, or search it.
- *
- * Over once the screen sets up its tabs, so nothing it draws offers to install a plugin.
- *
- * @return bool
- */
-function wpcomsh_is_opening_add_plugins_screen() {
-	return ( did_action( 'load-plugin-install.php' ) || doing_action( 'wp_ajax_search-install-plugins' ) )
-		&& ! did_filter( 'install_plugins_tabs' );
-}
 
 /**
  * Whether the current request is an XML-RPC request from Calypso to list plugins.
@@ -357,7 +341,7 @@ add_filter( 'upload_mimes', 'wpcomsh_maybe_restrict_mimetypes', PHP_INT_MAX );
 /**
  * Redirected plugin-install.php to Calypso on sites without the MANAGE_PLUGINS feature.
  *
- * @deprecated $$next-version$$ Add Plugins sells the upgrade in wp-admin.
+ * @deprecated $$next-version$$ The Add Plugins screen stays in wp-admin.
  */
 function wpcomsh_maybe_redirect_to_calypso_plugin_pages() {
 	_deprecated_function( __FUNCTION__, 'wpcomsh-$$next-version$$' );

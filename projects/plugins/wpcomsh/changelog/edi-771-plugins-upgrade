@@ -1,4 +1,0 @@
-Significance: minor
-Type: changed
-
-Plugins: Open the Add Plugins screen in wp-admin on sites whose plan can't install plugins, instead of leading to Calypso.

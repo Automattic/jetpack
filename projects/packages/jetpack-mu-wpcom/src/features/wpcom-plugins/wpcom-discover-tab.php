@@ -562,9 +562,7 @@ function wpcom_discover_upgrade_url() {
 	global $tab;
 
 	$site = (string) wp_parse_url( home_url(), PHP_URL_HOST );
-	// The details modal is a tab too, but no page to come back to.
-	$from = $tab && 'plugin-information' !== $tab ? (string) $tab : WPCOM_DISCOVER_TAB;
-	$back = set_url_scheme( wpcom_marketplace_url( array( 'tab' => $from ) ), 'https' );
+	$back = set_url_scheme( wpcom_marketplace_url( array( 'tab' => $tab ? (string) $tab : WPCOM_DISCOVER_TAB ) ), 'https' );
 
 	if ( wpcom_discover_upgrades_to_checkout() ) {
 		return wpcom_marketplace_url(
@@ -608,38 +606,8 @@ function wpcom_discover_banner_start( $screen ) {
 
 	add_action( 'admin_enqueue_scripts', 'wpcom_discover_banner_assets' );
 	add_filter( 'install_plugins_tabs', 'wpcom_discover_banner_hook_tabs', 99 );
-
-	// Simple sites draw their own buttons, which sell the plan already.
-	if ( ! ( defined( 'IS_WPCOM' ) && IS_WPCOM ) ) {
-		add_filter( 'plugin_install_action_links', 'wpcom_discover_upgrade_action_links', 10, 2 );
-		add_filter( 'wpcom_marketplace_checkout_url', 'wpcom_discover_upgrade_url', 10, 0 );
-	}
 }
 add_action( 'current_screen', 'wpcom_discover_banner_start' );
-
-/**
- * Puts an Upgrade button where core has no Install Now for a user who can't install plugins.
- *
- * @param string[] $links  Card action links, the install button first.
- * @param array    $plugin Plugin data.
- * @return string[]
- */
-function wpcom_discover_upgrade_action_links( $links, $plugin ) {
-	if ( ! is_array( $links ) || ! empty( $plugin['wpcom_marketplace'] ) || wpcom_marketplace_is_installed( $plugin ) ) {
-		return $links;
-	}
-
-	$links[0] = sprintf(
-		'<a class="button button-compact wpcom-plugin-install-upgrade" href="%1$s" data-slug="%2$s" aria-label="%3$s">%4$s</a>',
-		esc_url( wpcom_discover_upgrade_url() ),
-		esc_attr( (string) ( $plugin['slug'] ?? '' ) ),
-		/* translators: %s: Plugin name. */
-		esc_attr( sprintf( __( 'Upgrade your plan to install %s', 'jetpack-mu-wpcom' ), wp_strip_all_tags( (string) ( $plugin['name'] ?? '' ) ) ) ),
-		esc_html__( 'Upgrade', 'jetpack-mu-wpcom' )
-	);
-
-	return $links;
-}
 
 /**
  * Has each tab draw the banner first. Core has no hook that every tab fires, only one per tab.
