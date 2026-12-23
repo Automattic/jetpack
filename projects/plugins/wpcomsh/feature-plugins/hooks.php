@@ -339,15 +339,6 @@ function wpcomsh_maybe_restrict_mimetypes( $mimes ) {
 add_filter( 'upload_mimes', 'wpcomsh_maybe_restrict_mimetypes', PHP_INT_MAX );
 
 /**
- * Redirected plugin-install.php to Calypso on sites without the MANAGE_PLUGINS feature.
- *
- * @deprecated $$next-version$$ The Add Plugins screen stays in wp-admin.
- */
-function wpcomsh_maybe_redirect_to_calypso_plugin_pages() {
-	_deprecated_function( __FUNCTION__, 'wpcomsh-$$next-version$$' );
-}
-
-/**
  * This function manages the feature that allows the user to hide the "WP.com Footer Credit".
  * The footer credit feature lives in a separate platform-agnostic repository, so we rely on filters to manage it.
  * Pressable Footer Credit repository: https://github.com/Automattic/at-pressable-footer-credit

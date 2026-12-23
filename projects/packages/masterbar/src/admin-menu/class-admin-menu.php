@@ -126,15 +126,6 @@ class Admin_Menu extends Base_Admin_Menu {
 	}
 
 	/**
-	 * Adds Plugins menu.
-	 *
-	 * @deprecated $$next-version$$ The Plugins menu stays in wp-admin.
-	 */
-	public function add_plugins_menu() {
-		_deprecated_function( __METHOD__, 'jetpack-masterbar-$$next-version$$' );
-	}
-
-	/**
 	 * Adds Users menu.
 	 */
 	public function add_users_menu() {

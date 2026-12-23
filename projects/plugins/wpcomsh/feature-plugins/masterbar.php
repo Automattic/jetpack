@@ -166,30 +166,6 @@ function wpcomsh_is_site_sticker_active( $sticker_name ) {
 }
 
 /**
- * Got the Calypso Plugins marketplace URL to send a plugin-install.php request to.
- *
- * @deprecated $$next-version$$ The Add Plugins screen stays in wp-admin.
- *
- * @return null
- */
-function wpcomsh_get_plugin_install_calypso_url() {
-	_deprecated_function( __FUNCTION__, 'wpcomsh-$$next-version$$' );
-
-	return null;
-}
-
-/**
- * Redirected the Add New plugin screen to the Calypso Plugins marketplace.
- *
- * @deprecated $$next-version$$ The Add Plugins screen stays in wp-admin.
- *
- * @return void
- */
-function wpcomsh_maybe_redirect_plugin_install_to_calypso() {
-	_deprecated_function( __FUNCTION__, 'wpcomsh-$$next-version$$' );
-}
-
-/**
  * Enable the mailbox in WPCOMSH sites.
  */
 add_filter( 'jetpack_show_wpcom_inbox_menu', '__return_true' );
