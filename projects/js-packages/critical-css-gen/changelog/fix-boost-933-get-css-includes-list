@@ -1,0 +1,4 @@
+Significance: major
+Type: changed
+
+Return a list of `{ url, media }` from `BrowserInterface.getCssIncludes()` so repeated stylesheet links are kept.
