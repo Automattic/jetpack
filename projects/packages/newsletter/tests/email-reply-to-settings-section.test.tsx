@@ -318,6 +318,22 @@ describe( 'EmailReplyToSettingsSection', () => {
 		} );
 	} );
 
+	// Resend is for the address already waiting on a confirmation, not for whatever is typed in the field.
+	it( 'resends to the pending address, not the one being typed', async () => {
+		const pending = { email: 'new@example.com', expires_at: '', resend_available_at: null };
+		await mountSection( 'comment', makeStatus( { pending } ) );
+		( sendReplyToConfirmation as jest.Mock ).mockResolvedValue( makeStatus( { pending } ) );
+		fireEvent.change( screen.getByRole( 'textbox', { name: 'Reply-to email address' } ), {
+			target: { value: 'other@example.com' },
+		} );
+
+		fireEvent.click( screen.getByRole( 'button', { name: 'Resend email' } ) );
+
+		expect( sendReplyToConfirmation ).toHaveBeenCalledTimes( 1 );
+		expect( sendReplyToConfirmation ).toHaveBeenCalledWith( 'new@example.com' );
+		await act( () => ( sendReplyToConfirmation as jest.Mock ).mock.results[ 0 ].value );
+	} );
+
 	it( 'keeps a saved custom address visible with the flag off and no status', async () => {
 		( getNewsletterScriptData as jest.Mock ).mockReturnValue( {
 			customReplyToEnabled: false,
