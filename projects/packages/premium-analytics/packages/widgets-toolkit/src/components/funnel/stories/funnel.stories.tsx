@@ -76,3 +76,11 @@ export const Empty: Story = {
 export const ShortTile: Story = {
 	parameters: { cardHeight: '160px' },
 };
+
+/**
+ * The loading shape on a one-row tile, tightened the same way as the funnel it stands in for.
+ */
+export const LoadingShortTile: Story = {
+	args: { status: { isLoading: true } },
+	parameters: { cardHeight: '160px' },
+};

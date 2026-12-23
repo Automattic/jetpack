@@ -1,0 +1,4 @@
+Significance: minor
+Type: removed
+
+Admin menu: Remove Admin_Menu::add_plugins_menu(), Base_Admin_Menu::update_menu() and Base_Admin_Menu::has_visible_items(), as the Plugins menu stays in wp-admin.

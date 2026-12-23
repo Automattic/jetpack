@@ -353,26 +353,13 @@ class WPCOM_JSON_API_Edit_Media_v1_2_Endpoint extends WPCOM_JSON_API_Update_Medi
 	}
 
 	/**
-	 * Restore the original media file.
+	 * Get the original media file, to restore it.
 	 *
 	 * @param int    $media_id       - media post ID.
 	 * @param object $original_media - orginal media data.
 	 * @return array                  - restore media info.
 	 */
 	private function restore_original( $media_id, $original_media ) {
-		$revisions = (array) Jetpack_Media::get_revision_history( $media_id );
-		$revisions = array_filter(
-			$revisions,
-			function ( $revision ) use ( $original_media ) {
-				return $revision->file !== $original_media->file;
-			}
-		);
-		$criteria  = array(
-			'from' => 0,
-			'to'   => REVISION_HISTORY_MAXIMUM_AMOUNT,
-		);
-
-		Jetpack_Media::remove_items_from_revision_history( $media_id, $criteria, $revisions );
 		$file           = get_attached_file( $media_id );
 		$file_parts     = pathinfo( $file );
 		$orginal_file   = path_join( $file_parts['dirname'], $original_media->file );
@@ -461,20 +448,7 @@ class WPCOM_JSON_API_Edit_Media_v1_2_Endpoint extends WPCOM_JSON_API_Update_Medi
 			$udpated_mime_type = $uploaded_file['type'];
 			$was_updated       = update_attached_file( $media_id, $uploaded_path );
 
-			if ( $was_updated ) {
-				$new_metadata = wp_generate_attachment_metadata( $media_id, $uploaded_path );
-				wp_update_attachment_metadata( $media_id, $new_metadata );
-
-				// check maximum amount of revision_history.
-				Jetpack_Media::limit_revision_history( $media_id, REVISION_HISTORY_MAXIMUM_AMOUNT );
-
-				wp_update_post(
-					(object) array(
-						'ID'             => $media_id,
-						'post_mime_type' => $udpated_mime_type,
-					)
-				);
-			} else {
+			if ( ! $was_updated ) {
 				// Nothing changed, so remove the snapshot or revision added above.
 				delete_post_meta(
 					$media_id,
@@ -491,6 +465,22 @@ class WPCOM_JSON_API_Edit_Media_v1_2_Endpoint extends WPCOM_JSON_API_Update_Medi
 					return new WP_Error( 'update_error', 'Media update error', 500 );
 				}
 			}
+
+			// A restore only keeps the revision added above, if any.
+			$revisions_to_keep = $should_restore ? (int) $was_updated : REVISION_HISTORY_MAXIMUM_AMOUNT;
+
+			// Do this before updating the metadata: deleting a revision overwrites it.
+			Jetpack_Media::limit_revision_history( $media_id, $revisions_to_keep );
+
+			$new_metadata = wp_generate_attachment_metadata( $media_id, $uploaded_path );
+			wp_update_attachment_metadata( $media_id, $new_metadata );
+
+			wp_update_post(
+				(object) array(
+					'ID'             => $media_id,
+					'post_mime_type' => $udpated_mime_type,
+				)
+			);
 
 			unset( $input['media'] );
 			unset( $input['media_url'] );

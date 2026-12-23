@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Full Sync and checksums: Select users by role instead of user level, and include users hidden from user queries. [#56212]
 
+## [5.9.1.1] - 2026-12-22
+### Fixed
+- Plugin and theme editor: Stop emptying the edited file before core keeps its rollback copy. [#56386]
+
 ## [5.9.1] - 2026-12-17
 ### Security
 - Limit object lookups to the meta Sync sends for the current site's own content and, on multisite networks, to the current site's users.
@@ -1968,6 +1972,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 [5.9.3]: https://github.com/Automattic/jetpack-sync/compare/v5.9.2...v5.9.3
 [5.9.2]: https://github.com/Automattic/jetpack-sync/compare/v5.9.1...v5.9.2
+[5.9.1.1]: https://github.com/Automattic/jetpack-sync/compare/v5.9.1...v5.9.1.1
 [5.9.1]: https://github.com/Automattic/jetpack-sync/compare/v5.9.0...v5.9.1
 [5.9.0]: https://github.com/Automattic/jetpack-sync/compare/v5.8.0...v5.9.0
 [5.8.0]: https://github.com/Automattic/jetpack-sync/compare/v5.7.4...v5.8.0

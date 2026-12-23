@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+WordAds: Show ad settings instead of an upgrade offer when the site already has access through Jetpack Creator or a bundle.

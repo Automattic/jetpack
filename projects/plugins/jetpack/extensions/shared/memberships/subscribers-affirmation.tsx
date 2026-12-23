@@ -1,7 +1,6 @@
 import { getAdminUrl } from '@automattic/jetpack-script-data';
 import { isComingSoon, useModuleStatus } from '@automattic/jetpack-shared-extension-utils';
 import { store as blockEditorStore } from '@wordpress/block-editor';
-import { Animate } from '@wordpress/components';
 import { useSelect } from '@wordpress/data';
 import { store as editorStore } from '@wordpress/editor';
 import { createInterpolateElement } from '@wordpress/element';
@@ -502,15 +501,7 @@ function SubscribersAffirmation( {
 	);
 
 	if ( ! hasFinishedLoading ) {
-		return (
-			<Animate type="loading">
-				{ ( { className } ) => (
-					<p className={ `jetpack-subscribe-affirmation-loading ${ className }` }>
-						{ __( 'Loading…', 'jetpack' ) }
-					</p>
-				) }
-			</Animate>
-		);
+		return <p className="jetpack-subscribe-affirmation-loading">{ __( 'Loading…', 'jetpack' ) }</p>;
 	}
 
 	const isPrepublishOrScheduled = prePublish || isScheduledPost;

@@ -1,0 +1,4 @@
+Significance: minor
+Type: changed
+
+Plugins: Make Plugins a plain link to Add Plugins on sites where Add Plugin would be its only menu item.
