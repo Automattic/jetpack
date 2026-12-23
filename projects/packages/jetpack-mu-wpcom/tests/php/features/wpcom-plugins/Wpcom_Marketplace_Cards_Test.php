@@ -304,7 +304,7 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 
 		$html = wpcom_marketplace_card_description_markup( 'Core description.', $card );
 
-		$this->assertMatchesRegularExpression( '#<span class="wpcom-marketplace-label"><img [^>]*alt="WordPress.com"[^>]*>Premium</span>#', $html );
+		$this->assertMatchesRegularExpression( '#<span class="wpcom-marketplace-label"><img [^>]*alt="WordPress.com"[^>]*>Marketplace</span>#', $html );
 		$this->assertMatchesRegularExpression( '#<template class="wpcom-marketplace-strip"[^>]*>.*\$109\.00.*</template>#s', $html );
 		$this->assertStringContainsString( '<strong>Compatible</strong> with your version of WordPress', $html );
 		$this->assertStringContainsString( 'data-plugin="usps" data-saas="false" data-installed="false"', $html, 'What the tab\'s Tracks and kept modals read.' );

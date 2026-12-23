@@ -256,7 +256,7 @@ function wpcom_marketplace_card_label() {
 	return sprintf(
 		'<span class="wpcom-marketplace-label"><img src="%s" alt="WordPress.com" width="14" height="14">%s</span>',
 		esc_url( plugins_url( 'images/wpcom-symbol.svg', __FILE__ ) ),
-		esc_html_x( 'Premium', 'Plugin Installer', 'jetpack-mu-wpcom' )
+		esc_html__( 'Marketplace', 'jetpack-mu-wpcom' ) // Not "Premium", which beside the logo reads as the plan.
 	);
 }
 
