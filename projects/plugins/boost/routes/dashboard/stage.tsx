@@ -15,6 +15,7 @@ import {
 	ONBOARDING_CHANGE_EVENT,
 	SETTINGS_SLOT_ID,
 	SUBPAGE_SLOT_ID,
+	TOP_NOTICE_SLOT_ID,
 } from '../../_inc/runtime-contract';
 import type { Tab } from '../../_inc/runtime-contract';
 import './route.scss';
@@ -163,6 +164,7 @@ function DashboardStage() {
 			subpage={ <div id={ SUBPAGE_SLOT_ID } hidden={ subpage === null } /> }
 		>
 			<div ref={ pageRef }>
+				<div id={ TOP_NOTICE_SLOT_ID } hidden={ onboarding } />
 				{ onboarding ? (
 					<div
 						className="jetpack-boost-dashboard__loading"

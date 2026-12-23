@@ -536,6 +536,7 @@ class WPCOM_Features {
 	public const MONITOR_SMS_NOTIFICATIONS         = 'monitor-sms-notifications';
 	public const MULTISTEP_FORM                    = 'multistep-form';
 	public const NO_ADVERTS_NO_ADVERTS_PHP         = 'no-adverts/no-adverts.php';
+	public const NO_NEWSLETTER_EMAIL_PROMO         = 'no-newsletter-email-promo';
 	public const NO_WPCOM_BRANDING                 = 'no-wpcom-branding';
 	public const OPENTABLE                         = 'opentable';
 	public const PAYMENTS                          = 'payments';
@@ -1178,6 +1179,15 @@ class WPCOM_Features {
 			self::WPCOM_BLOGGER_PLANS,
 			self::WPCOM_PERSONAL_PLANS,
 			self::WPCOM_PREMIUM_AND_HIGHER_PLANS,
+		),
+		// NO_NEWSLETTER_EMAIL_PROMO - Newsletter emails leave out the "Start your own newsletter" line.
+		self::NO_NEWSLETTER_EMAIL_PROMO         => array(
+			self::WPCOM_BLOGGER_AND_HIGHER_PLANS,
+			self::EXCLUDE_PLANS => array(
+				self::WPCOM_MIGRATION_TRIAL_PLANS,
+				self::WPCOM_HOSTING_TRIAL_PLANS,
+				self::WPCOM_ECOMMERCE_TRIAL_PLANS,
+			),
 		),
 		// NO_WPCOM_BRANDING - Enable the ability to hide the WP.com branding in the site footer.
 		self::NO_WPCOM_BRANDING                 => array(

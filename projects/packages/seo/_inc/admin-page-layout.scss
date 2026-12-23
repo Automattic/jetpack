@@ -1,4 +1,5 @@
 @use "@automattic/jetpack-base-styles/admin-page-layout" as *;
+@use "@automattic/jetpack-base-styles/admin-page-widths" as widths;
 
 // Apply the shared Jetpack admin-page layout so `<AdminPage>` owns the page
 // chrome: fixed header, scrollable middle, pinned footer. We use the
@@ -117,18 +118,15 @@ body.toplevel_page_jetpack-seo {
 	}
 }
 
-// Centered tab columns. 660px is the Jetpack settings-page width (see
-// Newsletter's settings/style.scss); 1128px, as in My Jetpack, fits the
-// Overview's side-by-side cards.
 .jetpack-seo-page-column--narrow,
 .jetpack-seo-page-column--wide {
 	margin-inline: auto;
 }
 
 .jetpack-seo-page-column--narrow {
-	max-inline-size: 660px;
+	max-inline-size: widths.$settings;
 }
 
 .jetpack-seo-page-column--wide {
-	max-inline-size: 1128px;
+	max-inline-size: widths.$overview;
 }

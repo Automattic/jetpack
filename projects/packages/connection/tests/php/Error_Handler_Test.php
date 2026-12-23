@@ -2278,6 +2278,33 @@ class Error_Handler_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Test the invalid-response error is displayable with its own message and no reconnect CTA.
+	 */
+	public function test_displayable_errors_xmlrpc_response_invalid() {
+		add_filter( 'jetpack_connection_bypass_error_reporting_gate', '__return_true' );
+
+		$error = Error_Handler::build_connection_wp_error(
+			'xmlrpc_response_invalid',
+			'WordPress.com received an invalid response from the site',
+			array( 'token' => '' ),
+			Error_Handler::ERROR_TYPE_LOCAL_STATE,
+			'',
+			array(
+				'user_id' => 0,
+				'action'  => 'none',
+			)
+		);
+		$this->error_handler->report_error( $error, false, true );
+
+		$error = $this->error_handler->get_displayable_errors()['xmlrpc_response_invalid']['0'];
+
+		$this->assertStringContainsString( 'unexpected response', $error['error_message'] );
+		$this->assertStringContainsString( 'Site Health', $error['error_message'] );
+		$this->assertSame( 'none', $error['error_data']['action'] );
+		$this->assertSame( 'site', $error['audience'] );
+	}
+
+	/**
 	 * Test the admin notice provides a default message for the SSL-verification error.
 	 *
 	 * @dataProvider ssl_verification_error_codes

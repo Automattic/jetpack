@@ -9,7 +9,7 @@
 import restApi from '@automattic/jetpack-api';
 import { getSiteData, isSimpleSite } from '@automattic/jetpack-script-data';
 import apiFetch from '@wordpress/api-fetch';
-import type { ReplyToStatus } from './types';
+import type { PaywallState, ReplyToStatus } from './types';
 
 let apiInitialized = false;
 
@@ -354,4 +354,39 @@ export async function fetchRuleTaxonomies(): Promise< RuleTaxonomy[] > {
 				searchItems: taxonomy.labels?.search_items ?? taxonomy.name,
 			} ) )
 	);
+}
+
+/**
+ * Save paywall rules independently of other Newsletter settings.
+ *
+ * @param payload          - Settings update.
+ * @param payload.revision - Last saved revision.
+ * @param payload.rules    - Ordered rules to save.
+ * @return The saved rules, revision and conflicts.
+ */
+export async function savePaywallRules( {
+	revision,
+	rules,
+}: Pick< PaywallState, 'revision' | 'rules' > ): Promise< PaywallState > {
+	const data = { jetpack_paywall_rules: { revision, rules } };
+	const blogId = getBlogId();
+	if ( isSimpleSite() && blogId ) {
+		// Simple normalizes parsed errors and drops the server's conflict details.
+		const response = await apiFetch( {
+			path: `/rest/v1.4/sites/${ blogId }/settings`,
+			method: 'POST',
+			data,
+			parse: false,
+		} ).catch( async error => {
+			if ( typeof error?.json !== 'function' ) {
+				throw error;
+			}
+			const body = await error.json();
+			throw Object.assign( new Error( body.message ), { status: error.status, response: body } );
+		} );
+		const body = await response.json();
+		return ( body.updated ?? body ).jetpack_paywall_rules;
+	}
+	const result = await updateSettings( data );
+	return result.jetpack_paywall_rules as PaywallState;
 }

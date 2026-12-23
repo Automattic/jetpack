@@ -339,35 +339,6 @@ function wpcomsh_maybe_restrict_mimetypes( $mimes ) {
 add_filter( 'upload_mimes', 'wpcomsh_maybe_restrict_mimetypes', PHP_INT_MAX );
 
 /**
- * Redirect plugins.php and plugin-install.php to their Calypso counterparts if this site doesn't have the
- * MANAGE_PLUGINS feature.
- */
-function wpcomsh_maybe_redirect_to_calypso_plugin_pages() {
-	$request_uri = wp_unslash( $_SERVER['REQUEST_URI'] ); // phpcs:ignore
-	// Quick exit if on non-plugin page.
-	if ( false === strpos( $request_uri, '/wp-admin/plugin' ) ) {
-		return;
-	}
-
-	if ( wpcom_site_has_feature( WPCOM_Features::MANAGE_PLUGINS ) ) {
-		return;
-	}
-
-	if ( ! class_exists( 'Automattic\Jetpack\Status' ) ) {
-		return;
-	}
-
-	$site = ( new Automattic\Jetpack\Status() )->get_site_suffix();
-
-	// Redirect to calypso when user is trying to install plugin.
-	if ( 0 === strpos( $request_uri, '/wp-admin/plugin-install.php' ) ) {
-		wp_safe_redirect( 'https://wordpress.com/plugins/' . $site );
-		exit( 0 );
-	}
-}
-add_action( 'plugins_loaded', 'wpcomsh_maybe_redirect_to_calypso_plugin_pages' );
-
-/**
  * This function manages the feature that allows the user to hide the "WP.com Footer Credit".
  * The footer credit feature lives in a separate platform-agnostic repository, so we rely on filters to manage it.
  * Pressable Footer Credit repository: https://github.com/Automattic/at-pressable-footer-credit

@@ -426,6 +426,98 @@ class Jetpack_RelatedPosts_Test extends WP_UnitTestCase {
 		);
 	}
 
+	/**
+	 * Set the stored and filtered Related Posts options.
+	 *
+	 * @param mixed     $saved_options The stored Related Posts settings.
+	 * @param bool|null $override      Optional filtered enabled value.
+	 */
+	private function set_related_posts_options( $saved_options, $override ) {
+		remove_filter( 'jetpack_relatedposts_filter_options', '__return_null' );
+		if ( null === $saved_options ) {
+			Jetpack_Options::delete_option( 'relatedposts' );
+		} else {
+			Jetpack_Options::update_option( 'relatedposts', $saved_options );
+		}
+		if ( null !== $override ) {
+			add_filter(
+				'jetpack_relatedposts_filter_options',
+				static function ( $options ) use ( $override ) {
+					$options['enabled'] = $override;
+					return $options;
+				}
+			);
+		}
+	}
+
+	/**
+	 * @dataProvider effective_enabled_options
+	 */
+	#[DataProvider( 'effective_enabled_options' )]
+	public function test_block_uses_effective_enabled_option( $saved_options, $override, $enabled ) {
+		$this->set_related_posts_options( $saved_options, $override );
+		add_filter( 'jetpack_is_frontend', '__return_true' );
+		add_filter(
+			'jetpack_active_modules',
+			static function ( $modules ) {
+				$modules[] = 'related-posts';
+				return $modules;
+			}
+		);
+		$this->stub_related_posts_api( self::factory()->post->create_many( 3 ) );
+		$GLOBALS['post'] = get_post( self::factory()->post->create() );
+
+		require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/related-posts/related-posts.php';
+
+		$registered = WP_Block_Type_Registry::get_instance()->is_registered( 'jetpack/related-posts' );
+		if ( ! $registered ) {
+			register_block_type(
+				JETPACK__PLUGIN_DIR . 'extensions/blocks/related-posts',
+				array( 'render_callback' => 'Automattic\Jetpack\Extensions\RelatedPosts\render_block' )
+			);
+		}
+
+		try {
+			$output = do_blocks( '<!-- wp:jetpack/related-posts /-->' );
+			if ( $enabled ) {
+				$this->assertStringContainsString( 'jp-relatedposts-i2', $output );
+				$this->assertStringContainsString( 'data-post-count="3"', $output );
+			} else {
+				$this->assertSame( '', $output );
+			}
+		} finally {
+			if ( ! $registered ) {
+				unregister_block_type( 'jetpack/related-posts' );
+			}
+		}
+	}
+
+	/**
+	 * @dataProvider effective_enabled_options
+	 */
+	#[DataProvider( 'effective_enabled_options' )]
+	public function test_rest_status_uses_effective_enabled_option( $saved_options, $override, $enabled ) {
+		$this->set_related_posts_options( $saved_options, $override );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+
+		$response = rest_do_request( new WP_REST_Request( 'GET', '/wpcom/v2/related-posts' ) );
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( $enabled, $response->get_data()['enabled'] );
+		$this->assertSame( $enabled, $response->get_data()['options']['enabled'] );
+	}
+
+	public static function effective_enabled_options() {
+		return array(
+			'no saved settings'   => array( null, null, true ),
+			'partial settings'    => array( array( 'show_date' => false ), null, true ),
+			'malformed settings'  => array( 'legacy', null, true ),
+			'explicitly enabled'  => array( array( 'enabled' => true ), null, true ),
+			'explicitly disabled' => array( array( 'enabled' => false ), null, false ),
+			'filter enables'      => array( array( 'enabled' => false ), true, true ),
+			'filter disables'     => array( array( 'enabled' => true ), false, false ),
+		);
+	}
+
 	public function test_origin_post_is_dropped_after_one_cached_lookup() {
 		$post_id = self::factory()->post->create();
 		$hits    = self::factory()->post->create_many( 4 );

@@ -213,6 +213,10 @@ class Manager {
 		add_action( 'pre_update_jetpack_option_user_tokens', array( $manager, 'unbind_wpcom_user_ids_for_new_tokens' ), 10, 2 );
 		add_action( 'jetpack_user_authorized', array( $manager, 'reconcile_protected_owner' ) );
 
+		// While the owner still exists, so get_connection_owner_id() still finds them.
+		add_action( 'delete_user', array( $manager, 'maybe_replace_removed_owner' ), 9, 1 );
+		add_action( 'remove_user_from_blog', array( $manager, 'maybe_replace_removed_owner' ), 8, 1 );
+
 		// Unlink user before deleting the user from WP.com.
 		add_action( 'deleted_user', array( $manager, 'disconnect_user_force' ), 9, 1 );
 		add_action( 'remove_user_from_blog', array( $manager, 'disconnect_user_force' ), 9, 1 );
@@ -4289,6 +4293,27 @@ class Manager {
 				restore_current_blog();
 			}
 		}
+	}
+
+	/**
+	 * Hands the connection on when its owner is deleted or removed from the site, before disconnect_user_force() unlinks them.
+	 *
+	 * @internal Hooked on `delete_user` and `remove_user_from_blog`.
+	 * @since $$next-version$$
+	 *
+	 * @param int $user_id The user being deleted or removed.
+	 */
+	public function maybe_replace_removed_owner( $user_id ) {
+		if ( (int) $user_id !== (int) $this->get_connection_owner_id() ) {
+			return;
+		}
+
+		$status = new Status();
+		if ( $status->is_offline_mode() || $status->in_safe_mode() ) {
+			return;
+		}
+
+		$this->maybe_transfer_owner_to_another_admin();
 	}
 
 	/**
