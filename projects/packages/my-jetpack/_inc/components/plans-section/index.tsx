@@ -299,7 +299,7 @@ export const PlanSectionFooter: FC< PlanSectionFooterProps > = ( {
 
 	// Not a ternary, for the same minification reason as "Activate a license" below.
 	let planPurchaseDescription: string = __( 'Purchase a plan', 'jetpack-my-jetpack' );
-	let planPurchaseUrl = hostPurchase || getPurchasePlanUrl();
+	let planPurchaseUrl = hostPurchase || getPurchasePlanUrl( isUserConnected );
 	if ( hostPurchase ) {
 		planPurchaseDescription = __( 'Upgrade your plan', 'jetpack-my-jetpack' );
 	}

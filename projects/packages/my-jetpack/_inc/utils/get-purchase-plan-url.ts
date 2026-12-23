@@ -8,9 +8,10 @@ import { getMyJetpackWindowInitialState } from '../data/utils/get-my-jetpack-win
 /**
  * Return the redurect URL for purchasing a plan, according to the Jetpack redurects source.
  *
- * @return {string}            the redirect URL
+ * @param {boolean} isUserConnected - Whether the user is connected, from the connection store: page data goes stale after an unlink.
+ * @return {string} The redirect URL.
  */
-const getPurchasePlanUrl = () => {
+const getPurchasePlanUrl = ( isUserConnected: boolean ) => {
 	const {
 		siteSuffix: site = '',
 		blogID,
@@ -20,9 +21,7 @@ const getPurchasePlanUrl = () => {
 		adminUrl,
 	} = getMyJetpackWindowInitialState();
 
-	const { isSiteConnected, isUserConnected } = lifecycleStats;
-
-	const isConnected = isSiteConnected && isUserConnected;
+	const isConnected = lifecycleStats.isSiteConnected && isUserConnected;
 
 	// If site or user is not connected, we will send the user to the purchase page without a site in context.
 	const redirectID = isConnected

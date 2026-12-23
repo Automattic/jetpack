@@ -1,6 +1,5 @@
 import {
 	CONNECTION_FROM,
-	CONNECTION_STORE_ID,
 	ConnectionErrorDetails,
 	getReconnectErrorMessage,
 	ManageConnectionDialog,
@@ -8,13 +7,13 @@ import {
 } from '@automattic/jetpack-connection';
 import { getMyJetpackUrl } from '@automattic/jetpack-script-data';
 import { Button } from '@wordpress/components';
-import { useDispatch } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
 import { Icon, error as errorIcon } from '@wordpress/icons';
 import { Button as UIButton, Stack, Text } from '@wordpress/ui';
 import clsx from 'clsx';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAllProducts } from '../../data/products/use-all-products';
+import useRefreshAfterUnlink from '../../data/use-refresh-after-unlink';
 import { getMyJetpackWindowInitialState } from '../../data/utils/get-my-jetpack-window-state';
 import getProductSlugsThatRequireUserConnection from '../../data/utils/get-product-slugs-that-require-user-connection';
 import useAnalytics from '../../hooks/use-analytics';
@@ -48,7 +47,11 @@ const ConnectionStatusCard: ConnectionStatusCardType = ( {
 	const { lifecycleStats } = getMyJetpackWindowInitialState();
 	const { recordEvent } = useAnalytics();
 	const [ isManageConnectionDialogOpen, setIsManageConnectionDialogOpen ] = useState( false );
-	const { setConnectionStatus } = useDispatch( CONNECTION_STORE_ID );
+	const refreshAfterUnlink = useRefreshAfterUnlink();
+	const cardRef = useRef< HTMLElement >( null );
+	const titleRef = useRef< HTMLHeadingElement >( null );
+	const connectUserRef = useRef< HTMLButtonElement >( null );
+	const focusAfterUnlinkRef = useRef( false );
 
 	const { brokenModules } = lifecycleStats || {};
 	const { data: products, isLoading, isError } = useAllProducts();
@@ -107,20 +110,32 @@ const ConnectionStatusCard: ConnectionStatusCardType = ( {
 	const onDisconnectedCallback = useCallback(
 		( e?: MouseEvent< HTMLButtonElement > ) => {
 			e && e.preventDefault();
-			setConnectionStatus( { isActive: false, isRegistered: false, isUserConnected: false } );
 			onDisconnected?.();
 		},
-		[ onDisconnected, setConnectionStatus ]
+		[ onDisconnected ]
 	);
 
 	const onUnlinkedCallback = useCallback(
 		( e?: MouseEvent< HTMLButtonElement > ) => {
 			e && e.preventDefault();
-			setConnectionStatus( { isUserConnected: false } );
+			focusAfterUnlinkRef.current = true;
+			refreshAfterUnlink();
 			onUnlinked?.();
 		},
-		[ onUnlinked, setConnectionStatus ]
+		[ onUnlinked, refreshAfterUnlink ]
 	);
+
+	// The dialog returns focus to the control that opened it, which an unlink can disable.
+	useEffect( () => {
+		if ( isManageConnectionDialogOpen || ! focusAfterUnlinkRef.current ) {
+			return;
+		}
+		focusAfterUnlinkRef.current = false;
+		const card = cardRef.current;
+		if ( card && ! card.contains( card.ownerDocument.activeElement ) ) {
+			( connectUserRef.current ?? titleRef.current )?.focus();
+		}
+	}, [ isManageConnectionDialogOpen ] );
 
 	const handleConnectUser = useCallback(
 		( e: MouseEvent< HTMLButtonElement > ) => {
@@ -164,8 +179,10 @@ const ConnectionStatusCard: ConnectionStatusCardType = ( {
 	);
 
 	return (
-		<section className={ styles[ 'connection-status-card' ] }>
-			<h3>{ title }</h3>
+		<section ref={ cardRef } className={ styles[ 'connection-status-card' ] }>
+			<h3 ref={ titleRef } tabIndex={ -1 }>
+				{ title }
+			</h3>
 
 			<ConnectionStatus
 				status={ state.status }
@@ -266,7 +283,7 @@ const ConnectionStatusCard: ConnectionStatusCardType = ( {
 						</Text>
 						<Stack direction="row" wrap="wrap" align="center" gap="lg">
 							{ state.action === 'CONNECT_USER' ? (
-								<Button variant="link" onClick={ handleConnectUser }>
+								<Button ref={ connectUserRef } variant="link" onClick={ handleConnectUser }>
 									{ __( 'Connect my account', 'jetpack-my-jetpack' ) }
 								</Button>
 							) : null }

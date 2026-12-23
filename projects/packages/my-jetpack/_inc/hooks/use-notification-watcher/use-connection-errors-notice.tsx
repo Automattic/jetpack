@@ -17,6 +17,8 @@ import { useMyJetpackConnectionTracking } from '../use-connection-error-tracking
 import { assignLocation } from './assignLocation';
 import type { NoticeOptions, NoticeButtonAction } from '../../context/notices/types';
 
+const NOTICE_ID = 'connection-error-notice';
+
 /**
  * Default for the optional `actionHandlers` argument.
  *
@@ -57,7 +59,8 @@ const NoticeLink = ( {
 const useConnectionErrorsNotice = (
 	actionHandlers: Record< string, ( error: ConnectionErrorObject ) => void > = NO_ACTION_HANDLERS
 ) => {
-	const { setNotice } = useContext( NoticeContext );
+	const { currentNotice, setNotice, resetNotice } = useContext( NoticeContext );
+	const isShowingNotice = currentNotice.options.id === NOTICE_ID;
 	const { recordEvent } = useAnalytics();
 	const tracking = useMyJetpackConnectionTracking( recordEvent );
 
@@ -123,6 +126,10 @@ const useConnectionErrorsNotice = (
 
 	useEffect( () => {
 		if ( ! hasConnectionError || ! errorGroups.length ) {
+			// An unlink clears the error without a reload. Leave any other watcher's notice alone.
+			if ( isShowingNotice ) {
+				resetNotice();
+			}
 			return;
 		}
 
@@ -175,7 +182,7 @@ const useConnectionErrorsNotice = (
 		} ) );
 
 		const noticeOptions: NoticeOptions = {
-			id: 'connection-error-notice',
+			id: NOTICE_ID,
 			// The package rates the break for this viewer; a broken owner token is a
 			// warning to everybody but the owner, who is the only one who can fix it.
 			level: severity ?? 'error',
@@ -191,6 +198,8 @@ const useConnectionErrorsNotice = (
 		} );
 	}, [
 		setNotice,
+		resetNotice,
+		isShowingNotice,
 		hasConnectionError,
 		severity,
 		tracksArgs,

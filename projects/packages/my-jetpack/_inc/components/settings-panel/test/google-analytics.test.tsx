@@ -16,9 +16,7 @@ jest.mock( '@wordpress/data', () => ( {
 	register: () => {},
 	useDispatch: () => ( { createErrorNotice: jest.fn(), createSuccessNotice: jest.fn() } ),
 } ) );
-jest.mock( '../../my-jetpack-tab-panel/features/use-main-features', () => ( {
-	QUERY_KEY: [ 'my-jetpack-main-features' ],
-} ) );
+jest.mock( '../../my-jetpack-tab-panel/features/use-main-features', () => ( {} ) );
 
 const mockFetch = apiFetch as unknown as jest.Mock;
 const STATS_URL = 'https://example.com/wp-admin/admin.php?page=stats';

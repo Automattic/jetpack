@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import apiFetch from '@wordpress/api-fetch';
+import { QUERY_MAIN_FEATURES_KEY } from '../../../../data/constants';
 import { queueActivationRequest } from '../../../../data/queue-activation-request';
 import {
 	clearRequestedSwitch,
@@ -10,12 +11,7 @@ import {
 import { reloadPage } from '../../../../utils/reload-page';
 import { useFeatureStates } from '../feature-state';
 import { useBulkFeatureSwitch } from '../use-bulk-feature-switch';
-import {
-	QUERY_KEY as FEATURES_KEY,
-	useFeaturePlugin,
-	useInstallError,
-	useMainFeatures,
-} from '../use-main-features';
+import { useFeaturePlugin, useInstallError, useMainFeatures } from '../use-main-features';
 import type { ReactNode } from 'react';
 
 jest.mock( '@wordpress/api-fetch' );
@@ -473,7 +469,7 @@ describe( 'useFeaturePlugin', () => {
 			return Promise.resolve( kind === 'bulk' ? { state: akismetOff, failed: [] } : akismetOff );
 		} );
 		const client = new QueryClient();
-		client.setQueryData( FEATURES_KEY, pageState );
+		client.setQueryData( QUERY_MAIN_FEATURES_KEY, pageState );
 		const { result } = renderHook(
 			() => ( {
 				states: useFeatureStates( useMainFeatures() ).states,
@@ -485,7 +481,7 @@ describe( 'useFeaturePlugin', () => {
 		let release!: () => void;
 		queueActivationRequest( () => new Promise< void >( resolve => ( release = resolve ) ) );
 		queueActivationRequest( async () => {
-			client.invalidateQueries( { queryKey: FEATURES_KEY } );
+			client.invalidateQueries( { queryKey: QUERY_MAIN_FEATURES_KEY } );
 		} );
 
 		await act( async () => {
@@ -500,7 +496,7 @@ describe( 'useFeaturePlugin', () => {
 			finishRead( pageState );
 		} );
 
-		expect( client.getQueryData( FEATURES_KEY ) ).toEqual( akismetOff );
+		expect( client.getQueryData( QUERY_MAIN_FEATURES_KEY ) ).toEqual( akismetOff );
 	} );
 
 	it( 'leaves a feature that is still being switched alone when another answers', async () => {

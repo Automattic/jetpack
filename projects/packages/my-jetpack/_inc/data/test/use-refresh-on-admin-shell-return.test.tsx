@@ -3,8 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import apiFetch from '@wordpress/api-fetch';
 import { dispatch, resolveSelect, select } from '@wordpress/data';
-import { QUERY_KEY as MAIN_FEATURES_KEY } from '../../components/my-jetpack-tab-panel/features/use-main-features';
 import {
+	QUERY_MAIN_FEATURES_KEY,
 	QUERY_PRODUCT_BY_OWNERSHIP_KEY,
 	QUERY_PRODUCT_KEY,
 	REST_API_SITE_PRODUCTS_ENDPOINT,
@@ -50,7 +50,7 @@ describe( 'useRefreshOnAdminShellReturn', () => {
 
 	const render = () => {
 		const client = new QueryClient();
-		client.setQueryData( MAIN_FEATURES_KEY, { jetpack: 'active', features: [] } );
+		client.setQueryData( QUERY_MAIN_FEATURES_KEY, { jetpack: 'active', features: [] } );
 		client.setQueryData( PRODUCTS_KEY, productsWith( 'active' ) );
 		client.setQueryData( [ QUERY_PRODUCT_BY_OWNERSHIP_KEY ], {} );
 		const wrapper: FC< { children: ReactNode } > = ( { children } ) => (
@@ -72,7 +72,7 @@ describe( 'useRefreshOnAdminShellReturn', () => {
 		await waitFor( () =>
 			expect( select( modulesStore ).getJetpackModules().search.activated ).toBe( false )
 		);
-		for ( const key of [ MAIN_FEATURES_KEY, [ QUERY_PRODUCT_BY_OWNERSHIP_KEY ] ] ) {
+		for ( const key of [ QUERY_MAIN_FEATURES_KEY, [ QUERY_PRODUCT_BY_OWNERSHIP_KEY ] ] ) {
 			expect( client.getQueryState( key )?.isInvalidated ).toBe( true );
 		}
 		unmount();

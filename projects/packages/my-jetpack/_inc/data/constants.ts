@@ -52,6 +52,7 @@ export const QUERY_GET_PROTECT_DATA_KEY = 'get protect data';
 export const QUERY_GET_VIDEOPRESS_DATA_KEY = 'get videopress data';
 export const QUERY_GET_OAUTH_AUTHORIZE_URL_KEY = 'get oauth authorize url';
 export const QUERY_BLOG_POSTS_KEY = 'blog posts';
+export const QUERY_MAIN_FEATURES_KEY = [ 'my-jetpack-main-features' ] as const;
 
 // Query key for stats visits (time series data)
 export const QUERY_STATS_VISITS_KEY = 'stats visits';

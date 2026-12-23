@@ -8,13 +8,17 @@ import { createRoot } from '@wordpress/element';
 import HeaderControls from './components/header-controls';
 import { HEADER_CONTROLS_CONTAINER_ID } from './components/header-controls/slot';
 import NoticeContextProvider from './context/notices/noticeContext';
+import { reloadPage } from './utils/reload-page';
 
 const renderInto = ( container: HTMLElement ) => {
 	createRoot( container ).render(
 		<NoticeContextProvider>
 			<QueryClientProvider client={ new QueryClient() }>
 				{ /* The host page names itself through `getHeaderControlsSlot()`; an older host sends none. */ }
-				<HeaderControls trackingContext={ container.dataset.trackingContext } />
+				<HeaderControls
+					trackingContext={ container.dataset.trackingContext }
+					onUnlinked={ reloadPage }
+				/>
 			</QueryClientProvider>
 		</NoticeContextProvider>
 	);

@@ -8,6 +8,8 @@ interface HeaderControlsProps {
 	 * itself; undefined only when an older host's slot carries none, and is then sent as null.
 	 */
 	trackingContext: string | undefined;
+	/** Replaces the in-place refresh after an unlink, for a dashboard whose own state does not follow the store. */
+	onUnlinked?: () => void;
 }
 
 /**
@@ -15,10 +17,11 @@ interface HeaderControlsProps {
  *
  * @param props                 - Component props.
  * @param props.trackingContext - The host page, for Tracks.
+ * @param props.onUnlinked      - Called after an unlink instead of refreshing My Jetpack's queries.
  * @return The controls.
  */
-const HeaderControls: FC< HeaderControlsProps > = ( { trackingContext } ) => (
-	<ConnectionControl trackingContext={ trackingContext } />
+const HeaderControls: FC< HeaderControlsProps > = ( { trackingContext, onUnlinked } ) => (
+	<ConnectionControl trackingContext={ trackingContext } onUnlinked={ onUnlinked } />
 );
 
 /**

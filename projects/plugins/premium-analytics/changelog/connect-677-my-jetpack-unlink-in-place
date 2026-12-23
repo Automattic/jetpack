@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Connectors: Clear connection errors from the Jetpack card after you disconnect your WordPress.com account.

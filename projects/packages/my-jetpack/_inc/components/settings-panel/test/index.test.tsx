@@ -18,7 +18,6 @@ jest.mock( '../../my-jetpack-tab-panel/features/use-all-jetpack-modules', () => 
 } ) );
 let mockEntries: MainFeatureSettingsEntry[] = [];
 jest.mock( '../../my-jetpack-tab-panel/features/use-main-features', () => ( {
-	QUERY_KEY: [ 'my-jetpack-main-features' ],
 	useMainFeatures: () => ( { settings_entries: mockEntries } ),
 } ) );
 jest.mock( '../../module-toggle', () => ( {

@@ -1,0 +1,4 @@
+Significance: patch
+Type: enhancement
+
+My Jetpack: Update the page in place after you unlink your WordPress.com account, instead of reloading it. Also clear connection errors from the Jetpack card on the Connectors screen after you disconnect your account.

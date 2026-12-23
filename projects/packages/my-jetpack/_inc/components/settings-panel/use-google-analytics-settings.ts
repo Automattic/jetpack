@@ -4,7 +4,7 @@ import { useDispatch } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
 import { store as noticesStore } from '@wordpress/notices';
 import { useCallback, useRef, useState } from 'react';
-import { QUERY_KEY as FEATURES_QUERY_KEY } from '../my-jetpack-tab-panel/features/use-main-features';
+import { QUERY_MAIN_FEATURES_KEY } from '../../data/constants';
 
 export type GoogleAnalyticsSettings = {
 	is_active: boolean;
@@ -42,7 +42,7 @@ export function useGoogleAnalyticsSettings() {
 				} );
 				queryClient.setQueryData( QUERY_KEY, saved );
 				// The Features row's badge depends on both the switch and the ID.
-				queryClient.invalidateQueries( { queryKey: FEATURES_QUERY_KEY } );
+				queryClient.invalidateQueries( { queryKey: QUERY_MAIN_FEATURES_KEY } );
 				createSuccessNotice( __( 'Updated settings.', 'jetpack-my-jetpack' ), {
 					type: 'snackbar',
 				} );
