@@ -908,6 +908,18 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 	}
 
 	/**
+	 * AJAX errors need somewhere to show when the step navigation block was removed from a multi-step form.
+	 */
+	public function test_multistep_form_without_navigation_has_error_area() {
+		$html = Contact_Form::parse(
+			array(),
+			'<div data-wp-context=\'{"step":1}\'>[contact-field label="Name" type="name" /]</div><div class="wp-block-button"><button type="submit">Send</button></div>'
+		);
+
+		$this->assertSame( 1, substr_count( $html, 'state.showSubmissionError' ) );
+	}
+
+	/**
 	 * The error is printed in the footer only when no form showed it, such as when the form is gone from the page.
 	 */
 	public function test_submission_error_falls_back_to_footer() {

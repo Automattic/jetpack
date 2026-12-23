@@ -1903,7 +1903,7 @@ class Contact_Form extends Contact_Form_Shortcode {
 			$r .= "<input type='hidden' name='" . esc_attr( Feedback::FORM_FILL_DURATION_FIELD ) . "' value='' />\n";
 			$r .= $form->body;
 
-			if ( $is_multistep ) {
+			if ( $is_multistep && str_contains( $r, '<div class="wp-block-jetpack-form-step-navigation__wrapper' ) ) {
 				$r = preg_replace( '/<div class="wp-block-jetpack-form-step-navigation__wrapper/', self::render_error_wrapper() . ' <div class="wp-block-jetpack-form-step-navigation__wrapper', $r, 1 );
 			} elseif ( $has_submit_button_block ) {
 				$r = self::prepare_submit_button( $r );
