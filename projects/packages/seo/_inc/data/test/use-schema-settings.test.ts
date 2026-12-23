@@ -138,7 +138,7 @@ describe( 'useSchemaSettings', () => {
 			siteRepresents: 'person',
 			defaults: {
 				...RESPONSE.defaults,
-				person: { ...RESPONSE.defaults.person, identifier: 'https://gravatar.com/janedemo' },
+				person: { ...RESPONSE.defaults.person, gravatar: 'https://gravatar.com/janedemo' },
 			},
 		};
 		mockApiFetch.mockResolvedValueOnce( saved );
@@ -156,7 +156,7 @@ describe( 'useSchemaSettings', () => {
 		} );
 		expect( result.current.person.name ).toBe( 'Pending person' );
 		expect( result.current.isPersonDirty ).toBe( true );
-		expect( result.current.personDefaults.identifier ).toBe( 'https://gravatar.com/janedemo' );
+		expect( result.current.personDefaults.gravatar ).toBe( 'https://gravatar.com/janedemo' );
 		expect( onSave ).toHaveBeenCalledWith( saved );
 		expect( recordSeoEvent.mock.calls ).toEqual( [
 			[

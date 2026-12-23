@@ -1,4 +1,4 @@
 Significance: minor
 Type: added
 
-Schema: Use the admin email's public Gravatar profile as the default Person identifier.
+Schema: Offer the signed-in user's public Gravatar profile and the site address as one-click Person identifiers.

@@ -156,7 +156,7 @@ export function useSchemaSettings(
 		person: initialSettings.person,
 	} );
 	const [ isSaving, setIsSaving ] = useState( false );
-	// Taken from each save, since switching to Person is what looks up the Gravatar default.
+	// Taken from each save, since switching to Person is what looks up the Gravatar profile.
 	const [ personDefaults, setPersonDefaults ] = useState( initialSettings.defaults.person );
 	const { createInfoNotice, createSuccessNotice, createErrorNotice } = useDispatch( noticesStore );
 

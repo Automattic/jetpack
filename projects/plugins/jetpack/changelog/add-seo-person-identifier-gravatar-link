@@ -1,4 +1,4 @@
 Significance: patch
 Type: enhancement
 
-SEO: Use the admin email's public Gravatar profile as the default Person identifier.
+SEO: Add buttons that fill in the Person identifier with your public Gravatar profile or the site address.

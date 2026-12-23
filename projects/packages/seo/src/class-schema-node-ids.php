@@ -44,33 +44,17 @@ class Schema_Node_Ids {
 	 * `@id` for the site-level Person node — the person a personal site represents
 	 * (its publisher / main entity), distinct from a per-author Person node.
 	 *
-	 * Uses the saved identifier when omitted. An empty one falls back to the admin
-	 * email's public Gravatar profile, then to a site-root fragment.
+	 * Uses the saved identifier when omitted, or a site-root fragment when empty.
 	 *
-	 * @param string|null $identifier  Custom identifier URL, or null to use the saved setting.
-	 * @param bool        $look_up_now Ask Gravatar right away when nothing is known yet.
+	 * @param string|null $identifier Custom identifier URL, or null to use the saved setting.
 	 *
 	 * @return string
 	 */
-	public static function site_person( $identifier = null, $look_up_now = false ) {
+	public static function site_person( $identifier = null ) {
 		if ( null === $identifier ) {
 			$identifier = Schema_Settings::get_person()['identifier'];
 		}
-		$saved = Schema_Settings::sanitize_url_list( array( $identifier ) )[0] ?? '';
-		if ( '' !== $saved ) {
-			return $saved;
-		}
-		$gravatar = Gravatar_Identifier::url( $look_up_now );
-		return '' !== $gravatar ? $gravatar : self::site_root_person();
-	}
-
-	/**
-	 * The site-root Person `@id`, used when neither a saved identifier nor a Gravatar profile applies.
-	 *
-	 * @return string
-	 */
-	public static function site_root_person() {
-		return self::site_anchor( 'person' );
+		return Schema_Settings::sanitize_url_list( array( $identifier ) )[0] ?? self::site_anchor( 'person' );
 	}
 
 	/**

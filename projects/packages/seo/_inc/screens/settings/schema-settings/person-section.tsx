@@ -72,25 +72,47 @@ const PersonSection: FC< Props > = ( { form, disabled = false, disabledReasonId 
 				disabled={ disabled || isSaving }
 			/>
 
-			<div className={ clsx( { [ styles.fieldError ]: hasIdentifierError } ) }>
-				<InputControl
-					label={ __( 'Person identifier (@id)', 'jetpack-seo' ) }
-					type="url"
-					placeholder={ personDefaults.identifier }
-					description={
-						hasIdentifierError
-							? __( 'Enter a valid URL that starts with http:// or https://.', 'jetpack-seo' )
-							: __(
-									'Use the same URL on each site that represents you. Leave blank to use the address shown: the admin email’s public Gravatar profile when it has one, otherwise this site’s address.',
-									'jetpack-seo'
-								)
-					}
-					aria-invalid={ hasIdentifierError }
-					value={ identifier }
-					onValueChange={ next => setPersonField( { identifier: next } ) }
-					disabled={ disabled || isSaving }
-				/>
-			</div>
+			<Stack direction="column" gap="md">
+				<div className={ clsx( { [ styles.fieldError ]: hasIdentifierError } ) }>
+					<InputControl
+						label={ __( 'Person identifier (@id)', 'jetpack-seo' ) }
+						type="url"
+						placeholder={ personDefaults.identifier }
+						description={
+							hasIdentifierError
+								? __( 'Enter a valid URL that starts with http:// or https://.', 'jetpack-seo' )
+								: __(
+										'Use the same URL on each site that represents you. Leave blank to use this site’s address.',
+										'jetpack-seo'
+									)
+						}
+						aria-invalid={ hasIdentifierError }
+						value={ identifier }
+						onValueChange={ next => setPersonField( { identifier: next } ) }
+						disabled={ disabled || isSaving }
+					/>
+				</div>
+				{ /* Same look as the title-part buttons in title-structure-field.tsx; each replaces the field. */ }
+				<Stack direction="column" gap="xs">
+					<Text variant="body-sm" className={ styles.muted }>
+						{ __( 'Fill in with', 'jetpack-seo' ) }
+					</Text>
+					<Stack direction="row" gap="xs" wrap="wrap">
+						{ [ personDefaults.gravatar, personDefaults.identifier ].filter( Boolean ).map( url => (
+							<Button
+								key={ url }
+								variant="outline"
+								tone="neutral"
+								size="small"
+								disabled={ disabled || isSaving }
+								onClick={ () => setPersonField( { identifier: url } ) }
+							>
+								{ url.replace( /^https?:\/\//, '' ) }
+							</Button>
+						) ) }
+					</Stack>
+				</Stack>
+			</Stack>
 
 			<ImageField
 				title={ __( 'Person image', 'jetpack-seo' ) }

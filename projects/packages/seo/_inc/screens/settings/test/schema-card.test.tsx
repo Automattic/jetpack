@@ -35,7 +35,8 @@ const makeForm = ( overrides: Partial< SchemaSettingsForm > = {} ): SchemaSettin
 	personDefaults: {
 		name: 'Acme Co',
 		description: 'We make things',
-		identifier: 'https://gravatar.com/janedemo',
+		identifier: 'https://example.com/#person',
+		gravatar: 'https://gravatar.com/janedemo',
 	},
 	isSaving: false,
 	isOrganizationDirty: false,
@@ -361,16 +362,41 @@ describe( 'SchemaCard', () => {
 		expandCard();
 
 		expect( screen.getByRole( 'textbox', { name: 'Short bio' } ) ).toBeInTheDocument();
-		expect( screen.getByRole( 'textbox', { name: /Person identifier/ } ) ).toHaveAttribute(
-			'placeholder',
-			'https://gravatar.com/janedemo'
-		);
 		// No local-business affordance, and no Organization fieldset, on this branch.
 		expect( screen.queryByRole( 'switch', { name: /local business/ } ) ).not.toBeInTheDocument();
 		expect(
 			screen.queryByRole( 'group', { name: 'Organization details' } )
 		).not.toBeInTheDocument();
 	} );
+
+	it.each( [
+		[ 'https://gravatar.com/janedemo', [ 'gravatar.com/janedemo', 'example.com/#person' ] ],
+		[ '', [ 'example.com/#person' ] ],
+	] )(
+		'offers the Gravatar profile (%p) and the site address as fill-in buttons',
+		( gravatar, labels ) => {
+			mockForm = makeForm( {
+				siteRepresents: 'person',
+				person: { name: '', description: '', sameAs: [], image: null, identifier: 'typed' },
+				personDefaults: {
+					name: 'Acme Co',
+					description: 'We make things',
+					identifier: 'https://example.com/#person',
+					gravatar,
+				},
+			} );
+			renderCard();
+			expandCard();
+
+			const buttons = screen.getAllByRole( 'button', { name: /^(gravatar|example)\.com\// } );
+			expect( buttons.map( button => button.textContent ) ).toEqual( labels );
+			// eslint-disable-next-line testing-library/prefer-user-event -- single click; see note above.
+			fireEvent.click( buttons[ 0 ] );
+			expect( setPersonField ).toHaveBeenLastCalledWith( {
+				identifier: gravatar || 'https://example.com/#person',
+			} );
+		}
+	);
 
 	it( 'edits and saves Person fields through the hook', () => {
 		mockForm = makeForm( { siteRepresents: 'person', isPersonDirty: true } );

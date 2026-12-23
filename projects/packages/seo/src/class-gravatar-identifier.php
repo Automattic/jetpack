@@ -1,6 +1,6 @@
 <?php
 /**
- * The admin email's public Gravatar profile, used as the default site Person identifier.
+ * The signed-in user's public Gravatar profile, offered as a Person identifier.
  *
  * @package automattic/jetpack-seo-package
  */
@@ -8,74 +8,53 @@
 namespace Automattic\Jetpack\SEO;
 
 /**
- * Looks up and remembers the public Gravatar profile address for the site's admin email.
+ * Looks up and remembers the public Gravatar profile address for the signed-in user's email.
  */
 class Gravatar_Identifier {
 
 	/**
-	 * Option holding the last answer: the email hash it was for, the profile address ('' for none), and when it was checked.
+	 * User meta holding the last answer: the email hash it was for, the profile address ('' for none), and when it was checked.
 	 *
 	 * @var string
 	 */
-	const OPTION = 'jetpack_seo_gravatar_profile';
+	const META = 'jetpack_seo_gravatar_profile';
 
 	/**
-	 * Cron hook that refreshes the remembered answer in the background.
+	 * The signed-in user's public profile address, or '' when they have none.
 	 *
-	 * @var string
-	 */
-	const HOOK = 'jetpack_seo_refresh_gravatar_profile';
-
-	/**
-	 * Register the background refresh.
-	 */
-	public static function init() {
-		add_action( self::HOOK, array( __CLASS__, 'refresh' ) );
-	}
-
-	/**
-	 * The admin email's public profile address, or '' when it has none or none is known yet.
+	 * Asks Gravatar only when there is no answer from the past week for this email.
 	 *
-	 * Pages never wait on Gravatar: a missing or week-old answer is refreshed in the background.
-	 *
-	 * @param bool $look_up_now Ask Gravatar right away when nothing is known for this email.
 	 * @return string
 	 */
-	public static function url( $look_up_now = false ) {
-		$hash = self::hash();
+	public static function url() {
+		$user_id = get_current_user_id();
+		$hash    = self::hash( $user_id );
 		if ( '' === $hash ) {
 			return '';
 		}
 
-		$stored = self::stored( $hash );
-		if ( null === $stored && $look_up_now ) {
-			self::refresh();
-			$stored = self::stored( $hash );
+		$stored = self::stored( $user_id, $hash );
+		if ( null === $stored || $stored['checked'] < time() - WEEK_IN_SECONDS ) {
+			$stored = self::refresh( $user_id, $hash, $stored );
 		}
-
-		if ( ( null === $stored || $stored['checked'] < time() - WEEK_IN_SECONDS ) && ! wp_next_scheduled( self::HOOK ) ) {
-			wp_schedule_single_event( time(), self::HOOK );
-		}
-
-		return null === $stored ? '' : $stored['url'];
+		return $stored['url'];
 	}
 
 	/**
-	 * Ask Gravatar for the admin email's public profile and remember its address.
+	 * Ask Gravatar for the profile and remember the answer.
+	 *
+	 * @param int        $user_id User ID.
+	 * @param string     $hash    Email hash.
+	 * @param array|null $stored  The last answer for this hash, if any.
+	 * @return array{url: string, checked: int}
 	 */
-	public static function refresh() {
-		$hash = self::hash();
-		if ( '' === $hash ) {
-			return;
-		}
-
+	private static function refresh( $user_id, $hash, $stored ) {
 		$response = wp_safe_remote_get( 'https://api.gravatar.com/v3/profiles/' . $hash, array( 'timeout' => 3 ) );
 		$code     = (int) wp_remote_retrieve_response_code( $response );
-		$stored   = self::stored( $hash );
 		$url      = null === $stored ? '' : $stored['url'];
 		$checked  = time();
 
-		// Anything but a clear answer keeps the last one, so the published identifier doesn't flip.
+		// Anything but a clear answer keeps the last one, so the button doesn't come and go.
 		if ( 404 === $code ) {
 			$url = '';
 		} elseif ( 200 === $code ) {
@@ -87,24 +66,23 @@ class Gravatar_Identifier {
 			$checked = time() - WEEK_IN_SECONDS + HOUR_IN_SECONDS;
 		}
 
-		update_option(
-			self::OPTION,
-			array(
-				'hash'    => $hash,
-				'url'     => $url,
-				'checked' => $checked,
-			),
-			true
+		$answer = array(
+			'url'     => $url,
+			'checked' => $checked,
 		);
+		update_user_meta( $user_id, self::META, array_merge( array( 'hash' => $hash ), $answer ) );
+		return $answer;
 	}
 
 	/**
-	 * Gravatar's hash of the admin email, or '' when the site turned avatars off.
+	 * Gravatar's hash of the user's email, or '' when there is no user or the site turned avatars off.
 	 *
+	 * @param int $user_id User ID.
 	 * @return string
 	 */
-	private static function hash() {
-		$email = (string) get_option( 'admin_email' );
+	private static function hash( $user_id ) {
+		$user  = $user_id ? get_userdata( $user_id ) : false;
+		$email = $user ? (string) $user->user_email : '';
 		if ( ! get_option( 'show_avatars' ) || ! is_email( $email ) ) {
 			return '';
 		}
@@ -114,11 +92,12 @@ class Gravatar_Identifier {
 	/**
 	 * The remembered answer for this email hash, or null when there is none.
 	 *
-	 * @param string $hash Email hash.
+	 * @param int    $user_id User ID.
+	 * @param string $hash    Email hash.
 	 * @return array{url: string, checked: int}|null
 	 */
-	private static function stored( $hash ) {
-		$stored = get_option( self::OPTION );
+	private static function stored( $user_id, $hash ) {
+		$stored = get_user_meta( $user_id, self::META, true );
 		if ( ! is_array( $stored ) || ( $stored['hash'] ?? '' ) !== $hash ) {
 			return null;
 		}

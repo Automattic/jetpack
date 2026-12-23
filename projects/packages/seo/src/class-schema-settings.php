@@ -45,7 +45,7 @@ class Schema_Settings {
 	 * as field placeholders. Keeping the two separate lets an empty field track the
 	 * Site Title instead of freezing its value.
 	 *
-	 * @return array{siteRepresents: string, organization: array{name: string, description: string, sameAs: array<int, string>, email: string}, localBusiness: array{enabled: bool, address: array{streetAddress: string, addressLocality: string, addressRegion: string, postalCode: string, addressCountry: string}, telephone: string, geo: array{latitude: string, longitude: string}, openingHours: array<string, array{opens: string, closes: string}>, priceRange: string}, person: array{name: string, description: string, sameAs: array<int, string>, identifier: string, image: array|null}, breadcrumbList: array{enabled: bool}, defaults: array{organization: array{name: string, description: string}, localBusiness: array{address: array{streetAddress: string, addressLocality: string, addressRegion: string, postalCode: string, addressCountry: string}}, person: array{name: string, description: string, identifier: string}}}
+	 * @return array{siteRepresents: string, organization: array{name: string, description: string, sameAs: array<int, string>, email: string}, localBusiness: array{enabled: bool, address: array{streetAddress: string, addressLocality: string, addressRegion: string, postalCode: string, addressCountry: string}, telephone: string, geo: array{latitude: string, longitude: string}, openingHours: array<string, array{opens: string, closes: string}>, priceRange: string}, person: array{name: string, description: string, sameAs: array<int, string>, identifier: string, image: array|null}, breadcrumbList: array{enabled: bool}, defaults: array{organization: array{name: string, description: string}, localBusiness: array{address: array{streetAddress: string, addressLocality: string, addressRegion: string, postalCode: string, addressCountry: string}}, person: array{name: string, description: string, identifier: string, gravatar: string}}}
 	 */
 	public static function get_editable() {
 		$defaults = self::get_defaults();
@@ -68,10 +68,12 @@ class Schema_Settings {
 				'person'        => array(
 					'name'        => $defaults['person']['name'],
 					'description' => $defaults['person']['description'],
-					// What a blank identifier publishes, shown as its placeholder. Only sites that publish a Person ask Gravatar.
-					'identifier'  => 'person' === $stored['siteRepresents'] && Initializer::is_seo_tools_active()
-						? Schema_Node_Ids::site_person( '', true )
-						: Schema_Node_Ids::site_root_person(),
+					// What a blank identifier publishes.
+					'identifier'  => Schema_Node_Ids::site_person( '' ),
+					// Offered as a fill-in button; only sites that publish a Person ask Gravatar.
+					'gravatar'    => 'person' === $stored['siteRepresents'] && Initializer::is_seo_tools_active()
+						? Gravatar_Identifier::url()
+						: '',
 				),
 			),
 		);
@@ -197,7 +199,7 @@ class Schema_Settings {
 	 * (so the caller can hand it straight back to the client).
 	 *
 	 * @param mixed $raw Raw input (expected to be the container array).
-	 * @return array{siteRepresents: string, organization: array{name: string, description: string, sameAs: array<int, string>, email: string}, localBusiness: array{enabled: bool, address: array{streetAddress: string, addressLocality: string, addressRegion: string, postalCode: string, addressCountry: string}, telephone: string, geo: array{latitude: string, longitude: string}, openingHours: array<string, array{opens: string, closes: string}>, priceRange: string}, person: array{name: string, description: string, sameAs: array<int, string>, identifier: string, image: array|null}, breadcrumbList: array{enabled: bool}, defaults: array{organization: array{name: string, description: string}, localBusiness: array{address: array{streetAddress: string, addressLocality: string, addressRegion: string, postalCode: string, addressCountry: string}}, person: array{name: string, description: string, identifier: string}}}
+	 * @return array{siteRepresents: string, organization: array{name: string, description: string, sameAs: array<int, string>, email: string}, localBusiness: array{enabled: bool, address: array{streetAddress: string, addressLocality: string, addressRegion: string, postalCode: string, addressCountry: string}, telephone: string, geo: array{latitude: string, longitude: string}, openingHours: array<string, array{opens: string, closes: string}>, priceRange: string}, person: array{name: string, description: string, sameAs: array<int, string>, identifier: string, image: array|null}, breadcrumbList: array{enabled: bool}, defaults: array{organization: array{name: string, description: string}, localBusiness: array{address: array{streetAddress: string, addressLocality: string, addressRegion: string, postalCode: string, addressCountry: string}}, person: array{name: string, description: string, identifier: string, gravatar: string}}}
 	 */
 	public static function update( $raw ) {
 		$raw    = is_array( $raw ) ? $raw : array();

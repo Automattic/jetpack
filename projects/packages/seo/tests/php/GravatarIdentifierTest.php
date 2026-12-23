@@ -19,19 +19,40 @@ class GravatarIdentifierTest extends SeoTestCase {
 	 */
 	private $requests = array();
 
+	/**
+	 * The signed-in test user.
+	 *
+	 * @var int
+	 */
+	private $user_id;
+
+	/**
+	 * Who was signed in before the test.
+	 *
+	 * @var int
+	 */
+	private $previous_user_id;
+
 	protected function setUp(): void {
 		parent::setUp();
-		update_option( 'admin_email', 'jane@example.test' );
 		update_option( 'show_avatars', 1 );
-		delete_option( Gravatar_Identifier::OPTION );
-		wp_clear_scheduled_hook( Gravatar_Identifier::HOOK );
+		$this->previous_user_id = get_current_user_id();
+		$this->user_id          = wp_insert_user(
+			array(
+				'user_login' => 'seo-gravatar-' . wp_rand(),
+				'user_email' => 'jane-' . wp_rand() . '@example.test',
+				'user_pass'  => wp_generate_password(),
+				'role'       => 'administrator',
+			)
+		);
+		wp_set_current_user( $this->user_id );
 		$this->requests = array();
 	}
 
 	protected function tearDown(): void {
-		delete_option( Gravatar_Identifier::OPTION );
+		wp_set_current_user( $this->previous_user_id );
+		wp_delete_user( $this->user_id );
 		delete_option( Schema_Settings::OPTION_NAME );
-		wp_clear_scheduled_hook( Gravatar_Identifier::HOOK );
 		remove_all_filters( 'pre_http_request' );
 		remove_filter( 'rsm_jetpack_seo', '__return_true' );
 		self::set_seo_tools_active( true );
@@ -65,6 +86,15 @@ class GravatarIdentifierTest extends SeoTestCase {
 		);
 	}
 
+	/**
+	 * Make the remembered answer look older than a week.
+	 */
+	private function age_stored_answer() {
+		$stored            = get_user_meta( $this->user_id, Gravatar_Identifier::META, true );
+		$stored['checked'] = time() - WEEK_IN_SECONDS - 1;
+		update_user_meta( $this->user_id, Gravatar_Identifier::META, $stored );
+	}
+
 	public static function api_answers() {
 		return array(
 			'public profile'     => array( 200, '{"profile_url":"https://gravatar.com/janedemo"}', 'https://gravatar.com/janedemo' ),
@@ -78,26 +108,27 @@ class GravatarIdentifierTest extends SeoTestCase {
 	 * @dataProvider api_answers
 	 * @param int    $code     HTTP status.
 	 * @param string $body     Response body.
-	 * @param string $expected Remembered address.
+	 * @param string $expected Offered address.
 	 */
 	#[DataProvider( 'api_answers' )]
-	public function test_remembers_only_a_plain_public_profile_address( $code, $body, $expected ) {
+	public function test_offers_only_a_plain_public_profile_of_the_signed_in_user( $code, $body, $expected ) {
 		$this->gravatar_answers( $code, $body );
-		Gravatar_Identifier::refresh();
+		$email = get_userdata( $this->user_id )->user_email;
 
-		$this->assertSame( array( 'https://api.gravatar.com/v3/profiles/' . hash( 'sha256', 'jane@example.test' ) ), $this->requests );
 		$this->assertSame( $expected, Gravatar_Identifier::url() );
+		$this->assertSame( array( 'https://api.gravatar.com/v3/profiles/' . hash( 'sha256', $email ) ), $this->requests );
 	}
 
-	public function test_pages_never_wait_on_gravatar_but_the_settings_screen_can() {
+	public function test_asks_again_only_after_a_week() {
 		$this->gravatar_answers( 200, '{"profile_url":"https://gravatar.com/janedemo"}' );
-
-		$this->assertSame( '', Gravatar_Identifier::url() );
-		$this->assertSame( array(), $this->requests );
-		$this->assertNotFalse( wp_next_scheduled( Gravatar_Identifier::HOOK ) );
-
-		$this->assertSame( 'https://gravatar.com/janedemo', Gravatar_Identifier::url( true ) );
+		Gravatar_Identifier::url();
+		Gravatar_Identifier::url();
 		$this->assertCount( 1, $this->requests );
+
+		$this->age_stored_answer();
+		$this->gravatar_answers( 404 );
+		$this->assertSame( '', Gravatar_Identifier::url() );
+		$this->assertCount( 2, $this->requests );
 	}
 
 	public static function failed_answers() {
@@ -118,73 +149,96 @@ class GravatarIdentifierTest extends SeoTestCase {
 	#[DataProvider( 'failed_answers' )]
 	public function test_a_failed_check_keeps_the_last_answer( $code, $body, $retries_in_an_hour ) {
 		$this->gravatar_answers( 200, '{"profile_url":"https://gravatar.com/janedemo"}' );
-		Gravatar_Identifier::refresh();
+		Gravatar_Identifier::url();
+		$this->age_stored_answer();
 		$this->gravatar_answers( $code, $body );
-		Gravatar_Identifier::refresh();
 
 		$this->assertSame( 'https://gravatar.com/janedemo', Gravatar_Identifier::url() );
-		$next_check = get_option( Gravatar_Identifier::OPTION )['checked'] + WEEK_IN_SECONDS;
+		$next_check = get_user_meta( $this->user_id, Gravatar_Identifier::META, true )['checked'] + WEEK_IN_SECONDS;
 		$this->assertSame( $retries_in_an_hour, $next_check <= time() + HOUR_IN_SECONDS );
 	}
 
-	public function test_a_week_old_answer_is_refreshed_in_the_background() {
+	public function test_a_changed_email_never_reuses_the_old_profile() {
 		$this->gravatar_answers( 200, '{"profile_url":"https://gravatar.com/janedemo"}' );
-		Gravatar_Identifier::refresh();
 		Gravatar_Identifier::url();
-		$this->assertFalse( wp_next_scheduled( Gravatar_Identifier::HOOK ) );
-
-		$stored            = get_option( Gravatar_Identifier::OPTION );
-		$stored['checked'] = time() - WEEK_IN_SECONDS - 1;
-		update_option( Gravatar_Identifier::OPTION, $stored );
-		$this->assertSame( 'https://gravatar.com/janedemo', Gravatar_Identifier::url() );
-		$this->assertNotFalse( wp_next_scheduled( Gravatar_Identifier::HOOK ) );
-	}
-
-	public function test_a_changed_admin_email_never_reuses_the_old_profile() {
-		$this->gravatar_answers( 200, '{"profile_url":"https://gravatar.com/janedemo"}' );
-		Gravatar_Identifier::refresh();
-		update_option( 'admin_email', 'someone-else@example.test' );
+		wp_update_user(
+			array(
+				'ID'         => $this->user_id,
+				'user_email' => 'someone-else-' . wp_rand() . '@example.test',
+			)
+		);
+		$this->gravatar_answers( 404 );
 
 		$this->assertSame( '', Gravatar_Identifier::url() );
 	}
 
-	public function test_sites_with_avatars_off_never_ask_gravatar() {
-		update_option( 'show_avatars', 0 );
+	public static function never_asks() {
+		return array(
+			'avatars turned off' => array( false, true ),
+			'nobody signed in'   => array( true, false ),
+		);
+	}
+
+	/**
+	 * @dataProvider never_asks
+	 * @param bool $avatars   Whether the site shows avatars.
+	 * @param bool $signed_in Whether a user is signed in.
+	 */
+	#[DataProvider( 'never_asks' )]
+	public function test_never_asks_gravatar_without_avatars_or_a_user( $avatars, $signed_in ) {
+		update_option( 'show_avatars', $avatars ? 1 : 0 );
+		wp_set_current_user( $signed_in ? $this->user_id : 0 );
 		$this->gravatar_answers( 200, '{"profile_url":"https://gravatar.com/janedemo"}' );
 
-		$this->assertSame( '', Gravatar_Identifier::url( true ) );
-		Gravatar_Identifier::refresh();
+		$this->assertSame( '', Gravatar_Identifier::url() );
 		$this->assertSame( array(), $this->requests );
-		$this->assertFalse( wp_next_scheduled( Gravatar_Identifier::HOOK ) );
 	}
 
 	public static function settings_screens() {
 		return array(
-			'organization site'     => array( 'organization', true, false ),
-			'person, SEO tools off' => array( 'person', false, false ),
-			'person, SEO tools on'  => array( 'person', true, true ),
+			'organization site'          => array( 'organization', '', true, false ),
+			'person, SEO tools off'      => array( 'person', '', false, false ),
+			'person, blank identifier'   => array( 'person', '', true, true ),
+			'person, its own identifier' => array( 'person', 'https://jane.example/#me', true, true ),
 		);
 	}
 
 	/**
 	 * @dataProvider settings_screens
 	 * @param string $represents What the site represents.
+	 * @param string $identifier The saved Person identifier.
 	 * @param bool   $tools_on   Whether SEO tools are on.
 	 * @param bool   $asks       Whether the settings screen asks Gravatar.
 	 */
 	#[DataProvider( 'settings_screens' )]
-	public function test_only_sites_publishing_a_person_ask_from_the_settings_screen( $represents, $tools_on, $asks ) {
+	public function test_only_sites_publishing_a_person_ask_from_the_settings_screen( $represents, $identifier, $tools_on, $asks ) {
 		add_filter( 'rsm_jetpack_seo', '__return_true' );
 		self::set_seo_tools_active( $tools_on );
 		$this->gravatar_answers( 200, '{"profile_url":"https://gravatar.com/janedemo"}' );
-		Schema_Settings::update( array( 'siteRepresents' => $represents ) );
-		delete_option( Gravatar_Identifier::OPTION );
+		Schema_Settings::update(
+			array(
+				'siteRepresents' => $represents,
+				'person'         => array( 'identifier' => $identifier ),
+			)
+		);
+		delete_user_meta( $this->user_id, Gravatar_Identifier::META );
 		$this->requests = array();
 
-		$identifier = Schema_Settings::get_editable()['defaults']['person']['identifier'];
+		$defaults = Schema_Settings::get_editable()['defaults']['person'];
 
-		$this->assertSame( $asks ? 'https://gravatar.com/janedemo' : home_url( '/' ) . '#person', $identifier );
+		$this->assertSame( $asks ? 'https://gravatar.com/janedemo' : '', $defaults['gravatar'] );
+		$this->assertSame( home_url( '/' ) . '#person', $defaults['identifier'] );
 		$this->assertCount( $asks ? 1 : 0, $this->requests );
-		$this->assertFalse( wp_next_scheduled( Gravatar_Identifier::HOOK ) );
+	}
+
+	public function test_a_blank_identifier_never_publishes_the_gravatar_profile() {
+		add_filter( 'rsm_jetpack_seo', '__return_true' );
+		$this->gravatar_answers( 200, '{"profile_url":"https://gravatar.com/janedemo"}' );
+		Schema_Settings::update( array( 'siteRepresents' => 'person' ) );
+		$this->assertSame( 'https://gravatar.com/janedemo', Gravatar_Identifier::url() );
+		$this->requests = array();
+
+		$this->assertSame( home_url( '/' ) . '#person', Schema_Node_Ids::site_person() );
+		$this->assertSame( array(), $this->requests );
 	}
 }

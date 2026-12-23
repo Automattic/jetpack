@@ -98,30 +98,6 @@ class SchemaNodeIdsTest extends TestCase {
 	}
 
 	/**
-	 * A blank identifier publishes the admin email's public Gravatar profile; a saved one wins.
-	 */
-	public function test_blank_site_person_id_uses_the_admin_gravatar_profile() {
-		update_option( 'admin_email', 'jane@example.test' );
-		update_option( 'show_avatars', 1 );
-		update_option(
-			Gravatar_Identifier::OPTION,
-			array(
-				'hash'    => hash( 'sha256', 'jane@example.test' ),
-				'url'     => 'https://gravatar.com/janedemo',
-				'checked' => time(),
-			)
-		);
-		try {
-			$this->assertSame( 'https://gravatar.com/janedemo', Schema_Node_Ids::site_person( '' ) );
-			$this->assertSame( 'https://jane.example/#person', Schema_Node_Ids::site_person( 'https://jane.example/#person' ) );
-		} finally {
-			delete_option( Gravatar_Identifier::OPTION );
-			delete_option( 'show_avatars' );
-			update_option( 'admin_email', 'admin@example.com' );
-		}
-	}
-
-	/**
 	 * Author entity ids anchor to the author archive URL.
 	 */
 	public function test_author_ids_anchor_to_the_author_archive() {
