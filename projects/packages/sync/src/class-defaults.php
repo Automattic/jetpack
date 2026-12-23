@@ -212,6 +212,7 @@ class Defaults {
 		'wpcom_subscription_emails_use_excerpt',
 		'wpcom_subscription_emails_only_track_if_allowed',
 		'jetpack_subscriptions_reply_to',
+		'jetpack_subscriptions_reply_to_email',
 		'jetpack_subscriptions_from_name',
 		'jetpack_verbum_subscription_modal',
 		'jetpack_email_design_enabled',
