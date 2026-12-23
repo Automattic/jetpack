@@ -63,15 +63,16 @@ class Jetpack_Json_Api_New_Endpoints_Test extends WP_UnitTestCase {
 	 * the next test calls get_plugins() and finds a plugin nothing else installed.
 	 */
 	private function remove_fixture_plugin() {
-		$dir = WP_PLUGIN_DIR . '/' . self::FIXTURE_SLUG;
-		if ( ! is_dir( $dir ) ) {
-			return;
+		foreach ( (array) glob( WP_PLUGIN_DIR . '/[Jj]etpack-[Ff]older-[Ee]xists-[Ff]ixture*' ) as $dir ) {
+			if ( is_link( $dir ) ) {
+				unlink( $dir );
+				continue;
+			}
+			foreach ( (array) glob( $dir . '/*' ) as $file ) {
+				unlink( $file );
+			}
+			rmdir( $dir );
 		}
-
-		foreach ( (array) glob( $dir . '/*' ) as $file ) {
-			unlink( $file );
-		}
-		rmdir( $dir );
 		wp_clean_plugins_cache( false );
 	}
 
@@ -227,146 +228,19 @@ class Jetpack_Json_Api_New_Endpoints_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Invoke one of the protected folder_exists helpers.
-	 *
-	 * @param object $endpoint Endpoint instance.
-	 * @param string $name     Method name.
-	 * @param array  $args     Arguments.
-	 * @return mixed
-	 */
-	private function invoke_protected( $endpoint, $name, array $args ) {
-		$class  = new ReflectionClass( $endpoint );
-		$method = $class->getMethod( $name );
-		if ( PHP_VERSION_ID < 80100 ) {
-			$method->setAccessible( true );
-		}
-		return $method->invokeArgs( $endpoint, $args );
-	}
-
-	private function make_plugins_endpoint() {
-		return new Jetpack_JSON_API_Plugins_New_Endpoint_Test_Stub( $this->endpoint_args(), array() );
-	}
-
-	/**
-	 * Stand-in for Automatic_Install_Skin once run() has set the install error.
-	 *
-	 * @param mixed $result Value of the skin's public $result.
-	 * @return stdClass
-	 */
-	private function make_skin( $result ) {
-		$skin         = new stdClass();
-		$skin->result = $result;
-		return $skin;
-	}
-
-	/**
-	 * Stand-in for Plugin_Upgrader once check_package() has read the zip's headers.
-	 *
-	 * @param array $new_plugin_data Value of the upgrader's public $new_plugin_data.
-	 * @return stdClass
-	 */
-	private function make_upgrader( array $new_plugin_data ) {
-		$upgrader                  = new stdClass();
-		$upgrader->new_plugin_data = $new_plugin_data;
-		return $upgrader;
-	}
-
-	private function folder_exists_skin( $destination = '/srv/htdocs/wp-content/plugins/akismet/' ) {
-		return $this->make_skin( new WP_Error( 'folder_exists', 'Destination folder already exists.', $destination ) );
-	}
-
-	public function test_folder_exists_error_carries_uploaded_plugin_identity() {
-		$endpoint = $this->make_plugins_endpoint();
-		$error    = new WP_Error( 'folder_exists', 'Destination folder already exists.', 400 );
-
-		$this->invoke_protected(
-			$endpoint,
-			'add_folder_exists_data',
-			array(
-				$error,
-				$this->folder_exists_skin(),
-				$this->make_upgrader(
-					array(
-						'Name'    => 'Akismet Anti-spam',
-						'Version' => '5.3.1',
-					)
-				),
-			)
-		);
-
-		$this->assertSame(
-			array(
-				'plugin_slug'    => 'akismet',
-				'plugin_version' => '5.3.1',
-				'plugin_name'    => 'Akismet Anti-spam',
-			),
-			$error->get_error_data( 'additional_data' )
-		);
-	}
-
-	public function test_folder_exists_payload_preserves_primary_error_contract() {
-		$endpoint = $this->make_plugins_endpoint();
-		$error    = new WP_Error( 'folder_exists', 'Destination folder already exists.', 400 );
-
-		$this->invoke_protected(
-			$endpoint,
-			'add_folder_exists_data',
-			array( $error, $this->folder_exists_skin(), $this->make_upgrader( array( 'Version' => '5.3.1' ) ) )
-		);
-
-		$this->assertSame( 'folder_exists', $error->get_error_code() );
-		$this->assertSame( 'Destination folder already exists.', $error->get_error_message() );
-
-		$serialized = WPCOM_JSON_API::serializable_error( $error );
-		$this->assertSame( 400, $serialized['status_code'] );
-		$this->assertSame( 'folder_exists', $serialized['errors']['error'] );
-		$this->assertSame( 'Destination folder already exists.', $serialized['errors']['message'] );
-		$this->assertSame( 'akismet', $serialized['errors']['data']['plugin_slug'] );
-	}
-
-	public function test_folder_exists_payload_omitted_when_no_slug_derived() {
-		$endpoint = $this->make_plugins_endpoint();
-		$error    = new WP_Error( 'folder_exists', 'Destination folder already exists.', 400 );
-
-		$this->invoke_protected(
-			$endpoint,
-			'add_folder_exists_data',
-			array( $error, $this->make_skin( false ), $this->make_upgrader( array( 'Version' => '5.3.1' ) ) )
-		);
-
-		$this->assertSame( array( 'folder_exists' ), $error->get_error_codes() );
-		$this->assertNull( $error->get_error_data( 'additional_data' ) );
-
-		$serialized = WPCOM_JSON_API::serializable_error( $error );
-		$this->assertArrayNotHasKey( 'data', $serialized['errors'] );
-	}
-
-	public function test_folder_exists_payload_omits_version_and_name_when_headers_are_empty() {
-		$endpoint = $this->make_plugins_endpoint();
-		$error    = new WP_Error( 'folder_exists', 'Destination folder already exists.', 400 );
-
-		$this->invoke_protected(
-			$endpoint,
-			'add_folder_exists_data',
-			array( $error, $this->folder_exists_skin(), $this->make_upgrader( array() ) )
-		);
-
-		$this->assertSame( array( 'plugin_slug' => 'akismet' ), $error->get_error_data( 'additional_data' ) );
-	}
-
-	/**
 	 * Write a zip holding one plugin folder and register it as an attachment.
 	 *
-	 * @param string $slug Plugin folder and file name.
+	 * @param string $slug    Plugin folder and file name.
+	 * @param string $version Version header, or '' to leave it out.
 	 * @return int Attachment ID.
 	 */
-	private function create_plugin_zip_attachment( $slug ) {
+	private function create_plugin_zip_attachment( $slug, $version ) {
 		$zip_path = get_temp_dir() . uniqid( $slug . '-', true ) . '.zip';
 		$zip      = new ZipArchive();
 		$zip->open( $zip_path, ZipArchive::CREATE );
 		$zip->addFromString(
 			"$slug/$slug.php",
-			"<?php\n/**\n * Plugin Name: Folder Exists Fixture\n * Version: 1.2.3\n */\n"
+			"<?php\n/**\n * Plugin Name: Folder Exists Fixture\n" . ( '' === $version ? '' : " * Version: $version\n" ) . " */\n"
 		);
 		$zip->close();
 
@@ -381,10 +255,10 @@ class Jetpack_Json_Api_New_Endpoints_Test extends WP_UnitTestCase {
 		);
 	}
 
-	private function install_plugin_zip( $slug ) {
+	private function install_plugin_zip( $slug, $version = '1.2.3' ) {
 		$endpoint = new Jetpack_JSON_API_Plugins_New_Endpoint_Test_Stub(
 			$this->endpoint_args(),
-			array( 'zip' => array( array( 'id' => $this->create_plugin_zip_attachment( $slug ) ) ) )
+			array( 'zip' => array( array( 'id' => $this->create_plugin_zip_attachment( $slug, $version ) ) ) )
 		);
 
 		// Sync accumulates installs for the whole request and never clears them, so
@@ -404,52 +278,71 @@ class Jetpack_Json_Api_New_Endpoints_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Installs for real, because the payload is only worth anything if a duplicate
-	 * upload actually reaches the branch that adds it.
+	 * @param string $folder Plugin folder in the zip.
+	 * @dataProvider provide_replaceable_folders
 	 */
-	public function test_duplicate_upload_returns_folder_exists_with_plugin_identity() {
-		$this->assertTrue( $this->install_plugin_zip( self::FIXTURE_SLUG ), 'The first upload should install.' );
-		$this->assertDirectoryExists( WP_PLUGIN_DIR . '/' . self::FIXTURE_SLUG );
+	#[DataProvider( 'provide_replaceable_folders' )]
+	public function test_duplicate_upload_identifies_the_installed_plugin( $folder ) {
+		$this->assertTrue( $this->install_plugin_zip( $folder, '1.2.3' ), 'The first upload should install.' );
 
-		$error = $this->install_plugin_zip( self::FIXTURE_SLUG );
+		$error = $this->install_plugin_zip( $folder, '2.0.0' );
 
 		$this->assertInstanceOf( WP_Error::class, $error );
-		$this->assertSame( 'folder_exists', $error->get_error_code() );
+		$this->assertSame( array( 'folder_exists' ), $error->get_error_codes() );
+
+		$serialized = WPCOM_JSON_API::serializable_error( $error );
+		$this->assertSame( 400, $serialized['status_code'] );
+		$this->assertSame( 'folder_exists', $serialized['errors']['error'] );
 		$this->assertSame(
 			array(
-				'plugin_slug'    => self::FIXTURE_SLUG,
-				'plugin_version' => '1.2.3',
-				'plugin_name'    => 'Folder Exists Fixture',
+				'plugin_slug'       => self::FIXTURE_SLUG,
+				'plugin_version'    => '2.0.0',
+				'installed_version' => '1.2.3',
 			),
-			$error->get_error_data( 'additional_data' )
+			$serialized['errors']['data']
 		);
 	}
 
-	/**
-	 * @param mixed  $result   Value of the skin's public $result.
-	 * @param string $expected Expected slug.
-	 * @dataProvider provide_folder_exists_slugs
-	 */
-	#[DataProvider( 'provide_folder_exists_slugs' )]
-	public function test_folder_exists_slug_derivation( $result, $expected ) {
-		$slug = $this->invoke_protected( $this->make_plugins_endpoint(), 'get_folder_exists_slug', array( $this->make_skin( $result ) ) );
-
-		$this->assertSame( $expected, $slug );
-	}
-
-	public static function provide_folder_exists_slugs() {
+	public static function provide_replaceable_folders() {
 		return array(
-			'trailing slash'    => array( new WP_Error( 'folder_exists', '', '/srv/htdocs/wp-content/plugins/jetpack/' ), 'jetpack' ),
-			'no trailing slash' => array( new WP_Error( 'folder_exists', '', '/srv/htdocs/wp-content/plugins/jetpack' ), 'jetpack' ),
-			'uppercase folder'  => array( new WP_Error( 'folder_exists', '', '/wp-content/plugins/Akismet/' ), 'akismet' ),
-			'dotted folder'     => array( new WP_Error( 'folder_exists', '', '/wp-content/plugins/wp-super-cache.old/' ), '' ),
-			'traversal segment' => array( new WP_Error( 'folder_exists', '', '/wp-content/plugins/../' ), '' ),
-			'empty destination' => array( new WP_Error( 'folder_exists', '', '' ), '' ),
-			'non-string data'   => array( new WP_Error( 'folder_exists', '', array( 'path' => '/plugins/jetpack/' ) ), '' ),
-			'different code'    => array( new WP_Error( 'copy_dir_failed', '', '/wp-content/plugins/jetpack/' ), '' ),
-			'no result'         => array( false, '' ),
-			'non-error result'  => array( array( 'destination_name' => 'jetpack' ), '' ),
+			'lowercase folder'  => array( self::FIXTURE_SLUG ),
+			'mixed-case folder' => array( 'Jetpack-Folder-Exists-Fixture' ),
 		);
+	}
+
+	public function test_duplicate_upload_omits_missing_versions() {
+		$this->assertTrue( $this->install_plugin_zip( self::FIXTURE_SLUG, '' ), 'The first upload should install.' );
+
+		$error = $this->install_plugin_zip( self::FIXTURE_SLUG, '' );
+
+		$this->assertSame( array( 'plugin_slug' => self::FIXTURE_SLUG ), $error->get_error_data( 'additional_data' ) );
+	}
+
+	public function test_duplicate_upload_does_not_identify_a_symlinked_plugin() {
+		$this->assertTrue( $this->install_plugin_zip( self::FIXTURE_SLUG . '-target' ), 'The link target should install.' );
+		symlink( WP_PLUGIN_DIR . '/' . self::FIXTURE_SLUG . '-target', WP_PLUGIN_DIR . '/' . self::FIXTURE_SLUG );
+		wp_clean_plugins_cache( false );
+
+		$this->assert_not_replaceable( $this->install_plugin_zip( self::FIXTURE_SLUG ) );
+	}
+
+	public function test_duplicate_upload_does_not_identify_a_folder_without_a_plugin() {
+		mkdir( WP_PLUGIN_DIR . '/' . self::FIXTURE_SLUG );
+		file_put_contents( WP_PLUGIN_DIR . '/' . self::FIXTURE_SLUG . '/leftover.txt', 'leftover' );
+
+		$this->assert_not_replaceable( $this->install_plugin_zip( self::FIXTURE_SLUG ) );
+	}
+
+	public function test_duplicate_upload_does_not_identify_a_slug_the_replace_endpoint_rejects() {
+		$this->assertTrue( $this->install_plugin_zip( self::FIXTURE_SLUG . '.old' ), 'The first upload should install.' );
+
+		$this->assert_not_replaceable( $this->install_plugin_zip( self::FIXTURE_SLUG . '.old' ) );
+	}
+
+	private function assert_not_replaceable( $error ) {
+		$this->assertInstanceOf( WP_Error::class, $error );
+		$this->assertSame( 'folder_exists', $error->get_error_code() );
+		$this->assertNull( $error->get_error_data( 'additional_data' ) );
 	}
 }
 

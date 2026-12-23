@@ -120,7 +120,10 @@ class Jetpack_JSON_API_Plugins_New_Endpoint extends Jetpack_JSON_API_Plugins_End
 				$error = new WP_Error( $error_code, $message, 400 );
 
 				if ( 'folder_exists' === $error_code ) {
-					$this->add_folder_exists_data( $error, $skin, $upgrader );
+					$replace_data = $this->get_replace_data( $skin->result, $upgrader->new_plugin_data, $pre_install_plugin_list );
+					if ( $replace_data ) {
+						$error->add_data( $replace_data, 'additional_data' );
+					}
 				}
 
 				return $error;
@@ -140,61 +143,41 @@ class Jetpack_JSON_API_Plugins_New_Endpoint extends Jetpack_JSON_API_Plugins_End
 	}
 
 	/**
-	 * Attach the conflicting plugin's identity to a folder_exists rejection.
+	 * Describe the installed plugin a rejected upload could replace.
 	 *
-	 * It rides along as a second 'additional_data' entry because the API drops extra
-	 * WP_Error properties; the first entry still defines code, message and status.
-	 *
-	 * @param WP_Error        $error    Error to augment, modified in place.
-	 * @param object          $skin     Upgrader skin.
-	 * @param Plugin_Upgrader $upgrader Upgrader holding the uploaded zip's headers.
-	 * @return void
+	 * @param mixed $result            The skin's install result.
+	 * @param mixed $uploaded_plugin   Headers of the uploaded plugin.
+	 * @param array $installed_plugins Installed plugins, as returned by get_plugins().
+	 * @return array Empty when the plugin can't be replaced through plugins/replace.
 	 */
-	protected function add_folder_exists_data( WP_Error $error, $skin, $upgrader ) {
-		$slug = $this->get_folder_exists_slug( $skin );
-		if ( '' === $slug ) {
-			return;
+	private function get_replace_data( $result, $uploaded_plugin, array $installed_plugins ) {
+		$destination = is_wp_error( $result ) ? $result->get_error_data( 'folder_exists' ) : null;
+		if ( ! is_string( $destination ) ) {
+			return array();
 		}
 
-		$data        = array( 'plugin_slug' => $slug );
-		$plugin_data = is_array( $upgrader->new_plugin_data ?? null ) ? $upgrader->new_plugin_data : array();
-
-		if ( ! empty( $plugin_data['Version'] ) && is_scalar( $plugin_data['Version'] ) ) {
-			$data['plugin_version'] = (string) $plugin_data['Version'];
+		$folder = basename( $destination );
+		$slug   = strtolower( $folder );
+		if ( ! preg_match( '/^[a-z0-9][a-z0-9_-]*\z/', $slug ) || is_link( WP_PLUGIN_DIR . '/' . $folder ) ) {
+			return array();
 		}
 
-		if ( ! empty( $plugin_data['Name'] ) && is_scalar( $plugin_data['Name'] ) ) {
-			$data['plugin_name'] = (string) $plugin_data['Name'];
+		// Core reads the uploaded headers from the first plugin file by name, so compare against the same file.
+		ksort( $installed_plugins );
+		foreach ( $installed_plugins as $plugin_file => $installed_plugin ) {
+			if ( dirname( $plugin_file ) === $folder ) {
+				return array_filter(
+					array(
+						'plugin_slug'       => $slug,
+						'plugin_version'    => $uploaded_plugin['Version'] ?? '',
+						'installed_version' => $installed_plugin['Version'] ?? '',
+					),
+					'strlen'
+				);
+			}
 		}
 
-		$error->add( 'additional_data', '', $data );
-	}
-
-	/**
-	 * Derive the slug of the plugin folder install_package() refused to overwrite.
-	 *
-	 * The skin's get_main_error_*() methods discard the error data, so the destination
-	 * path has to come off $skin->result.
-	 *
-	 * @param object $skin Upgrader skin.
-	 * @return string The slug, or '' when one could not be derived.
-	 */
-	protected function get_folder_exists_slug( $skin ) {
-		$result = $skin->result ?? null;
-		if ( ! $result instanceof WP_Error ) {
-			return '';
-		}
-
-		$destination = $result->get_error_data( 'folder_exists' );
-		if ( ! is_string( $destination ) || '' === $destination ) {
-			return '';
-		}
-
-		// Basename only, so no filesystem layout leaks. The pattern is the one
-		// plugins/replace enforces, so every slug returned here is usable there.
-		$slug = strtolower( basename( untrailingslashit( $destination ) ) );
-
-		return preg_match( '/^[a-z0-9][a-z0-9_-]*$/', $slug ) ? $slug : '';
+		return array();
 	}
 }
 
