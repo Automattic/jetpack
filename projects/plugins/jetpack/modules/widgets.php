@@ -58,6 +58,11 @@ function jetpack_widgets_loaded() {
  * @return string module settings URL
  */
 function jetpack_widgets_configuration_url() {
+	// The Customizer has no Widgets panel when a block theme has no widget areas.
+	if ( wp_is_block_theme() && ! current_theme_supports( 'widgets' ) ) {
+		return admin_url( 'site-editor.php' );
+	}
+
 	return admin_url( 'customize.php?autofocus[panel]=widgets' );
 }
 
