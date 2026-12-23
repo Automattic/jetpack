@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Share image: Use the alt text of the image Social shares, and drop alt text left over from the image it replaces.
