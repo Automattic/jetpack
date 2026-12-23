@@ -1,5 +1,4 @@
-import { Tabs } from '@jetpack-premium-analytics/externals';
-import { SectionTabs } from '@jetpack-premium-analytics/ui';
+import { SectionTabPanel, SectionTabs } from '@jetpack-premium-analytics/ui';
 import { Page } from '@wordpress/admin-ui';
 import { useState } from '@wordpress/element';
 import { WidgetDashboard, type DashboardWidget } from '@wordpress/widget-dashboard';
@@ -147,7 +146,7 @@ function SectionsGridStory() {
 				rootClassName={ styles.sections }
 			>
 				{ sections.map( section => (
-					<Tabs.Panel key={ section.slug } value={ section.slug } className={ styles.content }>
+					<SectionTabPanel key={ section.slug } value={ section.slug } className={ styles.content }>
 						{ activeSection === section.slug ? (
 							<div className={ styles.body }>
 								<WidgetDashboard
@@ -162,7 +161,7 @@ function SectionsGridStory() {
 								</WidgetDashboard>
 							</div>
 						) : null }
-					</Tabs.Panel>
+					</SectionTabPanel>
 				) ) }
 			</SectionTabs>
 		</Page>

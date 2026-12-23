@@ -78,13 +78,8 @@
 	flex: 1 1 auto;
 	min-block-size: 0;
 
-	// The section's scroll container. Scrolling here rather than the boot
-	// stage keeps the page header out of the scroll flow entirely: `Page` is
-	// `height: 100%`, so a sticky header inside it runs out of containing
-	// block one viewport in and slides away. The tab list scrolls away with
-	// the content, which is interim until the sections move into `Page`'s
-	// navigation slot (WordPress/gutenberg#79746, not yet in
-	// `@wordpress/admin-ui`; WOOA7S-1931).
+	// The section's scroll container, so `Page`'s sticky header stays out of
+	// the scroll flow until the tabs move into its navigation slot (WOOA7S-1931).
 	overflow-y: auto;
 
 	// Own stacking context, so in-panel layers (the pinned section header,
