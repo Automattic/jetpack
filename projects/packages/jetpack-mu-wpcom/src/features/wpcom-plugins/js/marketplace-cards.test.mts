@@ -21,6 +21,7 @@ function card( slug: string, strip: string ) {
 			<div class="plugin-dependencies">
 				<p class="plugin-dependencies-explainer-text"><strong>Additional plugins are required</strong></p>
 				<div class="plugin-dependency"><span class="plugin-dependency-name">Sensei LMS – Online Courses</span> <a class="thickbox open-plugin-details-modal" href="#sensei-lms">More Details</a></div>
+				<div class="plugin-dependency"><span class="plugin-dependency-name">unlisted</span></div>
 			</div>
 		</div>
 		<div class="plugin-card-bottom"><div class="vers column-rating">Rating</div></div>
@@ -28,7 +29,7 @@ function card( slug: string, strip: string ) {
 }
 
 const dom = new JSDOM( `<!doctype html><form id="plugin-filter"><div id="the-list">
-	${ card( 'bookings', 'data-installed="false" data-needs="Also installs %s"' ) }
+	${ card( 'bookings', 'data-installed="false" data-needs="Comes with %s"' ) }
 	${ card( 'nelio', 'data-installed="false"' ) }
 	${ card( 'akismet', '' ) }
 </div></form>
@@ -95,8 +96,12 @@ describe( 'Marketplace cards', () => {
 	it( "puts one line in place of core's dependency notice only on cards that carry it", () => {
 		assert.equal(
 			query( '.plugin-card-bookings .column-description' ).textContent,
-			'About bookings.Also installs Sensei LMS'
+			'About bookings.Comes with Sensei LMS, unlisted'
 		);
+		const link = query( '.wpcom-marketplace-card__needs a.thickbox.open-plugin-details-modal' );
+		assert.equal( link.textContent, 'Sensei LMS' );
+		assert.equal( link.getAttribute( 'href' ), '#sensei-lms' );
+		assert.equal( link.dataset.wpcomMarketplaceTrack, undefined, "Not the card's own details." );
 		assert.equal( query( '.plugin-card-bookings .plugin-dependencies' ), null );
 		assert.ok( query( '.plugin-card-nelio .plugin-dependencies' ) );
 	} );

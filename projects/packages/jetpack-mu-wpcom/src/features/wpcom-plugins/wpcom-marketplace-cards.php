@@ -289,7 +289,7 @@ function wpcom_marketplace_card_description_markup( $description, $plugin ) {
 				/* translators: %s: Plugin names, for example WooCommerce. */
 				? esc_attr__( 'Requires %s', 'jetpack-mu-wpcom' )
 				/* translators: %s: Plugin names, for example WooCommerce. */
-				: esc_attr__( 'Also installs %s', 'jetpack-mu-wpcom' )
+				: esc_attr__( 'Comes with %s', 'jetpack-mu-wpcom' )
 		);
 	}
 

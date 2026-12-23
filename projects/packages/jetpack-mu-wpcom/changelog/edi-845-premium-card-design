@@ -1,4 +1,4 @@
 Significance: patch
 Type: changed
 
-Plugins: Make the premium plugin cards on Add Plugins shorter, with a smaller Marketplace label and one line for the extra plugins they install.
+Plugins: Make the premium plugin cards on Add Plugins shorter, with a smaller Marketplace label and one line that links to the extra plugins they come with.

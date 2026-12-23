@@ -488,7 +488,7 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 	 * Checkout installs what a product needs, and a vendor's doesn't, so the card says which.
 	 */
 	public function test_cards_say_what_happens_with_their_dependencies() {
-		$label = 'data-needs="Also installs %s"';
+		$label = 'data-needs="Comes with %s"';
 		$needs = array_merge( $this->card( 'bookings', 'Bookings' ), array( 'requires_plugins' => array( 'woocommerce' ) ) );
 
 		$this->assertStringContainsString( $label, wpcom_marketplace_card_description_markup( '', $needs ) );

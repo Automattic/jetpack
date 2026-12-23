@@ -24,13 +24,29 @@
 		}
 
 		// WordPress.org names often end in a tagline, as in "Sensei LMS – Online Courses".
-		const names = Array.from( notice.querySelectorAll( '.plugin-dependency-name' ), name =>
-			name.textContent.split( /\s[–—-]\s|:\s/ )[ 0 ].trim()
-		);
+		const names = Array.from( notice.querySelectorAll( '.plugin-dependency' ), dependency => {
+			const name = dependency
+				.querySelector( '.plugin-dependency-name' )
+				.textContent.split( /\s[–—-]\s|:\s/ )[ 0 ]
+				.trim();
+
+			// Core's More Details link, which it leaves out for a plugin it has no details for.
+			const link = dependency.querySelector( 'a.open-plugin-details-modal' );
+			if ( ! link ) {
+				return name;
+			}
+			link.textContent = name;
+			return link;
+		} );
 
 		const line = document.createElement( 'p' );
 		line.className = 'wpcom-marketplace-card__needs';
-		line.textContent = text.replace( '%s', () => names.join( ', ' ) );
+		const [ before, after = '' ] = text.split( '%s' );
+		line.append(
+			before,
+			...names.flatMap( ( name, i ) => ( i ? [ ', ', name ] : [ name ] ) ),
+			after
+		);
 		description.after( line );
 		notice.remove();
 	}
@@ -55,9 +71,9 @@
 					// What the tab's Tracks and kept details modals read off a card.
 					card.classList.add( 'wpcom-marketplace-card' );
 					Object.assign( card.dataset, template.dataset );
-					// Not a dependency's More Details link, which is about another plugin.
+					// Not a dependency's details link, which is about another plugin.
 					card.querySelectorAll( 'a.open-plugin-details-modal' ).forEach( function ( link ) {
-						if ( ! link.closest( '.plugin-dependencies' ) ) {
+						if ( ! link.closest( '.plugin-dependencies, .wpcom-marketplace-card__needs' ) ) {
 							link.dataset.wpcomMarketplaceTrack = 'details';
 						}
 					} );
