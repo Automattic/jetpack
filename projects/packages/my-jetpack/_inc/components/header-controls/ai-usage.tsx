@@ -2,8 +2,7 @@ import { getMyJetpackUrl } from '@automattic/jetpack-script-data';
 import { formatNumber } from '@automattic/number-formatters';
 import { gmdateI18n } from '@wordpress/date';
 import { __, sprintf } from '@wordpress/i18n';
-import { Link, Stack, Text } from '@wordpress/ui';
-import clsx from 'clsx';
+import { Link, Progress, Stack, Text } from '@wordpress/ui';
 import { useCallback } from 'react';
 import { MyJetpackRoutes } from '../../constants';
 import { getMyJetpackWindowInitialState } from '../../data/utils/get-my-jetpack-window-state';
@@ -85,7 +84,7 @@ const AiUsage: FC< { usage: Usage; tracksProperties: TracksProperties } > = ( {
 
 	return (
 		<Stack direction="column" gap="sm">
-			<div className={ styles[ 'usage-row' ] }>
+			<Stack direction="row" align="baseline" justify="space-between" gap="sm">
 				<Text variant="heading-md">{ __( 'Available AI requests', 'jetpack-my-jetpack' ) }</Text>
 				<Text variant="body-md">
 					{ sprintf(
@@ -95,13 +94,21 @@ const AiUsage: FC< { usage: Usage; tracksProperties: TracksProperties } > = ( {
 						formatNumber( usage.limit )
 					) }
 				</Text>
-			</div>
+			</Stack>
 			{ /* Decorative: the line above already states both numbers. */ }
-			<div className={ clsx( styles.meter, share <= LOW_SHARE && styles.low ) } aria-hidden="true">
-				<span style={ { inlineSize: `${ share * 100 }%` } } />
-			</div>
+			<Progress.Root aria-hidden="true" className={ styles.meter } value={ share * 100 }>
+				<Progress.Track className={ styles[ 'meter-track' ] }>
+					<Progress.Indicator
+						color={
+							share <= LOW_SHARE
+								? 'var(--wpds-color-stroke-surface-caution-strong)'
+								: 'var(--wpds-color-stroke-surface-success-strong)'
+						}
+					/>
+				</Progress.Track>
+			</Progress.Root>
 			{ ( note || showUpgrade ) && (
-				<div className={ styles[ 'usage-row' ] }>
+				<Stack direction="row" align="baseline" justify="space-between" gap="sm">
 					{ note && (
 						<Text variant="body-sm" className={ styles[ 'usage-note' ] }>
 							{ note }
@@ -116,7 +123,7 @@ const AiUsage: FC< { usage: Usage; tracksProperties: TracksProperties } > = ( {
 							{ __( 'Get more requests', 'jetpack-my-jetpack' ) }
 						</Link>
 					) }
-				</div>
+				</Stack>
 			) }
 		</Stack>
 	);

@@ -83,34 +83,18 @@
 	font-size: var(--wpds-typography-font-size-sm);
 }
 
-.usage-row {
-	display: flex;
-	align-items: baseline;
-	justify-content: space-between;
-	gap: var(--wpds-dimension-gap-sm);
-}
-
 .usage-note {
 	color: var(--wpds-color-foreground-content-neutral-weak);
 }
 
 .meter {
+	inline-size: 100%;
+}
+
+.meter-track {
 	block-size: 6px;
-	overflow: hidden;
-	border-radius: 999px;
 	// Visible on the popover's white: the meter empties, so the track shows.
-	background: var(--wpds-color-background-interactive-neutral-weak-active);
-
-	span {
-		display: block;
-		block-size: 100%;
-		border-radius: inherit;
-		background: var(--jp-green-50);
-	}
-
-	&.low span {
-		background: var(--jp-yellow-50);
-	}
+	background-color: var(--wpds-color-background-interactive-neutral-weak-active);
 }
 
 .plan-links {
