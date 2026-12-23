@@ -84,6 +84,11 @@ let cachedSettings: NewsletterSettings | null = null;
 // enabled *in the saved state* (an unsaved toggle previews nothing).
 let cachedSavedSettings: NewsletterSettings | null = null;
 
+// Module-level for the same reason: saves still waiting when the visitor
+// switches tabs stay ahead of the ones made after they return.
+let lastAutoSave: Promise< unknown > = Promise.resolve();
+let latestSaveByKey: Record< string, Promise< unknown > > = {};
+
 /**
  * Test-only: clear the module-level settings caches so each test starts cold.
  * The caches deliberately outlive any single component instance (that's the
@@ -94,6 +99,8 @@ let cachedSavedSettings: NewsletterSettings | null = null;
 export function __resetNewsletterSettingsCacheForTests(): void {
 	cachedSettings = null;
 	cachedSavedSettings = null;
+	lastAutoSave = Promise.resolve();
+	latestSaveByKey = {};
 }
 
 export type NewsletterSettingsBodyProps = {
@@ -199,8 +206,6 @@ export function NewsletterSettingsBody( {
 
 	// Auto-saved sections stage nothing, so count their requests that are still in flight.
 	const [ pendingAutoSaves, setPendingAutoSaves ] = useState( 0 );
-	const lastAutoSave = useRef< Promise< unknown > >( Promise.resolve() );
-	const latestSaveByKey = useRef< Record< string, Promise< unknown > > >( {} );
 
 	const hasSubscriptionChanges = Object.keys( subscriptionChanges ).length > 0;
 	const hasSenderNameChanges = Object.keys( senderNameChanges ).length > 0;
@@ -271,7 +276,8 @@ export function NewsletterSettingsBody( {
 	// this refetch runs in the background to refresh values without a spinner —
 	// `isLoading` is only true on the genuine first load.
 	useEffect( () => {
-		fetchSettings()
+		lastAutoSave
+			.then( () => fetchSettings() )
 			.then( ( settings: Record< string, unknown > ) => {
 				const normalized = normalizeSettings( settings );
 				setData( normalized );
@@ -373,10 +379,10 @@ export function NewsletterSettingsBody( {
 			// Save to backend.
 			setPendingAutoSaves( count => count + 1 );
 			// Send one save at a time, so the last click is the last one stored.
-			const save = lastAutoSave.current.then( () => updateSettings( updates ) );
-			lastAutoSave.current = save.catch( () => {} );
+			const save = lastAutoSave.then( () => updateSettings( updates ) );
+			lastAutoSave = save.catch( () => {} );
 			for ( const key of Object.keys( updates ) ) {
-				latestSaveByKey.current[ key ] = save;
+				latestSaveByKey[ key ] = save;
 			}
 			save
 				.then( () => {
@@ -392,7 +398,7 @@ export function NewsletterSettingsBody( {
 					setData( prev => {
 						const reverted = { ...prev };
 						for ( const key of Object.keys( updates ) ) {
-							if ( latestSaveByKey.current[ key ] === save ) {
+							if ( latestSaveByKey[ key ] === save ) {
 								reverted[ key ] = cachedSavedSettings?.[ key ];
 							}
 						}
