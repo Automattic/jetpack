@@ -564,56 +564,36 @@ describe( 'NewsletterSettingsApp', () => {
 			expect( updateSettings ).toHaveBeenLastCalledWith( { wpcom_featured_image_in_email: false } );
 		} );
 
-		it( 'shows the last click when an earlier auto-save of the same setting fails', async () => {
-			let failSave;
-			updateSettings
-				.mockReturnValueOnce(
-					new Promise( ( resolve, reject ) => {
-						failSave = reject;
-					} )
-				)
-				.mockResolvedValue( {} );
+		it.each( [
+			[ 'shows the last click when an earlier save fails', true, 'author' ],
+			[ 'goes back to the stored value when consecutive saves fail', false, 'no-reply' ],
+		] )( '%s for the same setting', async ( _label, secondSucceeds, expected ) => {
+			let failFirstSave;
+			updateSettings.mockReturnValueOnce(
+				new Promise( ( resolve, reject ) => {
+					failFirstSave = reject;
+				} )
+			);
+			if ( secondSucceeds ) {
+				updateSettings.mockResolvedValueOnce( {} );
+			} else {
+				updateSettings.mockRejectedValueOnce( new Error( 'Network error' ) );
+			}
 			render( <NewsletterSettingsApp /> );
-			await waitFor( () => expect( emailContentProps.current ).not.toBeNull() );
+			await waitFor( () => expect( emailReplyToProps.current ).not.toBeNull() );
 
-			for ( const isOn of [ true, false, true ] ) {
+			for ( const value of [ 'comment', 'author' ] ) {
 				await act( async () => {
-					emailContentProps.current.onChange( { wpcom_featured_image_in_email: isOn } );
+					emailReplyToProps.current.onChange( { jetpack_subscriptions_reply_to: value } );
 				} );
 			}
 			await act( async () => {
-				failSave( new Error( 'Network error' ) );
+				failFirstSave( new Error( 'Network error' ) );
 			} );
 
 			expect( console ).toHaveErrored();
-			expect( updateSettings ).toHaveBeenCalledTimes( 3 );
-			expect( emailContentProps.current.data.wpcom_featured_image_in_email ).toBe( true );
-		} );
-
-		it( 'goes back to the stored value when consecutive auto-saves of the same setting fail', async () => {
-			let failSave;
-			updateSettings
-				.mockReturnValueOnce(
-					new Promise( ( resolve, reject ) => {
-						failSave = reject;
-					} )
-				)
-				.mockRejectedValue( new Error( 'Network error' ) );
-			render( <NewsletterSettingsApp /> );
-			await waitFor( () => expect( emailContentProps.current ).not.toBeNull() );
-
-			for ( const isOn of [ true, false, true ] ) {
-				await act( async () => {
-					emailContentProps.current.onChange( { wpcom_featured_image_in_email: isOn } );
-				} );
-			}
-			await act( async () => {
-				failSave( new Error( 'Network error' ) );
-			} );
-
-			expect( console ).toHaveErrored();
-			expect( updateSettings ).toHaveBeenCalledTimes( 3 );
-			expect( emailContentProps.current.data.wpcom_featured_image_in_email ).toBe( false );
+			expect( updateSettings ).toHaveBeenCalledTimes( 2 );
+			expect( emailReplyToProps.current.data.jetpack_subscriptions_reply_to ).toBe( expected );
 		} );
 
 		it( 'reverts to a value saved while unmounted when a later auto-save fails', async () => {
@@ -647,7 +627,60 @@ describe( 'NewsletterSettingsApp', () => {
 			expect( emailContentProps.current.data.wpcom_featured_image_in_email ).toBe( true );
 		} );
 
-		it( 'keeps unload warning and save order without clobbering clicks across a tab switch', async () => {
+		it( 'reverts the cached setting when an auto-save fails while unmounted', async () => {
+			let failSave;
+			updateSettings.mockReturnValueOnce(
+				new Promise( ( resolve, reject ) => {
+					failSave = reject;
+				} )
+			);
+			const view = render( <NewsletterSettingsBody /> );
+			await waitFor( () => expect( emailContentProps.current ).not.toBeNull() );
+
+			await act( async () => {
+				emailContentProps.current.onChange( { wpcom_featured_image_in_email: true } );
+			} );
+			view.unmount();
+			await act( async () => {
+				failSave( new Error( 'Network error' ) );
+			} );
+
+			fetchSettings.mockReturnValueOnce( new Promise( () => {} ) );
+			render( <NewsletterSettingsBody /> );
+
+			expect( console ).toHaveErrored();
+			expect( emailContentProps.current.data.wpcom_featured_image_in_email ).toBe( false );
+		} );
+
+		it( 'keeps the unload warning across a tab switch until an in-flight auto-save settles', async () => {
+			let finishSave;
+			updateSettings.mockReturnValueOnce(
+				new Promise( resolve => {
+					finishSave = resolve;
+				} )
+			);
+			const view = render( <NewsletterSettingsBody /> );
+			await waitFor( () => expect( emailContentProps.current ).not.toBeNull() );
+
+			await act( async () => {
+				emailContentProps.current.onChange( { wpcom_featured_image_in_email: true } );
+			} );
+			view.unmount();
+
+			fetchSettings.mockReturnValueOnce( new Promise( () => {} ) );
+			const onDirtyChange = jest.fn();
+			render( <NewsletterSettingsBody onDirtyChange={ onDirtyChange } /> );
+
+			expect( onDirtyChange ).toHaveBeenLastCalledWith( true );
+
+			await act( async () => {
+				finishSave( {} );
+			} );
+
+			expect( onDirtyChange ).toHaveBeenLastCalledWith( false );
+		} );
+
+		it( 'waits for an in-flight auto-save across a tab switch before refreshing or sending the next save', async () => {
 			let finishFirstSave;
 			let finishRefresh;
 			updateSettings
@@ -670,19 +703,19 @@ describe( 'NewsletterSettingsApp', () => {
 					finishRefresh = resolve;
 				} )
 			);
-			const onDirtyChange = jest.fn();
-			render( <NewsletterSettingsBody onDirtyChange={ onDirtyChange } /> );
-
-			expect( onDirtyChange ).toHaveBeenLastCalledWith( true );
-
+			render( <NewsletterSettingsBody /> );
 			await act( async () => {
 				emailBylineProps.current.onChange( { jetpack_author_in_email: true } );
 			} );
+
+			// Neither the remount refresh nor the second save runs before the first save finishes.
+			expect( fetchSettings ).toHaveBeenCalledTimes( 1 );
+			expect( updateSettings ).toHaveBeenCalledTimes( 1 );
+
 			await act( async () => {
 				finishFirstSave( {} );
 			} );
 
-			// The remount refresh waits for the first save, and does not overwrite the new click.
 			expect( fetchSettings ).toHaveBeenCalledTimes( 2 );
 			expect( updateSettings ).toHaveBeenNthCalledWith( 2, { jetpack_author_in_email: true } );
 
@@ -695,7 +728,6 @@ describe( 'NewsletterSettingsApp', () => {
 			} );
 
 			expect( emailBylineProps.current.data.jetpack_author_in_email ).toBe( true );
-			expect( onDirtyChange ).toHaveBeenLastCalledWith( false );
 		} );
 	} );
 

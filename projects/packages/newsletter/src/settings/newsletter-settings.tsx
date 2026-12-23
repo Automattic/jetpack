@@ -42,7 +42,7 @@ import {
 import PaywallRulesSection from './sections/paywall-rules-section';
 import { getRulesSaveProperties } from './sections/placement-rules';
 import type { NewsletterSettings } from './types';
-import type { JSX } from 'react';
+import type { Dispatch, JSX, SetStateAction } from 'react';
 
 /**
  * Normalize settings from API response.
@@ -90,7 +90,13 @@ let lastAutoSave: Promise< unknown > = Promise.resolve();
 let autoSaveSeq = 0;
 let latestSaveSeqByKey: Record< string, number > = {};
 let pendingAutoSaveCount = 0;
-const pendingAutoSaveListeners = new Set< ( count: number ) => void >();
+
+type AutoSaveSyncListener = {
+	setData: Dispatch< SetStateAction< NewsletterSettings | null > >;
+	setSavedData: Dispatch< SetStateAction< NewsletterSettings | null > >;
+	setPendingAutoSaves: Dispatch< SetStateAction< number > >;
+};
+const autoSaveSyncListeners = new Set< AutoSaveSyncListener >();
 
 /**
  * Adjust the count of queued or in-flight auto-saves and notify mounted settings views.
@@ -99,8 +105,47 @@ const pendingAutoSaveListeners = new Set< ( count: number ) => void >();
  */
 function setModulePendingAutoSaves( delta: number ): void {
 	pendingAutoSaveCount = Math.max( 0, pendingAutoSaveCount + delta );
-	for ( const listener of pendingAutoSaveListeners ) {
-		listener( pendingAutoSaveCount );
+	for ( const listener of autoSaveSyncListeners ) {
+		listener.setPendingAutoSaves( pendingAutoSaveCount );
+	}
+}
+
+/**
+ * Advance the saved baseline in both the module cache and any mounted settings view.
+ *
+ * @param updates - Settings just persisted by an auto-save.
+ */
+function commitAutoSaveBaseline( updates: Partial< NewsletterSettings > ): void {
+	if ( cachedSavedSettings ) {
+		cachedSavedSettings = { ...cachedSavedSettings, ...updates };
+	}
+	for ( const listener of autoSaveSyncListeners ) {
+		listener.setSavedData( prev => ( prev ? { ...prev, ...updates } : prev ) );
+	}
+}
+
+/**
+ * Revert failed auto-save keys unless a newer save supersedes them.
+ *
+ * @param updates - Settings from the failed auto-save.
+ * @param seq     - Sequence number of the failed auto-save.
+ */
+function revertFailedAutoSave( updates: Partial< NewsletterSettings >, seq: number ): void {
+	const revert = ( current: NewsletterSettings | null ): NewsletterSettings | null => {
+		if ( ! current ) {
+			return current;
+		}
+		const reverted = { ...current };
+		for ( const key of Object.keys( updates ) ) {
+			if ( latestSaveSeqByKey[ key ] === seq ) {
+				reverted[ key ] = cachedSavedSettings?.[ key ];
+			}
+		}
+		return reverted;
+	};
+	cachedSettings = revert( cachedSettings );
+	for ( const listener of autoSaveSyncListeners ) {
+		listener.setData( revert );
 	}
 }
 
@@ -143,7 +188,7 @@ export function __resetNewsletterSettingsCacheForTests(): void {
 	autoSaveSeq = 0;
 	latestSaveSeqByKey = {};
 	pendingAutoSaveCount = 0;
-	pendingAutoSaveListeners.clear();
+	autoSaveSyncListeners.clear();
 }
 
 export type NewsletterSettingsBodyProps = {
@@ -251,10 +296,11 @@ export function NewsletterSettingsBody( {
 	const [ pendingAutoSaves, setPendingAutoSaves ] = useState( () => pendingAutoSaveCount );
 
 	useEffect( () => {
+		const listener: AutoSaveSyncListener = { setData, setSavedData, setPendingAutoSaves };
 		setPendingAutoSaves( pendingAutoSaveCount );
-		pendingAutoSaveListeners.add( setPendingAutoSaves );
+		autoSaveSyncListeners.add( listener );
 		return () => {
-			pendingAutoSaveListeners.delete( setPendingAutoSaves );
+			autoSaveSyncListeners.delete( listener );
 		};
 	}, [] );
 
@@ -330,14 +376,19 @@ export function NewsletterSettingsBody( {
 		let cancelled = false;
 		const refreshSeq = autoSaveSeq;
 		lastAutoSave
-			.then( () => fetchSettings() )
-			.then( ( settings: Record< string, unknown > ) => {
+			.then( () => {
+				if ( cancelled ) {
+					return null;
+				}
+				return fetchSettings();
+			} )
+			.then( ( settings: Record< string, unknown > | null ) => {
+				if ( cancelled || ! settings ) {
+					return;
+				}
 				const normalized = normalizeSettings( settings );
 				cachedSavedSettings = mergeRefreshedSettings( normalized, cachedSavedSettings, refreshSeq );
 				cachedSettings = mergeRefreshedSettings( normalized, cachedSettings, refreshSeq );
-				if ( cancelled ) {
-					return;
-				}
 				setData( prev => mergeRefreshedSettings( normalized, prev, refreshSeq ) );
 				setPaywall( normalized.jetpack_paywall_rules );
 				// Server truth on load is both the optimistic value and the saved baseline.
@@ -459,10 +510,7 @@ export function NewsletterSettingsBody( {
 			save
 				.then( () => {
 					// Advance the saved baseline now that these values are persisted.
-					if ( cachedSavedSettings ) {
-						cachedSavedSettings = { ...cachedSavedSettings, ...updates };
-					}
-					setSavedData( prev => ( { ...prev, ...updates } ) );
+					commitAutoSaveBaseline( updates );
 					createSuccessNotice( successMessage );
 				} )
 				.catch( ( err: Error ) => {
@@ -470,27 +518,7 @@ export function NewsletterSettingsBody( {
 					console.error( 'Newsletter settings auto-save error:', err );
 					createErrorNotice( err.message || __( 'Failed to save settings', 'jetpack-newsletter' ) );
 					// Put back only what this save changed, unless a newer save covers it.
-					if ( cachedSettings ) {
-						const revertedCache = { ...cachedSettings };
-						for ( const key of Object.keys( updates ) ) {
-							if ( latestSaveSeqByKey[ key ] === seq ) {
-								revertedCache[ key ] = cachedSavedSettings?.[ key ];
-							}
-						}
-						cachedSettings = revertedCache;
-					}
-					setData( prev => {
-						if ( ! prev ) {
-							return prev;
-						}
-						const reverted = { ...prev };
-						for ( const key of Object.keys( updates ) ) {
-							if ( latestSaveSeqByKey[ key ] === seq ) {
-								reverted[ key ] = cachedSavedSettings?.[ key ];
-							}
-						}
-						return reverted;
-					} );
+					revertFailedAutoSave( updates, seq );
 				} )
 				.finally( () => {
 					setModulePendingAutoSaves( -1 );
