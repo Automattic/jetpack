@@ -574,6 +574,7 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 			'video'       => array( 'get_video_stats', array( 'video_id' => 'new' ), array( 'get_video_details' ) ),
 			'subscribers' => array( 'get_subscribers', array(), array( 'get_subscribers' ) ),
 			'ads'         => array( 'get_ad_stats', array(), array( 'get_wordads_stats', 'get_wordads_earnings' ) ),
+			'history'     => array( 'download_history', array(), array( 'get_history' ) ),
 		);
 	}
 

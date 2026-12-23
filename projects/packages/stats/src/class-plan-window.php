@@ -64,9 +64,13 @@ class Plan_Window {
 	/**
 	 * The day this site was created: its WordPress.com registration, or Jetpack's assumed creation date on a self-hosted site.
 	 *
+	 * @deprecated $$next-version$$ Nothing reads it since the history download pages from the first day on WordPress.com.
+	 *
 	 * @return string|null YYYY-MM-DD, or null when unknown.
 	 */
 	public static function get_site_created(): ?string {
+		_deprecated_function( __METHOD__, 'jetpack-stats-$$next-version$$' );
+
 		if ( function_exists( 'get_blog_details' ) && is_multisite() ) {
 			$details = get_blog_details( get_current_blog_id() );
 			$date    = $details ? (string) $details->registered : '';

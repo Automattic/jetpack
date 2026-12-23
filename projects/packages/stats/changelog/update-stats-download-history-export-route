@@ -1,4 +1,4 @@
 Significance: minor
 Type: changed
 
-Stats abilities: `jetpack-stats/download-history` reads the site's whole history from its own WordPress.com route, a numbered page at a time, and no longer takes `from` and `to`.
+Stats abilities: `jetpack-stats/download-history` no longer takes `from` and `to`. Read the whole history a page at a time with `page`, up to the returned `pages`.
