@@ -55,7 +55,7 @@ class WPCOM_REST_API_V2_Endpoint_Goodreads extends WP_REST_Controller {
 	 *
 	 * @param \WP_REST_Request $request request object.
 	 *
-	 * @return \WP_Error|int Goodreads user ID, a 404 error if the author has no linked user, or a 502 error if Goodreads could not be reached.
+	 * @return \WP_Error|int Goodreads user ID, a 404 error if no linked user ID is found, or a 502 error if the profile request fails.
 	 */
 	public function get_goodreads_user_id( $request ) {
 		$profile_id    = (int) $request->get_param( 'id' );
@@ -71,7 +71,7 @@ class WPCOM_REST_API_V2_Endpoint_Goodreads extends WP_REST_Controller {
 		$response = wp_remote_get( esc_url_raw( $url ), array( 'timeout' => 15 ) );
 
 		if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) || '' === trim( wp_remote_retrieve_body( $response ) ) ) {
-			return new WP_Error( 'goodreads_unavailable', __( 'Could not reach Goodreads.', 'jetpack' ), array( 'status' => 502 ) );
+			return new WP_Error( 'goodreads_unavailable', __( "We couldn't retrieve this Goodreads profile.", 'jetpack' ), array( 'status' => 502 ) );
 		}
 
 		$body    = wp_remote_retrieve_body( $response );

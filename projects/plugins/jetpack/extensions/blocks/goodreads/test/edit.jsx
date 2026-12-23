@@ -114,7 +114,7 @@ describe( 'GoodreadsEdit', () => {
 		await user.type( screen.getByLabelText( 'Goodreads profile URL or user ID' ), url );
 		await user.click( screen.getByRole( 'button', { name: 'Embed' } ) );
 		await expect(
-			screen.findByText( /Goodreads could not be reached/ )
+			screen.findByText( /We couldn't retrieve this Goodreads profile\./ )
 		).resolves.toBeInTheDocument();
 
 		await user.click( await screen.findByRole( 'button', { name: 'Embed' } ) );

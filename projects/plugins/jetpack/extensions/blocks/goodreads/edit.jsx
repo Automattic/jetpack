@@ -111,7 +111,7 @@ const GoodreadsEdit = props => {
 					break;
 				default:
 					message = __(
-						'Goodreads could not be reached. Try again, or enter a Goodreads reader profile or bookshelf URL or numeric user ID.',
+						"We couldn't retrieve this Goodreads profile. Try again, or enter a Goodreads reader profile or bookshelf URL or numeric user ID.",
 						'jetpack'
 					);
 			}
