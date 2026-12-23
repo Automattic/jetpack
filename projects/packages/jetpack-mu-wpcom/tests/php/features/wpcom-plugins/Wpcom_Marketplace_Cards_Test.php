@@ -304,11 +304,16 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 
 		$html = wpcom_marketplace_card_description_markup( 'Core description.', $card );
 
-		$this->assertStringContainsString( '<span class="wpcom-marketplace-label">WordPress.com Marketplace</span>', $html );
+		$this->assertMatchesRegularExpression( '#<span class="wpcom-marketplace-label"><img [^>]*alt="WordPress.com"[^>]*>Marketplace</span>#', $html );
 		$this->assertMatchesRegularExpression( '#<template class="wpcom-marketplace-strip"[^>]*>.*\$109\.00.*</template>#s', $html );
 		$this->assertStringContainsString( '<strong>Compatible</strong> with your version of WordPress', $html );
 		$this->assertStringContainsString( 'data-plugin="usps" data-saas="false" data-installed="false"', $html, 'What the tab\'s Tracks and kept modals read.' );
 		$this->assertSame( 'Core description.', wpcom_marketplace_card_description_markup( 'Core description.', array( 'slug' => 'other' ) ) );
+
+		$_REQUEST['tab'] = WPCOM_MARKETPLACE_TAB;
+		$html            = wpcom_marketplace_card_description_markup( 'Core description.', $card );
+		unset( $_REQUEST['tab'] );
+		$this->assertStringNotContainsString( 'wpcom-marketplace-label', $html, 'Every card on the Premium tab is one.' );
 	}
 
 	/**
@@ -480,19 +485,19 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Checkout installs what a product needs, so a card bought through it says so.
+	 * Checkout installs what a product needs, and a vendor's doesn't, so the card says which.
 	 */
-	public function test_purchasable_cards_say_their_dependencies_will_be_installed() {
-		$label = 'data-requires-label="Additional plugins will be installed"';
+	public function test_cards_say_what_happens_with_their_dependencies() {
+		$label = 'data-needs="Comes with %s"';
 		$needs = array_merge( $this->card( 'bookings', 'Bookings' ), array( 'requires_plugins' => array( 'woocommerce' ) ) );
 
 		$this->assertStringContainsString( $label, wpcom_marketplace_card_description_markup( '', $needs ) );
-		$this->assertStringNotContainsString( $label, wpcom_marketplace_card_description_markup( '', $this->card( 'usps', 'USPS Shipping Method' ) ), 'Nothing to install.' );
+		$this->assertStringNotContainsString( 'data-needs=', wpcom_marketplace_card_description_markup( '', $this->card( 'usps', 'USPS Shipping Method' ) ), 'Nothing to install.' );
 
 		$referral                                     = $needs;
 		$referral['wpcom_pricing']['yearly']['type']  = 'saas_plugin';
 		$referral['wpcom_pricing']['monthly']['type'] = 'saas_plugin';
-		$this->assertStringNotContainsString( $label, wpcom_marketplace_card_description_markup( '', $referral ), 'Bought from the vendor.' );
+		$this->assertStringContainsString( 'data-needs="Requires %s"', wpcom_marketplace_card_description_markup( '', $referral ), 'Bought from the vendor.' );
 
 		set_site_transient(
 			'update_plugins',
@@ -505,7 +510,7 @@ class Wpcom_Marketplace_Cards_Test extends \WorDBless\BaseTestCase {
 				),
 			)
 		);
-		$this->assertStringNotContainsString( $label, wpcom_marketplace_card_description_markup( '', $needs ), 'Already installed.' );
+		$this->assertStringNotContainsString( 'data-needs=', wpcom_marketplace_card_description_markup( '', $needs ), 'Already installed.' );
 	}
 
 	/**
