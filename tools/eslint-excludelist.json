@@ -331,7 +331,6 @@
 	"projects/plugins/jetpack/extensions/blocks/donations/edit.jsx",
 	"projects/plugins/jetpack/extensions/blocks/eventbrite/loader.jsx",
 	"projects/plugins/jetpack/extensions/blocks/goodreads/controls.jsx",
-	"projects/plugins/jetpack/extensions/blocks/goodreads/edit.jsx",
 	"projects/plugins/jetpack/extensions/blocks/google-docs-embed/edit.jsx",
 	"projects/plugins/jetpack/extensions/blocks/image-compare/controls.jsx",
 	"projects/plugins/jetpack/extensions/blocks/instagram-gallery/controls.jsx",
