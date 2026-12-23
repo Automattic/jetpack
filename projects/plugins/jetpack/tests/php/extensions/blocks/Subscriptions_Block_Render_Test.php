@@ -1,6 +1,6 @@
 <?php
 /**
- * Subscriptions Block Website Rendering Accessibility tests.
+ * Subscriptions block website rendering tests.
  *
  * @package automattic/jetpack
  */
@@ -8,18 +8,20 @@
 require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships.php';
 require_once JETPACK__PLUGIN_DIR . 'modules/subscriptions.php';
 require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/subscriptions/subscriptions.php';
+require_once dirname( __DIR__, 2 ) . '/lib/trait-paywall-rules-fixtures.php';
 
 use PHPUnit\Framework\Attributes\CoversFunction;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
- * Tests for website rendering accessibility in the Subscribe block.
+ * Tests for website rendering in the Subscribe block.
  *
  * @covers ::Automattic\Jetpack\Extensions\Subscriptions\render_for_website
  */
 #[CoversFunction( 'Automattic\Jetpack\Extensions\Subscriptions\render_for_website' )]
 class Subscriptions_Block_Render_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
+	use Paywall_Rules_Fixtures;
 
 	/**
 	 * Saved widget instance count to restore after each test.
@@ -43,6 +45,7 @@ class Subscriptions_Block_Render_Test extends WP_UnitTestCase {
 	 */
 	public function tear_down() {
 		Jetpack_Subscriptions_Widget::$instance_count = $this->original_instance_count;
+		Jetpack_Memberships_Paywall_Rules::flush();
 		remove_all_filters( 'subscribe_field_id' );
 		parent::tear_down();
 	}
@@ -103,6 +106,50 @@ class Subscriptions_Block_Render_Test extends WP_UnitTestCase {
 	private function get_text( DOMElement $element ) {
 		// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- Native DOMNode property.
 		return trim( $element->textContent );
+	}
+
+	public function test_checkout_preselects_only_a_single_effective_tier() {
+		add_filter( 'jetpack_is_connection_ready', '__return_true', PHP_INT_MAX );
+		$saved   = $this->create_plan();
+		$usd     = $this->create_plan();
+		$eur     = $this->create_plan( '1 month', 'EUR' );
+		$post_id = self::factory()->post->create();
+		update_post_meta( $saved, 'jetpack_memberships_price', 5 );
+		update_post_meta( $post_id, Jetpack_Memberships::$post_access_level_meta_name, 'paid_subscribers' );
+		update_post_meta( $post_id, Jetpack_Memberships::$post_access_tier_meta_name, $saved );
+		$this->go_to( get_permalink( $post_id ) );
+
+		$checkout_tier = function () {
+			$html = \Automattic\Jetpack\Extensions\Subscriptions\render_for_website( $this->make_view_data(), array(), array() );
+			return $this->parse_html( $html )->evaluate( 'string(//input[@name="tier_id"]/@value)' );
+		};
+		$rules         = array();
+		foreach ( array( $saved, $usd, $eur ) as $tier ) {
+			$rules[] = array(
+				'id'      => 'rule-' . $tier,
+				'access'  => 'paid_subscribers',
+				'tier_id' => $tier,
+			);
+		}
+		update_option( Jetpack_Memberships_Paywall_Rules::OPTION, array_slice( $rules, 0, 2 ) );
+		$this->assertSame( (string) $saved, $checkout_tier() );
+
+		add_filter( 'jetpack_feature_flag_enabled_' . Jetpack_Memberships_Paywall_Rules::FLAG, '__return_true' );
+		Jetpack_Memberships_Paywall_Rules::flush();
+		$this->assertSame( (string) $usd, $checkout_tier() );
+
+		update_option( Jetpack_Memberships_Paywall_Rules::OPTION, $rules );
+		$this->assertSame( '', $checkout_tier() );
+
+		update_option( Jetpack_Memberships_Paywall_Rules::OPTION, array( $rules[1] ) );
+		update_post_meta( $usd, 'jetpack_memberships_is_deleted', 1 );
+		$this->assertSame( '', $checkout_tier() );
+
+		wp_delete_post( $usd, true );
+		$this->assertSame( '', $checkout_tier() );
+
+		update_post_meta( $post_id, Jetpack_Memberships::$post_access_set_by_hand_meta_name, true );
+		$this->assertSame( (string) $saved, $checkout_tier() );
 	}
 
 	/**

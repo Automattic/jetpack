@@ -251,7 +251,7 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules_Test extends Jetpack_
 		$this->assertSame( 400, $this->put( array( array( 'name' => 'Renamed' ) + $rules[0] ) )->get_status() );
 	}
 
-	public function test_rules_in_different_currencies_cannot_cover_the_same_post() {
+	public function test_rules_in_different_currencies_can_cover_the_same_post() {
 		$this->act_as_admin();
 		$category = self::factory()->category->create();
 		$tag      = self::factory()->tag->create();
@@ -282,16 +282,8 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules_Test extends Jetpack_
 
 		wp_set_object_terms( $post_id, array( $tag ), 'post_tag' );
 		$stored = $this->server->dispatch( new WP_REST_Request( 'GET', self::ROUTE ) )->get_data();
-		$this->assertSame( array( array( 0, 1 ) ), $stored['conflicts'] );
-
-		$renamed = array( array( 'name' => 'US dollars' ) + $stored['rules'][0], $stored['rules'][1], array( 'access' => 'subscribers' ) );
-		$this->assertSame( 200, $this->put( $renamed )->get_status() );
-
-		$response = $this->put( $rules );
-		$this->assertSame( 400, $response->get_status() );
-		$this->assertSame( 'paywall_rules_currency_conflict', $response->get_data()['code'] );
-		$this->assertSame( array( 0, 1 ), $response->get_data()['data']['rules'] );
-		$this->assertCount( 3, Jetpack_Memberships_Paywall_Rules::get() );
+		$this->assertSame( $saved->get_data(), $stored );
+		$this->assertSame( 200, $this->put( $rules )->get_status() );
 	}
 
 	public function test_eligible_admin_saves_normalized_rules() {

@@ -761,9 +761,11 @@ class Jetpack_Memberships {
 	 * @param int|null $post_id The ID of the post. Default is null.
 	 * @return array {
 	 *     @type string      $access_level Access level (see projects/plugins/jetpack/extensions/blocks/subscriptions/constants.js for the values).
-	 *     @type int         $tier_id      Newsletter plan ID a paid reader needs, or 0 for any paid plan.
-	 *     @type string|null $rule_id      ID of the paywall rule that decided, or null.
-	 *     @type bool        $conflict     Whether incompatible currencies or unreadable rules restrict access to people who can edit the post.
+	 *     @type int         $tier_id      First required tier, or 0 for any paid plan.
+	 *     @type string|null $rule_id      First matching rule, or null.
+	 *     @type bool        $conflict     Whether unreadable rules restrict access to editors.
+	 *     @type string[]    $rule_ids     All matching rules, strictest first.
+	 *     @type int[]       $tier_ids     A paid reader must qualify for any one of these tiers, or any paid plan if empty.
 	 * }
 	 */
 	public static function get_post_access( $post_id = null ) {
@@ -776,6 +778,8 @@ class Jetpack_Memberships {
 				'tier_id'      => 0,
 				'rule_id'      => null,
 				'conflict'     => false,
+				'rule_ids'     => array(),
+				'tier_ids'     => array(),
 			);
 		}
 
@@ -796,6 +800,8 @@ class Jetpack_Memberships {
 				'tier_id'      => (int) $rule['tier_id'],
 				'rule_id'      => $rule['id'],
 				'conflict'     => $rule['conflict'],
+				'rule_ids'     => $rule['rule_ids'],
+				'tier_ids'     => $rule['tier_ids'],
 			);
 		} else {
 			$post_access_level = get_post_meta( $post_id, self::$post_access_level_meta_name, true );
@@ -808,11 +814,14 @@ class Jetpack_Memberships {
 			if ( empty( $post_access_level ) || ! is_string( $post_access_level ) ) {
 				$post_access_level = Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_EVERYBODY;
 			}
-			$access = array(
+			$tier_id = (int) get_post_meta( $post_id, self::$post_access_tier_meta_name, true );
+			$access  = array(
 				'access_level' => $post_access_level,
-				'tier_id'      => (int) get_post_meta( $post_id, self::$post_access_tier_meta_name, true ),
+				'tier_id'      => $tier_id,
 				'rule_id'      => null,
 				'conflict'     => false,
+				'rule_ids'     => array(),
+				'tier_ids'     => $tier_id ? array( $tier_id ) : array(),
 			);
 		}
 
@@ -1004,8 +1013,12 @@ class Jetpack_Memberships {
 			if ( empty( $valid_plan_ids ) ) {
 				$valid_plan_ids = self::get_all_newsletter_plan_ids();
 			}
-			$paywall            = \Automattic\Jetpack\Extensions\Premium_Content\subscription_service( $user_id );
-			$is_paid_subscriber = $paywall->visitor_can_view_content( $valid_plan_ids, Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS );
+			$paywall = \Automattic\Jetpack\Extensions\Premium_Content\subscription_service( $user_id );
+			// The site-wide subscriber cache must not depend on the rules for the current post.
+			$level              = Jetpack_Memberships_Paywall_Rules::is_enabled()
+				? Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS_ALL_TIERS
+				: Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS;
+			$is_paid_subscriber = $paywall->visitor_can_view_content( $valid_plan_ids, $level );
 			self::$user_is_paid_subscriber_cache[ $cache_key ] = $is_paid_subscriber;
 		}
 		return self::$user_is_paid_subscriber_cache[ $cache_key ];
