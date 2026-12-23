@@ -183,7 +183,7 @@ export function NewsletterCategoriesSection( {
 					<Text variant="body-md" render={ <p /> }>
 						{ createInterpolateElement(
 							__(
-								"Newsletter categories let you select the content that's emailed to subscribers. When enabled, only posts in the selected categories will be sent as newsletters. By default, subscribers can choose from your selected categories, or you can pre-select categories using the <link>subscribe block</link>. When you add a new category, your existing subscribers will be automatically subscribed to it.",
+								'Let subscribers choose which categories they get by email. Unless a subscriber only follows specific categories, they still get posts from every category by email, not just the ones you select here. To skip emailing a post, turn off “Send this post to subscribers” in the editor before publishing. You can pre-select categories for new subscribers with the <link>Subscribe block</link>. Existing subscribers are automatically subscribed to new categories you add.',
 								'jetpack-newsletter'
 							),
 							{
