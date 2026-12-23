@@ -1,6 +1,8 @@
+import { getSiteData } from '@automattic/jetpack-script-data';
+import { speak } from '@wordpress/a11y';
 import { useCallback, useRef, useState } from '@wordpress/element';
 import { decodeEntities } from '@wordpress/html-entities';
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import {
 	AlertDialog,
 	Button,
@@ -46,6 +48,16 @@ type Props = {
 };
 
 /**
+ * Link to the Posts screen, limited to the posts of a rule or of a rule change.
+ *
+ * @param query - Query arguments for the Posts screen.
+ * @return The URL.
+ */
+export function getPostsUrl( query: Record< string, string > ) {
+	return `${ getSiteData()?.admin_url ?? '' }edit.php?${ new URLSearchParams( query ) }`;
+}
+
+/**
  * Convert the shared term picker selection to the settings API format.
  *
  * @param terms    - Draft term selections.
@@ -55,6 +67,39 @@ type Props = {
 function toFilter( terms: TermRule[], taxonomy: string ): PaywallFilter {
 	const rule = getTermRule( terms, taxonomy );
 	return rule?.ids.length ? { mode: rule.mode, terms: rule.ids } : null;
+}
+
+/**
+ * Say how many posts a change opens to more people.
+ *
+ * @param count   - Number of posts.
+ * @param removed - Name of the rule being removed, if any.
+ * @return The warning.
+ */
+function openingWarning( count: number, removed?: string ) {
+	if ( removed === undefined ) {
+		return sprintf(
+			/* translators: %d: number of posts. */
+			_n(
+				'Saving this rule lets more people read %d published or scheduled post.',
+				'Saving this rule lets more people read %d published or scheduled posts.',
+				count,
+				'jetpack-newsletter'
+			),
+			count
+		);
+	}
+	return sprintf(
+		/* translators: 1: number of posts. 2: rule name. */
+		_n(
+			'Removing “%2$s” lets more people read %1$d published or scheduled post.',
+			'Removing “%2$s” lets more people read %1$d published or scheduled posts.',
+			count,
+			'jetpack-newsletter'
+		),
+		count,
+		removed
+	);
 }
 
 /**
@@ -97,6 +142,7 @@ export default function PaywallRuleDialog( {
 	const [ saving, setSaving ] = useState( false );
 	const [ error, setError ] = useState( '' );
 	const [ stale, setStale ] = useState( false );
+	const [ opening, setOpening ] = useState< { count: number; confirm: string } >();
 	const handleLookup = useCallback( ( taxonomy: string, lookup: TermLookup ) => {
 		setLookups( current => new Map( current ).set( taxonomy, lookup ) );
 	}, [] );
@@ -195,7 +241,11 @@ export default function PaywallRuleDialog( {
 				} else {
 					rules = [ ...rules, draft ];
 				}
-				next = await savePaywallRules( { revision: state.revision, rules } );
+				next = await savePaywallRules( {
+					revision: state.revision,
+					rules,
+					confirm: opening?.confirm,
+				} );
 			}
 			if ( ! next ) {
 				throw new Error( __( 'Could not load paywall rules.', 'jetpack-newsletter' ) );
@@ -209,10 +259,27 @@ export default function PaywallRuleDialog( {
 		} catch ( caught ) {
 			const failure = caught as {
 				status?: number;
-				response?: { message?: string };
+				response?: { message?: string; code?: string; error?: string; data?: typeof opening };
 				message?: string;
 			};
+			// Simple sites return the error code as `error`.
+			if (
+				( failure.response?.code ?? failure.response?.error ) === 'paywall_rules_confirm' &&
+				failure.response?.data
+			) {
+				setOpening( failure.response.data );
+				if ( removing || opening ) {
+					// The open dialog changes in place, which screen readers don't announce.
+					speak(
+						openingWarning( failure.response.data.count, removing ? originalName : undefined ),
+						'assertive'
+					);
+				}
+				setSaving( false );
+				return { close: false };
+			}
 			if ( failure.status === 409 ) {
+				setOpening( undefined );
 				setStale( true );
 			}
 			const message = decodeEntities(
@@ -231,6 +298,7 @@ export default function PaywallRuleDialog( {
 		state,
 		original,
 		originalName,
+		opening,
 		removing,
 		name,
 		paid,
@@ -294,25 +362,51 @@ export default function PaywallRuleDialog( {
 			input.dispatchEvent( new Event( 'invalid' ) );
 		}
 	}, [] );
+	const stopOpening = useCallback( ( open: boolean ) => {
+		if ( ! open ) {
+			setOpening( undefined );
+		}
+	}, [] );
 	const reload = __( 'Reload rules', 'jetpack-newsletter' );
+	const openingTitle = __( 'Open posts to more people?', 'jetpack-newsletter' );
+	const openingLink = opening && (
+		<Link
+			href={ getPostsUrl( { post_type: 'post', paywall_opened: opening.confirm } ) }
+			openInNewTab
+		>
+			{ __( 'View affected posts', 'jetpack-newsletter' ) }
+		</Link>
+	);
 	if ( removing ) {
+		let removeLabel: string = __( 'Remove rule', 'jetpack-newsletter' );
+		if ( stale ) {
+			removeLabel = reload;
+		} else if ( opening ) {
+			removeLabel = __( 'Remove and open posts', 'jetpack-newsletter' );
+		}
 		return (
 			<AlertDialog.Root open onOpenChange={ handleOpen } onConfirm={ submit }>
 				<AlertDialog.Popup
 					finalFocus={ removalFocus }
 					intent={ stale ? 'default' : 'irreversible' }
-					title={ __( 'Remove rule?', 'jetpack-newsletter' ) }
-					description={ sprintf(
-						/* translators: %s: rule name. */
-						__(
-							'Removing “%s” may make some posts public. Other rules, individual access settings and Paywall blocks still apply.',
-							'jetpack-newsletter'
-						),
-						originalName
-					) }
-					confirmButtonText={ stale ? reload : __( 'Remove rule', 'jetpack-newsletter' ) }
+					title={ opening ? openingTitle : __( 'Remove rule?', 'jetpack-newsletter' ) }
+					description={
+						opening
+							? openingWarning( opening.count, originalName )
+							: sprintf(
+									/* translators: %s: rule name. */
+									__(
+										'Removing “%s” may make some posts public. Other rules, individual access settings and Paywall blocks still apply.',
+										'jetpack-newsletter'
+									),
+									originalName
+								)
+					}
+					confirmButtonText={ removeLabel }
 					cancelButtonText={ __( 'Cancel', 'jetpack-newsletter' ) }
-				/>
+				>
+					{ openingLink }
+				</AlertDialog.Popup>
 			</AlertDialog.Root>
 		);
 	}
@@ -433,6 +527,18 @@ export default function PaywallRuleDialog( {
 						{ stale ? reload : labels[ action.type ] }
 					</Button>
 				</Dialog.Footer>
+				{ opening && (
+					<AlertDialog.Root open onOpenChange={ stopOpening } onConfirm={ submit }>
+						<AlertDialog.Popup
+							title={ openingTitle }
+							description={ openingWarning( opening.count ) }
+							confirmButtonText={ __( 'Save and open posts', 'jetpack-newsletter' ) }
+							cancelButtonText={ __( 'Keep editing', 'jetpack-newsletter' ) }
+						>
+							{ openingLink }
+						</AlertDialog.Popup>
+					</AlertDialog.Root>
+				) }
 				{ discard && (
 					<AlertDialog.Root open onOpenChange={ keepEditing } onConfirm={ handleDiscard }>
 						<AlertDialog.Popup

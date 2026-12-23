@@ -2240,4 +2240,54 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		$this->assertSame( $should_queue, ! is_wp_error( $result ) );
 		$this->assertSame( $should_queue, ! empty( XMLRPC_Async_Call::$clients ) );
 	}
+
+	public function test_newsletter_column_shows_the_plan_and_what_decided_access() {
+		add_filter( 'jetpack_feature_flag_enabled_' . Jetpack_Memberships_Paywall_Rules::FLAG, '__return_true' );
+		add_filter( 'jetpack_is_connection_ready', '__return_true', PHP_INT_MAX );
+		$plan_id = $this->factory->post->create(
+			array(
+				'post_type'  => Jetpack_Memberships::$post_type_plan,
+				'post_title' => 'Gold',
+				'meta_input' => array(
+					'jetpack_memberships_type'       => Jetpack_Memberships::$type_tier,
+					'jetpack_memberships_price'      => 10,
+					'jetpack_memberships_currency'   => 'USD',
+					'jetpack_memberships_interval'   => '1 month',
+					'jetpack_memberships_product_id' => 1,
+				),
+			)
+		);
+		update_option(
+			Jetpack_Memberships_Paywall_Rules::OPTION,
+			array(
+				array(
+					'id'         => 'gold',
+					'name'       => 'Gold',
+					'post_type'  => 'post',
+					'categories' => null,
+					'tags'       => null,
+					'access'     => 'paid_subscribers',
+					'tier_id'    => $plan_id,
+				),
+			)
+		);
+		$locked = $this->factory->post->create();
+		$manual = $this->factory->post->create();
+		update_post_meta( $manual, Jetpack_Memberships::$post_access_set_by_hand_meta_name, true );
+		Jetpack_Memberships::clear_post_access_level_cache();
+
+		$render = static function ( $post_id ) {
+			ob_start();
+			\Automattic\Jetpack\Extensions\Subscriptions\render_newsletter_access_rows( NEWSLETTER_COLUMN_ID, $post_id );
+			return ob_get_clean();
+		};
+		$this->assertSame( 'Paid Subscribers (Gold)<br>Locked by a rule', $render( $locked ) );
+		$this->assertSame( 'Everybody<br>Set by hand', $render( $manual ) );
+
+		wp_delete_post( $plan_id, true );
+		update_post_meta( $manual, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, 'paid_subscribers' );
+		Jetpack_Memberships::clear_post_access_level_cache();
+		$this->assertSame( 'Only people who can edit this post<br>Locked by a rule', $render( $locked ) );
+		$this->assertSame( 'Subscribers<br>Set by hand', $render( $manual ) );
+	}
 }

@@ -2,17 +2,19 @@
 import restApi from '@automattic/jetpack-api';
 import { isSimpleSite } from '@automattic/jetpack-script-data';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { speak } from '@wordpress/a11y';
 import apiFetch from '@wordpress/api-fetch';
 import PaywallRulesSection from '../src/settings/sections/paywall-rules-section';
 import type { PaywallRule, PaywallState } from '../src/settings/types';
 
+jest.mock( '@wordpress/a11y', () => ( { speak: jest.fn() } ) );
 jest.mock( '@wordpress/api-fetch', () => jest.fn() );
 jest.mock( '@automattic/jetpack-api', () => ( {
 	updateSettings: jest.fn(),
 	fetchSettings: jest.fn(),
 } ) );
 jest.mock( '@automattic/jetpack-script-data', () => ( {
-	getSiteData: () => ( { wpcom: { blog_id: 123 } } ),
+	getSiteData: () => ( { admin_url: 'https://example.com/wp-admin/', wpcom: { blog_id: 123 } } ),
 	isSimpleSite: jest.fn(),
 } ) );
 
@@ -356,4 +358,109 @@ it( 'links to plan setup and disables paid access when there are no paid plans',
 	const setup = screen.getByRole( 'link', { name: /Turn on paid subscribers/ } );
 	expect( setup ).toHaveAttribute( 'href', 'https://example.com/plans#add-tier-plan' );
 	expect( paid.compareDocumentPosition( setup ) ).toBe( Node.DOCUMENT_POSITION_FOLLOWING );
+} );
+
+const confirmation = ( count: number, confirm: string, key = 'code' ) => ( {
+	status: 428,
+	response: { [ key ]: 'paywall_rules_confirm', message: 'Confirm', data: { count, confirm } },
+} );
+
+it( 'links each rule to its posts, also after a downgrade', () => {
+	render(
+		<PaywallRulesSection
+			state={ state }
+			options={ { ...options, canEdit: false } }
+			onChange={ jest.fn() }
+		/>
+	);
+	expect( screen.getByRole( 'link', { name: /View posts.*Travel/ } ) ).toHaveAttribute(
+		'href',
+		'https://example.com/wp-admin/edit.php?post_type=post&paywall_rule=travel'
+	);
+} );
+
+it( 'shows the affected posts before a removal that opens them', async () => {
+	const onChange = jest.fn();
+	const next = { ...state, rules: [ other ], revision: 'r2' };
+	jest
+		.mocked( restApi.updateSettings )
+		.mockRejectedValueOnce( confirmation( 2, 'abc' ) )
+		.mockRejectedValueOnce( confirmation( 3, 'def' ) )
+		.mockResolvedValueOnce( { jetpack_paywall_rules: next } );
+	render( <PaywallRulesSection state={ state } options={ options } onChange={ onChange } /> );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Remove Travel' } ) );
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Remove rule' } ) );
+
+	await expect(
+		screen.findByText( 'Removing “Travel” lets more people read 2 published or scheduled posts.' )
+	).resolves.toBeInTheDocument();
+	expect( screen.getByRole( 'link', { name: /View affected posts/ } ) ).toHaveAttribute(
+		'href',
+		'https://example.com/wp-admin/edit.php?post_type=post&paywall_opened=abc'
+	);
+	expect( onChange ).not.toHaveBeenCalled();
+
+	const confirm = screen.getByRole( 'button', { name: 'Remove and open posts' } );
+	await waitFor( () => expect( confirm ).toBeEnabled() );
+	fireEvent.click( confirm );
+	await expect( screen.findByText( /read 3 published/ ) ).resolves.toBeInTheDocument();
+	await waitFor( () => expect( confirm ).toBeEnabled() );
+	fireEvent.click( confirm );
+	await waitFor( () => expect( onChange ).toHaveBeenCalledWith( next ) );
+	expect( restApi.updateSettings ).toHaveBeenLastCalledWith( {
+		jetpack_paywall_rules: { revision: 'r1', rules: [ other ], confirm: 'def' },
+	} );
+} );
+
+it( 'keeps the draft when the administrator declines, and confirms only the last warning', async () => {
+	jest.mocked( isSimpleSite ).mockReturnValue( true );
+	const respond = ( body: unknown ) => ( { json: async () => body } );
+	const saves: unknown[] = [];
+	jest
+		.mocked( apiFetch )
+		.mockImplementation( async ( { method, data }: { method?: string; data?: unknown } ) => {
+			if ( method !== 'POST' ) {
+				return [];
+			}
+			saves.push( data );
+			if ( saves.length < 4 ) {
+				const { status, response } = confirmation( saves.length, `c${ saves.length }`, 'error' );
+				throw { status, json: async () => response };
+			}
+			return respond( { updated: { jetpack_paywall_rules: state } } );
+		} );
+	const onChange = jest.fn();
+	render( <PaywallRulesSection state={ state } options={ options } onChange={ onChange } /> );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Edit Travel' } ) );
+	fireEvent.click( await screen.findByRole( 'radio', { name: 'Subscribers' } ) );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Save changes' } ) );
+	await expect(
+		screen.findByText( 'Saving this rule lets more people read 1 published or scheduled post.' )
+	).resolves.toBeInTheDocument();
+
+	fireEvent.click( screen.getByRole( 'button', { name: 'Keep editing' } ) );
+	await waitFor( () => expect( screen.queryByText( /lets more people/ ) ).not.toBeInTheDocument() );
+	expect( screen.getByRole( 'radio', { name: 'Subscribers' } ) ).toBeChecked();
+	fireEvent.click( screen.getByRole( 'button', { name: 'Save changes' } ) );
+	const confirm = await screen.findByRole( 'button', { name: 'Save and open posts' } );
+	expect( speak ).not.toHaveBeenCalled();
+	fireEvent.click( confirm );
+	await waitFor( () =>
+		expect( speak ).toHaveBeenCalledWith(
+			'Saving this rule lets more people read 3 published or scheduled posts.',
+			'assertive'
+		)
+	);
+	await waitFor( () => expect( confirm ).toBeEnabled() );
+	fireEvent.click( confirm );
+	await waitFor( () => expect( onChange ).toHaveBeenCalledWith( state ) );
+
+	const edited = { ...rule, access: 'subscribers', tier_id: 0 };
+	const change = { revision: 'r1', rules: [ edited, other ] };
+	expect( saves ).toEqual( [
+		{ jetpack_paywall_rules: change },
+		{ jetpack_paywall_rules: change },
+		{ jetpack_paywall_rules: { ...change, confirm: 'c2' } },
+		{ jetpack_paywall_rules: { ...change, confirm: 'c3' } },
+	] );
 } );
