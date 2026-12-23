@@ -26,11 +26,11 @@ use PHPUnit\Framework\Attributes\DataProvider;
 class Sharing_Abilities_Test extends Jetpack_REST_TestCase {
 
 	/**
-	 * Whether the test registered the Sharing Buttons block itself.
+	 * Blocks the test registered itself.
 	 *
-	 * @var bool
+	 * @var string[]
 	 */
-	private $registered_block = false;
+	private $registered_blocks = array();
 
 	/**
 	 * Theme directories to restore, when a test switched to the block theme.
@@ -351,16 +351,32 @@ class Sharing_Abilities_Test extends Jetpack_REST_TestCase {
 		$this->assertSame( 'block_call_to_action', Sharing_Abilities::get_settings()['sharing_state'] );
 	}
 
-	public function test_update_removes_the_hooked_sharing_buttons_block_with_the_module_off() {
-		$this->given_sharing_moved_to_the_block();
-		update_option( Template_Placements::OPTIONS[ Template_Placements::FEATURE_SHARING ], array( Template_Placements::AFTER_CONTENT ) );
+	/**
+	 * @param string $setting Ability input field.
+	 * @param string $feature Feature whose placement the field changes.
+	 * @param string $block   Block the feature moved to.
+	 *
+	 * @dataProvider provide_block_placements
+	 */
+	#[DataProvider( 'provide_block_placements' )]
+	public function test_update_removes_the_hooked_block_with_the_module_off( $setting, $feature, $block ) {
+		$this->given_feature_moved_to_its_block( $block );
+		$this->connect_site( array() );
+		update_option( Template_Placements::OPTIONS[ $feature ], array( Template_Placements::AFTER_CONTENT ) );
 		$this->register_abilities();
 
-		$result = wp_get_ability( 'jetpack-sharing/update-settings' )->execute( array( 'sharing_buttons_auto_add' => array() ) );
+		$result = wp_get_ability( 'jetpack-sharing/update-settings' )->execute( array( $setting => array() ) );
 
-		$this->assertSame( array( 'sharing_buttons_auto_add' ), $result['changed'] );
-		$this->assertSame( array(), Template_Placements::get( Template_Placements::FEATURE_SHARING ) );
+		$this->assertSame( array( $setting ), $result['changed'] );
+		$this->assertSame( array(), Template_Placements::get( $feature ) );
 		$this->assertSame( array(), $result['warnings'] );
+	}
+
+	public static function provide_block_placements() {
+		return array(
+			'Sharing Buttons block' => array( 'sharing_buttons_auto_add', Template_Placements::FEATURE_SHARING, Block_Names::SHARING_BUTTONS ),
+			'Like block'            => array( 'likes_auto_add', Template_Placements::FEATURE_LIKES, Block_Names::LIKE ),
+		);
 	}
 
 	public function test_update_refuses_the_block_placement_while_the_classic_buttons_are_on() {
@@ -376,9 +392,19 @@ class Sharing_Abilities_Test extends Jetpack_REST_TestCase {
 
 		$result = Sharing_Abilities::update_settings( array( 'sharing_buttons_auto_add' => array( Template_Placements::AFTER_CONTENT ) ) );
 
-		$this->assertSame( array( 'sharing_buttons_auto_add' ), wp_list_pluck( $result['settings']['managed_templates'], 'setting' ) );
-		$this->assertSame( array( 'single' ), wp_list_pluck( $result['settings']['managed_templates'], 'template' ) );
+		$edit_url = admin_url( 'site-editor.php?p=%2Fwp_template%2Fblock-theme%2F%2Fsingle&canvas=edit' );
+		$this->assertSame(
+			array(
+				array(
+					'setting'  => 'sharing_buttons_auto_add',
+					'template' => 'single',
+					'edit_url' => $edit_url,
+				),
+			),
+			$result['settings']['managed_templates']
+		);
 		$this->assertCount( 1, $result['warnings'] );
+		$this->assertStringContainsString( $edit_url, $result['warnings'][0] );
 	}
 
 	public function test_update_matching_current_state_reports_no_change() {
@@ -474,12 +500,21 @@ class Sharing_Abilities_Test extends Jetpack_REST_TestCase {
 	 * A block theme whose sharing buttons have moved to the Sharing Buttons block, with the Sharing module off.
 	 */
 	private function given_sharing_moved_to_the_block() {
+		$this->given_feature_moved_to_its_block( Block_Names::SHARING_BUTTONS );
+	}
+
+	/**
+	 * A block theme with a feature's block available and every module off.
+	 *
+	 * @param string $block Block name.
+	 */
+	private function given_feature_moved_to_its_block( string $block ) {
 		$this->theme_directories = $GLOBALS['wp_theme_directories'];
 		register_theme_directory( DIR_TESTDATA . '/themedir1' );
 		switch_theme( 'block-theme' );
-		if ( ! WP_Block_Type_Registry::get_instance()->is_registered( Block_Names::SHARING_BUTTONS ) ) {
-			register_block_type( Block_Names::SHARING_BUTTONS );
-			$this->registered_block = true;
+		if ( ! WP_Block_Type_Registry::get_instance()->is_registered( $block ) ) {
+			register_block_type( $block );
+			$this->registered_blocks[] = $block;
 		}
 		update_option( 'jetpack_active_modules', array() );
 		$this->forget_template_lookups();
@@ -544,10 +579,10 @@ class Sharing_Abilities_Test extends Jetpack_REST_TestCase {
 	}
 
 	public function tear_down() {
-		if ( $this->registered_block ) {
-			unregister_block_type( Block_Names::SHARING_BUTTONS );
-			$this->registered_block = false;
+		foreach ( $this->registered_blocks as $block ) {
+			unregister_block_type( $block );
 		}
+		$this->registered_blocks = array();
 		remove_all_filters( 'pre_get_block_template' );
 		if ( null !== $this->theme_directories ) {
 			$GLOBALS['wp_theme_directories'] = $this->theme_directories; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited

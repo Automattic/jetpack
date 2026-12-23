@@ -166,7 +166,7 @@ class Sharing_Abilities extends Registrar {
 
 		$read_fields['managed_templates'] = array(
 			'type'        => 'array',
-			'description' => 'Templates saved in the Site Editor, where a block placement setting no longer adds or removes its block. Change the block at edit_url instead.',
+			'description' => 'Which of the single and page templates were saved in the Site Editor, where a block placement setting no longer adds or removes its block. Change the block at edit_url instead. Other templates are not checked.',
 			'items'       => array(
 				'type'       => 'object',
 				'properties' => array(
@@ -194,7 +194,7 @@ class Sharing_Abilities extends Registrar {
 		return array(
 			'jetpack-sharing/get-settings'    => array(
 				'label'               => __( 'Get sharing and Likes settings', 'jetpack' ),
-				'description'         => 'Read the Settings › Sharing options. A field is null when this site does not offer it, and sharing_state and likes_state say why: "configure" and "configure_with_block_nudge" offer the classic button settings; "block_call_to_action" means the feature has switched to its block, so only its *_auto_add placement is offered; "off" means its module is off, which jetpack/set-module-status can change. When likes_supported is false, the site needs a WordPress.com connection and offers no Like setting, whatever likes_state says. managed_templates lists templates saved in the Site Editor, which the placements cannot change. To change a value, call jetpack-sharing/update-settings.',
+				'description'         => 'Read the Settings › Sharing options. A field is null when this site does not offer it, and sharing_state and likes_state say why: "configure" and "configure_with_block_nudge" offer the classic button settings; "block_call_to_action" means the feature has switched to its block, so only its *_auto_add placement is offered; "off" means its module is off, which jetpack/set-module-status can change. When likes_supported is false, the site needs a WordPress.com connection and offers no Like setting, whatever likes_state says. managed_templates lists which of the single and page templates were saved in the Site Editor, so the placements cannot change them; no other template is checked. To change a value, call jetpack-sharing/update-settings.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
@@ -215,7 +215,7 @@ class Sharing_Abilities extends Registrar {
 
 			'jetpack-sharing/update-settings' => array(
 				'label'               => __( 'Update sharing and Likes settings', 'jetpack' ),
-				'description'         => 'Change any setting jetpack-sharing/get-settings returns; settings you leave out stay the same. Sending one it reports as null returns an error and saves nothing. visible_services and hidden_services each replace the whole list: use IDs from available_services, and keep at least one service. A service in both lists stays visible, and a custom or retired service you leave out cannot be added back. sharing_buttons_auto_add and likes_auto_add place the blocks on block themes; [] removes them. Returns { settings, changed, warnings }, where warnings link to any Site Editor template a placement cannot change.',
+				'description'         => 'Change any setting jetpack-sharing/get-settings returns; settings you leave out stay the same. Sending one it reports as null returns an error and saves nothing. visible_services and hidden_services each replace the whole list: use IDs from available_services, and keep at least one service. A service in both lists stays visible, and a custom or retired service you leave out cannot be added back. sharing_buttons_auto_add and likes_auto_add place the blocks on block themes; [] removes them. Returns { settings, changed, warnings }, where warnings link to the single or page template when a placement cannot change it. Other templates saved in the Site Editor, such as single-post, are not checked and may keep their block.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'properties'           => $fields,
@@ -233,7 +233,7 @@ class Sharing_Abilities extends Registrar {
 						'warnings' => array(
 							'type'        => 'array',
 							'items'       => array( 'type' => 'string' ),
-							'description' => 'Templates saved in the Site Editor that a sent block placement cannot change.',
+							'description' => 'One message for each of the single and page templates that a sent block placement cannot change, because it was saved in the Site Editor. Other templates are not checked.',
 						),
 					),
 				),
