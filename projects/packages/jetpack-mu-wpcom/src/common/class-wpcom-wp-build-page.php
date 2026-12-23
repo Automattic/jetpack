@@ -112,6 +112,15 @@ abstract class WPCOM_WP_Build_Page {
 	abstract public static function get_initial_state();
 
 	/**
+	 * The menu entry's position among its siblings, as add_submenu_page() takes it, or null to go last.
+	 *
+	 * @return int|null
+	 */
+	public static function get_menu_position() {
+		return null;
+	}
+
+	/**
 	 * Whether this page should claim its slug on this site.
 	 *
 	 * @return bool
@@ -213,8 +222,9 @@ abstract class WPCOM_WP_Build_Page {
 	 * @return bool
 	 */
 	public static function is_page_request() {
-		// admin-ajax.php is also `is_admin()`, and has no menu, screen or enqueue pass to set up.
-		if ( ! is_admin() || 'admin.php' !== ( $GLOBALS['pagenow'] ?? '' ) ) {
+		// admin-ajax.php is also `is_admin()`, and has no menu, screen or enqueue pass to set up. Core serves a
+		// page on admin.php and, under a parent that is a wp-admin file such as themes.php, on that file too.
+		if ( ! is_admin() || ! in_array( $GLOBALS['pagenow'] ?? '', array( 'admin.php', static::PARENT_SLUG ), true ) ) {
 			return false;
 		}
 
@@ -247,7 +257,8 @@ abstract class WPCOM_WP_Build_Page {
 			static::get_menu_title(),
 			static::CAPABILITY,
 			static::MENU_SLUG,
-			$callback
+			$callback,
+			static::get_menu_position()
 		);
 
 		if ( $hook ) {
