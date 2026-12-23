@@ -25,7 +25,7 @@ class AI_Launchpad_Agent_Teaser {
 	 * The user is assigned to the experiment only after every other check passes, so a host where
 	 * the dismissal cannot be read assigns no one.
 	 *
-	 * @return array{variation:string,image_url:string,upgrade_url:string,video_url:string,tour_url:string}|null
+	 * @return array{variation:string,is_a11n:bool,image_url:string,upgrade_url:string,video_url:string,tour_url:string}|null
 	 */
 	public static function get_offer() {
 		// Not autoloaded: the classmap would load the teaser where Jetpack_Mu_Wpcom::load_wpcom_user_features() leaves it out.
@@ -41,6 +41,7 @@ class AI_Launchpad_Agent_Teaser {
 
 		return array(
 			'variation'   => WPCOM_Agent_Teaser::TREATMENT,
+			'is_a11n'     => wpcom_ai_launchpad_is_a11n(),
 			'image_url'   => $content['poster_url'],
 			'upgrade_url' => WPCOM_Agent_Teaser::get_upgrade_url(
 				'agent-discovery-site-setup',

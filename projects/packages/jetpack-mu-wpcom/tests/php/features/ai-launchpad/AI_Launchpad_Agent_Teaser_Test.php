@@ -168,8 +168,9 @@ class AI_Launchpad_Agent_Teaser_Test extends \WorDBless\BaseTestCase {
 		$offer   = AI_Launchpad_Agent_Teaser::get_offer();
 		$content = WPCOM_Agent_Teaser::get_content();
 
-		$this->assertSame( array( 'variation', 'image_url', 'upgrade_url', 'video_url', 'tour_url' ), array_keys( $offer ) );
+		$this->assertSame( array( 'variation', 'is_a11n', 'image_url', 'upgrade_url', 'video_url', 'tour_url' ), array_keys( $offer ) );
 		$this->assertSame( 'wp_agent_promotion', $offer['variation'] );
+		$this->assertFalse( $offer['is_a11n'] );
 		$this->assertSame( $content['poster_url'], $offer['image_url'] );
 		$this->assertSame( $content['video_url'], $offer['video_url'] );
 		$this->assertSame( $content['tour_url'], $offer['tour_url'] );
@@ -178,6 +179,17 @@ class AI_Launchpad_Agent_Teaser_Test extends \WorDBless\BaseTestCase {
 		$this->assertSame( 'agent-discovery-site-setup', $query['source'] );
 		$this->assertSame( admin_url( 'site-editor.php?canvas=edit&easy-mode=true&ai-open=true&agent-ready=true' ), $query['redirect_to'] );
 		$this->assertSame( admin_url( 'admin.php?page=site-setup-wp-admin' ), $query['cancel_to'] );
+	}
+
+	/**
+	 * The dialog's events say whether an Automattician recorded them, as the editor teaser's do.
+	 */
+	public function test_offer_marks_an_automattician() {
+		$this->stub_user();
+		Constants::set_constant( 'IS_WPCOM', true );
+		Functions\when( 'is_automattician' )->justReturn( true );
+
+		$this->assertTrue( AI_Launchpad_Agent_Teaser::get_offer()['is_a11n'] );
 	}
 
 	/**

@@ -21,6 +21,7 @@ import './style.scss';
 /** The offer the server returns in `agent_teaser` when the banner may show. */
 export interface AgentTeaserOffer {
 	variation: string;
+	is_a11n: boolean;
 	// The banner's picture and the dialog video's poster.
 	image_url: string;
 	upgrade_url: string;
@@ -51,8 +52,9 @@ function AgentTeaserDialog( {
 		recordTeaserEvent( 'calypso_agents_manager_teaser_view', {
 			section: TEASER_SECTION,
 			variation: offer.variation,
+			is_a11n: offer.is_a11n,
 		} );
-	}, [ offer.variation ] );
+	}, [ offer.variation, offer.is_a11n ] );
 
 	return (
 		<>
@@ -92,6 +94,7 @@ function AgentTeaserDialog( {
 					href={ offer.upgrade_url }
 					section={ TEASER_SECTION }
 					variation={ offer.variation }
+					isA11n={ offer.is_a11n }
 				/>
 			</Dialog.Footer>
 		</>
