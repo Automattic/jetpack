@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Forms: Redirect to the page on your site when the redirect address is a page slug, instead of to an address like http://thank-you/.
