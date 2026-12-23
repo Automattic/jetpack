@@ -891,7 +891,7 @@ function wpcom_collapse_plugins_menu() {
 	$visible = array_filter(
 		$submenu['plugins.php'] ?? array(),
 		static function ( $item ) {
-			return current_user_can( $item[1] ) && ! str_contains( $item[4] ?? '', 'hide-if-js' );
+			return ! str_contains( $item[4] ?? '', 'hide-if-js' );
 		}
 	);
 	if ( array( 'wpcom-install-plugin' ) !== array_column( $visible, 2 ) ) {
@@ -911,12 +911,10 @@ function wpcom_collapse_plugins_menu() {
 		static function ( $parent_file ) use ( $add_plugins ) {
 			global $_wp_real_parent_file;
 
-			if ( 'plugins.php' !== $parent_file ) {
-				return $parent_file;
+			if ( 'plugins.php' === $parent_file ) {
+				$_wp_real_parent_file['plugins.php'] = $add_plugins; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 			}
-
-			$_wp_real_parent_file['plugins.php'] = $add_plugins; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
-			return $add_plugins;
+			return $parent_file;
 		}
 	);
 }
