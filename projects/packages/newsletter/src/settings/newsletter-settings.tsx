@@ -20,7 +20,7 @@ import { Notice, Spinner, Stack } from '@wordpress/ui';
  * Internal dependencies
  */
 import { discardedThroughShell } from '../../_inc/hooks/use-admin-shell-leave-guard';
-import { getLinkedSectionId, scrollToSection } from './anchors';
+import { getLinkedSectionId, PAYWALL_RULE_ID_PREFIX, scrollToSection } from './anchors';
 import { fetchSettings, updateSettings } from './api';
 import { CategoriesProvider } from './categories-context';
 import { getNewsletterScriptData } from './script-data';
@@ -306,12 +306,16 @@ export function NewsletterSettingsBody( {
 		if ( isLoading || ! data || hasScrolledToHash.current ) {
 			return;
 		}
-		hasScrolledToHash.current = true;
 		const sectionId = getLinkedSectionId();
+		// On a cached tab, the rules arrive after the rest of the settings.
+		if ( sectionId.startsWith( PAYWALL_RULE_ID_PREFIX ) && ! paywall ) {
+			return;
+		}
+		hasScrolledToHash.current = true;
 		if ( sectionId ) {
 			scrollToSection( sectionId );
 		}
-	}, [ isLoading, data ] );
+	}, [ isLoading, data, paywall ] );
 
 	// Keep the module cache in sync with local state so optimistic edits,
 	// saves, and reverts all carry over to the next mount — a returning visitor

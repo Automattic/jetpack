@@ -8,6 +8,7 @@ const CLIENT_ID = 'paywall-client-id';
 
 const mockSetAccess = jest.fn();
 let mockAccessLevel: string;
+let mockRulesEnabled: boolean;
 let mockPaywallBlock: { clientId: string } | undefined;
 let mockConnectUrl: string | null;
 let mockTierProducts: Array< { id: number } >;
@@ -41,15 +42,24 @@ jest.mock( '../../../shared/use-is-user-connected', () => () => true );
 const registry = createRegistry();
 registry.registerStore( 'core/editor', {
 	reducer: () => ( {} ),
-	selectors: { getCurrentPostType: () => 'post' },
+	selectors: {
+		getCurrentPostType: () => 'post',
+		getCurrentPost: () =>
+			mockRulesEnabled && {
+				jetpack_newsletter_access: { effective: { access_level: 'subscribers' } },
+			},
+		getEditedPostAttribute: () => ( {} ),
+		getPostEdits: () => ( {} ),
+	},
 } );
 registry.registerStore( 'core/block-editor', {
 	reducer: () => ( {} ),
-	selectors: { getBlock: () => mockPaywallBlock },
+	selectors: { getBlock: () => mockPaywallBlock, getBlocksByName: () => [ CLIENT_ID ] },
 } );
 registry.registerStore( 'jetpack/membership-products', {
 	reducer: () => ( {} ),
 	selectors: {
+		getAccessPreview: () => undefined,
 		getConnectUrl: () => mockConnectUrl,
 		getNewsletterTierProducts: () => mockTierProducts,
 		isApiStateLoading: () => mockIsLoading,
@@ -67,6 +77,7 @@ const renderPaywall = ( options = {} ) =>
 describe( 'PaywallEdit', () => {
 	beforeEach( () => {
 		jest.clearAllMocks();
+		mockRulesEnabled = false;
 		mockAccessLevel = accessOptions.paid_subscribers.key;
 		mockPaywallBlock = { clientId: CLIENT_ID };
 		mockConnectUrl = null;
@@ -178,6 +189,15 @@ describe( 'PaywallEdit', () => {
 			screen.getByRole( 'menuitem', { name: accessOptions.paid_subscribers.label } )
 		);
 		expect( mockSetAccess ).toHaveBeenCalledWith( accessOptions.paid_subscribers.key );
+	} );
+
+	test( 'leaves saved access alone on insertion and removal when rules are enabled', () => {
+		mockRulesEnabled = true;
+		mockAccessLevel = accessOptions.everybody.key;
+		const { unmount } = renderPaywall();
+		mockPaywallBlock = undefined;
+		unmount();
+		expect( mockSetAccess ).not.toHaveBeenCalled();
 	} );
 
 	test( 'reopens the post to everyone once the block has been removed from it', () => {

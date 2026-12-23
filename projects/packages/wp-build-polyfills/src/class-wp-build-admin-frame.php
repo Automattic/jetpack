@@ -63,8 +63,8 @@ class WP_Build_Admin_Frame {
 				background: var(--wp-build-admin-menu-background, #fff);
 			}
 
-			/* Old-only boot surfaces zoom or slide over the next page, so let the root snapshot carry them. */
-			html.wp-build-admin-frame-leaving :is(.boot-layout--single-page, [class*="__layout-single-page"]) :is([class*="__stage"], [class*="__inspector"], [class*="__canvas"], .interface-interface-skeleton__header, .interface-interface-skeleton__sidebar) {
+			/* Boot surfaces without a pair on the other page zoom or slide, so let the root snapshots carry them. */
+			html.wp-build-admin-frame-navigating :is(.boot-layout--single-page, [class*="__layout-single-page"]) :is([class*="__stage"], [class*="__inspector"], [class*="__canvas"], .interface-interface-skeleton__header, .interface-interface-skeleton__sidebar) {
 				view-transition-name: none !important;
 			}
 
@@ -130,7 +130,7 @@ class WP_Build_Admin_Frame {
 
 	/**
 	 * Print the script that samples the admin menu background and marks the root
-	 * while the page leaves for a cross-document view transition.
+	 * during a cross-document view transition.
 	 *
 	 * Runs right after `#adminmenuback` is printed and before the layout
 	 * mounts, which is why the property goes on the root element.
@@ -142,12 +142,21 @@ class WP_Build_Admin_Frame {
 ( function () {
 	window.addEventListener( 'pageswap', function ( event ) {
 		if ( event.viewTransition ) {
-			document.documentElement.classList.add( 'wp-build-admin-frame-leaving' );
+			document.documentElement.classList.add( 'wp-build-admin-frame-navigating' );
 		}
 	} );
-	// A page restored from the back/forward cache reveals again with the class still set.
-	window.addEventListener( 'pagereveal', function () {
-		document.documentElement.classList.remove( 'wp-build-admin-frame-leaving' );
+	window.addEventListener( 'pagereveal', function ( event ) {
+		var classes = document.documentElement.classList;
+		var done = function () {
+			classes.remove( 'wp-build-admin-frame-navigating' );
+		};
+		if ( event.viewTransition ) {
+			classes.add( 'wp-build-admin-frame-navigating' );
+			event.viewTransition.finished.then( done, done );
+		} else {
+			// A page restored from the back/forward cache still has the class from when it left.
+			done();
+		}
 	} );
 
 	var menu = document.getElementById( 'adminmenuback' );

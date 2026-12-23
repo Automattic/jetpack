@@ -1200,7 +1200,7 @@ class Main_Features_Test extends TestCase {
 			'lapsed bundle, active one'    => array( array( 'jetpack_complete', 'jetpack_backup_t1_yearly' ), 'activity-log', 'Jetpack VaultPress Backup', array(), array( 'jetpack_complete' ) ),
 			'free search, lapsed paid'     => array( array( 'jetpack_search_free', 'jetpack_search' ), 'search', null, array( 'search' ), array( 'jetpack_search' ) ),
 			'Atomic plan with akismet'     => array( array(), 'anti-spam', '', array( 'akismet' ), array(), true ),
-			'Atomic plan with republicize' => array( array(), 'social', '', array( 'republicize' ), array(), true ),
+			'Atomic plan with paid Social' => array( array(), 'social', '', array( 'social-enhanced-publishing' ), array(), true ),
 		);
 	}
 

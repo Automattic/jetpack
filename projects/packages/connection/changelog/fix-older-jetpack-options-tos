@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Terms of Service: Avoid a fatal error when another plugin has already loaded an older version of the connection package.

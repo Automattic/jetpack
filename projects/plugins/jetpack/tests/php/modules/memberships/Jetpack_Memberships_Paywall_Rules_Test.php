@@ -5,13 +5,16 @@
  * @package automattic/jetpack
  */
 
+require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/paywall/paywall.php';
 require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/_inc/subscription-service/include.php';
 require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships.php';
+require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/subscriptions/subscriptions.php';
 
 use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Abstract_Token_Subscription_Service as Service;
 use Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Jetpack_Token_Subscription_Service;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversFunction;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
@@ -19,9 +22,15 @@ use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 /**
  * @covers Jetpack_Memberships_Paywall_Rules
  * @covers Jetpack_Memberships
+ * @covers ::Automattic\Jetpack\Extensions\Subscriptions\register_manual_access_meta
+ * @covers ::Automattic\Jetpack\Extensions\Subscriptions\register_paywall_access
+ * @covers ::Automattic\Jetpack\Extensions\Subscriptions\editor_paywall_rule
  */
 #[CoversClass( Jetpack_Memberships_Paywall_Rules::class )]
 #[CoversClass( Jetpack_Memberships::class )]
+#[CoversFunction( 'Automattic\\Jetpack\\Extensions\\Subscriptions\\register_manual_access_meta' )]
+#[CoversFunction( 'Automattic\\Jetpack\\Extensions\\Subscriptions\\register_paywall_access' )]
+#[CoversFunction( 'Automattic\\Jetpack\\Extensions\\Subscriptions\\editor_paywall_rule' )]
 class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 
@@ -52,6 +61,8 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 	}
 
 	public function tear_down() {
+		// Rebuilding the REST server does not clear fields registered by a previous test.
+		unset( $GLOBALS['wp_rest_additional_fields']['post']['jetpack_newsletter_access'] );
 		delete_option( Jetpack_Memberships_Paywall_Rules::OPTION );
 		remove_all_filters( 'jetpack_is_connection_ready' );
 		remove_all_filters( 'jetpack_feature_flag_enabled_' . Jetpack_Memberships_Paywall_Rules::FLAG );
@@ -202,6 +213,98 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 		$page_id = self::factory()->post->create( array( 'post_type' => 'page' ) );
 
 		$this->assertSame( Service::POST_ACCESS_LEVEL_EVERYBODY, Jetpack_Memberships::get_post_access_level( $page_id ) );
+	}
+
+	private function register_editor_access() {
+		Jetpack_Options::update_option( 'active_modules', array( 'subscriptions' ) );
+		\Automattic\Jetpack\Extensions\Subscriptions\register_block();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		global $wp_rest_server;
+		$wp_rest_server = null;
+		rest_get_server();
+	}
+
+	public function test_editor_reads_the_rule_without_saving_it() {
+		$this->register_editor_access();
+		$this->set_rules( array( array( 'name' => 'Members' ) ) );
+		$id      = $this->create_post();
+		$route   = '/wp/v2/posts/' . $id;
+		$request = new WP_REST_Request( 'POST', $route );
+		$request->set_body_params( array( 'title' => 'New title' ) );
+		$response = rest_do_request( $request );
+		$this->assertSame( 200, $response->get_status() );
+		$access = $response->get_data()['jetpack_newsletter_access'];
+		$this->assertSame( 'subscribers', $access['effective']['access_level'] );
+		$this->assertSame( 'Members', $access['rule']['name'] );
+		$this->assertArrayNotHasKey( 'categories', $access['rule'] );
+		$this->assertFalse( metadata_exists( 'post', $id, '_jetpack_newsletter_access' ) );
+		$this->assertFalse( metadata_exists( 'post', $id, '_jetpack_newsletter_access_manual' ) );
+
+		foreach ( array( true, false ) as $manual ) {
+			$request = new WP_REST_Request( 'POST', $route );
+			$request->set_param(
+				'meta',
+				array(
+					'_jetpack_newsletter_access'        => 'everybody',
+					'_jetpack_newsletter_tier_id'       => 0,
+					'_jetpack_newsletter_access_manual' => $manual,
+				)
+			);
+			$response = rest_do_request( $request );
+			$this->assertSame( 200, $response->get_status() );
+			$access = $response->get_data()['jetpack_newsletter_access'];
+			$this->assertSame( $manual ? 'everybody' : 'subscribers', $access['effective']['access_level'] );
+			$this->assertSame( 'Members', $access['rule']['name'] );
+		}
+		$this->assertSame( 'everybody', get_post_meta( $id, '_jetpack_newsletter_access', true ) );
+		$this->assertArrayNotHasKey( 'jetpack_newsletter_access', rest_do_request( $route )->get_data() );
+	}
+
+	public function test_preview_checks_unsaved_terms_only_for_post_editors() {
+		$this->register_editor_access();
+		$this->set_rules(
+			array(
+				array(
+					'name'       => 'News',
+					'categories' => array(
+						'mode'  => 'include',
+						'terms' => array( 'news' ),
+					),
+					'tags'       => array(
+						'mode'  => 'exclude',
+						'terms' => array( 'free' ),
+					),
+				),
+			)
+		);
+		$id      = $this->create_post();
+		$request = new WP_REST_Request( 'POST', "/wpcom/v2/newsletter-access/$id/preview" );
+		$request->set_param( 'categories', array( $this->terms['local'] ) );
+		$request->set_param( 'tags', array() );
+		$this->assertSame( 'News', rest_do_request( $request )->get_data()['rule']['name'] );
+		$this->assertNull( Jetpack_Memberships_Paywall_Rules::match( $id ) );
+		$request->set_param( 'tags', array( $this->terms['free'] ) );
+		$this->assertNull( rest_do_request( $request )->get_data()['rule'] );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'author' ) ) );
+		$this->assertSame( 403, rest_do_request( $request )->get_status() );
+		wp_set_current_user( 0 );
+		$this->assertSame( 401, rest_do_request( $request )->get_status() );
+	}
+
+	public function test_editor_omits_the_rule_field_and_preview_route_when_the_flag_is_off() {
+		remove_all_filters( 'jetpack_feature_flag_enabled_' . Jetpack_Memberships_Paywall_Rules::FLAG );
+		$this->register_editor_access();
+		$id      = $this->create_post();
+		$request = new WP_REST_Request( 'GET', "/wp/v2/posts/$id" );
+		$request->set_param( 'context', 'edit' );
+
+		$response = rest_do_request( $request );
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertArrayNotHasKey( 'jetpack_newsletter_access', $response->get_data() );
+
+		$preview = rest_do_request( new WP_REST_Request( 'POST', "/wpcom/v2/newsletter-access/$id/preview" ) );
+		$this->assertSame( 'rest_no_route', $preview->get_data()['code'] );
 	}
 
 	public function test_hand_mark_wins_over_rule() {

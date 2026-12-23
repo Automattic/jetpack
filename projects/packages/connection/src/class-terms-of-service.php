@@ -90,7 +90,9 @@ class Terms_Of_Service {
 	 * @return bool
 	 */
 	protected function get_raw_has_agreed() {
-		if ( ! \Jetpack_Options::option_exists( self::OPTION_NAME ) ) {
+		// Another plugin may have already loaded an older Jetpack_Options that lacks option_exists().
+		$can_check_existence = method_exists( 'Jetpack_Options', 'option_exists' );
+		if ( $can_check_existence && ! \Jetpack_Options::option_exists( self::OPTION_NAME ) ) {
 			// Seed an autoloaded default so it isn't re-queried every request on sites without a
 			// persistent object cache. add_option, not update_option (which no-ops when the new
 			// value equals the current default).
