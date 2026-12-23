@@ -52,7 +52,6 @@ export const makeSchemaSettings = (
 			name: 'Acme Co',
 			description: 'We make things',
 			identifier: 'https://example.com/#person',
-			gravatar: '',
 		},
 	},
 	...overrides,

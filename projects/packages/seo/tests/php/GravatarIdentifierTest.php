@@ -195,45 +195,45 @@ class GravatarIdentifierTest extends SeoTestCase {
 		$this->assertSame( array(), $this->requests );
 	}
 
-	public static function settings_screens() {
+	public function test_loading_the_settings_never_asks_gravatar() {
+		add_filter( 'rsm_jetpack_seo', '__return_true' );
+		$this->gravatar_answers( 200, '{"profile_url":"https://gravatar.com/janedemo"}' );
+		Schema_Settings::update( array( 'siteRepresents' => 'person' ) );
+		delete_user_meta( $this->user_id, Gravatar_Identifier::META );
+		$this->requests = array();
+
+		$defaults = Schema_Settings::get_editable()['defaults']['person'];
+
+		$this->assertSame( home_url( '/' ) . '#person', $defaults['identifier'] );
+		$this->assertSame( array(), $this->requests );
+	}
+
+	public static function profile_route() {
 		return array(
-			'organization site'                => array( 'organization', '', 'on', false ),
-			'person, SEO tools off'            => array( 'person', '', 'off', false ),
-			'person, paused by another plugin' => array( 'person', '', 'paused', false ),
-			'person, blank identifier'         => array( 'person', '', 'on', true ),
-			'person, its own identifier'       => array( 'person', 'https://jane.example/#me', 'on', true ),
+			'SEO tools on'             => array( 'on', 'https://gravatar.com/janedemo' ),
+			'SEO tools off'            => array( 'off', '' ),
+			'paused by another plugin' => array( 'paused', '' ),
 		);
 	}
 
 	/**
-	 * @dataProvider settings_screens
-	 * @param string $represents What the site represents.
-	 * @param string $identifier The saved Person identifier.
-	 * @param string $tools      SEO tools: on, off, or paused by another SEO plugin.
-	 * @param bool   $asks       Whether the settings screen asks Gravatar.
+	 * @dataProvider profile_route
+	 * @param string $tools    SEO tools: on, off, or paused by another SEO plugin.
+	 * @param string $expected The profile address the route returns; '' means Gravatar is not asked.
 	 */
-	#[DataProvider( 'settings_screens' )]
-	public function test_only_sites_publishing_a_person_ask_from_the_settings_screen( $represents, $identifier, $tools, $asks ) {
+	#[DataProvider( 'profile_route' )]
+	public function test_the_person_settings_route_asks_only_while_seo_output_is_on( $tools, $expected ) {
 		add_filter( 'rsm_jetpack_seo', '__return_true' );
 		self::set_seo_tools_active( 'off' !== $tools );
 		if ( 'paused' === $tools ) {
 			add_filter( 'jetpack_disable_seo_tools', '__return_true' );
 		}
 		$this->gravatar_answers( 200, '{"profile_url":"https://gravatar.com/janedemo"}' );
-		Schema_Settings::update(
-			array(
-				'siteRepresents' => $represents,
-				'person'         => array( 'identifier' => $identifier ),
-			)
-		);
-		delete_user_meta( $this->user_id, Gravatar_Identifier::META );
-		$this->requests = array();
 
-		$defaults = Schema_Settings::get_editable()['defaults']['person'];
+		$response = Schema_Settings_Controller::get_gravatar_profile()->get_data();
 
-		$this->assertSame( $asks ? 'https://gravatar.com/janedemo' : '', $defaults['gravatar'] );
-		$this->assertSame( home_url( '/' ) . '#person', $defaults['identifier'] );
-		$this->assertCount( $asks ? 1 : 0, $this->requests );
+		$this->assertSame( array( 'url' => $expected ), $response );
+		$this->assertCount( $expected ? 1 : 0, $this->requests );
 	}
 
 	public function test_a_blank_identifier_never_publishes_the_gravatar_profile() {

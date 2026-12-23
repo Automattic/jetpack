@@ -36,7 +36,6 @@ const makeForm = ( overrides: Partial< SchemaSettingsForm > = {} ): SchemaSettin
 		name: 'Acme Co',
 		description: 'We make things',
 		identifier: 'https://example.com/#person',
-		gravatar: 'https://gravatar.com/janedemo',
 	},
 	isSaving: false,
 	isOrganizationDirty: false,
@@ -51,6 +50,10 @@ const makeForm = ( overrides: Partial< SchemaSettingsForm > = {} ): SchemaSettin
 	savePerson,
 	...overrides,
 } );
+
+let mockGravatar = '';
+const useGravatarProfile = jest.fn( ( enabled: boolean ) => ( enabled ? mockGravatar : '' ) );
+jest.unstable_mockModule( '../../../data/use-gravatar-profile', () => ( { useGravatarProfile } ) );
 
 jest.unstable_mockModule( '../../../data/use-schema-settings', () => ( {
 	useSchemaSettings: () => mockForm,
@@ -375,15 +378,10 @@ describe( 'SchemaCard', () => {
 	] )(
 		'offers the Gravatar profile (%p) and the site address as fill-in buttons',
 		( gravatar, labels ) => {
+			mockGravatar = gravatar;
 			mockForm = makeForm( {
 				siteRepresents: 'person',
 				person: { name: '', description: '', sameAs: [], image: null, identifier: 'typed' },
-				personDefaults: {
-					name: 'Acme Co',
-					description: 'We make things',
-					identifier: 'https://example.com/#person',
-					gravatar,
-				},
 			} );
 			renderCard();
 			expandCard();
@@ -399,6 +397,18 @@ describe( 'SchemaCard', () => {
 			} );
 		}
 	);
+
+	it.each( [
+		[ 'editable', false, true ],
+		[ 'paused', true, false ],
+	] )( 'looks up the Gravatar profile only once the card is open (%s)', ( _, disabled, asks ) => {
+		mockForm = makeForm( { siteRepresents: 'person' } );
+		render( <SchemaCard initialSettings={ bootstrap } disabled={ disabled } /> );
+		expect( useGravatarProfile ).not.toHaveBeenCalledWith( true );
+
+		expandCard();
+		expect( useGravatarProfile ).toHaveBeenLastCalledWith( asks );
+	} );
 
 	it( 'edits and saves Person fields through the hook', () => {
 		mockForm = makeForm( { siteRepresents: 'person', isPersonDirty: true } );

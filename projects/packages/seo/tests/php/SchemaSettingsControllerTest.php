@@ -65,6 +65,43 @@ class SchemaSettingsControllerTest extends TestCase {
 	}
 
 	/**
+	 * @dataProvider gravatar_profile_readers
+	 */
+	#[DataProvider( 'gravatar_profile_readers' )]
+	public function test_gravatar_profile_route_is_for_administrators_only( $role, $status ) {
+		$user = $this->make_user( array( 'role' => 'guest' === $role ? 'editor' : $role ) );
+		wp_set_current_user( 'guest' === $role ? 0 : $user->ID );
+		$register_routes = array( Schema_Settings_Controller::class, 'register_routes' );
+		$no_network      = static function () {
+			return array(
+				'response' => array( 'code' => 404 ),
+				'body'     => '',
+			);
+		};
+		add_action( 'rest_api_init', $register_routes );
+		add_filter( 'pre_http_request', $no_network );
+		try {
+			do_action( 'rest_api_init' );
+			$response = rest_get_server()->dispatch( new WP_REST_Request( 'GET', '/jetpack/v4/seo/gravatar-profile' ) );
+			$this->assertSame( $status, $response->get_status() );
+			if ( 200 === $status ) {
+				$this->assertSame( array( 'url' => '' ), $response->get_data() );
+			}
+		} finally {
+			remove_action( 'rest_api_init', $register_routes );
+			remove_filter( 'pre_http_request', $no_network );
+		}
+	}
+
+	public static function gravatar_profile_readers() {
+		return array(
+			'administrator' => array( 'administrator', 200 ),
+			'editor'        => array( 'editor', 403 ),
+			'guest'         => array( 'guest', 401 ),
+		);
+	}
+
+	/**
 	 * @dataProvider conflicted_write_requests
 	 */
 	#[DataProvider( 'conflicted_write_requests' )]

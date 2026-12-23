@@ -41,8 +41,6 @@ export interface PersonSettings {
 // Placeholders for the person fields WordPress has a source for; `identifier` is what a blank field publishes.
 export type PersonDefaults = Pick< PersonSettings, 'name' | 'description' > & {
 	identifier: string;
-	/** The signed-in user's public Gravatar profile, or '' when they have none. */
-	gravatar: string;
 };
 
 export interface LocalBusinessAddress {

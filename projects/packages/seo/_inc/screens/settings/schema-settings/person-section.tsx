@@ -4,6 +4,7 @@ import { __ } from '@wordpress/i18n';
 import { Button, InputControl, Stack, Text, TextareaControl } from '@wordpress/ui';
 import clsx from 'clsx';
 import { normalizeProfileUrl } from '../../../data/schema-settings-utils';
+import { useGravatarProfile } from '../../../data/use-gravatar-profile';
 import ImageField from '../image-field';
 import ProfileUrlList, { hasProfileUrlErrors } from './profile-url-list';
 import styles from './style.module.scss';
@@ -17,6 +18,8 @@ const FILL_LABEL_ID = 'jetpack-seo-settings-person-identifier-fill';
 interface Props {
 	/** The schema-settings form controller, owned by the Schema card group. */
 	form: SchemaSettingsForm;
+	/** Whether the section is on screen, which is when the Gravatar profile is looked up. */
+	isVisible: boolean;
 	disabled?: boolean;
 	disabledReasonId?: string;
 }
@@ -26,12 +29,14 @@ interface Props {
  *
  * @param props                  - Component props.
  * @param props.form             - The shared schema-settings form controller.
+ * @param props.isVisible        - Whether the section is on screen.
  * @param props.disabled         - Whether editing is disabled.
  * @param props.disabledReasonId - ID of the explanation for disabled editing.
  * @return The Person settings form.
  */
-const PersonSection: FC< Props > = ( { form, disabled = false, disabledReasonId } ) => {
+const PersonSection: FC< Props > = ( { form, isVisible, disabled = false, disabledReasonId } ) => {
 	const { person, personDefaults, isSaving, isPersonDirty, setPersonField, savePerson } = form;
+	const gravatar = useGravatarProfile( isVisible && ! disabled );
 	const { name, description, sameAs, image, identifier = '' } = person;
 	const hasIdentifierError =
 		Boolean( identifier.trim() ) &&
@@ -105,7 +110,7 @@ const PersonSection: FC< Props > = ( { form, disabled = false, disabledReasonId 
 						role="group"
 						aria-labelledby={ FILL_LABEL_ID }
 					>
-						{ [ personDefaults.gravatar, personDefaults.identifier ].filter( Boolean ).map( url => (
+						{ [ gravatar, personDefaults.identifier ].filter( Boolean ).map( url => (
 							<Button
 								key={ url }
 								variant="outline"
