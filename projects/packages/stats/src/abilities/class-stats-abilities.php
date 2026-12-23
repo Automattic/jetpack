@@ -2845,11 +2845,12 @@ class Stats_Abilities extends Registrar {
 	public static function download_history( $input = null ) {
 		$input  = is_array( $input ) ? $input : array();
 		$period = self::pick_period( $input['period'] ?? 'month', self::SERIES_PERIODS );
+		$page   = max( 1, (int) ( $input['page'] ?? 1 ) );
 
 		$raw = self::get_wpcom_stats()->get_history(
 			array(
 				'unit' => $period,
-				'page' => max( 1, (int) ( $input['page'] ?? 1 ) ),
+				'page' => $page,
 			)
 		);
 		if ( is_wp_error( $raw ) ) {
@@ -2861,7 +2862,7 @@ class Stats_Abilities extends Registrar {
 		return array(
 			'site'        => self::site(),
 			'period'      => $period,
-			'page'        => self::as_int( $raw, 'page' ),
+			'page'        => isset( $raw['page'] ) ? (int) $raw['page'] : $page,
 			'pages'       => self::as_int( $raw, 'pages' ),
 			'from'        => $series[0]['date'] ?? null,
 			'to'          => isset( $raw['date'] ) ? (string) $raw['date'] : null,
@@ -4038,11 +4039,10 @@ class Stats_Abilities extends Registrar {
 	/**
 	 * Resolve a day input, defaulting to today when it is absent.
 	 *
-	 * @param mixed  $raw  Raw input value.
-	 * @param string $name The input's name, for the error.
+	 * @param mixed $raw Raw input value.
 	 * @return string|WP_Error YYYY-MM-DD, or jetpack_stats_invalid_date when it is not a real day.
 	 */
-	private static function resolve_date( $raw, string $name = 'date' ) {
+	private static function resolve_date( $raw ) {
 		if ( null === $raw || '' === $raw ) {
 			return self::today();
 		}
@@ -4051,8 +4051,7 @@ class Stats_Abilities extends Registrar {
 		}
 		return new WP_Error(
 			self::ERROR_PREFIX . 'invalid_date',
-			/* translators: %s: input name, such as date. */
-			sprintf( __( 'The `%s` must be a real day in YYYY-MM-DD format, such as 2026-04-23.', 'jetpack-stats-pkg' ), $name )
+			__( 'The `date` must be a real day in YYYY-MM-DD format, such as 2026-04-23.', 'jetpack-stats-pkg' )
 		);
 	}
 
