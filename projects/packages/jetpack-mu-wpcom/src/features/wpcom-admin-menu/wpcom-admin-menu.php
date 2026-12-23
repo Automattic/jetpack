@@ -906,6 +906,53 @@ function wpcom_add_plugins_menu() {
 add_action( 'admin_menu', 'wpcom_add_plugins_menu' );
 
 /**
+ * Makes Plugins a plain link to Add Plugins on Simple sites where Add Plugin is the only item to show.
+ *
+ * The submenu itself stays, as core checks there who can open the screen. On Atomic sites, core does this by itself.
+ */
+function wpcom_collapse_plugins_menu() {
+	global $menu, $submenu;
+
+	if ( ! ( defined( 'IS_WPCOM' ) && IS_WPCOM ) ) {
+		return;
+	}
+
+	$visible = array_filter(
+		$submenu['plugins.php'] ?? array(),
+		static function ( $item ) {
+			return current_user_can( $item[1] ) && ! str_contains( $item[4] ?? '', 'hide-if-js' );
+		}
+	);
+	if ( array( 'wpcom-install-plugin' ) !== array_column( $visible, 2 ) ) {
+		return;
+	}
+
+	$add_plugins = 'plugins.php?page=wpcom-install-plugin';
+	foreach ( (array) $menu as $key => $item ) {
+		if ( 'plugins.php' === $item[2] ) {
+			$menu[ $key ][2] = $add_plugins; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		}
+	}
+
+	// Highlights Plugins on the screen. Core reads this map right after the filter, and any earlier it would change the page's hook name.
+	add_filter(
+		'parent_file',
+		static function ( $parent_file ) use ( $add_plugins ) {
+			global $_wp_real_parent_file;
+
+			if ( 'plugins.php' !== $parent_file ) {
+				return $parent_file;
+			}
+
+			$_wp_real_parent_file['plugins.php'] = $add_plugins; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+			return $add_plugins;
+		}
+	);
+}
+// Last, once every other callback has hidden items or removed the menu.
+add_action( 'admin_menu', 'wpcom_collapse_plugins_menu', PHP_INT_MAX );
+
+/**
  * Adds some Tools menus that are missing on Simple sites.
  */
 function wpcom_add_tools_menu() {

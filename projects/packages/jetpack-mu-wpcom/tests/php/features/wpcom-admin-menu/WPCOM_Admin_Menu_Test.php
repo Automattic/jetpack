@@ -1002,6 +1002,67 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * On Simple sites, Plugins is a plain link when Add Plugin would be its only item, and a menu otherwise.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 * @dataProvider provide_plugins_menu_items
+	 *
+	 * @param bool   $hides_installed Whether WordPress.com hides Installed Plugins, as it does except for super admins.
+	 * @param string $expected        The slug the Plugins menu ends up with.
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	#[DataProvider( 'provide_plugins_menu_items' )]
+	public function test_simple_plugins_menu_with_one_item_is_a_link( $hides_installed, $expected ) {
+		global $menu, $submenu, $pagenow, $plugin_page, $parent_file;
+
+		define( 'IS_WPCOM', true );
+		wp_set_current_user(
+			wp_insert_user(
+				array(
+					'user_login' => 'simple_admin_user',
+					'user_pass'  => 'pass',
+					'user_email' => 'simple_admin@example.com',
+					'role'       => 'administrator',
+				)
+			)
+		);
+		$menu                   = array( 65 => array( 'Plugins', 'manage_options', 'plugins.php' ) );
+		$submenu['plugins.php'] = array(
+			array( 'Installed Plugins', 'manage_options', 'plugins.php' ),
+			array( 'Add Plugin', 'manage_options', 'wpcom-install-plugin' ),
+		);
+		if ( $hides_installed ) {
+			wpcom_hide_submenu_page( 'plugins.php', 'plugins.php' );
+		}
+
+		wpcom_collapse_plugins_menu();
+
+		$this->assertSame( $expected, $menu[65][2] );
+
+		// As wp-admin/menu-header.php finds the menu to highlight.
+		$pagenow     = 'plugins.php';
+		$plugin_page = 'wpcom-install-plugin';
+		$parent_file = apply_filters( 'parent_file', 'plugins.php' );
+		get_admin_page_parent();
+		$this->assertSame( $expected, $parent_file );
+		$this->assertCount( 2, $submenu['plugins.php'], 'Core needs the items to check who can open the screen.' );
+	}
+
+	/**
+	 * Data provider for test_simple_plugins_menu_with_one_item_is_a_link().
+	 *
+	 * @return array
+	 */
+	public static function provide_plugins_menu_items() {
+		return array(
+			'only Add Plugin'                  => array( true, 'plugins.php?page=wpcom-install-plugin' ),
+			'Installed Plugins and Add Plugin' => array( false, 'plugins.php' ),
+		);
+	}
+
+	/**
 	 * Atomic admins whose plan can't install plugins keep Add Plugin, and no other Plugins item.
 	 *
 	 * @runInSeparateProcess
