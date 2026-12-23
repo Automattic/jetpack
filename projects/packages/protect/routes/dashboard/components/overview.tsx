@@ -20,7 +20,7 @@ export default function Overview( props: Omit< DashboardContext, 'state' > ) {
 	}
 
 	return (
-		<div className="jp-protect-dashboard__cards">
+		<div className="jp-protect-dashboard__cards jp-protect-dashboard__cards--overview">
 			{ cards.map( ( { key, OverviewCard: Card } ) => (
 				<Card key={ key } { ...props } state={ state[ key ] } />
 			) ) }

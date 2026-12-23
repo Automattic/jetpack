@@ -209,6 +209,8 @@ type ApiState = {
 	/** Captured POSTs to the meta endpoint (chapters saves). */
 	metaPosts: { path?: string; method?: string; data?: unknown }[];
 	onMetaPost?: ( options: { data?: unknown } ) => unknown;
+	/** The answer to the chapter suggestions GET; none by default. */
+	suggestions?: unknown;
 };
 
 /**
@@ -217,10 +219,14 @@ type ApiState = {
  * @param api - The mutable API state.
  */
 function installApi( api: ApiState ) {
-	mockApiFetch( options => {
+	// Async like the real apiFetch: the suggestions hook chains on the promise.
+	mockApiFetch( async options => {
 		const { path = '', method = 'GET' } = options;
 		if ( path.startsWith( '/wp/v2/media/' ) ) {
 			return api.media;
+		}
+		if ( path.endsWith( '/chapter-suggestions' ) && method === 'GET' ) {
+			return api.suggestions ?? {};
 		}
 		if ( path === META_PATH && method === 'POST' ) {
 			api.metaPosts.push( options );
@@ -462,6 +468,31 @@ describe( 'video-editor stage', () => {
 		expect( isButtonDisabled( 'Save' ) ).toBe( true );
 		expect( isButtonDisabled( 'Discard changes' ) ).toBe( true );
 		expect( isButtonDisabled( 'Undo' ) ).toBe( true );
+	} );
+
+	it( 'previews AI chapter suggestions on the timeline and accepts them into the session', async () => {
+		installApi( {
+			media: makeRawMedia(),
+			metaPosts: [],
+			suggestions: {
+				enabled: true,
+				status: 'available',
+				chapters: [ { start: 15, title: 'Halfway' } ],
+			},
+		} );
+		const user = userEvent.setup();
+
+		await renderReadyChapters();
+		const accept = await screen.findByRole( 'button', { name: 'Accept “Halfway”' } );
+		const previewed = screen
+			.getAllByTestId( /^chapters-suggested-segment-/ )
+			.map( segment => segment.textContent );
+		await user.click( accept );
+
+		expect( { previewed, saveDisabled: isButtonDisabled( 'Save' ) } ).toEqual( {
+			previewed: [ 'Halfway' ],
+			saveDisabled: false,
+		} );
 	} );
 
 	it( 'wires Undo/Redo in the header to the chapters history', async () => {

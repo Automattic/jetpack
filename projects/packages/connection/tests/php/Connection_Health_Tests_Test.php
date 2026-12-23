@@ -527,6 +527,126 @@ class Connection_Health_Tests_Test extends TestCase {
 		$this->assertEquals( 'skipped', $result['pass'] );
 	}
 
+	/**
+	 * Test an invalid-response result reports a verified local_state error and offers no reconnect.
+	 */
+	public function test_wpcom_connection_test_invalid_response_reports_connection_error() {
+		add_filter( 'jetpack_connection_bypass_error_reporting_gate', '__return_true' );
+
+		$result = $this->evaluate_response(
+			array(
+				'connected'  => false,
+				'message'    => 'Example Site is not connected.',
+				'error_code' => 'xmlrpc_response_invalid',
+			)
+		);
+
+		$this->assertFalse( $result['pass'] );
+		$this->assertStringContainsString( 'unexpected response', $result['label'] );
+		$this->assertStringContainsString( 'maintenance', $result['short_description'] );
+
+		$error = Error_Handler::get_instance()->get_verified_errors()['xmlrpc_response_invalid']['0'];
+		$this->assertSame( Error_Handler::ERROR_TYPE_LOCAL_STATE, $error['error_type'] );
+		$this->assertSame( 'none', $error['error_data']['action'] );
+	}
+
+	/**
+	 * Test an invalid-response result clears stored blocked and SSL errors.
+	 */
+	public function test_wpcom_connection_test_invalid_response_clears_blocked_and_ssl_errors() {
+		add_filter( 'jetpack_connection_bypass_error_reporting_gate', '__return_true' );
+
+		$this->evaluate_response(
+			array(
+				'connected'        => false,
+				'error_code'       => 'xmlrpc_request_blocked',
+				'site_http_status' => 403,
+			)
+		);
+		$this->evaluate_response(
+			array(
+				'connected'  => false,
+				'error_code' => 'wpcom_ssl_verification_failed',
+			)
+		);
+
+		$this->evaluate_response(
+			array(
+				'connected'  => false,
+				'error_code' => 'xmlrpc_response_invalid',
+			)
+		);
+
+		$verified_errors = Error_Handler::get_instance()->get_verified_errors();
+		$this->assertArrayNotHasKey( 'xmlrpc_request_blocked', $verified_errors );
+		$this->assertArrayNotHasKey( 'wpcom_ssl_verification_failed', $verified_errors );
+		$this->assertArrayHasKey( 'xmlrpc_response_invalid', $verified_errors );
+	}
+
+	/**
+	 * Test how a later result affects a stored invalid-response error.
+	 *
+	 * @param array $later_response The next test-connection response body.
+	 * @param bool  $is_kept        Whether the invalid-response error survives it.
+	 * @dataProvider provide_results_after_invalid_response
+	 */
+	#[DataProvider( 'provide_results_after_invalid_response' )]
+	public function test_wpcom_connection_test_result_after_invalid_response( array $later_response, $is_kept ) {
+		add_filter( 'jetpack_connection_bypass_error_reporting_gate', '__return_true' );
+
+		$this->evaluate_response(
+			array(
+				'connected'  => false,
+				'error_code' => 'xmlrpc_response_invalid',
+			)
+		);
+		$this->assertArrayHasKey( 'xmlrpc_response_invalid', Error_Handler::get_instance()->get_verified_errors() );
+
+		$this->evaluate_response( $later_response );
+
+		$this->assertSame( $is_kept, array_key_exists( 'xmlrpc_response_invalid', Error_Handler::get_instance()->get_verified_errors() ) );
+	}
+
+	/**
+	 * Data provider for test_wpcom_connection_test_result_after_invalid_response.
+	 *
+	 * @return array
+	 */
+	public static function provide_results_after_invalid_response() {
+		return array(
+			'connected'     => array( array( 'connected' => true ), false ),
+			'blocked'       => array(
+				array(
+					'connected'        => false,
+					'error_code'       => 'xmlrpc_request_blocked',
+					'site_http_status' => 403,
+				),
+				false,
+			),
+			'other failure' => array(
+				array(
+					'connected' => false,
+					'message'   => 'Invalid token.',
+				),
+				false,
+			),
+			'ssl failure'   => array(
+				array(
+					'connected'  => false,
+					'error_code' => 'wpcom_ssl_verification_failed',
+				),
+				true,
+			),
+			'inconclusive'  => array(
+				array(
+					'connected'    => false,
+					'inconclusive' => true,
+				),
+				true,
+			),
+		);
+	}
+
 	// -------------------------------------------------------------------------
 	// test__identity_crisis
 	// -------------------------------------------------------------------------
