@@ -213,7 +213,7 @@ class Jetpack_Debugger_Test extends WP_UnitTestCase {
 		$_GET['connection_kept'] = '1';
 		ob_start();
 		Jetpack_Debugger::jetpack_debug_display_handler();
-		$this->assertStringContainsString( 'Jetpack Boost uses the connection too', ob_get_clean() );
+		$this->assertStringContainsString( 'Jetpack Boost also uses the connection', ob_get_clean() );
 	}
 
 	/**

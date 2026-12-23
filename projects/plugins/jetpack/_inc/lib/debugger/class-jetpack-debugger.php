@@ -84,8 +84,8 @@ class Jetpack_Debugger {
 							sprintf(
 								/* translators: %s is a list of plugin names, such as "Jetpack Boost and Jetpack Social". */
 								_n(
-									'%s uses the connection too, so Jetpack left it in place. Deactivate it, then disconnect again.',
-									'%s use the connection too, so Jetpack left it in place. Deactivate them, then disconnect again.',
+									'%s also uses the connection, so Jetpack kept the site connected. Deactivate it, then disconnect again.',
+									'%s also use the connection, so Jetpack kept the site connected. Deactivate them, then disconnect again.',
 									count( $names ),
 									'jetpack'
 								),

@@ -51,7 +51,7 @@ class AnalyticsInitTest extends TestCase {
 	}
 
 	/**
-	 * The package no longer registers it, so deactivating Jetpack would disconnect the site under this plugin.
+	 * Deactivating Jetpack must not disconnect the site under this plugin.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
