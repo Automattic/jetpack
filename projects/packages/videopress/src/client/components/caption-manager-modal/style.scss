@@ -37,12 +37,11 @@
 		margin: 0;
 	}
 
-	// Matches the action bar and track list insets so the text lines up.
+	// Insets the box to the content edges; text keeps its default padding.
 	.videopress-caption-manager__notice {
 		flex-shrink: 0;
-		margin: 0;
-		padding-block: 10px;
-		padding-inline: 18px;
+		margin-block: 10px;
+		margin-inline: 18px;
 	}
 }
 
