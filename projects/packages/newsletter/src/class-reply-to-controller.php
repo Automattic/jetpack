@@ -224,6 +224,9 @@ class Reply_To_Controller extends WP_REST_Controller {
 
 		// Do not reorder: saving `custom` is only valid once the address is stored.
 		update_option( self::REPLY_TO_EMAIL_OPTION, $email );
+		if ( get_option( self::REPLY_TO_EMAIL_OPTION ) !== $email ) {
+			return new WP_Error( 'reply_to_email_not_stored', __( 'The reply-to address could not be saved.', 'jetpack-newsletter' ), array( 'status' => 500 ) );
+		}
 		update_option( self::REPLY_TO_OPTION, 'custom' );
 
 		return $this->local_state();

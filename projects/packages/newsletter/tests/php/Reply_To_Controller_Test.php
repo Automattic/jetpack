@@ -50,6 +50,7 @@ class Reply_To_Controller_Test extends BaseTestCase {
 	public function tear_down() {
 		remove_all_actions( 'rest_api_init' );
 		remove_all_filters( 'pre_http_request' );
+		remove_all_filters( 'pre_update_option_' . Reply_To_Controller::REPLY_TO_EMAIL_OPTION );
 		delete_option( Reply_To_Controller::REPLY_TO_OPTION );
 		delete_option( Reply_To_Controller::REPLY_TO_EMAIL_OPTION );
 		\Jetpack_Options::delete_option( array( 'blog_token', 'user_tokens', 'id' ) );
@@ -174,6 +175,33 @@ class Reply_To_Controller_Test extends BaseTestCase {
 		$this->assertInstanceOf( \WP_Error::class, $this->controller->receive_confirmed_email( $request ) );
 		$this->assertSame( 'author', get_option( Reply_To_Controller::REPLY_TO_OPTION ) );
 		$this->assertFalse( get_option( Reply_To_Controller::REPLY_TO_EMAIL_OPTION ) );
+	}
+
+	/**
+	 * A site that could not store the address must not switch to `custom` with an older or empty one.
+	 */
+	public function test_receive_confirmed_email_keeps_the_reply_to_when_the_address_is_not_stored() {
+		update_option( Reply_To_Controller::REPLY_TO_OPTION, 'author' );
+		add_filter( 'pre_update_option_' . Reply_To_Controller::REPLY_TO_EMAIL_OPTION, array( $this, 'keep_old_option_value' ), 10, 2 );
+		$request = new WP_REST_Request( 'POST' );
+		$request->set_param( 'email', 'replies@example.com' );
+
+		$result = $this->controller->receive_confirmed_email( $request );
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'reply_to_email_not_stored', $result->get_error_code() );
+		$this->assertSame( 'author', get_option( Reply_To_Controller::REPLY_TO_OPTION ) );
+	}
+
+	/**
+	 * Stand in for a save that does not go through.
+	 *
+	 * @param mixed $value     New value.
+	 * @param mixed $old_value Stored value.
+	 * @return mixed
+	 */
+	public function keep_old_option_value( $value, $old_value ) {
+		return $old_value;
 	}
 
 	/**
