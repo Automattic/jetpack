@@ -7,6 +7,7 @@ interface Props {
 	// The surface's name in the teaser's Tracks events.
 	section: string;
 	variation: string;
+	isA11n: boolean;
 }
 
 /**
@@ -16,9 +17,10 @@ interface Props {
  * @param props.href      - The upgrade link.
  * @param props.section   - The surface showing the teaser.
  * @param props.variation - The user's experiment variation.
+ * @param props.isA11n    - Whether the user is an Automattician.
  * @return The button.
  */
-export function AgentTeaserUpgradeLink( { href, section, variation }: Props ) {
+export function AgentTeaserUpgradeLink( { href, section, variation, isA11n }: Props ) {
 	return (
 		<ButtonLink
 			variant="solid"
@@ -28,6 +30,7 @@ export function AgentTeaserUpgradeLink( { href, section, variation }: Props ) {
 				recordTeaserEvent( 'calypso_agents_manager_teaser_upgrade_click', {
 					section,
 					variation,
+					is_a11n: isA11n,
 					use_beacon: true,
 				} );
 				// Checkout treats any tab with an opener as its popup and won't navigate back.
