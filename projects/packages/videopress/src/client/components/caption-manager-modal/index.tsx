@@ -155,6 +155,10 @@ function CaptionManagerModalInner( {
 	const [ workspace, dispatch ] = useReducer( workspaceReducer, initialWorkspaceState );
 	// Sticky, inline error for form-validation the current action can't proceed past.
 	const [ validationNotice, setValidationNotice ] = useState< string | null >( null );
+	const [ isPreviewNoticeShown, setIsPreviewNoticeShown ] = useState( false );
+	// Publish stays disabled while any inline notice is showing.
+	const hasNotices = validationNotice !== null || isPreviewNoticeShown;
+	const clearValidationNotice = useCallback( () => setValidationNotice( null ), [] );
 	// Transient snackbars for outcomes and async failures; see use-caption-snackbars.ts.
 	const { snackbars, notify, removeSnackbar, clearSnackbars } = useCaptionSnackbars();
 	const [ confirmation, setConfirmation ] = useState< ConfirmationState | null >( null );
@@ -949,7 +953,9 @@ function CaptionManagerModalInner( {
 												variant="primary"
 												onClick={ () => void publishTrack() }
 												isBusy={ isPublishing }
-												disabled={ isSavingCaptionTrack || isPublishing || isLoadingTrackText }
+												disabled={
+													isSavingCaptionTrack || isPublishing || isLoadingTrackText || hasNotices
+												}
 											>
 												{ /* The context also keeps the branches distinct so minification can't merge the two calls, which would break string extraction. */ }
 												{ isUpdatingPublishedTrack
@@ -1059,6 +1065,8 @@ function CaptionManagerModalInner( {
 									preview={ previewProps }
 									excludedLanguages={ excludedLanguages }
 									onDirtyChange={ setIsManualDirty }
+									onCueEdit={ clearValidationNotice }
+									onPreviewNoticeChange={ setIsPreviewNoticeShown }
 									onLanguageChange={ ( tag, displayName ) =>
 										dispatchAndClearNotice( {
 											type: 'SET_MANUAL_LANGUAGE',

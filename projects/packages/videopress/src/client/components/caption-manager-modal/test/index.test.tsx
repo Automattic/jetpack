@@ -1360,6 +1360,29 @@ describe( 'CaptionManagerModal', () => {
 		expect( uploadTrackForGuid ).not.toHaveBeenCalled();
 	} );
 
+	it( 'disables Publish while a notice shows and re-enables it once the cue is fixed', async () => {
+		const user = userEvent.setup();
+		render( <CaptionManagerModal { ...defaultProps } tracks={ [] } /> );
+
+		await user.click( screen.getByText( 'Add track' ) );
+		fireEvent.change( screen.getByLabelText( 'Language' ), { target: { value: 'en' } } );
+		await user.type( screen.getByLabelText( 'Cue text' ), 'Trail closed.' );
+		await user.clear( screen.getByLabelText( 'Cue start' ) );
+		await user.type( screen.getByLabelText( 'Cue start' ), '00:00:03.000' );
+		await user.clear( screen.getByLabelText( 'Cue end' ) );
+		await user.type( screen.getByLabelText( 'Cue end' ), '00:00:02.000' );
+		await user.click( screen.getByRole( 'button', { name: 'Publish' } ) );
+
+		expect( screen.getByRole( 'alert' ) ).toBeInTheDocument();
+		expect( screen.getByRole( 'button', { name: 'Publish' } ) ).toBeDisabled();
+
+		await user.clear( screen.getByLabelText( 'Cue end' ) );
+		await user.type( screen.getByLabelText( 'Cue end' ), '00:00:05.000' );
+
+		expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
+		expect( screen.getByRole( 'button', { name: 'Publish' } ) ).toBeEnabled();
+	} );
+
 	it( 'blocks publishing when subtitle cues overlap', async () => {
 		const user = userEvent.setup();
 		render( <CaptionManagerModal { ...defaultProps } tracks={ [] } /> );
