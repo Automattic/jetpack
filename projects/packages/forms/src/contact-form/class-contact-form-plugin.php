@@ -1738,6 +1738,26 @@ class Contact_Form_Plugin {
 	 * Conditionally attached to `template_redirect`
 	 */
 	public function process_form_submission() {
+		$result = $this->handle_form_submission();
+
+		if ( Form_Submission_Error::is_system_error( $result ) && isset( $_POST['contact-form-id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- only picks which form shows the error.
+			$message = in_array( $result->get_error_code(), array( 'invalid_jwt', 'missing_jwt' ), true )
+				? __( 'Your form was not submitted. Please check your answers and submit it again.', 'jetpack-forms' )
+				: __( 'An error occurred. Please try again later.', 'jetpack-forms' );
+
+			// On a full-page submission the form renders again below, with a fresh token.
+			Contact_Form::set_submission_error( sanitize_text_field( wp_unslash( $_POST['contact-form-id'] ) ), $message ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- see above.
+		}
+
+		return $result;
+	}
+
+	/**
+	 * Validates the submission and hands it to its form.
+	 *
+	 * @return mixed A Form_Submission_Error or WP_Error on failure, otherwise the form's response.
+	 */
+	private function handle_form_submission() {
 		// Add a filter to replace tokens in the subject field with sanitized field values.
 		add_filter( 'contact_form_subject', array( $this, 'replace_tokens_with_input' ), 10, 2 );
 

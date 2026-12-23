@@ -870,6 +870,55 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 	}
 
 	/**
+	 * A full-page submission has no other response, so the form it renders again must show the error and keep the answers.
+	 *
+	 * @dataProvider data_provider_rejected_tokens
+	 *
+	 * @param string|null $jwt The submitted token, or null for none.
+	 */
+	#[DataProvider( 'data_provider_rejected_tokens' )]
+	public function test_rejected_submission_shows_error_on_rendered_form( $jwt ) {
+		global $post;
+
+		wp_set_current_user( 0 );
+		$post   = get_post( $this->create_published_post( 'Form page.' ) );
+		$_POST  = array_filter(
+			array(
+				'contact-form-id'          => (string) $post->ID,
+				'contact-form-hash'        => 'abcdef',
+				'jetpack_contact_form_jwt' => $jwt,
+				"g{$post->ID}-name"        => 'Typed Name',
+			)
+		);
+		$render = function () {
+			Contact_Form::$forms         = array();
+			Contact_Form::$forms_context = array();
+			return Contact_Form::parse( array(), '[contact-field label="Name" type="name" /]' );
+		};
+		$this->assertStringNotContainsString( 'form-error-message', $render() );
+
+		Contact_Form_Plugin::init()->process_form_submission();
+		$html = $render();
+		Contact_Form::reset_errors();
+
+		$this->assertStringContainsString( "<li class='form-error-message'>Your form was not submitted.", $html );
+		$this->assertStringContainsString( 'Typed Name', $html );
+		$this->assertStringContainsString( "name='jetpack_contact_form_jwt'", $html );
+	}
+
+	/**
+	 * Data provider for test_rejected_submission_shows_error_on_rendered_form.
+	 *
+	 * @return array
+	 */
+	public static function data_provider_rejected_tokens() {
+		return array(
+			'missing' => array( null ),
+			'invalid' => array( 'not-a-token' ),
+		);
+	}
+
+	/**
 	 * Data provider for test_process_form_without_jwt_is_rejected.
 	 *
 	 * @return array

@@ -118,6 +118,13 @@ class Contact_Form extends Contact_Form_Shortcode {
 	public static $static_errors = array();
 
 	/**
+	 * Messages for failed submissions, keyed by form ID. Separate from the validation errors so they never fail validation.
+	 *
+	 * @var string[]
+	 */
+	private static $submission_errors = array();
+
+	/**
 	 * Whether to print the grunion.css style when processing the contact-form shortcode
 	 *
 	 * @var bool
@@ -1787,10 +1794,15 @@ class Contact_Form extends Contact_Form_Shortcode {
 			$r .= self::render_ajax_success_wrapper( $form, $submission_success, $formatted_submission_data );
 		}
 
-		if ( $form->has_errors() ) {
+		$error_messages = $form->get_error_messages();
+		if ( isset( self::$submission_errors[ $id ] ) ) {
+			array_unshift( $error_messages, self::$submission_errors[ $id ] );
+		}
+
+		if ( $error_messages ) {
 			// There are errors.  Display them
 			$r .= "<div class='form-error'>\n<h3>" . __( 'Error!', 'jetpack-forms' ) . "</h3>\n<ul class='form-errors'>\n";
-			foreach ( $form->get_error_messages() as $message ) {
+			foreach ( $error_messages as $message ) {
 				$r .= "\t<li class='form-error-message'>" . esc_html( $message ) . "</li>\n";
 			}
 			$r .= "</ul>\n</div>\n\n";
@@ -4307,7 +4319,8 @@ class Contact_Form extends Contact_Form_Shortcode {
 			unset( self::$static_errors[ $id ] );
 			return;
 		}
-		self::$static_errors = array();
+		self::$static_errors     = array();
+		self::$submission_errors = array();
 	}
 
 	/**
@@ -4326,6 +4339,19 @@ class Contact_Form extends Contact_Form_Shortcode {
 		}
 		$this->errors = self::$static_errors[ $id ];
 	}
+
+	/**
+	 * Set the error a form shows when it renders again after a failed submission.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param string $id            The form ID.
+	 * @param string $error_message The error message, shown to the visitor.
+	 */
+	public static function set_submission_error( $id, $error_message ) {
+		self::$submission_errors[ $id ] = $error_message;
+	}
+
 	/**
 	 * Check if the contact form has errors.
 	 *

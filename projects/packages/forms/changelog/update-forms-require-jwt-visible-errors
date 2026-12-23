@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Show an error on the form when a full-page submission fails, and keep submission errors visible until the next attempt.

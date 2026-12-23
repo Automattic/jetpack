@@ -54,7 +54,6 @@ if ( typeof window !== 'undefined' ) {
 
 const NAMESPACE = 'jetpack/form';
 const config = getConfig( NAMESPACE );
-let errorTimeout = null;
 
 // Must match Feedback::FORM_FILL_DURATION_FIELD in src/contact-form/class-feedback.php.
 const FORM_FILL_DURATION_FIELD = 'jetpack_form_fill_duration';
@@ -806,14 +805,6 @@ const { state, actions } = store( NAMESPACE, {
 					}
 				} else {
 					context.submissionError = error;
-
-					if ( errorTimeout ) {
-						clearTimeout( errorTimeout );
-					}
-
-					errorTimeout = setTimeout( () => {
-						context.submissionError = null;
-					}, 5000 );
 
 					setSubmissionData( [] );
 				}
