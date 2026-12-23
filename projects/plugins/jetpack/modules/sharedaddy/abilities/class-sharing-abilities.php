@@ -9,8 +9,10 @@
 
 namespace Automattic\Jetpack\Plugin\Abilities;
 
+use Automattic\Jetpack\Sharing_Likes\Hooked_Blocks\Template_Placements;
 use Automattic\Jetpack\Sharing_Likes\Settings\Environment;
 use Automattic\Jetpack\Sharing_Likes\Settings\Placement_Section;
+use Automattic\Jetpack\Sharing_Likes\Settings\Section_State;
 use Automattic\Jetpack\Sharing_Likes\Settings\Sharing_Options;
 use Automattic\Jetpack\WP_Abilities\Registrar;
 use WP_Error;
@@ -29,10 +31,20 @@ class Sharing_Abilities extends Registrar {
 
 	private const SERVICES_ROUTE = '/wpcom/v2/sharing-likes/services';
 
+	private const STATUS_ROUTE = '/wpcom/v2/sharing-likes/status';
+
 	/**
 	 * Settings the abilities pass to the settings route.
 	 */
-	private const ROUTE_SETTINGS = array( 'button_style', 'sharing_label', 'show', 'likes_enabled', 'comment_likes_enabled' );
+	private const ROUTE_SETTINGS = array( 'button_style', 'sharing_label', 'show', 'likes_enabled', 'comment_likes_enabled', 'sharing_buttons_auto_add', 'likes_auto_add' );
+
+	/**
+	 * Each block placement setting, keyed by the feature the status route reports it under.
+	 */
+	private const PLACEMENT_SETTINGS = array(
+		Template_Placements::FEATURE_SHARING => 'sharing_buttons_auto_add',
+		Template_Placements::FEATURE_LIKES   => 'likes_auto_add',
+	);
 
 	/**
 	 * {@inheritDoc}
@@ -70,31 +82,46 @@ class Sharing_Abilities extends Registrar {
 
 		$button_styles = implode( ', ', Sharing_Options::BUTTON_STYLES );
 
+		$placements = array(
+			'type'     => 'array',
+			'items'    => array(
+				'type' => 'string',
+				'enum' => Template_Placements::PLACEMENTS,
+			),
+			'maxItems' => 1,
+		);
+
 		$fields = array(
-			'visible_services'      => $service_ids + array( 'description' => 'Service IDs shown as sharing buttons, in order.' ),
-			'hidden_services'       => $service_ids + array( 'description' => 'Service IDs behind the "More" button, in order.' ),
-			'button_style'          => array(
+			'visible_services'         => $service_ids + array( 'description' => 'Service IDs shown as sharing buttons, in order.' ),
+			'hidden_services'          => $service_ids + array( 'description' => 'Service IDs behind the "More" button, in order.' ),
+			'button_style'             => array(
 				'type'        => 'string',
 				'enum'        => Sharing_Options::BUTTON_STYLES,
 				'description' => "How the sharing buttons look: one of {$button_styles}. \"official\" uses each service's own button.",
 			),
-			'sharing_label'         => array(
+			'sharing_label'            => array(
 				'type'        => 'string',
 				'maxLength'   => 200,
 				'description' => 'Text shown above the sharing buttons.',
 			),
-			'show'                  => array(
+			'show'                     => array(
 				'type'        => 'array',
 				'items'       => array( 'type' => 'string' ),
 				'description' => 'Where sharing buttons, Like buttons and, on Jetpack and Atomic sites, Comment Likes appear: public post type names, plus "index" for the front page, archives and search results. Any other value returns an error, unless the site already lists it; it is then dropped if it is no longer a public post type.',
 			),
-			'likes_enabled'         => array(
+			'likes_enabled'            => array(
 				'type'        => 'boolean',
 				'description' => 'Whether posts show Like buttons by default. Posts that switched Like buttons on or off themselves keep their own choice.',
 			),
-			'comment_likes_enabled' => array(
+			'comment_likes_enabled'    => array(
 				'type'        => 'boolean',
 				'description' => 'Whether readers can like individual comments. On Jetpack and Atomic sites this turns the Comment Likes module on or off.',
+			),
+			'sharing_buttons_auto_add' => $placements + array(
+				'description' => 'Where a block theme adds the Sharing Buttons block to single post and page templates: ["before_content"], ["after_content"], or [] for nowhere. Offered once the site has switched to the Sharing Buttons block; does not turn a module on or off.',
+			),
+			'likes_auto_add'           => $placements + array(
+				'description' => 'Where a block theme adds the Like block to single post and page templates: ["before_content"], ["after_content"], or [] for nowhere. Offered once the site has switched to the Like block; does not turn a module on or off.',
 			),
 		);
 
@@ -120,6 +147,36 @@ class Sharing_Abilities extends Registrar {
 			),
 		);
 
+		$states = array(
+			'type' => 'string',
+			'enum' => array( Section_State::CONFIGURE, Section_State::CONFIGURE_WITH_BLOCK_NUDGE, Section_State::BLOCK_CALL_TO_ACTION, Section_State::OFF ),
+		);
+
+		$read_fields['sharing_state'] = $states + array(
+			'description' => 'Which sharing settings this site offers, and why the others are null. See the get-settings description for each value.',
+		);
+		$read_fields['likes_state']   = $states + array(
+			'description' => 'Which Like settings this site offers, and why the others are null. See the get-settings description for each value.',
+		);
+
+		$read_fields['likes_supported'] = array(
+			'type'        => 'boolean',
+			'description' => 'False when the site is not connected to WordPress.com or is in offline mode, so Like buttons cannot work whatever the module or likes_state says.',
+		);
+
+		$read_fields['managed_templates'] = array(
+			'type'        => 'array',
+			'description' => 'Which of the single and page templates were saved in the Site Editor, where a block placement setting no longer adds or removes its block. Change the block at edit_url instead. Other templates are not checked.',
+			'items'       => array(
+				'type'       => 'object',
+				'properties' => array(
+					'setting'  => array( 'type' => 'string' ),
+					'template' => array( 'type' => 'string' ),
+					'edit_url' => array( 'type' => 'string' ),
+				),
+			),
+		);
+
 		$settings_schema = array(
 			'type'       => 'object',
 			'properties' => $read_fields,
@@ -137,7 +194,7 @@ class Sharing_Abilities extends Registrar {
 		return array(
 			'jetpack-sharing/get-settings'    => array(
 				'label'               => __( 'Get sharing and Likes settings', 'jetpack' ),
-				'description'         => 'Return the sharing buttons and Likes settings from Settings › Sharing: visible_services, hidden_services, available_services ({ id, name } for every service that can be added; visible_services and hidden_services may also hold custom or retired services, which can move between the lists but cannot be added back once removed), button_style, sharing_label, show, likes_enabled and comment_likes_enabled. A field is null when this site does not offer that setting, for example when its module (Sharing or Likes) is off, the site has switched to the Sharing Buttons block, or the site is not connected to WordPress.com or is in offline mode, which Likes needs. Read-only. To change a value, call jetpack-sharing/update-settings.',
+				'description'         => 'Read the Settings › Sharing options. A field is null when this site does not offer it, and sharing_state and likes_state say why: "configure" and "configure_with_block_nudge" offer the classic button settings; "block_call_to_action" means the feature has switched to its block, so only its *_auto_add placement is offered; "off" means its module is off, which jetpack/set-module-status can change. When likes_supported is false, the site needs a WordPress.com connection and offers no Like setting, whatever likes_state says. managed_templates lists which of the single and page templates were saved in the Site Editor, so the placements cannot change them; no other template is checked. To change a value, call jetpack-sharing/update-settings.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
@@ -158,7 +215,7 @@ class Sharing_Abilities extends Registrar {
 
 			'jetpack-sharing/update-settings' => array(
 				'label'               => __( 'Update sharing and Likes settings', 'jetpack' ),
-				'description'         => 'Change the sharing buttons and Likes settings. Settings you leave out stay the same. To add a sharing button, send visible_services as the full new list: read it first with jetpack-sharing/get-settings and use IDs from available_services. A service in both lists stays visible, so to move one to hidden_services, send both lists. At least one service must stay, unless the site already has none. Custom services cannot be created or edited here, and a custom or retired service left out of both lists cannot be added back here. Sending a setting that get-settings reports as null returns an error and changes nothing. Returns { settings, changed }, where changed lists the fields whose saved value this call changed.',
+				'description'         => 'Change any setting jetpack-sharing/get-settings returns; settings you leave out stay the same. Sending one it reports as null returns an error and saves nothing. visible_services and hidden_services each replace the whole list: use IDs from available_services, and keep at least one service. A service in both lists stays visible, and a custom or retired service you leave out cannot be added back. sharing_buttons_auto_add and likes_auto_add place the blocks on block themes; [] removes them. Returns { settings, changed, warnings }, where warnings link to the single or page template when a placement cannot change it. Other templates saved in the Site Editor, such as single-post, are not checked and may keep their block.',
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'properties'           => $fields,
@@ -172,6 +229,11 @@ class Sharing_Abilities extends Registrar {
 							'type'        => 'array',
 							'items'       => array( 'type' => 'string' ),
 							'description' => 'Names of the fields whose saved value this call changed.',
+						),
+						'warnings' => array(
+							'type'        => 'array',
+							'items'       => array( 'type' => 'string' ),
+							'description' => 'One message for each of the single and page templates that a sent block placement cannot change, because it was saved in the Site Editor. Other templates are not checked.',
 						),
 					),
 				),
@@ -247,6 +309,30 @@ class Sharing_Abilities extends Registrar {
 
 		foreach ( self::ROUTE_SETTINGS as $field ) {
 			$out[ $field ] = $settings[ $field ] ?? null;
+		}
+
+		$status = self::request( 'GET', self::STATUS_ROUTE );
+		if ( $status instanceof WP_Error ) {
+			return $status;
+		}
+
+		$out['sharing_state']   = $status['sharing']['state'];
+		$out['likes_state']     = $status['likes']['state'];
+		$out['likes_supported'] = (bool) $status['likes']['supported'];
+
+		$edit_urls                = array(
+			'single' => $status['site_editor_url'],
+			'page'   => $status['page_template_editor_url'],
+		);
+		$out['managed_templates'] = array();
+		foreach ( self::PLACEMENT_SETTINGS as $feature => $setting ) {
+			foreach ( $status[ $feature ]['managed_templates'] as $template ) {
+				$out['managed_templates'][] = array(
+					'setting'  => $setting,
+					'template' => $template,
+					'edit_url' => $edit_urls[ $template ] ?? '',
+				);
+			}
 		}
 
 		return $out;
@@ -325,9 +411,23 @@ class Sharing_Abilities extends Registrar {
 			}
 		}
 
+		$warnings = array();
+		foreach ( $after['managed_templates'] as $managed ) {
+			if ( array_key_exists( $managed['setting'], $input ) ) {
+				$warnings[] = sprintf(
+					/* translators: 1: a setting name, 2: a template name such as "single", 3: a Site Editor URL. */
+					__( '%1$s does not change the "%2$s" template, because it was saved in the Site Editor. Add or remove the block there: %3$s', 'jetpack' ),
+					$managed['setting'],
+					$managed['template'],
+					$managed['edit_url']
+				);
+			}
+		}
+
 		return array(
 			'settings' => $after,
 			'changed'  => $changed,
+			'warnings' => $warnings,
 		);
 	}
 
@@ -346,15 +446,17 @@ class Sharing_Abilities extends Registrar {
 
 		return array(
 			// Re-indexed, because saves that drop a service keep the other keys.
-			'visible_services'      => isset( $services['visible'] ) && is_array( $services['visible'] ) ? array_values( $services['visible'] ) : null,
-			'hidden_services'       => isset( $services['hidden'] ) && is_array( $services['hidden'] ) ? array_values( $services['hidden'] ) : null,
-			'button_style'          => $global['button_style'] ?? null,
+			'visible_services'         => isset( $services['visible'] ) && is_array( $services['visible'] ) ? array_values( $services['visible'] ) : null,
+			'hidden_services'          => isset( $services['hidden'] ) && is_array( $services['hidden'] ) ? array_values( $services['hidden'] ) : null,
+			'button_style'             => $global['button_style'] ?? null,
 			// A missing label, false, "Share this:" and the translated default all save or read as the default.
-			'sharing_label'         => in_array( $label, array( null, false, 'Share this:', __( 'Share this:', 'jetpack' ) ), true ) ? false : $label,
-			'show'                  => isset( $global['show'] ) ? Placement_Section::normalize_show( $global['show'] ) : null,
+			'sharing_label'            => in_array( $label, array( null, false, 'Share this:', __( 'Share this:', 'jetpack' ) ), true ) ? false : $label,
+			'show'                     => isset( $global['show'] ) ? Placement_Section::normalize_show( $global['show'] ) : null,
 			// Booleans, because a stored "0", 0 and a missing option all mean off.
-			'likes_enabled'         => (bool) get_option( 'disabled_likes' ),
-			'comment_likes_enabled' => array( in_array( 'comment-likes', $modules, true ), (bool) get_option( 'jetpack_comment_likes_enabled' ) ),
+			'likes_enabled'            => (bool) get_option( 'disabled_likes' ),
+			'comment_likes_enabled'    => array( in_array( 'comment-likes', $modules, true ), (bool) get_option( 'jetpack_comment_likes_enabled' ) ),
+			'sharing_buttons_auto_add' => Template_Placements::get( Template_Placements::FEATURE_SHARING ),
+			'likes_auto_add'           => Template_Placements::get( Template_Placements::FEATURE_LIKES ),
 		);
 	}
 
