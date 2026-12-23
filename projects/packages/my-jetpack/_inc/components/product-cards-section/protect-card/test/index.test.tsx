@@ -15,12 +15,7 @@ jest.mock( '../../../../hooks/use-analytics', () => () => ( { recordEvent: jest.
 describe( 'ProtectCard', () => {
 	it.each( [
 		[ 'links to the Protect page on a plan without Scan', true, 'can_upgrade', '/protect' ],
-		[
-			"doesn't link to the sales page when the site has no Protect page",
-			false,
-			'can_upgrade',
-			null,
-		],
+		[ 'adds no View of its own without a Protect page', false, 'can_upgrade', null ],
 		[ 'leaves an active card to the default action', true, 'active', null ],
 	] )( '%s', ( _, hasProtectPage, status, href ) => {
 		mockDetail = { hasProtectPage, status, manageUrl: '/protect' };
