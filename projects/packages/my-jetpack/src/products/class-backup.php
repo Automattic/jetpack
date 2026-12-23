@@ -138,6 +138,17 @@ class Backup extends Hybrid_Product {
 	}
 
 	/**
+	 * On WordPress.com, a plan with daily backups also owns Backup, so the Overview keeps its upgrade card.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return bool
+	 */
+	public static function is_owned() {
+		return parent::is_owned() || ( ( new Host() )->is_wpcom_platform() && static::has_plan_on_record( false ) );
+	}
+
+	/**
 	 * Backup initialization
 	 *
 	 * @return void

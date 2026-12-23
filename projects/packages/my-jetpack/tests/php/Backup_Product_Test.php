@@ -221,6 +221,44 @@ class Backup_Product_Test extends TestCase {
 	}
 
 	/**
+	 * On WordPress.com, a plan with daily backups owns Backup even without a paid Backup plan.
+	 *
+	 * @dataProvider provide_wpcom_ownership
+	 *
+	 * @param string[] $features The stored plan's active features.
+	 * @param bool     $expected Whether the site owns Backup.
+	 */
+	#[DataProvider( 'provide_wpcom_ownership' )]
+	public function test_is_owned_on_wpcom_follows_daily_backups( $features, $expected ) {
+		$no_standalone = static function ( $plugins ) {
+			return array_diff_key( $plugins, array_flip( Backup::$plugin_filename ) );
+		};
+		add_filter( 'all_plugins', $no_standalone );
+		Jetpack_Options::update_option( 'active_modules', array() );
+		Constants::set_constant( 'ATOMIC_SITE_ID', 123 );
+		Constants::set_constant( 'ATOMIC_CLIENT_ID', 123 );
+		Constants::set_constant( 'WPCOMSH__PLUGIN_FILE', '/tmp/wpcomsh/wpcomsh.php' );
+		StatusCache::clear();
+		update_option( 'jetpack_active_plan', array( 'features' => array( 'active' => $features ) ) );
+
+		$owned = Backup::is_owned();
+		remove_filter( 'all_plugins', $no_standalone );
+		$this->assertSame( $expected, $owned );
+	}
+
+	/**
+	 * Data provider for test_is_owned_on_wpcom_follows_daily_backups.
+	 *
+	 * @return array
+	 */
+	public static function provide_wpcom_ownership() {
+		return array(
+			'Personal or Premium' => array( array( 'backups' ), true ),
+			'no backups'          => array( array(), false ),
+		);
+	}
+
+	/**
 	 * Whether the site has a paid Backup plan follows the host's identifying feature, in the site features, the available bundles and the purchases.
 	 *
 	 * @dataProvider provide_site_features
