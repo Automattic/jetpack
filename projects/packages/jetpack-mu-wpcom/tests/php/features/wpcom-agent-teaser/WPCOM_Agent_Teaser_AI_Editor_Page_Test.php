@@ -407,8 +407,9 @@ class WPCOM_Agent_Teaser_AI_Editor_Page_Test extends \WorDBless\BaseTestCase {
 
 		$state = WPCOM_Agent_Teaser_AI_Editor_Page::get_initial_state();
 
-		$this->assertSame( array( 'variation', 'upgradeUrl', 'videoUrl', 'posterUrl', 'tourUrl' ), array_keys( $state ) );
+		$this->assertSame( array( 'variation', 'isA11n', 'upgradeUrl', 'videoUrl', 'posterUrl', 'tourUrl' ), array_keys( $state ) );
 		$this->assertSame( 'wp_agent_promotion', $state['variation'] );
+		$this->assertFalse( $state['isA11n'] );
 		$this->assertSame( '/setup/plan-upgrade', wp_parse_url( $state['upgradeUrl'], PHP_URL_PATH ) );
 
 		$query = self::query_of( $state['upgradeUrl'] );
@@ -416,6 +417,16 @@ class WPCOM_Agent_Teaser_AI_Editor_Page_Test extends \WorDBless\BaseTestCase {
 		$this->assertSame( 'agent-discovery-ai-editor', $query['source'] );
 		$this->assertSame( admin_url( 'site-editor.php?canvas=edit&easy-mode=true&ai-open=true&agent-ready=true' ), $query['redirect_to'] );
 		$this->assertSame( admin_url( 'themes.php?page=wpcom-agent-teaser-ai-editor-wp-admin' ), $query['cancel_to'] );
+	}
+
+	/**
+	 * The page's events say whether an Automattician recorded them, as the editor teaser's do.
+	 */
+	public function test_initial_state_marks_an_automattician() {
+		Constants::set_constant( 'IS_WPCOM', true );
+		Functions\when( 'is_automattician' )->justReturn( true );
+
+		$this->assertTrue( WPCOM_Agent_Teaser_AI_Editor_Page::get_initial_state()['isA11n'] );
 	}
 
 	/**
