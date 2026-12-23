@@ -11,6 +11,31 @@
 	window.opener = null;
 
 	/**
+	 * Replaces core's dependency notice, which has no filter, with one line under the description.
+	 *
+	 * @param {Element} card - The card.
+	 * @param {string}  text - The line, with %s for the plugins' names.
+	 */
+	function replaceNotice( card, text ) {
+		const notice = card.querySelector( '.plugin-dependencies' );
+		const description = card.querySelector( '.column-description p' );
+		if ( ! notice || ! description ) {
+			return;
+		}
+
+		// WordPress.org names often end in a tagline, as in "Sensei LMS – Online Courses".
+		const names = Array.from( notice.querySelectorAll( '.plugin-dependency-name' ), name =>
+			name.textContent.split( /\s[–—-]\s|:\s/ )[ 0 ].trim()
+		);
+
+		const line = document.createElement( 'p' );
+		line.className = 'wpcom-marketplace-card__needs';
+		line.textContent = text.replace( '%s', () => names.join( ', ' ) );
+		description.after( line );
+		notice.remove();
+	}
+
+	/**
 	 * Swaps in every strip still waiting in a template, and tags its card.
 	 */
 	function finishCards() {
@@ -23,12 +48,8 @@
 				if ( strip ) {
 					strip.replaceChildren( template.content.cloneNode( true ) );
 
-					// Core hardcodes its dependency heading, and checkout installs what these need.
-					const heading = template.dataset.requiresLabel
-						? card.querySelector( '.plugin-dependencies-explainer-text strong' )
-						: null;
-					if ( heading ) {
-						heading.textContent = template.dataset.requiresLabel;
+					if ( template.dataset.needs ) {
+						replaceNotice( card, template.dataset.needs );
 					}
 
 					// What the tab's Tracks and kept details modals read off a card.

@@ -3,7 +3,7 @@ import { before, describe, it } from 'node:test';
 import { JSDOM } from 'jsdom';
 
 /**
- * A card as core's plugin list table prints it, needing WooCommerce.
+ * A card as core's plugin list table prints it, needing Sensei LMS.
  *
  * @param slug  - Plugin slug.
  * @param strip - Our strip template's attributes, or '' for a WordPress.org card.
@@ -20,7 +20,7 @@ function card( slug: string, strip: string ) {
 			<div class="desc column-description"><p>About ${ slug }.${ template }</p></div>
 			<div class="plugin-dependencies">
 				<p class="plugin-dependencies-explainer-text"><strong>Additional plugins are required</strong></p>
-				<div class="plugin-dependency">WooCommerce <a class="thickbox open-plugin-details-modal" href="#woocommerce">More Details</a></div>
+				<div class="plugin-dependency"><span class="plugin-dependency-name">Sensei LMS – Online Courses</span> <a class="thickbox open-plugin-details-modal" href="#sensei-lms">More Details</a></div>
 			</div>
 		</div>
 		<div class="plugin-card-bottom"><div class="vers column-rating">Rating</div></div>
@@ -28,7 +28,7 @@ function card( slug: string, strip: string ) {
 }
 
 const dom = new JSDOM( `<!doctype html><form id="plugin-filter"><div id="the-list">
-	${ card( 'bookings', 'data-installed="false" data-requires-label="Additional plugins will be installed"' ) }
+	${ card( 'bookings', 'data-installed="false" data-needs="Also installs %s"' ) }
 	${ card( 'nelio', 'data-installed="false"' ) }
 	${ card( 'akismet', '' ) }
 </div></form>
@@ -84,7 +84,7 @@ describe( 'Marketplace cards', () => {
 	} );
 
 	it( "keeps a dependency's More Details link out of the card's own details clicks", () => {
-		const [ own, dependency ] = query( '.plugin-card-bookings' ).querySelectorAll< HTMLElement >(
+		const [ own, dependency ] = query( '.plugin-card-nelio' ).querySelectorAll< HTMLElement >(
 			'a.open-plugin-details-modal'
 		);
 
@@ -92,12 +92,13 @@ describe( 'Marketplace cards', () => {
 		assert.equal( dependency.dataset.wpcomMarketplaceTrack, undefined );
 	} );
 
-	it( "relabels core's dependency notice only on cards that carry a label", () => {
-		const heading = ( slug: string ) =>
-			query( `.plugin-card-${ slug } .plugin-dependencies-explainer-text strong` ).textContent;
-
-		assert.equal( heading( 'bookings' ), 'Additional plugins will be installed' );
-		assert.equal( heading( 'nelio' ), 'Additional plugins are required' );
+	it( "puts one line in place of core's dependency notice only on cards that carry it", () => {
+		assert.equal(
+			query( '.plugin-card-bookings .column-description' ).textContent,
+			'About bookings.Also installs Sensei LMS'
+		);
+		assert.equal( query( '.plugin-card-bookings .plugin-dependencies' ), null );
+		assert.ok( query( '.plugin-card-nelio .plugin-dependencies' ) );
 	} );
 
 	it( "fills a details modal's empty footer from its template", () => {
