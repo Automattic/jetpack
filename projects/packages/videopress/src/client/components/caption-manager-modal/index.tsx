@@ -2,10 +2,11 @@
  * External dependencies
  */
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Button, DropZone, Modal, Notice, SnackbarList } from '@wordpress/components';
+import { Button, DropZone, Modal, SnackbarList } from '@wordpress/components';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from '@wordpress/element';
 import { __, _x, isRTL, sprintf } from '@wordpress/i18n';
 import { chevronLeft, chevronRight, close, plus, upload } from '@wordpress/icons';
+import { Notice } from '@wordpress/ui';
 import debugFactory from 'debug';
 /**
  * Internal dependencies
@@ -994,9 +995,9 @@ function CaptionManagerModalInner( {
 					</div>
 
 					{ validationNotice && (
-						<Notice status="error" isDismissible={ false }>
-							{ validationNotice }
-						</Notice>
+						<Notice.Root intent="error">
+							<Notice.Description>{ validationNotice }</Notice.Description>
+						</Notice.Root>
 					) }
 
 					<div

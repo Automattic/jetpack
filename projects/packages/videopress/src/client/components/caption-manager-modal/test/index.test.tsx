@@ -122,6 +122,12 @@ jest.mock( '@wordpress/blocks', () => {
 	};
 } );
 
+jest.mock( '@wordpress/ui', () => ( {
+	Notice: {
+		Root: ( { children }: { children: React.ReactNode } ) => <div role="alert">{ children }</div>,
+		Description: ( { children }: { children: React.ReactNode } ) => <>{ children }</>,
+	},
+} ) );
 jest.mock( '@wordpress/components', () => ( {
 	Button: jest
 		.requireActual( '@wordpress/element' )
@@ -181,7 +187,6 @@ jest.mock( '@wordpress/components', () => ( {
 			{ children }
 		</div>
 	),
-	Notice: ( { children } ) => <div role="alert">{ children }</div>,
 	SnackbarList: ( { notices, onRemove } ) => (
 		<div data-testid="snackbar-list">
 			{ notices.map( ( notice: { id: string; content: string } ) => (

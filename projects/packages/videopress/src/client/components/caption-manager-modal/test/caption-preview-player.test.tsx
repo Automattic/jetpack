@@ -11,8 +11,13 @@ jest.mock( '../../../lib/get-media-token', () =>
 jest.mock( '@wordpress/i18n', () => ( {
 	__: ( text: string ) => text,
 } ) );
+jest.mock( '@wordpress/ui', () => ( {
+	Notice: {
+		Root: ( { children }: { children: React.ReactNode } ) => <div role="alert">{ children }</div>,
+		Description: ( { children }: { children: React.ReactNode } ) => <>{ children }</>,
+	},
+} ) );
 jest.mock( '@wordpress/components', () => ( {
-	Notice: ( { children }: { children: string } ) => <div role="alert">{ children }</div>,
 	CheckboxControl: ( {
 		label,
 		checked,

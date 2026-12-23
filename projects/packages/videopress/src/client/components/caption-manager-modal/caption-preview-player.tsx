@@ -1,7 +1,7 @@
 /**
  * External dependencies
  */
-import { CheckboxControl, Notice } from '@wordpress/components';
+import { CheckboxControl } from '@wordpress/components';
 import {
 	forwardRef,
 	useCallback,
@@ -11,6 +11,7 @@ import {
 	useState,
 } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
+import { Notice } from '@wordpress/ui';
 import { addQueryArgs } from '@wordpress/url';
 import debugFactory from 'debug';
 /**
@@ -394,12 +395,14 @@ function CaptionPreviewPlayer(
 	return (
 		<aside className="videopress-caption-manager__preview">
 			{ hasPlaybackTokenError && ! nativePreviewSrc && (
-				<Notice status="warning" isDismissible={ false }>
-					{ __(
-						'This private video may not play because its access token could not be loaded. Close and reopen to try again.',
-						'jetpack-videopress-pkg'
-					) }
-				</Notice>
+				<Notice.Root intent="warning">
+					<Notice.Description>
+						{ __(
+							'This private video may not play because its access token could not be loaded. Close and reopen to try again.',
+							'jetpack-videopress-pkg'
+						) }
+					</Notice.Description>
+				</Notice.Root>
 			) }
 			<div
 				className="videopress-caption-manager__video"
