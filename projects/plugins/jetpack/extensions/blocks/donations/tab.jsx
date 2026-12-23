@@ -13,9 +13,6 @@ const DEFAULT_TEXTS = getDefaultTexts();
 const Tab = ( { activeTab, attributes, setAttributes } ) => {
 	const {
 		currency,
-		oneTimeDonation,
-		monthlyDonation,
-		annualDonation,
 		showCustomAmount,
 		customAmountPlaceholder,
 		// Destructure defaults are only applied when the property is `undefined`.
@@ -50,15 +47,6 @@ const Tab = ( { activeTab, attributes, setAttributes } ) => {
 		const newAmounts = [ ...amounts ];
 		newAmounts[ tier ] = amount;
 		setDonationValue( 'amounts', newAmounts );
-	};
-
-	// Keeps in sync the donate buttons labels across all intervals once the default value is overridden in one of them.
-	const setButtonText = buttonText => {
-		setAttributes( {
-			oneTimeDonation: { ...oneTimeDonation, buttonText: buttonText },
-			monthlyDonation: { ...monthlyDonation, buttonText: buttonText },
-			annualDonation: { ...annualDonation, buttonText: buttonText },
-		} );
 	};
 
 	const formatTypes = useSelect( select => select( 'core/rich-text' ).getFormatTypes(), [] );
@@ -129,7 +117,7 @@ const Tab = ( { activeTab, attributes, setAttributes } ) => {
 					value={
 						getDonationValue( 'buttonText' ) ?? DEFAULT_TEXTS[ donationAttribute ]?.buttonText
 					}
-					onChange={ value => setButtonText( value ) }
+					onChange={ value => setDonationValue( 'buttonText', value ) }
 					allowedFormats={ allowedFormatsForButton }
 				/>
 			</div>
