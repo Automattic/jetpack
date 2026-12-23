@@ -1110,6 +1110,18 @@ class Contact_Form extends Contact_Form_Shortcode {
 	}
 
 	/**
+	 * Whether this server can encrypt form attributes, and so puts a token in every form it renders.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return bool
+	 */
+	public static function can_issue_jwt() {
+		$key = str_repeat( '0', 32 );
+		return null !== ( self::openssl_encrypt_attributes( 'test', $key ) ?? self::sodium_encrypt( 'test', $key ) );
+	}
+
+	/**
 	 * Get the JWT token for the contact form instance.
 	 *
 	 * @return string The JWT token, or an empty string when the attributes cannot be encrypted.

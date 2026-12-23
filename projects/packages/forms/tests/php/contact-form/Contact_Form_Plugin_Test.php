@@ -848,6 +848,42 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 	}
 
 	/**
+	 * A submission without a token is ignored, whichever kind of form it claims to be.
+	 *
+	 * @dataProvider data_provider_missing_token_form_ids
+	 *
+	 * @param string|null $id The posted form id, or null for the id of the post holding the form.
+	 */
+	#[DataProvider( 'data_provider_missing_token_form_ids' )]
+	public function test_process_form_without_jwt_is_rejected( $id ) {
+		$this->setup_token_test( null, 'Test User' );
+		unset( $_POST['jetpack_contact_form_jwt'] );
+		$_POST['contact-form-id'] = $id ?? (string) $_POST['contact-form-id'];
+		$rendered                 = did_filter( 'the_content' );
+
+		$result = Contact_Form_Plugin::init()->process_form_submission();
+
+		$this->assertInstanceOf( Form_Submission_Error::class, $result );
+		$this->assertSame( 'missing_jwt', $result->get_error_code() );
+		$this->assertTrue( $result->is_system_type() );
+		$this->assertSame( $rendered, did_filter( 'the_content' ), 'The form should not be rebuilt from content.' );
+	}
+
+	/**
+	 * Data provider for test_process_form_without_jwt_is_rejected.
+	 *
+	 * @return array
+	 */
+	public static function data_provider_missing_token_form_ids() {
+		return array(
+			'post'                => array( null ),
+			'widget'              => array( 'widget-text-2-sidebar-1' ),
+			'block template'      => array( 'block-template-canvas' ),
+			'block template part' => array( 'block-template-part-theme//footer' ),
+		);
+	}
+
+	/**
 	 * A submission without a token renders the post it names as that post, whatever page receives it.
 	 *
 	 * @dataProvider data_provider_submission_receiving_page
@@ -862,6 +898,7 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 	public function test_process_form_without_jwt_renders_content_as_the_requested_post( $receiver, $page_in_url, $content, $expected_page, $expected_content ) {
 		global $post, $page, $wp_query;
 
+		add_filter( 'jetpack_forms_require_jwt', '__return_false' );
 		wp_set_current_user( 0 );
 		$current_id   = $this->create_published_post( 'Current page.' );
 		$requested_id = $this->create_published_post( $content );
@@ -932,6 +969,7 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 	public function test_process_form_without_jwt_after_a_loop_in_the_content() {
 		global $post, $page, $wp_query;
 
+		add_filter( 'jetpack_forms_require_jwt', '__return_false' );
 		wp_set_current_user( 0 );
 		$current_id   = $this->create_published_post( 'Current page.' );
 		$requested_id = $this->create_published_post( 'Requested post.' );
@@ -973,6 +1011,7 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 	public function test_process_form_without_jwt_respects_gated_content( $content, $expected ) {
 		global $post, $page;
 
+		add_filter( 'jetpack_forms_require_jwt', '__return_false' );
 		wp_set_current_user( 0 );
 		$requested_id = $this->create_published_post( $content );
 		add_filter( 'jetpack_contact_form_is_spam', array( $this, 'return_error_for_test' ) );

@@ -1873,6 +1873,20 @@ class Contact_Form_Plugin {
 		/** This action is documented already in this file. */
 		do_action( 'jetpack_forms_log', 'submission_missing_jwt' );
 
+		/**
+		 * Filters whether form submissions without a signed token are rejected.
+		 *
+		 * Every form Jetpack renders carries a token, unless the server cannot encrypt one.
+		 *
+		 * @since $$next-version$$
+		 *
+		 * @param bool   $require_jwt Whether to reject the submission. Default true if this server can issue tokens.
+		 * @param string $id          The submitted form ID. Not verified.
+		 */
+		if ( apply_filters( 'jetpack_forms_require_jwt', Contact_Form::can_issue_jwt(), $id ) ) {
+			return Form_Submission_Error::system_error( 'missing_jwt', __( 'The form submission is missing its token.', 'jetpack-forms' ) );
+		}
+
 		if ( $is_widget ) {
 			// It's a form embedded in a text widget
 			$this->current_widget_id = substr( $id, 7 ); // remove "widget-"
@@ -2121,8 +2135,8 @@ class Contact_Form_Plugin {
 			 */
 			do_action( 'jetpack_forms_log', 'submission_failed', $error_code, $error_details );
 
-			// Use a specific error message for invalid JWT tokens
-			$error_message = ( 'invalid_jwt' === $error_code )
+			// A reload renders the form with a fresh token.
+			$error_message = in_array( $error_code, array( 'invalid_jwt', 'missing_jwt' ), true )
 				? __( 'An error occurred. Please reload the page and try again — data entered may be lost.', 'jetpack-forms' )
 				: __( 'An error occurred. Please try again later.', 'jetpack-forms' );
 
