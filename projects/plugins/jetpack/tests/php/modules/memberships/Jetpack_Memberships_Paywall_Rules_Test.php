@@ -24,12 +24,14 @@ use PHPUnit\Framework\Attributes\RunInSeparateProcess;
  * @covers Jetpack_Memberships
  * @covers ::Automattic\Jetpack\Extensions\Subscriptions\register_manual_access_meta
  * @covers ::Automattic\Jetpack\Extensions\Subscriptions\register_paywall_access
+ * @covers ::Automattic\Jetpack\Extensions\Subscriptions\register_access_preview_route
  * @covers ::Automattic\Jetpack\Extensions\Subscriptions\editor_paywall_rule
  */
 #[CoversClass( Jetpack_Memberships_Paywall_Rules::class )]
 #[CoversClass( Jetpack_Memberships::class )]
 #[CoversFunction( 'Automattic\\Jetpack\\Extensions\\Subscriptions\\register_manual_access_meta' )]
 #[CoversFunction( 'Automattic\\Jetpack\\Extensions\\Subscriptions\\register_paywall_access' )]
+#[CoversFunction( 'Automattic\\Jetpack\\Extensions\\Subscriptions\\register_access_preview_route' )]
 #[CoversFunction( 'Automattic\\Jetpack\\Extensions\\Subscriptions\\editor_paywall_rule' )]
 class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
@@ -292,7 +294,7 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 		$this->assertSame( 401, rest_do_request( $request )->get_status() );
 	}
 
-	public function test_editor_omits_the_rule_field_and_preview_route_when_the_flag_is_off() {
+	public function test_editor_omits_the_rule_field_and_denies_previews_when_the_flag_is_off() {
 		remove_all_filters( 'jetpack_feature_flag_enabled_' . Jetpack_Memberships_Paywall_Rules::FLAG );
 		$this->register_editor_access();
 		$id      = $this->create_post();
@@ -303,8 +305,25 @@ class Jetpack_Memberships_Paywall_Rules_Test extends WP_UnitTestCase {
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertArrayNotHasKey( 'jetpack_newsletter_access', $response->get_data() );
 
-		$preview = rest_do_request( new WP_REST_Request( 'POST', "/wpcom/v2/newsletter-access/$id/preview" ) );
-		$this->assertSame( 'rest_no_route', $preview->get_data()['code'] );
+		$preview = new WP_REST_Request( 'POST', "/wpcom/v2/newsletter-access/$id/preview" );
+		$preview->set_param( 'categories', array() );
+		$preview->set_param( 'tags', array() );
+		$this->assertSame( 403, rest_do_request( $preview )->get_status() );
+	}
+
+	public function test_preview_works_when_the_flag_turns_on_after_routes_register() {
+		remove_all_filters( 'jetpack_feature_flag_enabled_' . Jetpack_Memberships_Paywall_Rules::FLAG );
+		$this->register_editor_access();
+		add_filter( 'jetpack_feature_flag_enabled_' . Jetpack_Memberships_Paywall_Rules::FLAG, '__return_true' );
+		$this->set_rules( array( array( 'name' => 'Members' ) ) );
+		$id      = $this->create_post();
+		$request = new WP_REST_Request( 'POST', "/wpcom/v2/newsletter-access/$id/preview" );
+		$request->set_param( 'categories', array() );
+		$request->set_param( 'tags', array() );
+
+		$response = rest_do_request( $request );
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( 'Members', $response->get_data()['rule']['name'] );
 	}
 
 	public function test_hand_mark_wins_over_rule() {

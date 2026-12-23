@@ -72,7 +72,13 @@ function register_paywall_access() {
 			},
 		)
 	);
+}
 
+/**
+ * Register the preview route on every site: WordPress.com registers routes before switching to the requested site,
+ * so the flag can only be checked per request.
+ */
+function register_access_preview_route() {
 	$ids = array(
 		'type'     => 'array',
 		'items'    => array(
@@ -86,6 +92,7 @@ function register_paywall_access() {
 		'/newsletter-access/(?P<id>\d+)/preview',
 		array(
 			'methods'             => 'POST',
+			'show_in_index'       => false,
 			'permission_callback' => function ( $request ) {
 				return Rules::is_enabled() && 'post' === get_post_type( $request['id'] ) && current_user_can( 'edit_post', $request['id'] );
 			},

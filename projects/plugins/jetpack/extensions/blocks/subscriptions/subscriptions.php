@@ -139,6 +139,7 @@ function register_block() {
 	);
 
 	register_manual_access_meta();
+	add_action( 'rest_api_init', __NAMESPACE__ . '\register_access_preview_route' );
 	add_action( 'rest_api_init', __NAMESPACE__ . '\register_paywall_access' );
 	add_action( 'restapi_theme_init', __NAMESPACE__ . '\register_paywall_access', 20 );
 
