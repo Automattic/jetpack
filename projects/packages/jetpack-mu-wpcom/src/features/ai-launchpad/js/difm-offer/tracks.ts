@@ -1,7 +1,8 @@
 /**
- * Tracks for the DIFM offer banner. The event names and props match the Calypso banners, so one
- * query covers every surface. These events carry only the offer's own props: the AI Launchpad
- * standard props and context in `lib/tracks.ts` describe the launchpad, not the offer.
+ * Tracks for the DIFM offer banner, whose helpers the WordPress Agent banner also uses. The event
+ * names and props match the Calypso banners, so one query covers every surface. These events carry
+ * only the offer's own props: the AI Launchpad standard props and context in `lib/tracks.ts`
+ * describe the launchpad, not the offer.
  */
 
 export const IMPRESSION_EVENT = 'calypso_banner_cta_impression';
@@ -74,14 +75,15 @@ export const DISMISSED_PREFERENCE = 'hosting-dashboard-difm-offer-dismissed';
  * `global` keeps WordPress.com's wp-admin request bridge from scoping this user endpoint to the
  * site.
  *
- * @param now - The dismissal time.
+ * @param now        - The dismissal time.
+ * @param preference - The preference that records it; the DIFM offer's by default.
  * @return The apiFetch options.
  */
-export function dismissalRequest( now: Date ) {
+export function dismissalRequest( now: Date, preference: string = DISMISSED_PREFERENCE ) {
 	return {
 		path: '/wpcom/v2/me/preferences',
 		method: 'POST',
 		global: true,
-		data: { calypso_preferences: { [ DISMISSED_PREFERENCE ]: now.toISOString() } },
+		data: { calypso_preferences: { [ preference ]: now.toISOString() } },
 	};
 }
