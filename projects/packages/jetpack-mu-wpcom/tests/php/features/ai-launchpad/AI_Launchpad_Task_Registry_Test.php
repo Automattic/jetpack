@@ -403,7 +403,7 @@ class AI_Launchpad_Task_Registry_Test extends \WorDBless\BaseTestCase {
 
 	/**
 	 * On a Simple site, which has no core plugin-install.php, the discovery CTA finds the plugin in Add
-	 * Plugins, on the Default interface too. Runs in a separate process so IS_WPCOM does not leak.
+	 * Plugins. Runs in a separate process so IS_WPCOM does not leak.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
@@ -412,7 +412,6 @@ class AI_Launchpad_Task_Registry_Test extends \WorDBless\BaseTestCase {
 	#[PreserveGlobalState( false )]
 	public function test_plugin_discovery_ctas_lead_to_add_plugins_on_simple() {
 		define( 'IS_WPCOM', true );
-		update_option( 'wpcom_admin_interface', 'calypso' );
 
 		$expected = admin_url( 'plugins.php?page=wpcom-install-plugin&s=sensei-lms&tab=search&type=term' );
 		$this->assertSame( $expected, $this->build_card( 'install_sensei_lms', '' )['calypso_path'] );

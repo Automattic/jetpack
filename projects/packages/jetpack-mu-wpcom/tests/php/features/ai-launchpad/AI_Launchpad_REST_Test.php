@@ -1358,8 +1358,8 @@ class AI_Launchpad_REST_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * On a Simple site, plugin CTAs (the WooCommerce install task's and a catalog task's) lead to Add Plugins
-	 * on the Default interface too. Runs in a separate process so IS_WPCOM does not leak.
+	 * On a Simple site, plugin CTAs (the WooCommerce install task's and a catalog task's) lead to Add Plugins.
+	 * Runs in a separate process so IS_WPCOM does not leak.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
@@ -1368,7 +1368,6 @@ class AI_Launchpad_REST_Test extends \WorDBless\BaseTestCase {
 	#[PreserveGlobalState( false )]
 	public function test_get_routes_plugin_ctas_to_add_plugins_on_simple() {
 		define( 'IS_WPCOM', true );
-		update_option( 'wpcom_admin_interface', 'calypso' );
 		$this->seed_ai_output_with_tasks( array( 'install_custom_plugin', 'site_launched' ), 'sell' );
 
 		$paths = $this->rendered_paths();

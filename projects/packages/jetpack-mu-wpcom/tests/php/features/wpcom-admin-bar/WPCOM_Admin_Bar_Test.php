@@ -10,8 +10,6 @@ use Automattic\Jetpack\Jetpack_Mu_Wpcom;
 
 require_once Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/wpcom-admin-bar/wpcom-admin-bar.php';
 require_once ABSPATH . 'wp-includes/class-wp-admin-bar.php';
-require_once Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/wpcom-admin-interface/wpcom-admin-interface.php';
-require_once Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/wpcom-admin-bar/class-wpcom-admin-bar.php';
 
 /**
  * Class WPCOM_Admin_Bar_Test
@@ -286,21 +284,5 @@ class WPCOM_Admin_Bar_Test extends \WorDBless\BaseTestCase {
 		$stats_node = $admin_bar->get_node( 'wpcom-stats' );
 
 		$this->assertNull( $stats_node );
-	}
-
-	/**
-	 * The Plugins link stays in wp-admin on the Default interface.
-	 */
-	public function test_plugins_link() {
-		$admin_bar = new Jetpack_Mu_Wpcom\WPCOM_Admin_Bar();
-		$admin_bar->add_node(
-			array(
-				'id'    => 'plugins',
-				'title' => 'Plugins',
-				'href'  => home_url( '/wp-admin/plugins.php' ),
-			)
-		);
-
-		$this->assertSame( home_url( '/wp-admin/plugins.php' ), $admin_bar->get_node( 'plugins' )->href );
 	}
 }

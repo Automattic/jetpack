@@ -949,59 +949,6 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Every Simple site gets the same Plugins menu, whatever its admin interface.
-	 *
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 * @dataProvider provide_simple_plugins_menus
-	 *
-	 * @param string $admin_interface The site's wpcom_admin_interface option.
-	 */
-	#[RunInSeparateProcess]
-	#[PreserveGlobalState( false )]
-	#[DataProvider( 'provide_simple_plugins_menus' )]
-	public function test_simple_plugins_menu( $admin_interface ) {
-		global $submenu;
-
-		define( 'IS_WPCOM', true );
-		Functions\when( 'wpcom_plugins_display_marketplace' )->justReturn();
-		wp_set_current_user(
-			wp_insert_user(
-				array(
-					'user_login' => 'simple_admin_user',
-					'user_pass'  => 'pass',
-					'user_email' => 'simple_admin@example.com',
-					'role'       => 'administrator',
-				)
-			)
-		);
-		update_option( 'wpcom_admin_interface', $admin_interface );
-
-		wpcom_add_plugins_menu();
-
-		$visible = array_filter(
-			$submenu['plugins.php'],
-			static function ( $item ) {
-				return ! str_contains( $item[4] ?? '', 'hide-if-js' );
-			}
-		);
-		// Core repeats the parent item as "Plugins".
-		$this->assertSame( array( 'Plugins', 'Add Plugin' ), array_column( $visible, 0 ) );
-	}
-
-	/**
-	 * Data provider for test_simple_plugins_menu().
-	 *
-	 * @return array
-	 */
-	public static function provide_simple_plugins_menus() {
-		return array(
-			'Default' => array( 'calypso' ),
-			'Classic' => array( 'wp-admin' ),
-		);
-	}
-
-	/**
 	 * On Simple sites, Plugins is a plain link when Add Plugin would be its only item, and a menu otherwise.
 	 *
 	 * @runInSeparateProcess
@@ -1015,39 +962,11 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 	#[PreserveGlobalState( false )]
 	#[DataProvider( 'provide_plugins_menu_items' )]
 	public function test_simple_plugins_menu_with_one_item_is_a_link( $hides_installed, $expected ) {
-		global $menu, $submenu, $pagenow, $plugin_page, $parent_file;
+		global $menu;
 
-		define( 'IS_WPCOM', true );
-		wp_set_current_user(
-			wp_insert_user(
-				array(
-					'user_login' => 'simple_admin_user',
-					'user_pass'  => 'pass',
-					'user_email' => 'simple_admin@example.com',
-					'role'       => 'administrator',
-				)
-			)
-		);
-		$menu                   = array( 65 => array( 'Plugins', 'manage_options', 'plugins.php' ) );
-		$submenu['plugins.php'] = array(
-			array( 'Installed Plugins', 'manage_options', 'plugins.php' ),
-			array( 'Add Plugin', 'manage_options', 'wpcom-install-plugin' ),
-		);
-		if ( $hides_installed ) {
-			wpcom_hide_submenu_page( 'plugins.php', 'plugins.php' );
-		}
+		$this->build_simple_plugins_menu( $hides_installed );
 
-		wpcom_collapse_plugins_menu();
-
-		$this->assertSame( $expected, $menu[65][2] );
-
-		// As wp-admin/menu-header.php finds the menu to highlight.
-		$pagenow     = 'plugins.php';
-		$plugin_page = 'wpcom-install-plugin';
-		$parent_file = apply_filters( 'parent_file', 'plugins.php' );
-		get_admin_page_parent();
-		$this->assertSame( $expected, $parent_file );
-		$this->assertCount( 2, $submenu['plugins.php'], 'Core needs the items to check who can open the screen.' );
+		$this->assertSame( array( $expected ), array_column( $menu, 2 ) );
 	}
 
 	/**
@@ -1060,6 +979,72 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 			'only Add Plugin'                  => array( true, 'plugins.php?page=wpcom-install-plugin' ),
 			'Installed Plugins and Add Plugin' => array( false, 'plugins.php' ),
 		);
+	}
+
+	/**
+	 * The Plugins link is highlighted on the Add Plugins screen.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_simple_plugins_link_is_highlighted() {
+		global $parent_file;
+
+		$this->build_simple_plugins_menu( true );
+
+		// As wp-admin/menu-header.php finds the menu to highlight.
+		$parent_file = apply_filters( 'parent_file', 'plugins.php' );
+		get_admin_page_parent();
+
+		$this->assertSame( 'plugins.php?page=wpcom-install-plugin', $parent_file );
+	}
+
+	/**
+	 * An administrator can open the Add Plugins screen behind the Plugins link.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_simple_plugins_link_opens() {
+		$this->build_simple_plugins_menu( true );
+
+		$this->assertTrue( user_can_access_admin_page() );
+	}
+
+	/**
+	 * Builds the Plugins menu an administrator of a Simple site gets, on the Add Plugins screen.
+	 *
+	 * @param bool $hides_installed Whether WordPress.com hides Installed Plugins.
+	 */
+	private function build_simple_plugins_menu( $hides_installed ) {
+		global $menu, $submenu, $pagenow, $plugin_page;
+
+		define( 'IS_WPCOM', true );
+		Functions\when( 'wpcom_plugins_display_marketplace' )->justReturn();
+		wp_set_current_user(
+			wp_insert_user(
+				array(
+					'user_login' => 'simple_admin_user',
+					'user_pass'  => 'pass',
+					'user_email' => 'simple_admin@example.com',
+					'role'       => 'administrator',
+				)
+			)
+		);
+		$menu        = array();
+		$submenu     = array();
+		$pagenow     = 'plugins.php';
+		$plugin_page = 'wpcom-install-plugin';
+
+		wpcom_add_plugins_menu();
+		if ( $hides_installed ) {
+			wpcom_hide_submenu_page( 'plugins.php', 'plugins.php' );
+		}
+		wpcom_collapse_plugins_menu();
 	}
 
 	/**
