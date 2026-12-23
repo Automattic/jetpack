@@ -378,7 +378,7 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 
 		$settings = $this->get_injected_settings();
 
-		$this->assertSame( admin_url( 'admin.php?page=jetpack-search#/ai-answers' ), $settings['searchSettingsUrl'] );
+		$this->assertSame( admin_url( 'admin.php?page=jetpack-search#/ai' ), $settings['searchSettingsUrl'] );
 	}
 
 	/**
@@ -392,7 +392,7 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 
 		$settings = $this->get_injected_settings();
 
-		$this->assertSame( admin_url( 'admin.php?page=jetpack-search#/ai-answers' ), $settings['searchSettingsUrl'] );
+		$this->assertSame( admin_url( 'admin.php?page=jetpack-search#/ai' ), $settings['searchSettingsUrl'] );
 	}
 
 	/**
@@ -408,7 +408,7 @@ class Jetpack_AI_Page_Test extends \WP_UnitTestCase {
 
 		remove_action( 'admin_menu', array( $dashboard, 'add_wp_admin_submenu' ) );
 		remove_filter( 'wp_doing_ajax', '__return_true' );
-		$this->assertSame( admin_url( 'admin.php?page=jetpack-search#/ai-answers' ), $settings['searchSettingsUrl'] );
+		$this->assertSame( admin_url( 'admin.php?page=jetpack-search#/ai' ), $settings['searchSettingsUrl'] );
 	}
 
 	/**

@@ -5,13 +5,12 @@ import { useSelect, useDispatch } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
 import { Stack, Tabs } from '@wordpress/ui';
 import { useEffect, useState } from 'react';
-import AiAnswersTab from 'components/ai-answers-tab';
+import AiFeaturesTab from 'components/ai-features-tab';
 import ExperienceSelector from 'components/experience-selector';
 import NoticesList from 'components/global-notices';
 import Loading from 'components/loading';
 import MockedSearch from 'components/mocked-search';
 import ModuleControl from 'components/module-control';
-import ReaderChatControl from 'components/reader-chat-control';
 import RecordMeter from 'components/record-meter';
 import SearchSuggestionsControl from 'components/search-suggestions-control';
 import WooCommerceProductSearchControl from 'components/woocommerce-product-search-control';
@@ -23,14 +22,14 @@ import './dashboard-page.scss';
 
 const DEFAULT_TAB = 'overview';
 // Keep this allowlist in sync with the <Tabs.Tab value="..."> definitions below.
-const VALID_TABS = [ DEFAULT_TAB, 'settings', 'ai-answers' ];
+const VALID_TABS = [ DEFAULT_TAB, 'settings', 'ai' ];
 // Tabs are now routed via the URL hash (#/<slug>) to match the my-jetpack
 // admin's HashRouter convention. The pre-hash `?tab=<slug>` query param is
 // still honored on mount so existing bookmarks resolve correctly; mount-time
 // normalization rewrites the URL to the canonical hash form.
 const LEGACY_TAB_QUERY_PARAM = 'tab';
 // Maps removed slugs to their current equivalents so existing bookmarks/links keep working.
-const LEGACY_TAB_ALIASES = { 'plan-usage': 'overview' };
+const LEGACY_TAB_ALIASES = { 'plan-usage': 'overview', 'ai-answers': 'ai' };
 // Experiences whose product search reads `override_woocommerce_search_template`:
 // Embedded/Inline swap WooCommerce's product-search page for the Jetpack
 // product-results template; overlay_blocks paints the product overlay. The
@@ -142,9 +141,6 @@ export default function DashboardPage( { isLoading = false } ) {
 	const domain = useSelect( select => select( STORE_ID ).getCalypsoSlug() );
 	const blogID = useSelect( select => select( STORE_ID ).getBlogId() );
 	const siteAdminUrl = useSelect( select => select( STORE_ID ).getSiteAdminUrl() );
-	const readerChatGuidelinesUrl = useSelect( select =>
-		select( STORE_ID ).getReaderChatGuidelinesUrl()
-	);
 	const { hasConnectionError } = useConnectionErrorNotice();
 
 	const sendPaidPlanToCart = () => {
@@ -188,8 +184,6 @@ export default function DashboardPage( { isLoading = false } ) {
 	const supportsInstantSearch = useSelect( select => select( STORE_ID ).supportsInstantSearch() );
 	const isModuleEnabled = useSelect( select => select( STORE_ID ).isModuleEnabled() );
 	const isInstantSearchEnabled = useSelect( select => select( STORE_ID ).isInstantSearchEnabled() );
-	const isReaderChatAvailable = useSelect( select => select( STORE_ID ).isReaderChatAvailable() );
-	const isReaderChatEnabled = useSelect( select => select( STORE_ID ).isReaderChatEnabled() );
 	const isSavingEitherOption = useSelect( select =>
 		select( STORE_ID ).isUpdatingJetpackSettings()
 	);
@@ -271,11 +265,8 @@ export default function DashboardPage( { isLoading = false } ) {
 			errorMessage: __( 'Could not restore the product search template.', 'jetpack-search-pkg' ),
 		};
 	}
-	const isReaderChatControlAvailable = isReaderChatAvailable && supportsSearch;
 	const hasAdditionalSettings =
-		isReaderChatControlAvailable ||
-		( supportsInstantSearch && isInstantSearchEnabled ) ||
-		showWooCommerceProductSearchControl;
+		( supportsInstantSearch && isInstantSearchEnabled ) || showWooCommerceProductSearchControl;
 
 	// Record Meter data
 	const tierMaximumRecords = useSelect( select => select( STORE_ID ).getTierMaximumRecords() );
@@ -324,7 +315,7 @@ export default function DashboardPage( { isLoading = false } ) {
 						<Tabs.List variant="minimal">
 							<Tabs.Tab value="overview">{ __( 'Overview', 'jetpack-search-pkg' ) }</Tabs.Tab>
 							<Tabs.Tab value="settings">{ __( 'Settings', 'jetpack-search-pkg' ) }</Tabs.Tab>
-							<Tabs.Tab value="ai-answers">{ __( 'AI Answers', 'jetpack-search-pkg' ) }</Tabs.Tab>
+							<Tabs.Tab value="ai">{ __( 'AI', 'jetpack-search-pkg' ) }</Tabs.Tab>
 						</Tabs.List>
 					</div>
 					<JitmSlot inset />
@@ -383,19 +374,6 @@ export default function DashboardPage( { isLoading = false } ) {
 															{ __( 'Additional settings', 'jetpack-search-pkg' ) }
 														</h2>
 													) }
-													{ isReaderChatControlAvailable && (
-														<div className="jp-search-settings-card">
-															<ReaderChatControl
-																isAvailable={ isReaderChatControlAvailable }
-																isEnabled={ isReaderChatEnabled }
-																isSaving={
-																	isSavingEitherOption || ( isOverLimit && ! isReaderChatEnabled )
-																}
-																guidelinesUrl={ readerChatGuidelinesUrl }
-																updateOptions={ updateOptions }
-															/>
-														</div>
-													) }
 													{ supportsInstantSearch && isInstantSearchEnabled && (
 														<div className="jp-search-settings-card">
 															<SearchSuggestionsControl
@@ -433,8 +411,6 @@ export default function DashboardPage( { isLoading = false } ) {
 											domain={ domain }
 											isDisabledFromOverLimit={ isOverLimit }
 											isInstantSearchPromotionActive={ isInstantSearchPromotionActive }
-											isReaderChatAvailable={ isReaderChatAvailable }
-											isReaderChatEnabled={ isReaderChatEnabled }
 											supportsOnlyClassicSearch={ supportsOnlyClassicSearch }
 											supportsSearch={ supportsSearch }
 											supportsInstantSearch={ supportsInstantSearch }
@@ -443,7 +419,6 @@ export default function DashboardPage( { isLoading = false } ) {
 											isSavingEitherOption={ isSavingEitherOption }
 											isTogglingModule={ isTogglingModule }
 											isTogglingInstantSearch={ isTogglingInstantSearch }
-											readerChatGuidelinesUrl={ readerChatGuidelinesUrl }
 											isSearchSuggestionsEnabled={ isSearchSuggestionsEnabled }
 										/>
 									) }
@@ -455,8 +430,8 @@ export default function DashboardPage( { isLoading = false } ) {
 							</>
 						) }
 					</Tabs.Panel>
-					<Tabs.Panel value="ai-answers">
-						<AiAnswersTab />
+					<Tabs.Panel value="ai">
+						<AiFeaturesTab isPageLoading={ isPageLoading } />
 					</Tabs.Panel>
 				</Tabs.Root>
 			</AdminPage>

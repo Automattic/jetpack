@@ -580,7 +580,7 @@ class Jetpack_AI_Page {
 	private static function get_search_settings_url() {
 		global $submenu;
 
-		$url = admin_url( 'admin.php?page=jetpack-search#/ai-answers' );
+		$url = admin_url( 'admin.php?page=jetpack-search#/ai' );
 
 		// The admin shell's guest endpoint runs on admin-ajax, which never builds the menu.
 		if ( wp_doing_ajax() ) {

@@ -117,13 +117,13 @@ describe( 'AiFeatures rendering', () => {
 
 		test( 'uses the server-provided target when the page is registered', () => {
 			window.jetpackAiSettings = {
-				searchSettingsUrl: 'https://example.com/wp-admin/admin.php?page=jetpack-search#/ai-answers',
+				searchSettingsUrl: 'https://example.com/wp-admin/admin.php?page=jetpack-search#/ai',
 			};
 			renderFeatures( { features: { ai_search: { enabled: true } } } );
 
 			expect( screen.getByRole( 'link', { name: 'Open Search Settings' } ) ).toHaveAttribute(
 				'href',
-				'https://example.com/wp-admin/admin.php?page=jetpack-search#/ai-answers'
+				'https://example.com/wp-admin/admin.php?page=jetpack-search#/ai'
 			);
 		} );
 	} );
@@ -522,7 +522,7 @@ describe( 'AiFeatures rendering', () => {
 
 	test( 'action links target each feature surface', () => {
 		const originalSettings = window.jetpackAiSettings;
-		window.jetpackAiSettings = { searchSettingsUrl: 'admin.php?page=jetpack-search#/ai-answers' };
+		window.jetpackAiSettings = { searchSettingsUrl: 'admin.php?page=jetpack-search#/ai' };
 		render(
 			<AiFeatures
 				settings={ {
@@ -557,7 +557,7 @@ describe( 'AiFeatures rendering', () => {
 		// AI Answers opens the Search dashboard on its AI tab, not Overview.
 		expect( screen.getByRole( 'link', { name: 'Open Search Settings' } ) ).toHaveAttribute(
 			'href',
-			'admin.php?page=jetpack-search#/ai-answers'
+			'admin.php?page=jetpack-search#/ai'
 		);
 		window.jetpackAiSettings = originalSettings;
 	} );

@@ -31,13 +31,12 @@
 	}
 }
 
-.jp-search-ai-answers-tab__settings {
-	background-color: variables.$jp-white;
-	padding: 2.5em 0;
+.jp-search-ai-answers-tab__settings--gated {
+	pointer-events: none;
 
-	&.jp-search-ai-answers-tab__settings--gated {
+	// Dim the children, not the block, so the AI features note stays opaque.
+	.jp-search-ai-answers-tab__settings-inner > :not(.jp-search-ai-features-note) {
 		opacity: 0.5;
-		pointer-events: none;
 	}
 }
 
