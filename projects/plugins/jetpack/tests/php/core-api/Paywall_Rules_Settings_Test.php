@@ -330,4 +330,31 @@ class Paywall_Rules_Settings_Test extends Jetpack_REST_TestCase {
 		$this->assertSame( array( 0, 1 ), $error['data']['rules'] );
 		$this->assertSame( array(), Jetpack_Memberships_Paywall_Rules::get() );
 	}
+
+	/**
+	 * @dataProvider apis
+	 */
+	#[DataProvider( 'apis' )]
+	public function test_change_that_opens_posts_needs_confirmation( $api ) {
+		$saved  = $this->request( $api, $this->payload( array( self::RULE ) ) )[ self::OPTION ]['rules'];
+		$opened = self::factory()->post->create();
+		$this->set_eligible( false );
+
+		$removal = $this->payload( array() );
+		$error   = $this->request( $api, $removal, 428 );
+		$this->assertSame( 'paywall_rules_confirm', $error['code'] ?? $error['error'] );
+		$this->assertSame( 1, $error['data']['count'] );
+		$this->assertSame( $saved, Jetpack_Memberships_Paywall_Rules::get() );
+
+		// Another post joins before the administrator confirms.
+		$late                               = self::factory()->post->create();
+		$removal[ self::OPTION ]['confirm'] = $error['data']['confirm'];
+		$error                              = $this->request( $api, $removal, 428 );
+		$this->assertSame( 2, $error['data']['count'] );
+		$list = get_transient( Jetpack_Memberships_Paywall_Rules_Posts::TRANSIENT_PREFIX . $error['data']['confirm'] );
+		$this->assertSame( array( $late, $opened ), $list['ids'] );
+
+		$removal[ self::OPTION ]['confirm'] = $error['data']['confirm'];
+		$this->assertSame( array(), $this->request( $api, $removal )[ self::OPTION ]['rules'] );
+	}
 }

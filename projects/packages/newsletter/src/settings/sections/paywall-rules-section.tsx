@@ -2,10 +2,10 @@ import { getSiteData } from '@automattic/jetpack-script-data';
 import { useCallback, useContext, useEffect, useRef, useState } from '@wordpress/element';
 import { decodeEntities } from '@wordpress/html-entities';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { Button, ButtonLink, Card, Notice, Stack, Text } from '@wordpress/ui';
+import { Button, ButtonLink, Card, Notice, Stack, Text, VisuallyHidden } from '@wordpress/ui';
 import { fetchTerms, type Category } from '../api';
 import { CategoriesContext } from '../categories-context';
-import PaywallRuleDialog, { type Action } from './paywall-rule-dialog';
+import PaywallRuleDialog, { getPostsUrl, type Action } from './paywall-rule-dialog';
 import type { PaywallFilter, PaywallOptions, PaywallRule, PaywallState } from '../types';
 import './paywall-rules-section.scss';
 
@@ -332,6 +332,22 @@ function RuleActions( {
 	const remove = useCallback( () => setAction( { type: 'remove', rule } ), [ setAction, rule ] );
 	return (
 		<Stack direction="row" gap="sm">
+			<ButtonLink
+				variant="minimal"
+				tone="neutral"
+				size="compact"
+				href={ getPostsUrl( { post_type: rule.post_type, paywall_rule: rule.id } ) }
+				openInNewTab
+			>
+				{ __( 'View posts', 'jetpack-newsletter' ) }
+				<VisuallyHidden>
+					{ sprintf(
+						/* translators: %s: rule name. Follows "View posts". */
+						__( 'matching %s', 'jetpack-newsletter' ),
+						decodeEntities( rule.name )
+					) }
+				</VisuallyHidden>
+			</ButtonLink>
 			{ canEdit && (
 				<Button
 					variant="minimal"

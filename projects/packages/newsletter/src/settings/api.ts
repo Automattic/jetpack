@@ -328,13 +328,17 @@ export async function fetchRuleTaxonomies(): Promise< RuleTaxonomy[] > {
  * @param payload          - Settings update.
  * @param payload.revision - Last saved revision.
  * @param payload.rules    - Ordered rules to save.
+ * @param payload.confirm  - Value from a `paywall_rules_confirm` error, once the administrator agrees.
  * @return The saved rules, revision and conflicts.
  */
 export async function savePaywallRules( {
 	revision,
 	rules,
-}: Pick< PaywallState, 'revision' | 'rules' > ): Promise< PaywallState > {
-	const data = { jetpack_paywall_rules: { revision, rules } };
+	confirm,
+}: Pick< PaywallState, 'revision' | 'rules' > & {
+	confirm?: string;
+} ): Promise< PaywallState > {
+	const data = { jetpack_paywall_rules: { revision, rules, confirm } };
 	const blogId = getBlogId();
 	if ( isSimpleSite() && blogId ) {
 		// Simple normalizes parsed errors and drops the server's conflict details.

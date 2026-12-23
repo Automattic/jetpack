@@ -215,8 +215,9 @@ class WPCOM_JSON_API_Site_Settings_V1_4_Endpoint extends WPCOM_JSON_API_Site_Set
 		if ( is_wp_error( $result ) ) {
 			$data = $result->get_error_data();
 			$result->add_data( $data['status'] ?? 400 );
-			if ( isset( $data['rules'] ) ) {
-				$result->add_data( array( 'rules' => $data['rules'] ), 'additional_data' );
+			unset( $data['status'] );
+			if ( $data ) {
+				$result->add_data( $data, 'additional_data' );
 			}
 			return $result;
 		}

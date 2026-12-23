@@ -69,6 +69,15 @@ class Jetpack_Memberships_Paywall_Rules {
 			},
 			20
 		);
+		add_action(
+			'load-edit.php',
+			static function () {
+				if ( self::is_enabled() && current_user_can( 'manage_options' ) ) {
+					require_once __DIR__ . '/class-jetpack-memberships-paywall-rules-posts.php';
+					Jetpack_Memberships_Paywall_Rules_Posts::filter_posts_list();
+				}
+			}
+		);
 		add_action( 'delete_term', array( __CLASS__, 'on_delete_term' ), 10, 3 );
 		add_filter( 'pre_option_' . self::OPTION, array( __CLASS__, 'read_persistent_rules' ), 10, 3 );
 		// Returning the old value stops update_option() if its own read failed.
@@ -293,6 +302,18 @@ class Jetpack_Memberships_Paywall_Rules {
 				'conflict' => true,
 			);
 		}
+		return self::strictest( $post_id, $rules );
+	}
+
+	/**
+	 * The strictest of a set of rules that covers a post.
+	 *
+	 * @since $$next-version$$
+	 * @param int     $post_id Post ID.
+	 * @param array[] $rules   Rules returned by prepare().
+	 * @return array|null A rule or null. Currency conflicts set `conflict` for editor-only access.
+	 */
+	public static function strictest( $post_id, $rules ) {
 		if ( ! $rules ) {
 			return null;
 		}
@@ -552,8 +573,19 @@ class Jetpack_Memberships_Paywall_Rules {
 			self::$prepared[ $blog_id ] = $rules;
 			return $rules;
 		}
+		self::$prepared[ $blog_id ] = self::prepare( $rules );
+		return self::$prepared[ $blog_id ];
+	}
+
+	/**
+	 * Sort rules strictest first and widen their category lists, without touching the stored or cached rules.
+	 *
+	 * @since $$next-version$$
+	 * @param array[] $rules Valid rules.
+	 * @return array[]
+	 */
+	public static function prepare( $rules ) {
 		if ( ! $rules ) {
-			self::$prepared[ $blog_id ] = array();
 			return array();
 		}
 
@@ -597,8 +629,7 @@ class Jetpack_Memberships_Paywall_Rules {
 			}
 		);
 
-		self::$prepared[ $blog_id ] = array_values( $rules );
-		return self::$prepared[ $blog_id ];
+		return array_values( $rules );
 	}
 
 	/**
@@ -630,18 +661,6 @@ class Jetpack_Memberships_Paywall_Rules {
 	 * @return bool
 	 */
 	private static function share_a_post( $rule, $other ) {
-		$tax_query = array();
-		foreach ( array( $rule, $other ) as $one ) {
-			foreach ( self::LISTS as $key => $taxonomy ) {
-				if ( ! empty( $one[ $key ]['terms'] ) ) {
-					$tax_query[] = array(
-						'taxonomy' => $taxonomy,
-						'terms'    => $one[ $key ]['terms'],
-						'operator' => 'include' === $one[ $key ]['mode'] ? 'IN' : 'NOT IN',
-					);
-				}
-			}
-		}
 		return (bool) get_posts(
 			array(
 				'post_type'      => 'post',
@@ -649,7 +668,7 @@ class Jetpack_Memberships_Paywall_Rules {
 				'posts_per_page' => 1,
 				'fields'         => 'ids',
 				'orderby'        => 'none',
-				'tax_query'      => $tax_query,
+				'tax_query'      => array_merge( self::tax_query( $rule ), self::tax_query( $other ) ),
 				'meta_query'     => array(
 					// @phan-suppress-next-line PhanPluginMixedKeyNoKey
 					'relation' => 'OR',
@@ -665,6 +684,27 @@ class Jetpack_Memberships_Paywall_Rules {
 				),
 			)
 		);
+	}
+
+	/**
+	 * Query clauses for the posts a rule covers.
+	 *
+	 * @since $$next-version$$
+	 * @param array $rule Rule.
+	 * @return array[]
+	 */
+	public static function tax_query( $rule ) {
+		$clauses = array();
+		foreach ( self::LISTS as $key => $taxonomy ) {
+			if ( ! empty( $rule[ $key ]['terms'] ) ) {
+				$clauses[] = array(
+					'taxonomy' => $taxonomy,
+					'terms'    => $rule[ $key ]['terms'],
+					'operator' => 'include' === $rule[ $key ]['mode'] ? 'IN' : 'NOT IN',
+				);
+			}
+		}
+		return $clauses;
 	}
 
 	/**
@@ -728,7 +768,7 @@ class Jetpack_Memberships_Paywall_Rules {
 	 * @param string         $key  Meta key.
 	 * @return mixed
 	 */
-	private static function plan_meta( $plan, $key ) {
+	public static function plan_meta( $plan, $key ) {
 		return $plan instanceof WP_Post ? $plan->$key : ( wp_list_pluck( $plan->metadata, 'value', 'key' )[ $key ] ?? null );
 	}
 

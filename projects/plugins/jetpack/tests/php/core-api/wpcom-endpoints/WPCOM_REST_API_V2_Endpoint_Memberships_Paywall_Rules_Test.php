@@ -66,9 +66,10 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules_Test extends Jetpack_
 	 *
 	 * @param mixed       $rules    Rules.
 	 * @param string|null $revision Revision being replaced, or null for the current one.
+	 * @param string      $confirm  Confirmation value.
 	 * @return WP_REST_Response
 	 */
-	private function put( $rules, $revision = null ) {
+	private function put( $rules, $revision = null, $confirm = '' ) {
 		if ( is_array( $rules ) ) {
 			foreach ( $rules as $index => $rule ) {
 				$rules[ $index ] = $rule + array( 'name' => 'Rule ' . $index );
@@ -81,6 +82,7 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules_Test extends Jetpack_
 				array(
 					'revision' => $revision ?? Jetpack_Memberships_Paywall_Rules::revision(),
 					'rules'    => $rules,
+					'confirm'  => $confirm,
 				),
 				JSON_UNESCAPED_SLASHES
 			)
@@ -171,9 +173,10 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules_Test extends Jetpack_
 
 	public static function failed_reads() {
 		return array(
-			'revision check'     => array( 1, 503, false ),
-			'update_option'      => array( 2, 500, false ),
-			'write verification' => array( 3, 503, true ),
+			'revision check'             => array( 1, 503, false ),
+			'revision check before save' => array( 2, 503, false ),
+			'update_option'              => array( 3, 500, false ),
+			'write verification'         => array( 4, 503, true ),
 		);
 	}
 
@@ -555,5 +558,59 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules_Test extends Jetpack_
 
 		$this->assertSame( $status, $response->get_status() );
 		$this->assertCount( 200 === $status ? 1 : 0, Jetpack_Memberships_Paywall_Rules::get() );
+	}
+
+	public function test_confirmation_covers_only_the_change_that_was_reviewed() {
+		$this->act_as_admin();
+		$this->create_plan();
+		$paid = array( array( 'access' => 'paid_subscribers' ) );
+		$this->assertSame( 200, $this->put( $paid )->get_status() );
+		self::factory()->post->create();
+
+		// The new rule has no ID yet, so every request gives it another one.
+		$subscribers = array( array( 'access' => 'subscribers' ) );
+		$error       = $this->put( $subscribers );
+		$this->assertSame( 428, $error->get_status() );
+		$confirm = $error->get_data()['data']['confirm'];
+
+		$this->assertSame( 428, $this->put( array(), null, $confirm )->get_status() );
+		$this->assertSame( 200, $this->put( $subscribers, null, $confirm )->get_status() );
+	}
+
+	public function test_confirmation_is_asked_again_when_the_audience_changes() {
+		$this->act_as_admin();
+		$this->create_plan();
+		$category = self::factory()->category->create();
+		$post_id  = self::factory()->post->create( array( 'post_category' => array( $category ) ) );
+		$fallback = array(
+			'access'     => 'subscribers',
+			'categories' => array(
+				'mode'  => 'include',
+				'terms' => array( $category ),
+			),
+		);
+		$rules    = $this->put( array( array( 'access' => 'paid_subscribers' ), $fallback ) )->get_data()['rules'];
+		$keep     = array( $rules[1] );
+		$confirm  = $this->put( $keep )->get_data()['data']['confirm'];
+
+		// The post leaves the other rule, so the same removal now makes it public.
+		wp_set_object_terms( $post_id, array(), 'category' );
+		$this->assertSame( 428, $this->put( $keep, null, $confirm )->get_status() );
+	}
+
+	public function test_failed_post_lookup_does_not_save() {
+		global $wpdb;
+		$this->act_as_admin();
+		$rules  = $this->put( array( array( 'access' => 'subscribers' ) ) )->get_data()['rules'];
+		$break  = static fn( $sql ) => str_contains( $sql, "post_status = 'future'" ) ? 'SELECT broken' : $sql;
+		$errors = $wpdb->suppress_errors( true );
+		add_filter( 'query', $break );
+		try {
+			$this->assertSame( 503, $this->put( array() )->get_status() );
+		} finally {
+			remove_filter( 'query', $break );
+			$wpdb->suppress_errors( $errors );
+		}
+		$this->assertSame( $rules, Jetpack_Memberships_Paywall_Rules::get() );
 	}
 }

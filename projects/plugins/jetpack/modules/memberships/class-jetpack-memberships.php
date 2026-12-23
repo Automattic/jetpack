@@ -790,6 +790,21 @@ class Jetpack_Memberships {
 			? Jetpack_Memberships_Paywall_Rules::match( $post_id )
 			: null;
 
+		self::$post_access_level_cache[ $cache_key ] = self::access_under_rule( $post_id, $rule );
+
+		return self::$post_access_level_cache[ $cache_key ];
+	}
+
+	/**
+	 * Resolve a post's access if a given rule decided, without reading or changing cached access.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param int        $post_id Post ID.
+	 * @param array|null $rule    Matching paywall rule, or null to use the post's saved setting.
+	 * @return array Same shape as get_post_access().
+	 */
+	public static function access_under_rule( $post_id, $rule ) {
 		if ( $rule ) {
 			$access = array(
 				'access_level' => $rule['access'],
@@ -824,8 +839,6 @@ class Jetpack_Memberships {
 		) {
 			$access['access_level'] = Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_SUBSCRIBERS;
 		}
-
-		self::$post_access_level_cache[ $cache_key ] = $access;
 
 		return $access;
 	}

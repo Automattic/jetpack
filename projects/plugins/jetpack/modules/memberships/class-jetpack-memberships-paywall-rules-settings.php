@@ -51,13 +51,13 @@ class Jetpack_Memberships_Paywall_Rules_Settings {
 
 		$value = $input['jetpack_paywall_rules'] ?? null;
 		$json  = json_decode( $body );
-		if ( count( $input ) !== 1 || ! is_array( $value ) || count( $value ) !== 2
-			|| ! is_string( $value['revision'] ?? null ) || ! is_array( $value['rules'] ?? null )
+		if ( count( $input ) !== 1 || ! is_array( $value ) || array_diff_key( $value, array_flip( array( 'revision', 'rules', 'confirm' ) ) )
+			|| ! is_string( $value['revision'] ?? null ) || ! is_array( $value['rules'] ?? null ) || ! is_string( $value['confirm'] ?? '' )
 			|| ! self::valid_lists( $json->jetpack_paywall_rules->rules ?? null ) ) {
 			return new WP_Error( 'invalid_paywall_rules_request', __( 'Save paywall rules separately with their revision and a list of rules.', 'jetpack' ), array( 'status' => 400 ) );
 		}
 
-		$result = self::save( $value['revision'], $value['rules'] );
+		$result = self::save( $value['revision'], $value['rules'], $value['confirm'] ?? '' );
 		return is_wp_error( $result ) ? $result : array( 'jetpack_paywall_rules' => $result );
 	}
 
@@ -86,25 +86,18 @@ class Jetpack_Memberships_Paywall_Rules_Settings {
 	 * @since 16.6
 	 * @param string $revision Revision being replaced.
 	 * @param array  $rules    Submitted rules.
+	 * @param string $confirm  Value from a `paywall_rules_confirm` error, sent back once the administrator agrees.
 	 * @return array|WP_Error
 	 */
-	public static function save( $revision, $rules ) {
+	public static function save( $revision, $rules, $confirm = '' ) {
 		self::load();
-		wp_cache_delete( Jetpack_Memberships_Paywall_Rules::OPTION, 'options' );
-		$stored = Jetpack_Memberships_Paywall_Rules::get();
+		$stored = self::stored_at( $revision );
 		if ( is_wp_error( $stored ) ) {
 			return $stored;
 		}
-		// Two saves in the same instant can both pass this check; only an atomic write in SQL would stop that.
-		if ( Jetpack_Memberships_Paywall_Rules::revision( $stored ) !== $revision ) {
-			return new WP_Error(
-				'paywall_rules_changed',
-				__( 'The paywall rules changed since you loaded them. Reload them and try again.', 'jetpack' ),
-				array( 'status' => 409 )
-			);
-		}
 
-		$rules = Jetpack_Memberships_Paywall_Rules::sanitize( $rules, $stored );
+		$submitted = $rules;
+		$rules     = Jetpack_Memberships_Paywall_Rules::sanitize( $rules, $stored );
 		if ( is_wp_error( $rules ) ) {
 			return $rules;
 		}
@@ -136,6 +129,33 @@ class Jetpack_Memberships_Paywall_Rules_Settings {
 			);
 		}
 
+		$opened = Jetpack_Memberships_Paywall_Rules_Posts::opened( $stored, $rules );
+		if ( is_wp_error( $opened ) ) {
+			return $opened;
+		}
+		if ( $opened ) {
+			// Sanitizing gives a new rule a different ID each time, so only the submitted rules can identify the change.
+			$expected = md5( (string) wp_json_encode( array( $revision, $submitted, $opened ), JSON_UNESCAPED_SLASHES ) );
+			if ( $confirm !== $expected ) {
+				Jetpack_Memberships_Paywall_Rules_Posts::remember( $expected, array_keys( $opened ) );
+				return new WP_Error(
+					'paywall_rules_confirm',
+					__( 'This change opens posts to more people. Confirm it to save.', 'jetpack' ),
+					array(
+						'status'  => 428,
+						'count'   => count( $opened ),
+						'confirm' => $expected,
+					)
+				);
+			}
+		}
+
+		// Finding the posts can take long enough for another administrator to save.
+		$current = self::stored_at( $revision );
+		if ( is_wp_error( $current ) ) {
+			return $current;
+		}
+
 		update_option( Jetpack_Memberships_Paywall_Rules::OPTION, $rules, false );
 		$saved = Jetpack_Memberships_Paywall_Rules::get();
 		if ( is_wp_error( $saved ) ) {
@@ -145,6 +165,26 @@ class Jetpack_Memberships_Paywall_Rules_Settings {
 			return new WP_Error( 'paywall_rules_not_saved', __( 'The paywall rules could not be saved.', 'jetpack' ), array( 'status' => 500 ) );
 		}
 		return self::state( $rules, $conflicts );
+	}
+
+	/**
+	 * Read the stored rules if they still have the revision the client loaded.
+	 *
+	 * @param string $revision Expected revision.
+	 * @return array|WP_Error
+	 */
+	private static function stored_at( $revision ) {
+		wp_cache_delete( Jetpack_Memberships_Paywall_Rules::OPTION, 'options' );
+		$stored = Jetpack_Memberships_Paywall_Rules::get();
+		// Two saves in the same instant can both pass this check; only an atomic write in SQL would stop that.
+		if ( ! is_wp_error( $stored ) && Jetpack_Memberships_Paywall_Rules::revision( $stored ) !== $revision ) {
+			return new WP_Error(
+				'paywall_rules_changed',
+				__( 'The paywall rules changed since you loaded them. Reload them and try again.', 'jetpack' ),
+				array( 'status' => 409 )
+			);
+		}
+		return $stored;
 	}
 
 	/**
@@ -168,5 +208,6 @@ class Jetpack_Memberships_Paywall_Rules_Settings {
 	private static function load() {
 		require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/_inc/subscription-service/include.php';
 		require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships.php';
+		require_once __DIR__ . '/class-jetpack-memberships-paywall-rules-posts.php';
 	}
 }

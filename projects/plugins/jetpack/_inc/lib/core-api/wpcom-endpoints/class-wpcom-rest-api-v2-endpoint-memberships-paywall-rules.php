@@ -60,6 +60,11 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules extends WP_REST_Contr
 							'required'          => true,
 							'validate_callback' => array( $this, 'validate_rule_lists' ),
 						),
+						'confirm'  => array(
+							'type'        => 'string',
+							'default'     => '',
+							'description' => __( 'The value returned with a paywall_rules_confirm error, to save a change that opens posts to more people.', 'jetpack' ),
+						),
 					),
 				),
 			)
@@ -109,7 +114,7 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules extends WP_REST_Contr
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function update_rules( $request ) {
-		return rest_ensure_response( Jetpack_Memberships_Paywall_Rules_Settings::save( $request['revision'], $request['rules'] ) );
+		return rest_ensure_response( Jetpack_Memberships_Paywall_Rules_Settings::save( $request['revision'], $request['rules'], $request['confirm'] ) );
 	}
 }
 

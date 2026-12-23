@@ -214,8 +214,8 @@ function register_block() {
 	add_filter( 'comment_feed_where', __NAMESPACE__ . '\exclude_gated_comments_from_feed', 10, 2 );
 
 	// Add a 'Newsletter' column to the Edit posts page
-	// We only display the "Newsletter" column if we have configured the paid newsletter plan
-	if ( defined( 'WP_ADMIN' ) && WP_ADMIN && Jetpack_Memberships::has_configured_plans_jetpack_recurring_payments( 'newsletter' ) ) {
+	// We only display the "Newsletter" column if we have configured the paid newsletter plan, or paywall rules can lock posts
+	if ( defined( 'WP_ADMIN' ) && WP_ADMIN && ( \Jetpack_Memberships_Paywall_Rules::is_enabled() || Jetpack_Memberships::has_configured_plans_jetpack_recurring_payments( 'newsletter' ) ) ) {
 		add_action( 'manage_post_posts_columns', __NAMESPACE__ . '\register_newsletter_access_column' );
 		add_action( 'manage_post_posts_custom_column', __NAMESPACE__ . '\render_newsletter_access_rows', 10, 2 );
 		add_action( 'admin_head', __NAMESPACE__ . '\newsletter_access_column_styles' );
@@ -494,13 +494,32 @@ function render_newsletter_access_rows( $column_id, $post_id ) {
 		return;
 	}
 
-	$access_level = Jetpack_Memberships::get_post_access_level( $post_id );
+	$access        = Jetpack_Memberships::get_post_access( $post_id );
+	$rules_enabled = \Jetpack_Memberships_Paywall_Rules::is_enabled();
+	if ( $rules_enabled ) {
+		require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships-paywall-rules-posts.php';
+		$audience = \Jetpack_Memberships_Paywall_Rules_Posts::audience( $access );
+		if ( ! $audience ) {
+			echo esc_html__( 'Only people who can edit this post', 'jetpack' );
+			echo '<br>' . esc_html__( 'Locked by a rule', 'jetpack' );
+			return;
+		}
+		// Without newsletter plans, a saved paid setting lets every subscriber in.
+		if ( in_array( 'subscribers', $audience, true ) && ! in_array( 'everybody', $audience, true ) ) {
+			$access['access_level'] = Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_SUBSCRIBERS;
+		}
+	}
 
-	switch ( $access_level ) {
+	switch ( $access['access_level'] ) {
 		case Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS_ALL_TIERS:
 			echo esc_html__( 'Paid Subscribers (all plans)', 'jetpack' );
 			break;
 		case Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS:
+			if ( $rules_enabled && $access['tier_id'] && Jetpack_Memberships::$post_type_plan === get_post_type( $access['tier_id'] ) ) {
+				/* translators: %s: name of a paid newsletter plan. */
+				echo esc_html( sprintf( __( 'Paid Subscribers (%s)', 'jetpack' ), get_post_field( 'post_title', $access['tier_id'] ) ) );
+				break;
+			}
 			echo esc_html__( 'Paid Subscribers', 'jetpack' );
 			break;
 		case Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_SUBSCRIBERS:
@@ -511,6 +530,12 @@ function render_newsletter_access_rows( $column_id, $post_id ) {
 			break;
 		default:
 			echo '';
+	}
+
+	if ( null !== $access['rule_id'] ) {
+		echo '<br>' . esc_html__( 'Locked by a rule', 'jetpack' );
+	} elseif ( $rules_enabled && get_post_meta( $post_id, META_NAME_FOR_POST_ACCESS_SET_BY_HAND, true ) ) {
+		echo '<br>' . esc_html__( 'Set by hand', 'jetpack' );
 	}
 }
 
