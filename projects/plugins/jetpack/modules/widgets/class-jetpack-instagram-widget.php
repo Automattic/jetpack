@@ -259,7 +259,7 @@ class Jetpack_Instagram_Widget extends WP_Widget {
 				// The token is missing on WordPress.com. Cache that briefly so a page render does not retry every time.
 				set_transient( $transient_key, $status, 5 * MINUTE_IN_SECONDS );
 			} elseif ( ! isset( $status['legacy'] ) || 'ERROR' !== $status['legacy'] ) {
-				set_transient( $transient_key, $status, HOUR_IN_SECONDS );
+				set_transient( $transient_key, $status, 5 * MINUTE_IN_SECONDS );
 			}
 		}
 

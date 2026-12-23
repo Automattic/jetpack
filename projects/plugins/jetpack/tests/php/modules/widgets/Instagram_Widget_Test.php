@@ -132,6 +132,32 @@ class Instagram_Widget_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A valid token is cached for five minutes, so a disconnected account does not keep showing images for long.
+	 */
+	public function test_valid_status_cache_lifetime() {
+		$this->status_response = $this->api_response(
+			200,
+			array(
+				'valid'  => true,
+				'legacy' => false,
+			)
+		);
+
+		$lifetimes = array();
+		add_filter(
+			'expiration_of_transient_jetpack_instagram_widget_token_status_' . self::TOKEN_ID,
+			function ( $expiration ) use ( &$lifetimes ) {
+				$lifetimes[] = $expiration;
+				return $expiration;
+			}
+		);
+
+		$this->render_widget();
+
+		$this->assertSame( array( 5 * MINUTE_IN_SECONDS ), $lifetimes );
+	}
+
+	/**
 	 * A 403 `missing_data` answer is cached briefly, so the second render makes no request.
 	 */
 	public function test_missing_data_status_is_cached_briefly() {
