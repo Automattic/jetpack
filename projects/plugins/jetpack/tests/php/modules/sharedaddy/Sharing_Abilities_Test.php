@@ -51,6 +51,10 @@ class Sharing_Abilities_Test extends Jetpack_REST_TestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 	}
 
+	public function test_jetpack_starts_the_abilities_with_the_modules_off_and_after_plugins_can_turn_them_off() {
+		$this->assertSame( -2, has_action( 'after_setup_theme', array( Sharing_Abilities::class, 'init' ) ) );
+	}
+
 	public function test_get_settings_reports_services_and_leaves_settings_the_site_lacks_null() {
 		$settings = Sharing_Abilities::get_settings();
 

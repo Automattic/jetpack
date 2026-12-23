@@ -111,7 +111,8 @@ if ( class_exists( \Automattic\Jetpack\Sharing_Likes\Initializer::class ) ) {
 // Another plugin's autoloader can serve a sharing-likes package from before the template placements these abilities read.
 if ( method_exists( \Automattic\Jetpack\Sharing_Likes\Hooked_Blocks\Hooked_Blocks::class, 'is_managed_by_template' ) ) {
 	require_once JETPACK__PLUGIN_DIR . 'modules/sharedaddy/abilities/class-sharing-abilities.php';
-	\Automattic\Jetpack\Plugin\Abilities\Sharing_Abilities::init();
+	// When modules load, so any plugin can turn abilities off with `jetpack_wp_abilities_enabled`.
+	add_action( 'after_setup_theme', array( \Automattic\Jetpack\Plugin\Abilities\Sharing_Abilities::class, 'init' ), -2 );
 }
 
 // Play nice with https://wp-cli.org/.
