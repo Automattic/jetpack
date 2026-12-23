@@ -137,52 +137,6 @@ class Atomic_Admin_Menu extends Admin_Menu {
 	}
 
 	/**
-	 * Adds Plugins menu.
-	 */
-	public function add_plugins_menu() {
-
-		global $submenu;
-
-		// Calypso plugins screens link.
-		$plugins_slug = 'https://wordpress.com/plugins/' . $this->domain;
-
-		// Link to the Marketplace from Plugins > Add New on Atomic sites where the wpcom_admin_interface option is set to wp-admin.
-		if ( self::CLASSIC_VIEW === $this->get_preferred_view( 'plugins.php' ) ) {
-			$submenus_to_update = array( 'plugin-install.php' => $plugins_slug );
-			$this->update_submenus( 'plugins.php', $submenus_to_update );
-			return;
-		}
-
-		// Link to the Marketplace on sites that can't manage plugins.
-		if (
-			function_exists( 'wpcom_site_has_feature' ) &&
-			! wpcom_site_has_feature( \WPCOM_Features::MANAGE_PLUGINS )
-		) {
-			// @phan-suppress-next-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
-			add_menu_page( __( 'Plugins', 'jetpack-masterbar' ), __( 'Plugins', 'jetpack-masterbar' ), 'manage_options', $plugins_slug, null, 'dashicons-admin-plugins', 65 );
-			return;
-		}
-
-		if ( ! isset( $submenu['plugins.php'] ) ) {
-			return;
-		}
-
-		$plugins_submenu = $submenu['plugins.php'];
-
-		// Move "Add New" plugin submenu to the top position.
-		foreach ( $plugins_submenu as $submenu_key => $submenu_keys ) {
-			if ( 'plugin-install.php' === $submenu_keys[2] ) {
-				// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
-				$submenu['plugins.php'] = array( $submenu_key => $plugins_submenu[ $submenu_key ] ) + $plugins_submenu;
-			}
-		}
-
-		$submenus_to_update = array( 'plugin-install.php' => $plugins_slug );
-
-		$this->update_submenus( 'plugins.php', $submenus_to_update );
-	}
-
-	/**
 	 * Adds a custom element class for Site Switcher menu item.
 	 *
 	 * @param array $menu Associative array of administration menu items.

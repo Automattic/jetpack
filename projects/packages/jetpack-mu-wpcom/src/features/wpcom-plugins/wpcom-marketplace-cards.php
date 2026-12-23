@@ -243,6 +243,24 @@ function wpcom_marketplace_back_url() {
 }
 
 /**
+ * The label that tells our cards from the free plugins around them, which the Premium tab doesn't have.
+ *
+ * @return string Label markup, built from escaped parts, or an empty string on the Premium tab.
+ */
+function wpcom_marketplace_card_label() {
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only reads which tab this is.
+	if ( isset( $_REQUEST['tab'] ) && WPCOM_MARKETPLACE_TAB === sanitize_key( wp_unslash( $_REQUEST['tab'] ) ) ) {
+		return '';
+	}
+
+	return sprintf(
+		'<span class="wpcom-marketplace-label"><img src="%s" alt="WordPress.com" width="14" height="14">%s</span>',
+		esc_url( plugins_url( 'images/wpcom-symbol.svg', __FILE__ ) ),
+		esc_html__( 'Marketplace', 'jetpack-mu-wpcom' ) // Not "Premium", which beside the logo reads as the plan.
+	);
+}
+
+/**
  * Labels our cards, and carries the bottom strip and data attributes they should have.
  *
  * Core has no filter for the strip and fills it with WordPress.org ratings and install
@@ -262,23 +280,30 @@ function wpcom_marketplace_card_description_markup( $description, $plugin ) {
 	$referral  = Marketplace_Catalog::is_referral( $plugin );
 	$included  = ! $installed && wpcom_marketplace_is_included( $plugin );
 
-	// Checkout installs everything a product needs, so its card says so rather than core's "required".
-	$requires_label = '';
-	if ( ! $installed && ! $referral && ! empty( $plugin['requires_plugins'] ) ) {
-		$requires_label = sprintf( ' data-requires-label="%s"', esc_attr__( 'Additional plugins will be installed', 'jetpack-mu-wpcom' ) );
+	// One line replaces core's "required" notice. Our checkout installs what a product needs, a vendor's doesn't.
+	$needs = '';
+	if ( ! $installed && ! empty( $plugin['requires_plugins'] ) ) {
+		$needs = sprintf(
+			' data-needs="%s"',
+			$referral
+				/* translators: %s: Plugin names, for example WooCommerce. */
+				? esc_attr__( 'Requires %s', 'jetpack-mu-wpcom' )
+				/* translators: %s: Plugin names, for example WooCommerce. */
+				: esc_attr__( 'Comes with %s', 'jetpack-mu-wpcom' )
+		);
 	}
 
 	// The data attributes are what the tab's Tracks and kept details modals read off a card.
 	return sprintf(
-		'<span class="wpcom-marketplace-label">%s</span>%s<template class="wpcom-marketplace-strip" data-plugin="%s" data-saas="%s" data-installed="%s" data-included="%s" data-needs-plan="%s"%s>%s</template>',
-		esc_html__( 'WordPress.com Marketplace', 'jetpack-mu-wpcom' ),
+		'%s%s<template class="wpcom-marketplace-strip" data-plugin="%s" data-saas="%s" data-installed="%s" data-included="%s" data-needs-plan="%s"%s>%s</template>',
+		wpcom_marketplace_card_label(), // Built from escaped parts.
 		esc_html( wpcom_marketplace_card_description( $plugin ) ),
 		esc_attr( (string) ( $plugin['wpcom_product_slug'] ?? $plugin['slug'] ?? '' ) ),
 		$referral ? 'true' : 'false',
 		$installed ? 'true' : 'false',
 		$included ? 'true' : 'false',
 		! $installed && ! $referral && ! $included && wpcom_marketplace_needs_plan() ? 'true' : 'false',
-		$requires_label,
+		$needs,
 		wpcom_marketplace_card_strip( $plugin ) // Built from escaped parts.
 	);
 }

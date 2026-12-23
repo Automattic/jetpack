@@ -3,6 +3,7 @@ import { useCallback, useContext, useEffect, useRef, useState } from '@wordpress
 import { decodeEntities } from '@wordpress/html-entities';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { Button, ButtonLink, Card, Notice, Stack, Text, VisuallyHidden } from '@wordpress/ui';
+import { PAYWALL_RULE_ID_PREFIX } from '../anchors';
 import { fetchTerms, type Category } from '../api';
 import { CategoriesContext } from '../categories-context';
 import PaywallRuleDialog, { getPostsUrl, type Action } from './paywall-rule-dialog';
@@ -269,7 +270,11 @@ export default function PaywallRulesSection( {
 										wrap="wrap"
 									>
 										<Stack direction="column" className="paywall-rules__summary" gap="xs">
-											<Text variant="heading-md" render={ <h3 /> }>
+											<Text
+												id={ PAYWALL_RULE_ID_PREFIX + rule.id }
+												variant="heading-md"
+												render={ <h3 /> }
+											>
 												{ decodeEntities( rule.name ) }
 											</Text>
 											<Text variant="body-sm" className="paywall-rules__detail">

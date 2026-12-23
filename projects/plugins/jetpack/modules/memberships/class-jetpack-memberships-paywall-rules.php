@@ -286,10 +286,11 @@ class Jetpack_Memberships_Paywall_Rules {
 	/**
 	 * The strictest rule covering a post.
 	 *
-	 * @param int $post_id Post ID.
+	 * @param int        $post_id Post ID.
+	 * @param array|null $terms   Unsaved term IDs keyed by taxonomy, for editor previews.
 	 * @return array|null A rule or null. Unreadable rules and currency conflicts set `conflict` for editor-only access.
 	 */
-	public static function match( $post_id ) {
+	public static function match( $post_id, $terms = null ) {
 		if ( 'post' !== get_post_type( $post_id ) ) {
 			return null;
 		}
@@ -302,30 +303,35 @@ class Jetpack_Memberships_Paywall_Rules {
 				'conflict' => true,
 			);
 		}
-		return self::strictest( $post_id, $rules );
+		return self::strictest( $post_id, $rules, $terms );
 	}
 
 	/**
 	 * The strictest of a set of rules that covers a post.
 	 *
 	 * @since $$next-version$$
-	 * @param int     $post_id Post ID.
-	 * @param array[] $rules   Rules returned by prepare().
+	 * @param int        $post_id Post ID.
+	 * @param array[]    $rules   Rules returned by prepare().
+	 * @param array|null $terms   Unsaved term IDs keyed by taxonomy, for editor previews.
 	 * @return array|null A rule or null. Currency conflicts set `conflict` for editor-only access.
 	 */
-	public static function strictest( $post_id, $rules ) {
+	public static function strictest( $post_id, $rules, $terms = null ) {
 		if ( ! $rules ) {
 			return null;
 		}
 
 		$post_terms = array();
 		$used       = array_merge( ...array_map( 'array_keys', array_column( $rules, 'sets' ) ) );
-		if ( $used ) {
+		if ( $used && null === $terms ) {
 			update_object_term_cache( array( $post_id ), 'post' );
 		}
 		foreach ( array_intersect_key( self::LISTS, array_flip( $used ) ) as $taxonomy ) {
-			$terms                   = get_object_term_cache( $post_id, $taxonomy );
-			$post_terms[ $taxonomy ] = is_array( $terms ) ? array_flip( wp_list_pluck( $terms, 'term_id' ) ) : array();
+			if ( null !== $terms ) {
+				$post_terms[ $taxonomy ] = array_flip( $terms[ $taxonomy ] ?? array() );
+				continue;
+			}
+			$cached                  = get_object_term_cache( $post_id, $taxonomy );
+			$post_terms[ $taxonomy ] = is_array( $cached ) ? array_flip( wp_list_pluck( $cached, 'term_id' ) ) : array();
 		}
 
 		$match = null;

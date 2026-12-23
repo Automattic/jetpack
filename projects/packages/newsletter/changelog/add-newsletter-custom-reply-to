@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Add REST endpoints for confirming a custom reply-to address with WordPress.com.
