@@ -1,4 +1,5 @@
-import { render, screen, waitFor, waitForElementToBeRemoved } from '@testing-library/react';
+import { AI_USAGE_CHANGE_EVENT } from '@automattic/jetpack-my-jetpack/header-controls';
+import { act, render, screen, waitFor, waitForElementToBeRemoved } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { speak } from '@wordpress/a11y';
 import apiFetch from '@wordpress/api-fetch';
@@ -653,6 +654,39 @@ describe( 'AiOverview', () => {
 		expect( screen.queryByText( 'Start with a skill' ) ).not.toBeInTheDocument();
 		expect( screen.getByText( 'Documentation' ) ).toBeInTheDocument();
 	} );
+
+	test.each( [
+		[
+			'answered',
+			() => apiFetch.mockResolvedValueOnce( freePayload() ),
+			'8 of 20 requests available',
+		],
+		[
+			'failed',
+			() => apiFetch.mockRejectedValueOnce( new Error( 'Unable to fetch the requested data.' ) ),
+			'Unable to fetch the requested data.',
+		],
+	] )(
+		'header menu: once its own request %s, the card shows the count the menu sent',
+		async ( _, respond, ownResult ) => {
+			respond();
+			render( <AiOverview { ...PROPS } /> );
+			await expect( screen.findByText( ownResult, IGNORE_A11Y ) ).resolves.toBeInTheDocument();
+
+			act( () => {
+				window.dispatchEvent(
+					new CustomEvent( AI_USAGE_CHANGE_EVENT, {
+						detail: { data: { ...freePayload(), 'requests-count': 15 } },
+					} )
+				);
+			} );
+
+			await expect(
+				screen.findByText( '5 of 20 requests available' )
+			).resolves.toBeInTheDocument();
+			expect( screen.queryByText( ownResult, IGNORE_A11Y ) ).not.toBeInTheDocument();
+		}
+	);
 
 	test( 'loading: announces the usage summary once the fetch lands', async () => {
 		apiFetch.mockResolvedValueOnce( freePayload() );

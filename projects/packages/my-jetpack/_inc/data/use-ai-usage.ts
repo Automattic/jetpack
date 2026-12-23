@@ -1,7 +1,10 @@
 import { isWpcomPlatformSite } from '@automattic/jetpack-script-data';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { AI_USAGE_CHANGE_EVENT } from '../components/header-controls/slot';
 import useMyJetpackConnection from '../hooks/use-my-jetpack-connection';
 import { QUERY_AI_USAGE_KEY, REST_API_AI_USAGE_ENDPOINT } from './constants';
-import useSimpleQuery from './use-simple-query';
+import useSimpleQuery, { getSimpleQueryKey } from './use-simple-query';
 import { getMyJetpackWindowInitialState } from './utils/get-my-jetpack-window-state';
 
 /** The parts of the `ai-assistant-feature` payload the meter reads. */
@@ -27,6 +30,8 @@ export interface AiUsage {
 	/** Whether no requests are left: the server's verdict on the unlimited tier, the count's on the others. */
 	isOverLimit: boolean;
 }
+
+const AI_USAGE_QUERY = { path: REST_API_AI_USAGE_ENDPOINT };
 
 // Tier values as `usePlanType()` in shared-extension-utils reads them.
 const TIER_FREE = 0;
@@ -104,6 +109,7 @@ export default function useAiUsage( {
 	enabled = true,
 	staleTime,
 }: { enabled?: boolean; staleTime?: number } = {} ): AiUsage | null {
+	const queryClient = useQueryClient();
 	const { isSiteConnected, isUserConnected } = useMyJetpackConnection();
 	const hasEndpoint = !! getMyJetpackWindowInitialState( 'isJetpackPluginActive' );
 	const hostAllowsAi = !! getMyJetpackWindowInitialState( 'myJetpackFlags' ).hostAllowsAi;
@@ -111,9 +117,43 @@ export default function useAiUsage( {
 	const canFetch = !! isSiteConnected && !! isUserConnected && hasEndpoint && hostAllowsAi;
 	const { data } = useSimpleQuery< AiAssistantFeature >( {
 		name: QUERY_AI_USAGE_KEY,
-		query: { path: REST_API_AI_USAGE_ENDPOINT },
+		query: AI_USAGE_QUERY,
 		options: { enabled: canFetch && enabled, staleTime },
 	} );
+
+	// Keeps the Jetpack AI Overview and other header roots, each with its own copy, on the same answer.
+	useEffect( () => {
+		if ( ! canFetch ) {
+			return;
+		}
+		const queryKey = getSimpleQueryKey( { name: QUERY_AI_USAGE_KEY, query: AI_USAGE_QUERY } );
+		// Own requests only: a received answer is stored as a manual update, so it is never sent on.
+		const stopSending = queryClient.getQueryCache().subscribe( event => {
+			if (
+				event.type === 'updated' &&
+				event.action.type === 'success' &&
+				! event.action.manual &&
+				event.query.queryKey[ 0 ] === QUERY_AI_USAGE_KEY
+			) {
+				window.dispatchEvent(
+					new CustomEvent( AI_USAGE_CHANGE_EVENT, { detail: { data: event.action.data } } )
+				);
+			}
+		} );
+		const onUsageChange = ( event: Event ) => {
+			const received = ( event as CustomEvent< { data?: unknown } > ).detail?.data;
+			if ( received && typeof received === 'object' && ! Array.isArray( received ) ) {
+				// A request still out would otherwise replace the received answer when it lands.
+				void queryClient.cancelQueries( { queryKey, exact: true } );
+				queryClient.setQueryData( queryKey, received );
+			}
+		};
+		window.addEventListener( AI_USAGE_CHANGE_EVENT, onUsageChange );
+		return () => {
+			stopSending();
+			window.removeEventListener( AI_USAGE_CHANGE_EVENT, onUsageChange );
+		};
+	}, [ canFetch, queryClient ] );
 
 	return normalizeAiUsage( data );
 }

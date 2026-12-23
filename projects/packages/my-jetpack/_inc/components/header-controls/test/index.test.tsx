@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render as rtlRender, screen, waitFor, within } from '@testing-library/react';
+import { act, render as rtlRender, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 import HeaderControls, { getHeaderControls } from '../';
@@ -14,7 +14,7 @@ import { getSimpleQueryKey } from '../../../data/use-simple-query';
 import useAnalytics from '../../../hooks/use-analytics';
 import { useConnectionState } from '../../../hooks/use-connection-state';
 import useMyJetpackConnection from '../../../hooks/use-my-jetpack-connection';
-import { getHeaderControlsSlot } from '../slot';
+import { AI_USAGE_CHANGE_EVENT, getHeaderControlsSlot } from '../slot';
 import type { ConnectionState } from '../../../hooks/use-connection-state';
 import type { ReactElement } from 'react';
 
@@ -128,6 +128,13 @@ const paidUsage = ( period: object, isOverLimit = false ) => ( {
 	'is-over-limit': isOverLimit,
 	'usage-period': { 'next-start': '2027-01-01 00:00:00', ...period },
 } );
+
+const sentUsage = jest.fn();
+window.addEventListener( AI_USAGE_CHANGE_EVENT, sentUsage );
+const sendUsage = ( data: object ) =>
+	act( () => {
+		window.dispatchEvent( new CustomEvent( AI_USAGE_CHANGE_EVENT, { detail: { data } } ) );
+	} );
 
 beforeEach( () => {
 	jest.clearAllMocks();
@@ -579,16 +586,68 @@ describe( 'HeaderControls', () => {
 		await expect( within( dialog ).findByText( '1,700 of 3,000' ) ).resolves.toBeInTheDocument();
 	} );
 
-	it.each( [
-		[ 'a user whose account is not connected', { isUserConnected: false } ],
-		[ 'a host that turns AI off', { hostAllowsAi: false } ],
-	] )( 'does not request AI usage for %s', async ( _, gates ) => {
-		mockAiUsage(
-			{ 'current-tier': { value: 0 }, 'requests-count': 17, 'requests-limit': 20 },
-			gates
+	it( 'sends the AI usage it loads to the rest of the page', async () => {
+		const usage = paidUsage( { 'requests-count': 1240, 'fair-usage-limit': 3000 } );
+		mockAiUsage( usage );
+		render( <HeaderControls trackingContext="my-jetpack" /> );
+
+		await openControl();
+
+		await waitFor( () => expect( sentUsage ).toHaveBeenCalledTimes( 1 ) );
+		expect( sentUsage.mock.calls[ 0 ][ 0 ].detail ).toEqual( { data: usage } );
+	} );
+
+	it( 'shows the AI usage another view sent without asking again, and does not send it on', async () => {
+		mockAiUsage( paidUsage( { 'requests-count': 1240, 'fair-usage-limit': 3000 } ) );
+		render( <HeaderControls trackingContext="my-jetpack" /> );
+
+		await sendUsage( paidUsage( { 'requests-count': 1300, 'fair-usage-limit': 3000 } ) );
+		const dialog = await openControl();
+
+		await expect( within( dialog ).findByText( '1,700 of 3,000' ) ).resolves.toBeInTheDocument();
+		expect( mockApiFetch ).not.toHaveBeenCalledWith(
+			expect.objectContaining( { path: REST_API_AI_USAGE_ENDPOINT } )
+		);
+		expect( sentUsage ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( 'keeps the AI usage another view sent over its own older answer that lands later', async () => {
+		let respond: ( usage: unknown ) => void = () => {};
+		mockAiUsage( {} );
+		mockApiFetch.mockImplementation( ( { path } ) =>
+			path === REST_API_AI_USAGE_ENDPOINT
+				? new Promise( resolve => ( respond = resolve ) )
+				: Promise.resolve( [] )
 		);
 		render( <HeaderControls trackingContext="my-jetpack" /> );
 
+		const dialog = await openControl();
+		await waitFor( () =>
+			expect( mockApiFetch ).toHaveBeenCalledWith(
+				expect.objectContaining( { path: REST_API_AI_USAGE_ENDPOINT } )
+			)
+		);
+		await sendUsage( paidUsage( { 'requests-count': 1300, 'fair-usage-limit': 3000 } ) );
+		await expect( within( dialog ).findByText( '1,700 of 3,000' ) ).resolves.toBeInTheDocument();
+		await act( async () => {
+			respond( paidUsage( { 'requests-count': 1240, 'fair-usage-limit': 3000 } ) );
+			await new Promise( resolve => setTimeout( resolve, 0 ) );
+		} );
+
+		expect( within( dialog ).queryByText( '1,760 of 3,000' ) ).not.toBeInTheDocument();
+		expect( within( dialog ).getByText( '1,700 of 3,000' ) ).toBeInTheDocument();
+		expect( sentUsage ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it.each( [
+		[ 'a user whose account is not connected', { isUserConnected: false } ],
+		[ 'a host that turns AI off', { hostAllowsAi: false } ],
+	] )( 'neither requests nor shows AI usage for %s', async ( _, gates ) => {
+		const usage = { 'current-tier': { value: 0 }, 'requests-count': 17, 'requests-limit': 20 };
+		mockAiUsage( usage, gates );
+		render( <HeaderControls trackingContext="my-jetpack" /> );
+
+		await sendUsage( usage );
 		const dialog = await openControl();
 		await expect(
 			within( dialog ).findByText( /Jetpack Essentials/ )
@@ -597,6 +656,7 @@ describe( 'HeaderControls', () => {
 		expect( mockApiFetch ).not.toHaveBeenCalledWith(
 			expect.objectContaining( { path: REST_API_AI_USAGE_ENDPOINT } )
 		);
+		expect( within( dialog ).queryByText( 'Available AI requests' ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'loads the plan once, on first open', async () => {

@@ -6,6 +6,7 @@
  * exposes an error state the card's error notice can render.
  */
 
+import { AI_USAGE_CHANGE_EVENT } from '@automattic/jetpack-my-jetpack/header-controls';
 import {
 	PLAN_TYPE_FREE,
 	PLAN_TYPE_UNLIMITED,
@@ -81,7 +82,7 @@ export function normalizeUsage( data ) {
 }
 
 /**
- * Fetch the AI usage data once, when enabled.
+ * Fetch the AI usage data once, when enabled, then follow the answers the header menu sends.
  *
  * @param {boolean} [enabled] - Whether to ask at all; off, nothing loads.
  * @return {object} { isLoading, data, error }
@@ -95,13 +96,28 @@ export function useAiUsage( enabled = true ) {
 		if ( ! enabled ) {
 			return;
 		}
+		// Set on unmount and when an answer arrives in the event; either way, this request's result is dropped.
 		let cancelled = false;
+		const onUsageChange = event => {
+			const received = event.detail?.data;
+			if ( ! received || typeof received !== 'object' || Array.isArray( received ) ) {
+				return;
+			}
+			cancelled = true;
+			setData( received );
+			setError( null );
+			setIsLoading( false );
+		};
+		window.addEventListener( AI_USAGE_CHANGE_EVENT, onUsageChange );
 		setIsLoading( true );
 		apiFetch( { path: ENDPOINT } )
 			.then( response => {
 				if ( ! cancelled ) {
 					setData( response );
 					setError( null );
+					window.dispatchEvent(
+						new CustomEvent( AI_USAGE_CHANGE_EVENT, { detail: { data: response } } )
+					);
 				}
 			} )
 			.catch( err => {
@@ -116,6 +132,7 @@ export function useAiUsage( enabled = true ) {
 			} );
 		return () => {
 			cancelled = true;
+			window.removeEventListener( AI_USAGE_CHANGE_EVENT, onUsageChange );
 		};
 	}, [ enabled ] );
 
