@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Use the alt text of the chosen image in the Open Graph and Twitter tags, instead of the alt text of the image it replaces.
