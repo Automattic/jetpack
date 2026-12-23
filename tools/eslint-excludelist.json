@@ -159,7 +159,6 @@
 	"projects/packages/premium-analytics/packages/widgets-toolkit/src/components/legend/legend.tsx",
 	"projects/packages/premium-analytics/packages/widgets-toolkit/src/components/report-page/report-empty-state.tsx",
 	"projects/packages/premium-analytics/packages/widgets-toolkit/src/components/widget-loading-overlay/widget-loading-overlay.tsx",
-	"projects/packages/premium-analytics/routes/dashboard/stage.tsx",
 	"projects/packages/protect/routes/dashboard/sections/firewall/settings-card.tsx",
 	"projects/packages/publicize/_inc/components/connection-management/connection-name.tsx",
 	"projects/packages/publicize/_inc/components/connection-management/mark-as-shared.tsx",

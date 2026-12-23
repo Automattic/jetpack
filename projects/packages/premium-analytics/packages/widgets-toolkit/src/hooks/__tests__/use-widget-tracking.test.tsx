@@ -29,9 +29,10 @@ describe( 'use-widget-tracking', () => {
 	} );
 
 	it( 'names a detail page and its tab over the dashboard tab around it', () => {
+		const record = jest.fn();
 		const wrapper = ( { children }: { children: ReactNode } ) => (
 			<DashboardSectionProvider section="ai">
-				<TrackingPageProvider surface="post_detail" section="traffic">
+				<TrackingPageProvider surface="post_detail" section="traffic" record={ record }>
 					{ children }
 				</TrackingPageProvider>
 			</DashboardSectionProvider>
@@ -40,7 +41,7 @@ describe( 'use-widget-tracking', () => {
 
 		result.current( 'jetpack_premium_analytics_widget_drill_down', { depth: 1 } );
 
-		expect( recordEvent ).toHaveBeenCalledWith( 'jetpack_premium_analytics_widget_drill_down', {
+		expect( record ).toHaveBeenCalledWith( 'jetpack_premium_analytics_widget_drill_down', {
 			surface: 'post_detail',
 			section: 'traffic',
 			depth: 1,
