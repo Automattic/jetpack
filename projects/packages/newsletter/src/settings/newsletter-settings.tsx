@@ -87,7 +87,47 @@ let cachedSavedSettings: NewsletterSettings | null = null;
 // Module-level for the same reason: saves still waiting when the visitor
 // switches tabs stay ahead of the ones made after they return.
 let lastAutoSave: Promise< unknown > = Promise.resolve();
-let latestSaveByKey: Record< string, Promise< unknown > > = {};
+let autoSaveSeq = 0;
+let latestSaveSeqByKey: Record< string, number > = {};
+let pendingAutoSaveCount = 0;
+const pendingAutoSaveListeners = new Set< ( count: number ) => void >();
+
+/**
+ * Adjust the count of queued or in-flight auto-saves and notify mounted settings views.
+ *
+ * @param delta - Amount to add to the pending count.
+ */
+function setModulePendingAutoSaves( delta: number ): void {
+	pendingAutoSaveCount = Math.max( 0, pendingAutoSaveCount + delta );
+	for ( const listener of pendingAutoSaveListeners ) {
+		listener( pendingAutoSaveCount );
+	}
+}
+
+/**
+ * Apply refreshed server settings without clobbering keys touched by a newer auto-save.
+ *
+ * @param refreshed  - Server settings just loaded.
+ * @param current    - Previous settings holding any newer auto-save values.
+ * @param refreshSeq - Auto-save sequence number when the refresh was scheduled.
+ * @return Merged settings.
+ */
+function mergeRefreshedSettings(
+	refreshed: NewsletterSettings,
+	current: NewsletterSettings | null,
+	refreshSeq: number
+): NewsletterSettings {
+	if ( ! current ) {
+		return refreshed;
+	}
+	const merged = { ...refreshed };
+	for ( const [ key, seq ] of Object.entries( latestSaveSeqByKey ) ) {
+		if ( seq > refreshSeq ) {
+			merged[ key ] = current[ key ];
+		}
+	}
+	return merged;
+}
 
 /**
  * Test-only: clear the module-level settings caches so each test starts cold.
@@ -100,7 +140,10 @@ export function __resetNewsletterSettingsCacheForTests(): void {
 	cachedSettings = null;
 	cachedSavedSettings = null;
 	lastAutoSave = Promise.resolve();
-	latestSaveByKey = {};
+	autoSaveSeq = 0;
+	latestSaveSeqByKey = {};
+	pendingAutoSaveCount = 0;
+	pendingAutoSaveListeners.clear();
 }
 
 export type NewsletterSettingsBodyProps = {
@@ -205,7 +248,15 @@ export function NewsletterSettingsBody( {
 	const [ isSavingSubscribeModal, setIsSavingSubscribeModal ] = useState( false );
 
 	// Auto-saved sections stage nothing, so count their requests that are still in flight.
-	const [ pendingAutoSaves, setPendingAutoSaves ] = useState( 0 );
+	const [ pendingAutoSaves, setPendingAutoSaves ] = useState( () => pendingAutoSaveCount );
+
+	useEffect( () => {
+		setPendingAutoSaves( pendingAutoSaveCount );
+		pendingAutoSaveListeners.add( setPendingAutoSaves );
+		return () => {
+			pendingAutoSaveListeners.delete( setPendingAutoSaves );
+		};
+	}, [] );
 
 	const hasSubscriptionChanges = Object.keys( subscriptionChanges ).length > 0;
 	const hasSenderNameChanges = Object.keys( senderNameChanges ).length > 0;
@@ -276,19 +327,29 @@ export function NewsletterSettingsBody( {
 	// this refetch runs in the background to refresh values without a spinner —
 	// `isLoading` is only true on the genuine first load.
 	useEffect( () => {
+		let cancelled = false;
+		const refreshSeq = autoSaveSeq;
 		lastAutoSave
 			.then( () => fetchSettings() )
 			.then( ( settings: Record< string, unknown > ) => {
 				const normalized = normalizeSettings( settings );
-				setData( normalized );
+				cachedSavedSettings = mergeRefreshedSettings( normalized, cachedSavedSettings, refreshSeq );
+				cachedSettings = mergeRefreshedSettings( normalized, cachedSettings, refreshSeq );
+				if ( cancelled ) {
+					return;
+				}
+				setData( prev => mergeRefreshedSettings( normalized, prev, refreshSeq ) );
 				setPaywall( normalized.jetpack_paywall_rules );
 				// Server truth on load is both the optimistic value and the saved baseline.
-				setSavedData( normalized );
+				setSavedData( prev => mergeRefreshedSettings( normalized, prev, refreshSeq ) );
 				setIsLoading( false );
 			} )
 			.catch( ( err: Error ) => {
 				// eslint-disable-next-line no-console
 				console.error( 'Newsletter settings load error:', err );
+				if ( cancelled ) {
+					return;
+				}
 				// Only surface a blocking error when there's no cached data to
 				// fall back on; a background refresh failure shouldn't blank a
 				// page that's already rendering.
@@ -297,6 +358,9 @@ export function NewsletterSettingsBody( {
 				}
 				setIsLoading( false );
 			} );
+		return () => {
+			cancelled = true;
+		};
 	}, [] );
 
 	// The sections only exist once settings have loaded, after the router's own
@@ -378,19 +442,26 @@ export function NewsletterSettingsBody( {
 			}
 
 			// Update local state optimistically.
+			if ( cachedSettings ) {
+				cachedSettings = { ...cachedSettings, ...updates };
+			}
 			setData( prev => ( { ...prev, ...updates } ) );
 
 			// Save to backend.
-			setPendingAutoSaves( count => count + 1 );
+			setModulePendingAutoSaves( 1 );
 			// Send one save at a time, so the last click is the last one stored.
+			const seq = ++autoSaveSeq;
 			const save = lastAutoSave.then( () => updateSettings( updates ) );
 			lastAutoSave = save.catch( () => {} );
 			for ( const key of Object.keys( updates ) ) {
-				latestSaveByKey[ key ] = save;
+				latestSaveSeqByKey[ key ] = seq;
 			}
 			save
 				.then( () => {
 					// Advance the saved baseline now that these values are persisted.
+					if ( cachedSavedSettings ) {
+						cachedSavedSettings = { ...cachedSavedSettings, ...updates };
+					}
 					setSavedData( prev => ( { ...prev, ...updates } ) );
 					createSuccessNotice( successMessage );
 				} )
@@ -399,10 +470,22 @@ export function NewsletterSettingsBody( {
 					console.error( 'Newsletter settings auto-save error:', err );
 					createErrorNotice( err.message || __( 'Failed to save settings', 'jetpack-newsletter' ) );
 					// Put back only what this save changed, unless a newer save covers it.
+					if ( cachedSettings ) {
+						const revertedCache = { ...cachedSettings };
+						for ( const key of Object.keys( updates ) ) {
+							if ( latestSaveSeqByKey[ key ] === seq ) {
+								revertedCache[ key ] = cachedSavedSettings?.[ key ];
+							}
+						}
+						cachedSettings = revertedCache;
+					}
 					setData( prev => {
+						if ( ! prev ) {
+							return prev;
+						}
 						const reverted = { ...prev };
 						for ( const key of Object.keys( updates ) ) {
-							if ( latestSaveByKey[ key ] === save ) {
+							if ( latestSaveSeqByKey[ key ] === seq ) {
 								reverted[ key ] = cachedSavedSettings?.[ key ];
 							}
 						}
@@ -410,7 +493,7 @@ export function NewsletterSettingsBody( {
 					} );
 				} )
 				.finally( () => {
-					setPendingAutoSaves( count => count - 1 );
+					setModulePendingAutoSaves( -1 );
 				} );
 		},
 		[ createErrorNotice, createSuccessNotice, data, siteType ]

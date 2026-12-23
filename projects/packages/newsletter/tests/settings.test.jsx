@@ -455,6 +455,61 @@ describe( 'NewsletterSettingsApp', () => {
 			expect( leavePage() ).toBe( false );
 		} );
 
+		it( 'keeps asking while another section is still unsaved after one saves', async () => {
+			updateSettings.mockResolvedValue( {} );
+			await stageSubscribeModalChange();
+			await act( async () => {
+				senderSettingsProps.current.onChange( {
+					jetpack_subscriptions_from_name: 'Unsaved sender',
+				} );
+			} );
+
+			await act( async () => {
+				subscribeModalProps.current.onSave();
+			} );
+			await waitFor( () => expect( subscribeModalProps.current.hasChanges ).toBe( false ) );
+
+			expect( leavePage() ).toBe( true );
+		} );
+
+		it( 'keeps asking after a save fails', async () => {
+			updateSettings.mockRejectedValueOnce( new Error( 'Network error' ) );
+			await stageSubscribeModalChange();
+
+			await act( async () => {
+				subscribeModalProps.current.onSave();
+			} );
+			await waitFor( () => expect( subscribeModalProps.current.isSaving ).toBe( false ) );
+
+			expect( console ).toHaveErrored();
+			expect( subscribeModalProps.current.hasChanges ).toBe( true );
+			expect( leavePage() ).toBe( true );
+		} );
+
+		it( 'stops asking once the changes are saved', async () => {
+			updateSettings.mockResolvedValue( {} );
+			await stageSubscribeModalChange();
+
+			await act( async () => {
+				subscribeModalProps.current.onSave();
+			} );
+			await waitFor( () => {
+				expect( subscribeModalProps.current.hasChanges ).toBe( false );
+			} );
+
+			expect( leavePage() ).toBe( false );
+		} );
+	} );
+
+	describe( 'auto-save', () => {
+		beforeEach( () => {
+			useConnection.mockReturnValue( {
+				hasConnectedOwner: true,
+				isRegistered: true,
+				isUserConnected: true,
+			} );
+		} );
+
 		it( 'keeps an edit made while an auto-save was failing', async () => {
 			let failSave;
 			updateSettings.mockReturnValueOnce(
@@ -535,7 +590,7 @@ describe( 'NewsletterSettingsApp', () => {
 			expect( emailContentProps.current.data.wpcom_featured_image_in_email ).toBe( true );
 		} );
 
-		it( 'goes back to the stored value when two auto-saves of the same setting fail', async () => {
+		it( 'goes back to the stored value when consecutive auto-saves of the same setting fail', async () => {
 			let failSave;
 			updateSettings
 				.mockReturnValueOnce(
@@ -543,11 +598,11 @@ describe( 'NewsletterSettingsApp', () => {
 						failSave = reject;
 					} )
 				)
-				.mockRejectedValueOnce( new Error( 'Network error' ) );
+				.mockRejectedValue( new Error( 'Network error' ) );
 			render( <NewsletterSettingsApp /> );
 			await waitFor( () => expect( emailContentProps.current ).not.toBeNull() );
 
-			for ( const isOn of [ true, false ] ) {
+			for ( const isOn of [ true, false, true ] ) {
 				await act( async () => {
 					emailContentProps.current.onChange( { wpcom_featured_image_in_email: isOn } );
 				} );
@@ -557,53 +612,90 @@ describe( 'NewsletterSettingsApp', () => {
 			} );
 
 			expect( console ).toHaveErrored();
-			expect( updateSettings ).toHaveBeenCalledTimes( 2 );
+			expect( updateSettings ).toHaveBeenCalledTimes( 3 );
 			expect( emailContentProps.current.data.wpcom_featured_image_in_email ).toBe( false );
 		} );
 
-		it( 'keeps asking while another section is still unsaved after one saves', async () => {
-			updateSettings.mockResolvedValue( {} );
-			await stageSubscribeModalChange();
+		it( 'reverts to a value saved while unmounted when a later auto-save fails', async () => {
+			let finishFirstSave;
+			updateSettings
+				.mockReturnValueOnce(
+					new Promise( resolve => {
+						finishFirstSave = resolve;
+					} )
+				)
+				.mockRejectedValueOnce( new Error( 'Network error' ) );
+			const view = render( <NewsletterSettingsBody /> );
+			await waitFor( () => expect( emailContentProps.current ).not.toBeNull() );
+
 			await act( async () => {
-				senderSettingsProps.current.onChange( {
-					jetpack_subscriptions_from_name: 'Unsaved sender',
+				emailContentProps.current.onChange( { wpcom_featured_image_in_email: true } );
+			} );
+			view.unmount();
+			await act( async () => {
+				finishFirstSave( {} );
+			} );
+
+			// Keep the remount refresh pending so revert relies on the updated saved baseline.
+			fetchSettings.mockReturnValueOnce( new Promise( () => {} ) );
+			render( <NewsletterSettingsBody /> );
+			await act( async () => {
+				emailContentProps.current.onChange( { wpcom_featured_image_in_email: false } );
+			} );
+
+			expect( console ).toHaveErrored();
+			expect( emailContentProps.current.data.wpcom_featured_image_in_email ).toBe( true );
+		} );
+
+		it( 'keeps unload warning and save order without clobbering clicks across a tab switch', async () => {
+			let finishFirstSave;
+			let finishRefresh;
+			updateSettings
+				.mockReturnValueOnce(
+					new Promise( resolve => {
+						finishFirstSave = resolve;
+					} )
+				)
+				.mockResolvedValueOnce( {} );
+			const view = render( <NewsletterSettingsBody /> );
+			await waitFor( () => expect( emailContentProps.current ).not.toBeNull() );
+
+			await act( async () => {
+				emailContentProps.current.onChange( { wpcom_featured_image_in_email: true } );
+			} );
+			view.unmount();
+
+			fetchSettings.mockReturnValueOnce(
+				new Promise( resolve => {
+					finishRefresh = resolve;
+				} )
+			);
+			const onDirtyChange = jest.fn();
+			render( <NewsletterSettingsBody onDirtyChange={ onDirtyChange } /> );
+
+			expect( onDirtyChange ).toHaveBeenLastCalledWith( true );
+
+			await act( async () => {
+				emailBylineProps.current.onChange( { jetpack_author_in_email: true } );
+			} );
+			await act( async () => {
+				finishFirstSave( {} );
+			} );
+
+			// The remount refresh waits for the first save, and does not overwrite the new click.
+			expect( fetchSettings ).toHaveBeenCalledTimes( 2 );
+			expect( updateSettings ).toHaveBeenNthCalledWith( 2, { jetpack_author_in_email: true } );
+
+			await act( async () => {
+				finishRefresh( {
+					...defaultSettings,
+					wpcom_featured_image_in_email: true,
+					jetpack_author_in_email: false,
 				} );
 			} );
 
-			await act( async () => {
-				subscribeModalProps.current.onSave();
-			} );
-			await waitFor( () => expect( subscribeModalProps.current.hasChanges ).toBe( false ) );
-
-			expect( leavePage() ).toBe( true );
-		} );
-
-		it( 'keeps asking after a save fails', async () => {
-			updateSettings.mockRejectedValueOnce( new Error( 'Network error' ) );
-			await stageSubscribeModalChange();
-
-			await act( async () => {
-				subscribeModalProps.current.onSave();
-			} );
-			await waitFor( () => expect( subscribeModalProps.current.isSaving ).toBe( false ) );
-
-			expect( console ).toHaveErrored();
-			expect( subscribeModalProps.current.hasChanges ).toBe( true );
-			expect( leavePage() ).toBe( true );
-		} );
-
-		it( 'stops asking once the changes are saved', async () => {
-			updateSettings.mockResolvedValue( {} );
-			await stageSubscribeModalChange();
-
-			await act( async () => {
-				subscribeModalProps.current.onSave();
-			} );
-			await waitFor( () => {
-				expect( subscribeModalProps.current.hasChanges ).toBe( false );
-			} );
-
-			expect( leavePage() ).toBe( false );
+			expect( emailBylineProps.current.data.jetpack_author_in_email ).toBe( true );
+			expect( onDirtyChange ).toHaveBeenLastCalledWith( false );
 		} );
 	} );
 
