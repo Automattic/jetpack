@@ -31,6 +31,11 @@ final class AI_Traffic {
 	const AVAILABLE_FILTER = 'jetpack_premium_analytics_ai_traffic_available';
 
 	/**
+	 * Option through which a site's admins turn the AI tab off, which outranks the flag and the feature.
+	 */
+	const SETTING_OPTION = 'jetpack_premium_analytics_ai_tab';
+
+	/**
 	 * Register the flag, so feature-flag tooling lists it.
 	 *
 	 * @return void
@@ -65,13 +70,14 @@ final class AI_Traffic {
 	}
 
 	/**
-	 * Whether the reader gets the AI and bot traffic surfaces.
+	 * Whether the site gets the AI and bot traffic surfaces unless its admins turned them off.
+	 *
+	 * @since $$next-version$$
 	 *
 	 * @return bool
 	 */
-	public static function is_available() {
-		// Outside the filter, which answers only whether the site has the data.
-		if ( ! Capabilities::current_user_can_view_stats() || ! self::is_turned_on() ) {
+	public static function is_offered() {
+		if ( ! self::is_turned_on() ) {
 			return false;
 		}
 
@@ -85,5 +91,24 @@ final class AI_Traffic {
 		 * @param bool $is_available Whether the site has edge request data.
 		 */
 		return (bool) apply_filters( self::AVAILABLE_FILTER, $is_available );
+	}
+
+	/**
+	 * Whether the site's admins left the AI tab on.
+	 *
+	 * @return bool
+	 */
+	private static function is_left_on() {
+		return (bool) get_option( self::SETTING_OPTION, true );
+	}
+
+	/**
+	 * Whether the reader gets the AI and bot traffic surfaces.
+	 *
+	 * @return bool
+	 */
+	public static function is_available() {
+		// Outside the filter, which answers only whether the site has the data.
+		return Capabilities::current_user_can_view_stats() && self::is_left_on() && self::is_offered();
 	}
 }

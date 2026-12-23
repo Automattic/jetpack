@@ -103,6 +103,10 @@ class Stats_Settings_Test extends BaseTestCase {
 	public function tear_down() {
 		delete_option( Stats_Options::OPTION_NAME );
 		unregister_setting( self::GROUP, Stats_Options::OPTION_NAME );
+		delete_option( AI_Traffic::SETTING_OPTION );
+		unregister_setting( self::GROUP, AI_Traffic::SETTING_OPTION );
+		remove_all_filters( AI_Traffic::AVAILABLE_FILTER );
+		remove_all_filters( 'jetpack_feature_flag_enabled_' . AI_Traffic::FLAG );
 		remove_action( 'rest_api_init', array( Stats_Settings::class, 'register' ) );
 		remove_action( 'rest_api_init', array( $this, 'register_core_settings_route' ), 99 );
 		remove_filter( 'rest_pre_get_setting', array( Stats_Settings::class, 'get_stats_options' ) );
@@ -157,9 +161,31 @@ class Stats_Settings_Test extends BaseTestCase {
 				return $fields;
 			}
 		);
+		$this->rebuild_route();
+	}
+
+	/**
+	 * Register the settings again, after a test changed what the site offers.
+	 *
+	 * @return void
+	 */
+	private function rebuild_route() {
 		unregister_setting( self::GROUP, Stats_Options::OPTION_NAME );
+		unregister_setting( self::GROUP, AI_Traffic::SETTING_OPTION );
 		$GLOBALS['wp_rest_server'] = new WP_REST_Server();
 		do_action( 'rest_api_init' );
+	}
+
+	/**
+	 * Turn the AI tab on, and say whether the site has the data for it.
+	 *
+	 * @param bool $has_data Whether the site has edge request data.
+	 * @return void
+	 */
+	private function turn_on_ai_tab( bool $has_data ) {
+		add_filter( 'jetpack_feature_flag_enabled_' . AI_Traffic::FLAG, '__return_true' );
+		add_filter( AI_Traffic::AVAILABLE_FILTER, $has_data ? '__return_true' : '__return_false' );
+		$this->rebuild_route();
 	}
 
 	/**
@@ -310,6 +336,46 @@ class Stats_Settings_Test extends BaseTestCase {
 		$this->assertSame( array( 'admin_bar' ), $context['fields'] );
 		$this->assertSame( array(), $context['roles'] );
 		$this->assertArrayNotHasKey( 'consent', $context );
+	}
+
+	/**
+	 * @dataProvider provide_ai_tab_offers
+	 *
+	 * @param bool $has_data   Whether the site has the data for the AI tab.
+	 * @param bool $turned_off Whether the site's admins already turned the tab off.
+	 * @param bool $expected   Whether the Settings page offers the AI tab setting.
+	 */
+	#[DataProvider( 'provide_ai_tab_offers' )]
+	public function test_script_data_offers_the_ai_tab_where_the_site_gets_it( $has_data, $turned_off, $expected ) {
+		$this->log_in_as( 'administrator' );
+		update_option( AI_Traffic::SETTING_OPTION, (int) ! $turned_off );
+		$this->turn_on_ai_tab( $has_data );
+
+		$fields = Stats_Settings::add_script_data( array() )['premium_analytics']['stats_settings']['fields'];
+
+		$this->assertSame( $expected, in_array( 'ai_tab', $fields, true ) );
+	}
+
+	/**
+	 * Data provider for test_script_data_offers_the_ai_tab_where_the_site_gets_it.
+	 *
+	 * @return array
+	 */
+	public static function provide_ai_tab_offers() {
+		return array(
+			'gets the tab'                => array( true, false, true ),
+			'gets the tab, turned it off' => array( true, true, true ),
+			'has no data for the tab'     => array( false, false, false ),
+		);
+	}
+
+	public function test_write_turns_the_ai_tab_off() {
+		$this->log_in_as( 'administrator' );
+		$this->turn_on_ai_tab( true );
+
+		$this->post_settings( array( AI_Traffic::SETTING_OPTION => false ) );
+
+		$this->assertFalse( (bool) get_option( AI_Traffic::SETTING_OPTION, true ) );
 	}
 
 	public function test_script_data_carries_nothing_when_the_host_keeps_no_field() {

@@ -1,7 +1,10 @@
 import { useStatsSettings } from '@jetpack-premium-analytics/data';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { reloadPage } from './reload-page';
 import { SettingsForm } from './settings-form';
+
+jest.mock( './reload-page', () => ( { reloadPage: jest.fn() } ) );
 
 jest.mock( '@jetpack-premium-analytics/data', () => ( {
 	...jest.requireActual( '@jetpack-premium-analytics/data' ),
@@ -130,6 +133,23 @@ describe( 'SettingsForm', () => {
 		expect( mockTrackEvent.mock.calls ).toEqual(
 			events.map( event => [ 'jetpack_premium_analytics_settings_changed', event ] )
 		);
+	} );
+
+	it.each( [
+		[ 'reloads the page once the AI tab is saved', 'Show the AI tab', 1 ],
+		[ 'stays on the page once another setting is saved', 'Include a small chart in admin bar', 0 ],
+	] )( '%s', async ( _title, toggle, reloads ) => {
+		setScriptData( [ 'admin_bar', 'ai_tab' ] );
+		useStatsSettingsMock.mockReturnValue( {
+			settings: { ...SETTINGS, ai_tab: true },
+			isError: false,
+			saveChange: jest.fn().mockResolvedValue( undefined ),
+		} );
+
+		render( <SettingsForm /> );
+		await userEvent.click( screen.getByRole( 'checkbox', { name: toggle } ) );
+
+		expect( reloadPage ).toHaveBeenCalledTimes( reloads );
 	} );
 
 	it( 'records nothing when the site refuses the save', async () => {

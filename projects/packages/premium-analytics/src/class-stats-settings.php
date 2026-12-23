@@ -37,6 +37,13 @@ final class Stats_Settings {
 	private const CONSENT = 'consent';
 
 	/**
+	 * The AI tab's entry in the host's list, which the route offers as its own setting.
+	 *
+	 * @var string
+	 */
+	private const AI_TAB = 'ai_tab';
+
+	/**
 	 * The `stats_options` fields the Settings page edits. The option also holds internal state, which the route never exposes.
 	 *
 	 * @var string[]
@@ -148,25 +155,41 @@ final class Stats_Settings {
 				)
 			);
 		}
+		if ( in_array( self::AI_TAB, $fields, true ) ) {
+			register_setting(
+				self::GROUP,
+				AI_Traffic::SETTING_OPTION,
+				array(
+					'type'              => 'boolean',
+					'default'           => true,
+					'show_in_rest'      => true,
+					'sanitize_callback' => 'rest_sanitize_boolean',
+					'description'       => __( 'Whether Stats shows the AI tab.', 'jetpack-premium-analytics-pkg' ),
+				)
+			);
+		}
 		add_filter( 'rest_pre_get_setting', array( __CLASS__, 'get_stats_options' ), 10, 2 );
 		add_filter( 'rest_pre_update_setting', array( __CLASS__, 'update_stats_options' ), 10, 3 );
 		add_filter( 'rest_request_after_callbacks', array( __CLASS__, 'report_update_error' ) );
 	}
 
 	/**
-	 * What the site offers: the `stats_options` fields and the consent card, less any the host leaves out.
+	 * What the site offers: the `stats_options` fields, the consent card, and the AI tab where the site gets it, less any the host leaves out.
 	 *
 	 * @return string[]
 	 */
 	private static function get_fields() {
 		$fields = array_merge( self::FIELDS, array( self::CONSENT ) );
+		if ( AI_Traffic::is_offered() ) {
+			$fields[] = self::AI_TAB;
+		}
 
 		/**
 		 * Filters the Stats settings the dashboard's Settings page and the settings route offer, and whether the page shows the visitor consent card.
 		 *
 		 * @since 0.16.0
 		 *
-		 * @param string[] $fields `admin_bar`, `roles`, `count_roles` and `consent`.
+		 * @param string[] $fields `admin_bar`, `roles`, `count_roles` and `consent`, then `ai_tab` where the site gets the AI tab.
 		 */
 		$kept = apply_filters( self::FIELDS_FILTER, $fields );
 
