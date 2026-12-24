@@ -26,7 +26,7 @@ class WPCOM_Feature_Definitions_Test extends TestCase {
 	 */
 	private static function get_jetpack_catalog() {
 		return array(
-			'activity-log'  => array(
+			'activity-log'      => array(
 				'name'            => 'Activity Log',
 				'paid_highlights' => array(
 					'30 days of history with VaultPress Backup or Jetpack Security, a full year with Jetpack Complete',
@@ -34,26 +34,26 @@ class WPCOM_Feature_Definitions_Test extends TestCase {
 				),
 				'paid_feature'    => 'full-activity-log',
 			),
-			'backup'        => array(
+			'backup'            => array(
 				'paid_highlights' => array( 'Real-time backups of your files, database and WooCommerce orders', 'One-click restores, even from the Jetpack mobile app', 'Move your site to any host without a developer' ),
 			),
-			'boost'         => array(
+			'boost'             => array(
 				'name'         => 'Boost',
 				'paid_feature' => '',
 			),
-			'jetpack-ai'    => array(
+			'jetpack-ai'        => array(
 				'free_highlights' => array( 'Generate, rewrite and translate in the editor' ),
 				'paid_highlights' => array( 'Generate a logo for your site', 'Priority support' ),
 			),
-			'jetpack-forms' => array(
+			'jetpack-forms'     => array(
 				'description'      => 'From quick contact forms to multistep surveys, everything you need is included.',
 				'long_description' => 'Break long forms into steps with a progress bar, and get every response by email and in your dashboard, with no limit on responses. Upgrade to add secure file uploads that keep harmful files off your server.',
 				'free_highlights'  => array( 'Unlimited responses, by email and in your dashboard', 'Multi-step forms with a progress bar' ),
 				'paid_highlights'  => array( 'Secure file uploads that keep harmful files off your server', 'Visitors’ files stay private, visible only to you and your editors', 'Up to 10 files per field, 20 MB each' ),
 				'paid_feature'     => 'field-file',
 			),
-			'monetize'      => array( 'paid_feature' => '' ),
-			'newsletter'    => array(
+			'monetize'          => array( 'paid_feature' => '' ),
+			'newsletter'        => array(
 				'free_highlights' => array(
 					'No limit on subscribers or email sends',
 					'Import up to 100 subscribers',
@@ -64,15 +64,25 @@ class WPCOM_Feature_Definitions_Test extends TestCase {
 				'paid_highlights' => array( 'Import as many subscribers as you like', 'Paid newsletter with a 2% fee on subscriptions' ),
 				'paid_feature'    => '',
 			),
-			'podcast'       => array( 'paid_feature' => '' ),
-			'search'        => array(
+			'podcast'           => array( 'paid_feature' => '' ),
+			'protect-dashboard' => array(
+				'description'      => 'Get warned about vulnerable plugins and stop login attacks on your site.',
+				'long_description' => 'Login attacks are blocked automatically, and you can block specific IP addresses yourself.',
+				'free_highlights'  => array( 'Daily checks for known vulnerabilities', 'Automatic blocking of login attacks', 'Block IP addresses yourself' ),
+				'paid_highlights'  => array( 'Daily malware scanning with one-click fixes for most threats', 'Automatic firewall rules that block harmful requests', 'Instant email alerts when a threat is found' ),
+			),
+			'search'            => array(
 				'paid_highlights'     => array( 'AI Answers' ),
 				'included_highlights' => array( 'Results as visitors type', 'AI Answers' ),
 			),
-			'social'        => array(
+			'social'            => array(
 				'paid_highlights' => array( 'Tailor the message and media for each network' ),
 			),
-			'videopress'    => array(
+			'stats'             => array(
+				'free_highlights' => array( 'Views, visitors and top posts', 'Referrers and visitor countries' ),
+				'paid_highlights' => array( 'UTM tracking to see which campaigns bring you traffic', 'Device stats to see how visitors browse your site', 'Region and city locations, beyond country level' ),
+			),
+			'videopress'        => array(
 				'free_highlights' => array( 'Host one video', 'Ad-free playback up to 4K', 'Match the player to your brand' ),
 				'paid_highlights' => array( 'Host unlimited videos', 'Up to 1TB of video storage' ),
 			),
@@ -86,11 +96,11 @@ class WPCOM_Feature_Definitions_Test extends TestCase {
 	 */
 	public static function provide_wpcom_fields() {
 		return array(
-			'activity-log'     => array(
+			'activity-log'      => array(
 				'activity-log',
 				array( 'paid_highlights' => array( 'Filter events by activity type and date range' ) ),
 			),
-			'backup'           => array(
+			'backup'            => array(
 				'backup',
 				array(
 					'description'         => 'Real-time backups and one-click restores, with the Business and Commerce plans.',
@@ -99,11 +109,11 @@ class WPCOM_Feature_Definitions_Test extends TestCase {
 					'paid_highlights'     => array( 'Real-time backups of every change, plus a full daily backup', 'Restore to any point in one click, or download a backup' ),
 				),
 			),
-			'jetpack-ai'       => array(
+			'jetpack-ai'        => array(
 				'jetpack-ai',
 				array( 'included_highlights' => array( 'Generate, rewrite and translate in the editor', 'Generate a logo for your site' ) ),
 			),
-			'jetpack-forms'    => array(
+			'jetpack-forms'     => array(
 				'jetpack-forms',
 				array(
 					'description'               => 'Build contact forms and get every response by email and in your dashboard.',
@@ -124,8 +134,8 @@ class WPCOM_Feature_Definitions_Test extends TestCase {
 					),
 				),
 			),
-			'monetize'         => array( 'monetize', array( 'paid_feature' => 'wordads' ) ),
-			'newsletter'       => array(
+			'monetize'          => array( 'monetize', array( 'paid_feature' => 'wordads' ) ),
+			'newsletter'        => array(
 				'newsletter',
 				array(
 					'free_highlights'     => array(
@@ -143,17 +153,29 @@ class WPCOM_Feature_Definitions_Test extends TestCase {
 					'paid_feature'        => 'recurring-payments',
 				),
 			),
-			'podcast'          => array( 'podcast', array( 'paid_feature' => 'podcasting' ) ),
-			'search'           => array( 'search', array( 'included_highlights' => array() ) ),
-			'social'           => array(
+			'podcast'           => array( 'podcast', array( 'paid_feature' => 'podcasting' ) ),
+			'protect-dashboard' => array(
+				'protect-dashboard',
+				array(
+					'long_description' => 'Your WordPress version, plugins and themes are checked daily against a database of known vulnerabilities, with results in your dashboard. Login attacks are blocked automatically, and WordPress.com provides a firewall for your site.',
+					'free_highlights'  => array( 'Daily checks for known vulnerabilities', 'Automatic blocking of login attacks' ),
+					'paid_highlights'  => array( 'Daily malware scanning with one-click fixes for most threats', 'Instant email alerts when a threat is found' ),
+				),
+			),
+			'search'            => array( 'search', array( 'included_highlights' => array() ) ),
+			'social'            => array(
 				'social',
 				array( 'included_highlights' => array( 'Unlimited shares', 'Automatic sharing when you publish', 'Facebook, Instagram, Threads, Bluesky, LinkedIn and more' ) ),
 			),
-			'videopress'       => array(
+			'stats'             => array(
+				'stats',
+				array( 'included_highlights' => array( 'Views, visitors and top posts', 'Referrers and visitor countries' ) ),
+			),
+			'videopress'        => array(
 				'videopress',
 				array( 'included_highlights' => array( 'Host unlimited videos', 'Ad-free playback up to 4K', 'Match the player to your brand' ) ),
 			),
-			'boost, unchanged' => array( 'boost', array() ),
+			'boost, unchanged'  => array( 'boost', array() ),
 		);
 	}
 
