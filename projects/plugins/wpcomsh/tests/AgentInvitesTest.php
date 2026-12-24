@@ -5,24 +5,18 @@
  * @package wpcomsh
  */
 
-namespace AgentsAPI\Core\Database\Chat;
+use Automattic\Jetpack\Connection\Manager;
+use PHPUnit\Framework\Attributes\CoversFunction;
 
-if ( ! function_exists( __NAMESPACE__ . '\agents_invite_summary' ) ) {
-	/**
-	 * Stand-in for the Agents API function, which the site's own plugin provides.
-	 */
-	function agents_invite_summary() {
-		return 'You are invited to #team.';
-	}
-}
+require_once __DIR__ . '/lib/agents-api-stand-in.php';
 
 /**
  * Tests sending an Agents API invite through WordPress.com.
  *
  * @covers ::wpcomsh_deliver_agent_invite
  */
-#[\PHPUnit\Framework\Attributes\CoversFunction( 'wpcomsh_deliver_agent_invite' )]
-class AgentInvitesTest extends \WP_UnitTestCase {
+#[CoversFunction( 'wpcomsh_deliver_agent_invite' )]
+class AgentInvitesTest extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 
 	/**
@@ -31,8 +25,9 @@ class AgentInvitesTest extends \WP_UnitTestCase {
 	public function test_people_new_to_the_site_are_invited_on_wordpress_com() {
 		$admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
 		wp_set_current_user( $admin );
-		\Jetpack_Options::update_option( 'id', 123 );
-		\Jetpack_Options::update_option( 'user_tokens', array( $admin => "key.secret.$admin" ) );
+		update_option( 'jetpack_options', array( 'id' => 123 ) );
+		update_option( 'jetpack_private_options', array( 'user_tokens' => array( $admin => "key.secret.$admin" ) ) );
+		( new Manager() )->reset_connection_status();
 		$requests = array();
 		$result   = array( 'success' => true );
 		add_filter(
@@ -41,7 +36,7 @@ class AgentInvitesTest extends \WP_UnitTestCase {
 				$requests[ wp_parse_url( $url, PHP_URL_PATH ) ] = json_decode( $args['body'], true );
 				return array(
 					'response' => array( 'code' => 200 ),
-					'body'     => wp_json_encode( array( $result ) ),
+					'body'     => wp_json_encode( array( $result ), JSON_UNESCAPED_SLASHES ),
 				);
 			},
 			10,
