@@ -157,7 +157,23 @@ class WPCOMSH_Recovery_Mode_Sync {
 	public static function watch_wpcom_request() {
 		if ( self::has_unresolved_error() ) {
 			add_action( 'shutdown', array( __CLASS__, 'capture_resolved' ) );
+			// The JSON API announces a request before it runs, so the status is not known yet.
+			add_filter( 'status_header', array( __CLASS__, 'ignore_failed_request' ), 10, 2 );
 		}
+	}
+
+	/**
+	 * Stop a request that ends with a server error from resolving the last error.
+	 *
+	 * @param string $status_header Status header, returned unchanged.
+	 * @param int    $code          HTTP status code.
+	 * @return string
+	 */
+	public static function ignore_failed_request( $status_header, $code ) {
+		if ( $code >= 500 ) {
+			remove_action( 'shutdown', array( __CLASS__, 'capture_resolved' ) );
+		}
+		return $status_header;
 	}
 
 	/**
@@ -189,7 +205,8 @@ class WPCOMSH_Recovery_Mode_Sync {
 		if ( ! self::has_unresolved_error() || get_transient( self::RESOLVED_ATTEMPT_TRANSIENT ) ) {
 			return;
 		}
-		set_transient( self::RESOLVED_ATTEMPT_TRANSIENT, 1, HOUR_IN_SECONDS );
+		// Also limits posts from a site where wp-admin crashes but wpcom requests work.
+		set_transient( self::RESOLVED_ATTEMPT_TRANSIENT, 1, 5 * MINUTE_IN_SECONDS );
 
 		$now = time();
 		self::snapshot();
