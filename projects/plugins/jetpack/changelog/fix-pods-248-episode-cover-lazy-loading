@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Podcast Episode block: Stop lazy loading square cover art that shows near the top of the page.
