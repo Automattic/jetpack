@@ -70,8 +70,7 @@ function isAcceptedCsvFile( file: File ): boolean {
 type TabValue = 'manual' | 'upload' | 'substack';
 
 /**
- * Consent + large-import notice shown under both the manual and CSV entry forms, mirroring the copy
- * Calypso shows on its own Add Subscribers flow.
+ * Consent + large-import review notice shown under both the manual and CSV entry forms.
  *
  * @return Two-paragraph notice.
  */
@@ -85,7 +84,7 @@ function ImportConsentNotice(): JSX.Element {
 		>
 			<Text variant="body-sm">
 				{ __(
-					'Imports of more than 10,000 subscribers will go through a manual review before being added to your site.',
+					'Large subscriber imports may need a manual review. During the review, new imports and newsletter emails are paused.',
 					'jetpack-newsletter'
 				) }
 			</Text>
