@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Add Nano (XNO) to the supported currencies, so amounts in XNO are formatted with the Ӿ sign instead of falling back to USD.
