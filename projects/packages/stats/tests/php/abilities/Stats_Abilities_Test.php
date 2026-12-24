@@ -1993,7 +1993,7 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	}
 
 	/**
-	 * Catches the download reading the plan-limited visits route, or choosing its own dates.
+	 * Catches the download reading the plan-limited visits route, choosing its own dates, or refusing a limited plan.
 	 */
 	public function test_download_history_reads_a_page_of_the_export_route(): void {
 		$requests = $this->filter_wpcom_stats(
@@ -2010,6 +2010,7 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 				),
 			)
 		);
+		Current_Plan::update_from_site_record( array( 'plan' => array( 'features' => array( 'active' => array( 'akismet' ) ) ) ) );
 
 		$result = Stats_Abilities::download_history(
 			array(
@@ -2017,6 +2018,8 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 				'page'   => 2,
 			)
 		);
+
+		delete_option( 'jetpack_active_plan' );
 		$this->assert_matches_output_schema( 'jetpack-stats/download-history', $result );
 
 		$this->assertSame(
