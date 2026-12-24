@@ -34,6 +34,7 @@ jest.mock( '../src/settings/sections', () => ( {
 	EmailDefaultsSection: () => <div data-testid="email-defaults-section" />,
 	EmailReplyToSettingsSection: () => <div data-testid="email-reply-to-settings-section" />,
 	EmailSenderSettingsSection: () => <div data-testid="email-sender-settings-section" />,
+	EmailTrackingSection: () => <div data-testid="email-tracking-section" />,
 	LegacySubscriptionsSection: () => <div data-testid="legacy-subscriptions-section" />,
 	NewsletterCategoriesSection: () => <div data-testid="newsletter-categories-section" />,
 	NewsletterSection: () => <div data-testid="newsletter-section" />,
