@@ -1515,9 +1515,10 @@ class Main_Features {
 			}
 
 			// Blaze registers no page on a site it can't run on, such as one that hasn't launched.
-			if ( 'blaze' === $slug && ! $local && self::is_site_ineligible_for_blaze() ) {
+			$blaze_blocker = 'blaze' === $slug && ! $local ? self::get_site_blaze_blocker() : null;
+			if ( $blaze_blocker ) {
 				unset( $definition['admin_page'] );
-				if ( ( new Status() )->is_coming_soon() ) {
+				if ( 'site_not_eligible' === $blaze_blocker && ( new Status() )->is_coming_soon() ) {
 					$definition['setup_note'] = __( 'Launch your site to use Blaze Ads.', 'jetpack-my-jetpack' );
 				}
 			}
@@ -1614,14 +1615,19 @@ class Main_Features {
 	}
 
 	/**
-	 * Whether Blaze can't run on this site, whoever the user is.
+	 * Why Blaze can't run on this site, whoever the user is.
 	 *
-	 * @return bool
+	 * @return string|null Blaze's reason, or null when the site can run it or only the user can't.
 	 */
-	private static function is_site_ineligible_for_blaze() {
+	private static function get_site_blaze_blocker() {
 		$blaze = 'Automattic\Jetpack\Blaze';
-		// @phan-suppress-next-line PhanUndeclaredClassReference -- optional Blaze package, guarded by method_exists.
-		return method_exists( $blaze, 'should_initialize' ) && 'site_not_eligible' === $blaze::should_initialize()['reason'];
+		// @phan-suppress-next-line PhanUndeclaredClassReference -- optional Blaze package, which is what this checks.
+		if ( ! method_exists( $blaze, 'should_initialize' ) ) {
+			return null;
+		}
+
+		$reason = $blaze::should_initialize()['reason'];
+		return in_array( $reason, array( 'initialization_disabled', 'sync_disabled', 'site_not_eligible' ), true ) ? $reason : null;
 	}
 
 	/**

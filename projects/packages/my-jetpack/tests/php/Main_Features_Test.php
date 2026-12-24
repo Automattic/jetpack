@@ -1356,7 +1356,7 @@ class Main_Features_Test extends TestCase {
 	}
 
 	/**
-	 * Blaze registers no page where the site isn't eligible, so Features must not link to it.
+	 * Blaze registers no page on a site it can't run on, so Features must not link to it.
 	 *
 	 * @dataProvider provide_blaze_eligibility
 	 * @runInSeparateProcess
@@ -1370,7 +1370,7 @@ class Main_Features_Test extends TestCase {
 	#[DataProvider( 'provide_blaze_eligibility' )]
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_blaze_links_to_its_page_only_on_an_eligible_site( $reason, $coming_soon, $links, $note ) {
+	public function test_blaze_links_to_its_page_only_where_the_site_can_run_it( $reason, $coming_soon, $links, $note ) {
 		require_once __DIR__ . '/stubs/class-blaze.php';
 		$GLOBALS['my_jetpack_test_blaze_reason'] = $reason;
 		Cache::clear();
@@ -1383,7 +1383,7 @@ class Main_Features_Test extends TestCase {
 	}
 
 	/**
-	 * Data provider for test_blaze_links_to_its_page_only_on_an_eligible_site.
+	 * Data provider for test_blaze_links_to_its_page_only_where_the_site_can_run_it.
 	 *
 	 * @return array[]
 	 */
@@ -1392,6 +1392,8 @@ class Main_Features_Test extends TestCase {
 			'eligible'                  => array( null, false, true, '' ),
 			'not launched'              => array( 'site_not_eligible', true, false, 'Launch your site to use Blaze Ads.' ),
 			'ineligible once live'      => array( 'site_not_eligible', false, false, '' ),
+			'turned off by a filter'    => array( 'initialization_disabled', true, false, '' ),
+			'sync is off'               => array( 'sync_disabled', true, false, '' ),
 			'only the user is at fault' => array( 'user_not_connected', true, true, '' ),
 		);
 	}
