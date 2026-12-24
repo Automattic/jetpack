@@ -156,7 +156,8 @@ class WPCOMSH_Recovery_Mode_Sync {
 	 */
 	public static function watch_wpcom_request() {
 		if ( self::has_unresolved_error() ) {
-			add_action( 'shutdown', array( __CLASS__, 'capture_resolved' ) );
+			// Run last, so that a crash in another shutdown callback, which core does not report, prevents it.
+			add_action( 'shutdown', array( __CLASS__, 'capture_resolved' ), PHP_INT_MAX );
 			// The JSON API announces a request before it runs, so the status is not known yet.
 			add_filter( 'status_header', array( __CLASS__, 'ignore_failed_request' ), 10, 2 );
 		}
@@ -171,7 +172,7 @@ class WPCOMSH_Recovery_Mode_Sync {
 	 */
 	public static function ignore_failed_request( $status_header, $code ) {
 		if ( $code >= 500 ) {
-			remove_action( 'shutdown', array( __CLASS__, 'capture_resolved' ) );
+			remove_action( 'shutdown', array( __CLASS__, 'capture_resolved' ), PHP_INT_MAX );
 		}
 		return $status_header;
 	}
