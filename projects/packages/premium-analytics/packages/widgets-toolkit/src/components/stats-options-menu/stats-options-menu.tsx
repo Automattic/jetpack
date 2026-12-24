@@ -6,7 +6,7 @@ import { getSectionOrder } from '@jetpack-premium-analytics/data';
 import { Icon, IconButton, Menu } from '@jetpack-premium-analytics/externals';
 import { safeHttpUrl } from '@jetpack-premium-analytics/ui';
 import { __ } from '@wordpress/i18n';
-import { close, chevronUpDown, cog, comment, moreVertical, pencil } from '@wordpress/icons';
+import { close, chevronUpDown, cog, comment, moreVertical, pencil, unseen } from '@wordpress/icons';
 import { Link as RouteLink, useLinkProps } from '@wordpress/route';
 import { Fragment, useCallback, useState, type ReactNode } from 'react';
 /**
@@ -21,8 +21,10 @@ import { canSendFeedback } from './can-send-feedback';
 import { getClassicStatsUrl } from './classic-stats-url';
 import { FeedbackModal } from './feedback-modal';
 import { SwitchOffDialog } from './switch-off-dialog';
+import { TurnOffAiTabDialog } from './turn-off-ai-tab-dialog';
 
 const SETTINGS_PATH = '/settings';
+const AI_SECTION = 'ai';
 
 /**
  * The menu's link to the Settings page, with the report window and the tab to return to.
@@ -94,9 +96,9 @@ type StatsOptionsMenuProps = {
 
 /**
  * The Stats options menu of a Premium Analytics page: arranging the layout and the
- * tabs, where the page has them, the Settings page and, apart from them, feedback
- * and the way back to classic Stats. After the configurations design (WOOA7S-2055)
- * less its Usage entry.
+ * tabs, where the page has them, the Settings page, turning the AI tab off on that tab
+ * and, apart from them, feedback and the way back to classic Stats. After the
+ * configurations design (WOOA7S-2055) less its Usage entry.
  *
  * `WidgetDashboard.Actions` takes no items, so these cannot join its overflow menu (WOOA7S-2098).
  *
@@ -114,6 +116,7 @@ export function StatsOptionsMenu( {
 	const [ isFeedbackOpen, setIsFeedbackOpen ] = useState( false );
 	const [ isSwitchOffOpen, setIsSwitchOffOpen ] = useState( false );
 	const [ isArrangingTabs, setIsArrangingTabs ] = useState( false );
+	const [ isTurningOffAiTab, setIsTurningOffAiTab ] = useState( false );
 	const canArrangeTabs = !! tabs && tabs.items.length > 1;
 
 	// The opt-in is a site setting, so switching it off takes the same capability; and it
@@ -121,7 +124,9 @@ export function StatsOptionsMenu( {
 	const canSwitchOff = currentUserCan( 'manage_options' ) && null !== getClassicStatsUrl();
 	const canGiveFeedback = isSiteConnected && canSendFeedback();
 	// Present only for users who can manage the settings, on sites where the dashboard owns them.
-	const hasSettings = !! getScriptData()?.premium_analytics?.stats_settings;
+	const statsSettings = getScriptData()?.premium_analytics?.stats_settings;
+	const hasSettings = !! statsSettings;
+	const canTurnOffAiTab = section === AI_SECTION && !! statsSettings?.fields?.includes( 'ai_tab' );
 
 	const openFeedback = useCallback( () => {
 		trackEvent( 'jetpack_premium_analytics_feedback_open', { source: 'menu' } );
@@ -142,6 +147,8 @@ export function StatsOptionsMenu( {
 		setIsArrangingTabs( true );
 	}, [ section, tabs, trackEvent ] );
 	const closeArrangeTabs = useCallback( () => setIsArrangingTabs( false ), [] );
+	const openTurnOffAiTab = useCallback( () => setIsTurningOffAiTab( true ), [] );
+	const closeTurnOffAiTab = useCallback( () => setIsTurningOffAiTab( false ), [] );
 
 	const slotPromo = usePromoSlot( 'options-menu' );
 	const promo = withPromo ? slotPromo : null;
@@ -192,7 +199,20 @@ export function StatsOptionsMenu( {
 		},
 		{
 			id: 'settings',
-			items: [ hasSettings && <SettingsMenuItem key="settings" disabled={ ! isSiteConnected } /> ],
+			items: [
+				hasSettings && <SettingsMenuItem key="settings" disabled={ ! isSiteConnected } />,
+				canTurnOffAiTab && (
+					<Menu.Item
+						key="turn-off-ai-tab"
+						prefix={ <Icon icon={ unseen } /> }
+						onClick={ openTurnOffAiTab }
+					>
+						<Menu.ItemLabel>
+							{ __( 'Turn off AI tab', 'jetpack-premium-analytics-pkg' ) }
+						</Menu.ItemLabel>
+					</Menu.Item>
+				),
+			],
 		},
 		{
 			id: 'promo',
@@ -263,6 +283,7 @@ export function StatsOptionsMenu( {
 			{ isFeedbackOpen && <FeedbackModal source="menu" onClose={ closeFeedback } /> }
 			{ isSwitchOffOpen && <SwitchOffDialog onClose={ closeSwitchOff } /> }
 			{ isArrangingTabs && tabs && <ArrangeTabsDialog { ...tabs } onClose={ closeArrangeTabs } /> }
+			{ isTurningOffAiTab && <TurnOffAiTabDialog onClose={ closeTurnOffAiTab } /> }
 		</>
 	);
 }

@@ -177,7 +177,7 @@ export {
 	withDefaultComparison,
 } from './defaults';
 export { downloadReport, fetchStatsProxy } from './api';
-export { disableDashboard } from './api';
+export { disableDashboard, turnOffAiTab } from './api';
 export { submitStatsUserFeedback, type StatsFeedbackRating, type StatsUserFeedback } from './api';
 export type {
 	DownloadReportParams,
