@@ -115,6 +115,28 @@ class RecoveryModeSyncTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A plugin can still crash the request while it shuts down.
+	 */
+	public function test_error_is_resolved_after_other_shutdown_callbacks() {
+		$this->record_fatal_email( time() - 60 );
+
+		remove_all_actions( 'shutdown' );
+		do_action( 'wpcom_json_api_output', 'sites:X' );
+		$posts_before_the_end = null;
+		add_action(
+			'shutdown',
+			function () use ( &$posts_before_the_end ) {
+				$posts_before_the_end = count( $this->posts );
+			},
+			PHP_INT_MAX - 1
+		);
+		do_action( 'shutdown' );
+
+		$this->assertSame( 0, $posts_before_the_end );
+		$this->assertCount( 1, $this->posts );
+	}
+
+	/**
 	 * A failed post is retried, but not on every request.
 	 */
 	public function test_failed_post_is_retried_after_the_throttle() {
