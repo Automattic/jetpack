@@ -225,21 +225,28 @@ class Backup_Product_Test extends TestCase {
 	 *
 	 * @dataProvider provide_wpcom_ownership
 	 *
-	 * @param string[] $features The stored plan's active features.
+	 * @param string   $host     The host: 'simple' or 'atomic'.
+	 * @param string[] $features The site's active features.
 	 * @param bool     $expected Whether the site owns Backup.
 	 */
 	#[DataProvider( 'provide_wpcom_ownership' )]
-	public function test_is_owned_on_wpcom_follows_daily_backups( $features, $expected ) {
+	public function test_is_owned_on_wpcom_follows_daily_backups( $host, $features, $expected ) {
 		$no_standalone = static function ( $plugins ) {
 			return array_diff_key( $plugins, array_flip( Backup::$plugin_filename ) );
 		};
 		add_filter( 'all_plugins', $no_standalone );
 		Jetpack_Options::update_option( 'active_modules', array() );
-		Constants::set_constant( 'ATOMIC_SITE_ID', 123 );
-		Constants::set_constant( 'ATOMIC_CLIENT_ID', 123 );
-		Constants::set_constant( 'WPCOMSH__PLUGIN_FILE', '/tmp/wpcomsh/wpcomsh.php' );
+		if ( 'simple' === $host ) {
+			Constants::set_constant( 'IS_WPCOM', true );
+			$GLOBALS['my_jetpack_test_site_features'] = $features;
+		} else {
+			Constants::set_constant( 'ATOMIC_SITE_ID', 123 );
+			Constants::set_constant( 'ATOMIC_CLIENT_ID', 123 );
+			Constants::set_constant( 'WPCOMSH__PLUGIN_FILE', '/tmp/wpcomsh/wpcomsh.php' );
+			// The feature lookup fails here, so the stored plan has to answer.
+			update_option( 'jetpack_active_plan', array( 'features' => array( 'active' => $features ) ) );
+		}
 		StatusCache::clear();
-		update_option( 'jetpack_active_plan', array( 'features' => array( 'active' => $features ) ) );
 
 		$owned = Backup::is_owned();
 		remove_filter( 'all_plugins', $no_standalone );
@@ -253,8 +260,10 @@ class Backup_Product_Test extends TestCase {
 	 */
 	public static function provide_wpcom_ownership() {
 		return array(
-			'Personal or Premium' => array( array( 'backups' ), true ),
-			'no backups'          => array( array(), false ),
+			'atomic, Personal or Premium' => array( 'atomic', array( 'backups' ), true ),
+			'atomic, no backups'          => array( 'atomic', array(), false ),
+			'simple, Personal or Premium' => array( 'simple', array( 'backups' ), true ),
+			'simple, no backups'          => array( 'simple', array(), false ),
 		);
 	}
 

@@ -145,7 +145,12 @@ class Backup extends Hybrid_Product {
 	 * @return bool
 	 */
 	public static function is_owned() {
-		return parent::is_owned() || ( ( new Host() )->is_wpcom_platform() && static::has_plan_on_record( false ) );
+		$host = new Host();
+
+		// Simple has no stored plan, and on Atomic the stored plan still answers if the feature lookup fails.
+		return parent::is_owned()
+			|| ( $host->is_wpcom_simple() && static::does_site_have_feature( static::$feature_identifying_paid_plan ) )
+			|| ( $host->is_woa_site() && static::has_plan_on_record( false ) );
 	}
 
 	/**
