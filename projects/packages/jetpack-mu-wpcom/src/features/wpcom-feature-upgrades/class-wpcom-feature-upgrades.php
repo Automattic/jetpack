@@ -7,6 +7,8 @@
 
 namespace Automattic\Jetpack\Jetpack_Mu_Wpcom;
 
+use Automattic\Jetpack\Constants;
+
 /**
  * Answers the `jetpack_feature_upgrade` and `jetpack_my_jetpack_plan_urls` filters of My Jetpack and the Monetize page with WordPress.com's plans.
  */
@@ -114,7 +116,7 @@ class WPCOM_Feature_Upgrades {
 			return array( 'url' => '' ) + $upgrade;
 		}
 
-		if ( ! isset( self::PAGES[ $slug ] ) && ! isset( self::PLAN_FEATURES[ $slug ] ) && ! isset( self::PRODUCTS[ $slug ] ) ) {
+		if ( ! isset( self::PAGES[ $slug ] ) && ! isset( self::PLAN_FEATURES[ $slug ] ) && ! self::sells_product( $slug ) ) {
 			return $upgrade;
 		}
 
@@ -148,6 +150,17 @@ class WPCOM_Feature_Upgrades {
 			'name' => 'WordPress.com', // Product name, do not translate.
 			'url'  => self::add_source( self::get_plan_upgrade_url( self::PLAN_FEATURES[ $slug ], $back_url, admin_url( 'admin.php?page=my-jetpack' ) ), $source ),
 		);
+	}
+
+	/**
+	 * Whether WordPress.com sells a feature on its own, and the site's Jetpack still offers the free version beside that.
+	 *
+	 * @param string $slug The My Jetpack feature slug.
+	 * @return bool
+	 */
+	private static function sells_product( $slug ) {
+		// Before 16.6-a.2, My Jetpack hides Start for free once a host sells Search, and these plans offer it nowhere else.
+		return isset( self::PRODUCTS[ $slug ] ) && version_compare( (string) Constants::get_constant( 'JETPACK__VERSION' ), '16.6-a.2', '>=' );
 	}
 
 	/**
