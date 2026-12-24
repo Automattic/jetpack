@@ -15,6 +15,8 @@ import type { MyJetpackModule } from '../../../../types';
 import type { FeatureState } from '../feature-state';
 
 const mockRun = jest.fn< Promise< boolean >, [ unknown ] >( () => Promise.resolve( true ) );
+const mockStartForFree = jest.fn();
+let mockStartingForFree = false;
 const mockSetModuleActive = jest.fn();
 
 jest.mock( '../../../../utils/reload-page', () => ( {
@@ -42,6 +44,11 @@ jest.mock( '../use-main-features', () => ( {
 		isBusy: mockBusy,
 	} ),
 	useInstallError: ( plugin: string ) => ( plugin ? mockInstallError : null ),
+} ) );
+
+jest.mock( '../../../../data/products/use-start-search-for-free', () => () => ( {
+	start: mockStartForFree,
+	isBusy: mockStartingForFree,
 } ) );
 
 jest.mock( '../../../module-toggle', () => ( {
@@ -101,6 +108,8 @@ beforeEach( () => {
 	mockManageUrl = undefined;
 	mockBusy = false;
 	mockInstallError = null;
+	mockStartForFree.mockClear();
+	mockStartingForFree = false;
 } );
 
 const countControls = () =>
@@ -1374,5 +1383,59 @@ describe( 'a feature the plan lacks', () => {
 			'jetpack_myjetpack_features_upgrade_click',
 			{ feature: 'videopress', target: 'host' }
 		);
+	} );
+} );
+
+describe( 'Search where the host sells its upgrade', () => {
+	const hostUrl = 'https://wordpress.com/checkout/example.com/jetpack_search';
+	const state = buildState(
+		{ kind: 'free-product' },
+		{
+			feature: buildFeature( {
+				slug: 'search',
+				name: 'Search',
+				plugin: 'jetpack-search',
+				plugin_name: 'Jetpack Search',
+				setup_note: 'To start using it, choose a plan next, including a free one.',
+				upgrade: { path: '', name: 'Jetpack Search', url: hostUrl },
+			} ),
+		}
+	);
+
+	it.each( [ 'card', 'modal' ] as const )(
+		'offers Start for free beside Upgrade in the %s',
+		async origin => {
+			render(
+				origin === 'card' ? (
+					<FeatureAction state={ state } />
+				) : (
+					<FeatureModalActions state={ state } />
+				)
+			);
+
+			await userEvent.click( screen.getByRole( 'button', { name: 'Start for free' } ) );
+
+			expect( mockStartForFree ).toHaveBeenCalledTimes( 1 );
+			expect( screen.queryByRole( 'switch' ) ).not.toBeInTheDocument();
+			expect( screen.queryByRole( 'button', { name: 'Install' } ) ).not.toBeInTheDocument();
+			expect( screen.getByRole( 'link', { name: /Upgrade/ } ) ).toHaveAttribute( 'href', hostUrl );
+		}
+	);
+
+	it( 'is disabled while starting', () => {
+		mockStartingForFree = true;
+		render( <FeatureAction state={ state } /> );
+
+		const button = screen.getByRole( 'button', { name: 'Activating…' } );
+		expect( button ).toHaveAttribute( 'aria-busy', 'true' );
+		expect( button ).toHaveAttribute( 'aria-disabled', 'true' );
+	} );
+
+	it( 'states the terms in the details window instead of the install path’s notes', () => {
+		render( <FeatureDelivery state={ state } /> );
+
+		expect( screen.getByText( /you agree to our/i ) ).toBeInTheDocument();
+		expect( screen.queryByText( /Installing adds the free/ ) ).not.toBeInTheDocument();
+		expect( screen.queryByText( /choose a plan next/ ) ).not.toBeInTheDocument();
 	} );
 } );

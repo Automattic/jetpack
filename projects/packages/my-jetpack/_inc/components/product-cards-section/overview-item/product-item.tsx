@@ -1,6 +1,7 @@
 import { __, sprintf } from '@wordpress/i18n';
 import { PRODUCT_STATUSES } from '../../../constants';
 import useProduct from '../../../data/products/use-product';
+import useStartSearchForFree from '../../../data/products/use-start-search-for-free';
 import useAnalytics from '../../../hooks/use-analytics';
 import { hostSellsNothing } from '../../../utils/host-sells-nothing';
 import useOverviewLoadEvent from './use-overview-load-event';
@@ -62,7 +63,11 @@ const ProductOverviewItem: FC< ProductOverviewItemProps > = ( {
 		null,
 		name
 	);
-	const { lock: planLock, isPending: isLockPending } = usePlanLock( slug, activateLabel );
+	const {
+		lock: planLock,
+		isPending: isLockPending,
+		freeUpgrade,
+	} = usePlanLock( slug, activateLabel );
 	useOverviewLoadEvent( slug, isLoading, loadTracks );
 
 	let action: OverviewItemLink | undefined = statusAction;
@@ -92,19 +97,46 @@ const ProductOverviewItem: FC< ProductOverviewItemProps > = ( {
 		action = { ...action, href: undefined, disabled: true };
 	}
 
+	const itemProps: OverviewItemProps = {
+		slug,
+		admin,
+		label: label ?? name,
+		value,
+		action,
+		upgrade,
+		isLoading: isLoading || isLockPending,
+		forcedOffReason,
+		planLock,
+		statusLabel,
+		error,
+	};
+
+	return freeUpgrade ? (
+		<StartForFreeOverviewItem { ...itemProps } upgrade={ freeUpgrade } />
+	) : (
+		<OverviewItem { ...itemProps } />
+	);
+};
+
+/**
+ * The item where the host sells only Search's paid tier: Start for free beside the host's Upgrade.
+ *
+ * @param {OverviewItemProps} props - The item's props, with the host's Upgrade.
+ * @return {import('react').JSX.Element} The item.
+ */
+const StartForFreeOverviewItem: FC< OverviewItemProps > = props => {
+	// Only here, so the other products' items don't each mount the checkout and connection hooks.
+	const { start, isBusy } = useStartSearchForFree();
+
 	return (
 		<OverviewItem
-			slug={ slug }
-			admin={ admin }
-			label={ label ?? name }
-			value={ value }
-			action={ action }
-			upgrade={ upgrade }
-			isLoading={ isLoading || isLockPending }
-			forcedOffReason={ forcedOffReason }
-			planLock={ planLock }
-			statusLabel={ statusLabel }
-			error={ error }
+			{ ...props }
+			action={ {
+				label: __( 'Start for free', 'jetpack-my-jetpack' ),
+				onClick: start,
+				disabled: isBusy,
+				isActing: isBusy,
+			} }
 		/>
 	);
 };

@@ -9,6 +9,7 @@ import { UpgradeButton } from './feature-paid';
 import { getFeatureManageUrl, getForcedReason, isPlanLocked, offersConnect } from './feature-state';
 import { useFeaturesTracking } from './features-tracking-context';
 import { getFeatureUnavailableReason } from './module-availability';
+import { StartForFreeButton } from './start-for-free-button';
 import { useFeaturePlugin } from './use-main-features';
 import type { FeatureState } from './feature-state';
 import type { MyJetpackModule } from '../../../types';
@@ -253,6 +254,10 @@ export function FeatureModalActions( { state }: FeatureModalActionsProps ) {
 
 			{ control.kind === 'install-jetpack' && ! control.blocked ? (
 				<JetpackButton state={ state } origin="modal" installed={ control.installed } />
+			) : null }
+
+			{ control.kind === 'free-product' ? (
+				<StartForFreeButton state={ state } origin="modal" />
 			) : null }
 
 			<UpgradeButton state={ state } />

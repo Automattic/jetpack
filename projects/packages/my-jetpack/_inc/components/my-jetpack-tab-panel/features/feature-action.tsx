@@ -18,6 +18,7 @@ import {
 import { UpgradeButton } from './feature-paid';
 import { getFeatureManageUrl, getForcedReason, isPlanLocked, offersConnect } from './feature-state';
 import { useFeaturesTracking } from './features-tracking-context';
+import { StartForFreeButton } from './start-for-free-button';
 import styles from './styles.module.scss';
 import { useFeaturePlugin } from './use-main-features';
 import type { FeatureState } from './feature-state';
@@ -373,6 +374,14 @@ export function FeatureAction( { state, describedby, origin = 'card' }: FeatureA
 			}
 
 			return <JetpackButton state={ state } origin={ origin } installed={ control.installed } />;
+
+		case 'free-product':
+			return (
+				<span className={ styles[ 'stacked-actions' ] }>
+					<StartForFreeButton state={ state } origin={ origin } />
+					<UpgradeButton state={ state } asLink />
+				</span>
+			);
 
 		default:
 			return null;

@@ -5,6 +5,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { getQueryArg } from '@wordpress/url';
 import { useMemo } from 'react';
 import { PRODUCT_STATUSES } from '../../../constants';
+import { PRODUCT_SLUGS } from '../../../data/constants';
 import { useAllProducts } from '../../../data/products/use-all-products';
 import {
 	moduleSwitchKey,
@@ -53,6 +54,8 @@ export type FeatureControl =
 	| { kind: 'plugin'; plugin: string; override?: 'active' | 'inactive' }
 	| { kind: 'install-plugin'; plugin: string; runsWithoutPlugin?: true; blocked?: InstallBlock }
 	| { kind: 'install-jetpack'; installed: boolean; blocked?: InstallBlock }
+	// The host sells the paid tier, and a free WordPress.com product would let the plan run the module.
+	| { kind: 'free-product' }
 	| { kind: 'none'; override?: 'active' | 'inactive' };
 
 type ConnectionStore = {
@@ -168,6 +171,34 @@ const MODULE_LOCK_STATUSES: string[] = [
 ];
 
 type PlanLockProduct = Pick< ProductCamelCase, 'status' | 'hostPurchaseUrl' > | undefined;
+
+type FreeOfferProduct =
+	| Pick<
+			ProductCamelCase,
+			'slug' | 'status' | 'pricingForUi' | 'hasFreePlanForProduct' | 'hasPaidPlanForProduct'
+	  >
+	| undefined;
+
+/**
+ * Whether to offer Search's free tier, which the site can grant itself, beside the paid tier the host sells.
+ *
+ * @param hostUrl - Where the host sells the upgrade: null when no host answered, '' when it sells nothing here.
+ * @param product - The product, once loaded.
+ * @return True when the site has no Search product and the host sells one.
+ */
+export function offersFreeProduct(
+	hostUrl: string | null | undefined,
+	product: FreeOfferProduct
+): boolean {
+	return (
+		Boolean( hostUrl ) &&
+		product?.slug === PRODUCT_SLUGS.SEARCH &&
+		Boolean( product.pricingForUi?.wpcomFreeProductSlug ) &&
+		! product.hasFreePlanForProduct &&
+		! product.hasPaidPlanForProduct &&
+		product.status === PRODUCT_STATUSES.NEEDS_PLAN
+	);
+}
 
 /**
  * Whether the product's module decides if the plan locks it: a host answered, and the status is one a module lock covers.
@@ -344,13 +375,14 @@ export function getFeatureModuleSlug(
 /**
  * Resolve one feature's state.
  *
- * @param feature        - The feature, from the map-backed catalog.
- * @param jetpack        - The Jetpack plugin's status.
- * @param product        - The product behind the feature, if any.
- * @param modules        - Every Jetpack module on the site.
- * @param productModules - Product slug to module slug, where the two differ.
- * @param modulesLoading - Whether the module list is still being fetched.
- * @param needsAccount   - Whether the site has no connected owner and the current admin is not linked.
+ * @param feature         - The feature, from the map-backed catalog.
+ * @param jetpack         - The Jetpack plugin's status.
+ * @param product         - The product behind the feature, if any.
+ * @param modules         - Every Jetpack module on the site.
+ * @param productModules  - Product slug to module slug, where the two differ.
+ * @param modulesLoading  - Whether the module list is still being fetched.
+ * @param needsAccount    - Whether the site has no connected owner and the current admin is not linked.
+ * @param productsLoading - Whether the products request is still running, so each product holds only its seed.
  * @return The feature's state.
  */
 export function resolveFeatureState(
@@ -360,7 +392,8 @@ export function resolveFeatureState(
 	modules: Record< string, MyJetpackModule > | undefined,
 	productModules: Record< string, string >,
 	modulesLoading = false,
-	needsAccount = false
+	needsAccount = false,
+	productsLoading = false
 ): FeatureState {
 	// Wait for the module list: without it, a feature Jetpack already runs would offer a plugin
 	// install, and the account check cannot see host overrides or multisite blocks.
@@ -371,6 +404,17 @@ export function resolveFeatureState(
 	const moduleSlug = getFeatureModuleSlug( feature, productModules );
 	const $module =
 		moduleSlug && jetpack === 'active' ? modules?.[ moduleSlug as JetpackModuleSlug ] : undefined;
+
+	// The seeded product has no status yet, so a locked switch would show and then flip to Start for free.
+	if (
+		productsLoading &&
+		feature.product === PRODUCT_SLUGS.SEARCH &&
+		getHostUpgradeUrl( feature ) &&
+		$module &&
+		isModulePlanLocked( $module )
+	) {
+		return { feature, product, pending: true, status: 'inactive', control: { kind: 'none' } };
+	}
 
 	// The AI gate hides the switch, not the reason the module cannot run.
 	const ungatedSlug = PRODUCT_MODULES[ feature.product as keyof typeof PRODUCT_MODULES ];
@@ -481,6 +525,10 @@ function resolveMechanism(
 	}
 
 	if ( feature.plugin ) {
+		if ( jetpack === 'active' && offersFreeProduct( getHostUpgradeUrl( feature ), product ) ) {
+			return { feature, product, status: 'inactive', control: { kind: 'free-product' } };
+		}
+
 		// Read for status even where a plugin is the switch: the wp-admin sidebar counts a
 		// Hybrid product as on when either its plugin or its module is, and a card that
 		// disagreed with the sidebar would be wrong on any Jetpack site running the module.
@@ -553,7 +601,7 @@ export function useFeatureStates( state: MainFeaturesState ): {
 	states: FeatureState[];
 	isLoading: boolean;
 } {
-	const { data: products } = useAllProducts();
+	const { data: products, isLoading: isLoadingProducts } = useAllProducts();
 	const { modules } = useAllJetpackModules();
 	const productModules = getProductModules();
 	const needsAccount = useFeaturesNeedsAccount();
@@ -581,7 +629,8 @@ export function useFeatureStates( state: MainFeaturesState ): {
 						modules,
 						productModules,
 						isLoadingModules,
-						needsAccount
+						needsAccount,
+						isLoadingProducts
 					)
 				)
 				.map( resolved => applyRequestedModule( resolved, requested ) )
@@ -592,7 +641,7 @@ export function useFeatureStates( state: MainFeaturesState ): {
 						: { ...resolved, isSwitching: true }
 				),
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- productModules is rebuilt each render from a constant map.
-		[ state, products, modules, isLoadingModules, requested, needsAccount ]
+		[ state, products, modules, isLoadingModules, requested, needsAccount, isLoadingProducts ]
 	);
 
 	return { states, isLoading: isLoadingModules };
