@@ -11,7 +11,7 @@ import {
 	pluginSwitchKey,
 	useRequestedSwitches,
 } from '../../../data/requested-switch-state';
-import { getOfflineFeaturesSeed, isOfflineFeatures } from '../../../data/utils/offline-features';
+import { getAvailableAdminPages, isOfflineFeatures } from '../../../data/utils/offline-features';
 import { linksTo } from '../../../utils/admin-menu-sync';
 import {
 	getProductModules,
@@ -93,7 +93,26 @@ export type FeatureState = {
 };
 
 /**
- * The Open link, or empty when the feature is unavailable or its offline page isn't registered.
+ * Whether the feature's wp-admin page is neither registered for this user nor in the sidebar.
+ *
+ * @param state - The feature state.
+ * @return True when its link would reach a page that does not exist.
+ */
+export function isFeaturePageMissing( state: FeatureState ): boolean {
+	const url = state.feature.manage_url || '';
+	const page = url && getQueryArg( url, 'page' );
+	const pages = getAvailableAdminPages();
+	if ( ! page || ! pages || pages.includes( String( page ) ) ) {
+		return false;
+	}
+
+	return ! Array.from( document.querySelectorAll( '#adminmenu li' ) ).some( item =>
+		linksTo( item, url )
+	);
+}
+
+/**
+ * The Open link, or empty when the feature is unavailable or its page isn't registered.
  *
  * @param state - The feature state.
  * @return A management URL, or an empty string.
@@ -103,19 +122,7 @@ export function getFeatureManageUrl( state: FeatureState ): string {
 		return '';
 	}
 
-	const url = state.feature.manage_url || '';
-	if ( ! isOfflineFeatures() || ! url ) {
-		return url;
-	}
-
-	const page = getQueryArg( url, 'page' );
-	const registered =
-		! page ||
-		getOfflineFeaturesSeed()?.mainFeatures.available_admin_pages?.includes( String( page ) );
-	const inSidebar = Array.from( document.querySelectorAll( '#adminmenu li' ) ).some( item =>
-		linksTo( item, url )
-	);
-	return registered || inSidebar ? url : '';
+	return isFeaturePageMissing( state ) ? '' : state.feature.manage_url || '';
 }
 
 /**
@@ -641,6 +648,28 @@ export function useAccountConnected(): boolean {
 		 )?.getConnectionStatus?.();
 		return Boolean( connection?.isUserConnected && connection.hasConnectedOwner );
 	}, [] );
+}
+
+/**
+ * Whether the current user has no connected account, on a registered site that is online.
+ *
+ * @return Whether connecting an account is open to this user.
+ */
+export function useUserNotConnected(): boolean {
+	const offline = isOfflineFeatures();
+	return useSelect(
+		select => {
+			const store = select( CONNECTION_STORE ) as unknown as ConnectionStore;
+			const connection = store?.getConnectionStatus?.();
+			return Boolean(
+				! offline &&
+				connection?.isRegistered &&
+				! connection.isUserConnected &&
+				! store.getIsOfflineMode?.()
+			);
+		},
+		[ offline ]
+	);
 }
 
 /**

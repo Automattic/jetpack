@@ -530,6 +530,7 @@ type OfflineFeaturesSeed = {
 
 type OfflineFeaturesScriptData = import( '@automattic/jetpack-script-data' ).MyJetpackScriptData & {
 	offlineFeatures?: OfflineFeaturesSeed;
+	availableAdminPages?: string[];
 };
 
 type MainFeatureModuleGroup = {

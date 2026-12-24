@@ -1775,6 +1775,11 @@ class Initializer {
 			$data['myJetpack']['aiManageUrl'] = esc_url_raw( Products\Jetpack_Ai::get_manage_url() );
 		}
 
+		// Only for an unconnected user, whose product pages may not register; the list is stale once a feature is switched on.
+		if ( self::is_my_jetpack_admin_request() && REST_Main_Features::permissions_callback() && ! ( new Connection_Manager() )->is_user_connected() ) {
+			$data['myJetpack']['availableAdminPages'] = self::get_registered_admin_page_slugs();
+		}
+
 		if (
 			self::is_my_jetpack_admin_request()
 			&& self::is_offline_features_enabled()

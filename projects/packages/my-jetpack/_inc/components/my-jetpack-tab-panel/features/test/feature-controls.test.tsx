@@ -1,6 +1,8 @@
 import { getUserConnectionUrl } from '@automattic/jetpack-connection';
-import { render, screen } from '@testing-library/react';
+import CONNECTION_STORE from '@automattic/jetpack-connection/state/store-id';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { dispatch, select } from '@wordpress/data';
 import useAnalytics from '../../../../hooks/use-analytics';
 import { leavePageFor, reloadPage } from '../../../../utils/reload-page';
 import { CONNECT_INTENT_STORAGE_KEY } from '../connect-resume';
@@ -377,6 +379,47 @@ describe( 'FeatureModalActions', () => {
 		render( <FeatureModalActions state={ buildState( { kind: 'none' }, { feature } ) } /> );
 
 		expect( screen.getByRole( 'link', { name: 'Open' } ) ).toHaveAttribute( 'href', manage_url );
+	} );
+
+	it.each( [
+		[ 'Connect, for an unconnected admin whose page is missing', false, [], 'Connect' ],
+		[ 'Open, for a connected admin', true, [ 'jetpack-podcast' ], 'Open' ],
+	] )( 'offers %s', ( _, isUserConnected, availableAdminPages, offered ) => {
+		const previousData = window.JetpackScriptData;
+		const previousStatus = (
+			select( CONNECTION_STORE ) as unknown as { getConnectionStatus: () => object }
+		 ).getConnectionStatus();
+		const connection = dispatch( CONNECTION_STORE ) as unknown as {
+			setConnectionStatus: ( status: object ) => void;
+		};
+		window.JetpackScriptData = {
+			myJetpack: { availableAdminPages },
+		} as unknown as typeof previousData;
+		connection.setConnectionStatus( { isRegistered: true, isUserConnected } );
+		try {
+			const manage_url = '/wp-admin/admin.php?page=jetpack-podcast';
+			render(
+				<FeatureModalActions
+					state={ buildState(
+						{ kind: 'module', module: $module },
+						{ status: 'active', feature: buildFeature( { manage_url } ) }
+					) }
+				/>
+			);
+
+			expect( screen.queryAllByRole( 'link', { name: 'Open' } ) ).toHaveLength(
+				offered === 'Open' ? 1 : 0
+			);
+			expect( screen.queryAllByRole( 'button', { name: /^Connect/ } ) ).toHaveLength(
+				offered === 'Connect' ? 1 : 0
+			);
+			expect( screen.getByRole( 'button', { name: 'Deactivate Boost' } ) ).toBeInTheDocument();
+		} finally {
+			window.JetpackScriptData = previousData;
+			act( () => {
+				connection.setConnectionStatus( previousStatus );
+			} );
+		}
 	} );
 
 	it( 'offers Upgrade in the header beside the switch', () => {
