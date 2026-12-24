@@ -306,7 +306,7 @@ class Jetpack_Ai extends Module_Product {
 			__( 'Prompt based content generation', 'jetpack-my-jetpack' ),
 			__( 'Generate text, tables, and lists', 'jetpack-my-jetpack' ),
 			__( 'Adaptive tone adjustment', 'jetpack-my-jetpack' ),
-			__( 'Superior spelling and grammar correction', 'jetpack-my-jetpack' ),
+			__( 'Translation into many languages', 'jetpack-my-jetpack' ),
 			__( 'Title & summary generation', 'jetpack-my-jetpack' ),
 			__( 'Priority support', 'jetpack-my-jetpack' ),
 			/* translators: %d is the number of requests. */
