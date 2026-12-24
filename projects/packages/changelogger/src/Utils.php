@@ -18,6 +18,11 @@ use Symfony\Component\Process\Process;
 class Utils {
 
 	/**
+	 * Prefix of the names `loadAllChanges()` gives to changes from shared change files.
+	 */
+	const SHARED_PREFIX = 'shared:';
+
+	/**
 	 * Helper to run a process.
 	 *
 	 * @param string[]             $command Command to execute.
@@ -108,8 +113,25 @@ class Utils {
 		}
 		// @codeCoverageIgnoreEnd
 
-		$ret  = array();
-		$line = 1;
+		return self::parseChange( $contents, 1, $diagnostics );
+	}
+
+	/**
+	 * Parse the text of one change.
+	 *
+	 * @param string $contents Text to parse.
+	 * @param int    $line Line number the text starts on.
+	 * @param array  $diagnostics Output variable, see `loadChangeFile()`.
+	 * @return array See `loadChangeFile()`.
+	 * @throws LoadChangeFileException On error.
+	 * @phan-param array{warnings:array{string,int}[],lines:array<string,int>} $diagnostics @phan-output-reference
+	 */
+	private static function parseChange( $contents, $line, &$diagnostics ) {
+		$diagnostics = array(
+			'warnings' => array(),
+			'lines'    => array(),
+		);
+		$ret         = array();
 		while ( preg_match( '/^([A-Z][a-zA-Z0-9-]*):((?:.|\n[ \t])*)(?:\n|$)/', $contents, $m ) ) {
 			if ( isset( $diagnostics['lines'][ $m[1] ] ) ) {
 				$diagnostics['warnings'][] = array(
@@ -136,6 +158,92 @@ class Utils {
 	}
 
 	/**
+	 * Load one project's change from a shared change file.
+	 *
+	 * A shared change file holds one section for each distinct change. A section starts with a line
+	 * naming the projects it applies to, like `[packages/foo, plugins/bar]`, and continues with the
+	 * same text a change file in those projects would have.
+	 *
+	 * @since $$next-version$$
+	 * @param string $filename File to load.
+	 * @param string $slug Project to load the change for.
+	 * @param array  $diagnostics Output variable, see `loadChangeFile()`.
+	 * @return array|null See `loadChangeFile()`. Null if the file has no section for the project.
+	 * @throws LoadChangeFileException On error.
+	 */
+	public static function loadSharedChange( $filename, $slug, &$diagnostics = null ) {
+		foreach ( self::sharedSections( $filename ) as $section ) {
+			if ( in_array( $slug, $section['slugs'], true ) ) {
+				return self::parseChange( $section['contents'], $section['line'], $diagnostics );
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Split a shared change file into sections.
+	 *
+	 * @param string $filename File to load.
+	 * @return array{slugs:string[],line:int,contents:string}[]
+	 * @throws LoadChangeFileException On error.
+	 */
+	private static function sharedSections( $filename ) {
+		$parts = preg_split( '!^\\[([a-z-]+/[a-z0-9-]+(?:, *[a-z-]+/[a-z0-9-]+)*)\\]\n!m', file_get_contents( $filename ), -1, PREG_SPLIT_DELIM_CAPTURE );
+		if ( '' !== trim( $parts[0] ) || count( $parts ) < 3 ) {
+			$ex           = new LoadChangeFileException( 'Shared change file must start with a `[type/project]` line.' );
+			$ex->fileLine = 1;
+			throw $ex;
+		}
+		$ret  = array();
+		$seen = array();
+		$line = 1 + substr_count( $parts[0], "\n" );
+		$ct   = count( $parts );
+		for ( $i = 1; $i < $ct; $i += 2 ) {
+			$slugs = preg_split( '/, */', $parts[ $i ] );
+			if ( array_intersect( $slugs, $seen ) ) {
+				$ex           = new LoadChangeFileException( 'Project is listed twice: ' . implode( ', ', array_intersect( $slugs, $seen ) ) . '.' );
+				$ex->fileLine = $line;
+				throw $ex;
+			}
+			$seen  = array_merge( $seen, $slugs );
+			$ret[] = array(
+				'slugs'    => $slugs,
+				'line'     => $line + 1,
+				'contents' => $parts[ $i + 1 ],
+			);
+			$line += 1 + substr_count( $parts[ $i + 1 ], "\n" );
+		}
+		return $ret;
+	}
+
+	/**
+	 * Delete a project's change, given its name from `loadAllChanges()`.
+	 *
+	 * Deleting from a shared change file leaves the other projects' changes, as they release on their own schedule.
+	 *
+	 * @since $$next-version$$
+	 * @param string $dir Changes directory.
+	 * @param string $name Change name.
+	 * @return bool Success.
+	 */
+	public static function deleteChange( $dir, $name ) {
+		$shared = Config::sharedChanges();
+		if ( ! $shared || strpos( $name, self::SHARED_PREFIX ) !== 0 ) {
+			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+			return @unlink( $dir . DIRECTORY_SEPARATOR . $name );
+		}
+		$path = $shared['dir'] . DIRECTORY_SEPARATOR . substr( $name, strlen( self::SHARED_PREFIX ) );
+		$keep = '';
+		foreach ( self::sharedSections( $path ) as $section ) {
+			$slugs = array_diff( $section['slugs'], array( $shared['slug'] ) );
+			if ( $slugs ) {
+				$keep .= '[' . implode( ', ', $slugs ) . "]\n" . $section['contents'];
+			}
+		}
+		return '' === $keep ? unlink( $path ) : (bool) file_put_contents( $path, $keep );
+	}
+
+	/**
 	 * Get a timestamp for a file.
 	 *
 	 * @deprecated since 3.1.0
@@ -155,18 +263,28 @@ class Utils {
 	 * @param string               $file Filepath.
 	 * @param OutputInterface      $output OutputInterface to write debug output to.
 	 * @param DebugFormatterHelper $formatter Formatter to use to format debug output.
+	 * @param bool                 $is_shared Whether the file is a shared change file.
 	 * @return array With keys 'timestamp' and 'pr-num'.
 	 *
 	 * phpcs:ignore Squiz.Commenting.FunctionCommentThrowTag.Missing -- Internally thrown exceptions are caught internally.
 	 */
-	public static function getRepoData( $file, OutputInterface $output, DebugFormatterHelper $formatter ) {
+	public static function getRepoData( $file, OutputInterface $output, DebugFormatterHelper $formatter, $is_shared = false ) {
 		$repo_data = array(
 			'timestamp' => null,
 			'pr-num'    => null,
 		);
 
 		try {
-			$process = self::runCommand( array( 'git', 'log', '-1', '--first-parent', '--name-status', '--no-renames', "--format=%cI\n%s", $file ), $output, $formatter );
+			$process = self::runCommand(
+				array_merge(
+					array( 'git', 'log', '-1', '--first-parent', '--name-status', '--no-renames', "--format=%cI\n%s" ),
+					// A release of another project edits a shared file, so look for the commit that added it.
+					$is_shared ? array( '--diff-filter=A' ) : array(),
+					array( '--', $file )
+				),
+				$output,
+				$formatter
+			);
 			if ( $process->isSuccessful() ) {
 				$cmd_output = explode( "\n", trim( $process->getOutput() ) );
 
@@ -253,11 +371,24 @@ class Utils {
 			}
 		}
 		asort( $allFiles );
+		$shared = realpath( $dir ) === realpath( Config::changesDir() ) ? Config::sharedChanges() : null;
+		if ( $shared ) {
+			foreach ( glob( "{$shared['dir']}/*" ) as $path ) {
+				$allFiles[ self::SHARED_PREFIX . basename( $path ) ] = $path;
+			}
+		}
 		foreach ( $allFiles as $name => $path ) {
-			$diagnostics    = null;
-			$files[ $name ] = 0;
+			$diagnostics = null;
 			try {
-				$data = self::loadChangeFile( $path, $diagnostics );
+				if ( strpos( $name, self::SHARED_PREFIX ) === 0 ) {
+					$data = self::loadSharedChange( $path, $shared['slug'], $diagnostics );
+					if ( null === $data ) {
+						continue;
+					}
+				} else {
+					$data = self::loadChangeFile( $path, $diagnostics );
+				}
+				$files[ $name ] = 0;
 			} catch ( LoadChangeFileException $ex ) {
 				$output->writeln( "<error>$name: {$ex->getMessage()}</>" );
 				$files[ $name ] = 2;
@@ -271,7 +402,7 @@ class Utils {
 				}
 			}
 			try {
-				$repo_data    = empty( $input_options['skip-data'] ) ? self::getRepoData( $path, $output, $debugHelper ) : array(
+				$repo_data    = empty( $input_options['skip-data'] ) ? self::getRepoData( $path, $output, $debugHelper, strpos( $name, self::SHARED_PREFIX ) === 0 ) : array(
 					'pr-num'    => '',
 					'timestamp' => '1970-01-01T00:00:00Z',
 				);

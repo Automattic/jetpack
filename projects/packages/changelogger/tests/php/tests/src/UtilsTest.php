@@ -8,6 +8,7 @@
 namespace Automattic\Jetpack\Changelogger\Tests;
 
 use Automattic\Jetpack\Changelog\ChangeEntry;
+use Automattic\Jetpack\Changelogger\Config;
 use Automattic\Jetpack\Changelogger\FormatterPlugin;
 use Automattic\Jetpack\Changelogger\LoadChangeFileException;
 use Automattic\Jetpack\Changelogger\Utils;
@@ -20,6 +21,7 @@ use Symfony\Component\Console\Output\NullOutput;
 use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
+use Wikimedia\TestingAccessWrapper;
 
 /**
  * Tests for the changelogger utils.
@@ -503,5 +505,71 @@ class UtilsTest extends TestCase {
 			"<warning>b:3: Duplicate header \"Type\", previously seen on line 2.\nc: Invalid header.\nd: Expected a file, got dir.\ne: Automattic\\Jetpack\\Changelog\\ChangeEntry::setSignificance: Significance must be 'patch', 'minor', or 'major' (or null)\n",
 			$out->fetch()
 		);
+	}
+
+	/**
+	 * Set up a monorepo with a shared change file, and point Config at one project.
+	 *
+	 * @param string $slug Project to use.
+	 * @param string $contents Contents of the shared change file.
+	 * @return string Monorepo directory.
+	 */
+	private function setUpShared( $slug, $contents ) {
+		$dir = $this->useTempDir();
+		mkdir( "$dir/changelog" );
+		touch( "$dir/changelog/.shared-changes" );
+		file_put_contents( "$dir/changelog/fix-thing", $contents );
+		foreach ( array( 'packages/foo', 'packages/bar', 'plugins/baz' ) as $p ) {
+			mkdir( "$dir/projects/$p/changelog", 0777, true );
+			file_put_contents( "$dir/projects/$p/composer.json", '{}' );
+		}
+		Config::setComposerJsonPath( "$dir/projects/$slug/composer.json" );
+		$w = TestingAccessWrapper::newFromClass( Config::class );
+		// @phan-suppress-next-line PhanUndeclaredProperty
+		$w->loaded = false;
+		// @phan-suppress-next-line PhanUndeclaredProperty
+		$w->cache = array();
+		return $dir;
+	}
+
+	const SHARED = "[packages/foo, plugins/baz]\nSignificance: patch\nType: fixed\n\nFix it.\n\n[packages/bar]\nSignificance: minor\nType: added\n\nAdd it.\n";
+
+	public function testLoadSharedChange() {
+		$dir  = $this->setUpShared( 'packages/foo', self::SHARED );
+		$file = "$dir/changelog/fix-thing";
+		$this->assertSame( 'Fix it.', Utils::loadSharedChange( $file, 'packages/foo' )[''] );
+		$this->assertSame( 'Fix it.', Utils::loadSharedChange( $file, 'plugins/baz' )[''] );
+		$diagnostics = null;
+		$this->assertSame( 'minor', Utils::loadSharedChange( $file, 'packages/bar', $diagnostics )['Significance'] );
+		$this->assertSame( 8, $diagnostics['lines']['Significance'] );
+		$this->assertNull( Utils::loadSharedChange( $file, 'packages/none' ) );
+	}
+
+	public function testDeleteSharedChange_keepsOtherProjects() {
+		$dir  = $this->setUpShared( 'packages/foo', self::SHARED );
+		$file = "$dir/changelog/fix-thing";
+		$this->assertTrue( Utils::deleteChange( Config::changesDir(), 'shared:fix-thing' ) );
+		$this->assertNull( Utils::loadSharedChange( $file, 'packages/foo' ) );
+		$this->assertSame( 'Fix it.', Utils::loadSharedChange( $file, 'plugins/baz' )[''] );
+		$this->assertSame( 'Add it.', Utils::loadSharedChange( $file, 'packages/bar' )[''] );
+	}
+
+	public function testDeleteSharedChange_lastProjectRemovesTheFile() {
+		$dir = $this->setUpShared( 'packages/foo', "[packages/foo]\nSignificance: patch\nType: fixed\n\nFix it.\n" );
+		$this->assertTrue( Utils::deleteChange( Config::changesDir(), 'shared:fix-thing' ) );
+		$this->assertFileDoesNotExist( "$dir/changelog/fix-thing" );
+	}
+
+	public function testLoadSharedChange_rejectsAProjectListedTwice() {
+		$dir = $this->setUpShared( 'packages/foo', "[packages/foo]\nType: fixed\n\n[packages/foo]\nType: added\n" );
+		$this->expectException( LoadChangeFileException::class );
+		$this->expectExceptionMessage( 'listed twice' );
+		Utils::loadSharedChange( "$dir/changelog/fix-thing", 'packages/foo' );
+	}
+
+	public function testLoadSharedChange_rejectsTextBeforeTheFirstSection() {
+		$dir = $this->setUpShared( 'packages/foo', "Significance: patch\nType: fixed\n\nFix it.\n" );
+		$this->expectException( LoadChangeFileException::class );
+		Utils::loadSharedChange( "$dir/changelog/fix-thing", 'packages/foo' );
 	}
 }

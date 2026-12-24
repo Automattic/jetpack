@@ -101,6 +101,28 @@ version.
 When the [significance](#significance-field) is "patch", the entry may be left empty. It is not
 valid to leave it empty when the significance is "minor" or "major".
 
+### Shared change files
+
+In a monorepo that keeps its projects in `projects/<type>/<name>`, one change file can cover all of the projects a PR
+touches. Create `changelog/.shared-changes` at the monorepo root to turn this on, and put the files beside it. Each
+section starts with a line that names the projects it applies to, and continues like an ordinary change file:
+
+```
+[packages/newsletter, plugins/jetpack]
+Significance: patch
+Type: fixed
+
+Newsletter: Fix the thing.
+
+[packages/seo]
+Significance: patch
+Type: changed
+Comment: Updated a test mock, no change to functionality.
+```
+
+Shared files and the files in a project's own `changelog` directory are both read, so a repository can switch without
+converting anything. Releasing a project removes only its own sections.
+
 ### Validating change files
 
 Change files may be validated using `changelogger validate`. By default it will check all
