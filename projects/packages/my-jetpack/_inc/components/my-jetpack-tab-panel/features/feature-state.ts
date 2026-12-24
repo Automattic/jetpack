@@ -12,7 +12,7 @@ import {
 	pluginSwitchKey,
 	useRequestedSwitches,
 } from '../../../data/requested-switch-state';
-import { getOfflineFeaturesSeed, isOfflineFeatures } from '../../../data/utils/offline-features';
+import { getAvailableAdminPages, isOfflineFeatures } from '../../../data/utils/offline-features';
 import { linksTo } from '../../../utils/admin-menu-sync';
 import {
 	getProductModules,
@@ -93,10 +93,38 @@ export type FeatureState = {
 	settingsEntry?: true;
 	// On, but its settings are missing something it needs to work: badged "Needs setup", filtered as active.
 	needsSetup?: true;
+	// Off when first read in this page load and on now, so the page list predates it.
+	switchedOnSinceLoad?: boolean;
 };
 
+// Module-level, so a remount cannot mistake a feature switched on in this visit for one on at load.
+const firstStatuses = new Map< string, FeatureState[ 'status' ] >();
+
 /**
- * The Open link, or empty when the feature is unavailable or its offline page isn't registered.
+ * Whether the feature's wp-admin page is neither registered for this user nor in the sidebar.
+ *
+ * @param state - The feature state.
+ * @return True when its link would reach a page that does not exist.
+ */
+export function isFeaturePageMissing( state: FeatureState ): boolean {
+	if ( state.switchedOnSinceLoad && ! isOfflineFeatures() ) {
+		return false;
+	}
+
+	const url = state.feature.manage_url || '';
+	const page = url && getQueryArg( url, 'page' );
+	const pages = getAvailableAdminPages();
+	if ( ! page || ! pages || pages.includes( String( page ) ) ) {
+		return false;
+	}
+
+	return ! Array.from( document.querySelectorAll( '#adminmenu li' ) ).some( item =>
+		linksTo( item, url )
+	);
+}
+
+/**
+ * The Open link, or empty when the feature is unavailable or its page isn't registered.
  *
  * @param state - The feature state.
  * @return A management URL, or an empty string.
@@ -106,19 +134,7 @@ export function getFeatureManageUrl( state: FeatureState ): string {
 		return '';
 	}
 
-	const url = state.feature.manage_url || '';
-	if ( ! isOfflineFeatures() || ! url ) {
-		return url;
-	}
-
-	const page = getQueryArg( url, 'page' );
-	const registered =
-		! page ||
-		getOfflineFeaturesSeed()?.mainFeatures.available_admin_pages?.includes( String( page ) );
-	const inSidebar = Array.from( document.querySelectorAll( '#adminmenu li' ) ).some( item =>
-		linksTo( item, url )
-	);
-	return registered || inSidebar ? url : '';
+	return isFeaturePageMissing( state ) ? '' : state.feature.manage_url || '';
 }
 
 /**
@@ -592,6 +608,25 @@ function resolveMechanism(
 }
 
 /**
+ * Remember each feature's first settled status, and mark one that has been switched on since.
+ *
+ * @param state - The feature's live state.
+ * @return The state, marked when it was off at first and is on now.
+ */
+function noteSwitchedOn( state: FeatureState ): FeatureState {
+	const { slug } = state.feature;
+
+	// A status still loading or asked for by a click is not what the site had at load.
+	if ( ! firstStatuses.has( slug ) && ! state.pending && ! state.isSwitching ) {
+		firstStatuses.set( slug, state.status );
+	}
+
+	return firstStatuses.get( slug ) === 'inactive' && state.status === 'active'
+		? { ...state, switchedOnSinceLoad: true }
+		: state;
+}
+
+/**
  * Resolve live state for the whole feature list in one pass.
  *
  * @param state - The Features tab's state: Jetpack's status and the catalog.
@@ -639,7 +674,8 @@ export function useFeatureStates( state: MainFeaturesState ): {
 					requested[ pluginSwitchKey( resolved.feature.plugin ) ] === undefined
 						? resolved
 						: { ...resolved, isSwitching: true }
-				),
+				)
+				.map( noteSwitchedOn ),
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- productModules is rebuilt each render from a constant map.
 		[ state, products, modules, isLoadingModules, requested, needsAccount, isLoadingProducts ]
 	);
@@ -690,6 +726,28 @@ export function useAccountConnected(): boolean {
 		 )?.getConnectionStatus?.();
 		return Boolean( connection?.isUserConnected && connection.hasConnectedOwner );
 	}, [] );
+}
+
+/**
+ * Whether the current user has no connected account, on a registered site that is online.
+ *
+ * @return Whether connecting an account is open to this user.
+ */
+export function useUserNotConnected(): boolean {
+	const offline = isOfflineFeatures();
+	return useSelect(
+		select => {
+			const store = select( CONNECTION_STORE ) as unknown as ConnectionStore;
+			const connection = store?.getConnectionStatus?.();
+			return Boolean(
+				! offline &&
+				connection?.isRegistered &&
+				! connection.isUserConnected &&
+				! store.getIsOfflineMode?.()
+			);
+		},
+		[ offline ]
+	);
 }
 
 /**

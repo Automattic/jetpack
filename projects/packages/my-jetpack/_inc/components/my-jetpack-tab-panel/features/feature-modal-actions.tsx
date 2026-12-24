@@ -6,7 +6,14 @@ import { useModuleActivation } from '../../module-toggle';
 import { getSwitchLabel } from '../utils';
 import { ConnectButton, InstallButton, JetpackButton } from './feature-action';
 import { UpgradeButton } from './feature-paid';
-import { getFeatureManageUrl, getForcedReason, isPlanLocked, offersConnect } from './feature-state';
+import {
+	getFeatureManageUrl,
+	getForcedReason,
+	isFeaturePageMissing,
+	isPlanLocked,
+	offersConnect,
+	useUserNotConnected,
+} from './feature-state';
 import { useFeaturesTracking } from './features-tracking-context';
 import { getFeatureUnavailableReason } from './module-availability';
 import { StartForFreeButton } from './start-for-free-button';
@@ -139,9 +146,9 @@ type FeatureModalActionsProps = {
 };
 
 /**
- * What the modal offers: Open once running, Connect when only the account is missing (Deactivate
- * while still on), the switch (disabled where the host's plan locks it), Install or Install Jetpack,
- * and Upgrade where a plan sells more.
+ * What the modal offers: Open once running, or Connect where its page needs this user's account,
+ * Connect when only the account is missing (Deactivate while still on), the switch (disabled where
+ * the host's plan locks it), Install or Install Jetpack, and Upgrade where a plan sells more.
  *
  * @param {FeatureModalActionsProps} props       - The component props.
  * @param {FeatureState}             props.state - Live state for the feature.
@@ -161,6 +168,15 @@ export function FeatureModalActions( { state }: FeatureModalActionsProps ) {
 	// A plan lock's reason already covers the module's own.
 	const unavailable = locked ? undefined : getFeatureUnavailableReason( state );
 	const connectFirst = offersConnect( state );
+	const userNotConnected = useUserNotConnected();
+	// Some products only register their page for a connected user.
+	const connectToOpen =
+		isActive &&
+		userNotConnected &&
+		! connectFirst &&
+		! locked &&
+		! unavailable &&
+		isFeaturePageMissing( state );
 	// Waiting for an account, the switch only stays to turn off a feature already on, and
 	// until that request lands, so the button being pressed does not vanish under the click.
 	const showSwitch =
@@ -190,6 +206,10 @@ export function FeatureModalActions( { state }: FeatureModalActionsProps ) {
 				<ButtonLink href={ manageUrl } variant="solid" size="compact" onClick={ onManageClick }>
 					{ __( 'Open', 'jetpack-my-jetpack' ) }
 				</ButtonLink>
+			) : null }
+
+			{ connectToOpen ? (
+				<ConnectButton state={ state } origin="modal" disabled={ state.isSwitching } />
 			) : null }
 
 			{ forcedReason ? (
