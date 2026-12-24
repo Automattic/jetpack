@@ -462,14 +462,25 @@ describe( 'HeaderControls', () => {
 
 	it.each( [
 		[
-			'the free plan',
-			{ 'current-tier': { value: 0 }, 'requests-count': 17, 'requests-limit': 20 },
-			[ 'Available AI requests', '3 of 20' ],
+			'the free plan with a fifth left',
+			{ 'current-tier': { value: 0 }, 'requests-count': 16, 'requests-limit': 20 },
+			[ 'Available AI requests', '4 of 20' ],
+			20,
+			'var(--wpds-color-stroke-surface-caution-strong)',
+		],
+		[
+			'the free plan just above a fifth left',
+			{ 'current-tier': { value: 0 }, 'requests-count': 15, 'requests-limit': 20 },
+			[ '5 of 20' ],
+			25,
+			'var(--wpds-color-stroke-surface-success-strong)',
 		],
 		[
 			'the free plan with none left',
 			{ 'current-tier': { value: 0 }, 'requests-count': 20, 'requests-limit': 20 },
 			[ '0 of 20', 'No free requests left' ],
+			0,
+			'var(--wpds-color-stroke-surface-caution-strong)',
 		],
 		[
 			'a tiered plan',
@@ -479,6 +490,8 @@ describe( 'HeaderControls', () => {
 				'usage-period': { 'requests-count': 132, 'next-start': '2027-01-01 00:00:00' },
 			},
 			[ '868 of 1,000', 'Resets Jan 1' ],
+			86.8,
+			'var(--wpds-color-stroke-surface-success-strong)',
 		],
 		[
 			'a tiered plan whose reset date carries an offset',
@@ -487,6 +500,8 @@ describe( 'HeaderControls', () => {
 				'usage-period': { 'requests-count': 132, 'next-start': '2027-01-01T00:00:00Z' },
 			},
 			[ 'Resets Jan 1' ],
+			86.8,
+			'var(--wpds-color-stroke-surface-success-strong)',
 		],
 		[
 			'a tiered plan at its limit',
@@ -495,8 +510,10 @@ describe( 'HeaderControls', () => {
 				'usage-period': { 'requests-count': 1000, 'next-start': '2027-01-01 00:00:00' },
 			},
 			[ '0 of 1,000', 'Limit reached · resets Jan 1' ],
+			0,
+			'var(--wpds-color-stroke-surface-caution-strong)',
 		],
-	] )( 'meters the AI requests of %s', async ( _, usage, lines ) => {
+	] )( 'meters the AI requests of %s', async ( _, usage, lines, percent, color ) => {
 		mockAiUsage( usage );
 		render( <HeaderControls trackingContext="my-jetpack" /> );
 
@@ -505,6 +522,14 @@ describe( 'HeaderControls', () => {
 		for ( const line of lines ) {
 			await expect( within( dialog ).findByText( line ) ).resolves.toBeInTheDocument();
 		}
+		expect( within( dialog ).queryByRole( 'progressbar' ) ).not.toBeInTheDocument();
+		const bar = within( dialog ).getByRole( 'progressbar', { hidden: true } );
+		// `toHaveValue` reads a missing `aria-valuenow`, as on an indeterminate bar, as 0.
+		expect( bar ).toHaveAttribute( 'aria-valuenow' );
+		expect( bar ).toHaveValue( percent );
+		expect( bar ).toHaveAttribute( 'aria-valuemax', '100' );
+		// eslint-disable-next-line testing-library/no-node-access -- The fill has no role or text; its colour is only in its inline style.
+		expect( bar.querySelector( `[style*="${ color }"]` ) ).not.toBeNull();
 	} );
 
 	it.each( [
