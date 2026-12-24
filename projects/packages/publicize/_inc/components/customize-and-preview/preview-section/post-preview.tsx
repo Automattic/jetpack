@@ -24,17 +24,20 @@ export type PostPreviewProps = {
 };
 
 /**
- * Combines title and excerpt, removing internal line breaks from the excerpt.
- * Social networks display title on a separate line, then the excerpt without internal line breaks.
+ * Combines title and excerpt. A manual excerpt keeps its paragraph breaks, while the
+ * automatic one is flattened to a single line, matching what gets shared.
  *
- * @param {string} title   - The title text.
- * @param {string} excerpt - The excerpt text.
+ * @param {string}  title           - The title text.
+ * @param {string}  excerpt         - The excerpt text.
+ * @param {boolean} isManualExcerpt - Whether the excerpt was written by the author.
  *
  * @return {string} - Combined text with title and excerpt separated by double newline.
  */
-function getCombinedText( title: string, excerpt: string ): string {
-	const excerptWithoutLineBreaks = excerpt.replace( /\n+/g, ' ' );
-	return `${ title }\n\n${ excerptWithoutLineBreaks }`;
+function getCombinedText( title: string, excerpt: string, isManualExcerpt: boolean ): string {
+	const normalizedExcerpt = isManualExcerpt
+		? excerpt.replace( /\r\n?/g, '\n' ).replace( /\n{3,}/g, '\n\n' )
+		: excerpt.replace( /\n+/g, ' ' );
+	return `${ title }\n\n${ normalizedExcerpt }`;
 }
 
 /**
@@ -54,8 +57,18 @@ export function PostPreview( { connection, previewData }: PostPreviewProps ) {
 		[ connection ]
 	);
 
-	const { image, imageFocalPoint, media, title, description, url, excerpt, message, hyperlinks } =
-		previewData;
+	const {
+		image,
+		imageFocalPoint,
+		media,
+		title,
+		description,
+		url,
+		excerpt,
+		isManualExcerpt,
+		message,
+		hyperlinks,
+	} = previewData;
 
 	const commonProps = useMemo(
 		() => ( {
@@ -96,7 +109,10 @@ export function PostPreview( { connection, previewData }: PostPreviewProps ) {
 						displayName: user.displayName,
 					} }
 					customText={ decodeEntities(
-						message || `${ title }\n\n${ excerpt.replaceAll( /[\s\n]/g, ' ' ) }`
+						message ||
+							( isManualExcerpt
+								? getCombinedText( title, excerpt, true )
+								: `${ title }\n\n${ excerpt.replaceAll( /[\s\n]/g, ' ' ) }` )
 					) }
 					customImage={ customImage }
 				/>
@@ -109,7 +125,7 @@ export function PostPreview( { connection, previewData }: PostPreviewProps ) {
 			if ( message ) {
 				customText = message;
 			} else if ( title && excerpt ) {
-				customText = getCombinedText( title, excerpt );
+				customText = getCombinedText( title, excerpt, isManualExcerpt );
 			}
 
 			return hasMedia ? (
@@ -143,7 +159,7 @@ export function PostPreview( { connection, previewData }: PostPreviewProps ) {
 			if ( message ) {
 				instagramCaption = message;
 			} else if ( title && excerpt ) {
-				instagramCaption = getCombinedText( title, excerpt );
+				instagramCaption = getCombinedText( title, excerpt, isManualExcerpt );
 			}
 
 			return ! hasMedia && ! hasImage ? (
@@ -165,7 +181,7 @@ export function PostPreview( { connection, previewData }: PostPreviewProps ) {
 			if ( message ) {
 				linkedinDescription = message;
 			} else if ( title && excerpt ) {
-				linkedinDescription = getCombinedText( title, excerpt );
+				linkedinDescription = getCombinedText( title, excerpt, isManualExcerpt );
 			}
 
 			return (
@@ -187,7 +203,7 @@ export function PostPreview( { connection, previewData }: PostPreviewProps ) {
 			let mastodonText = message;
 
 			if ( ! message && title && excerpt ) {
-				mastodonText = getCombinedText( title, excerpt );
+				mastodonText = getCombinedText( title, excerpt, isManualExcerpt );
 			}
 
 			return (
@@ -212,7 +228,7 @@ export function PostPreview( { connection, previewData }: PostPreviewProps ) {
 			if ( message ) {
 				nextdoorDescription = message;
 			} else if ( title && excerpt ) {
-				nextdoorDescription = getCombinedText( title, excerpt );
+				nextdoorDescription = getCombinedText( title, excerpt, isManualExcerpt );
 			}
 
 			return (
@@ -231,7 +247,7 @@ export function PostPreview( { connection, previewData }: PostPreviewProps ) {
 			if ( message ) {
 				caption = message;
 			} else if ( title && excerpt ) {
-				caption = getCombinedText( title, excerpt );
+				caption = getCombinedText( title, excerpt, isManualExcerpt );
 			}
 
 			return (
