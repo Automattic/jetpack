@@ -23,6 +23,7 @@ import formatDuration from '../helpers/format-duration.js';
 import { getInstallArgs, projectDir } from '../helpers/install.js';
 import { listProjectFiles } from '../helpers/list-project-files.js';
 import { coerceConcurrency } from '../helpers/normalizeArgv.js';
+import { expandCatalog, loadCatalog } from '../helpers/pnpm-catalog.js';
 import PrefixStream from '../helpers/prefix-stream.js';
 import { allProjects, allProjectsByType } from '../helpers/projectHelpers.js';
 import promptForProject from '../helpers/promptForProject.js';
@@ -1116,12 +1117,14 @@ async function buildProject( t ) {
 		);
 	}
 
-	// Remove workspace refs and jetpack:src from package.json.
+	// Remove workspace and catalog refs and jetpack:src from package.json.
 	let packageJson;
 	if ( await fsExists( `${ buildDir }/package.json` ) ) {
 		packageJson = JSON.parse(
 			await fs.readFile( `${ buildDir }/package.json`, { encoding: 'utf8' } )
 		);
+
+		expandCatalog( packageJson, await loadCatalog( 'pnpm-workspace.yaml' ) );
 
 		const depTypes = [
 			'dependencies',

@@ -27,36 +27,36 @@
 	},
 	"devDependencies": {
 		"@automattic/jetpack-webpack-config": "workspace:*",
-		"@types/react": "19.3.3",
+		"@types/react": "catalog:",
 		"@wordpress/a11y": "^5.0.0",
-		"@wordpress/admin-ui": "3.2.0",
+		"@wordpress/admin-ui": "catalog:",
 		"@wordpress/boot": "^0.27.0",
-		"@wordpress/browserslist-config": "7.2.0",
-		"@wordpress/build": "0.28.0",
-		"@wordpress/compose": "9.2.0",
-		"@wordpress/dataviews": "22.1.0",
+		"@wordpress/browserslist-config": "catalog:",
+		"@wordpress/build": "catalog:",
+		"@wordpress/compose": "catalog:",
+		"@wordpress/dataviews": "catalog:",
 		"@wordpress/icons": "^21.0.0",
 		"@wordpress/lazy-editor": "^2.0.0",
 		"@wordpress/notices": "^6.0.0",
-		"@wordpress/private-apis": "3.2.0",
+		"@wordpress/private-apis": "catalog:",
 		"@wordpress/react-inert-value": "^2.0.0",
-		"@wordpress/rich-text": "8.2.0",
+		"@wordpress/rich-text": "catalog:",
 		"@wordpress/route": "^0.26.0",
 		"@wordpress/theme": "^5.0.0",
 		"@wordpress/ui": "^0.27.0",
-		"@wordpress/widget-primitives": "0.12.0",
-		"browserslist": "^4.24.0",
-		"c8": "^11.0.0",
+		"@wordpress/widget-primitives": "catalog:",
+		"browserslist": "catalog:",
+		"c8": "catalog:",
 		"webpack": "^5.104.1",
 		"webpack-cli": "^7.0.0"
 	},
 	"optionalDependencies": {
-		"react": "19.3.0",
-		"react-dom": "19.3.0"
+		"react": "catalog:",
+		"react-dom": "catalog:"
 	},
 	"dependencies": {
 		"@automattic/babel-plugin-replace-textdomain": "workspace:*",
-		"@babel/core": "7.29.16",
+		"@babel/core": "catalog:",
 		"@wordpress/views": "~3.2.0"
 	}
 }

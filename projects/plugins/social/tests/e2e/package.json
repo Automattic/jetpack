@@ -21,11 +21,11 @@
 	"browserslist": [],
 	"devDependencies": {
 		"@automattic/_jetpack-e2e-commons": "workspace:*",
-		"@playwright/test": "1.65.0",
-		"@types/node": "^24.12.0",
-		"@typescript/native-preview": "7.0.0-dev.20260707.2",
-		"config": "4.4.1",
-		"playwright-ctrf-json-reporter": "^0.0.26"
+		"@playwright/test": "catalog:",
+		"@types/node": "catalog:",
+		"@typescript/native-preview": "catalog:",
+		"config": "catalog:",
+		"playwright-ctrf-json-reporter": "catalog:"
 	},
 	"ci": {
 		"pluginSlug": "jetpack-social",
