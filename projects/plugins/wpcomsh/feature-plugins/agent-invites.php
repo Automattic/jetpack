@@ -69,7 +69,7 @@ function wpcomsh_deliver_agent_invite( $delivered, $invite ) {
 add_filter( 'agents_api_deliver_invite', 'wpcomsh_deliver_agent_invite', 10, 2 );
 
 /**
- * Withdraw someone's WordPress.com invites once no invite to the site's agents is left for them.
+ * Withdraw someone's WordPress.com invite, which is one per address, once no invite to the site's agents is left for them.
  *
  * @param array $invite Cancelled Agents API invite.
  */
@@ -78,12 +78,9 @@ function wpcomsh_withdraw_agent_invite( $invite ) {
 	if ( '' === $email || email_exists( $email ) || ( new \AgentsAPI\Core\Database\Chat\WP_Agent_Channel_Invite_Store() )->pending_for_email( $email ) ) {
 		return;
 	}
-	// Each lookup finds one invite, and every invite to a channel sent its own.
-	for ( $i = 0; $i < 10; $i++ ) {
-		$found = wpcomsh_agent_invites_request( 'are-users-invited', array( 'users' => array( $email ) ) );
-		if ( is_wp_error( $found ) || empty( $found[0]['invite_code'] ) || is_wp_error( wpcomsh_agent_invites_request( 'delete', array( 'invite_ids' => array( $found[0]['invite_code'] ) ) ) ) ) {
-			return;
-		}
+	$found = wpcomsh_agent_invites_request( 'are-users-invited', array( 'users' => array( $email ) ) );
+	if ( ! is_wp_error( $found ) && ! empty( $found[0]['invite_code'] ) ) {
+		wpcomsh_agent_invites_request( 'delete', array( 'invite_ids' => array( $found[0]['invite_code'] ) ) );
 	}
 }
 add_action( 'agents_api_invite_cancelled', 'wpcomsh_withdraw_agent_invite' );

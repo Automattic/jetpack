@@ -5,7 +5,7 @@
  * @package wpcomsh
  */
 
-// phpcs:disable Generic.CodeAnalysis.UnusedFunctionParameter.Found, Universal.Files.SeparateFunctionsFromOO.Mixed
+// phpcs:disable VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable, WordPress.Files.FileName.InvalidClassFileName, Universal.Files.SeparateFunctionsFromOO.Mixed
 
 namespace AgentsAPI\Core\Database\Chat;
 
