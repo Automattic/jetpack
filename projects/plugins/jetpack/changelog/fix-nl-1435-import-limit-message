@@ -1,4 +1,4 @@
 Significance: patch
 Type: bugfix
 
-Newsletter: Correct the message about adding more than 10,000 subscribers at once.
+Newsletter: Clarify the manual-review message in the Add Subscribers window.

@@ -70,7 +70,7 @@ function isAcceptedCsvFile( file: File ): boolean {
 type TabValue = 'manual' | 'upload' | 'substack';
 
 /**
- * Consent + import limit notice shown under both the manual and CSV entry forms.
+ * Consent + large-import review notice shown under both the manual and CSV entry forms.
  *
  * @return Two-paragraph notice.
  */
@@ -84,7 +84,7 @@ function ImportConsentNotice(): JSX.Element {
 		>
 			<Text variant="body-sm">
 				{ __(
-					'You can add up to 10,000 subscribers at a time. If your imported subscribers total more than 10,000, we’ll pause new imports and newsletter emails until your site passes a review.',
+					'Large subscriber imports may need a manual review. During the review, new imports and newsletter emails are paused.',
 					'jetpack-newsletter'
 				) }
 			</Text>
