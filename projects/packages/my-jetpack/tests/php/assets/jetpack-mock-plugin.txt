@@ -93,4 +93,9 @@ class Jetpack_AI_Settings {
 	public static function is_feature_enabled( $feature ) {
 		return true;
 	}
+
+	// Set $GLOBALS['jetpack_mock_ai_forced_off_route'] to stand in for custom code that holds AI off.
+	public static function get_master_forced_off_route() {
+		return $GLOBALS['jetpack_mock_ai_forced_off_route'] ?? '';
+	}
 }

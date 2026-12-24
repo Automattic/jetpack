@@ -400,8 +400,8 @@ function upsellCopy( isDepleted, isWpcomSite ) {
  * @param {string}   [props.upgradeUrl]          - Upgrade destination for the usage card.
  * @param {?string}  [props.planName]            - Purchase name granting AI, from the page data; null when unknown.
  * @param {boolean}  [props.showActivityLog]     - Whether the activity-log row applies; it needs MCP.
- * @param {boolean}  [props.canLoadUsage]        - Whether the usage endpoint can answer for this
- *                                               site; when it cannot, usage is neither shown nor asked for.
+ * @param {boolean}  [props.canLoadUsage]        - Whether the usage endpoint can answer for this site
+ *                                               and AI is on; if not, usage is neither shown nor asked for.
  * @param {boolean}  [props.isMcpEnabled]        - Whether agents can reach the site yet; the
  *                                               connect actions point at Settings while they cannot.
  * @param {Function} [props.onOpenSettings]      - Opens the Settings tab in-app.
