@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Shortlinks: Use the site's WP.me shortlink on static homepages.
