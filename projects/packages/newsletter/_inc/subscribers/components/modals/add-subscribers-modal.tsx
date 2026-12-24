@@ -21,7 +21,7 @@ import { extractEmailsFromCsv } from '../../lib/csv-parse';
 import { recordTracksEvent } from '../../lib/tracks';
 import './add-subscribers-modal.scss';
 import type { ImportJob, WelcomeEmailDefault } from '../../data/types';
-import type { JSX } from 'react';
+import type { JSX, KeyboardEvent } from 'react';
 
 type Props = {
 	isOpen: boolean;
@@ -168,17 +168,22 @@ function CategoriesField( {
 		[ idByName, onChange ]
 	);
 
+	// Memoized because FormTokenField reopens a focused list whenever it gets a new `value` array.
+	const selectedNames = useMemo(
+		() =>
+			selectedIds
+				.map( id => nameById.get( id ) )
+				.filter( ( name ): name is string => typeof name === 'string' ),
+		[ selectedIds, nameById ]
+	);
+
 	// Only offer the picker when the feature is on and there's at least one category to pick.
 	if ( ! data?.enabled || categories.length === 0 ) {
 		return null;
 	}
 
-	const selectedNames = selectedIds
-		.map( id => nameById.get( id ) )
-		.filter( ( name ): name is string => typeof name === 'string' );
-
 	return (
-		<Stack direction="column" gap="sm">
+		<Stack direction="column" gap="sm" onKeyDown={ keepDialogOpenOnListEscape }>
 			<ToggleControl
 				__nextHasNoMarginBottom
 				label={ __( 'Add these subscribers to specific categories', 'jetpack-newsletter' ) }
@@ -190,7 +195,9 @@ function CategoriesField( {
 				<FormTokenField
 					__next40pxDefaultSize
 					__nextHasNoMarginBottom
-					__experimentalShowHowTo={ false }
+					__experimentalExpandOnFocus
+					className="jetpack-newsletter__categories-input"
+					help=""
 					label={ __( 'Categories', 'jetpack-newsletter' ) }
 					placeholder={ __( 'Type to add categories', 'jetpack-newsletter' ) }
 					value={ selectedNames }
@@ -201,6 +208,19 @@ function CategoriesField( {
 			) : null }
 		</Stack>
 	);
+}
+
+/**
+ * FormTokenField only preventDefaults Escape, which Dialog ignores, so stop it here while the
+ * category list is open to close just the list.
+ *
+ * @param event - Key event bubbling up from the token field.
+ */
+function keepDialogOpenOnListEscape( event: KeyboardEvent< HTMLDivElement > ): void {
+	const isListOpen = ( event.target as HTMLElement ).getAttribute( 'aria-expanded' ) === 'true';
+	if ( event.key === 'Escape' && isListOpen ) {
+		event.stopPropagation();
+	}
 }
 
 /**
