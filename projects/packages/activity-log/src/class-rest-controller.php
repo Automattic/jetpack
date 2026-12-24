@@ -323,6 +323,51 @@ class REST_Controller {
 	}
 
 	/**
+	 * Activity groups to hide from a WordPress.com site whose plan doesn't let its owner use backups.
+	 *
+	 * Personal and Premium sites on WP Cloud are still backed up in the background, so their log
+	 * holds backup and scan events and restore points the owner can't use. The Backup page and
+	 * Calypso's Activity Log hide them on these plans, and so does this page.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return string[] Groups to exclude, or an empty array when nothing is hidden.
+	 */
+	public static function get_hidden_groups() {
+		$host = new Host();
+		if ( $host->is_wpcom_simple() ) {
+			$blog_id = get_current_blog_id();
+		} elseif ( $host->is_woa_site() ) {
+			// wpcomsh resolves the WordPress.com blog ID itself.
+			$blog_id = 0;
+		} else {
+			return array();
+		}
+
+		if ( function_exists( 'wpcom_site_has_feature' ) && wpcom_site_has_feature( 'backups-self-serve', $blog_id ) ) {
+			return array();
+		}
+
+		return array( 'rewind', 'scan' );
+	}
+
+	/**
+	 * Add the groups the site hides to the request's `not_group`, so no filter can bring them back.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return void
+	 */
+	private static function exclude_hidden_groups( WP_REST_Request $request ) {
+		$hidden = self::get_hidden_groups();
+		if ( empty( $hidden ) ) {
+			return;
+		}
+
+		$not_group = (array) $request->get_param( 'not_group' );
+		$request->set_param( 'not_group', array_values( array_unique( array_merge( $not_group, $hidden ) ) ) );
+	}
+
+	/**
 	 * Clear the cached has-access flag. Exposed so front-end flows that
 	 * know the plan just changed (e.g. a successful checkout redirect) can
 	 * force a refresh on the next request.
@@ -385,6 +430,7 @@ class REST_Controller {
 				}
 			}
 		}
+		self::exclude_hidden_groups( $request );
 		return self::proxy_get( '/activity', $request, array_keys( self::list_args() ) );
 	}
 
@@ -403,6 +449,7 @@ class REST_Controller {
 	 * @return mixed
 	 */
 	public static function get_activity_log_group_counts( WP_REST_Request $request ) {
+		self::exclude_hidden_groups( $request );
 		return self::proxy_get( '/activity/count/group', $request, array_keys( self::group_counts_args() ) );
 	}
 
@@ -423,12 +470,12 @@ class REST_Controller {
 	}
 
 	/**
-	 * Whether this site checks backups for known threats. Only WoA sites do, for now.
+	 * Whether this site checks backups for known threats. Only WoA sites whose plan includes backups do, for now.
 	 *
 	 * @return bool
 	 */
 	public static function known_threats_available() {
-		return ( new Host() )->is_woa_site();
+		return ( new Host() )->is_woa_site() && empty( self::get_hidden_groups() );
 	}
 
 	/**
