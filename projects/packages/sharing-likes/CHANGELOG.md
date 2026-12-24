@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Settings: Fix the Sharing settings screen showing a blank page. [#56236]
 
+## [0.6.7] - 2026-12-22
+### Fixed
+- Settings: Fix the Sharing settings screen showing a blank page. [#56236]
+
 ## [0.6.6] - 2026-12-16
 ### Changed
 - Update dependencies. [#56025]
@@ -107,6 +111,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings: Give Comment Likes their own section on every platform, and offer the Like block to Jetpack and Atomic sites running Comment Likes. [#52796]
 
 [0.7.0]: https://github.com/Automattic/jetpack-sharing-likes/compare/v0.6.6...v0.7.0
+[0.6.7]: https://github.com/Automattic/jetpack-sharing-likes/compare/v0.6.6...v0.6.7
 [0.6.6]: https://github.com/Automattic/jetpack-sharing-likes/compare/v0.6.5...v0.6.6
 [0.6.5]: https://github.com/Automattic/jetpack-sharing-likes/compare/v0.6.4...v0.6.5
 [0.6.4]: https://github.com/Automattic/jetpack-sharing-likes/compare/v0.6.3...v0.6.4

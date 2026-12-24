@@ -21,7 +21,6 @@ class WPCOM_Admin_Bar extends \WP_Admin_Bar {
 		 * Site menu
 		 */
 		'wp-admin/'             => 'https://wordpress.com/home/%home_url%',
-		'wp-admin/plugins.php'  => 'https://wordpress.com/plugins/%home_url%',
 		'wp-admin/themes.php'   => 'https://wordpress.com/themes/%home_url%',
 
 		/**

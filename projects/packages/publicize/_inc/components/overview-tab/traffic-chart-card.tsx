@@ -1,7 +1,7 @@
 import { LineChart } from '@automattic/charts';
 import '@automattic/charts/style.css';
 import { getRedirectUrl, PeriodSelector } from '@automattic/jetpack-components';
-import { getScriptData } from '@automattic/jetpack-script-data';
+import { getScriptData, isWoASite } from '@automattic/jetpack-script-data';
 import { Spinner } from '@wordpress/components';
 import { useDispatch, useSelect } from '@wordpress/data';
 import { useCallback, useMemo } from '@wordpress/element';
@@ -12,9 +12,10 @@ import { store as socialStore } from '../../social-store';
 import { features, hasSocialPaidFeatures } from '../../utils';
 import {
 	getRefreshPlanQuery,
-	getSimpleSiteUpgradeUrl,
+	getSocialAdminPageRefreshUrl,
 	getSocialAdminPageUrl,
 	getUpgradePlanName,
+	getWpcomUpgradeUrl,
 } from '../../utils/script-data';
 import { buildSeries } from '../../utils/traffic-series';
 import './traffic-chart-card.scss';
@@ -90,8 +91,10 @@ export default function TrafficChartCard(): JSX.Element {
 		const data = getScriptData();
 		const blogID = data?.site?.wpcom?.blog_id;
 		const siteSuffix = data?.site?.suffix;
+		// Atomic sites cache their plan, so refresh it when the user comes back.
+		const returnUrl = isWoASite() ? getSocialAdminPageRefreshUrl() : getSocialAdminPageUrl();
 		upgradeUrl =
-			getSimpleSiteUpgradeUrl( features.ENHANCED_PUBLISHING, getSocialAdminPageUrl() ) ??
+			getWpcomUpgradeUrl( features.ENHANCED_PUBLISHING, returnUrl ) ??
 			getRedirectUrl( 'jetpack-social-v1-plan-plugin-admin-page', {
 				site: blogID ? String( blogID ) : siteSuffix,
 				query: getRefreshPlanQuery(),

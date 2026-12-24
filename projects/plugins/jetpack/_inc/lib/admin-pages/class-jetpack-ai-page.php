@@ -119,7 +119,8 @@ class Jetpack_AI_Page {
 				'subtitle' => __( 'Connect your AI agent, give it skills, and decide what it can do.', 'jetpack' ),
 			),
 			'capability'   => 'manage_options',
-			'handles'      => array( 'jetpack-ai-admin', 'jetpack-script-data', 'jp-tracks-functions', 'wp-jp-i18n-loader' ),
+			// My Jetpack's header controls script fills the account control in the page header.
+			'handles'      => array( 'jetpack-ai-admin', 'jetpack-script-data', 'jp-tracks-functions', 'my-jetpack-header-controls', 'wp-jp-i18n-loader' ),
 			'load'         => array( $this, 'load_as_admin_shell_guest' ),
 		);
 		return $members;
@@ -135,6 +136,7 @@ class Jetpack_AI_Page {
 	public function load_as_admin_shell_guest() {
 		if ( Jetpack_WP_Build_Page::load( self::WP_BUILD_PAGE_ID, false ) ) {
 			add_action( 'admin_enqueue_scripts', array( $this, 'page_admin_scripts' ) );
+			$this->load_header_controls();
 		}
 	}
 
@@ -210,6 +212,22 @@ class Jetpack_AI_Page {
 	 */
 	public function add_page_actions( $hook ) {
 		add_action( 'load-' . $hook, array( $this, 'load_agents_manager' ) );
+		add_action( 'load-' . $hook, array( $this, 'load_header_controls' ) );
+	}
+
+	/**
+	 * Have My Jetpack print the page state its header controls read, and enqueue their script.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return void
+	 */
+	public function load_header_controls() {
+		// WordPress.com Simple has no Jetpack connection for the controls to show.
+		if ( self::has_my_jetpack() && ! ( new Host() )->is_wpcom_simple() ) {
+			// The same callback the admin shell hooks for My Jetpack, so it runs once.
+			add_action( 'admin_enqueue_scripts', array( \Automattic\Jetpack\My_Jetpack\Initializer::class, 'enqueue_scripts' ) );
+		}
 	}
 
 	/**

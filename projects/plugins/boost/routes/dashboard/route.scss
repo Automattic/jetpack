@@ -5,6 +5,15 @@
 	min-inline-size: 0;
 }
 
+#jb-top-notice-mount {
+
+	@include mixins.content-column;
+
+	&:not(:empty) {
+		margin-block-end: var(--wpds-dimension-gap-xl);
+	}
+}
+
 .jetpack-boost-dashboard__loading {
 	display: flex;
 	justify-content: center;

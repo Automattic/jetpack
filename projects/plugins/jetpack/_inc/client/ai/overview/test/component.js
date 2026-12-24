@@ -1,4 +1,5 @@
-import { renderHook, waitFor } from '@testing-library/react';
+import { AI_USAGE_CHANGE_EVENT } from '@automattic/jetpack-my-jetpack/header-controls';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import apiFetch from '@wordpress/api-fetch';
 import { anchorDateToUtc, normalizeUsage, useAiUsage } from '../use-ai-usage';
 import { freePayload, paidPayload, tieredPayload } from './fixtures';
@@ -6,6 +7,9 @@ import { freePayload, paidPayload, tieredPayload } from './fixtures';
 // The hook fetches through @wordpress/api-fetch; stub it so nothing hits the
 // network and each test controls the response.
 jest.mock( '@wordpress/api-fetch' );
+
+const sentUsage = jest.fn();
+window.addEventListener( AI_USAGE_CHANGE_EVENT, sentUsage );
 
 afterEach( () => {
 	jest.resetAllMocks();
@@ -53,17 +57,19 @@ describe( 'normalizeUsage', () => {
 		expect( usage.requestsAvailable ).toBe( 0 );
 	} );
 
-	test( 'paid: no numbers, no upgrade', () => {
+	test( 'paid without a fair-usage limit: keeps the period count and reset date, no limit, no upgrade', () => {
 		const usage = normalizeUsage( paidPayload() );
 
 		expect( usage.isFree ).toBe( false );
-		expect( usage.requestsCount ).toBeNull();
+		expect( usage.isUnlimited ).toBe( true );
+		expect( usage.requestsCount ).toBe( 340 );
 		expect( usage.requestsLimit ).toBeNull();
 		expect( usage.requestsAvailable ).toBeNull();
+		expect( usage.resetsOn ).toBe( '2026-09-01' );
 		expect( usage.showUpgrade ).toBe( false );
 	} );
 
-	test( 'fixed tier: treated as paid — no numbers, no upgrade', () => {
+	test( 'fixed tier: no numbers, no upgrade', () => {
 		const usage = normalizeUsage( tieredPayload() );
 
 		expect( usage.isFree ).toBe( false );
@@ -122,5 +128,33 @@ describe( 'useAiUsage', () => {
 		await waitFor( () => expect( result.current.isLoading ).toBe( false ) );
 		expect( result.current.error ).toBe( 'Unable to fetch the requested data.' );
 		expect( result.current.data ).toBeNull();
+	} );
+
+	test( 'header menu: sends its own answer to the menu', async () => {
+		apiFetch.mockResolvedValueOnce( freePayload() );
+
+		renderHook( () => useAiUsage() );
+
+		await waitFor( () => expect( sentUsage ).toHaveBeenCalledTimes( 1 ) );
+		expect( sentUsage.mock.calls[ 0 ][ 0 ].detail ).toEqual( { data: freePayload() } );
+	} );
+
+	test( 'header menu: a late response does not replace the answer the menu sent', async () => {
+		let respond;
+		apiFetch.mockReturnValueOnce( new Promise( resolve => ( respond = resolve ) ) );
+		const received = { ...freePayload(), 'requests-count': 15 };
+
+		const { result } = renderHook( () => useAiUsage() );
+		act( () => {
+			window.dispatchEvent(
+				new CustomEvent( AI_USAGE_CHANGE_EVENT, { detail: { data: received } } )
+			);
+		} );
+		await act( async () => {
+			respond( freePayload() );
+			await new Promise( resolve => setTimeout( resolve, 0 ) );
+		} );
+
+		expect( result.current ).toEqual( { isLoading: false, data: received, error: null } );
 	} );
 } );

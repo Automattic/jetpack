@@ -8,6 +8,7 @@ import type { SubscribeFormRules } from './sections/placement-rules';
  * Type definitions for newsletter settings data from the API
  */
 export interface NewsletterSettings {
+	jetpack_paywall_rules?: PaywallState;
 	subscriptions: boolean;
 	comments?: boolean;
 	enable_verbum_commenting?: boolean;
@@ -27,6 +28,7 @@ export interface NewsletterSettings {
 	jetpack_subscriptions_subscribe_navigation_enabled: boolean;
 	wpcom_featured_image_in_email: boolean;
 	wpcom_subscription_emails_use_excerpt: string;
+	wpcom_subscription_emails_only_track_if_allowed: boolean;
 	jetpack_gravatar_in_email: boolean;
 	jetpack_author_in_email: boolean;
 	jetpack_post_date_in_email: boolean;
@@ -53,6 +55,7 @@ export interface NewsletterSettings {
  * user.current_user.display_name are provided by Script_Data defaults.
  */
 export interface NewsletterScriptData {
+	paywallRules?: Omit< PaywallOptions, 'hasActivePlan' >;
 	isBlockTheme: boolean;
 	themeStylesheet: string;
 	email: string;
@@ -85,3 +88,24 @@ export interface WordPressCategory {
 	id: string;
 	name: string;
 }
+
+export type PaywallOptions = {
+	hasActivePlan: boolean;
+	canEdit: boolean;
+	tiers: { id: number; name: string }[];
+};
+export type PaywallFilter = { mode: 'include' | 'exclude'; terms: number[] } | null;
+export type PaywallRule = {
+	id: string;
+	name: string;
+	post_type: 'post';
+	categories: PaywallFilter;
+	tags: PaywallFilter;
+	access: 'subscribers' | 'paid_subscribers';
+	tier_id: number;
+};
+export type PaywallState = {
+	revision: string;
+	rules: PaywallRule[];
+	conflicts: [ number, number ][];
+};

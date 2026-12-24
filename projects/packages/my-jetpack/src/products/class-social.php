@@ -10,7 +10,6 @@ namespace Automattic\Jetpack\My_Jetpack\Products;
 use Automattic\Jetpack\My_Jetpack\Hybrid_Product;
 use Automattic\Jetpack\My_Jetpack\Products;
 use Automattic\Jetpack\My_Jetpack\Wpcom_Products;
-use Automattic\Jetpack\Status\Host;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
@@ -197,23 +196,6 @@ class Social extends Hybrid_Product {
 			'jetpack_social_advanced_monthly',
 			'jetpack_social_advanced_bi_yearly',
 		);
-	}
-
-	/**
-	 * Whether a site feature shows the site pays for Social.
-	 *
-	 * Every Jetpack site has `republicize`, so it counts only on WordPress.com on Atomic.
-	 *
-	 * @since 6.23.7
-	 *
-	 * @return boolean
-	 */
-	public static function has_paid_plan_from_site_feature() {
-		if ( ( new Host() )->is_woa_site() && static::does_site_have_feature( 'republicize' ) ) {
-			return true;
-		}
-
-		return parent::has_paid_plan_from_site_feature();
 	}
 
 	/**

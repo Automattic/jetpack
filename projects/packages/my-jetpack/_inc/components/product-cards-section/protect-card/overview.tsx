@@ -21,7 +21,13 @@ import type { ProductCardComponent } from '../types';
 
 const ProtectOverviewItem: ProductCardComponent = ( { admin } ) => {
 	const { detail, isLoading: isLoadingProduct } = useProduct( PRODUCT_SLUGS.PROTECT );
-	const { status, isPluginActive = false, hasPaidPlanForProduct = false, manageUrl } = detail || {};
+	const {
+		status,
+		isPluginActive = false,
+		hasPaidPlanForProduct = false,
+		hasProtectPage = false,
+		manageUrl,
+	} = detail || {};
 	const { recordEvent } = useAnalytics();
 	const { action: statusAction, forcedOffReason } = useStatusAction(
 		PRODUCT_SLUGS.PROTECT,
@@ -43,6 +49,15 @@ const ProtectOverviewItem: ProductCardComponent = ( { admin } ) => {
 		},
 	} );
 
+	const manageAction = ( actionLabel: string ): OverviewItemLink => ( {
+		label: actionLabel,
+		href: manageUrl,
+		onClick: () =>
+			recordEvent( 'jetpack_myjetpack_product_card_manage_click', {
+				product: PRODUCT_SLUGS.PROTECT,
+			} ),
+	} );
+
 	// Show a count only while Protect is running on a connected site; otherwise it is off.
 	let label: string;
 	let count: number | undefined;
@@ -61,16 +76,11 @@ const ProtectOverviewItem: ProductCardComponent = ( { admin } ) => {
 			data?.threatCount != null ? data.storedLastChecked : data?.scanData?.last_checked;
 		isScanPending = count === 0 && ! lastChecked;
 		if ( manageUrl ) {
-			action = {
-				label: count
+			action = manageAction(
+				count
 					? __( 'Fix threats', 'jetpack-my-jetpack' )
-					: __( 'Manage Protect', 'jetpack-my-jetpack' ),
-				href: manageUrl,
-				onClick: () =>
-					recordEvent( 'jetpack_myjetpack_product_card_manage_click', {
-						product: PRODUCT_SLUGS.PROTECT,
-					} ),
-			};
+					: __( 'Manage Protect', 'jetpack-my-jetpack' )
+			);
 		}
 		failureReason = __( 'Failed to load threats', 'jetpack-my-jetpack' );
 	} else {
@@ -80,6 +90,10 @@ const ProtectOverviewItem: ProductCardComponent = ( { admin } ) => {
 			isSiteConnected &&
 			data?.wafConfig?.brute_force_protection;
 		count = canBlockLogins ? ( data?.wafConfig?.blocked_logins ?? 0 ) : undefined;
+		// Without the Protect page, the manage URL is Protect's sales page, which the upgrade covers.
+		if ( hasProtectPage && manageUrl ) {
+			action = manageAction( __( 'Manage Protect', 'jetpack-my-jetpack' ) );
+		}
 		upgrade = hostSellsNothing( detail?.hostPurchaseUrl )
 			? undefined
 			: {

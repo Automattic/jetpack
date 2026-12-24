@@ -72,23 +72,28 @@ export function useSocialPreviewPostData(): PostPreviewData {
 		[ attachedMedia, mediaItems ]
 	);
 
-	const excerpt = useSelect( select => {
+	const { excerpt, isManualExcerpt } = useSelect( select => {
 		const { getEditedPostAttribute } = select( editorStore );
+		const manualExcerpt = getEditedPostAttribute( 'excerpt' );
 
-		return decodeEntities(
-			(
-				getEditedPostAttribute( 'excerpt' ) ||
-				getEditedPostAttribute( 'content' ).split( '<!--more' )[ 0 ] ||
-				''
-			).trim()
-		);
+		return {
+			excerpt: decodeEntities(
+				(
+					manualExcerpt ||
+					getEditedPostAttribute( 'content' ).split( '<!--more' )[ 0 ] ||
+					''
+				).trim()
+			),
+			isManualExcerpt: Boolean( manualExcerpt ),
+		};
 	}, [] );
 
 	return useMemo( () => {
 		return {
 			...linkPreviewData,
 			excerpt,
+			isManualExcerpt,
 			media,
 		};
-	}, [ excerpt, linkPreviewData, media ] );
+	}, [ excerpt, isManualExcerpt, linkPreviewData, media ] );
 }

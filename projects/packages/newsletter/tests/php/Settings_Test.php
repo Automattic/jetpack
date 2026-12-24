@@ -712,6 +712,7 @@ class Settings_Test extends BaseTestCase {
 	 * It registers the screen alias on `admin_enqueue_scripts` as the easy-to-observe side effect.
 	 */
 	public function test_maybe_load_wp_build_short_circuits_off_newsletter_admin_request() {
+		$this->connect_site_with_subscriptions();
 		unset( $_GET['page'] );
 
 		Settings::maybe_load_wp_build();
@@ -727,6 +728,7 @@ class Settings_Test extends BaseTestCase {
 	 * registering the screen alias even on the Newsletter admin page.
 	 */
 	public function test_maybe_load_wp_build_short_circuits_when_modernization_disabled() {
+		$this->connect_site_with_subscriptions();
 		add_filter( Settings::MODERNIZATION_FILTER, '__return_false' );
 		set_current_screen( 'dashboard' );
 		$_GET['page'] = 'jetpack-newsletter';
@@ -739,7 +741,16 @@ class Settings_Test extends BaseTestCase {
 		);
 	}
 
+	public function test_maybe_load_wp_build_skips_the_build_when_the_module_is_off() {
+		$this->enter_newsletter_admin_request();
+
+		Settings::maybe_load_wp_build();
+
+		$this->assertFalse( has_action( 'admin_enqueue_scripts', array( Settings::class, 'alias_screen_id_for_wp_build' ) ) );
+	}
+
 	public function test_maybe_load_wp_build_hooks_the_screen_alias_around_the_generated_check() {
+		$this->connect_site_with_subscriptions();
 		$this->enter_newsletter_admin_request();
 
 		Settings::maybe_load_wp_build();
@@ -750,6 +761,7 @@ class Settings_Test extends BaseTestCase {
 	}
 
 	public function test_screen_id_is_restored_after_admin_enqueue_scripts() {
+		$this->connect_site_with_subscriptions();
 		$this->enter_newsletter_admin_request();
 
 		Settings::maybe_load_wp_build();

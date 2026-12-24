@@ -43,9 +43,10 @@ const getSuggestionMessage = ( type: RegenerationReason | null ) => {
 
 type Props = {
 	regenerateReason: RegenerationReason | null;
+	onRegenerate?: () => void;
 };
 
-export const RegenerateCriticalCssSuggestion = ( { regenerateReason }: Props ) => {
+export const RegenerateCriticalCssSuggestion = ( { regenerateReason, onRegenerate }: Props ) => {
 	if ( ! regenerateReason ) {
 		return null;
 	}
@@ -62,6 +63,13 @@ export const RegenerateCriticalCssSuggestion = ( { regenerateReason }: Props ) =
 					) }
 				</p>
 			</Notice.Description>
+			{ onRegenerate && (
+				<Notice.Actions>
+					<Notice.ActionButton onClick={ onRegenerate }>
+						{ __( 'Regenerate', 'jetpack-boost' ) }
+					</Notice.ActionButton>
+				</Notice.Actions>
+			) }
 		</Notice.Root>
 	);
 };

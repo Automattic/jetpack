@@ -101,6 +101,7 @@ class Settings {
 		);
 
 		Subscriber_Stats_Controller::register();
+		Reply_To_Controller::register();
 	}
 
 	/**
@@ -247,6 +248,11 @@ class Settings {
 	 */
 	public static function maybe_load_wp_build() {
 		if ( ! self::is_modernized() || ! self::is_newsletter_admin_request() ) {
+			return;
+		}
+
+		// The dashboard's styles would hide the "Newsletter is off" screen.
+		if ( ! ( new Modules() )->is_active( 'subscriptions' ) ) {
 			return;
 		}
 

@@ -2080,7 +2080,7 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 		$calypso_path = null;
 		if ( ! $active ) {
 			// Installed-but-inactive activates from the plugins list; not-installed installs from the plugin search.
-			// On Simple both become WooCommerce in Add Plugins (Classic) or on Calypso (Default).
+			// On Simple both become WooCommerce in Add Plugins.
 			$wp_admin_path = $in_progress
 				? admin_url( 'plugins.php?plugin_status=inactive' )
 				: admin_url( 'plugin-install.php?s=woocommerce&tab=search&type=term' );

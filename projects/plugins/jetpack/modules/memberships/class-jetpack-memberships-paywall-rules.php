@@ -49,6 +49,27 @@ class Jetpack_Memberships_Paywall_Rules {
 				'owner'       => 'jetpack-newsletter',
 			)
 		);
+		add_filter(
+			'jetpack_admin_js_script_data',
+			static function ( $data ) {
+				if ( isset( $data['newsletter']['setupPaymentPlansUrl'] ) && self::is_enabled() && current_user_can( 'manage_options' ) && ( new Host() )->is_wpcom_platform() ) {
+					require_once __DIR__ . '/class-jetpack-memberships.php';
+					$data['newsletter']['paywallRules'] = array(
+						'canEdit' => self::plan_allows_editing(),
+						'tiers'   => array_map(
+							static fn( $id ) => array(
+								'id'   => $id,
+								'name' => get_the_title( $id ),
+							),
+							self::monthly_tier_ids()
+						),
+					);
+				}
+				return $data;
+			},
+			20
+		);
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_term_delete_warning' ) );
 		add_action( 'delete_term', array( __CLASS__, 'on_delete_term' ), 10, 3 );
 		add_filter( 'pre_option_' . self::OPTION, array( __CLASS__, 'read_persistent_rules' ), 10, 3 );
 		// Returning the old value stops update_option() if its own read failed.
@@ -257,10 +278,11 @@ class Jetpack_Memberships_Paywall_Rules {
 	/**
 	 * The strictest rule covering a post.
 	 *
-	 * @param int $post_id Post ID.
+	 * @param int        $post_id Post ID.
+	 * @param array|null $terms   Unsaved term IDs keyed by taxonomy, for editor previews.
 	 * @return array|null A rule or null. Unreadable rules and currency conflicts set `conflict` for editor-only access.
 	 */
-	public static function match( $post_id ) {
+	public static function match( $post_id, $terms = null ) {
 		if ( 'post' !== get_post_type( $post_id ) ) {
 			return null;
 		}
@@ -279,12 +301,16 @@ class Jetpack_Memberships_Paywall_Rules {
 
 		$post_terms = array();
 		$used       = array_merge( ...array_map( 'array_keys', array_column( $rules, 'sets' ) ) );
-		if ( $used ) {
+		if ( $used && null === $terms ) {
 			update_object_term_cache( array( $post_id ), 'post' );
 		}
 		foreach ( array_intersect_key( self::LISTS, array_flip( $used ) ) as $taxonomy ) {
-			$terms                   = get_object_term_cache( $post_id, $taxonomy );
-			$post_terms[ $taxonomy ] = is_array( $terms ) ? array_flip( wp_list_pluck( $terms, 'term_id' ) ) : array();
+			if ( null !== $terms ) {
+				$post_terms[ $taxonomy ] = array_flip( $terms[ $taxonomy ] ?? array() );
+				continue;
+			}
+			$cached                  = get_object_term_cache( $post_id, $taxonomy );
+			$post_terms[ $taxonomy ] = is_array( $cached ) ? array_flip( wp_list_pluck( $cached, 'term_id' ) ) : array();
 		}
 
 		$match = null;
@@ -468,6 +494,121 @@ class Jetpack_Memberships_Paywall_Rules {
 	}
 
 	/**
+	 * Warn on the Categories and Tags screens before deleting a term that a rule uses.
+	 *
+	 * @param string $hook Current admin page.
+	 */
+	public static function enqueue_term_delete_warning( $hook ) {
+		if ( ! in_array( $hook, array( 'edit-tags.php', 'term.php' ), true ) || ! self::is_enabled() ) {
+			return;
+		}
+		$taxonomy = get_current_screen()->taxonomy;
+		if ( ! in_array( $taxonomy, self::LISTS, true ) || ! current_user_can( get_taxonomy( $taxonomy )->cap->delete_terms ) ) {
+			return;
+		}
+
+		$warnings = self::term_delete_warnings( $taxonomy );
+		if ( array() === $warnings ) {
+			return;
+		}
+		$data = array(
+			'rules'      => $warnings,
+			/* translators: %d: number of paywall rules. */
+			'intro'      => __( 'Paywall rules affected: %d', 'jetpack' ),
+			'unreadable' => __( 'Your paywall rules could not be read. Deleting this may change who can read your posts.', 'jetpack' ),
+			'outro'      => __( 'This action cannot be undone.', 'jetpack' ),
+		);
+
+		$handle = 'jetpack-paywall-rules-term-delete';
+		wp_enqueue_script( $handle, plugins_url( 'paywall-rules-term-delete.js', __FILE__ ), array( 'admin-tags', 'common', 'jquery' ), JETPACK__VERSION, true );
+		wp_add_inline_script( $handle, 'window.jetpackPaywallTermDelete = ' . wp_json_encode( $data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) . ';', 'before' );
+	}
+
+	/**
+	 * What deleting terms does to each rule that lists terms in a taxonomy.
+	 *
+	 * @param string $taxonomy "category" or "post_tag".
+	 * @return array[]|null Null if the rules can't be read.
+	 */
+	private static function term_delete_warnings( $taxonomy ) {
+		$rules = self::get();
+		if ( is_wp_error( $rules ) ) {
+			return null;
+		}
+
+		$key    = array_search( $taxonomy, self::LISTS, true );
+		$rules  = array_filter( $rules, static fn( $rule ) => ! empty( $rule[ $key ]['terms'] ) );
+		$listed = array_merge( array(), ...array_column( array_column( $rules, $key ), 'terms' ) );
+		if ( ! $listed ) {
+			return array();
+		}
+
+		// A rule can still list deleted terms. They match no posts, but on_delete_term() keeps the rule for them.
+		$existing = get_terms(
+			array(
+				'taxonomy'   => $taxonomy,
+				'include'    => $listed,
+				'fields'     => 'ids',
+				'hide_empty' => false,
+			)
+		);
+		$children = _get_term_hierarchy( $taxonomy );
+		$is_tag   = 'post_tag' === $taxonomy;
+		$warnings = array();
+		// Browsers can cut off a long dialog, so list rules that may be removed before lost exceptions.
+		usort( $rules, static fn( $a, $b ) => strcmp( $b[ $key ]['mode'], $a[ $key ]['mode'] ) );
+		foreach ( $rules as $rule ) {
+			$terms = array_values( array_intersect( $rule[ $key ]['terms'], $existing ) );
+			if ( ! $terms ) {
+				continue;
+			}
+
+			if ( 'include' === $rule[ $key ]['mode'] ) {
+				$emptied = count( $terms ) === count( $rule[ $key ]['terms'] )
+					/* translators: %s: name of a paywall rule. */
+					? __( 'The entire rule “%s” will be removed. Posts protected only by this rule may become public.', 'jetpack' )
+					/* translators: %s: name of a paywall rule. */
+					: __( '“%s” will no longer match any posts. Posts protected only by this rule may become public.', 'jetpack' );
+				$kept = $is_tag
+					/* translators: %s: name of a paywall rule. */
+					? __( '“%s” will keep its remaining tags. Posts it covered only through what you delete may become public.', 'jetpack' )
+					/* translators: %s: name of a paywall rule. */
+					: __( '“%s” will keep its remaining categories. Posts it covered only through what you delete may become public.', 'jetpack' );
+			} else {
+				$kept = $is_tag
+					/* translators: %s: name of a paywall rule. */
+					? __( '“%s” will keep its remaining excluded tags. Posts it excluded only through what you delete may become restricted.', 'jetpack' )
+					/* translators: %s: name of a paywall rule. */
+					: __( '“%s” will keep its remaining excluded categories. Posts it excluded only through what you delete may become restricted.', 'jetpack' );
+				if ( empty( $rule[ $is_tag ? 'categories' : 'tags' ]['terms'] ) ) {
+					/* translators: %s: name of a paywall rule. */
+					$emptied = __( '“%s” will lose its exception and apply to all posts, except posts with their own access setting.', 'jetpack' );
+				} elseif ( $is_tag ) {
+					/* translators: %s: name of a paywall rule. */
+					$emptied = __( '“%s” will lose its tag exception. It will apply to all posts that match its category filter, except posts with their own access setting.', 'jetpack' );
+				} else {
+					/* translators: %s: name of a paywall rule. */
+					$emptied = __( '“%s” will lose its category exception. It will apply to all posts that match its tag filter, except posts with their own access setting.', 'jetpack' );
+				}
+			}
+
+			$name       = html_entity_decode( $rule['name'], ENT_QUOTES, 'UTF-8' );
+			$warnings[] = array(
+				'terms'   => array_map(
+					static fn( $term ) => array(
+						'id'     => $term,
+						'covers' => array_keys( self::with_descendants( array( $term ), $children ) ),
+					),
+					$terms
+				),
+				'kept'    => sprintf( $kept, $name ),
+				'emptied' => sprintf( $emptied, $name ),
+			);
+		}
+		return $warnings;
+	}
+
+	/**
 	 * Drop a deleted term from every rule. An Include list left empty removes its rule; an empty Exclude list goes alone.
 	 *
 	 * @param int    $term_id  Deleted term ID.
@@ -546,19 +687,7 @@ class Jetpack_Memberships_Paywall_Rules {
 				if ( ! is_array( $terms ) || ! $terms ) {
 					continue;
 				}
-				$set = array_flip( $terms );
-				if ( 'category' === $taxonomy ) {
-					$stack = $terms;
-					while ( $stack ) {
-						foreach ( $category_children[ array_pop( $stack ) ] ?? array() as $child ) {
-							if ( ! isset( $set[ $child ] ) ) {
-								$set[ $child ] = true;
-								$stack[]       = $child;
-							}
-						}
-					}
-				}
-				$rules[ $index ]['sets'][ $key ] = $set;
+				$rules[ $index ]['sets'][ $key ] = self::with_descendants( $terms, 'category' === $taxonomy ? $category_children : array() );
 			}
 		}
 
@@ -579,6 +708,26 @@ class Jetpack_Memberships_Paywall_Rules {
 
 		self::$prepared[ $blog_id ] = array_values( $rules );
 		return self::$prepared[ $blog_id ];
+	}
+
+	/**
+	 * Widen a term list to its descendants.
+	 *
+	 * @param int[]   $terms    Listed term IDs.
+	 * @param array[] $children Child term IDs by parent ID.
+	 * @return array Term IDs as keys.
+	 */
+	private static function with_descendants( $terms, $children ) {
+		$set = array_flip( $terms );
+		while ( $terms ) {
+			foreach ( $children[ array_pop( $terms ) ] ?? array() as $child ) {
+				if ( ! isset( $set[ $child ] ) ) {
+					$set[ $child ] = true;
+					$terms[]       = $child;
+				}
+			}
+		}
+		return $set;
 	}
 
 	/**

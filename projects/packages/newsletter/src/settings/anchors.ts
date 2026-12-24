@@ -3,6 +3,7 @@
  * (e.g. the Overview onboarding checklist) can link straight to it.
  */
 export const SUBSCRIPTIONS_SECTION_ID = 'subscriptions';
+export const PAYWALL_RULE_ID_PREFIX = 'paywall-rule-';
 
 /**
  * Id of the section the URL links to. The wp-build router keeps its whole
@@ -51,7 +52,8 @@ export function scrollToSection( id: string ): void {
 	if ( ! section ) {
 		return;
 	}
-	section.scrollIntoView();
+	// Rule rows scroll inside a second viewport below the sticky dashboard tabs.
+	section.scrollIntoView( { block: id.startsWith( PAYWALL_RULE_ID_PREFIX ) ? 'center' : 'start' } );
 	section.tabIndex = -1;
 	section.classList.add( 'newsletter-settings__linked-section' );
 	section.focus( { preventScroll: true } );
