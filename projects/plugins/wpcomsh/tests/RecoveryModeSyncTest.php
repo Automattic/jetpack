@@ -102,6 +102,19 @@ class RecoveryModeSyncTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A JSON API request that ends with a server error does not show that the site works.
+	 */
+	public function test_failed_wpcom_request_does_not_resolve_the_error() {
+		$this->record_fatal_email( time() - 60 );
+
+		$this->finish_wpcom_request( 500 );
+		$this->assertSame( array(), $this->posts );
+
+		$this->finish_wpcom_request( 404 );
+		$this->assertCount( 1, $this->posts );
+	}
+
+	/**
 	 * A failed post is retried, but not on every request.
 	 */
 	public function test_failed_post_is_retried_after_the_throttle() {
@@ -133,6 +146,24 @@ class RecoveryModeSyncTest extends WP_UnitTestCase {
 		$this->assertCount( 2, $this->posts );
 		$this->assertSame( 0, $this->posts[1]['recovery_mode_resolved_at'] );
 		$this->assertSame( 'second-plugin', $this->posts[1]['recovery_session_errors'][0]['slug'] );
+	}
+
+	/**
+	 * A fix of a second fatal is reported soon after the first fix.
+	 */
+	public function test_second_fix_is_reported_after_five_minutes() {
+		$this->record_fatal_email( time() - 60 );
+		$this->finish_wpcom_request();
+
+		$this->start_new_request( array( 'slug' => 'second-plugin' ) );
+		apply_filters( 'recovery_mode_email_rate_limit', DAY_IN_SECONDS );
+
+		$timeout = '_transient_timeout_wpcomsh_recovery_mode_resolved_attempt';
+		update_option( $timeout, get_option( $timeout ) - 5 * MINUTE_IN_SECONDS - 1 );
+		$this->finish_wpcom_request();
+
+		$this->assertCount( 3, $this->posts );
+		$this->assertGreaterThan( 0, $this->posts[2]['recovery_mode_resolved_at'] );
 	}
 
 	/**
@@ -173,11 +204,14 @@ class RecoveryModeSyncTest extends WP_UnitTestCase {
 
 	/**
 	 * Runs a Jetpack JSON API request from WordPress.com to its end.
+	 *
+	 * @param int $status Response status code.
 	 */
-	private function finish_wpcom_request() {
+	private function finish_wpcom_request( $status = 200 ) {
 		$this->start_new_request();
 		remove_all_actions( 'shutdown' );
 		do_action( 'wpcom_json_api_output', 'sites:X' );
+		status_header( $status );
 		do_action( 'shutdown' );
 	}
 
