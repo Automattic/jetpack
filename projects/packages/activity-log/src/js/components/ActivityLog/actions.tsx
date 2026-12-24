@@ -6,7 +6,7 @@ import type { Activity } from './types';
 import type { Action } from '@wordpress/dataviews';
 
 interface InitialStateWithCalypsoSlug {
-	jetpackStatus?: { calypsoSlug?: string; restoreUrlTemplate?: string };
+	jetpackStatus?: { calypsoSlug?: string; restoreUrlTemplate?: string; canRestore?: boolean };
 }
 
 declare const JPACTIVITYLOG_INITIAL_STATE: InitialStateWithCalypsoSlug | undefined;
@@ -22,6 +22,12 @@ const restoreUrlTemplate: string =
 	( typeof JPACTIVITYLOG_INITIAL_STATE !== 'undefined'
 		? JPACTIVITYLOG_INITIAL_STATE?.jetpackStatus?.restoreUrlTemplate
 		: undefined ) ?? '';
+
+// False on WordPress.com plans without self-serve backups, where only Happiness Engineers restore.
+const canRestore: boolean =
+	( typeof JPACTIVITYLOG_INITIAL_STATE !== 'undefined'
+		? JPACTIVITYLOG_INITIAL_STATE?.jetpackStatus?.canRestore
+		: undefined ) ?? true;
 
 type Tracks = { recordEvent: ( name: string, props?: Record< string, unknown > ) => void };
 
@@ -53,7 +59,10 @@ export function useActivityActions( {
 			icon: <Icon icon={ backup } />,
 			isEligible: item =>
 				Boolean(
-					item.activityIsRewindable && item.rewindId && ( restoreUrlTemplate || calypsoSlug )
+					canRestore &&
+					item.activityIsRewindable &&
+					item.rewindId &&
+					( restoreUrlTemplate || calypsoSlug )
 				),
 			callback: async items => {
 				const item = items[ 0 ];
