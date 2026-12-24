@@ -90,7 +90,12 @@ export type FeatureState = {
 	settingsEntry?: true;
 	// On, but its settings are missing something it needs to work: badged "Needs setup", filtered as active.
 	needsSetup?: true;
+	// Off when first read in this page load and on now, so the page list predates it.
+	switchedOnSinceLoad?: boolean;
 };
+
+// Module-level, so a remount cannot mistake a feature switched on in this visit for one on at load.
+const firstStatuses = new Map< string, FeatureState[ 'status' ] >();
 
 /**
  * Whether the feature's wp-admin page is neither registered for this user nor in the sidebar.
@@ -99,6 +104,10 @@ export type FeatureState = {
  * @return True when its link would reach a page that does not exist.
  */
 export function isFeaturePageMissing( state: FeatureState ): boolean {
+	if ( state.switchedOnSinceLoad && ! isOfflineFeatures() ) {
+		return false;
+	}
+
 	const url = state.feature.manage_url || '';
 	const page = url && getQueryArg( url, 'page' );
 	const pages = getAvailableAdminPages();
@@ -551,6 +560,25 @@ function resolveMechanism(
 }
 
 /**
+ * Remember each feature's first settled status, and mark one that has been switched on since.
+ *
+ * @param state - The feature's live state.
+ * @return The state, marked when it was off at first and is on now.
+ */
+function noteSwitchedOn( state: FeatureState ): FeatureState {
+	const { slug } = state.feature;
+
+	// A status still loading or asked for by a click is not what the site had at load.
+	if ( ! firstStatuses.has( slug ) && ! state.pending && ! state.isSwitching ) {
+		firstStatuses.set( slug, state.status );
+	}
+
+	return firstStatuses.get( slug ) === 'inactive' && state.status === 'active'
+		? { ...state, switchedOnSinceLoad: true }
+		: state;
+}
+
+/**
  * Resolve live state for the whole feature list in one pass.
  *
  * @param state - The Features tab's state: Jetpack's status and the catalog.
@@ -597,7 +625,8 @@ export function useFeatureStates( state: MainFeaturesState ): {
 					requested[ pluginSwitchKey( resolved.feature.plugin ) ] === undefined
 						? resolved
 						: { ...resolved, isSwitching: true }
-				),
+				)
+				.map( noteSwitchedOn ),
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- productModules is rebuilt each render from a constant map.
 		[ state, products, modules, isLoadingModules, requested, needsAccount ]
 	);

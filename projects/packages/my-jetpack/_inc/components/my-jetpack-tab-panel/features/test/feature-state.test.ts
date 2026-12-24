@@ -642,14 +642,18 @@ it.each( [
 	[ 'keeps the link to a registered page', [ 'jetpack-podcast' ], true ],
 	[ 'drops the link to an unregistered page', [ 'stats' ], false ],
 	[ 'keeps the link when no page list was sent', undefined, true ],
-] )( 'online, %s', ( _, availableAdminPages, linked ) => {
+	[ 'keeps the link for a feature switched on since load', [ 'stats' ], true, true ],
+] )( 'online, %s', ( _, availableAdminPages, linked, switchedOnSinceLoad = false ) => {
 	const previousData = window.JetpackScriptData;
 	window.JetpackScriptData = {
 		myJetpack: { availableAdminPages },
 	} as unknown as typeof previousData;
 	try {
 		const manage_url = 'https://example.com/wp-admin/admin.php?page=jetpack-podcast';
-		const state = resolve( buildFeature( { manage_url } ), 'active' );
+		const state = {
+			...resolve( buildFeature( { manage_url } ), 'active' ),
+			switchedOnSinceLoad,
+		};
 
 		expect( getFeatureManageUrl( state ) ).toBe( linked ? manage_url : '' );
 	} finally {
