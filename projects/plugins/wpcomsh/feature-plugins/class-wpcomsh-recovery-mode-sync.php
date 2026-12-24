@@ -187,6 +187,9 @@ class WPCOMSH_Recovery_Mode_Sync {
 				)
 			);
 
+			// A plugin that loads before Jetpack can be the one that crashed, so the API host may not be defined yet.
+			\Automattic\Jetpack\Connection\Utils::init_default_constants();
+
 			$response = Jetpack_Connection_Client::wpcom_json_api_request_as_blog(
 				sprintf( '/sites/%s/recovery-mode-status', $wpcom_blog_id ),
 				'v2',
