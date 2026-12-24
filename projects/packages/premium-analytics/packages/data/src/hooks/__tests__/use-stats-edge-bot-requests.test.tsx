@@ -2,7 +2,7 @@
  * External dependencies
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import apiFetch from '@wordpress/api-fetch';
 /**
  * Internal dependencies
@@ -50,6 +50,16 @@ function edgeRows( params: URLSearchParams, firstLoggedDay: string, ai = '2' ) {
 	}
 	return rows;
 }
+
+const COMPARED_PARAMS = {
+	from: '2026-11-20',
+	to: '2026-11-26',
+	interval: 'day',
+	period: 'day',
+	comp: '1',
+	compare_from: '2026-11-13',
+	compare_to: '2026-11-19',
+} as const;
 
 describe( 'useStatsEdgeBotRequests', () => {
 	afterEach( () => {
@@ -116,18 +126,14 @@ describe( 'useStatsEdgeBotRequests', () => {
 		).toStrictEqual( [ '2026-11-24', '2026-11-25', '2026-11-26' ] );
 	} );
 
-	it.each( [
-		[ 'keeps a comparison period the edge logged from its first day', '2026-11-13', 14 ],
-		[
-			'counts a comparison period the edge logs start inside as one with no requests',
-			'2026-11-17',
-			0,
-		],
-	] )( '%s', async ( _title, firstLoggedDay, previousAi ) => {
+	it( "keeps the site's logged days before an AI company's first request", async () => {
 		jest.useFakeTimers().setSystemTime( new Date( '2026-11-26T12:00:00Z' ) );
-		mockApiFetch.mockImplementation( ( { path }: { path: string } ) =>
-			Promise.resolve( edgeRows( new URL( path, 'https://x.test' ).searchParams, firstLoggedDay ) )
-		);
+		mockApiFetch.mockImplementation( ( { path }: { path: string } ) => {
+			const params = new URL( path, 'https://x.test' ).searchParams;
+			return Promise.resolve(
+				edgeRows( params, params.get( 'company' ) ? '2026-11-24' : '2026-11-01' )
+			);
+		} );
 
 		const { result } = renderHook(
 			() =>
@@ -136,15 +142,68 @@ describe( 'useStatsEdgeBotRequests', () => {
 					to: '2026-11-26',
 					interval: 'day',
 					period: 'day',
-					comp: '1',
-					compare_from: '2026-11-13',
-					compare_to: '2026-11-19',
+					company: 'openai',
 				} ),
 			{ wrapper }
 		);
 
+		await waitFor( () => expect( result.current.isLoading ).toBe( false ) );
+		expect( result.current.primary.data?.data[ 0 ].date_start ).toBe( '2026-11-20T00:00:00' );
+	} );
+
+	it.each( [
+		[ 'keeps a comparison period the edge logged from its first day', '2026-11-13', '', 14 ],
+		[ 'keeps a comparison period whose first day had no requests', '2026-11-01', '2026-11-13', 12 ],
+		[
+			'counts a comparison period the edge logs start inside as one with no requests',
+			'2026-11-17',
+			'',
+			0,
+		],
+	] )( '%s', async ( _title, firstLoggedDay, quietDay, previousAi ) => {
+		jest.useFakeTimers().setSystemTime( new Date( '2026-11-26T12:00:00Z' ) );
+		mockApiFetch.mockImplementation( ( { path }: { path: string } ) =>
+			Promise.resolve(
+				edgeRows( new URL( path, 'https://x.test' ).searchParams, firstLoggedDay ).filter(
+					row => row.ts !== `${ quietDay } 00:00:00`
+				)
+			)
+		);
+
+		const { result } = renderHook( () => useStatsEdgeBotRequests( COMPARED_PARAMS ), { wrapper } );
+
 		await waitFor( () => expect( result.current.comparison.data ).toBeDefined() );
 		expect( result.current.comparison.data?.summary.ai ).toBe( previousAi );
+	} );
+
+	it( 'shows the report while a failed check for the first logged day retries, then its change', async () => {
+		jest.useFakeTimers().setSystemTime( new Date( '2026-11-26T12:00:00Z' ) );
+		const retryingClient = new QueryClient( {
+			defaultOptions: { queries: { retry: 1, retryDelay: 1000 } },
+		} );
+		mockApiFetch.mockImplementation( ( { path }: { path: string } ) => {
+			const params = new URL( path, 'https://x.test' ).searchParams;
+			return params.get( 'company' )
+				? Promise.resolve( edgeRows( params, '2026-11-01' ) )
+				: Promise.reject( { code: 'ua_query_error', data: { status: 502 } } );
+		} );
+
+		const { result } = renderHook(
+			() => useStatsEdgeBotRequests( { ...COMPARED_PARAMS, company: 'openai' } ),
+			{
+				wrapper: ( { children }: { children: ReactNode } ) => (
+					<QueryClientProvider client={ retryingClient }>{ children }</QueryClientProvider>
+				),
+			}
+		);
+
+		await act( () => jest.advanceTimersByTimeAsync( 500 ) );
+		expect( result.current.isLoading ).toBe( false );
+		expect( result.current.primary.data?.summary.ai ).toBe( 14 );
+		expect( result.current.comparison.data ).toBeUndefined();
+
+		await act( () => jest.advanceTimersByTimeAsync( 1000 ) );
+		expect( result.current.comparison.data?.summary.ai ).toBe( 14 );
 	} );
 
 	it( "holds no data on a post's page whose path cannot be read, though the site's is cached", async () => {

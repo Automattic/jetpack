@@ -1,7 +1,15 @@
 /**
  * External dependencies
  */
-import { getDatePart } from '@jetpack-premium-analytics/datetime';
+import {
+	dateToISOStringWithLocalTZ,
+	getDatePart,
+	localTZDate,
+} from '@jetpack-premium-analytics/datetime';
+import { subDays } from 'date-fns';
+/**
+ * Internal dependencies
+ */
 import type { ReportParams } from '../utils/search';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -42,6 +50,22 @@ export function isEdgeWindowTooLong( params: Pick< ReportParams, 'from' | 'to' >
 		!! end &&
 		( Date.parse( end ) - Date.parse( start ) ) / MS_PER_DAY > EDGE_ROLLUP_MAX_DAYS
 	);
+}
+
+/**
+ * The longest window the edge serves in one request, ending on the given site day, in whole site days.
+ *
+ * @param siteDay - The start of the site's current day.
+ * @return The window as report params.
+ */
+export function edgeHistoryParams( siteDay: number ): ReportParams {
+	const today = localTZDate( siteDay );
+
+	return {
+		from: dateToISOStringWithLocalTZ( subDays( today, EDGE_ROLLUP_MAX_DAYS - 1 ) ),
+		to: dateToISOStringWithLocalTZ( today ),
+		interval: 'day',
+	};
 }
 
 /** A report window, plus the page the edge templates count when it is scoped to one post. */

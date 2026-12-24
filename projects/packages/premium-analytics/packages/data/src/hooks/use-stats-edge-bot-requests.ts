@@ -16,7 +16,7 @@ import type { StatsReportParams } from '../queries/stats-query';
 
 export { isEdgeBotRequestsRangeTooLong } from '../queries/stats-edge-bot-requests-query';
 
-/** A comparison period the logs do not cover from its first day reads as one with no requests. */
+/** A comparison period that starts before the logs do reads as one with no requests. */
 const UNCOVERED_COMPARISON: StatsEdgeBotRequestsReport = {
 	summary: { human: 0, ai: 0, other: 0, blocked: 0 },
 	data: [],

@@ -215,7 +215,7 @@ describe( 'BotActivity', () => {
 			).toBe( true )
 		);
 		await act( () => jest.advanceTimersByTimeAsync( 100 ) );
-		expect( screen.queryAllByText( '+100%' ) ).toHaveLength( logsStartLate ? 0 : 3 );
+		expect( screen.queryAllByText( '+100%' ) ).toHaveLength( logsStartLate ? 0 : 5 );
 	} );
 
 	it( 'asks for a shorter period, not the previous rows, when the range grows past a year', async () => {

@@ -55,7 +55,7 @@ export function useStatsTopAiUrls( params: StatsTopAiUrlsParams, options?: UseSt
 	const { comparisonCoverage } = useEdgeDataStart( params, options?.enabled !== false );
 	// Withheld while it is the previous list's, as `useReport()` withholds its own. While the new list
 	// loads, the query is off and the placeholder rows keep the changes they were shown with. A period
-	// the logs do not cover from its first day has no change to show.
+	// that starts before the logs do has no change to show.
 	const comparisonData =
 		( comparisonQueryEnabled && comparison.isPlaceholderData ) || comparisonCoverage !== 'covered'
 			? undefined

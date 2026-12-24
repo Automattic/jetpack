@@ -20,7 +20,7 @@ export { isEdgeWindowTooLong } from '../queries/edge-window';
 export function useStatsBotActivity( params: ReportParams, options?: UseStatsOptions ) {
 	const scope = useEdgeScope( params );
 	const { comparisonCoverage } = useEdgeDataStart( params, options?.enabled !== false );
-	// A comparison period the logs do not cover from its first day has no change to show.
+	// A comparison period that starts before the logs do has no change to show.
 	const mergeComparisonRows = useCallback< typeof mergeStatsBotActivityComparisonRows >(
 		( primary, comparison ) =>
 			mergeStatsBotActivityComparisonRows(
