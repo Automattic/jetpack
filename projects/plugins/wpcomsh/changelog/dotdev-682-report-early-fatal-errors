@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Recovery mode: Report a fatal error to WordPress.com when the plugin that caused it loads before Jetpack.
