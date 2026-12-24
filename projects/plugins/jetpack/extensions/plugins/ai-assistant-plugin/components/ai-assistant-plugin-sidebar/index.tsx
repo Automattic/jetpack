@@ -209,7 +209,8 @@ const JetpackAndSettingsContent = ( {
 					</BaseControl>
 				</PanelRow>
 			) }
-			{ requireUpgrade && ! showUsagePanel && (
+			{ /* The fair usage notice above already covers an unlimited plan at its limit. */ }
+			{ requireUpgrade && ! showUsagePanel && ! showFairUsageNotice && (
 				<PanelRow>
 					<Upgrade placement={ placement } type={ upgradeType } upgradeUrl={ checkoutUrl } />
 				</PanelRow>
