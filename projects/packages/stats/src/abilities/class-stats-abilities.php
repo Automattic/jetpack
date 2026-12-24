@@ -141,6 +141,13 @@ class Stats_Abilities extends Registrar {
 	const UTM_EXPAND_MAX = 20;
 
 	/**
+	 * Most rows one download-history call returns.
+	 *
+	 * @deprecated $$next-version$$ WordPress.com's stats/history route sizes the pages.
+	 */
+	const HISTORY_MAX_ROWS = 366;
+
+	/**
 	 * Comparison presets, named as in the Stats dashboard's Compare menu.
 	 */
 	const COMPARE_PRESETS = array( 'previous-period', 'previous-period-match-day-of-week', 'previous-year', 'previous-year-match-day-of-week' );
