@@ -251,6 +251,11 @@ class Settings {
 			return;
 		}
 
+		// The dashboard's styles would hide the "Newsletter is off" screen.
+		if ( ! ( new Modules() )->is_active( 'subscriptions' ) ) {
+			return;
+		}
+
 		self::load_wp_build_with_screen_alias();
 	}
 
