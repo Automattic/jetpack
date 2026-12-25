@@ -24,6 +24,8 @@ class Blocks_Deferred_Registration_Test extends TestCase {
 	 */
 	public function setUp(): void {
 		parent::setUp();
+		// Deferral is only possible during startup, which is over by the time tests run.
+		unset( $GLOBALS['wp_actions']['wp_loaded'] );
 		Blocks::defer_registration();
 	}
 
@@ -64,6 +66,31 @@ class Blocks_Deferred_Registration_Test extends TestCase {
 		$this->add_block( 'jetpack/pear' );
 
 		$this->assertFalse( Blocks::is_registered( 'jetpack/pear' ) );
+	}
+
+	/**
+	 * Jetpack loads some blocks' files only while rendering them. Those register at once, because they
+	 * arrive after the filter that registers deferred blocks has run.
+	 */
+	public function test_block_added_after_startup_registers_at_once() {
+		$this->add_block( 'jetpack/plum' );
+		do_action( 'wp_loaded' );
+		$this->add_block( 'jetpack/pear' );
+
+		$this->assertTrue( Blocks::is_registered( 'jetpack/pear' ) );
+		$this->assertFalse( Blocks::is_registered( 'jetpack/plum' ) );
+		$this->assertSame( '[jetpack/plum]', do_blocks( '<!-- wp:jetpack/plum /-->' ) );
+	}
+
+	/**
+	 * Once startup is over, asking to defer does nothing.
+	 */
+	public function test_cannot_defer_after_startup() {
+		do_action( 'wp_loaded' );
+		Blocks::defer_registration();
+		$this->add_block( 'jetpack/pear' );
+
+		$this->assertTrue( Blocks::is_registered( 'jetpack/pear' ) );
 	}
 
 	/**

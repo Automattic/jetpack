@@ -1,8 +1,10 @@
 import { InnerBlocks } from '@wordpress/block-editor';
 import { __ } from '@wordpress/i18n';
 import { button as icon } from '@wordpress/icons';
-import edit from './edit';
+import lazyEdit from '../../../shared/lazy-edit';
 import save from './save';
+
+const edit = lazyEdit( () => import( './edit' ) );
 
 const name = 'premium-content/buttons';
 const settings = {

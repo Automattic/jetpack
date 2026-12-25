@@ -190,7 +190,13 @@ class Blocks {
 	 * @since $$next-version$$
 	 */
 	public static function defer_registration() {
+		if ( did_action( 'wp_loaded' ) ) {
+			return;
+		}
+
 		self::$defer_registration = true;
+		// A block that arrives after startup is about to render, so it registers at once.
+		add_action( 'wp_loaded', array( __CLASS__, 'stop_deferring' ), PHP_INT_MIN );
 		// Before anything else on this filter, since other callbacks can render the block themselves.
 		add_filter( 'pre_render_block', array( __CLASS__, 'register_deferred_blocks_before_render' ), PHP_INT_MIN, 3 );
 		// Classic themes print global styles before the content renders.
@@ -198,6 +204,15 @@ class Blocks {
 		// A front-end block editor, or a REST request made while rendering a page, can read the complete list.
 		add_action( 'enqueue_block_editor_assets', array( __CLASS__, 'register_deferred_blocks' ), PHP_INT_MIN );
 		add_action( 'rest_api_init', array( __CLASS__, 'register_deferred_blocks' ), PHP_INT_MIN );
+	}
+
+	/**
+	 * Register blocks at once from now on. The ones already deferred keep waiting until they render.
+	 *
+	 * @since $$next-version$$
+	 */
+	public static function stop_deferring() {
+		self::$defer_registration = false;
 	}
 
 	/**
