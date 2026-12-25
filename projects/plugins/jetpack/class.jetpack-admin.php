@@ -41,19 +41,6 @@ class Jetpack_Admin {
 		return self::$instance;
 	}
 
-	/**
-	 * Filter callback to add `no-store` to the `Cache-Control` header.
-	 *
-	 * @deprecated 14.9
-	 * @param array $headers Headers array.
-	 * @return array Modified headers array.
-	 */
-	public static function add_no_store_header( $headers ) {
-		_deprecated_function( __METHOD__, '14.9' );
-		$headers['Cache-Control'] .= ', no-store';
-		return $headers;
-	}
-
 	/** Constructor. */
 	private function __construct() {
 		require_once JETPACK__PLUGIN_DIR . '_inc/lib/admin-pages/class.jetpack-react-page.php';

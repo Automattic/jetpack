@@ -14,7 +14,6 @@ use Automattic\Jetpack\Connection\Client;
 use Automattic\Jetpack\Redirect;
 use Automattic\Jetpack\Status\Host;
 use Automattic\Jetpack\Status\Request;
-use Automattic\Jetpack\Sync\Functions;
 
 // Disable direct access.
 if ( ! defined( 'ABSPATH' ) ) {
@@ -332,24 +331,6 @@ function jetpack_upgrader_pre_download( $reply ) {
 add_filter( 'upgrader_pre_download', 'jetpack_upgrader_pre_download' );
 
 /**
- * Wraps data in a way so that we can distinguish between objects and array and also prevent object recursion.
- *
- * @since 6.1.0
-
- * @deprecated Automattic\Jetpack\Sync\Functions::json_wrap
- *
- * @param mixed $any        Source data to be cleaned up.
- * @param array $seen_nodes Built array of nodes.
- *
- * @return array
- */
-function jetpack_json_wrap( &$any, $seen_nodes = array() ) {
-	_deprecated_function( __METHOD__, 'jetpack-9.5', 'Automattic\Jetpack\Sync\Functions' );
-
-	return Functions::json_wrap( $any, $seen_nodes );
-}
-
-/**
  * Checks if the mime_content_type function is available and return it if so.
  *
  * The function mime_content_type is enabled by default in PHP, but can be disabled. We attempt to
@@ -424,23 +405,6 @@ function jetpack_is_file_supported_for_sideloading( $file ) {
 	}
 
 	return in_array( $type, $supported_mime_types, true );
-}
-
-/**
- * Go through headers and get a list of Vary headers to add,
- * including a Vary Accept header if necessary.
- *
- * @since 12.2
- * @deprecated 14.8
- *
- * @param array $headers The headers to be sent.
- *
- * @return array $vary_header_parts Vary Headers to be sent.
- */
-function jetpack_get_vary_headers( $headers = array() ) {
-	_deprecated_function( __FUNCTION__, '14.8', 'Automattic\Jetpack\Status\Request::get_vary_headers' );
-
-	return ( new Request() )->get_vary_headers( $headers );
 }
 
 /**

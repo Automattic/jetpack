@@ -102,15 +102,6 @@ class Jetpack_Internet_Defense_League_Widget extends WP_Widget {
 	}
 
 	/**
-	 * Inline footer script.
-	 *
-	 * @deprecated 12.5 This widget does not enqueue scripts anymore.
-	 */
-	public function footer_script() {
-		_deprecated_function( __METHOD__, 'jetpack-12.5' );
-	}
-
-	/**
 	 * Widget form in the dashboard.
 	 *
 	 * @see WP_Widget::form()

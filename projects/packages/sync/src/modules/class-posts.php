@@ -1028,28 +1028,6 @@ class Posts extends Module {
 	}
 
 	/**
-	 * Add term relationships to post objects within a hook before they are serialized and sent to the server.
-	 * This is used in Full Sync Immediately
-	 *
-	 * @access public
-	 *
-	 * @param array $args The hook parameters.
-	 * @return array $args The expanded hook parameters.
-	 * @deprecated since 4.7.0
-	 */
-	public function add_term_relationships( $args ) {
-		_deprecated_function( __METHOD__, '4.7.0' );
-		list( $filtered_posts, $previous_interval_end ) = $args;
-
-		return array(
-			$filtered_posts['objects'],
-			$filtered_posts['meta'],
-			$this->get_term_relationships( $filtered_posts['object_ids'] ),
-			$previous_interval_end,
-		);
-	}
-
-	/**
 	 * Expand post IDs to post objects within a hook before they are serialized and sent to the server.
 	 * This is used in Legacy Full Sync
 	 *
