@@ -21,8 +21,11 @@ export type Product =
 	| 'claude'
 	| 'google-ai'
 	| 'openai'
+	| 'instagram'
 	| 'messenger'
+	| 'slack'
 	| 'telegram'
+	| 'twilio'
 	| 'whatsapp'
 	/** A service added by description. */
 	| `other_${ string }`;
@@ -112,6 +115,8 @@ export type Integration = {
 		label: string;
 		help?: string;
 		help_url?: string;
+		/** Text of the link, when it is not a guide. */
+		help_link?: string;
 		required?: boolean;
 		secret?: boolean;
 	}[];

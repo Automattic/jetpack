@@ -119,7 +119,7 @@ export function ConnectionDialog( { integration, connection, another, onSaved }:
 											<>
 												{ field.help }{ ' ' }
 												<Link href={ field.help_url } openInNewTab>
-													{ __( 'Setup guide', 'jetpack-flow-pkg' ) }
+													{ field.help_link || __( 'Setup guide', 'jetpack-flow-pkg' ) }
 												</Link>
 											</>
 										)

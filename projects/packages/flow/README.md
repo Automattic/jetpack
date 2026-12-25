@@ -33,7 +33,7 @@ Normalizing also applies to built-in triggers and inbound webhooks. Triggers no 
 
 ## Connections
 
-Services that need an account, such as WhatsApp and Telegram, live in `src/connections/`. Each extends `Integration`, which declares the fields needed to connect and the actions it adds to flows. To add one, create the class and list it in `Integrations::all()`, or use the `jetpack_flow_integrations` filter.
+Services that need an account, such as WhatsApp, Telegram, Slack and Twilio, live in `src/connections/`. Each extends `Integration`, which declares the fields needed to connect and the actions it adds to flows. To add one, create the class and list it in `Integrations::all()`, or use the `jetpack_flow_integrations` filter. For a token that expires, `refresh()` returns a new one; the hourly maintenance calls it about once a week.
 
 - **On the site** (default): `Connection_Store` saves each account as a private `jetpack_flow_conn` post. Fields marked `secret` are encrypted with a key derived from `AUTH_KEY`, so changing `AUTH_KEY` means entering them again.
 - **On WordPress.com**: for services WordPress.com already connects to, such as Google Drive and the social networks in Jetpack Social. It holds the credentials and makes the API calls; the site never sees a token.

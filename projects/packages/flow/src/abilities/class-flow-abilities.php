@@ -437,7 +437,7 @@ class Flow_Abilities extends Registrar {
 			'jetpack-flow/get-connections'        => array(
 				'label'               => __( 'Get connections', 'jetpack-flow-pkg' ),
 				'description'         => __(
-					'List the services that need a connection, the fields each one asks for, and the connections saved on this site. Keys are never returned. Pass the id of a connection to check that it works and list who it can send to, such as Telegram chat IDs. Anyone can message a bot under any name, so ask the person which recipient is right before sending to one. To add one, use jetpack-flow/create-connection-link. For a service that is not listed, use jetpack-flow/save-service. Pass service to get only that one, with the full definition if it was added that way. settings_url is the same in WP Admin. Read-only.',
+					'List the services that need a connection, the fields each one asks for, and the connections saved on this site. Keys are never returned. Pass the id of a connection to check that it works and list who it can send to, such as Telegram chat IDs or Slack channels. Anyone can message a bot under any name, so ask the person which recipient is right before sending to one. To add one, use jetpack-flow/create-connection-link. For a service that is not listed, use jetpack-flow/save-service. Pass service to get only that one, with the full definition if it was added that way. settings_url is the same in WP Admin. Read-only.',
 					'jetpack-flow-pkg'
 				),
 				'input_schema'        => array(

@@ -25,6 +25,9 @@ class Connection_Store {
 	const META_INTEGRATION = '_jetpack_flow_integration';
 	const META_SETTINGS    = '_jetpack_flow_settings';
 	const META_SECRETS     = '_jetpack_flow_secrets';
+	const META_REFRESHED   = '_jetpack_flow_refreshed';
+
+	const REFRESH_AFTER = WEEK_IN_SECONDS;
 
 	/**
 	 * Hook registration.
@@ -224,6 +227,39 @@ class Connection_Store {
 	}
 
 	/**
+	 * Renew secrets that expire. A failure is tried again the next day.
+	 *
+	 * @return void
+	 */
+	public static function refresh() {
+		foreach ( self::all() as $connection ) {
+			$last = (int) get_post_meta( $connection['id'], self::META_REFRESHED, true );
+			$last = $last ? $last : (int) strtotime( $connection['modified'] );
+			if ( time() - $last < self::REFRESH_AFTER ) {
+				continue;
+			}
+			$integration = Integrations::get( $connection['integration'] );
+			$credentials = self::credentials( $connection['id'] );
+			if ( ! $integration || is_wp_error( $credentials ) ) {
+				continue;
+			}
+			$changed = $integration->refresh( $credentials );
+			$again   = time();
+			if ( is_wp_error( $changed ) ) {
+				$again -= self::REFRESH_AFTER - DAY_IN_SECONDS;
+			} elseif ( $changed ) {
+				$secrets   = array_diff_key( array_merge( $credentials, $changed ), $connection['settings'] );
+				$encrypted = Encryption::encrypt( (string) wp_json_encode( $secrets, JSON_UNESCAPED_SLASHES ) );
+				if ( is_wp_error( $encrypted ) ) {
+					continue;
+				}
+				update_post_meta( $connection['id'], self::META_SECRETS, $encrypted );
+			}
+			update_post_meta( $connection['id'], self::META_REFRESHED, $again );
+		}
+	}
+
+	/**
 	 * Permanently delete a connection.
 	 *
 	 * @param int $id Connection ID.
@@ -388,6 +424,7 @@ class Connection_Store {
 		update_post_meta( $saved, self::META_INTEGRATION, $integration->id() );
 		update_post_meta( $saved, self::META_SETTINGS, wp_slash( $settings ) );
 		update_post_meta( $saved, self::META_SECRETS, $encrypted );
+		delete_post_meta( $saved, self::META_REFRESHED );
 		return self::get( $saved );
 	}
 

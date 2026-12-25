@@ -78,7 +78,9 @@ abstract class Integration {
 	/**
 	 * What a connection needs. Fields marked `secret` are encrypted and never returned by the API.
 	 *
-	 * @return array<int,array{name:string,label:string,help?:string,help_url?:string,required?:bool,secret?:bool}>
+	 * `help_link` is the text of the link to `help_url`, for one that is not a guide.
+	 *
+	 * @return array<int,array{name:string,label:string,help?:string,help_url?:string,help_link?:string,required?:bool,secret?:bool}>
 	 */
 	public function connection_fields() {
 		return array();
@@ -153,6 +155,16 @@ abstract class Integration {
 	 */
 	public function is_connected() {
 		return (bool) Connection_Store::all( $this->id() );
+	}
+
+	/**
+	 * New values for secrets that expire. Called about once a week.
+	 *
+	 * @param array $credentials Settings and secrets.
+	 * @return array|\WP_Error Changed values keyed by field name.
+	 */
+	public function refresh( $credentials ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+		return array();
 	}
 
 	/**

@@ -40,7 +40,7 @@ abstract class Meta_Integration extends Integration {
 			$args['body'] = wp_json_encode( $body, JSON_UNESCAPED_SLASHES );
 		}
 
-		$response = wp_safe_remote_request( self::API_URL . $path, $args );
+		$response = wp_safe_remote_request( static::API_URL . $path, $args );
 		if ( is_wp_error( $response ) ) {
 			return $response;
 		}

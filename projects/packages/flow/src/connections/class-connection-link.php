@@ -248,7 +248,8 @@ class Connection_Link {
 		return empty( $field['help_url'] ) ? '' : sprintf(
 			' <a href="%s" target="_blank" rel="noopener noreferrer">%s</a>',
 			esc_url( $field['help_url'] ),
-			esc_html__( 'Setup guide (opens in a new tab)', 'jetpack-flow-pkg' )
+			/* translators: %s: link text, such as Setup guide. */
+			esc_html( sprintf( __( '%s (opens in a new tab)', 'jetpack-flow-pkg' ), $field['help_link'] ?? __( 'Setup guide', 'jetpack-flow-pkg' ) ) )
 		);
 	}
 

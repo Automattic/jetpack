@@ -341,5 +341,6 @@ class Runner {
 		}
 
 		Triggers\Custom_Triggers::clean_up();
+		Connections\Connection_Store::refresh();
 	}
 }
