@@ -81,6 +81,7 @@ class Engine {
 		}
 
 		Triggers\Custom_Triggers::listen();
+		Triggers\Jetpack_Payments::init();
 
 		add_filter( 'set_site_transient_update_plugins', array( __CLASS__, 'detect_plugin_updates' ) );
 		add_filter( 'set_site_transient_update_core', array( __CLASS__, 'detect_core_update' ) );

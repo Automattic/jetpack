@@ -20,6 +20,10 @@ A trigger only saves a run (`Run_Store`) and schedules it; `Runner` executes it 
 
 Actions report a temporary failure by returning a `WP_Error` whose data has the service's HTTP status in `remote_status`. Add triggers before `init` runs.
 
+## Jetpack payments and donations
+
+Checkout for Jetpack's payment blocks happens on WordPress.com, so the site gets no event. While a flow uses one of these triggers, `Triggers\Jetpack_Payments` reads the site's payments as the connection owner every hour and fires for what changed. Sites with over 2,000 payments get new ones and renewals from both ends of the list, but not ended subscriptions. PayPal buttons are not in that list.
+
 ## Triggers from a description
 
 `POST /wp-json/jetpack-flow/v1/triggers` with a `description`, such as "Ninja Forms form submitted", adds any hook on the site as a trigger. The planner does the same when no built-in trigger fits.

@@ -316,6 +316,7 @@ class Catalog {
 			),
 		);
 
+		$triggers += Triggers\Jetpack_Payments::catalog();
 		$triggers += Triggers\Custom_Triggers::catalog();
 		$triggers += Connections\Custom_Services::triggers();
 
