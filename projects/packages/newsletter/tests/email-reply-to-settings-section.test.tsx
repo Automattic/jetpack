@@ -424,6 +424,20 @@ describe( 'EmailReplyToSettingsSection', () => {
 		).not.toBeInTheDocument();
 	} );
 
+	// A saved custom address keeps its controls with the flag off, but the flag must still switch the upsell off.
+	it( 'shows no nudge for a saved custom address while the flag is off', async () => {
+		( getNewsletterScriptData as jest.Mock ).mockReturnValue( { customReplyToEnabled: false } );
+		await mountSection(
+			'custom',
+			makeStatus( { reply_to: 'custom', email: 'hello@gmail.com', nudge: 'domain' } )
+		);
+
+		expect( screen.getByText( 'Confirmed. Replies go to this address.' ) ).toBeInTheDocument();
+		expect(
+			screen.queryByRole( 'link', { name: /Get a domain|Add a mailbox/ } )
+		).not.toBeInTheDocument();
+	} );
+
 	it( 'suggests a mailbox on the registered domain WordPress.com names', async () => {
 		( getSiteData as jest.Mock ).mockReturnValue( { suffix: 'blog.example.com' } );
 		await mountSection(

@@ -511,7 +511,8 @@ export function EmailReplyToSettingsSection( {
 					<span>
 						<span>{ __( 'Confirmed. Replies go to this address.', 'jetpack-newsletter' ) }</span>{ ' ' }
 						<ReplyToNudge
-							nudge={ status?.nudge ?? null }
+							// A saved custom address keeps its controls with the flag off; the upsell doesn't.
+							nudge={ ( scriptData?.customReplyToEnabled === true && status?.nudge ) || null }
 							nudgeDomain={ status?.nudge_domain ?? null }
 							confirmedEmail={ confirmedEmail }
 						/>
