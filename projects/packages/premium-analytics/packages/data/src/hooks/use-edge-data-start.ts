@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 /**
  * Internal dependencies
  */
-import { edgeHistoryParams, edgeWindow } from '../queries/edge-window';
+import { EDGE_RETENTION_DAYS, edgeHistoryParams, edgeWindow } from '../queries/edge-window';
 import { statsEdgeBotRequestsQuery } from '../queries/stats-edge-bot-requests-query';
 import { useSiteDay } from './use-site-day';
 import type { StatsEdgeBotRequestsReport } from '../processing/stats';
@@ -23,17 +23,21 @@ type EdgeComparisonCoverage = 'covered' | 'partial' | 'unknown';
 /**
  * The first day the site's edge logs cover, and how they cover the report's comparison period.
  *
- * Read from the whole site's history: a quiet day can open the report's own window, and a post's or a
- * company's first request is not where the logs start.
+ * Read from everything the edge keeps for the site: a quiet day can open the report's own window, and a
+ * post's or a company's first request is not where the logs start.
  *
  * @param params  - The report params, scoped or not.
- * @param enabled - Whether the report it serves is requested at all.
+ * @param enabled - Whether the report it serves needs the answer.
  * @return The first logged day, the comparison's coverage, and whether the answer is still worth waiting for.
  */
 export function useEdgeDataStart( params: ReportParams, enabled = true ) {
 	const siteDay = useSiteDay();
 	const { data, isError, isLoading, failureCount } = useQuery( {
-		...statsEdgeBotRequestsQuery( { ...edgeHistoryParams( siteDay ), period: 'day' } ),
+		...statsEdgeBotRequestsQuery( {
+			...edgeHistoryParams( siteDay, EDGE_RETENTION_DAYS ),
+			period: 'day',
+		} ),
+		// Replaces the query's own gate, which holds reports to a shorter window than the endpoint serves.
 		enabled,
 		// The day the logs start does not move, so one answer serves the whole site day.
 		staleTime: Infinity,
@@ -62,17 +66,19 @@ export function useEdgeDataStart( params: ReportParams, enabled = true ) {
  * The report without the buckets that end before the edge logs start, so a chart does not draw them as zeroes.
  *
  * @param report    - The report.
- * @param dataStart - The first logged day; nothing is cut while it is unknown or the site has none.
+ * @param dataStart - The first logged day; null when the site had none yet, undefined while it is unknown.
  * @return The report, cut to start at the bucket holding `dataStart`.
  */
 export function trimToDataStart(
 	report: StatsEdgeBotRequestsReport | undefined,
 	dataStart: string | null | undefined
 ) {
-	if ( ! report || ! dataStart ) {
+	// The site's first requests can arrive after the check found none; the report then holds their day.
+	const start = dataStart === null ? report?.dataStart : dataStart;
+	if ( ! report || ! start ) {
 		return report;
 	}
-	const data = report.data.filter( point => point.date_end.slice( 0, 10 ) >= dataStart );
+	const data = report.data.filter( point => point.date_end.slice( 0, 10 ) >= start );
 
 	return data.length === report.data.length ? report : { ...report, data };
 }

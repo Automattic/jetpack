@@ -16,9 +16,9 @@ import type { StatsReportParams } from '../queries/stats-query';
 
 export { isEdgeBotRequestsRangeTooLong } from '../queries/stats-edge-bot-requests-query';
 
-/** A comparison period that starts before the logs do reads as one with no requests. */
+/** A comparison period that starts before the logs do has no totals: NaN draws a dash, where 0 against 0 reads as 0%. */
 const UNCOVERED_COMPARISON: StatsEdgeBotRequestsReport = {
-	summary: { human: 0, ai: 0, other: 0, blocked: 0 },
+	summary: { human: NaN, ai: NaN, other: NaN, blocked: NaN },
 	data: [],
 	dataStart: null,
 };

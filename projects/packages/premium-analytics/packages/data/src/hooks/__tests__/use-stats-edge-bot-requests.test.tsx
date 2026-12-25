@@ -103,11 +103,67 @@ describe( 'useStatsEdgeBotRequests', () => {
 		expect( byUrl?.get( 'granularity' ) ).toBe( 'day' );
 	} );
 
-	it( 'starts the series on the first day the edge logged, not on zero days before it', async () => {
-		jest.useFakeTimers().setSystemTime( new Date( '2026-11-26T12:00:00Z' ) );
+	it.each( [
+		[ 'day', '2026-11-20', '2026-11-24T00:00:00' ],
+		// The logs start on a Tuesday, inside the week of Monday the 23rd.
+		[ 'week', '2026-11-09', '2026-11-23T00:00:00' ],
+	] as const )(
+		'starts a series by the %s on the bucket the logs start in, not on zeroes before it',
+		async ( period, from, firstBucket ) => {
+			jest.useFakeTimers().setSystemTime( new Date( '2026-11-26T12:00:00Z' ) );
+			mockApiFetch.mockImplementation( ( { path }: { path: string } ) =>
+				Promise.resolve( edgeRows( new URL( path, 'https://x.test' ).searchParams, '2026-11-24' ) )
+			);
+
+			const { result } = renderHook(
+				() =>
+					useStatsEdgeBotRequests( {
+						from,
+						to: '2026-11-26',
+						interval: 'day',
+						period,
+					} ),
+				{ wrapper }
+			);
+
+			await waitFor( () => expect( result.current.primary.data ).toBeDefined() );
+			expect( result.current.primary.data?.data[ 0 ].date_start ).toBe( firstBucket );
+			expect( result.current.primary.data?.summary.ai ).toBe( 6 );
+		}
+	);
+
+	it( 'keeps the requests of a period more than a year ago, once the logs are older than that', async () => {
+		jest.useFakeTimers().setSystemTime( new Date( '2028-01-15T12:00:00Z' ) );
 		mockApiFetch.mockImplementation( ( { path }: { path: string } ) =>
-			Promise.resolve( edgeRows( new URL( path, 'https://x.test' ).searchParams, '2026-11-24' ) )
+			Promise.resolve( edgeRows( new URL( path, 'https://x.test' ).searchParams, '2026-11-25' ) )
 		);
+
+		const { result } = renderHook(
+			() =>
+				useStatsEdgeBotRequests( {
+					from: '2026-12-01',
+					to: '2026-12-31',
+					interval: 'day',
+					period: 'day',
+				} ),
+			{ wrapper }
+		);
+
+		await waitFor( () => expect( result.current.isLoading ).toBe( false ) );
+		expect( result.current.primary.data?.data ).toHaveLength( 31 );
+	} );
+
+	it( 'waits for the first logged day, then starts at requests that arrived after it found none', async () => {
+		jest.useFakeTimers().setSystemTime( new Date( '2026-11-26T12:00:00Z' ) );
+		let answerCheck: ( rows: unknown[] ) => void = () => {};
+		mockApiFetch.mockImplementation( ( { path }: { path: string } ) => {
+			const params = new URL( path, 'https://x.test' ).searchParams;
+			return params.get( 'start' ) === '2026-11-20'
+				? Promise.resolve( edgeRows( params, '2026-11-26' ) )
+				: new Promise( resolve => {
+						answerCheck = resolve;
+					} );
+		} );
 
 		const { result } = renderHook(
 			() =>
@@ -121,9 +177,13 @@ describe( 'useStatsEdgeBotRequests', () => {
 		);
 
 		await waitFor( () => expect( result.current.primary.data ).toBeDefined() );
-		expect(
-			result.current.primary.data?.data.map( point => point.date_start.slice( 0, 10 ) )
-		).toStrictEqual( [ '2026-11-24', '2026-11-25', '2026-11-26' ] );
+		expect( result.current.isLoading ).toBe( true );
+
+		await act( async () => answerCheck( [] ) );
+		await waitFor( () => expect( result.current.isLoading ).toBe( false ) );
+		expect( result.current.primary.data?.data.map( point => point.date_start ) ).toStrictEqual( [
+			'2026-11-26T00:00:00',
+		] );
 	} );
 
 	it( "keeps the site's logged days before an AI company's first request", async () => {
@@ -154,12 +214,7 @@ describe( 'useStatsEdgeBotRequests', () => {
 	it.each( [
 		[ 'keeps a comparison period the edge logged from its first day', '2026-11-13', '', 14 ],
 		[ 'keeps a comparison period whose first day had no requests', '2026-11-01', '2026-11-13', 12 ],
-		[
-			'counts a comparison period the edge logs start inside as one with no requests',
-			'2026-11-17',
-			'',
-			0,
-		],
+		[ 'has no totals for a comparison period the edge logs start inside', '2026-11-17', '', NaN ],
 	] )( '%s', async ( _title, firstLoggedDay, quietDay, previousAi ) => {
 		jest.useFakeTimers().setSystemTime( new Date( '2026-11-26T12:00:00Z' ) );
 		mockApiFetch.mockImplementation( ( { path }: { path: string } ) =>
