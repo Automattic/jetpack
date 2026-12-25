@@ -59,6 +59,32 @@ Visitors, web pages and other services write much of what a flow handles, so non
 
 Every trigger offers `{{all_fields}}`: all its values, one per line with their names.
 
+## Decisions
+
+`Decisions\Decision_Service::ask( $state, $questions )` answers typed questions about a text, all in one request. The format is that of TypeSafe's Jev:
+
+- `Question::noul()`: the probability, from 0 to 1, that a statement is true.
+- `Question::choice()`: one option from a set, with the probability of each and a confidence.
+- `Question::score()`: a position on an ordered scale, with the probability of each level and a confidence.
+
+```php
+$answers = Decision_Service::ask(
+	array( 'message' => $text ),
+	array( 'team' => Question::choice( 'Which team should answer?', array( 'billing' => 'Charges', 'sales' => 'Wants to buy', 'other' => '' ) ) )
+);
+if ( ! is_wp_error( $answers ) && $answers->is_confident( 'team' ) ) {
+	route_to( $answers->choice( 'team' ) );
+}
+```
+
+Jev answers when its connector plugin is active and has a key. Otherwise the site's AI provider estimates the probabilities, which are then less exact. `jetpack_flow_pre_decide` can answer instead. The same service is at `POST /jetpack-flow/v1/decide` and in the `jetpack-flow/decide` ability.
+
+In a flow, the `decide` step asks the questions and later steps read the answers as `{{step_name.question_id}}` and `{{step_name.question_id_confidence}}`.
+
+## Conditions
+
+A step with `only_if` runs only when all its rules hold, and is otherwise skipped: `{"value":"triage.team","is":"is","to":"billing"}`. To route, give each destination its own step and rule. A `continue_if` step ends the flow when its rules do not hold. The run log says which rule it was.
+
 ## Complete flows
 
 `Flow_Check` lists what a flow lacks: empty fields, a missing connection, plugin or AI provider, or a choice that no longer exists. A new flow that lacks something is saved switched off, with the list in `missing`. Switching it on, or breaking a flow that is on, is refused with `incomplete_flow`.

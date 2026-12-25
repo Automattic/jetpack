@@ -2,6 +2,7 @@ import { __ } from '@wordpress/i18n';
 import { useNavigate } from '@wordpress/route';
 import { Button, Field, Input, Text, Textarea } from '@wordpress/ui';
 import { noAutofill } from '../no-autofill';
+import { QuestionsField } from './questions-field';
 import type { Catalog, CatalogItem, FieldDef } from '../types';
 
 type Props = {
@@ -92,6 +93,16 @@ export function StepFields( { item, config, catalog, tokens, onChange }: Props )
 				);
 				if ( ! visible ) {
 					return null;
+				}
+
+				if ( field.type === 'questions' ) {
+					return (
+						<QuestionsField
+							key={ field.name }
+							value={ value( field.name ) }
+							onChange={ next => set( field.name, next ) }
+						/>
+					);
 				}
 
 				return (

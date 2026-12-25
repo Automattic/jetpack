@@ -3,7 +3,7 @@ export type Option = { value: string; label: string };
 export type FieldDef = {
 	name: string;
 	label: string;
-	type: 'text' | 'textarea' | 'email' | 'url' | 'select' | 'user' | 'role';
+	type: 'text' | 'textarea' | 'email' | 'url' | 'select' | 'user' | 'role' | 'questions';
 	required?: boolean;
 	default?: string;
 	options?: Option[];
@@ -59,7 +59,28 @@ export type Catalog = {
 	inbound_url: string;
 };
 
-export type Step = { id: string; type: string; config: Record< string, string > };
+export type Question = {
+	type: 'noul' | 'choice' | 'score';
+	instructions: string;
+	/** Descriptions by option, or the levels of a score from low to high. */
+	criteria?: Record< string, string > | string[];
+};
+
+export type Condition = {
+	/** Token without braces. */
+	value: string;
+	is: 'is' | 'is_not' | 'one_of' | 'contains' | 'at_least' | 'below' | 'is_empty' | 'is_not_empty';
+	to: string;
+};
+
+export type Step = {
+	id: string;
+	type: string;
+	/** Prefix of the values it gives to later steps. */
+	name?: string;
+	only_if?: Condition[];
+	config: Record< string, string >;
+};
 
 export type Flow = {
 	/** Null until the flow has been saved. */

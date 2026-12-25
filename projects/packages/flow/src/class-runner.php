@@ -79,6 +79,9 @@ class Runner {
 			return null;
 		}
 
+		// Only a step may give a value with a dot in its name, or outside data could pose as a decision.
+		$payload = array_filter( $payload, static fn( $name ) => false === strpos( (string) $name, '.' ), ARRAY_FILTER_USE_KEY );
+
 		$run_id = Run_Store::create( $flow, $trigger, $payload, array_merge( $chain, array( $flow['id'] ) ) );
 		if ( is_wp_error( $run_id ) ) {
 			return $run_id;
@@ -171,11 +174,19 @@ class Runner {
 	private static function run_steps( $run, $flow ) {
 		$steps = $run['data']['steps'];
 		if ( ! $run['data']['log'] ) {
-			$run['data'] = array_merge( $run['data'], array( 'payload' => Triggers\Normalizer::normalize( $run['data']['trigger'], $run['data']['payload'], $steps ) ) );
+			$run['data'] = array_merge( $run['data'], array( 'payload' => Triggers\Normalizer::normalize( $run['data']['trigger'], array_merge( $run['data']['payload'], Engine::details( $run['data']['trigger'], $run['data']['payload'] ) ), $steps ) ) );
 			Run_Store::save_data( $run['id'], $run['data'] );
 		}
 		while ( isset( $steps[ $run['data']['next'] ] ) ) {
-			$step = $steps[ $run['data']['next'] ];
+			$step  = $steps[ $run['data']['next'] ];
+			$unmet = Conditions::unmet( $step['only_if'] ?? array(), $run['data']['payload'] );
+			if ( $unmet ) {
+				$stops                = 'continue_if' === $step['type'];
+				$run['data']['log'][] = array( 'message' => Conditions::describe( $unmet ) ) + self::log_entry( $step, $stops ? 'stopped' : 'skipped' );
+				$run['data']['next']  = $stops ? count( $steps ) : $run['data']['next'] + 1;
+				Run_Store::save_data( $run['id'], $run['data'] );
+				continue;
+			}
 			try {
 				$result = Engine::run_step( $step, $run['data']['payload'] );
 			} catch ( \Throwable $e ) {
@@ -196,8 +207,16 @@ class Runner {
 				return;
 			}
 
-			$run['data']['payload'] = array_merge( $run['data']['payload'], $result );
-			$run['data']['log'][]   = self::log_entry( $step, 'succeeded' );
+			$decided = 'decide' === $step['type'];
+			foreach ( (array) $result as $name => $value ) {
+				if ( ! empty( $step['name'] ) ) {
+					$run['data']['payload'][ $step['name'] . '.' . $name ] = $value;
+				}
+				if ( ! $decided ) {
+					$run['data']['payload'][ $name ] = $value;
+				}
+			}
+			$run['data']['log'][]   = self::log_entry( $step, 'succeeded' ) + ( $decided ? array( 'answers' => $result ) : array() );
 			$run['data']['retries'] = 0;
 			++$run['data']['next'];
 			Run_Store::save_data( $run['id'], $run['data'] );
@@ -238,7 +257,7 @@ class Runner {
 	 * One line of a run's log.
 	 *
 	 * @param array          $step   Step.
-	 * @param string         $status succeeded, retrying or failed.
+	 * @param string         $status succeeded, skipped, stopped, retrying or failed.
 	 * @param \WP_Error|null $error  Error, if any.
 	 * @return array
 	 */

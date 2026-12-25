@@ -7,6 +7,8 @@
 
 namespace Automattic\Jetpack\Flow;
 
+use Automattic\Jetpack\Flow\Decisions\Question;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
@@ -35,15 +37,29 @@ class Flow_Check {
 		if ( ! $flow['steps'] ) {
 			$missing[] = self::item( 0, '', __( 'Add at least one action.', 'jetpack-flow-pkg' ) );
 		}
+		$given   = array();
+		$choices = array();
 		foreach ( array_values( $flow['steps'] ) as $i => $step ) {
 			$action = $actions[ $step['type'] ] ?? null;
 			if ( ! $action ) {
 				$missing[] = self::item( $i + 1, '', self::gone( $step['type'] ) );
 				continue;
 			}
-			$fields = self::fields( $action, (array) $step['config'] );
+			$type   = (string) $step['type'];
+			$fields = self::fields( $action, (array) $step['config'] ) + self::conditions( $step, $given, $choices );
+			if ( ! empty( $step['name'] ) ) {
+				$questions = 'decide' === $type ? Question::tidy( $step['config']['questions'] ?? '' ) : array();
+				foreach ( $questions ? Question::outputs( $questions ) : ( $action['outputs'] ?? array() ) as $output ) {
+					$given[] = $step['name'] . '.' . $output;
+				}
+				foreach ( $questions as $id => $question ) {
+					if ( 'choice' === $question['type'] ) {
+						$choices[ $step['name'] . '.' . $id ] = array_map( 'strval', array_keys( $question['criteria'] ?? array() ) );
+					}
+				}
+			}
 			// A missing connection also makes its action unavailable, and says more.
-			$problem = isset( $fields['connection_id'] ) ? '' : self::unavailable( $step['type'], $action );
+			$problem = isset( $fields['connection_id'] ) ? '' : self::unavailable( $type, $action );
 			if ( '' !== $problem ) {
 				$missing[] = self::item( $i + 1, '', $problem );
 				continue;
@@ -117,11 +133,40 @@ class Flow_Check {
 			/* translators: 1: trigger or action name. 2: plugin name. */
 			return sprintf( __( '"%1$s" needs %2$s.', 'jetpack-flow-pkg' ), $item['label'], $plugin );
 		}
-		return 0 === strpos( $id, 'ai_' )
+		return 'decide' === $id || 0 === strpos( $id, 'ai_' )
 			/* translators: %s: action name, such as Summarize with AI. */
 			? sprintf( __( '"%s" needs an AI provider. Connect one on the Connectors page.', 'jetpack-flow-pkg' ), $item['label'] )
 			/* translators: %s: trigger or action name. */
 			: sprintf( __( '"%s" is not available on this site.', 'jetpack-flow-pkg' ), $item['label'] );
+	}
+
+	/**
+	 * Problems with the conditions of a step, and with the answers of earlier steps it uses.
+	 *
+	 * @param array                  $step    Step.
+	 * @param string[]               $given   Values with a dot that earlier steps give.
+	 * @param array<string,string[]> $choices Options of the choices among them.
+	 * @return array<string,string> Message per field name.
+	 */
+	private static function conditions( $step, $given, $choices ) {
+		$rules = $step['only_if'] ?? array();
+		if ( ! $rules && 'continue_if' === $step['type'] ) {
+			return array( 'only_if' => __( 'add at least one condition.', 'jetpack-flow-pkg' ) );
+		}
+		preg_match_all( Engine::TOKEN, (string) wp_json_encode( $step['config'], JSON_UNESCAPED_SLASHES ), $used );
+		foreach ( array_merge( array_column( $rules, 'value' ), array_map( 'strtolower', $used[1] ) ) as $name ) {
+			if ( false !== strpos( $name, '.' ) && ! in_array( $name, $given, true ) ) {
+				/* translators: 1: name of a value. 2: list of names. */
+				return array( 'only_if' => sprintf( __( 'no earlier step gives "%1$s". Available: %2$s.', 'jetpack-flow-pkg' ), $name, $given ? implode( ', ', $given ) : '-' ) );
+			}
+		}
+		foreach ( $rules as $rule ) {
+			$problem = Conditions::problem( $rule, $choices );
+			if ( '' !== $problem ) {
+				return array( 'only_if' => $problem );
+			}
+		}
+		return array();
 	}
 
 	/**
@@ -143,6 +188,9 @@ class Flow_Check {
 			$value    = trim( (string) ( $config[ $name ] ?? '' ) );
 			$required = ! empty( $field['required'] ) || isset( $field['showIf'] );
 			$refused  = Engine::check_tokens( $config, array( $field ) );
+			if ( 'questions' === $field['type'] ) {
+				$refused = Question::validate( Question::tidy( $value ) );
+			}
 			if ( $refused ) {
 				$problems[ $name ] = $refused->get_error_message();
 			} elseif ( '' === $value && $required ) {

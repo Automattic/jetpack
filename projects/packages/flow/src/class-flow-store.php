@@ -271,16 +271,27 @@ class Flow_Store {
 		}
 
 		$steps = array();
+		$names = array();
 		foreach ( (array) ( $flow['steps'] ?? array() ) as $step ) {
 			$type = sanitize_key( $step['type'] ?? '' );
 			if ( ! isset( $actions[ $type ] ) ) {
 				continue;
 			}
 			$step_id = sanitize_key( (string) ( $step['id'] ?? '' ) );
+			$name    = trim( (string) preg_replace( '/[^a-z0-9]+/', '_', strtolower( is_scalar( $step['name'] ?? '' ) ? (string) ( $step['name'] ?? '' ) : '' ) ), '_' );
+			$name    = mb_substr( '' === $name && 'decide' === $type ? 'decision' : $name, 0, 40 );
+			$base    = $name;
+			$i       = 1;
+			while ( '' !== $name && in_array( $name, $names, true ) ) {
+				$name = $base . '_' . ( ++$i );
+			}
+			$names[] = $name;
 			$steps[] = array(
-				'id'     => '' === $step_id ? wp_generate_uuid4() : $step_id,
-				'type'   => $type,
-				'config' => self::sanitize_config( $step['config'] ?? array(), $actions[ $type ]['fields'] ?? array() ),
+				'id'      => '' === $step_id ? wp_generate_uuid4() : $step_id,
+				'type'    => $type,
+				'name'    => $name,
+				'only_if' => Conditions::sanitize( $step['only_if'] ?? array() ),
+				'config'  => self::sanitize_config( $step['config'] ?? array(), $actions[ $type ]['fields'] ?? array() ),
 			);
 		}
 
@@ -303,7 +314,11 @@ class Flow_Store {
 		$config = is_array( $config ) ? $config : array();
 		$clean  = array();
 		foreach ( $fields as $field ) {
-			$name  = $field['name'];
+			$name = $field['name'];
+			if ( 'questions' === $field['type'] ) {
+				$clean[ $name ] = (string) wp_json_encode( (object) Decisions\Question::tidy( $config[ $name ] ?? '' ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+				continue;
+			}
 			$value = isset( $config[ $name ] ) ? (string) $config[ $name ] : (string) ( $field['default'] ?? '' );
 			switch ( $field['type'] ) {
 				case 'url':

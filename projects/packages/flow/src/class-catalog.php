@@ -67,10 +67,11 @@ class Catalog {
 		$akismet       = class_exists( 'Akismet' );
 		$sensei        = class_exists( 'Sensei_Main' );
 
-		$form_tokens  = array( 'name', 'email', 'message', 'form_title', 'entry_url' );
+		$form_tokens  = array( 'name', 'email', 'message', 'form_title', 'entry_id', 'entry_url' );
 		$order_tokens = array( 'order_id', 'order_total', 'currency', 'email', 'name', 'products' );
-		$post_tokens  = array( 'post_id', 'post_title', 'post_url', 'author_name', 'author_email' );
-		$spam_tokens  = array( 'name', 'email', 'message' );
+		$page_tokens  = array( 'post_id', 'post_title', 'post_text', 'post_excerpt', 'post_url', 'edit_url', 'author_name', 'author_email' );
+		$post_tokens  = array_merge( $page_tokens, array( 'categories', 'tags' ) );
+		$spam_tokens  = array( 'comment_id', 'name', 'email', 'website', 'message', 'reply_to', 'post_id', 'post_title', 'post_url' );
 
 		$sensei_tokens = array( 'user_id', 'name', 'email', 'course_title', 'course_url' );
 
@@ -90,7 +91,16 @@ class Catalog {
 				'product'     => 'wordpress',
 				'hook'        => 'transition_post_status',
 				'args'        => 3,
-				'tokens'      => $post_tokens,
+				'tokens'      => $page_tokens,
+				'available'   => true,
+			),
+			'post_pending'              => array(
+				'label'       => __( 'Post sent for review', 'jetpack-flow-pkg' ),
+				'description' => __( 'Someone submits a post or page for review. {{post_type}} is post or page.', 'jetpack-flow-pkg' ),
+				'product'     => 'wordpress',
+				'hook'        => 'transition_post_status',
+				'args'        => 3,
+				'tokens'      => array_merge( array( 'post_type' ), $post_tokens ),
 				'available'   => true,
 			),
 			'user_registered'           => array(
@@ -118,11 +128,11 @@ class Catalog {
 			),
 			'comment_posted'            => array(
 				'label'       => __( 'New comment', 'jetpack-flow-pkg' ),
-				'description' => __( 'A visitor leaves a comment. {{comment_status}} is approved, or pending when it waits for you.', 'jetpack-flow-pkg' ),
+				'description' => __( 'A visitor leaves a comment, other than a product review. {{comment_status}} is approved, or pending when it waits for you.', 'jetpack-flow-pkg' ),
 				'product'     => 'wordpress',
 				'hook'        => 'comment_post',
 				'args'        => 2,
-				'tokens'      => array( 'name', 'email', 'website', 'message', 'comment_status', 'reply_to', 'post_title', 'post_url' ),
+				'tokens'      => array( 'comment_id', 'name', 'email', 'website', 'message', 'comment_status', 'reply_to', 'post_id', 'post_title', 'post_url' ),
 				'available'   => true,
 			),
 			'inbound_event'             => array(
@@ -274,6 +284,26 @@ class Catalog {
 				'available'   => $woo,
 				'requires'    => 'woocommerce',
 			),
+			'product_published'         => array(
+				'label'       => __( 'New product published', 'jetpack-flow-pkg' ),
+				'description' => __( 'A WooCommerce product is published.', 'jetpack-flow-pkg' ),
+				'product'     => 'woocommerce',
+				'hook'        => 'transition_post_status',
+				'args'        => 3,
+				'tokens'      => array( 'product_id', 'product_name', 'product_text', 'price', 'currency', 'sku', 'categories', 'product_url', 'edit_url' ),
+				'available'   => $woo,
+				'requires'    => 'woocommerce',
+			),
+			'review_posted'             => array(
+				'label'       => __( 'New product review', 'jetpack-flow-pkg' ),
+				'description' => __( 'A customer reviews a WooCommerce product. {{rating}} is 1 to 5. {{comment_status}} is approved, or pending when it waits for you.', 'jetpack-flow-pkg' ),
+				'product'     => 'woocommerce',
+				'hook'        => 'comment_post',
+				'args'        => 2,
+				'tokens'      => array( 'comment_id', 'name', 'email', 'message', 'rating', 'comment_status', 'product_id', 'product_name', 'product_url' ),
+				'available'   => $woo,
+				'requires'    => 'woocommerce',
+			),
 			'crm_contact_created'       => array(
 				'label'       => __( 'New CRM contact', 'jetpack-flow-pkg' ),
 				'description' => __( 'A contact is added in Jetpack CRM.', 'jetpack-flow-pkg' ),
@@ -335,6 +365,15 @@ class Catalog {
 		}
 
 		return $providers;
+	}
+
+	/**
+	 * Whether the site has a general AI to ask.
+	 *
+	 * @return bool
+	 */
+	public static function is_ai_ready() {
+		return function_exists( 'wp_ai_client_prompt' ) && ( self::ai_providers() || ! function_exists( 'wp_get_connectors' ) );
 	}
 
 	/**
@@ -403,7 +442,7 @@ class Catalog {
 		}
 
 		$ai_providers = self::ai_providers();
-		$ai_ready     = function_exists( 'wp_ai_client_prompt' ) && ( $ai_providers || ! function_exists( 'wp_get_connectors' ) );
+		$ai_ready     = self::is_ai_ready();
 		$provider     = $text(
 			'provider',
 			__( 'AI provider', 'jetpack-flow-pkg' ),
@@ -472,6 +511,7 @@ class Catalog {
 					$text( 'title', __( 'Title', 'jetpack-flow-pkg' ), true ),
 					$text( 'content', __( 'Content', 'jetpack-flow-pkg' ), false, 'textarea' ),
 				),
+				'outputs'     => Engine::OWN_OUTPUTS,
 				'available'   => true,
 			),
 			'create_draft_page'      => array(
@@ -482,6 +522,7 @@ class Catalog {
 					$text( 'title', __( 'Title', 'jetpack-flow-pkg' ), true ),
 					$text( 'content', __( 'Content', 'jetpack-flow-pkg' ), false, 'textarea' ),
 				),
+				'outputs'     => Engine::OWN_OUTPUTS,
 				'available'   => true,
 			),
 			'create_user'            => array(
@@ -644,6 +685,23 @@ class Catalog {
 				),
 				'available'   => class_exists( 'Sensei_Main' ),
 				'requires'    => 'sensei-lms',
+			),
+			'decide'                 => array(
+				'label'       => __( 'Decide with AI', 'jetpack-flow-pkg' ),
+				'description' => __( 'Answer questions about some text: how likely something is, which option fits, or a score. The conditions of later steps can use the answers.', 'jetpack-flow-pkg' ),
+				'product'     => 'wordpress',
+				'fields'      => array(
+					$text( 'content', __( 'Text to judge', 'jetpack-flow-pkg' ), true, 'textarea', array( 'default' => '{{all_fields}}' ) ),
+					$text( 'questions', __( 'Questions', 'jetpack-flow-pkg' ), true, 'questions', array( 'format' => Decisions\Question::GUIDE ) ),
+				),
+				'available'   => '' !== Decisions\Decision_Service::provider(),
+			),
+			'continue_if'            => array(
+				'label'       => __( 'Continue only if', 'jetpack-flow-pkg' ),
+				'description' => __( 'End the flow here unless the conditions of this step are met.', 'jetpack-flow-pkg' ),
+				'product'     => 'wordpress',
+				'fields'      => array(),
+				'available'   => true,
 			),
 			'ai_summarize'           => array(
 				'label'       => __( 'Summarize with AI', 'jetpack-flow-pkg' ),

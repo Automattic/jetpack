@@ -65,6 +65,9 @@ class Normalizer {
 		unset( $payload['_labels'] );
 
 		preg_match_all( '/\{\{\s*([a-z0-9_]+)\s*\}\}/i', (string) wp_json_encode( $steps, JSON_UNESCAPED_SLASHES ), $used );
+		foreach ( $steps as $step ) {
+			$used[1] = array_merge( $used[1], array_column( $step['only_if'] ?? array(), 'value' ) );
+		}
 		$needed = array_values(
 			array_filter(
 				array_intersect( self::tokens(), $used[1] ),
@@ -314,7 +317,7 @@ class Normalizer {
 	private static function as_text( $data, $labels ) {
 		$lines = array();
 		foreach ( $data as $token => $value ) {
-			if ( is_scalar( $value ) && '' !== trim( (string) $value ) && ! in_array( $value, $lines, true ) ) {
+			if ( is_scalar( $value ) && '' !== trim( (string) $value ) && ! preg_match( '/^(post|comment|product|entry)_id$|^edit_url$/', (string) $token ) && ! in_array( $value, $lines, true ) ) {
 				$lines[ $labels[ $token ] ?? ucfirst( str_replace( '_', ' ', (string) $token ) ) ] = $value;
 			}
 		}

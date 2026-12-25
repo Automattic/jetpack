@@ -1,5 +1,5 @@
 import { useState } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { plus } from '@wordpress/icons';
 import {
 	Button,
@@ -12,10 +12,11 @@ import {
 	Text,
 } from '@wordpress/ui';
 import { noAutofill } from '../no-autofill';
+import { ConditionsField, describeConditions } from './conditions-field';
 import { Palette } from './palette';
 import { ProductIcon } from './product-icon';
 import { StepFields } from './step-fields';
-import type { Catalog, Flow, Step } from '../types';
+import type { Catalog, Flow, Question, Step } from '../types';
 import type { ReactNode } from 'react';
 
 type Props = {
@@ -35,6 +36,40 @@ export const newStep = ( type: string, catalog: Catalog ): Step => ( {
 			.map( field => [ field.name, field.default as string ] )
 	),
 } );
+
+const questionsOf = ( step: Step ): [ string, Question ][] => {
+	try {
+		return step.type === 'decide' ? Object.entries( JSON.parse( step.config.questions ) ) : [];
+	} catch {
+		return [];
+	}
+};
+
+/** Tokens a step gives to the ones after it. */
+const outputsOf = ( step: Step, catalog: Catalog ) => {
+	if ( step.type === 'decide' ) {
+		return questionsOf( step ).flatMap( ( [ id, { type } ] ) => [
+			`${ step.name }.${ id }`,
+			...( type === 'noul' ? [] : [ `${ step.name }.${ id }_confidence` ] ),
+			...( type === 'score' ? [ `${ step.name }.${ id }_level` ] : [] ),
+		] );
+	}
+	const outputs = catalog.actions.find( a => a.id === step.type )?.outputs ?? [];
+	return [ ...outputs, ...( step.name ? outputs.map( name => `${ step.name }.${ name }` ) : [] ) ];
+};
+
+/** Options of the choices a step makes, by token. */
+const choicesOf = ( steps: Step[] ): Record< string, string[] > =>
+	Object.fromEntries(
+		steps.flatMap( step =>
+			questionsOf( step )
+				.filter( ( [ , { type } ] ) => type === 'choice' )
+				.map( ( [ id, { criteria } ] ) => [
+					`${ step.name }.${ id }`,
+					Object.keys( criteria ?? {} ),
+				] )
+		)
+	);
 
 /** A dotted line, with a plus button to insert an action at this point. */
 function Wire( { onAdd }: { onAdd?: () => void } ) {
@@ -203,6 +238,16 @@ export function FlowCanvas( { flow, catalog, busy, onChange }: Props ) {
 
 	const insert = ( index: number, type: string ) => {
 		const step = newStep( type, catalog );
+		if ( type === 'decide' ) {
+			let name = 'decision';
+			for ( let i = 2; flow.steps.some( other => other.name === name ); i++ ) {
+				name = `decision_${ i }`;
+			}
+			step.name = name;
+		}
+		if ( type === 'continue_if' ) {
+			step.only_if = [ { value: '', is: 'is', to: '' } ];
+		}
 		const steps = [ ...flow.steps ];
 		steps.splice( index, 0, step );
 		onChange( { ...flow, steps } );
@@ -247,6 +292,18 @@ export function FlowCanvas( { flow, catalog, busy, onChange }: Props ) {
 				<div className="jetpack-flow-canvas__then">
 					{ flow.steps.map( ( step, index ) => {
 						const action = catalog.actions.find( a => a.id === step.type );
+						const earlier = flow.steps.slice( 0, index );
+						const tokens = [
+							...new Set( [
+								...sharedTokens,
+								...earlier.flatMap( previous => outputsOf( previous, catalog ) ),
+							] ),
+						];
+						const change = ( changes: Partial< Step > ) =>
+							onChange( {
+								...flow,
+								steps: flow.steps.map( s => ( s.id === step.id ? { ...s, ...changes } : s ) ),
+							} );
 						return (
 							<div className="jetpack-flow-canvas__item jetpack-flow-enter" key={ step.id }>
 								{ slot( index ) }
@@ -259,7 +316,18 @@ export function FlowCanvas( { flow, catalog, busy, onChange }: Props ) {
 										<CollapsibleCard.Header>
 											<Stack align="center" gap="md">
 												{ action && <ProductIcon product={ action.product } size={ 28 } /> }
-												<Card.Title>{ action?.label ?? step.type }</Card.Title>
+												<Stack direction="column" gap="xs">
+													<Card.Title>{ action?.label ?? step.type }</Card.Title>
+													{ !! step.only_if?.length && openId !== step.id && (
+														<Text variant="body-sm">
+															{ sprintf(
+																/* translators: %s: conditions, such as "decision.team is sales". */
+																__( 'Only if %s', 'jetpack-flow-pkg' ),
+																describeConditions( step.only_if )
+															) }
+														</Text>
+													) }
+												</Stack>
 											</Stack>
 										</CollapsibleCard.Header>
 										<CollapsibleCard.Content>
@@ -269,26 +337,16 @@ export function FlowCanvas( { flow, catalog, busy, onChange }: Props ) {
 														item={ action }
 														config={ step.config }
 														catalog={ catalog }
-														tokens={ [
-															...sharedTokens,
-															...flow.steps
-																.slice( 0, index )
-																.flatMap(
-																	previous =>
-																		catalog.actions.find( a => a.id === previous.type )?.outputs ??
-																		[]
-																),
-														] }
-														onChange={ config =>
-															onChange( {
-																...flow,
-																steps: flow.steps.map( s =>
-																	s.id === step.id ? { ...s, config } : s
-																),
-															} )
-														}
+														tokens={ action.fields.length ? tokens : [] }
+														onChange={ config => change( { config } ) }
 													/>
 												) }
+												<ConditionsField
+													conditions={ step.only_if ?? [] }
+													tokens={ tokens }
+													choices={ choicesOf( earlier ) }
+													onChange={ conditions => change( { only_if: conditions } ) }
+												/>
 												<Stack justify="flex-end">
 													<Button
 														variant="minimal"

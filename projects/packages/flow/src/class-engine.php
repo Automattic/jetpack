@@ -29,9 +29,19 @@ class Engine {
 	private static $outputs = array();
 
 	/**
+	 * Name of a value. A dot separates the name of the step that gave it.
+	 */
+	const NAME = '[a-z0-9_]+(?:\.[a-z0-9_]+)?';
+
+	/**
 	 * A {{token}} in a step's config.
 	 */
-	const TOKEN = '/\{\{\s*([a-z0-9_]+)\s*\}\}/i';
+	const TOKEN = '/\{\{\s*(' . self::NAME . ')\s*\}\}/i';
+
+	/**
+	 * Values steps make themselves. No outside text or AI can steer them, so they may decide what a step changes.
+	 */
+	const OWN_OUTPUTS = array( 'draft_id', 'draft_url' );
 
 	/**
 	 * Field types that are choices for the site owner alone.
@@ -243,12 +253,23 @@ class Engine {
 				/* translators: %s: field name, such as Role. */
 				return new \WP_Error( 'token_not_allowed', sprintf( __( '"%s" cannot use {{tokens}}. Choose a value.', 'jetpack-flow-pkg' ), $field['label'] ), array( 'status' => 400 ) );
 			}
-			if ( ! empty( $field['target'] ) && in_array( 'ai_text', array_map( 'strtolower', $used[1] ), true ) ) {
+			if ( ! empty( $field['target'] ) && array_filter( $used[1], array( __CLASS__, 'is_from_ai' ) ) ) {
 				/* translators: %s: field name, such as Email address. */
-				return new \WP_Error( 'ai_target', sprintf( __( '"%s" cannot use {{ai_text}}, because text from outside could make the AI change it.', 'jetpack-flow-pkg' ), $field['label'] ), array( 'status' => 400 ) );
+				return new \WP_Error( 'ai_target', sprintf( __( '"%s" cannot use an AI answer, because text from outside could make the AI change it.', 'jetpack-flow-pkg' ), $field['label'] ), array( 'status' => 400 ) );
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * Whether an AI may have decided a value.
+	 *
+	 * @param string $token Token.
+	 * @return bool
+	 */
+	private static function is_from_ai( $token ) {
+		$parts = explode( '.', strtolower( $token ) );
+		return 'ai_text' === $parts[0] || ( isset( $parts[1] ) && ! in_array( $parts[1], self::OWN_OUTPUTS, true ) );
 	}
 
 	/**
@@ -375,27 +396,41 @@ class Engine {
 				return true;
 
 			case 'create_draft':
-				$id = wp_insert_post(
-					array(
-						'post_title'   => $c['title'] ?? '',
-						'post_content' => $c['content'] ?? '',
-						'post_status'  => 'draft',
-					),
-					true
-				);
-				return is_wp_error( $id ) ? $id : true;
-
 			case 'create_draft_page':
-				$id = wp_insert_post(
+				$type_of_draft = array(
+					'create_draft'      => 'post',
+					'create_draft_page' => 'page',
+				);
+				$id            = wp_insert_post(
 					array(
-						'post_type'    => 'page',
+						'post_type'    => $type_of_draft[ $type ],
 						'post_title'   => $c['title'] ?? '',
 						'post_content' => $c['content'] ?? '',
 						'post_status'  => 'draft',
 					),
 					true
 				);
-				return is_wp_error( $id ) ? $id : true;
+				if ( is_wp_error( $id ) ) {
+					return $id;
+				}
+				self::$outputs = array(
+					'draft_id'  => $id,
+					'draft_url' => self::edit_url( $id ),
+				);
+				return true;
+
+			case 'continue_if':
+				// Runner checks the conditions, as it does for every step.
+				return true;
+
+			case 'decide':
+				$content = $c['content'] ?? '';
+				$answers = Decisions\Decision_Service::ask( array( 'content' => $content ), Decisions\Question::tidy( $config['questions'] ?? '' ) );
+				if ( is_wp_error( $answers ) ) {
+					return $answers;
+				}
+				self::$outputs = $answers->to_tokens();
+				return true;
 
 			case 'create_user':
 				return self::create_user( $c );
@@ -470,7 +505,7 @@ class Engine {
 				},
 				(string) ( $config['prompt'] ?? '' )
 			);
-			$empty = '' === trim( $task ) || ( '' === trim( (string) preg_replace( '/\[\w+\]/', '', $task ) ) && '' === trim( implode( '', $data ) ) );
+			$empty = '' === trim( $task ) || ( '' === trim( (string) preg_replace( '/\[[\w.]+\]/', '', $task ) ) && '' === trim( implode( '', $data ) ) );
 			$task .= $data ? "\n\nEach name in [brackets] stands for the value with that name in the JSON object." : '';
 		}
 		if ( $empty ) {
@@ -785,6 +820,65 @@ class Engine {
 	}
 
 	/**
+	 * Values that are only complete once the request that fired the trigger is over.
+	 *
+	 * @param string $id      Trigger ID.
+	 * @param array  $payload Token values.
+	 * @return array More token values.
+	 */
+	public static function details( $id, $payload ) {
+		$names = static function ( $post_id, $taxonomy ) {
+			$terms = get_the_terms( $post_id, $taxonomy );
+			return is_array( $terms ) ? implode( ', ', wp_list_pluck( $terms, 'name' ) ) : '';
+		};
+		if ( in_array( $id, array( 'post_published', 'podcast_episode_published', 'post_pending' ), true ) && ! empty( $payload['post_id'] ) ) {
+			return array(
+				'categories' => $names( (int) $payload['post_id'], 'category' ),
+				'tags'       => $names( (int) $payload['post_id'], 'post_tag' ),
+			);
+		}
+		if ( 'product_published' === $id && function_exists( 'wc_get_product' ) ) {
+			$product = wc_get_product( (int) ( $payload['product_id'] ?? 0 ) );
+			if ( $product ) {
+				return array(
+					'product_name' => $product->get_name(),
+					'product_text' => self::plain( $product->get_short_description() . "\n" . $product->get_description() ),
+					'price'        => $product->get_price(),
+					'currency'     => get_woocommerce_currency(),
+					'sku'          => $product->get_sku(),
+					'categories'   => $names( $product->get_id(), 'product_cat' ),
+					'product_url'  => get_permalink( $product->get_id() ),
+					'edit_url'     => self::edit_url( $product->get_id() ),
+				);
+			}
+		}
+		return array();
+	}
+
+	/**
+	 * Post content as plain text, for messages and for AI.
+	 *
+	 * @param string $content Content with blocks and shortcodes.
+	 * @return string
+	 */
+	private static function plain( $content ) {
+		// Ends of blocks become line breaks, or the last and first words of two paragraphs would join.
+		$content = preg_replace( '#</(p|h[1-6]|li|div|blockquote|td|figcaption)>|<br\s*/?>#i', "$0\n", strip_shortcodes( (string) $content ) );
+		$content = html_entity_decode( wp_strip_all_tags( (string) $content ), ENT_QUOTES, 'UTF-8' );
+		return mb_substr( trim( (string) preg_replace( '/\s*\n\s*/', "\n", $content ) ), 0, Decisions\Decision_Service::MAX_LENGTH );
+	}
+
+	/**
+	 * Where to edit a post. Unlike get_edit_post_link(), it does not depend on who is signed in.
+	 *
+	 * @param int $id Post ID.
+	 * @return string
+	 */
+	private static function edit_url( $id ) {
+		return admin_url( 'post.php?post=' . (int) $id . '&action=edit' );
+	}
+
+	/**
 	 * Every question of a form with its answer, one per line.
 	 *
 	 * @param array[] $fields Labels and values.
@@ -825,6 +919,7 @@ class Engine {
 						'name'       => $feedback->get_author_name(),
 						'email'      => $feedback->get_author_email(),
 						'message'    => (string) $feedback->get_field_value_by_label( 'Message' ),
+						'entry_id'   => (int) $post_id,
 						'form_title' => $feedback->get_entry_title(),
 						'entry_url'  => get_permalink( $post_id ),
 						'all_fields' => self::form_answers( $feedback->get_compiled_fields( 'csv', 'label|value' ) ),
@@ -863,11 +958,17 @@ class Engine {
 			case 'post_published':
 			case 'page_published':
 			case 'podcast_episode_published':
+			case 'post_pending':
 				list( $new, $old, $post ) = array_pad( $args, 3, null );
-				if ( 'publish' !== $new || 'publish' === $old || ! $post ) {
+				$status                   = 'post_pending' === $id ? 'pending' : 'publish';
+				if ( $status !== $new || $status === $old || ! $post ) {
 					return null;
 				}
-				if ( 'page_published' === $id ? 'page' !== $post->post_type : 'post' !== $post->post_type ) {
+				$types = array(
+					'page_published' => array( 'page' ),
+					'post_pending'   => array( 'post', 'page' ),
+				);
+				if ( ! in_array( $post->post_type, $types[ $id ] ?? array( 'post' ), true ) ) {
 					return null;
 				}
 				if ( 'podcast_episode_published' === $id ) {
@@ -879,16 +980,28 @@ class Engine {
 				$author = get_userdata( $post->post_author );
 				return array(
 					'post_id'      => $post->ID,
+					'post_type'    => $post->post_type,
 					'post_title'   => get_the_title( $post ),
+					'post_text'    => self::plain( $post->post_content ),
+					'post_excerpt' => self::plain( $post->post_excerpt ),
 					'post_url'     => get_permalink( $post ),
+					'edit_url'     => self::edit_url( $post->ID ),
 					'author_name'  => $author ? $author->display_name : '',
 					'author_email' => $author ? $author->user_email : '',
 				);
 
+			case 'product_published':
+				list( $new, $old, $post ) = array_pad( $args, 3, null );
+				if ( 'publish' !== $new || 'publish' === $old || ! $post || 'product' !== $post->post_type ) {
+					return null;
+				}
+				return array( 'product_id' => $post->ID );
+
 			case 'comment_posted':
 			case 'comment_spam_caught':
+			case 'review_posted':
 				$comment = get_comment( $args[0] ?? 0 );
-				if ( ! $comment ) {
+				if ( ! $comment || ( 'review_posted' === $id && 'review' !== $comment->comment_type ) || ( 'comment_posted' === $id && 'review' === $comment->comment_type ) ) {
 					return null;
 				}
 				$status = (string) ( $args[1] ?? '' );
@@ -897,7 +1010,7 @@ class Engine {
 					return null;
 				}
 				$is_spam = 'spam' === $status;
-				if ( ( 'comment_posted' === $id ) === $is_spam ) {
+				if ( ( 'comment_spam_caught' === $id ) !== $is_spam ) {
 					return null;
 				}
 				if ( 'comment_spam_caught' === $id && 'true' !== get_comment_meta( $comment->comment_ID, 'akismet_result', true ) ) {
@@ -908,16 +1021,28 @@ class Engine {
 					'1'    => 'approved',
 					'spam' => 'spam',
 				);
+				$about  = 'review_posted' === $id
+					? array(
+						'product_id'   => (int) $comment->comment_post_ID,
+						'product_name' => get_the_title( $comment->comment_post_ID ),
+						'product_url'  => get_permalink( $comment->comment_post_ID ),
+						// WooCommerce saves it earlier on the same hook.
+						'rating'       => (int) get_comment_meta( $comment->comment_ID, 'rating', true ),
+					)
+					: array(
+						'post_id'    => (int) $comment->comment_post_ID,
+						'post_title' => get_the_title( $comment->comment_post_ID ),
+						'post_url'   => get_permalink( $comment->comment_post_ID ),
+					);
 				return array(
+					'comment_id'     => (int) $comment->comment_ID,
 					'name'           => $comment->comment_author,
 					'email'          => $comment->comment_author_email,
 					'website'        => $comment->comment_author_url,
 					'message'        => $comment->comment_content,
 					'comment_status' => $known[ $status ] ?? 'pending',
 					'reply_to'       => $parent ? $parent->comment_author . ': ' . wp_trim_words( $parent->comment_content, 20 ) : '',
-					'post_title'     => get_the_title( $comment->comment_post_ID ),
-					'post_url'       => get_permalink( $comment->comment_post_ID ),
-				);
+				) + $about;
 
 			case 'user_registered':
 				$user = get_userdata( $args[0] ?? 0 );

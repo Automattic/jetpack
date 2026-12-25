@@ -20,14 +20,14 @@ use PHPUnit\Framework\TestCase;
 class Flow_Abilities_Test extends TestCase {
 
 	/**
-	 * Only deleting and sending cannot be undone, and only the getters are read-only.
+	 * Only deleting and sending cannot be undone, and only the getters and trying out a decision are read-only.
 	 */
 	public function test_annotations_match_what_each_ability_does() {
 		$abilities = Flow_Abilities::get_abilities();
 
 		foreach ( $abilities as $slug => $ability ) {
 			$annotations = $ability['meta']['annotations'];
-			$this->assertSame( 0 === strpos( $slug, 'jetpack-flow/get-' ), $annotations['readonly'], $slug );
+			$this->assertSame( (bool) preg_match( '~/(get-|decide$)~', $slug ), $annotations['readonly'], $slug );
 			$this->assertSame( (bool) preg_match( '~/(delete-|run-action$)~', $slug ), $annotations['destructive'], $slug );
 			$this->assertTrue( $ability['meta']['mcp']['public'], $slug );
 			if ( empty( $ability['input_schema']['required'] ) && $annotations['readonly'] ) {

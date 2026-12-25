@@ -91,6 +91,29 @@ class REST_Controller {
 
 		register_rest_route(
 			self::API_NAMESPACE,
+			'/decide',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => static function ( $request ) {
+					$answers = Decisions\Decision_Service::ask( $request->get_param( 'state' ), (array) $request->get_param( 'questions' ) );
+					return self::respond( is_wp_error( $answers ) ? $answers : $answers->to_array() );
+				},
+				'permission_callback' => $can,
+				'args'                => array(
+					'state'     => array(
+						'type'     => array( 'string', 'object' ),
+						'required' => true,
+					),
+					'questions' => array(
+						'type'     => 'object',
+						'required' => true,
+					),
+				),
+			)
+		);
+
+		register_rest_route(
+			self::API_NAMESPACE,
 			'/flows/(?P<id>\d+)/enabled',
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
