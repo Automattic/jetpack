@@ -57,6 +57,11 @@ describe( 'getInlinePlayerOptions', () => {
 		);
 	} );
 
+	it( 'hides the title only when the block says so', () => {
+		expect( getInlinePlayerOptions( { showTitle: true } ) ).not.toHaveProperty( 'title' );
+		expect( getInlinePlayerOptions( { showTitle: false } ).title ).toBe( false );
+	} );
+
 	it( 'falls back to metadata for unknown preload values and lets the site opt out', () => {
 		expect( getInlinePlayerOptions( { preload: 'eager' } ).preloadContent ).toBe( 'metadata' );
 		expect(

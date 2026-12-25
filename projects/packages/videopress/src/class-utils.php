@@ -29,6 +29,7 @@ class Utils {
 			array(
 				'autoplay'            => false,
 				'controls'            => true,
+				'showTitle'           => true,
 				'loop'                => false,
 				'muted'               => false,
 				// On by default: an iPhone plays a video in the page only when
@@ -64,6 +65,11 @@ class Utils {
 			'sblc'            => $video_press_url_options['seekbarLoadingColor'],
 			'useAverageColor' => (int) $video_press_url_options['useAverageColor'],
 		);
+
+		// Only when hidden, so the URLs of existing embeds, and their oEmbed caches, stay as they are.
+		if ( ! $video_press_url_options['showTitle'] ) {
+			$query_args['title'] = 0;
+		}
 
 		if ( ! empty( $video_press_url_options['poster'] ) ) {
 			$query_args['posterUrl'] = rawurlencode( $video_press_url_options['poster'] );

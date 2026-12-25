@@ -22,7 +22,8 @@ import type { ReactElement } from 'react';
  * @return {ReactElement}      Playback block sidebar panel
  */
 export default function PlaybackPanel( { attributes, setAttributes }: VideoControlProps ) {
-	const { autoplay, loop, muted, controls, playsinline, preload, posterData } = attributes;
+	const { autoplay, loop, muted, controls, showTitle, playsinline, preload, posterData } =
+		attributes;
 
 	// Is Preview On Hover effect enabled?
 	const isPreviewOnHoverEnabled = posterData?.previewOnHover;
@@ -98,6 +99,13 @@ export default function PlaybackPanel( { attributes, setAttributes }: VideoContr
 				onChange={ handleAttributeChange( 'controls' ) }
 				checked={ controls }
 				help={ __( 'Display the video playback controls.', 'jetpack-videopress-pkg' ) }
+				__nextHasNoMarginBottom={ true }
+			/>
+			<ToggleControl
+				label={ __( 'Show Title', 'jetpack-videopress-pkg' ) }
+				onChange={ handleAttributeChange( 'showTitle' ) }
+				checked={ showTitle !== false }
+				help={ __( 'Display the video title over the video.', 'jetpack-videopress-pkg' ) }
 				__nextHasNoMarginBottom={ true }
 			/>
 			<ToggleControl
