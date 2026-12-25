@@ -42,6 +42,13 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 	protected $plan_id;
 	protected $product_id = 1234;
 
+	/**
+	 * Registration of the "don't email" meta before a test unregistered it (empty if none), restored in tear_down().
+	 *
+	 * @var array|null
+	 */
+	private $dont_email_meta_args;
+
 	/** Core's Tests_Query_CommentFeed::test_archive_comment_feed args. */
 	const COMMENT_FEED_QUERY_ARGS = array(
 		'withcomments'           => 1,
@@ -88,6 +95,13 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		// Process-wide statics that WP_UnitTestCase does not reset; later tests can reuse these post IDs.
 		\Automattic\Jetpack\Status\Cache::clear();
 		Jetpack_Memberships::clear_post_access_level_cache();
+		if ( null !== $this->dont_email_meta_args ) {
+			unregister_meta_key( 'post', Jetpack_Newsletter_Send_Default::META_KEY, 'post' );
+			if ( $this->dont_email_meta_args ) {
+				register_post_meta( 'post', Jetpack_Newsletter_Send_Default::META_KEY, $this->dont_email_meta_args );
+			}
+			$this->dont_email_meta_args = null;
+		}
 
 		parent::tear_down();
 	}
@@ -226,6 +240,14 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		$this->assertFalse( $token_subscription_service->visitor_can_view_content( array( $this->plan_id ), 'paid_subscribers' ) );
 	}
 
+	/**
+	 * Unregisters the "don't email" meta, as with the Blocks feature off and before the module registered it.
+	 */
+	private function unregister_dont_email_meta() {
+		$this->dont_email_meta_args = get_registered_meta_keys( 'post', 'post' )[ Jetpack_Newsletter_Send_Default::META_KEY ] ?? array();
+		unregister_meta_key( 'post', Jetpack_Newsletter_Send_Default::META_KEY, 'post' );
+	}
+
 	public function test_publishing_post_first_time_does_not_set_do_not_send_subscription_flag() {
 		$post_id = $this->factory->post->create();
 		wp_publish_post( $post_id );
@@ -254,7 +276,7 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 	 */
 	#[DataProvider( 'send_default_and_stored_flag_provider' )]
 	public function test_send_flag_follows_stored_flag_then_setting_without_the_block( $send_default, $stored, $should_send ) {
-		unregister_meta_key( 'post', Jetpack_Newsletter_Send_Default::META_KEY, 'post' );
+		$this->unregister_dont_email_meta();
 		update_option( 'wpcom_newsletter_send_default', $send_default );
 		$post_id = $this->factory->post->create( array( 'post_status' => 'draft' ) );
 		if ( null !== $stored ) {
@@ -262,7 +284,6 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		}
 
 		$flags = Jetpack_Subscriptions::init()->set_post_flags( array(), get_post( $post_id ) );
-		Jetpack_Newsletter_Send_Default::register();
 
 		$this->assertSame( $should_send, $flags['send_subscription'] );
 	}
@@ -271,7 +292,7 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 	 * The Newsletter module registers and syncs the flag itself, so it works with the Blocks feature off.
 	 */
 	public function test_module_registers_and_syncs_the_flag() {
-		unregister_meta_key( 'post', Jetpack_Newsletter_Send_Default::META_KEY, 'post' );
+		$this->unregister_dont_email_meta();
 		update_option( 'wpcom_newsletter_send_default', 0 );
 
 		$this->assertSame( 9, has_action( 'init', array( 'Jetpack_Newsletter_Send_Default', 'register' ) ) );
