@@ -246,6 +246,8 @@ class PayPal_API_Client_Retry_Test extends TestCase {
 
 		$request_count = 0;
 
+		$GLOBALS['jetpack_paypal_test_sleeps'] = array();
+
 		add_filter(
 			'pre_http_request',
 			function ( $preempt, $args, $url ) use ( &$request_count ) {
@@ -277,9 +279,8 @@ class PayPal_API_Client_Retry_Test extends TestCase {
 		$result = PayPal_API_Client::list_resources();
 
 		$this->assertInstanceOf( \WP_Error::class, $result );
-		// Should have made initial attempt + MAX_RETRIES (3) additional attempts = 4 total.
-		$this->assertGreaterThan( 1, $request_count, 'Should make multiple attempts on 500 error' );
-		$this->assertLessThanOrEqual( PayPal_API_Client::MAX_RETRIES + 1, $request_count );
+		$this->assertSame( PayPal_API_Client::MAX_RETRIES + 1, $request_count, 'Should make the initial attempt plus every retry' );
+		$this->assertSame( array( 1000000, 2000000, 4000000 ), $GLOBALS['jetpack_paypal_test_sleeps'], 'Each delay should double the previous one' );
 	}
 
 	/**
