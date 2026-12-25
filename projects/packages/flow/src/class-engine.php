@@ -891,19 +891,32 @@ class Engine {
 				if ( ! $comment ) {
 					return null;
 				}
-				$is_spam = 'spam' === ( $args[1] ?? '' );
+				$status = (string) ( $args[1] ?? '' );
+				if ( 'trash' === $status ) {
+					// Matched the site's list of disallowed words.
+					return null;
+				}
+				$is_spam = 'spam' === $status;
 				if ( ( 'comment_posted' === $id ) === $is_spam ) {
 					return null;
 				}
 				if ( 'comment_spam_caught' === $id && 'true' !== get_comment_meta( $comment->comment_ID, 'akismet_result', true ) ) {
 					return null;
 				}
+				$parent = $comment->comment_parent ? get_comment( (int) $comment->comment_parent ) : null;
+				$known  = array(
+					'1'    => 'approved',
+					'spam' => 'spam',
+				);
 				return array(
-					'name'       => $comment->comment_author,
-					'email'      => $comment->comment_author_email,
-					'message'    => $comment->comment_content,
-					'post_title' => get_the_title( $comment->comment_post_ID ),
-					'post_url'   => get_permalink( $comment->comment_post_ID ),
+					'name'           => $comment->comment_author,
+					'email'          => $comment->comment_author_email,
+					'website'        => $comment->comment_author_url,
+					'message'        => $comment->comment_content,
+					'comment_status' => $known[ $status ] ?? 'pending',
+					'reply_to'       => $parent ? $parent->comment_author . ': ' . wp_trim_words( $parent->comment_content, 20 ) : '',
+					'post_title'     => get_the_title( $comment->comment_post_ID ),
+					'post_url'       => get_permalink( $comment->comment_post_ID ),
 				);
 
 			case 'user_registered':

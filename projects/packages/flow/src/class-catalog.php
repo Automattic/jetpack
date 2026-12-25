@@ -67,7 +67,7 @@ class Catalog {
 		$akismet       = class_exists( 'Akismet' );
 		$sensei        = class_exists( 'Sensei_Main' );
 
-		$form_tokens  = array( 'all_fields', 'name', 'email', 'message', 'form_title', 'entry_url' );
+		$form_tokens  = array( 'name', 'email', 'message', 'form_title', 'entry_url' );
 		$order_tokens = array( 'order_id', 'order_total', 'currency', 'email', 'name', 'products' );
 		$post_tokens  = array( 'post_id', 'post_title', 'post_url', 'author_name', 'author_email' );
 		$spam_tokens  = array( 'name', 'email', 'message' );
@@ -118,11 +118,11 @@ class Catalog {
 			),
 			'comment_posted'            => array(
 				'label'       => __( 'New comment', 'jetpack-flow-pkg' ),
-				'description' => __( 'A visitor leaves a comment.', 'jetpack-flow-pkg' ),
+				'description' => __( 'A visitor leaves a comment. {{comment_status}} is approved, or pending when it waits for you.', 'jetpack-flow-pkg' ),
 				'product'     => 'wordpress',
 				'hook'        => 'comment_post',
 				'args'        => 2,
-				'tokens'      => array( 'name', 'email', 'message', 'post_title', 'post_url' ),
+				'tokens'      => array( 'name', 'email', 'website', 'message', 'comment_status', 'reply_to', 'post_title', 'post_url' ),
 				'available'   => true,
 			),
 			'inbound_event'             => array(
@@ -296,7 +296,12 @@ class Catalog {
 		 *
 		 * @param array $triggers Trigger definitions keyed by ID.
 		 */
-		return apply_filters( 'jetpack_flow_triggers', $triggers );
+		$triggers = apply_filters( 'jetpack_flow_triggers', $triggers );
+		foreach ( $triggers as $id => $trigger ) {
+			// Normalizer works it out for any trigger.
+			$triggers[ $id ]['tokens'] = array_values( array_unique( array_merge( $trigger['tokens'] ?? array(), array( 'all_fields' ) ) ) );
+		}
+		return $triggers;
 	}
 
 	/**

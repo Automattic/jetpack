@@ -138,6 +138,51 @@ class Flow_Check_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Every trigger offers all its values at once, also ones other plugins add.
+	 */
+	public function test_every_trigger_lists_all_fields() {
+		add_filter( 'jetpack_flow_triggers', static fn( $triggers ) => $triggers + array( 'acme' => array( 'label' => 'Acme' ) ) );
+		foreach ( Catalog::triggers() as $id => $trigger ) {
+			$this->assertContains( 'all_fields', $trigger['tokens'], $id );
+		}
+	}
+
+	/**
+	 * A flow must be able to tell a comment that waits for approval from a published one, and a reply from a new thread.
+	 */
+	public function test_comment_details() {
+		$post  = wp_insert_post(
+			array(
+				'post_title'  => 'Hello',
+				'post_status' => 'publish',
+			)
+		);
+		$first = wp_insert_comment(
+			array(
+				'comment_post_ID' => $post,
+				'comment_author'  => 'Bob',
+				'comment_content' => 'First!',
+			)
+		);
+		$reply = wp_insert_comment(
+			array(
+				'comment_post_ID'    => $post,
+				'comment_author'     => 'Ann',
+				'comment_author_url' => 'https://ann.example.com',
+				'comment_content'    => 'Agreed',
+				'comment_parent'     => $first,
+			)
+		);
+
+		$published = (array) Engine::payload( 'comment_posted', array( $first, 1 ) );
+		$waiting   = (array) Engine::payload( 'comment_posted', array( $reply, 0 ) );
+
+		$this->assertSame( array( 'approved', '' ), array( $published['comment_status'], $published['reply_to'] ) );
+		$this->assertSame( array( 'pending', 'Bob: First!', 'https://ann.example.com' ), array( $waiting['comment_status'], $waiting['reply_to'], $waiting['website'] ) );
+		$this->assertNull( Engine::payload( 'comment_posted', array( $reply, 'trash' ) ) );
+	}
+
+	/**
 	 * A form without a "Message" question still has something to summarize, with its own questions.
 	 */
 	public function test_all_answers_of_a_form() {
