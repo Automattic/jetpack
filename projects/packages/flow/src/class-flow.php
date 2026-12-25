@@ -24,6 +24,11 @@ class Flow {
 	const MENU_PAGE_SLUG = 'jetpack-flow-wp-admin';
 
 	/**
+	 * Capability needed to manage Flow.
+	 */
+	const CAPABILITY = 'manage_options';
+
+	/**
 	 * Initialized flag.
 	 *
 	 * @var bool
@@ -43,6 +48,7 @@ class Flow {
 
 		Flow_Post_Type::init();
 		Connections\Connection_Store::init();
+		Connections\Connection_Link::init();
 		add_action( 'init', array( Run_Store::class, 'register' ), 0 );
 		Runner::init();
 		Triggers\Hook_Scanner::init();
@@ -75,7 +81,7 @@ class Flow {
 	 * @return bool
 	 */
 	public static function current_user_can_manage() {
-		return current_user_can( 'manage_options' );
+		return current_user_can( self::CAPABILITY );
 	}
 
 	/**

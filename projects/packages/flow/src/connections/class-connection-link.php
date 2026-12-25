@@ -1,0 +1,251 @@
+<?php
+/**
+ * One-time links for entering a service's keys.
+ *
+ * @package automattic/jetpack-flow
+ */
+
+namespace Automattic\Jetpack\Flow\Connections;
+
+use Automattic\Jetpack\Flow\Flow;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 0 );
+}
+
+/**
+ * Lets someone chatting with an AI app enter keys on their own site, so the keys never pass through the chat.
+ *
+ * Only an administrator can make a link or use it. It works once and expires soon.
+ */
+class Connection_Link {
+
+	const QUERY_ARG = 'jetpack_flow_connect';
+
+	const TRANSIENT = 'jetpack_flow_link_';
+
+	const LIFETIME = 15 * MINUTE_IN_SECONDS;
+
+	/**
+	 * Hook the page.
+	 *
+	 * @return void
+	 */
+	public static function init() {
+		// Before the theme, so its scripts, analytics and page caches never see the page.
+		add_action( 'wp_loaded', array( __CLASS__, 'maybe_show_page' ) );
+	}
+
+	/**
+	 * Make a link.
+	 *
+	 * @param string $service Service ID, when adding a connection.
+	 * @param string $label   Name to tell accounts apart.
+	 * @param int    $id      Connection to change, or 0 to add one.
+	 * @return array{url:string,expires:string}|\WP_Error
+	 */
+	public static function create( $service, $label = '', $id = 0 ) {
+		if ( $id ) {
+			$connection = Connection_Store::get( $id );
+			if ( ! $connection ) {
+				return Connection_Store::not_found();
+			}
+			$service = $connection['integration'];
+			$label   = '' === $label ? $connection['label'] : $label;
+		}
+		$integration = Connection_Store::connectable( $service );
+		if ( is_wp_error( $integration ) ) {
+			return $integration;
+		}
+
+		$token = bin2hex( random_bytes( 32 ) );
+		$link  = array(
+			'service' => $service,
+			'label'   => $label,
+			'id'      => $id,
+			'user'    => get_current_user_id(),
+			'expires' => time() + self::LIFETIME,
+		);
+		set_transient( self::key( $token ), $link, self::LIFETIME );
+		return array(
+			'url'     => add_query_arg( self::QUERY_ARG, $token, home_url( '/' ) ),
+			'expires' => gmdate( 'c', $link['expires'] ),
+		);
+	}
+
+	/**
+	 * A link that can still be used.
+	 *
+	 * @param string $token Token from the URL.
+	 * @return array|null
+	 */
+	private static function get( $token ) {
+		$link = get_transient( self::key( $token ) );
+		// Someone who lost access must not keep a way in.
+		return is_array( $link ) && $link['expires'] > time() && user_can( $link['user'], Flow::CAPABILITY ) ? $link : null;
+	}
+
+	/**
+	 * Check the keys with the service and save them. Refused keys are not saved, and the link stays usable.
+	 *
+	 * @param string $token  Token from the URL.
+	 * @param array  $fields Values keyed by connection field name.
+	 * @return array|\WP_Error The saved connection.
+	 */
+	public static function submit( $token, $fields ) {
+		if ( ! Flow::current_user_can_manage() ) {
+			return self::forbidden();
+		}
+		$link = self::get( $token );
+		// Deleting first means that of two requests at once, only one gets through.
+		if ( ! $link || ! delete_transient( self::key( $token ) ) ) {
+			return self::expired();
+		}
+
+		// A blank field keeps the value being changed.
+		$fields = array_filter( array_map( 'trim', array_filter( $fields, 'is_string' ) ), 'strlen' );
+		$result = Connection_Store::check( $link['service'], $link['id'], $fields );
+		if ( ! is_wp_error( $result ) ) {
+			$result = $link['id']
+				? Connection_Store::update( $link['id'], $link['label'], $fields )
+				: Connection_Store::create( $link['service'], $link['label'], $fields );
+		}
+		if ( is_wp_error( $result ) ) {
+			set_transient( self::key( $token ), $link, max( 1, $link['expires'] - time() ) );
+		}
+		return $result;
+	}
+
+	/**
+	 * Show the page when the request is for a link.
+	 *
+	 * @return void
+	 */
+	public static function maybe_show_page() {
+		// phpcs:disable WordPress.Security.NonceVerification -- The secret token in the link does a nonce's job.
+		if ( ! isset( $_GET[ self::QUERY_ARG ] ) || ! is_string( $_GET[ self::QUERY_ARG ] ) ) {
+			return;
+		}
+		$token = sanitize_key( wp_unslash( $_GET[ self::QUERY_ARG ] ) );
+		if ( ! is_user_logged_in() ) {
+			nocache_headers();
+			wp_safe_redirect( wp_login_url( add_query_arg( self::QUERY_ARG, $token, home_url( '/' ) ) ) );
+			exit;
+		}
+		$allowed = Flow::current_user_can_manage();
+		$link    = $allowed ? self::get( $token ) : null;
+		$result  = $allowed ? null : self::forbidden();
+		switch_to_user_locale( get_current_user_id() );
+		if ( $link ) {
+			if ( isset( $_POST['fields'] ) && is_array( $_POST['fields'] ) ) {
+				$result = self::submit( $token, wp_unslash( $_POST['fields'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Keys are kept verbatim; the store sanitizes the rest.
+			}
+		}
+		// phpcs:enable
+
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			define( 'DONOTCACHEPAGE', true );
+		}
+		status_header( $link ? 200 : ( $allowed ? 410 : 403 ) );
+		nocache_headers();
+		header( 'Content-Type: text/html; charset=utf-8' );
+		header( 'Referrer-Policy: no-referrer' );
+		header( 'X-Robots-Tag: noindex, nofollow' );
+		header( 'X-Frame-Options: DENY' );
+		header( "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'" );
+		echo self::page( $link, $result ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in page().
+		exit;
+	}
+
+	/**
+	 * The page.
+	 *
+	 * @param array|null           $link   Link, or null when it cannot be used.
+	 * @param array|\WP_Error|null $result Result of submitting the form, if it was.
+	 * @return string HTML.
+	 */
+	private static function page( $link, $result ) {
+		$integration = $link ? Integrations::get( $link['service'] ) : null;
+		if ( ! $link || ! $integration ) {
+			$error = $result instanceof \WP_Error ? $result : self::expired();
+			$title = __( 'This link does not work', 'jetpack-flow-pkg' );
+			$body  = '<p>' . esc_html( $error->get_error_message() ) . '</p>';
+		} elseif ( is_array( $result ) ) {
+			/* translators: %s: service name, such as WhatsApp. */
+			$title = sprintf( __( '%s is connected', 'jetpack-flow-pkg' ), $integration->label() );
+			$body  = '<p>' . esc_html__( 'You can close this page and go back to your chat.', 'jetpack-flow-pkg' ) . '</p>';
+		} else {
+			/* translators: %s: service name, such as WhatsApp. */
+			$title = sprintf( __( 'Connect %s', 'jetpack-flow-pkg' ), $integration->label() );
+			$body  = self::form( $integration, (bool) $link['id'], $result );
+		}
+
+		$host = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+		return '<!DOCTYPE html><html ' . get_language_attributes() . '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . esc_html( $title ) . '</title><style>'
+			. ':root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;max-inline-size:26rem;margin:4rem auto;padding:0 1.25rem}h1{font-size:1.5rem}'
+			. 'label{display:block;font-weight:600;margin-block-start:1.25rem}input{box-sizing:border-box;inline-size:100%;font:inherit;padding:.6rem;margin-block-start:.25rem}'
+			. 'small{display:block;margin-block-start:.25rem}button{font:inherit;font-weight:600;padding:.6rem 1.25rem;margin-block-start:1.5rem}.error{border-inline-start:4px solid #d63638;padding-inline-start:.75rem}'
+			. '</style></head><body><main><p>' . esc_html( get_bloginfo( 'name', 'display' ) . ' · ' . $host ) . '</p><h1>' . esc_html( $title ) . '</h1>' . $body . '</main></body></html>';
+	}
+
+	/**
+	 * The form.
+	 *
+	 * @param Integration    $integration Service.
+	 * @param bool           $editing     Whether the connection exists.
+	 * @param \WP_Error|null $error       Why the last try failed.
+	 * @return string HTML.
+	 */
+	private static function form( $integration, $editing, $error ) {
+		$html = '<p>' . esc_html__( 'Your keys are saved encrypted on this site. They are not sent to the chat.', 'jetpack-flow-pkg' ) . '</p>';
+		if ( $error ) {
+			$html .= '<p class="error" role="alert">' . esc_html( $error->get_error_message() ) . '</p>';
+		}
+		$html .= '<form method="post" autocomplete="off">';
+		foreach ( $integration->connection_fields() as $field ) {
+			$id    = 'field-' . $field['name'];
+			$html .= sprintf(
+				'<label for="%1$s">%2$s</label><input id="%1$s" name="fields[%3$s]" type="%4$s" autocomplete="off" spellcheck="false"%5$s%6$s>%7$s',
+				esc_attr( $id ),
+				esc_html( $field['label'] ),
+				esc_attr( $field['name'] ),
+				empty( $field['secret'] ) ? 'text' : 'password',
+				! empty( $field['required'] ) && ! $editing ? ' required' : '',
+				empty( $field['help'] ) ? '' : ' aria-describedby="' . esc_attr( $id ) . '-help"',
+				empty( $field['help'] ) ? '' : '<small id="' . esc_attr( $id ) . '-help">' . esc_html( $field['help'] ) . '</small>'
+			);
+		}
+		if ( $editing ) {
+			$html .= '<p>' . esc_html__( 'Leave a field empty to keep its saved value.', 'jetpack-flow-pkg' ) . '</p>';
+		}
+		return $html . '<button type="submit">' . esc_html__( 'Connect', 'jetpack-flow-pkg' ) . '</button></form>';
+	}
+
+	/**
+	 * Error for someone who may not connect services.
+	 *
+	 * @return \WP_Error
+	 */
+	private static function forbidden() {
+		return new \WP_Error( 'link_forbidden', __( 'Only an administrator of this site can connect services. Sign in as one and open the link again.', 'jetpack-flow-pkg' ), array( 'status' => 403 ) );
+	}
+
+	/**
+	 * Error for a link that is unknown, used or too old.
+	 *
+	 * @return \WP_Error
+	 */
+	private static function expired() {
+		return new \WP_Error( 'link_expired', __( 'It has expired or was already used. Ask for a new link in your chat.', 'jetpack-flow-pkg' ), array( 'status' => 410 ) );
+	}
+
+	/**
+	 * Where a link is stored. Hashed, so reading the database does not reveal usable links.
+	 *
+	 * @param string $token Token.
+	 * @return string
+	 */
+	private static function key( $token ) {
+		return self::TRANSIENT . hash( 'sha256', $token );
+	}
+}

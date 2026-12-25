@@ -11,6 +11,7 @@
 namespace Automattic\Jetpack\Flow\Abilities;
 
 use Automattic\Jetpack\Flow\Catalog;
+use Automattic\Jetpack\Flow\Connections\Connection_Link;
 use Automattic\Jetpack\Flow\Connections\Connection_Store;
 use Automattic\Jetpack\Flow\Connections\Integration;
 use Automattic\Jetpack\Flow\Connections\Integrations;
@@ -38,6 +39,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * - `jetpack-flow/get-hooks` — hooks on this site that match a description.
  * - `jetpack-flow/add-trigger` — turn one of those hooks into a trigger.
  * - `jetpack-flow/get-connections` — services, what each needs, and saved connections.
+ * - `jetpack-flow/create-connection-link` — a one-time page for entering keys outside the chat.
  * - `jetpack-flow/save-connection` — connect a service, or change its keys.
  * - `jetpack-flow/delete-connection` — permanently remove a connection.
  * - `jetpack-flow/run-action` — run one action now, to try it out.
@@ -137,7 +139,7 @@ class Flow_Abilities extends Registrar {
 		};
 
 		return array(
-			'jetpack-flow/get-flow-catalog'  => array(
+			'jetpack-flow/get-flow-catalog'       => array(
 				'label'               => __( 'Get Flow triggers and actions', 'jetpack-flow-pkg' ),
 				'description'         => __(
 					'Learn what Flow can do. A flow is "when any of these triggers happens, run these actions in order". Returns the available triggers (with the {{tokens}} each one provides) and actions (with their configurable fields, the tokens they output, and the plugin they require). Use the returned IDs when calling jetpack-flow/save-flow; text fields in action config may contain {{token}} placeholders. Filter with kind, product or search. If no trigger fits, find one with jetpack-flow/get-hooks. Services such as WhatsApp and Telegram need a connection first: see jetpack-flow/get-connections. Read-only.',
@@ -180,7 +182,7 @@ class Flow_Abilities extends Registrar {
 				'permission_callback' => array( __CLASS__, 'can_manage' ),
 				'meta'                => $meta( $annotations( true, false, true ) ),
 			),
-			'jetpack-flow/get-flows'         => array(
+			'jetpack-flow/get-flows'              => array(
 				'label'               => __( 'Get flows', 'jetpack-flow-pkg' ),
 				'description'         => __(
 					'List the flows saved on this site, newest first, or fetch one by ID. Each flow has an ID, a name, whether it is enabled, its triggers (any one starts it) and its steps (actions run in order, each with its config). Filter by id, enabled, trigger, action or search; an unknown id returns an empty list. Paginated with page and per_page. Use jetpack-flow/get-flow-catalog to look up trigger and action IDs. Read-only.',
@@ -242,7 +244,7 @@ class Flow_Abilities extends Registrar {
 				'permission_callback' => array( __CLASS__, 'can_manage' ),
 				'meta'                => $meta( $annotations( true, false, true ) ),
 			),
-			'jetpack-flow/save-flow'         => array(
+			'jetpack-flow/save-flow'              => array(
 				'label'               => __( 'Create or edit a flow', 'jetpack-flow-pkg' ),
 				'description'         => __(
 					'Create a flow, or change an existing one by passing its id. Creating needs at least one trigger; a new flow with no name is named automatically and is disabled unless enabled is true. When editing, any field you leave out keeps its current value, and a steps list replaces all the steps, so send every step you want to keep (steps with an id keep it). Set enabled to turn a flow on or off. Returns the saved flow in the same shape as jetpack-flow/get-flows. Look up trigger and action IDs, and the config field names of each action, with jetpack-flow/get-flow-catalog.',
@@ -301,7 +303,7 @@ class Flow_Abilities extends Registrar {
 				'permission_callback' => array( __CLASS__, 'can_manage' ),
 				'meta'                => $meta( $annotations( false, false, false ) ),
 			),
-			'jetpack-flow/delete-flow'       => array(
+			'jetpack-flow/delete-flow'            => array(
 				'label'               => __( 'Delete a flow', 'jetpack-flow-pkg' ),
 				'description'         => __(
 					'Permanently delete a flow by ID. This cannot be undone; to stop a flow without losing it, call jetpack-flow/save-flow with enabled set to false instead. Returns the ID and name of the deleted flow, or an error if no flow has that ID. Find IDs with jetpack-flow/get-flows.',
@@ -330,7 +332,7 @@ class Flow_Abilities extends Registrar {
 				'permission_callback' => array( __CLASS__, 'can_manage' ),
 				'meta'                => $meta( $annotations( false, true, false ) ),
 			),
-			'jetpack-flow/get-hooks'         => array(
+			'jetpack-flow/get-hooks'              => array(
 				'label'               => __( 'Find events on this site', 'jetpack-flow-pkg' ),
 				'description'         => __(
 					'Find WordPress hooks that could start a flow when the catalog has no fitting trigger. Reads the code of the active plugins, the theme and WordPress, and returns the best matches with their arguments and source. Describe the event in English and name the plugin if there is one, for example "Ninja Forms form submitted". Choose the hook that fires once, after the event succeeded, and pass it to jetpack-flow/add-trigger. Replace any {} in its name with a real value. Read-only.',
@@ -360,7 +362,7 @@ class Flow_Abilities extends Registrar {
 				'permission_callback' => array( __CLASS__, 'can_manage' ),
 				'meta'                => $meta( $annotations( true, false, true ) ),
 			),
-			'jetpack-flow/add-trigger'       => array(
+			'jetpack-flow/add-trigger'            => array(
 				'label'               => __( 'Add a trigger', 'jetpack-flow-pkg' ),
 				'description'         => __(
 					'Make a hook from jetpack-flow/get-hooks available as a trigger. Returns the trigger ID to use in jetpack-flow/save-flow and the {{tokens}} it provides; Flow works out the name, email, phone, content and so on from whatever data the hook carries. Triggers that no flow uses are removed after a day.',
@@ -398,10 +400,10 @@ class Flow_Abilities extends Registrar {
 				'permission_callback' => array( __CLASS__, 'can_manage' ),
 				'meta'                => $meta( $annotations( false, false, true ) ),
 			),
-			'jetpack-flow/get-connections'   => array(
+			'jetpack-flow/get-connections'        => array(
 				'label'               => __( 'Get connections', 'jetpack-flow-pkg' ),
 				'description'         => __(
-					'List the services that need a connection, the fields each one asks for, and the connections saved on this site. Keys are never returned. Pass the id of a connection to check that it works and list who it can send to, such as Telegram chat IDs. settings_url is the screen where people can enter keys themselves. Read-only.',
+					'List the services that need a connection, the fields each one asks for, and the connections saved on this site. Keys are never returned. Pass the id of a connection to check that it works and list who it can send to, such as Telegram chat IDs. To add one, use jetpack-flow/create-connection-link. settings_url is the same in WP Admin. Read-only.',
 					'jetpack-flow-pkg'
 				),
 				'input_schema'        => array(
@@ -433,10 +435,46 @@ class Flow_Abilities extends Registrar {
 				'permission_callback' => array( __CLASS__, 'can_manage' ),
 				'meta'                => $meta( $annotations( true, false, true ) ),
 			),
-			'jetpack-flow/save-connection'   => array(
+			'jetpack-flow/create-connection-link' => array(
+				'label'               => __( 'Get a link to connect a service', 'jetpack-flow-pkg' ),
+				'description'         => __(
+					'The way to connect a service such as WhatsApp or Telegram, or to replace the keys of a connection by passing its id. Returns a link to a page on the person\'s own site where they enter the keys, so the keys never appear in this chat. The link works once, for 15 minutes, and only for a signed-in administrator, so they may have to sign in to the site first. Tell them where to find the keys (the help of each field in jetpack-flow/get-connections). When they say they are done, call jetpack-flow/get-connections to find the new connection and continue.',
+					'jetpack-flow-pkg'
+				),
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'id'      => array(
+							'type'        => 'integer',
+							'minimum'     => 1,
+							'description' => 'Connection to change. Leave out to add one.',
+						),
+						'service' => array(
+							'type'        => 'string',
+							'description' => 'Service ID, needed when adding.',
+						),
+						'label'   => array(
+							'type'        => 'string',
+							'description' => 'Name to tell several accounts apart.',
+						),
+					),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array(
+					'type'       => 'object',
+					'properties' => array(
+						'url'     => array( 'type' => 'string' ),
+						'expires' => array( 'type' => 'string' ),
+					),
+				),
+				'execute_callback'    => array( __CLASS__, 'create_connection_link' ),
+				'permission_callback' => array( __CLASS__, 'can_manage' ),
+				'meta'                => $meta( $annotations( false, false, false ) ),
+			),
+			'jetpack-flow/save-connection'        => array(
 				'label'               => __( 'Connect a service', 'jetpack-flow-pkg' ),
 				'description'         => __(
-					'Connect a service such as WhatsApp or Telegram with the person\'s own keys, or change a connection by passing its id. The site checks the keys with the service and stores secret ones encrypted. Before asking for a secret key, say that it will stay in this chat\'s history, and offer settings_url from jetpack-flow/get-connections for entering it there instead. Only use keys the person gave you for this, and never repeat them back. If working is false, tell the person the error. Use the returned ID as connection_id in actions.',
+					'Connect a service with keys the person already typed in this chat, or change a connection by passing its id. Do not ask for a secret key: use jetpack-flow/create-connection-link instead, which keeps it out of the chat. The site checks the keys with the service and stores secret ones encrypted. Never repeat a key back. If working is false, tell the person the error. Use the returned ID as connection_id in actions.',
 					'jetpack-flow-pkg'
 				),
 				'input_schema'        => array(
@@ -476,7 +514,7 @@ class Flow_Abilities extends Registrar {
 				'permission_callback' => array( __CLASS__, 'can_manage' ),
 				'meta'                => $meta( $annotations( false, false, false ) ),
 			),
-			'jetpack-flow/delete-connection' => array(
+			'jetpack-flow/delete-connection'      => array(
 				'label'               => __( 'Delete a connection', 'jetpack-flow-pkg' ),
 				'description'         => __(
 					'Permanently delete a connection and its keys. This cannot be undone, and flows that use it will fail: used_by in jetpack-flow/get-connections names them, so tell the person first.',
@@ -504,7 +542,7 @@ class Flow_Abilities extends Registrar {
 				'permission_callback' => array( __CLASS__, 'can_manage' ),
 				'meta'                => $meta( $annotations( false, true, false ) ),
 			),
-			'jetpack-flow/run-action'        => array(
+			'jetpack-flow/run-action'             => array(
 				'label'               => __( 'Run an action now', 'jetpack-flow-pkg' ),
 				'description'         => __(
 					'Run one action immediately, outside any flow, for example to send a test message. It really happens: messages are delivered and posts are created, so confirm the recipient and the text with the person first. Look up action IDs and config fields with jetpack-flow/get-flow-catalog. {{tokens}} are not filled in here.',
@@ -533,7 +571,7 @@ class Flow_Abilities extends Registrar {
 				'permission_callback' => array( __CLASS__, 'can_manage' ),
 				'meta'                => $meta( $annotations( false, false, false ) ),
 			),
-			'jetpack-flow/get-runs'          => array(
+			'jetpack-flow/get-runs'               => array(
 				'label'               => __( 'Get flow runs', 'jetpack-flow-pkg' ),
 				'description'         => __(
 					'See what flows did, newest first: the status of each run, and the result or error of every step. Use it to check that a flow works, or to explain why it did not. Filter by flow_id. Visitors\' data is left out. Read-only.',
@@ -823,6 +861,16 @@ class Flow_Abilities extends Registrar {
 			),
 			'settings_url' => Flow::connections_url(),
 		);
+	}
+
+	/**
+	 * Make a one-time link for entering keys.
+	 *
+	 * @param array|null $input `service` to add a connection, or `id` to change one.
+	 * @return array|WP_Error
+	 */
+	public static function create_connection_link( $input = null ) {
+		return Connection_Link::create( (string) ( $input['service'] ?? '' ), (string) ( $input['label'] ?? '' ), (int) ( $input['id'] ?? 0 ) );
 	}
 
 	/**

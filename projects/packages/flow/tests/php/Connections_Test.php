@@ -16,12 +16,14 @@ use WorDBless\BaseTestCase;
  * Connections.
  *
  * @covers \Automattic\Jetpack\Flow\Connections\Connection_Store
+ * @covers \Automattic\Jetpack\Flow\Connections\Connection_Link
  * @covers \Automattic\Jetpack\Flow\Connections\Encryption
  * @covers \Automattic\Jetpack\Flow\Connections\Integrations
  * @covers \Automattic\Jetpack\Flow\Connections\WhatsApp
  * @covers \Automattic\Jetpack\Flow\Connections\Telegram
  */
 #[CoversClass( Connection_Store::class )]
+#[CoversClass( Connection_Link::class )]
 #[CoversClass( Encryption::class )]
 #[CoversClass( Integrations::class )]
 #[CoversClass( WhatsApp::class )]
@@ -258,5 +260,64 @@ class Connections_Test extends BaseTestCase {
 			$one['connections'][0]['recipients']
 		);
 		$this->assertStringNotContainsString( 'abc-DEF_4', (string) wp_json_encode( array( $saved, $one, Flow_Abilities::get_connections() ), JSON_UNESCAPED_SLASHES ) );
+	}
+
+	/**
+	 * Sign in as an administrator and make a Telegram link.
+	 *
+	 * @return array{0:string,1:int} The link's token and the user.
+	 */
+	private function make_link() {
+		$user = wp_insert_user(
+			array(
+				'user_login' => uniqid( 'owner' ),
+				'user_pass'  => 'x',
+				'role'       => 'administrator',
+			)
+		);
+		wp_set_current_user( $user );
+		$link = Flow_Abilities::create_connection_link( array( 'service' => 'telegram' ) );
+		parse_str( (string) wp_parse_url( $link['url'], PHP_URL_QUERY ), $query );
+		return array( $query[ Connection_Link::QUERY_ARG ], $user );
+	}
+
+	/**
+	 * A mistyped key must not be saved or use up the link, and a used link must not work again.
+	 */
+	public function test_link_connects_once_with_a_working_key() {
+		list( $token ) = $this->make_link();
+		$fields        = array( 'bot_token' => ' 123:abc-DEF_4 ' );
+		$before        = count( Connection_Store::all() );
+
+		$this->mock_http( 401 );
+		$this->assertSame( 'telegram_error', Connection_Link::submit( $token, $fields )->get_error_code() );
+		$this->assertSame( 'missing_field', Connection_Link::submit( $token, array( 'bot_token' => '' ) )->get_error_code() );
+		$this->assertCount( $before, Connection_Store::all() );
+
+		remove_all_filters( 'pre_http_request' );
+		$this->mock_http( 200, array( 'ok' => true ) );
+		$saved = Connection_Link::submit( $token, $fields );
+		$this->assertSame( '123:abc-DEF_4', Connection_Store::credentials( $saved['id'] )['bot_token'] );
+
+		$this->assertSame( 'link_expired', Connection_Link::submit( $token, $fields )->get_error_code() );
+	}
+
+	/**
+	 * Holding the link is not enough: only an administrator may use it, and not one made by someone who lost access.
+	 */
+	public function test_link_is_only_for_administrators() {
+		list( $token, $user ) = $this->make_link();
+		$this->mock_http( 200, array( 'ok' => true ) );
+		$submit = static fn() => Connection_Link::submit( $token, array( 'bot_token' => '123:abc' ) )->get_error_code();
+
+		wp_set_current_user( 0 );
+		$this->assertSame( 'link_forbidden', $submit() );
+
+		$this->make_link();
+		get_userdata( $user )->set_role( 'subscriber' );
+		$this->assertSame( 'link_expired', $submit() );
+
+		wp_set_current_user( $user );
+		$this->assertSame( 'link_forbidden', $submit() );
 	}
 }

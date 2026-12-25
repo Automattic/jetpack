@@ -52,7 +52,8 @@ class Telegram extends Integration {
 		return array(
 			array(
 				'name'     => 'bot_token',
-				'label'    => __( 'Bot token from @BotFather', 'jetpack-flow-pkg' ),
+				'label'    => __( 'Bot token', 'jetpack-flow-pkg' ),
+				'help'     => __( 'In Telegram, send /newbot to @BotFather and copy the token it gives you.', 'jetpack-flow-pkg' ),
 				'required' => true,
 				'secret'   => true,
 			),

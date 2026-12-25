@@ -40,7 +40,7 @@ Services that need an account, such as WhatsApp and Telegram, live in `src/conne
 
 WordPress.com services need the paid Jetpack Social plan unless `Integration::plan_feature()` says an action is free. Sharing a published post, to all accounts or one, is free because it is free in Jetpack Social. Services stored on the site are never gated. The plan is checked again when a step runs, which fails with `plan_required` without it.
 
-People enter their keys on the Connections tab or by chatting with an AI app (see below). Both use the same storage, and neither ever gets a secret back. Over REST, manage connections at `/wp-json/jetpack-flow/v1/connections`, and list services at `/integrations`.
+People enter their keys on the Connections tab or by chatting with an AI app (see below). Both use the same storage, and neither ever gets a secret back. In a chat, `Connection_Link` makes a one-time link to a page on the site for entering the keys, so they stay out of the conversation. Only a signed-in administrator can use the link. It works once and expires after 15 minutes. Over REST, manage connections at `/wp-json/jetpack-flow/v1/connections`, and list services at `/integrations`.
 
 ## AI apps
 

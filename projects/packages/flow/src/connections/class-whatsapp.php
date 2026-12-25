@@ -48,11 +48,13 @@ class WhatsApp extends Integration {
 			array(
 				'name'     => 'phone_number_id',
 				'label'    => __( 'Phone number ID', 'jetpack-flow-pkg' ),
+				'help'     => __( 'In your app on developers.facebook.com, open WhatsApp and then API Setup.', 'jetpack-flow-pkg' ),
 				'required' => true,
 			),
 			array(
 				'name'     => 'access_token',
 				'label'    => __( 'Access token', 'jetpack-flow-pkg' ),
+				'help'     => __( 'On the same page. The temporary one stops working after a day.', 'jetpack-flow-pkg' ),
 				'required' => true,
 				'secret'   => true,
 			),

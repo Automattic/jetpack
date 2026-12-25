@@ -79,7 +79,7 @@ export type Integration = {
 	label: string;
 	/** Where its keys live: on this site, or with WordPress.com. */
 	storage: 'site' | 'wordpress_com';
-	fields: { name: string; label: string; required?: boolean; secret?: boolean }[];
+	fields: { name: string; label: string; help?: string; required?: boolean; secret?: boolean }[];
 };
 
 /** A saved account of a service. Secret fields are never sent to the browser. */

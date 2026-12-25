@@ -92,7 +92,7 @@ export function ConnectionDialog( { integration, connection, onSaved }: Props ) 
 									description={
 										field.secret && savedId
 											? __( 'Leave empty to keep the saved one.', 'jetpack-flow-pkg' )
-											: undefined
+											: field.help
 									}
 									required={ field.required && ! ( field.secret && savedId ) }
 									value={ fields[ field.name ] ?? '' }

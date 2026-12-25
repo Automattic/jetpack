@@ -125,6 +125,17 @@ class Connection_Store {
 	 * @return array|\WP_Error The saved connection.
 	 */
 	public static function create( $integration_id, $label, $fields ) {
+		$integration = self::connectable( $integration_id );
+		return is_wp_error( $integration ) ? $integration : self::write( $integration, 0, $label, $fields );
+	}
+
+	/**
+	 * A service whose keys are stored on this site.
+	 *
+	 * @param string $integration_id Service ID.
+	 * @return Integration|\WP_Error
+	 */
+	public static function connectable( $integration_id ) {
 		$integration = Integrations::get( $integration_id );
 		if ( ! $integration ) {
 			return new \WP_Error( 'unknown_integration', __( 'Unknown service.', 'jetpack-flow-pkg' ), array( 'status' => 400 ) );
@@ -132,7 +143,41 @@ class Connection_Store {
 		if ( Integration::STORAGE_SITE !== $integration->storage() ) {
 			return new \WP_Error( 'managed_on_wpcom', __( 'Connect this service through WordPress.com.', 'jetpack-flow-pkg' ), array( 'status' => 400 ) );
 		}
-		return self::write( $integration, 0, $label, $fields );
+		return $integration;
+	}
+
+	/**
+	 * Try values with their service without saving them.
+	 *
+	 * @param string $integration_id Service ID.
+	 * @param int    $id             Connection the values would change, or 0.
+	 * @param array  $fields         Values keyed by connection field name.
+	 * @return true|\WP_Error
+	 */
+	public static function check( $integration_id, $id, $fields ) {
+		$integration = self::connectable( $integration_id );
+		if ( is_wp_error( $integration ) ) {
+			return $integration;
+		}
+		$current = $id ? self::credentials( $id ) : array();
+		$fields += is_wp_error( $current ) ? array() : $current;
+		foreach ( $integration->connection_fields() as $field ) {
+			if ( ! empty( $field['required'] ) && '' === ( $fields[ $field['name'] ] ?? '' ) ) {
+				return self::missing( $field );
+			}
+		}
+		return $integration->test( $fields );
+	}
+
+	/**
+	 * Error for a required field without a value.
+	 *
+	 * @param array $field Connection field.
+	 * @return \WP_Error
+	 */
+	private static function missing( $field ) {
+		/* translators: %s: field name, such as Access token. */
+		return new \WP_Error( 'missing_field', sprintf( __( '%s is required.', 'jetpack-flow-pkg' ), $field['label'] ), array( 'status' => 400 ) );
 	}
 
 	/**
@@ -247,8 +292,7 @@ class Connection_Store {
 			$name  = $field['name'];
 			$value = is_scalar( $fields[ $name ] ?? null ) ? trim( (string) $fields[ $name ] ) : '';
 			if ( '' === $value && ! empty( $field['required'] ) ) {
-				/* translators: %s: field name, such as Access token. */
-				return new \WP_Error( 'missing_field', sprintf( __( '%s is required.', 'jetpack-flow-pkg' ), $field['label'] ), array( 'status' => 400 ) );
+				return self::missing( $field );
 			}
 			if ( empty( $field['secret'] ) ) {
 				$settings[ $name ] = sanitize_text_field( $value );
