@@ -125,9 +125,9 @@ jobs:
           EXIT=0
           compare() {
             local n s
-            # build.yml lists the storybook build as unstable, so count it apart.
-            n=$( diff <( grep -v ' ./Automattic/storybook/' "$1" ) <( grep -v ' ./Automattic/storybook/' "$2" ) | tee diff.txt | grep -c '^[<>]' || true )
-            s=$( diff <( grep ' ./Automattic/storybook/' "$1" ) <( grep ' ./Automattic/storybook/' "$2" ) | grep -c '^[<>]' || true )
+            # No two storybook builds are the same, so count it apart.
+            n=$( diff <( grep -v ' ./Automattic/jetpack-storybook/' "$1" ) <( grep -v ' ./Automattic/jetpack-storybook/' "$2" ) | tee diff.txt | grep -c '^[<>]' || true )
+            s=$( diff <( grep ' ./Automattic/jetpack-storybook/' "$1" ) <( grep ' ./Automattic/jetpack-storybook/' "$2" ) | grep -c '^[<>]' || true )
             echo "$1 and $2: $( wc -l < "$2" ) files, $n differing lines, $s more in storybook" | tee -a "$GITHUB_STEP_SUMMARY"
             [[ "$n" -eq 0 ]] || { EXIT=1; head -n 40 diff.txt; }
           }
@@ -144,7 +144,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        check: [ phpcs-serial, phpcs-parallel, eslint-serial, eslint-parallel, phan-all, phan-connection, phan-jetpack ]
+        check: [ phpcs-serial, phpcs-parallel, eslint-serial, eslint-two, eslint-parallel, phan-all, phan-connection, phan-jetpack ]
     env:
       CHECK: ${{ matrix.check }}
     steps:
@@ -164,6 +164,7 @@ jobs:
             phpcs-serial) composer phpcs:lint:required -- --report=emacs --standard=.github/files/php-linting-phpcs.xml ;;
             phpcs-parallel) composer phpcs:lint:required -- --parallel="$(nproc)" --report=emacs --standard=.github/files/php-linting-phpcs.xml ;;
             eslint-serial) pnpm run lint-required ;;
+            eslint-two) pnpm run lint-required --concurrency=2 ;;
             eslint-parallel) pnpm run lint-required --concurrency="$(( $(nproc) - 1 ))" ;;
             phan-all) pnpm jetpack phan --all -v --format github ;;
             phan-connection|phan-jetpack)
