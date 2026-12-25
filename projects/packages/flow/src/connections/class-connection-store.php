@@ -273,7 +273,12 @@ class Connection_Store {
 			return $credentials;
 		}
 		$integration = Integrations::get( self::get( $id )['integration'] ?? '' );
-		return $integration ? $integration->recipients( $credentials ) : array();
+		$recipients  = $integration ? $integration->recipients( $credentials ) : array();
+		if ( is_wp_error( $recipients ) ) {
+			return $recipients;
+		}
+		// Strangers choose these names, and AI apps read them: too short to hold a message, they stay names.
+		return array_map( static fn( $recipient ) => array_merge( $recipient, array( 'label' => mb_substr( $recipient['label'], 0, 40 ) ) ), $recipients );
 	}
 
 	/**

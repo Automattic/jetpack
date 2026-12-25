@@ -73,6 +73,7 @@ class Telegram extends Integration {
 				'fields'      => array(
 					array(
 						'name'     => 'chat_id',
+						'target'   => true,
 						'label'    => __( 'Chat ID or @channel', 'jetpack-flow-pkg' ),
 						'type'     => 'text',
 						'required' => true,

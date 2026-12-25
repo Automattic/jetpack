@@ -72,6 +72,7 @@ class Messenger extends Meta_Integration {
 				'fields'      => array(
 					array(
 						'name'     => 'to',
+						'target'   => true,
 						'label'    => __( 'Messenger ID of the person', 'jetpack-flow-pkg' ),
 						'type'     => 'text',
 						'required' => true,

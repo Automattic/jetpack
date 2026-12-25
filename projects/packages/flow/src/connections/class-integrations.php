@@ -126,6 +126,11 @@ class Integrations {
 				return new \WP_Error( 'plan_required', sprintf( __( '"%s" needs a paid Jetpack Social plan.', 'jetpack-flow-pkg' ), $action['label'] ) );
 			}
 
+			$refused = Engine::check_tokens( $config, $action['fields'] ?? array() );
+			if ( $refused ) {
+				return $refused;
+			}
+
 			$credentials = array();
 			if ( Integration::STORAGE_SITE === $integration->storage() ) {
 				$connection = Connection_Store::get( (int) ( $config['connection_id'] ?? 0 ) );

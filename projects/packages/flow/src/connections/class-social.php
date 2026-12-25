@@ -102,6 +102,7 @@ class Social extends Integration {
 				'fields'      => array(
 					array(
 						'name'     => 'post_id',
+						'target'   => true,
 						'label'    => __( 'Post ID', 'jetpack-flow-pkg' ),
 						'type'     => 'text',
 						'required' => true,

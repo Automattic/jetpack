@@ -68,6 +68,7 @@ class WhatsApp extends Meta_Integration {
 	public function actions() {
 		$to = array(
 			'name'     => 'to',
+			'target'   => true,
 			'label'    => __( 'Phone number with country code', 'jetpack-flow-pkg' ),
 			'type'     => 'text',
 			'required' => true,
@@ -81,12 +82,14 @@ class WhatsApp extends Meta_Integration {
 					$to,
 					array(
 						'name'     => 'template',
+						'target'   => true,
 						'label'    => __( 'Template name', 'jetpack-flow-pkg' ),
 						'type'     => 'text',
 						'required' => true,
 					),
 					array(
 						'name'     => 'language',
+						'target'   => true,
 						'label'    => __( 'Template language code', 'jetpack-flow-pkg' ),
 						'type'     => 'text',
 						'required' => true,

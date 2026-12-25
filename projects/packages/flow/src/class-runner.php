@@ -249,7 +249,7 @@ class Runner {
 			'type'    => $step['type'] ?? '',
 			'status'  => $status,
 			'code'    => $error ? (string) $error->get_error_code() : '',
-			'message' => $error ? $error->get_error_message() : '',
+			'message' => $error ? mb_substr( sanitize_text_field( $error->get_error_message() ), 0, 300 ) : '',
 		);
 	}
 

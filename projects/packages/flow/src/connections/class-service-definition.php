@@ -30,7 +30,7 @@ JSON format, all keys optional unless marked *:
 id*: lowercase slug. label*: service name. description. docs_url.
 fields: what a person enters to connect: [{name*, label*, help (where to find it), help_url, required, secret}]. Mark keys, tokens and webhook URLs secret.
 headers: {name: value} sent with every request, e.g. {"Authorization": "Bearer {{api_key}}"}. basic_auth: {username, password}.
-actions: [{id*, label*, description, fields: [{name*, label*, type: text|textarea|number|list|select, required, default, options: [{value, label}]}], request*, outputs: {token: "path.in.response"}}].
+actions: [{id*, label*, description, fields: [{name*, label*, type: text|textarea|number|list|select, target: true if it decides who receives it or what is changed (recipient, channel, record ID), required, default, options: [{value, label}]}], request*, outputs: {token: "path.in.response"}}].
 request: {method, url*, headers, query: {}, body, format: json|form|xml|text}. url is https, or starts with a {{field}} from fields that holds a whole URL. Other keys of the API go in body, in its own shape.
 test: {request*, name: "path.to.account.name"}: a harmless request that proves the keys work. Leave it out if every request has an effect.
 error_path: path that is set in a successful response when the request failed, e.g. "error".
@@ -171,6 +171,7 @@ TXT;
 			$clean = self::named( $field, $at, 'name' ) + array(
 				'type'     => (string) ( $field['type'] ?? 'text' ),
 				'required' => ! empty( $field['required'] ),
+				'target'   => ! empty( $field['target'] ),
 			);
 			self::need( in_array( $clean['type'], array( 'text', 'textarea', 'number', 'list', 'select' ), true ), "$at.type must be text, textarea, number, list or select" );
 			self::need( ! in_array( $clean['name'], array_merge( $names, $own, array( 'connection_id', 'payload' ) ), true ), "$at.name is taken" );
@@ -192,6 +193,11 @@ TXT;
 			$action['fields'][] = $clean;
 		}
 		$action['request'] = self::request( $raw['request'] ?? null, "$where.request", $names, $own );
+		// Whatever is part of the address decides what the request acts on, marked or not.
+		$in_url = self::placeholders( $action['request']['url'] );
+		foreach ( $action['fields'] as $i => $field ) {
+			$action['fields'][ $i ]['target'] = $field['target'] || in_array( $field['name'], $in_url, true );
+		}
 		return $action;
 	}
 

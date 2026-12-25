@@ -46,6 +46,15 @@ WordPress.com services need the paid Jetpack Social plan unless `Integration::pl
 
 People enter their keys on the Connections tab or by chatting with an AI app (see below). Both use the same storage, and neither ever gets a secret back. A service can have several connections, each named after its account, such as the bot's name. In a chat, `Connection_Link` makes a one-time link to a page on the site for entering the keys, so they stay out of the conversation. Only a signed-in administrator can use the link. It works once and expires after 15 minutes. Over REST, manage connections at `/wp-json/jetpack-flow/v1/connections`, and list services at `/integrations`.
 
+### Text from outside
+
+Visitors, web pages and other services write much of what a flow handles, so none of it may act as an instruction:
+
+- **AI requests** go through `AI`, which sends outside text only as JSON `$data`, apart from the instructions. In an AI step, `{{tokens}}` in the prompt become names that refer to that data.
+- **AI answers** are outside text too. `{{ai_text}}` cannot fill a field marked `target` (a recipient, address or ID), and no token can fill a choice such as a role or an account. Mark such fields when adding an action.
+- **AI apps** get a note with results that hold names, errors or documentation written by others.
+- **Abilities** of Flow itself cannot be run by a flow.
+
 ## AI apps
 
 `Flow_Abilities` registers everything needed to run Flow from an AI app such as Claude, without WP Admin: find triggers and actions, turn any hook into a trigger, connect a service, try an action, save flows and see why a run failed. The abilities are marked public for MCP, need `manage_options`, and are on by default; return `false` from `jetpack_wp_abilities_enabled` to turn them off.

@@ -20,7 +20,7 @@ use PHPUnit\Framework\TestCase;
 class Flow_Abilities_Test extends TestCase {
 
 	/**
-	 * Only the delete abilities may be destructive, and only the getters read-only.
+	 * Only deleting and sending cannot be undone, and only the getters are read-only.
 	 */
 	public function test_annotations_match_what_each_ability_does() {
 		$abilities = Flow_Abilities::get_abilities();
@@ -28,7 +28,7 @@ class Flow_Abilities_Test extends TestCase {
 		foreach ( $abilities as $slug => $ability ) {
 			$annotations = $ability['meta']['annotations'];
 			$this->assertSame( 0 === strpos( $slug, 'jetpack-flow/get-' ), $annotations['readonly'], $slug );
-			$this->assertSame( 0 === strpos( $slug, 'jetpack-flow/delete-' ), $annotations['destructive'], $slug );
+			$this->assertSame( (bool) preg_match( '~/(delete-|run-action$)~', $slug ), $annotations['destructive'], $slug );
 			$this->assertTrue( $ability['meta']['mcp']['public'], $slug );
 			if ( empty( $ability['input_schema']['required'] ) && $annotations['readonly'] ) {
 				// Without a default, WordPress rejects a call that sends no input.
@@ -67,6 +67,18 @@ class Flow_Abilities_Test extends TestCase {
 					'steps'    => array( array( 'type' => 'rm_rf' ) ),
 				),
 				'jetpack_flow_invalid_action',
+			),
+			'AI recipient'    => array(
+				array(
+					'triggers' => array( 'post_published' ),
+					'steps'    => array(
+						array(
+							'type'   => 'email_user',
+							'config' => array( 'email' => '{{ai_text}}' ),
+						),
+					),
+				),
+				'ai_target',
 			),
 			'unknown field'   => array(
 				array(

@@ -367,9 +367,17 @@ class Catalog {
 			)
 		);
 
+		$address = array(
+			'default' => '{{email}}',
+			'target'  => true,
+		);
+
 		$abilities = array();
 		if ( function_exists( 'wp_get_abilities' ) ) {
 			foreach ( wp_get_abilities() as $ability ) {
+				if ( 0 === strpos( $ability->get_name(), 'jetpack-flow/' ) ) {
+					continue;
+				}
 				$abilities[ $ability->get_name() ] = $ability->get_label() ? $ability->get_label() : $ability->get_name();
 			}
 		}
@@ -436,7 +444,16 @@ class Catalog {
 							'default' => 'administrator',
 						)
 					),
-					$text( 'email', __( 'Email address', 'jetpack-flow-pkg' ), false, 'email', array( 'showIf' => array( 'recipient_type' => 'email' ) ) ),
+					$text(
+						'email',
+						__( 'Email address', 'jetpack-flow-pkg' ),
+						false,
+						'email',
+						array(
+							'showIf' => array( 'recipient_type' => 'email' ),
+							'target' => true,
+						)
+					),
 					$text( 'subject', __( 'Subject', 'jetpack-flow-pkg' ), true ),
 					$text( 'message', __( 'Message', 'jetpack-flow-pkg' ), true, 'textarea' ),
 				),
@@ -467,7 +484,7 @@ class Catalog {
 				'description' => __( 'Add a user account and email them a link to set their password.', 'jetpack-flow-pkg' ),
 				'product'     => 'wordpress',
 				'fields'      => array(
-					$text( 'email', __( 'Email', 'jetpack-flow-pkg' ), true, 'text', array( 'default' => '{{email}}' ) ),
+					$text( 'email', __( 'Email', 'jetpack-flow-pkg' ), true, 'text', $address ),
 					$text( 'username', __( 'Username', 'jetpack-flow-pkg' ) ),
 					$text( 'first_name', __( 'First name', 'jetpack-flow-pkg' ) ),
 					$text( 'role', __( 'Role', 'jetpack-flow-pkg' ), false, 'role', array( 'default' => 'subscriber' ) ),
@@ -479,7 +496,7 @@ class Catalog {
 				'description' => __( 'Download a file from a URL into the media library.', 'jetpack-flow-pkg' ),
 				'product'     => 'wordpress',
 				'fields'      => array(
-					$text( 'url', __( 'File URL', 'jetpack-flow-pkg' ), true, 'url' ),
+					$text( 'url', __( 'File URL', 'jetpack-flow-pkg' ), true, 'url', array( 'target' => true ) ),
 					$text( 'title', __( 'Title', 'jetpack-flow-pkg' ) ),
 				),
 				'available'   => true,
@@ -489,7 +506,7 @@ class Catalog {
 				'description' => __( 'Send the trigger data to any HTTPS URL.', 'jetpack-flow-pkg' ),
 				'product'     => 'wordpress',
 				'fields'      => array(
-					$text( 'url', __( 'HTTPS URL', 'jetpack-flow-pkg' ), true, 'url' ),
+					$text( 'url', __( 'HTTPS URL', 'jetpack-flow-pkg' ), true, 'url', array( 'target' => true ) ),
 					$text(
 						'method',
 						__( 'Method', 'jetpack-flow-pkg' ),
@@ -524,7 +541,7 @@ class Catalog {
 				'description' => __( 'POST the trigger data to a URL.', 'jetpack-flow-pkg' ),
 				'product'     => 'wordpress',
 				'fields'      => array(
-					$text( 'url', __( 'URL', 'jetpack-flow-pkg' ), true, 'url' ),
+					$text( 'url', __( 'URL', 'jetpack-flow-pkg' ), true, 'url', array( 'target' => true ) ),
 					$text(
 						'format',
 						__( 'Format', 'jetpack-flow-pkg' ),
@@ -543,7 +560,7 @@ class Catalog {
 				'description' => __( 'Subscribe an email address to your Jetpack newsletter.', 'jetpack-flow-pkg' ),
 				'product'     => 'jetpack',
 				'fields'      => array(
-					$text( 'email', __( 'Email', 'jetpack-flow-pkg' ), true, 'text', array( 'default' => '{{email}}' ) ),
+					$text( 'email', __( 'Email', 'jetpack-flow-pkg' ), true, 'text', $address ),
 				),
 				'available'   => class_exists( 'Jetpack_Subscriptions' ),
 				'requires'    => 'jetpack',
@@ -555,7 +572,7 @@ class Catalog {
 				'fields'      => array(
 					$text( 'title', __( 'Episode title', 'jetpack-flow-pkg' ), true ),
 					$text( 'description', __( 'Show notes', 'jetpack-flow-pkg' ), false, 'textarea' ),
-					$text( 'audio_url', __( 'Audio file URL', 'jetpack-flow-pkg' ), false, 'url' ),
+					$text( 'audio_url', __( 'Audio file URL', 'jetpack-flow-pkg' ), false, 'url', array( 'target' => true ) ),
 					$text(
 						'status',
 						__( 'Status', 'jetpack-flow-pkg' ),
@@ -597,7 +614,7 @@ class Catalog {
 				'description' => __( 'Start an existing user on a Sensei course.', 'jetpack-flow-pkg' ),
 				'product'     => 'sensei',
 				'fields'      => array(
-					$text( 'email', __( 'Learner email', 'jetpack-flow-pkg' ), true, 'text', array( 'default' => '{{email}}' ) ),
+					$text( 'email', __( 'Learner email', 'jetpack-flow-pkg' ), true, 'text', $address ),
 					$text(
 						'course_id',
 						__( 'Course', 'jetpack-flow-pkg' ),
@@ -680,7 +697,7 @@ class Catalog {
 					$text( 'content', __( 'Content to check', 'jetpack-flow-pkg' ), true, 'textarea', array( 'default' => '{{message}}' ) ),
 					$text( 'email', __( 'Author email', 'jetpack-flow-pkg' ), false, 'text', array( 'default' => '{{email}}' ) ),
 					$text( 'name', __( 'Author name', 'jetpack-flow-pkg' ), false, 'text', array( 'default' => '{{name}}' ) ),
-					$text( 'notify_email', __( 'Email me if it is spam', 'jetpack-flow-pkg' ), false, 'email' ),
+					$text( 'notify_email', __( 'Email me if it is spam', 'jetpack-flow-pkg' ), false, 'email', array( 'target' => true ) ),
 				),
 				'available'   => class_exists( 'Akismet' ),
 				'requires'    => 'akismet',
@@ -690,9 +707,9 @@ class Catalog {
 				'description' => __( 'Subscribe an email address to a MailPoet list.', 'jetpack-flow-pkg' ),
 				'product'     => 'mailpoet',
 				'fields'      => array(
-					$text( 'email', __( 'Email', 'jetpack-flow-pkg' ), true, 'text', array( 'default' => '{{email}}' ) ),
+					$text( 'email', __( 'Email', 'jetpack-flow-pkg' ), true, 'text', $address ),
 					$text( 'first_name', __( 'First name', 'jetpack-flow-pkg' ) ),
-					$text( 'list_name', __( 'List name', 'jetpack-flow-pkg' ) ),
+					$text( 'list_name', __( 'List name', 'jetpack-flow-pkg' ), false, 'text', array( 'target' => true ) ),
 				),
 				'available'   => class_exists( '\MailPoet\API\API' ),
 				'requires'    => 'mailpoet',
@@ -702,7 +719,7 @@ class Catalog {
 				'description' => __( 'Create or update a contact in Jetpack CRM.', 'jetpack-flow-pkg' ),
 				'product'     => 'crm',
 				'fields'      => array(
-					$text( 'email', __( 'Email', 'jetpack-flow-pkg' ), true, 'text', array( 'default' => '{{email}}' ) ),
+					$text( 'email', __( 'Email', 'jetpack-flow-pkg' ), true, 'text', $address ),
 					$text( 'first_name', __( 'First name', 'jetpack-flow-pkg' ) ),
 				),
 				'available'   => function_exists( 'zeroBS_integration_addOrUpdateCustomer' ),
