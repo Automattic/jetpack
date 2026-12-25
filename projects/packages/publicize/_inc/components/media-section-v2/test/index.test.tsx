@@ -588,8 +588,8 @@ describe( 'MediaSectionV2', () => {
 			// Click Generate image option
 			await user.click( screen.getByRole( 'menuitemradio', { name: 'Generate image' } ) );
 
-			// The GeneralPurposeImage modal should now be rendered
-			expect( screen.getByTestId( 'ai-image-modal' ) ).toBeInTheDocument();
+			// The GeneralPurposeImage modal loads and is rendered
+			await expect( screen.findByTestId( 'ai-image-modal' ) ).resolves.toBeInTheDocument();
 		} );
 
 		it( 'should call custom handler when filter provides one', async () => {

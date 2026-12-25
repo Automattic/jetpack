@@ -15,12 +15,10 @@ import { __ } from '@wordpress/i18n';
 import ReadOnlyBlock from './components/read-only-block';
 import ApiManagedEdit from './edit-api-managed';
 import PasteCodeEdit from './edit-paste-code';
+import { API_MANAGED_BUTTONS_FLAG } from './utils/api-managed-flag';
 import { isUnavailable, subscribeToUnavailable } from './utils/paypal-unavailable';
 
-/**
- * Name of the flag registered by PayPal_Payment_Buttons::register_feature_flags().
- */
-export const API_MANAGED_BUTTONS_FLAG = 'paypal-payments-api-managed-buttons';
+export { API_MANAGED_BUTTONS_FLAG };
 
 /**
  * PayPal Payment Buttons edit component.
