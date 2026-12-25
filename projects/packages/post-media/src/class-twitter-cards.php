@@ -147,7 +147,12 @@ class Twitter_Cards {
 			// Test again, class should already be auto-loaded in Jetpack.
 			// If not, skip extra media analysis and stick with a summary card.
 			if ( class_exists( 'Jetpack_Media_Summary' ) && ! empty( $post_id ) ) {
-				$extract = \Jetpack_Media_Summary::get( $post_id ); // @phan-suppress-current-line PhanUndeclaredClassMethod -- Guarded by class_exists().
+				// Same arguments as the Open Graph tags, to reuse their cached summary.
+				$summary_args = array(
+					'include_excerpt' => false,
+					'include_counts'  => false,
+				);
+				$extract      = \Jetpack_Media_Summary::get( $post_id, 0, $summary_args ); // @phan-suppress-current-line PhanUndeclaredClassMethod -- Guarded by class_exists().
 
 				if ( 'gallery' === $extract['type'] ) {
 					list( $og_tags, $card_type ) = self::twitter_cards_define_type_based_on_image_count( $og_tags, $extract );

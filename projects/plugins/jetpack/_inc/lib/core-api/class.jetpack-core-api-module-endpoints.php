@@ -257,6 +257,9 @@ class Jetpack_Core_API_Module_List_Endpoint {
 	public function get_modules() {
 		require_once JETPACK__PLUGIN_DIR . 'class.jetpack-admin.php';
 
+		// Every setting is read below, and each one that was never saved would need its own query.
+		wp_prime_option_caches( array_keys( Jetpack_Core_Json_Api_Endpoints::get_updateable_data_list( 'any' ) ) );
+
 		$modules = Jetpack_Admin::init()->get_modules();
 		foreach ( $modules as $slug => $properties ) {
 			$modules[ $slug ]['options'] =

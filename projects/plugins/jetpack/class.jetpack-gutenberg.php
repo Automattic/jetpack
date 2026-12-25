@@ -931,11 +931,7 @@ class Jetpack_Gutenberg {
 			$screen_base    = $current_screen ? $current_screen->base : null;
 		}
 
-		$modules = array();
-		if ( class_exists( 'Jetpack_Core_API_Module_List_Endpoint' ) ) {
-			$module_list_endpoint = new Jetpack_Core_API_Module_List_Endpoint();
-			$modules              = $module_list_endpoint->get_modules();
-		}
+		$modules = self::get_modules_for_editor();
 
 		// WordPress.com Simple can load this class without the plugin's autoloaded classes.
 		$available_blocks = class_exists( Unavailable_Blocks::class )
@@ -1023,6 +1019,44 @@ class Jetpack_Gutenberg {
 
 		// Adds Connection package initial state.
 		Connection_Initial_State::render_script( 'jetpack-blocks-editor' );
+	}
+
+	/**
+	 * Which modules are on, plus the one module setting that editor scripts read.
+	 *
+	 * The complete list in the REST API also reads every setting of every module, and asks WordPress.com
+	 * for some of them. The `jetpack-modules` store fetches that list when a script asks for it.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return array[] Module data, keyed by module slug.
+	 */
+	public static function get_modules_for_editor() {
+		// WordPress.com Simple loads this class without the module endpoints.
+		if ( ! class_exists( 'Jetpack_Core_API_Module_List_Endpoint' ) ) {
+			return array();
+		}
+
+		$is_offline = ( new Status() )->is_offline_mode();
+		$is_ready   = $is_offline || Jetpack::is_connection_ready();
+		$active     = $is_ready ? Jetpack::get_active_modules() : array();
+		$modules    = array();
+		foreach ( Jetpack::get_available_modules() as $slug ) {
+			$activated = in_array( $slug, $active, true );
+			if ( $activated && $is_offline ) {
+				$activated = empty( Jetpack::get_module( $slug )['requires_connection'] );
+			}
+			$modules[ $slug ] = array( 'activated' => $activated );
+		}
+
+		if ( isset( $modules['seo-tools'] ) ) {
+			$modules['seo-tools']['options'] = array_intersect_key(
+				Jetpack_Core_Json_Api_Endpoints::prepare_options_for_response( 'seo-tools' ),
+				array( 'ai_seo_enhancer_enabled' => true )
+			);
+		}
+
+		return $modules;
 	}
 
 	/**

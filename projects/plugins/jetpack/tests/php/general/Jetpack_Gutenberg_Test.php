@@ -1364,6 +1364,37 @@ class Jetpack_Gutenberg_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The editor only needs to know which modules are on, and opening it must not wait for WordPress.com.
+	 */
+	public function test_get_modules_for_editor_returns_only_what_the_editor_reads() {
+		$active   = static function () {
+			return array( 'monitor', 'seo-tools' );
+		};
+		$requests = 0;
+		$count    = static function ( $response ) use ( &$requests ) {
+			++$requests;
+			return $response;
+		};
+		wp_set_current_user( $this->master_user_id );
+		add_filter( 'jetpack_active_modules', $active );
+		add_filter( 'jetpack_is_connection_ready', '__return_true', 1000 );
+		add_filter( 'pre_http_request', $count );
+		try {
+			$modules = Jetpack_Gutenberg::get_modules_for_editor();
+		} finally {
+			remove_filter( 'pre_http_request', $count );
+			remove_filter( 'jetpack_is_connection_ready', '__return_true', 1000 );
+			remove_filter( 'jetpack_active_modules', $active );
+		}
+
+		$this->assertSame( array( 'activated' => true ), $modules['monitor'] );
+		$this->assertSame( array( 'activated' => false ), $modules['sharedaddy'] );
+		$this->assertTrue( $modules['seo-tools']['activated'] );
+		$this->assertArrayHasKey( 'current_value', $modules['seo-tools']['options']['ai_seo_enhancer_enabled'] );
+		$this->assertSame( 0, $requests );
+	}
+
+	/**
 	 * Block registration waits for rendering only on requests that never edit or list blocks.
 	 *
 	 * @dataProvider provider_can_defer_registration
