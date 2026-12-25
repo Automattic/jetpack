@@ -2941,8 +2941,6 @@ importers:
 
   projects/packages/boost-core: {}
 
-  projects/packages/chatbot: {}
-
   projects/packages/classic-theme-helper:
     devDependencies:
       '@automattic/jetpack-webpack-config':
