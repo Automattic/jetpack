@@ -11,6 +11,11 @@ export const PAYWALL_RULE_ID_PREFIX = 'paywall-rule-';
 export const REPLY_TO_SECTION_ID = 'reply-to';
 
 /**
+ * Anchor of the Welcome email message section. Site Setup links here from the welcome-message task.
+ */
+export const WELCOME_EMAIL_SECTION_ID = 'welcome-email';
+
+/**
  * Id of the section the URL links to. The wp-build router keeps its whole
  * route, hash included, in the `p` query arg, so `location.hash` is empty there.
  *
