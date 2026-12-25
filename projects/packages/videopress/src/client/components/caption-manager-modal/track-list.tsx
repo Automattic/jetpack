@@ -22,7 +22,7 @@ export type ManagedTrackRow = {
 	metaLabels: string[];
 	isGenerated: boolean;
 	isReady: boolean;
-	/** Whether the row offers Edit — ready, and not a generated track whose language already has a manual track. */
+	/** Whether the row offers Edit and Replace file — ready, and not a generated track whose language already has a manual track. */
 	isEditable: boolean;
 	track: VideoTextTrack;
 };
@@ -176,7 +176,7 @@ export default function TrackList( {
 								label={ __( 'Replace file', 'jetpack-videopress-pkg' ) }
 								showTooltip={ isCompact }
 								onClick={ () => onReplaceManaged( row.track ) }
-								disabled={ isBusy || ! row.isReady || row.isGenerated }
+								disabled={ isBusy || ! row.isEditable }
 							>
 								{ isCompact ? null : __( 'Replace file', 'jetpack-videopress-pkg' ) }
 							</Button>
