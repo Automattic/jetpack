@@ -1,0 +1,173 @@
+import { useCallback, useEffect, useState } from '@wordpress/element';
+import { __, sprintf } from '@wordpress/i18n';
+import { AlertDialog, Button, Card, Notice, Spinner, Stack, Text } from '@wordpress/ui';
+import {
+	deleteConnection,
+	fetchConnections,
+	fetchIntegrations,
+	testConnection,
+} from '../../src/ui/api';
+import { ConnectionDialog } from '../../src/ui/components/connection-dialog';
+import { FlowPage } from '../../src/ui/components/flow-page';
+import type { Connection, Integration } from '../../src/ui/types';
+import '../../src/ui/style.scss';
+
+type Result = { ok: boolean; text: string };
+
+const errorText = ( error: unknown ) =>
+	( error as Error )?.message || __( 'Something went wrong. Try again.', 'jetpack-flow-pkg' );
+
+function ConnectionRow( {
+	connection,
+	integration,
+	onChange,
+}: {
+	connection: Connection;
+	integration: Integration;
+	onChange: () => Promise< void >;
+} ) {
+	const [ testing, setTesting ] = useState( false );
+	const [ result, setResult ] = useState< Result | null >( null );
+
+	const test = async () => {
+		setTesting( true );
+		setResult( null );
+		try {
+			const { recipients } = await testConnection( connection.id );
+			setResult( {
+				ok: true,
+				text: recipients.length
+					? sprintf(
+							/* translators: %s: list of names with their chat IDs. */
+							__( 'The connection works. It can send to: %s', 'jetpack-flow-pkg' ),
+							recipients.map( ( { label, value } ) => `${ label } (${ value })` ).join( ', ' )
+						)
+					: __( 'The connection works.', 'jetpack-flow-pkg' ),
+			} );
+		} catch ( error ) {
+			setResult( { ok: false, text: errorText( error ) } );
+		}
+		setTesting( false );
+	};
+
+	const remove = async () => {
+		try {
+			await deleteConnection( connection.id );
+			await onChange();
+		} catch ( error ) {
+			return { error: errorText( error ) };
+		}
+	};
+
+	return (
+		<Stack direction="column" gap="sm">
+			<Stack align="center" justify="space-between" gap="sm" wrap="wrap">
+				<Text variant="body-md">{ connection.label }</Text>
+				<Stack gap="sm" wrap="wrap">
+					<Button variant="minimal" size="compact" loading={ testing } onClick={ test }>
+						{ __( 'Test', 'jetpack-flow-pkg' ) }
+					</Button>
+					<ConnectionDialog
+						integration={ integration }
+						connection={ connection }
+						onSaved={ onChange }
+					/>
+					<AlertDialog.Root onConfirm={ remove }>
+						<AlertDialog.Trigger render={ <Button variant="minimal" size="compact" /> }>
+							{ __( 'Delete', 'jetpack-flow-pkg' ) }
+						</AlertDialog.Trigger>
+						<AlertDialog.Popup
+							intent="irreversible"
+							title={ sprintf(
+								/* translators: %s: name of a connection. */
+								__( 'Delete “%s”?', 'jetpack-flow-pkg' ),
+								connection.label
+							) }
+							description={
+								connection.used_by.length
+									? sprintf(
+											/* translators: %s: list of flow names. */
+											__(
+												'Its keys are removed from this site, and these flows will stop working: %s',
+												'jetpack-flow-pkg'
+											),
+											connection.used_by.join( ', ' )
+										)
+									: __( 'Its keys are removed from this site.', 'jetpack-flow-pkg' )
+							}
+							confirmButtonText={ __( 'Delete', 'jetpack-flow-pkg' ) }
+						/>
+					</AlertDialog.Root>
+				</Stack>
+			</Stack>
+			{ result && (
+				<Notice.Root intent={ result.ok ? 'success' : 'error' }>
+					<Notice.Description>{ result.text }</Notice.Description>
+				</Notice.Root>
+			) }
+		</Stack>
+	);
+}
+
+function ConnectionsStage() {
+	const [ integrations, setIntegrations ] = useState< Integration[] | null >( null );
+	const [ connections, setConnections ] = useState< Connection[] >( [] );
+	const [ error, setError ] = useState( '' );
+
+	const reload = useCallback( () => fetchConnections().then( setConnections ), [] );
+
+	useEffect( () => {
+		Promise.all( [ fetchIntegrations(), reload() ] )
+			.then( ( [ all ] ) => setIntegrations( all.filter( ( { storage } ) => storage === 'site' ) ) )
+			.catch( e => setError( errorText( e ) ) );
+	}, [ reload ] );
+
+	return (
+		<FlowPage tab="connections">
+			<Stack direction="column" gap="lg" className="jetpack-flow">
+				<Text>
+					{ __(
+						'Connect the services your flows send to. Keys are stored encrypted on this site and are never shown again. You can also do this by chatting with an AI app connected to your site.',
+						'jetpack-flow-pkg'
+					) }
+				</Text>
+				{ error && (
+					<Notice.Root intent="error">
+						<Notice.Description>{ error }</Notice.Description>
+					</Notice.Root>
+				) }
+				{ ! integrations && ! error && <Spinner /> }
+				{ integrations?.map( integration => {
+					const own = connections.filter( c => c.integration === integration.id );
+					return (
+						<Card.Root key={ integration.id }>
+							<Card.Header>
+								<Stack align="center" justify="space-between" gap="sm">
+									<Card.Title>{ integration.label }</Card.Title>
+									<ConnectionDialog integration={ integration } onSaved={ reload } />
+								</Stack>
+							</Card.Header>
+							<Card.Content>
+								<Stack direction="column" gap="md">
+									{ own.length === 0 && (
+										<Text>{ __( 'Not connected yet.', 'jetpack-flow-pkg' ) }</Text>
+									) }
+									{ own.map( connection => (
+										<ConnectionRow
+											key={ connection.id }
+											connection={ connection }
+											integration={ integration }
+											onChange={ reload }
+										/>
+									) ) }
+								</Stack>
+							</Card.Content>
+						</Card.Root>
+					);
+				} ) }
+			</Stack>
+		</FlowPage>
+	);
+}
+
+export const stage = ConnectionsStage;

@@ -29,6 +29,8 @@ export type CatalogItem = {
 	product: Product;
 	available: boolean;
 	requires: string;
+	/** The action needs a paid Jetpack Social plan this site lacks. */
+	plan_required?: boolean;
 	fields: FieldDef[];
 	tokens: string[];
 	/** Tokens an action adds for the steps after it. */
@@ -70,3 +72,22 @@ export type DragPayload =
 	| { kind: 'trigger'; id: string }
 	| { kind: 'action'; id: string }
 	| { kind: 'step'; stepId: string };
+
+/** A service that flows can use. */
+export type Integration = {
+	id: string;
+	label: string;
+	/** Where its keys live: on this site, or with WordPress.com. */
+	storage: 'site' | 'wordpress_com';
+	fields: { name: string; label: string; required?: boolean; secret?: boolean }[];
+};
+
+/** A saved account of a service. Secret fields are never sent to the browser. */
+export type Connection = {
+	id: number;
+	integration: string;
+	label: string;
+	settings: Record< string, string >;
+	/** Names of the flows that use it. */
+	used_by: string[];
+};

@@ -1,5 +1,5 @@
 import apiFetch from '@wordpress/api-fetch';
-import type { Catalog, Flow } from './types';
+import type { Catalog, Connection, Flow, Integration, Option } from './types';
 
 const BASE = '/jetpack-flow/v1';
 
@@ -37,6 +37,33 @@ export const planFlow = ( prompt: string, signal?: AbortSignal ) =>
 /** Ask the server for a short name for a flow. */
 export const suggestName = ( flow: Flow ) =>
 	apiFetch< { name: string } >( { path: `${ BASE }/name`, method: 'POST', data: { flow } } );
+
+export const fetchIntegrations = () =>
+	apiFetch< Integration[] >( { path: `${ BASE }/integrations` } );
+
+export const fetchConnections = () => apiFetch< Connection[] >( { path: `${ BASE }/connections` } );
+
+export const saveConnection = (
+	integration: string,
+	label: string,
+	fields: Record< string, string >,
+	id?: number
+) =>
+	apiFetch< Connection >( {
+		path: id ? `${ BASE }/connections/${ id }` : `${ BASE }/connections`,
+		method: id ? 'PUT' : 'POST',
+		data: { integration, label, fields },
+	} );
+
+export const deleteConnection = ( id: number ) =>
+	apiFetch( { path: `${ BASE }/connections/${ id }`, method: 'DELETE' } );
+
+/** Check a connection with its service, and list who it can send to where the service tells. */
+export const testConnection = ( id: number ) =>
+	apiFetch< { recipients: Option[] } >( {
+		path: `${ BASE }/connections/${ id }/test`,
+		method: 'POST',
+	} );
 
 /** Install a missing plugin from WordPress.org, or activate an installed one. */
 export async function installAndActivate( slug: string, file: string, status: string ) {

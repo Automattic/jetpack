@@ -1,0 +1,128 @@
+import { useId, useState } from '@wordpress/element';
+import { __, sprintf } from '@wordpress/i18n';
+import { Button, Dialog, InputControl, Notice, Stack } from '@wordpress/ui';
+import { saveConnection, testConnection } from '../api';
+import { noAutofill } from '../no-autofill';
+import type { Connection, Integration } from '../types';
+import type { FormEvent } from 'react';
+
+type Props = {
+	integration: Integration;
+	/** The connection to edit; leave out to add one. */
+	connection?: Connection;
+	onSaved: () => Promise< void >;
+};
+
+/** Button and dialog for entering a service's keys. The keys are checked with the service on save. */
+export function ConnectionDialog( { integration, connection, onSaved }: Props ) {
+	const formId = useId();
+	const [ open, setOpen ] = useState( false );
+	// Set once saved, so that correcting a refused key does not add a second connection.
+	const [ savedId, setSavedId ] = useState( connection?.id );
+	const [ label, setLabel ] = useState( '' );
+	const [ fields, setFields ] = useState< Record< string, string > >( {} );
+	const [ saving, setSaving ] = useState( false );
+	const [ error, setError ] = useState( '' );
+
+	const onOpenChange = ( next: boolean ) => {
+		if ( next ) {
+			setSavedId( connection?.id );
+			setLabel( connection?.label ?? '' );
+			setFields( { ...connection?.settings } );
+			setError( '' );
+		} else {
+			setFields( {} );
+		}
+		setOpen( next );
+	};
+
+	const submit = async ( event: FormEvent ) => {
+		event.preventDefault();
+		setSaving( true );
+		setError( '' );
+		try {
+			// An empty secret means "keep the saved one", which the server does for fields left out.
+			const values = Object.fromEntries(
+				Object.entries( fields ).filter(
+					( [ name, value ] ) =>
+						value !== '' || ! integration.fields.find( f => f.name === name )?.secret
+				)
+			);
+			const saved = await saveConnection( integration.id, label, values, savedId );
+			setSavedId( saved.id );
+			await onSaved();
+			await testConnection( saved.id );
+			onOpenChange( false );
+		} catch ( e ) {
+			setError(
+				( e as Error )?.message || __( 'Something went wrong. Try again.', 'jetpack-flow-pkg' )
+			);
+		}
+		setSaving( false );
+	};
+
+	return (
+		<Dialog.Root open={ open } onOpenChange={ onOpenChange }>
+			<Dialog.Trigger
+				render={ <Button variant={ connection ? 'minimal' : 'outline' } size="compact" /> }
+			>
+				{ connection ? __( 'Edit', 'jetpack-flow-pkg' ) : __( 'Connect', 'jetpack-flow-pkg' ) }
+			</Dialog.Trigger>
+			<Dialog.Popup>
+				<Dialog.Header>
+					<Dialog.Title>
+						{ sprintf(
+							/* translators: %s: service name, such as WhatsApp. */
+							__( 'Connect %s', 'jetpack-flow-pkg' ),
+							integration.label
+						) }
+					</Dialog.Title>
+					<Dialog.CloseIconButton />
+				</Dialog.Header>
+				<Dialog.Content>
+					<form id={ formId } onSubmit={ submit }>
+						<Stack direction="column" gap="lg">
+							{ integration.fields.map( field => (
+								<InputControl
+									{ ...noAutofill }
+									key={ field.name }
+									type={ field.secret ? 'password' : 'text' }
+									autoComplete={ field.secret ? 'new-password' : 'off' }
+									label={ field.label }
+									description={
+										field.secret && savedId
+											? __( 'Leave empty to keep the saved one.', 'jetpack-flow-pkg' )
+											: undefined
+									}
+									required={ field.required && ! ( field.secret && savedId ) }
+									value={ fields[ field.name ] ?? '' }
+									onValueChange={ next =>
+										setFields( current => ( { ...current, [ field.name ]: next } ) )
+									}
+								/>
+							) ) }
+							<InputControl
+								{ ...noAutofill }
+								label={ __( 'Name (optional)', 'jetpack-flow-pkg' ) }
+								description={ __( 'Tells several accounts apart.', 'jetpack-flow-pkg' ) }
+								value={ label }
+								onValueChange={ setLabel }
+							/>
+							{ error && (
+								<Notice.Root intent="error">
+									<Notice.Description>{ error }</Notice.Description>
+								</Notice.Root>
+							) }
+						</Stack>
+					</form>
+				</Dialog.Content>
+				<Dialog.Footer>
+					<Dialog.Action variant="minimal">{ __( 'Cancel', 'jetpack-flow-pkg' ) }</Dialog.Action>
+					<Button type="submit" form={ formId } loading={ saving }>
+						{ __( 'Save and test', 'jetpack-flow-pkg' ) }
+					</Button>
+				</Dialog.Footer>
+			</Dialog.Popup>
+		</Dialog.Root>
+	);
+}

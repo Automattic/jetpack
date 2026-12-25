@@ -1,4 +1,6 @@
-import { Field, Input, Text, Textarea } from '@wordpress/ui';
+import { __ } from '@wordpress/i18n';
+import { useNavigate } from '@wordpress/route';
+import { Button, Field, Input, Text, Textarea } from '@wordpress/ui';
 import { noAutofill } from '../no-autofill';
 import type { Catalog, CatalogItem, FieldDef } from '../types';
 
@@ -27,11 +29,19 @@ const optionsFor = ( field: FieldDef, catalog: Catalog ) => {
  * @param root0.onChange
  */
 export function StepFields( { item, config, catalog, tokens, onChange }: Props ) {
+	const navigate = useNavigate();
 	const value = ( name: string, fallback = '' ) => config[ name ] ?? fallback;
 	const set = ( name: string, next: string ) => onChange( { ...config, [ name ]: next } );
 
 	const control = ( field: FieldDef ) => {
 		const options = optionsFor( field, catalog );
+		if ( field.name === 'connection_id' && ! options?.length ) {
+			return (
+				<Button variant="outline" onClick={ () => navigate( { href: '/connections' } ) }>
+					{ __( 'Connect an account', 'jetpack-flow-pkg' ) }
+				</Button>
+			);
+		}
 		if ( options ) {
 			return (
 				<Field.Control

@@ -8,6 +8,7 @@ body.jetpack-flow {
 }
 
 .jetpack-flow {
+	box-sizing: border-box;
 	inline-size: 100%;
 	max-inline-size: var(--wpds-dimension-surface-width-2xl);
 	margin-inline: auto;
