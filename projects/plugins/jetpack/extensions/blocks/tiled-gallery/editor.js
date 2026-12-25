@@ -1,8 +1,8 @@
 import { createBlock } from '@wordpress/blocks';
+import lazyEdit from '../../shared/lazy-edit';
 import { registerJetpackBlockFromMetadata } from '../../shared/register-jetpack-block';
 import metadata from './block.json';
 import { default as deprecated } from './deprecated';
-import edit from './edit';
 import save from './save';
 import tiledGalleryExample1 from './tiled-gallery_example-1.jpg';
 import tiledGalleryExample2 from './tiled-gallery_example-2.jpg';
@@ -12,6 +12,8 @@ import tiledGalleryExample5 from './tiled-gallery_example-5.jpg';
 import tiledGalleryExample6 from './tiled-gallery_example-6.jpg';
 
 import './editor.scss';
+
+const edit = lazyEdit( () => import( './edit' ) );
 
 const exampleAttributes = {
 	align: 'center',

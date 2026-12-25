@@ -1,10 +1,12 @@
 import { InnerBlocks, useBlockProps } from '@wordpress/block-editor';
 import { __ } from '@wordpress/i18n';
+import lazyEdit from '../../../shared/lazy-edit';
 import PlaceholderSiteIcon from '../placeholder-site-icon.svg';
 import { default as deprecated } from './deprecated';
-import edit from './edit';
 import icon from './icon';
 import './editor.scss';
+
+const edit = lazyEdit( () => import( './edit' ) );
 
 export const name = 'blogroll-item';
 export const title = __( 'Blogroll Item', 'jetpack' );

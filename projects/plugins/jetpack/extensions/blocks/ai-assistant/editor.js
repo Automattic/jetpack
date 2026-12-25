@@ -4,9 +4,9 @@ import {
 } from '@automattic/jetpack-shared-extension-utils';
 import { registerBlockType } from '@wordpress/blocks';
 import AiDisabledEdit from '../../shared/components/ai-disabled-edit';
+import lazyEdit from '../../shared/lazy-edit';
 import { registerJetpackBlockFromMetadata } from '../../shared/register-jetpack-block';
 import metadata from './block.json';
-import edit from './edit';
 import transforms from './transforms';
 
 import './editor.scss';
@@ -16,6 +16,8 @@ import './editor.scss';
  */
 import './extensions/text-blocks/with-ai-text-extension';
 import './extensions/image/with-ai-image-extension';
+
+const edit = lazyEdit( () => import( './edit' ) );
 
 const availability = getJetpackExtensionAvailability( 'ai-assistant' );
 

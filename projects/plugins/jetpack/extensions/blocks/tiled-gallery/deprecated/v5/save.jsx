@@ -1,7 +1,7 @@
 import { useBlockProps } from '@wordpress/block-editor';
 import { getActiveStyleName } from '../../../../shared/block-styles';
 import { LAYOUT_STYLES } from '../../constants';
-import { defaultColumnsNumber } from '../../edit';
+import { defaultColumnsNumber } from '../../default-columns-number';
 import Layout from '../../layout';
 
 export default function TiledGallerySave( { attributes } ) {

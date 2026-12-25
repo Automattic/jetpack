@@ -1,7 +1,9 @@
 import { __, _x } from '@wordpress/i18n';
 import { Path, SVG } from '@wordpress/primitives';
-import edit from './edit';
+import lazyEdit from '../../../shared/lazy-edit';
 import save from './save';
+
+const edit = lazyEdit( () => import( './edit' ) );
 
 const attributes = {
 	email: {

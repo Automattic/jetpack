@@ -6,7 +6,7 @@ jest.mock( '@wordpress/blocks', () => ( {
 	createBlock: jest.fn( ( name, attributes ) => ( { name, attributes } ) ),
 } ) );
 
-jest.mock( '../edit', () => jest.fn() );
+jest.mock( '../../../shared/lazy-edit', () => jest.fn() );
 jest.mock( '../save', () => jest.fn() );
 
 describe( 'Zoom Scheduler editor transforms', () => {
