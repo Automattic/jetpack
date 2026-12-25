@@ -7,13 +7,16 @@ let mockData: Partial< ProtectData >;
 jest.mock( '../../../../hooks/use-my-jetpack-connection', () => () => ( {
 	isSiteConnected: true,
 } ) );
+const scanPlanDetail = {
+	status: 'active',
+	isPluginActive: true,
+	hasPaidPlanForProduct: true,
+	manageUrl: 'https://example.org/manage',
+};
+let mockDetail: Record< string, unknown > = scanPlanDetail;
+
 jest.mock( '../../../../data/products/use-product', () => () => ( {
-	detail: {
-		status: 'active',
-		isPluginActive: true,
-		hasPaidPlanForProduct: true,
-		manageUrl: 'https://example.org/manage',
-	},
+	detail: mockDetail,
 	isLoading: false,
 } ) );
 jest.mock( '../../../../data/utils/get-my-jetpack-window-state', () => ( {
@@ -97,5 +100,30 @@ describe( 'Protect Overview item with Scan', () => {
 
 		expect( screen.getByText( 'Scan pending' ) ).toBeInTheDocument();
 		expect( screen.queryByText( '0' ) ).not.toBeInTheDocument();
+	} );
+} );
+
+describe( 'Protect Overview item without Scan', () => {
+	afterEach( () => {
+		mockDetail = scanPlanDetail;
+	} );
+
+	it.each( [
+		[ 'links to the Protect page when the site has it', true, 'https://example.org/manage' ],
+		[ "doesn't link to the sales page when the site has no Protect page", false, null ],
+	] )( '%s', ( _, hasProtectPage, href ) => {
+		mockDetail = {
+			status: 'can_upgrade',
+			hasPaidPlanForProduct: false,
+			hasProtectPage,
+			manageUrl: 'https://example.org/manage',
+			hostPurchaseUrl: 'https://example.org/upgrade',
+		};
+		mockData = {} as ProtectData;
+		render( <ProtectOverviewItem admin /> );
+
+		const manage = screen.queryByRole( 'link', { name: 'Manage Protect' } );
+		expect( manage?.getAttribute( 'href' ) ?? null ).toBe( href );
+		expect( screen.getByRole( 'link', { name: /Add malware scanning/ } ) ).toBeInTheDocument();
 	} );
 } );

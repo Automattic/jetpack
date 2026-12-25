@@ -20,24 +20,31 @@ const renderInto = ( container: HTMLElement ) => {
 	);
 };
 
-// The dashboard mounts the container after this script runs; give up after 30s, as the JITM script does.
-const waitForContainer = () => {
-	const observer = new MutationObserver( () => {
-		const container = document.getElementById( HEADER_CONTROLS_CONTAINER_ID );
-		if ( container ) {
-			observer.disconnect();
-			clearTimeout( timeout );
-			renderInto( container );
-		}
-	} );
-	const timeout = setTimeout( () => observer.disconnect(), 30000 );
+const filled = new WeakSet< HTMLElement >();
 
-	observer.observe( document.body, { childList: true, subtree: true } );
+// Every container: the admin shell keeps a hidden dashboard's header, and its container, in the document.
+const fillContainers = () => {
+	document
+		.querySelectorAll< HTMLElement >( `#${ HEADER_CONTROLS_CONTAINER_ID }` )
+		.forEach( container => {
+			if ( ! filled.has( container ) ) {
+				filled.add( container );
+				renderInto( container );
+			}
+		} );
 };
 
-const mountedContainer = document.getElementById( HEADER_CONTROLS_CONTAINER_ID );
-if ( mountedContainer ) {
-	renderInto( mountedContainer );
-} else {
-	waitForContainer();
-}
+const observer = new MutationObserver( fillContainers );
+let timeout: ReturnType< typeof setTimeout >;
+
+// A dashboard mounts its container after this script runs; give up after 30s, as the JITM script does.
+const watchForContainers = () => {
+	fillContainers();
+	observer.observe( document.body, { childList: true, subtree: true } );
+	clearTimeout( timeout );
+	timeout = setTimeout( () => observer.disconnect(), 30000 );
+};
+
+watchForContainers();
+// The admin shell opens another dashboard without running this script again.
+window.addEventListener( 'jetpack-admin-shell:page-shown', watchForContainers );

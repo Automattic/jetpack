@@ -58,3 +58,5 @@ export const hasInvalidProducts = ( state, selectedProductIds ) => {
 		selectedProductIds.some( productId => isInvalidProduct( state, productId ) )
 	);
 };
+
+export const getAccessPreview = state => state.accessPreview;

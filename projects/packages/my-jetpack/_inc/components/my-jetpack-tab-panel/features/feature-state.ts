@@ -5,13 +5,14 @@ import { __, sprintf } from '@wordpress/i18n';
 import { getQueryArg } from '@wordpress/url';
 import { useMemo } from 'react';
 import { PRODUCT_STATUSES } from '../../../constants';
+import { PRODUCT_SLUGS } from '../../../data/constants';
 import { useAllProducts } from '../../../data/products/use-all-products';
 import {
 	moduleSwitchKey,
 	pluginSwitchKey,
 	useRequestedSwitches,
 } from '../../../data/requested-switch-state';
-import { getOfflineFeaturesSeed, isOfflineFeatures } from '../../../data/utils/offline-features';
+import { getAvailableAdminPages, isOfflineFeatures } from '../../../data/utils/offline-features';
 import { linksTo } from '../../../utils/admin-menu-sync';
 import {
 	getProductModules,
@@ -53,6 +54,8 @@ export type FeatureControl =
 	| { kind: 'plugin'; plugin: string; override?: 'active' | 'inactive' }
 	| { kind: 'install-plugin'; plugin: string; runsWithoutPlugin?: true; blocked?: InstallBlock }
 	| { kind: 'install-jetpack'; installed: boolean; blocked?: InstallBlock }
+	// The host sells the paid tier, and a free WordPress.com product would let the plan run the module.
+	| { kind: 'free-product' }
 	| { kind: 'none'; override?: 'active' | 'inactive' };
 
 type ConnectionStore = {
@@ -90,10 +93,38 @@ export type FeatureState = {
 	settingsEntry?: true;
 	// On, but its settings are missing something it needs to work: badged "Needs setup", filtered as active.
 	needsSetup?: true;
+	// Off when first read in this page load and on now, so the page list predates it.
+	switchedOnSinceLoad?: boolean;
 };
 
+// Module-level, so a remount cannot mistake a feature switched on in this visit for one on at load.
+const firstStatuses = new Map< string, FeatureState[ 'status' ] >();
+
 /**
- * The Open link, or empty when the feature is unavailable or its offline page isn't registered.
+ * Whether the feature's wp-admin page is neither registered for this user nor in the sidebar.
+ *
+ * @param state - The feature state.
+ * @return True when its link would reach a page that does not exist.
+ */
+export function isFeaturePageMissing( state: FeatureState ): boolean {
+	if ( state.switchedOnSinceLoad && ! isOfflineFeatures() ) {
+		return false;
+	}
+
+	const url = state.feature.manage_url || '';
+	const page = url && getQueryArg( url, 'page' );
+	const pages = getAvailableAdminPages();
+	if ( ! page || ! pages || pages.includes( String( page ) ) ) {
+		return false;
+	}
+
+	return ! Array.from( document.querySelectorAll( '#adminmenu li' ) ).some( item =>
+		linksTo( item, url )
+	);
+}
+
+/**
+ * The Open link, or empty when the feature is unavailable or its page isn't registered.
  *
  * @param state - The feature state.
  * @return A management URL, or an empty string.
@@ -103,19 +134,7 @@ export function getFeatureManageUrl( state: FeatureState ): string {
 		return '';
 	}
 
-	const url = state.feature.manage_url || '';
-	if ( ! isOfflineFeatures() || ! url ) {
-		return url;
-	}
-
-	const page = getQueryArg( url, 'page' );
-	const registered =
-		! page ||
-		getOfflineFeaturesSeed()?.mainFeatures.available_admin_pages?.includes( String( page ) );
-	const inSidebar = Array.from( document.querySelectorAll( '#adminmenu li' ) ).some( item =>
-		linksTo( item, url )
-	);
-	return registered || inSidebar ? url : '';
+	return isFeaturePageMissing( state ) ? '' : state.feature.manage_url || '';
 }
 
 /**
@@ -168,6 +187,34 @@ const MODULE_LOCK_STATUSES: string[] = [
 ];
 
 type PlanLockProduct = Pick< ProductCamelCase, 'status' | 'hostPurchaseUrl' > | undefined;
+
+type FreeOfferProduct =
+	| Pick<
+			ProductCamelCase,
+			'slug' | 'status' | 'pricingForUi' | 'hasFreePlanForProduct' | 'hasPaidPlanForProduct'
+	  >
+	| undefined;
+
+/**
+ * Whether to offer Search's free tier, which the site can grant itself, beside the paid tier the host sells.
+ *
+ * @param hostUrl - Where the host sells the upgrade: null when no host answered, '' when it sells nothing here.
+ * @param product - The product, once loaded.
+ * @return True when the site has no Search product and the host sells one.
+ */
+export function offersFreeProduct(
+	hostUrl: string | null | undefined,
+	product: FreeOfferProduct
+): boolean {
+	return (
+		Boolean( hostUrl ) &&
+		product?.slug === PRODUCT_SLUGS.SEARCH &&
+		Boolean( product.pricingForUi?.wpcomFreeProductSlug ) &&
+		! product.hasFreePlanForProduct &&
+		! product.hasPaidPlanForProduct &&
+		product.status === PRODUCT_STATUSES.NEEDS_PLAN
+	);
+}
 
 /**
  * Whether the product's module decides if the plan locks it: a host answered, and the status is one a module lock covers.
@@ -344,13 +391,14 @@ export function getFeatureModuleSlug(
 /**
  * Resolve one feature's state.
  *
- * @param feature        - The feature, from the map-backed catalog.
- * @param jetpack        - The Jetpack plugin's status.
- * @param product        - The product behind the feature, if any.
- * @param modules        - Every Jetpack module on the site.
- * @param productModules - Product slug to module slug, where the two differ.
- * @param modulesLoading - Whether the module list is still being fetched.
- * @param needsAccount   - Whether the site has no connected owner and the current admin is not linked.
+ * @param feature         - The feature, from the map-backed catalog.
+ * @param jetpack         - The Jetpack plugin's status.
+ * @param product         - The product behind the feature, if any.
+ * @param modules         - Every Jetpack module on the site.
+ * @param productModules  - Product slug to module slug, where the two differ.
+ * @param modulesLoading  - Whether the module list is still being fetched.
+ * @param needsAccount    - Whether the site has no connected owner and the current admin is not linked.
+ * @param productsLoading - Whether the products request is still running, so each product holds only its seed.
  * @return The feature's state.
  */
 export function resolveFeatureState(
@@ -360,7 +408,8 @@ export function resolveFeatureState(
 	modules: Record< string, MyJetpackModule > | undefined,
 	productModules: Record< string, string >,
 	modulesLoading = false,
-	needsAccount = false
+	needsAccount = false,
+	productsLoading = false
 ): FeatureState {
 	// Wait for the module list: without it, a feature Jetpack already runs would offer a plugin
 	// install, and the account check cannot see host overrides or multisite blocks.
@@ -371,6 +420,17 @@ export function resolveFeatureState(
 	const moduleSlug = getFeatureModuleSlug( feature, productModules );
 	const $module =
 		moduleSlug && jetpack === 'active' ? modules?.[ moduleSlug as JetpackModuleSlug ] : undefined;
+
+	// The seeded product has no status yet, so a locked switch would show and then flip to Start for free.
+	if (
+		productsLoading &&
+		feature.product === PRODUCT_SLUGS.SEARCH &&
+		getHostUpgradeUrl( feature ) &&
+		$module &&
+		isModulePlanLocked( $module )
+	) {
+		return { feature, product, pending: true, status: 'inactive', control: { kind: 'none' } };
+	}
 
 	// The AI gate hides the switch, not the reason the module cannot run.
 	const ungatedSlug = PRODUCT_MODULES[ feature.product as keyof typeof PRODUCT_MODULES ];
@@ -481,6 +541,10 @@ function resolveMechanism(
 	}
 
 	if ( feature.plugin ) {
+		if ( jetpack === 'active' && offersFreeProduct( getHostUpgradeUrl( feature ), product ) ) {
+			return { feature, product, status: 'inactive', control: { kind: 'free-product' } };
+		}
+
 		// Read for status even where a plugin is the switch: the wp-admin sidebar counts a
 		// Hybrid product as on when either its plugin or its module is, and a card that
 		// disagreed with the sidebar would be wrong on any Jetpack site running the module.
@@ -544,6 +608,25 @@ function resolveMechanism(
 }
 
 /**
+ * Remember each feature's first settled status, and mark one that has been switched on since.
+ *
+ * @param state - The feature's live state.
+ * @return The state, marked when it was off at first and is on now.
+ */
+function noteSwitchedOn( state: FeatureState ): FeatureState {
+	const { slug } = state.feature;
+
+	// A status still loading or asked for by a click is not what the site had at load.
+	if ( ! firstStatuses.has( slug ) && ! state.pending && ! state.isSwitching ) {
+		firstStatuses.set( slug, state.status );
+	}
+
+	return firstStatuses.get( slug ) === 'inactive' && state.status === 'active'
+		? { ...state, switchedOnSinceLoad: true }
+		: state;
+}
+
+/**
  * Resolve live state for the whole feature list in one pass.
  *
  * @param state - The Features tab's state: Jetpack's status and the catalog.
@@ -553,7 +636,7 @@ export function useFeatureStates( state: MainFeaturesState ): {
 	states: FeatureState[];
 	isLoading: boolean;
 } {
-	const { data: products } = useAllProducts();
+	const { data: products, isLoading: isLoadingProducts } = useAllProducts();
 	const { modules } = useAllJetpackModules();
 	const productModules = getProductModules();
 	const needsAccount = useFeaturesNeedsAccount();
@@ -581,7 +664,8 @@ export function useFeatureStates( state: MainFeaturesState ): {
 						modules,
 						productModules,
 						isLoadingModules,
-						needsAccount
+						needsAccount,
+						isLoadingProducts
 					)
 				)
 				.map( resolved => applyRequestedModule( resolved, requested ) )
@@ -590,9 +674,10 @@ export function useFeatureStates( state: MainFeaturesState ): {
 					requested[ pluginSwitchKey( resolved.feature.plugin ) ] === undefined
 						? resolved
 						: { ...resolved, isSwitching: true }
-				),
+				)
+				.map( noteSwitchedOn ),
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- productModules is rebuilt each render from a constant map.
-		[ state, products, modules, isLoadingModules, requested, needsAccount ]
+		[ state, products, modules, isLoadingModules, requested, needsAccount, isLoadingProducts ]
 	);
 
 	return { states, isLoading: isLoadingModules };
@@ -641,6 +726,28 @@ export function useAccountConnected(): boolean {
 		 )?.getConnectionStatus?.();
 		return Boolean( connection?.isUserConnected && connection.hasConnectedOwner );
 	}, [] );
+}
+
+/**
+ * Whether the current user has no connected account, on a registered site that is online.
+ *
+ * @return Whether connecting an account is open to this user.
+ */
+export function useUserNotConnected(): boolean {
+	const offline = isOfflineFeatures();
+	return useSelect(
+		select => {
+			const store = select( CONNECTION_STORE ) as unknown as ConnectionStore;
+			const connection = store?.getConnectionStatus?.();
+			return Boolean(
+				! offline &&
+				connection?.isRegistered &&
+				! connection.isUserConnected &&
+				! store.getIsOfflineMode?.()
+			);
+		},
+		[ offline ]
+	);
 }
 
 /**

@@ -1200,7 +1200,49 @@ class Main_Features_Test extends TestCase {
 			'lapsed bundle, active one'    => array( array( 'jetpack_complete', 'jetpack_backup_t1_yearly' ), 'activity-log', 'Jetpack VaultPress Backup', array(), array( 'jetpack_complete' ) ),
 			'free search, lapsed paid'     => array( array( 'jetpack_search_free', 'jetpack_search' ), 'search', null, array( 'search' ), array( 'jetpack_search' ) ),
 			'Atomic plan with akismet'     => array( array(), 'anti-spam', '', array( 'akismet' ), array(), true ),
-			'Atomic plan with republicize' => array( array(), 'social', '', array( 'republicize' ), array(), true ),
+			'Atomic plan with paid Social' => array( array(), 'social', '', array( 'social-enhanced-publishing' ), array(), true ),
+		);
+	}
+
+	/**
+	 * Whether Backup counts as included follows the host's identifying feature.
+	 *
+	 * @dataProvider provide_backup_site_features
+	 *
+	 * @param string[] $site_features The site's active features.
+	 * @param bool     $woa           Whether the site is WordPress.com on Atomic.
+	 * @param bool     $included      Whether Backup counts as included.
+	 */
+	#[DataProvider( 'provide_backup_site_features' )]
+	public function test_backup_is_included_by_the_hosts_identifying_feature( $site_features, $woa, $included ) {
+		if ( $woa ) {
+			Constants::set_constant( 'ATOMIC_SITE_ID', 1 );
+			Constants::set_constant( 'ATOMIC_CLIENT_ID', 2 );
+			Constants::set_constant( 'WPCOMSH__PLUGIN_FILE', true );
+		}
+		Cache::clear();
+		$this->own( array() );
+		set_transient( Product::MY_JETPACK_SITE_FEATURES_TRANSIENT_KEY, array( 'active' => $site_features ), HOUR_IN_SECONDS );
+
+		$feature = array_column( Main_Features::get_features(), null, 'slug' )['backup'];
+
+		Constants::clear_single_constant( 'ATOMIC_SITE_ID' );
+		Constants::clear_single_constant( 'ATOMIC_CLIENT_ID' );
+		Constants::clear_single_constant( 'WPCOMSH__PLUGIN_FILE' );
+		Cache::clear();
+		$this->assertSame( $included, $feature['included'] );
+	}
+
+	/**
+	 * Data provider for test_backup_is_included_by_the_hosts_identifying_feature.
+	 *
+	 * @return array
+	 */
+	public static function provide_backup_site_features() {
+		return array(
+			'Atomic Personal or Premium'  => array( array( 'backups' ), true, false ),
+			'Atomic Business or Commerce' => array( array( 'backups', 'backups-self-serve' ), true, true ),
+			'self-hosted'                 => array( array( 'backups' ), false, true ),
 		);
 	}
 

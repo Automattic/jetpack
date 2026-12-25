@@ -1,8 +1,9 @@
 import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import GoodreadsEdit from '../edit';
-import useFetchGoodreadsData from '../hooks/use-fetch-goodreads-data';
+import resolveGoodreadsId from '../resolve-goodreads-id';
 
-jest.mock( './../hooks/use-fetch-goodreads-data' );
+jest.mock( '../resolve-goodreads-id' );
 
 describe( 'GoodreadsEdit', () => {
 	const defaultAttributes = {
@@ -29,7 +30,6 @@ describe( 'GoodreadsEdit', () => {
 	const setAttributes = jest.fn();
 	const removeAllNotices = jest.fn();
 	const createErrorNotice = jest.fn();
-	const fetchGoodreadsData = jest.fn();
 	const defaultProps = {
 		attributes: defaultAttributes,
 		noticeOperations: {
@@ -37,60 +37,39 @@ describe( 'GoodreadsEdit', () => {
 			createErrorNotice,
 		},
 		setAttributes,
-		fetchGoodreadsData,
 	};
 
 	beforeEach( () => {
 		createErrorNotice.mockClear();
 		removeAllNotices.mockClear();
 		setAttributes.mockClear();
+		resolveGoodreadsId.mockReset();
 	} );
 
 	test( 'renders placeholder by default', async () => {
-		useFetchGoodreadsData.mockImplementation( () => {
-			return {
-				isFetchingData: false,
-				goodreadsUserId: false,
-				isError: false,
-			};
-		} );
-
 		render( <GoodreadsEdit { ...defaultProps } /> );
 
 		await waitFor( () => {
 			expect(
-				screen.getByPlaceholderText( 'Enter a Goodreads profile URL to embed here…' )
+				screen.getByPlaceholderText( 'Enter a Goodreads URL or user ID…' )
 			).toBeInTheDocument();
 		} );
 	} );
 
 	test( 'renders spinner while embedding', async () => {
-		useFetchGoodreadsData.mockImplementation( () => {
-			return {
-				isFetchingData: true,
-				goodreadsUserId: false,
-				isError: false,
-			};
-		} );
-
-		const attributes = {
-			...defaultAttributes,
-			userInput: 'https://www.goodreads.com/user/show/1176283-matt-mullenweg',
-		};
-		render( <GoodreadsEdit { ...{ ...defaultProps, attributes } } /> );
+		const user = userEvent.setup();
+		resolveGoodreadsId.mockReturnValue( new Promise( () => {} ) );
+		render( <GoodreadsEdit { ...defaultProps } /> );
+		await user.type(
+			screen.getByLabelText( 'Goodreads profile URL or user ID' ),
+			'https://www.goodreads.com/user/show/1176283-matt-mullenweg'
+		);
+		await user.click( screen.getByRole( 'button', { name: 'Embed' } ) );
 
 		await expect( screen.findByText( 'Embedding…' ) ).resolves.toBeInTheDocument();
 	} );
 
 	test( 'renders preview when finished embedding', async () => {
-		useFetchGoodreadsData.mockImplementation( () => {
-			return {
-				isFetchingData: false,
-				goodreadsUserId: '100',
-				isError: false,
-			};
-		} );
-
 		const attributes = {
 			...defaultAttributes,
 			goodreadsId: 1176283,
@@ -106,6 +85,63 @@ describe( 'GoodreadsEdit', () => {
 		expect( iframe ).toBeInTheDocument();
 	} );
 
+	test( 'preserves HTML-encoded separators in an existing widget link', async () => {
+		const attributes = {
+			...defaultAttributes,
+			goodreadsId: 1176283,
+			widgetId: 42,
+			id: 'gr_custom_widget_42',
+			link: 'https://www.goodreads.com/review/custom_widget/1176283.My%20Bookshelf?num_books=2&amp;shelf=read&amp;widget_id=42',
+		};
+		render( <GoodreadsEdit { ...{ ...defaultProps, attributes } } /> );
+		const iframe = await screen.findByTitle( 'Goodreads' );
+		const html = iframe.getAttribute( 'srcdoc' );
+
+		expect( html ).toContain( 'href="https://www.goodreads.com/review/list/1176283?shelf=read"' );
+		expect( html ).toContain( 'num_books=2&amp;shelf=read&amp;widget_id=42' );
+		expect( html ).not.toContain( '&amp;amp;' );
+		expect( setAttributes ).not.toHaveBeenCalled();
+	} );
+
+	test( 'allows retrying the same author link after an upstream failure', async () => {
+		const user = userEvent.setup();
+		const url = 'https://www.goodreads.com/author/show/3360355.Roxane_Gay';
+		resolveGoodreadsId
+			.mockResolvedValueOnce( { error: 'goodreads_unavailable' } )
+			.mockResolvedValueOnce( { id: 1176283 } );
+		render( <GoodreadsEdit { ...defaultProps } /> );
+
+		await user.type( screen.getByLabelText( 'Goodreads profile URL or user ID' ), url );
+		await user.click( screen.getByRole( 'button', { name: 'Embed' } ) );
+		await expect(
+			screen.findByText( /We couldn't retrieve this Goodreads profile\./ )
+		).resolves.toBeInTheDocument();
+
+		await user.click( await screen.findByRole( 'button', { name: 'Embed' } ) );
+		await waitFor( () => {
+			expect( setAttributes ).toHaveBeenCalledWith(
+				expect.objectContaining( { goodreadsId: 1176283 } )
+			);
+		} );
+		expect( resolveGoodreadsId.mock.calls ).toEqual( [ [ url ], [ url ] ] );
+	} );
+
+	test( 'uses the reader and selected shelf from a bookshelf URL', async () => {
+		const user = userEvent.setup();
+		resolveGoodreadsId.mockResolvedValue( { id: 1176283, shelf: 'currently-reading' } );
+		render( <GoodreadsEdit { ...defaultProps } /> );
+		await user.type(
+			screen.getByLabelText( 'Goodreads profile URL or user ID' ),
+			'https://www.goodreads.com/review/list/1176283?shelf=currently-reading'
+		);
+		await user.click( screen.getByRole( 'button', { name: 'Embed' } ) );
+		await waitFor( () => {
+			expect( setAttributes ).toHaveBeenCalledWith(
+				expect.objectContaining( { goodreadsId: 1176283, shelfOption: 'currently-reading' } )
+			);
+		} );
+	} );
+
 	describe( 'does not load stored widget links that are not allowed', () => {
 		test.each( [
 			[ 'javascript scheme', 'javascript:void(0)' ],
@@ -117,17 +153,11 @@ describe( 'GoodreadsEdit', () => {
 			],
 			[ 'not HTTPS', 'http://www.goodreads.com/review/custom_widget/1.x' ],
 		] )( 'does not render the widget for %s', async ( _label, link ) => {
-			useFetchGoodreadsData.mockImplementation( () => ( {
-				isFetchingData: false,
-				goodreadsUserId: '100',
-				isError: false,
-			} ) );
-
 			const attributes = { ...defaultAttributes, goodreadsId: 1176283, widgetId: 42, link };
 			render( <GoodreadsEdit { ...{ ...defaultProps, attributes } } /> );
 
 			await expect(
-				screen.findByPlaceholderText( 'Enter a Goodreads profile URL to embed here…' )
+				screen.findByPlaceholderText( 'Enter a Goodreads URL or user ID…' )
 			).resolves.toBeInTheDocument();
 			expect( screen.queryByTitle( 'Goodreads' ) ).not.toBeInTheDocument();
 		} );

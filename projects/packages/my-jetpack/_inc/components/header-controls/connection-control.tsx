@@ -9,6 +9,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { Badge, Link, Popover, Stack, Text } from '@wordpress/ui';
 import clsx from 'clsx';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import useAiUsage from '../../data/use-ai-usage';
 import useSitePurchases from '../../data/use-site-purchases';
 import { getMyJetpackWindowInitialState } from '../../data/utils/get-my-jetpack-window-state';
 import useAnalytics from '../../hooks/use-analytics';
@@ -19,6 +20,7 @@ import { assignLocation } from '../../hooks/use-notification-watcher/assignLocat
 import { ConnectionOwnerInfo } from '../connection-status-card/connection-owner-info';
 import { ConnectionStatus } from '../connection-status-card/connection-status';
 import emptyAvatar from '../connection-status-card/empty-avatar.svg';
+import AiUsage from './ai-usage';
 import PlanSummary from './plan-summary';
 import PrimaryAction from './primary-action';
 import styles from './style.module.scss';
@@ -127,6 +129,8 @@ const ConnectionControl: FC< ConnectionControlProps > = ( { trackingContext } ) 
 		enabled: isOpen,
 		staleTime: Infinity,
 	} );
+	// Agents and the editor spend requests away from this page, so an open after a minute asks again.
+	const aiUsage = useAiUsage( { enabled: isOpen, staleTime: 60_000 } );
 
 	// The dialog cannot open on top of the popover: close it first and hand focus over.
 	const openManageDialog = useCallback( () => {
@@ -234,6 +238,12 @@ const ConnectionControl: FC< ConnectionControlProps > = ( { trackingContext } ) 
 								</Link>
 							) }
 						</Stack>
+						{ aiUsage && (
+							<>
+								<hr className={ styles.divider } />
+								<AiUsage usage={ aiUsage } tracksProperties={ planTracksProperties } />
+							</>
+						) }
 						{ ( purchases || ( hasPurchasesError && isAdmin ) ) && (
 							<hr className={ styles.divider } />
 						) }
