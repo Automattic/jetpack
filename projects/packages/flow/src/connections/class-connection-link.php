@@ -211,7 +211,7 @@ class Connection_Link {
 		foreach ( $integration->connection_fields() as $field ) {
 			$id    = 'field-' . $field['name'];
 			$html .= sprintf(
-				'<label for="%1$s">%2$s</label><div class="key"><input id="%1$s" name="fields[%3$s]" type="%4$s" autocomplete="off" autocapitalize="none" spellcheck="false"%5$s%6$s>%8$s</div>%7$s',
+				'<label for="%1$s">%2$s</label><div class="key"><input id="%1$s" name="fields[%3$s]" type="%4$s" autocomplete="off" autocapitalize="none" spellcheck="false"%5$s%6$s%9$s>%8$s</div>%7$s',
 				esc_attr( $id ),
 				esc_html( $field['label'] ),
 				esc_attr( $field['name'] ),
@@ -219,7 +219,8 @@ class Connection_Link {
 				! empty( $field['required'] ) && ! $editing ? ' required' : '',
 				empty( $field['help'] ) ? '' : ' aria-describedby="' . esc_attr( $id ) . '-help"',
 				empty( $field['help'] ) ? '' : '<small id="' . esc_attr( $id ) . '-help">' . esc_html( $field['help'] ) . '</small>',
-				empty( $field['secret'] ) ? '' : self::reveal_button( $id, $field['label'] )
+				empty( $field['secret'] ) ? '' : self::reveal_button( $id, $field['label'] ),
+				empty( $field['secret'] ) ? '' : ' placeholder="' . esc_attr__( 'API key', 'jetpack-flow-pkg' ) . '"'
 			);
 		}
 		if ( $editing ) {
