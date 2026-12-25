@@ -13,8 +13,11 @@ namespace Automattic\Jetpack\Flow\Abilities;
 use Automattic\Jetpack\Flow\Catalog;
 use Automattic\Jetpack\Flow\Connections\Connection_Link;
 use Automattic\Jetpack\Flow\Connections\Connection_Store;
+use Automattic\Jetpack\Flow\Connections\Custom_Service;
+use Automattic\Jetpack\Flow\Connections\Custom_Services;
 use Automattic\Jetpack\Flow\Connections\Integration;
 use Automattic\Jetpack\Flow\Connections\Integrations;
+use Automattic\Jetpack\Flow\Connections\Service_Definition;
 use Automattic\Jetpack\Flow\Engine;
 use Automattic\Jetpack\Flow\Flow;
 use Automattic\Jetpack\Flow\Flow_Store;
@@ -42,6 +45,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  * - `jetpack-flow/create-connection-link` — a one-time page for entering keys outside the chat.
  * - `jetpack-flow/save-connection` — connect a service, or change its keys.
  * - `jetpack-flow/delete-connection` — permanently remove a connection.
+ * - `jetpack-flow/save-service` — add any other service by describing its API and webhooks.
+ * - `jetpack-flow/delete-service` — remove an added service.
  * - `jetpack-flow/run-action` — run one action now, to try it out.
  * - `jetpack-flow/get-runs` — what flows did, and why one failed.
  */
@@ -403,17 +408,18 @@ class Flow_Abilities extends Registrar {
 			'jetpack-flow/get-connections'        => array(
 				'label'               => __( 'Get connections', 'jetpack-flow-pkg' ),
 				'description'         => __(
-					'List the services that need a connection, the fields each one asks for, and the connections saved on this site. Keys are never returned. Pass the id of a connection to check that it works and list who it can send to, such as Telegram chat IDs. To add one, use jetpack-flow/create-connection-link. settings_url is the same in WP Admin. Read-only.',
+					'List the services that need a connection, the fields each one asks for, and the connections saved on this site. Keys are never returned. Pass the id of a connection to check that it works and list who it can send to, such as Telegram chat IDs. To add one, use jetpack-flow/create-connection-link. For a service that is not listed, use jetpack-flow/save-service. Pass service to get only that one, with the full definition if it was added that way. settings_url is the same in WP Admin. Read-only.',
 					'jetpack-flow-pkg'
 				),
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
 					'properties'           => array(
-						'id' => array(
+						'id'      => array(
 							'type'    => 'integer',
 							'minimum' => 1,
 						),
+						'service' => array( 'type' => 'string' ),
 					),
 					'additionalProperties' => false,
 				),
@@ -499,6 +505,10 @@ class Flow_Abilities extends Registrar {
 						'service' => array( 'type' => 'string' ),
 						'label'   => array( 'type' => 'string' ),
 						'working' => array( 'type' => 'boolean' ),
+						'checked' => array(
+							'type'        => 'boolean',
+							'description' => 'False when the keys could not be checked without side effects.',
+						),
 						'error'   => array( 'type' => 'string' ),
 					),
 				),
@@ -531,6 +541,69 @@ class Flow_Abilities extends Registrar {
 					),
 				),
 				'execute_callback'    => array( __CLASS__, 'delete_connection' ),
+				'permission_callback' => array( __CLASS__, 'can_manage' ),
+				'meta'                => $meta( $annotations( false, true, false ) ),
+			),
+			'jetpack-flow/save-service'           => array(
+				'label'               => __( 'Add any other service', 'jetpack-flow-pkg' ),
+				'description'         => __(
+					'Add a service that jetpack-flow/get-connections does not list, such as Zapier or any API, or change one added before by sending its whole definition again. Read the official API documentation first; never guess endpoints. Its actions and webhooks then work in flows like built-in ones. Never put a key or a secret URL in the definition: declare a secret field, then use jetpack-flow/create-connection-link so the person enters it. Tell them which hosts it sends to (sends_to). If the service sends events to the site, give them webhook_url to paste there; anyone who has it can start those flows.',
+					'jetpack-flow-pkg'
+				),
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'definition' => array(
+							'type'        => 'object',
+							'description' => Service_Definition::GUIDE,
+						),
+					),
+					'required'             => array( 'definition' ),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array(
+					'type'       => 'object',
+					'properties' => array(
+						'id'          => array( 'type' => 'string' ),
+						'actions'     => array(
+							'type'  => 'array',
+							'items' => array( 'type' => 'string' ),
+						),
+						'triggers'    => array(
+							'type'  => 'array',
+							'items' => array( 'type' => 'string' ),
+						),
+						'sends_to'    => array(
+							'type'  => 'array',
+							'items' => array( 'type' => 'string' ),
+						),
+						'webhook_url' => array( 'type' => 'string' ),
+					),
+				),
+				'execute_callback'    => array( __CLASS__, 'save_service' ),
+				'permission_callback' => array( __CLASS__, 'can_manage' ),
+				'meta'                => $meta( $annotations( false, false, true ) ),
+			),
+			'jetpack-flow/delete-service'         => array(
+				'label'               => __( 'Delete an added service', 'jetpack-flow-pkg' ),
+				'description'         => __(
+					'Permanently delete a service added with jetpack-flow/save-service, and its webhook URL. Refused while it has connections or a flow uses it. Built-in services cannot be deleted.',
+					'jetpack-flow-pkg'
+				),
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'properties'           => array( 'id' => array( 'type' => 'string' ) ),
+					'required'             => array( 'id' ),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array(
+					'type'       => 'object',
+					'properties' => array(
+						'deleted' => array( 'type' => 'boolean' ),
+						'id'      => array( 'type' => 'string' ),
+					),
+				),
+				'execute_callback'    => array( __CLASS__, 'delete_service' ),
 				'permission_callback' => array( __CLASS__, 'can_manage' ),
 				'meta'                => $meta( $annotations( false, true, false ) ),
 			),
@@ -805,26 +878,35 @@ class Flow_Abilities extends Registrar {
 	/**
 	 * Services and saved connections, or one connection checked against its service.
 	 *
-	 * @param array|null $input Optional `id`.
+	 * @param array|null $input Optional `id` of a connection, or `service`.
 	 * @return array|WP_Error
 	 */
 	public static function get_connections( $input = null ) {
 		$id          = (int) ( $input['id'] ?? 0 );
-		$connections = $id ? array_filter( array( Connection_Store::get( $id ) ) ) : Connection_Store::all();
+		$only        = (string) ( $input['service'] ?? '' );
+		$connections = $id ? array_filter( array( Connection_Store::get( $id ) ) ) : Connection_Store::all( $only );
 		if ( $id && ! $connections ) {
 			return Connection_Store::not_found();
 		}
 
 		$services = array();
 		foreach ( Integrations::all() as $integration ) {
-			if ( Integration::STORAGE_SITE === $integration->storage() ) {
-				$services[] = array(
-					'id'      => $integration->id(),
-					'label'   => $integration->label(),
-					'fields'  => $integration->connection_fields(),
-					'actions' => array_keys( $integration->actions() ),
-				);
+			if ( Integration::STORAGE_SITE !== $integration->storage() || ( '' !== $only && $integration->id() !== $only ) ) {
+				continue;
 			}
+			$service = array(
+				'id'      => $integration->id(),
+				'label'   => $integration->label(),
+				'fields'  => $integration->connection_fields(),
+				'actions' => array_keys( $integration->actions() ),
+			);
+			if ( $integration instanceof Custom_Service ) {
+				$service += $integration->details();
+				if ( '' !== $only ) {
+					$service['definition'] = array_diff_key( $integration->definition(), array( 'token' => 1 ) );
+				}
+			}
+			$services[] = $service;
 		}
 
 		return array(
@@ -843,6 +925,8 @@ class Flow_Abilities extends Registrar {
 						$recipients = is_wp_error( $test ) ? array() : Connection_Store::recipients( $id );
 						$out       += array(
 							'working'    => ! is_wp_error( $test ),
+							// False when the service offers no harmless request to check the keys with.
+							'checked'    => Connection_Store::is_checked( $id ),
 							'error'      => is_wp_error( $test ) ? $test->get_error_message() : '',
 							'recipients' => is_wp_error( $recipients ) ? array() : $recipients,
 						);
@@ -885,6 +969,7 @@ class Flow_Abilities extends Registrar {
 			'service' => $saved['integration'],
 			'label'   => $saved['label'],
 			'working' => ! is_wp_error( $test ),
+			'checked' => Connection_Store::is_checked( $saved['id'] ),
 			'error'   => is_wp_error( $test ) ? $test->get_error_message() : '',
 		);
 	}
@@ -903,6 +988,38 @@ class Flow_Abilities extends Registrar {
 				'id'      => $id,
 			)
 			: Connection_Store::not_found();
+	}
+
+	/**
+	 * Add or change a service.
+	 *
+	 * @param array|null $input Needs `definition`.
+	 * @return array|WP_Error
+	 */
+	public static function save_service( $input = null ) {
+		$service = Custom_Services::save( $input['definition'] ?? null );
+		if ( is_wp_error( $service ) ) {
+			return $service;
+		}
+		return array(
+			'id'      => $service->id(),
+			'actions' => array_keys( $service->actions() ),
+		) + array_intersect_key( $service->details(), array_flip( array( 'triggers', 'sends_to', 'webhook_url' ) ) );
+	}
+
+	/**
+	 * Delete an added service.
+	 *
+	 * @param array|null $input Needs `id`.
+	 * @return array|WP_Error
+	 */
+	public static function delete_service( $input = null ) {
+		$id      = (string) ( $input['id'] ?? '' );
+		$deleted = Custom_Services::delete( $id );
+		return is_wp_error( $deleted ) ? $deleted : array(
+			'deleted' => true,
+			'id'      => $id,
+		);
 	}
 
 	/**

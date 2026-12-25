@@ -33,8 +33,9 @@ class Integrations {
 		 */
 		$integrations = apply_filters( 'jetpack_flow_integrations', array( new WhatsApp(), new Telegram(), new Messenger(), new Social(), new Google_Drive() ) );
 
-		$keyed = array();
-		foreach ( (array) $integrations as $integration ) {
+		$keyed        = array();
+		$integrations = array_merge( array_values( (array) $integrations ), array_values( Custom_Services::all() ) );
+		foreach ( $integrations as $integration ) {
 			if ( $integration instanceof Integration ) {
 				$keyed[ $integration->id() ] = $integration;
 			}

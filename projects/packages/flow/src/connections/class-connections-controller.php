@@ -114,6 +114,50 @@ class Connections_Controller {
 				'permission_callback' => $can,
 			)
 		);
+
+		register_rest_route(
+			REST_Controller::API_NAMESPACE,
+			'/services',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( __CLASS__, 'add_service' ),
+				'permission_callback' => $can,
+				'args'                => array(
+					'description' => array(
+						'type'    => 'string',
+						'default' => '',
+					),
+					'docs_url'    => array(
+						'type'    => 'string',
+						'default' => '',
+					),
+					'definition'  => array( 'type' => 'object' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			REST_Controller::API_NAMESPACE,
+			'/services/(?P<id>other_[a-z0-9_]+)',
+			array(
+				'methods'             => WP_REST_Server::DELETABLE,
+				'callback'            => static function ( $request ) {
+					$deleted = Custom_Services::delete( $request['id'] );
+					return rest_ensure_response( is_wp_error( $deleted ) ? $deleted : array( 'deleted' => true ) );
+				},
+				'permission_callback' => $can,
+			)
+		);
+
+		register_rest_route(
+			REST_Controller::API_NAMESPACE,
+			'/services/hook/(?P<token>[a-f0-9]{64})',
+			array(
+				'methods'             => WP_REST_Server::READABLE . ', ' . WP_REST_Server::CREATABLE,
+				'callback'            => array( Custom_Services::class, 'receive' ),
+				'permission_callback' => '__return_true', // The long secret in the URL is the credential.
+			)
+		);
 	}
 
 	/**
@@ -130,9 +174,22 @@ class Connections_Controller {
 				'storage'       => $integration->storage(),
 				'fields'        => $integration->connection_fields(),
 				'plan_required' => ! Plan::has( $integration->plan_feature() ),
-			);
+			) + ( $integration instanceof Custom_Service ? $integration->details() : array() );
 		}
 		return rest_ensure_response( $out );
+	}
+
+	/**
+	 * Add a service from a complete definition, or let AI write one.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public static function add_service( $request ) {
+		$service = $request['definition']
+			? Custom_Services::save( $request['definition'] )
+			: Custom_Services::draft( $request['description'], $request['docs_url'] );
+		return rest_ensure_response( is_wp_error( $service ) ? $service : array( 'id' => $service->id() ) );
 	}
 
 	/**
@@ -186,6 +243,7 @@ class Connections_Controller {
 		return rest_ensure_response(
 			array(
 				'ok'         => true,
+				'checked'    => Connection_Store::is_checked( (int) $request['id'] ),
 				'recipients' => is_wp_error( $recipients ) ? array() : $recipients,
 			)
 		);

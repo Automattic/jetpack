@@ -287,6 +287,7 @@ class Catalog {
 		);
 
 		$triggers += Triggers\Custom_Triggers::catalog();
+		$triggers += Connections\Custom_Services::triggers();
 
 		/**
 		 * Filters the Flow trigger catalog.

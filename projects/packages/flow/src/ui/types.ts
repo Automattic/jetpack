@@ -23,7 +23,9 @@ export type Product =
 	| 'openai'
 	| 'messenger'
 	| 'telegram'
-	| 'whatsapp';
+	| 'whatsapp'
+	/** A service added by description. */
+	| `other_${ string }`;
 
 export type CatalogItem = {
 	id: string;
@@ -90,6 +92,13 @@ export type Integration = {
 		required?: boolean;
 		secret?: boolean;
 	}[];
+	/** Added by description, so the rest is set. */
+	custom?: boolean;
+	description?: string;
+	/** Hosts its requests go to. */
+	sends_to?: string[];
+	/** Where the service sends its events; empty when it sends none. */
+	webhook_url?: string;
 };
 
 /** A saved account of a service. Secret fields are never sent to the browser. */

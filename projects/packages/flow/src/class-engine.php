@@ -174,6 +174,16 @@ class Engine {
 	}
 
 	/**
+	 * Give the steps after the current one more tokens.
+	 *
+	 * @param array<string,scalar> $outputs Token values.
+	 * @return void
+	 */
+	public static function add_outputs( $outputs ) {
+		self::$outputs = $outputs + self::$outputs;
+	}
+
+	/**
 	 * Run one step.
 	 *
 	 * @param array $step    Step with `type` and `config`.

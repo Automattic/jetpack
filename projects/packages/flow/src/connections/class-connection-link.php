@@ -207,7 +207,12 @@ class Connection_Link {
 	 * @return string HTML.
 	 */
 	private static function form( $integration, $link, $error ) {
-		$html = '<p>' . esc_html__( 'Your keys are saved encrypted on this site. They are not sent to the chat.', 'jetpack-flow-pkg' ) . '</p>';
+		$html     = '<p>' . esc_html__( 'Your keys are saved encrypted on this site. They are not sent to the chat.', 'jetpack-flow-pkg' ) . '</p>';
+		$sends_to = $integration instanceof Custom_Service ? $integration->details()['sends_to'] : array();
+		if ( $sends_to ) {
+			/* translators: %s: list of domains. */
+			$html .= '<p>' . esc_html( sprintf( __( 'This site will send them only to: %s', 'jetpack-flow-pkg' ), implode( ', ', $sends_to ) ) ) . '</p>';
+		}
 		if ( $error ) {
 			$html .= '<p class="error" role="alert">' . esc_html( $error->get_error_message() ) . '</p>';
 		}

@@ -59,10 +59,21 @@ export const deleteConnection = ( id: number ) =>
 
 /** Check a connection with its service, and list who it can send to where the service tells. */
 export const testConnection = ( id: number ) =>
-	apiFetch< { recipients: Option[] } >( {
+	apiFetch< { recipients: Option[]; checked: boolean } >( {
 		path: `${ BASE }/connections/${ id }/test`,
 		method: 'POST',
 	} );
+
+/** Let the site's AI add a service from a description and, optionally, its documentation. */
+export const addService = ( description: string, docsUrl: string ) =>
+	apiFetch< { id: string } >( {
+		path: `${ BASE }/services`,
+		method: 'POST',
+		data: { description, docs_url: docsUrl },
+	} );
+
+export const deleteService = ( id: string ) =>
+	apiFetch( { path: `${ BASE }/services/${ id }`, method: 'DELETE' } );
 
 /** Install a missing plugin from WordPress.org, or activate an installed one. */
 export async function installAndActivate( slug: string, file: string, status: string ) {

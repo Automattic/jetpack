@@ -1,5 +1,5 @@
 import JetpackLogo from '@automattic/jetpack-components/jetpack-logo';
-import { Icon, wordpress } from '@wordpress/icons';
+import { Icon, plugins, wordpress } from '@wordpress/icons';
 import type { Product } from '../types';
 
 const SIZE = 20;
@@ -212,7 +212,11 @@ export function ProductIcon( { product, size = SIZE }: { product: Product; size?
 		default:
 			return (
 				<Disc color="#2c3338" size={ size }>
-					<Icon icon={ wordpress } size={ Math.round( size * 0.75 ) } fill="#fff" />
+					{ product?.startsWith( 'other_' ) ? (
+						<Icon icon={ plugins } size={ Math.round( size * 0.75 ) } stroke="#fff" />
+					) : (
+						<Icon icon={ wordpress } size={ Math.round( size * 0.75 ) } fill="#fff" />
+					) }
 				</Disc>
 			);
 	}

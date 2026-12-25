@@ -106,6 +106,24 @@ abstract class Integration {
 	}
 
 	/**
+	 * Whether test() asks the service, rather than only checking the shape of the values.
+	 *
+	 * @return bool
+	 */
+	public function can_test() {
+		return true;
+	}
+
+	/**
+	 * Fields that decide where requests go. Changing one means entering the secrets again.
+	 *
+	 * @return string[]
+	 */
+	public function destination_fields() {
+		return array();
+	}
+
+	/**
 	 * The account's own name, such as a bot's, which tells several connections apart.
 	 *
 	 * @param array $credentials Settings and secrets keyed by field name.

@@ -159,7 +159,7 @@ class Connection_Store {
 			return $integration;
 		}
 		$current = $id ? self::credentials( $id ) : array();
-		$fields += is_wp_error( $current ) ? array() : $current;
+		$fields  = self::merge( $integration, is_wp_error( $current ) ? array() : $current, $fields );
 		foreach ( $integration->connection_fields() as $field ) {
 			if ( ! empty( $field['required'] ) && '' === ( $fields[ $field['name'] ] ?? '' ) ) {
 				return self::missing( $field );
@@ -201,7 +201,26 @@ class Connection_Store {
 			// Unreadable secrets must be entered again, but the plain settings are still good.
 			$current = $connection['settings'];
 		}
-		return self::write( $integration, $id, array_merge( $current, $fields ) );
+		return self::write( $integration, $id, self::merge( $integration, $current, $fields ) );
+	}
+
+	/**
+	 * Add saved values to changed ones. Saved secrets never follow a change of address.
+	 *
+	 * @param Integration $integration Service.
+	 * @param array       $current     Saved values.
+	 * @param array       $fields      Changed values.
+	 * @return array
+	 */
+	private static function merge( $integration, $current, $fields ) {
+		foreach ( $integration->destination_fields() as $name ) {
+			if ( isset( $fields[ $name ] ) && trim( (string) $fields[ $name ] ) !== ( $current[ $name ] ?? '' ) ) {
+				$secrets = array_column( array_filter( $integration->connection_fields(), static fn( $field ) => ! empty( $field['secret'] ) ), 'name' );
+				$current = array_diff_key( $current, array_flip( $secrets ) );
+				break;
+			}
+		}
+		return array_merge( $current, $fields );
 	}
 
 	/**
@@ -229,6 +248,17 @@ class Connection_Store {
 		return $integration
 			? $integration->test( $credentials )
 			: new \WP_Error( 'unknown_integration', __( 'Unknown service.', 'jetpack-flow-pkg' ), array( 'status' => 400 ) );
+	}
+
+	/**
+	 * Whether test() really asked the service, for a message that does not promise too much.
+	 *
+	 * @param int $id Connection ID.
+	 * @return bool
+	 */
+	public static function is_checked( $id ) {
+		$integration = Integrations::get( self::get( $id )['integration'] ?? '' );
+		return $integration && $integration->can_test();
 	}
 
 	/**

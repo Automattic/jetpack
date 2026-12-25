@@ -10,6 +10,8 @@ import {
 import { ConnectionDialog } from '../../src/ui/components/connection-dialog';
 import { FlowPage } from '../../src/ui/components/flow-page';
 import { ProductIcon } from '../../src/ui/components/product-icon';
+import { ServiceDetails } from '../../src/ui/components/service-details';
+import { ServiceDialog } from '../../src/ui/components/service-dialog';
 import type { Connection, Integration, Product } from '../../src/ui/types';
 import '../../src/ui/style.scss';
 
@@ -34,7 +36,13 @@ function ConnectionRow( {
 		setTesting( true );
 		setResult( null );
 		try {
-			const { recipients } = await testConnection( connection.id );
+			const { recipients, checked } = await testConnection( connection.id );
+			const works = checked
+				? __( 'The connection works.', 'jetpack-flow-pkg' )
+				: __(
+						'The details look right. This service can only be fully tested by sending something from a flow.',
+						'jetpack-flow-pkg'
+					);
 			setResult( {
 				ok: true,
 				text: recipients.length
@@ -43,7 +51,7 @@ function ConnectionRow( {
 							__( 'The connection works. It can send to: %s', 'jetpack-flow-pkg' ),
 							recipients.map( ( { label, value } ) => `${ label } (${ value })` ).join( ', ' )
 						)
-					: __( 'The connection works.', 'jetpack-flow-pkg' ),
+					: works,
 			} );
 		} catch ( error ) {
 			setResult( { ok: false, text: errorText( error ) } );
@@ -116,12 +124,17 @@ function ConnectionsStage() {
 	const [ error, setError ] = useState( '' );
 
 	const reload = useCallback( () => fetchConnections().then( setConnections ), [] );
+	const reloadServices = useCallback(
+		() =>
+			fetchIntegrations().then( all =>
+				setIntegrations( all.filter( ( { storage } ) => storage === 'site' ) )
+			),
+		[]
+	);
 
 	useEffect( () => {
-		Promise.all( [ fetchIntegrations(), reload() ] )
-			.then( ( [ all ] ) => setIntegrations( all.filter( ( { storage } ) => storage === 'site' ) ) )
-			.catch( e => setError( errorText( e ) ) );
-	}, [ reload ] );
+		Promise.all( [ reloadServices(), reload() ] ).catch( e => setError( errorText( e ) ) );
+	}, [ reload, reloadServices ] );
 
 	return (
 		<FlowPage tab="connections">
@@ -148,16 +161,27 @@ function ConnectionsStage() {
 										<ProductIcon product={ integration.id as Product } size={ 24 } />
 										<Card.Title>{ integration.label }</Card.Title>
 									</Stack>
-									<ConnectionDialog
-										integration={ integration }
-										another={ own.length > 0 }
-										onSaved={ reload }
-									/>
+									{ ( ! integration.custom ||
+										!! integration.sends_to?.length ||
+										integration.fields.length > 0 ) && (
+										<ConnectionDialog
+											integration={ integration }
+											another={ own.length > 0 }
+											onSaved={ reload }
+										/>
+									) }
 								</Stack>
 							</Card.Header>
 							<Card.Content>
 								<Stack direction="column" gap="md">
-									{ own.length === 0 && (
+									{ integration.custom && (
+										<ServiceDetails
+											service={ integration }
+											connected={ own.length > 0 }
+											onDeleted={ reloadServices }
+										/>
+									) }
+									{ own.length === 0 && ! integration.custom && (
 										<Text>{ __( 'Not connected yet.', 'jetpack-flow-pkg' ) }</Text>
 									) }
 									{ own.map( connection => (
@@ -173,6 +197,27 @@ function ConnectionsStage() {
 						</Card.Root>
 					);
 				} ) }
+				{ integrations && (
+					<Card.Root>
+						<Card.Header>
+							<Stack align="center" justify="space-between" gap="sm">
+								<Stack align="center" gap="sm">
+									<ProductIcon product="other_" size={ 24 } />
+									<Card.Title>{ __( 'Other', 'jetpack-flow-pkg' ) }</Card.Title>
+								</Stack>
+								<ServiceDialog onAdded={ reloadServices } />
+							</Stack>
+						</Card.Header>
+						<Card.Content>
+							<Text>
+								{ __(
+									'Connect anything else that has an API or webhooks, such as Zapier. Describe it here, or ask an AI app connected to your site to add it.',
+									'jetpack-flow-pkg'
+								) }
+							</Text>
+						</Card.Content>
+					</Card.Root>
+				) }
 			</Stack>
 		</FlowPage>
 	);
