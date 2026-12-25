@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Keep the sqlite test database in memory where possible, and block requests to external hosts that a test did not mock.
