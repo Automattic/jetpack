@@ -1364,6 +1364,60 @@ class Jetpack_Gutenberg_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Block registration waits for rendering only on requests that never edit or list blocks.
+	 *
+	 * @dataProvider provider_can_defer_registration
+	 *
+	 * @param string $request_uri The REQUEST_URI to simulate.
+	 * @param string $admin_page  Admin page file name, or an empty string for a front-end request.
+	 * @param bool   $expected    Whether registration can wait.
+	 */
+	#[DataProvider( 'provider_can_defer_registration' )]
+	public function test_can_defer_registration( $request_uri, $admin_page, $expected ) {
+		$had_uri  = isset( $_SERVER['REQUEST_URI'] );
+		$original = $had_uri ? $_SERVER['REQUEST_URI'] : null;
+		$pagenow  = $GLOBALS['pagenow'] ?? null;
+
+		$_SERVER['REQUEST_URI'] = $request_uri;
+		if ( '' !== $admin_page ) {
+			set_current_screen( 'dashboard' );
+			$GLOBALS['pagenow'] = $admin_page; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		}
+		try {
+			$this->assertSame( $expected, Jetpack_Gutenberg::can_defer_registration() );
+		} finally {
+			set_current_screen( 'front' );
+			$GLOBALS['pagenow'] = $pagenow; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+			if ( $had_uri ) {
+				$_SERVER['REQUEST_URI'] = $original;
+			} else {
+				unset( $_SERVER['REQUEST_URI'] );
+			}
+		}
+	}
+
+	/**
+	 * Data provider for test_can_defer_registration().
+	 *
+	 * @return array
+	 */
+	public static function provider_can_defer_registration() {
+		return array(
+			'front end'          => array( '/sample-page/', '', true ),
+			'REST request'       => array( '/wp-json/wp/v2/block-types', '', false ),
+			'Posts list'         => array( '/wp-admin/edit.php', 'edit.php', true ),
+			'Dashboard'          => array( '/wp-admin/', 'index.php', true ),
+			'Plugins list'       => array( '/wp-admin/plugins.php', 'plugins.php', true ),
+			'post editor'        => array( '/wp-admin/post-new.php', 'post-new.php', false ),
+			'site editor'        => array( '/wp-admin/site-editor.php', 'site-editor.php', false ),
+			'widgets editor'     => array( '/wp-admin/widgets.php', 'widgets.php', false ),
+			'Customizer'         => array( '/wp-admin/customize.php', 'customize.php', false ),
+			'plugin-owned page'  => array( '/wp-admin/admin.php?page=x', 'admin.php', false ),
+			'background request' => array( '/wp-admin/admin-ajax.php', 'admin-ajax.php', false ),
+		);
+	}
+
+	/**
 	 * Run load_block_editor_extensions() against a fixture extension and return its
 	 * entry from get_availability().
 	 *

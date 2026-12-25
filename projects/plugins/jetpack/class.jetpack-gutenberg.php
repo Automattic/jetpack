@@ -1055,6 +1055,10 @@ class Jetpack_Gutenberg {
 	 */
 	public static function load_independent_blocks() {
 		if ( self::should_load() ) {
+			if ( self::can_defer_registration() ) {
+				Blocks::defer_registration();
+			}
+
 			/**
 			 * Look for files that match our list of available Jetpack Gutenberg extensions (blocks and plugins).
 			 * If available, load them.
@@ -1373,6 +1377,36 @@ class Jetpack_Gutenberg {
 		}
 
 		return false;
+	}
+
+	/**
+	 * Whether blocks can wait to be registered until a page renders them.
+	 *
+	 * True on front-end pages, and on the WordPress admin screens below, which never edit or list blocks.
+	 * Any other admin screen can host an editor, so it keeps the complete list of blocks.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return bool
+	 */
+	public static function can_defer_registration() {
+		if ( is_admin() ) {
+			$screens   = array( 'index.php', 'edit.php', 'edit-comments.php', 'edit-tags.php', 'plugins.php', 'plugin-install.php', 'themes.php', 'upload.php', 'users.php', 'profile.php', 'tools.php', 'update-core.php', 'options-general.php', 'options-writing.php', 'options-reading.php', 'options-discussion.php', 'options-media.php', 'options-permalink.php' );
+			$can_defer = in_array( $GLOBALS['pagenow'] ?? '', $screens, true );
+		} else {
+			$can_defer = ! self::is_block_editor_context();
+		}
+
+		/**
+		 * Filter whether Jetpack registers its blocks only when a page renders them.
+		 *
+		 * @module blocks
+		 *
+		 * @since $$next-version$$
+		 *
+		 * @param bool $can_defer False to register every block on each request.
+		 */
+		return (bool) apply_filters( 'jetpack_defer_block_registration', $can_defer );
 	}
 
 	/**
