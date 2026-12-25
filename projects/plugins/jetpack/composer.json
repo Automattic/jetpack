@@ -59,6 +59,7 @@
 		"automattic/jetpack-protect": "@dev",
 		"automattic/jetpack-publicize": "@dev",
 		"automattic/jetpack-redirect": "@dev",
+		"automattic/jetpack-release-control": "@dev",
 		"automattic/jetpack-roles": "@dev",
 		"automattic/jetpack-search": "@dev",
 		"automattic/jetpack-seo": "@dev",
