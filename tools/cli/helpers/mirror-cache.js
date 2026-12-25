@@ -98,7 +98,9 @@ export async function computeMirrorKeys( dependencies, buildBase ) {
 			)
 		),
 	] );
-	const env = sha( JSON.stringify( [ shared, versions, npath.resolve( buildBase ) ] ) );
+	// `js-packages/charts` hashes absolute paths into its class names, so the checkout path counts.
+	const paths = [ process.cwd(), npath.resolve( buildBase ) ];
+	const env = sha( JSON.stringify( [ shared, versions, paths ] ) );
 
 	const files = new Map();
 	for ( const line of tree ) {
