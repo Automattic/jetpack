@@ -1,0 +1,6 @@
+[github-actions/repo-gardening, github-actions/required-review, github-actions/test-results-to-slack, js-packages/ai-client, js-packages/analytics, js-packages/announcements, js-packages/api, js-packages/babel-plugin-replace-textdomain, js-packages/boost-score-api, js-packages/charts, js-packages/components, js-packages/config, js-packages/connection, js-packages/critical-css-gen, js-packages/eslint-changed, js-packages/eslint-config-target-es, js-packages/eslint-plugin-composer-json, js-packages/i18n-check-webpack-plugin, js-packages/i18n-loader-webpack-plugin, js-packages/idc, js-packages/image-guide, js-packages/jetpack-shared-stores, js-packages/licensing, js-packages/number-formatters, js-packages/partner-coupon, js-packages/premium-analytics-sdk, js-packages/react-data-sync-client, js-packages/remove-asset-webpack-plugin, js-packages/scan, js-packages/script-data, js-packages/shared-extension-utils, js-packages/social-logos, js-packages/social-previews, js-packages/storybook, js-packages/webpack-config, plugins/videopress]
+Significance: patch
+Type: changed
+Comment: Take npm dependency versions from the shared pnpm catalog. The published versions are the same.
+
+
