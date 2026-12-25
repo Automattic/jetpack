@@ -47,8 +47,9 @@ export interface ReportPageLayoutProps {
 	/** Date-filter controller, from `useReportDateFilters`. Omit on a report with no date window. */
 	dateFilters?: ReportDateFilters;
 	/**
-	 * Offer All time. Only for a report whose query adds `getReportWindowParams()` and whose
-	 * endpoint reads `num: -1` as the whole history: `stats/video-plays` reads it as one day.
+	 * Offer All time, whose `from` is a placeholder. Only for a report whose query replaces it: with
+	 * `getReportWindowParams()`, where the endpoint reads `num: -1` as the whole history
+	 * (`stats/video-plays` reads it as one day), or with `edgeWindow()`, which cuts it to the days kept.
 	 */
 	withAllTime?: boolean;
 	/** Internal tab bar for pages with multiple views (e.g. Posts & Pages / Archives). */
