@@ -120,13 +120,12 @@ class Connection_Store {
 	 * Create a connection.
 	 *
 	 * @param string $integration_id Service ID.
-	 * @param string $label          Name to tell accounts apart; defaults to the service's name.
 	 * @param array  $fields         Values keyed by connection field name.
 	 * @return array|\WP_Error The saved connection.
 	 */
-	public static function create( $integration_id, $label, $fields ) {
+	public static function create( $integration_id, $fields ) {
 		$integration = self::connectable( $integration_id );
-		return is_wp_error( $integration ) ? $integration : self::write( $integration, 0, $label, $fields );
+		return is_wp_error( $integration ) ? $integration : self::write( $integration, 0, $fields );
 	}
 
 	/**
@@ -183,12 +182,11 @@ class Connection_Store {
 	/**
 	 * Change a connection. Fields left out keep their current value.
 	 *
-	 * @param int         $id     Connection ID.
-	 * @param string|null $label  New name, or null to keep it.
-	 * @param array       $fields Values keyed by connection field name.
+	 * @param int   $id     Connection ID.
+	 * @param array $fields Values keyed by connection field name.
 	 * @return array|\WP_Error The saved connection.
 	 */
-	public static function update( $id, $label, $fields ) {
+	public static function update( $id, $fields ) {
 		$connection = self::get( $id );
 		if ( ! $connection ) {
 			return self::not_found();
@@ -203,7 +201,7 @@ class Connection_Store {
 			// Unreadable secrets must be entered again, but the plain settings are still good.
 			$current = $connection['settings'];
 		}
-		return self::write( $integration, $id, $label ?? $connection['label'], array_merge( $current, $fields ) );
+		return self::write( $integration, $id, array_merge( $current, $fields ) );
 	}
 
 	/**
@@ -277,15 +275,44 @@ class Connection_Store {
 	}
 
 	/**
+	 * The account's own name, numbered if another connection has it.
+	 *
+	 * @param Integration $integration Service.
+	 * @param int         $id          Connection being named, or 0.
+	 * @param array       $credentials Settings and secrets.
+	 * @return string
+	 */
+	private static function name( $integration, $id, $credentials ) {
+		$name    = sanitize_text_field( $integration->account_name( $credentials ) );
+		$current = self::get( $id );
+		if ( '' === $name && $current ) {
+			return $current['label'];
+		}
+		$name  = '' === $name ? $integration->label() : $name;
+		$taken = array();
+		foreach ( self::all() as $connection ) {
+			if ( $connection['id'] !== $id ) {
+				$taken[] = $connection['label'];
+			}
+		}
+		$label  = $name;
+		$number = 2;
+		while ( in_array( $label, $taken, true ) ) {
+			$label = $name . ' ' . $number;
+			++$number;
+		}
+		return $label;
+	}
+
+	/**
 	 * Validate and save.
 	 *
 	 * @param Integration $integration Service.
 	 * @param int         $id          Connection ID, or 0 to create.
-	 * @param string      $label       Name.
 	 * @param array       $fields      Complete set of field values.
 	 * @return array|\WP_Error
 	 */
-	private static function write( $integration, $id, $label, $fields ) {
+	private static function write( $integration, $id, $fields ) {
 		$settings = array();
 		$secrets  = array();
 		foreach ( $integration->connection_fields() as $field ) {
@@ -308,11 +335,10 @@ class Connection_Store {
 			return $encrypted;
 		}
 
-		$label = sanitize_text_field( $label );
-		$post  = array(
+		$post = array(
 			'post_type'   => self::POST_TYPE,
 			'post_status' => 'private',
-			'post_title'  => '' === $label ? $integration->label() : $label,
+			'post_title'  => self::name( $integration, $id, $settings + $secrets ),
 		);
 		if ( $id ) {
 			$post['ID'] = $id;

@@ -125,7 +125,22 @@ class WhatsApp extends Integration {
 	 * @return true|\WP_Error
 	 */
 	public function test( $credentials ) {
-		return $this->request( 'GET', '?fields=display_phone_number', $credentials );
+		$result = $this->request( 'GET', '?fields=display_phone_number', $credentials );
+		return is_wp_error( $result ) ? $result : true;
+	}
+
+	/**
+	 * The business's name and phone number.
+	 *
+	 * @param array $credentials Settings and secrets.
+	 * @return string
+	 */
+	public function account_name( $credentials ) {
+		$account = $this->request( 'GET', '?fields=verified_name,display_phone_number', $credentials );
+		if ( is_wp_error( $account ) || empty( $account['display_phone_number'] ) ) {
+			return '';
+		}
+		return trim( ( $account['verified_name'] ?? '' ) . ' (' . $account['display_phone_number'] . ')' );
 	}
 
 	/**
@@ -177,7 +192,8 @@ class WhatsApp extends Integration {
 			$body['text'] = array( 'body' => $config['message'] );
 		}
 
-		return $this->request( 'POST', '/messages', $credentials, $body );
+		$result = $this->request( 'POST', '/messages', $credentials, $body );
+		return is_wp_error( $result ) ? $result : true;
 	}
 
 	/**
@@ -187,7 +203,7 @@ class WhatsApp extends Integration {
 	 * @param string     $path        Path or query after the phone number ID.
 	 * @param array      $credentials Settings and secrets.
 	 * @param array|null $body        JSON body.
-	 * @return true|\WP_Error
+	 * @return array|\WP_Error The response.
 	 */
 	private function request( $method, $path, $credentials, $body = null ) {
 		$args = array(
@@ -208,10 +224,10 @@ class WhatsApp extends Integration {
 		}
 
 		$status = (int) wp_remote_retrieve_response_code( $response );
+		$data   = json_decode( wp_remote_retrieve_body( $response ), true );
 		if ( $status >= 200 && $status < 300 ) {
-			return true;
+			return is_array( $data ) ? $data : array();
 		}
-		$data    = json_decode( wp_remote_retrieve_body( $response ), true );
 		$message = $data['error']['message'] ?? '';
 		return new \WP_Error(
 			'whatsapp_error',

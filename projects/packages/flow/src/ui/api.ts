@@ -45,14 +45,13 @@ export const fetchConnections = () => apiFetch< Connection[] >( { path: `${ BASE
 
 export const saveConnection = (
 	integration: string,
-	label: string,
 	fields: Record< string, string >,
 	id?: number
 ) =>
 	apiFetch< Connection >( {
 		path: id ? `${ BASE }/connections/${ id }` : `${ BASE }/connections`,
 		method: id ? 'PUT' : 'POST',
-		data: { integration, label, fields },
+		data: { integration, fields },
 	} );
 
 export const deleteConnection = ( id: number ) =>

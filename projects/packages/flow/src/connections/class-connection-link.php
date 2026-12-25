@@ -47,18 +47,16 @@ class Connection_Link {
 	 * Make a link.
 	 *
 	 * @param string $service Service ID, when adding a connection.
-	 * @param string $label   Name to tell accounts apart.
 	 * @param int    $id      Connection to change, or 0 to add one.
 	 * @return array{url:string,expires:string}|\WP_Error
 	 */
-	public static function create( $service, $label = '', $id = 0 ) {
+	public static function create( $service, $id = 0 ) {
 		if ( $id ) {
 			$connection = Connection_Store::get( $id );
 			if ( ! $connection ) {
 				return Connection_Store::not_found();
 			}
 			$service = $connection['integration'];
-			$label   = '' === $label ? $connection['label'] : $label;
 		}
 		$integration = Connection_Store::connectable( $service );
 		if ( is_wp_error( $integration ) ) {
@@ -68,7 +66,6 @@ class Connection_Link {
 		$token = bin2hex( random_bytes( 32 ) );
 		$link  = array(
 			'service' => $service,
-			'label'   => $label,
 			'id'      => $id,
 			'user'    => get_current_user_id(),
 			'expires' => time() + self::LIFETIME,
@@ -114,8 +111,8 @@ class Connection_Link {
 		$result = Connection_Store::check( $link['service'], $link['id'], $fields );
 		if ( ! is_wp_error( $result ) ) {
 			$result = $link['id']
-				? Connection_Store::update( $link['id'], $link['label'], $fields )
-				: Connection_Store::create( $link['service'], $link['label'], $fields );
+				? Connection_Store::update( $link['id'], $fields )
+				: Connection_Store::create( $link['service'], $fields );
 		}
 		if ( is_wp_error( $result ) ) {
 			set_transient( self::key( $token ), $link, max( 1, $link['expires'] - time() ) );
@@ -180,11 +177,13 @@ class Connection_Link {
 		} elseif ( is_array( $result ) ) {
 			/* translators: %s: service name, such as WhatsApp. */
 			$title = sprintf( __( '%s is connected', 'jetpack-flow-pkg' ), $integration->label() );
-			$body  = '<p>' . esc_html__( 'You can close this page and go back to your chat.', 'jetpack-flow-pkg' ) . '</p>';
+			/* translators: %s: name of the connection. */
+			$body = '<p>' . esc_html( sprintf( __( 'It is saved as “%s”.', 'jetpack-flow-pkg' ), $result['label'] ) ) . '</p>'
+				. '<p>' . esc_html__( 'You can close this page and go back to your chat.', 'jetpack-flow-pkg' ) . '</p>';
 		} else {
 			/* translators: %s: service name, such as WhatsApp. */
 			$title = sprintf( __( 'Connect %s', 'jetpack-flow-pkg' ), $integration->label() );
-			$body  = self::form( $integration, (bool) $link['id'], $result );
+			$body  = self::form( $integration, $link, $result );
 		}
 
 		$host = (string) wp_parse_url( home_url(), PHP_URL_HOST );
@@ -203,11 +202,11 @@ class Connection_Link {
 	 * The form.
 	 *
 	 * @param Integration    $integration Service.
-	 * @param bool           $editing     Whether the connection exists.
+	 * @param array          $link        Link.
 	 * @param \WP_Error|null $error       Why the last try failed.
 	 * @return string HTML.
 	 */
-	private static function form( $integration, $editing, $error ) {
+	private static function form( $integration, $link, $error ) {
 		$html = '<p>' . esc_html__( 'Your keys are saved encrypted on this site. They are not sent to the chat.', 'jetpack-flow-pkg' ) . '</p>';
 		if ( $error ) {
 			$html .= '<p class="error" role="alert">' . esc_html( $error->get_error_message() ) . '</p>';
@@ -221,13 +220,13 @@ class Connection_Link {
 				esc_html( $field['label'] ),
 				esc_attr( $field['name'] ),
 				empty( $field['secret'] ) ? 'text' : 'password',
-				! empty( $field['required'] ) && ! $editing ? ' required' : '',
+				! empty( $field['required'] ) && ! $link['id'] ? ' required' : '',
 				empty( $field['help'] ) ? '' : ' aria-describedby="' . esc_attr( $id ) . '-help"',
 				empty( $field['help'] ) ? '' : '<small id="' . esc_attr( $id ) . '-help">' . esc_html( $field['help'] ) . '</small>',
 				empty( $field['secret'] ) ? '' : self::reveal_button( $id, $field['label'] )
 			);
 		}
-		if ( $editing ) {
+		if ( $link['id'] ) {
 			$html .= '<p>' . esc_html__( 'Leave a field empty to keep its saved value.', 'jetpack-flow-pkg' ) . '</p>';
 		}
 		return $html . '<button type="submit"><span class="label">' . esc_html__( 'Connect', 'jetpack-flow-pkg' ) . '</span><svg class="spinner" viewBox="0 0 24 24" aria-hidden="true"><path d="m 12 0 a 12 12 0 0 1 0 24"/></svg></button>'

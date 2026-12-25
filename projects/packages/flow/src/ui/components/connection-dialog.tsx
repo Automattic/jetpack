@@ -10,16 +10,17 @@ type Props = {
 	integration: Integration;
 	/** The connection to edit; leave out to add one. */
 	connection?: Connection;
+	/** Whether the service already has a connection. */
+	another?: boolean;
 	onSaved: () => Promise< void >;
 };
 
 /** Button and dialog for entering a service's keys. The keys are checked with the service on save. */
-export function ConnectionDialog( { integration, connection, onSaved }: Props ) {
+export function ConnectionDialog( { integration, connection, another, onSaved }: Props ) {
 	const formId = useId();
 	const [ open, setOpen ] = useState( false );
 	// Set once saved, so that correcting a refused key does not add a second connection.
 	const [ savedId, setSavedId ] = useState( connection?.id );
-	const [ label, setLabel ] = useState( '' );
 	const [ fields, setFields ] = useState< Record< string, string > >( {} );
 	const [ saving, setSaving ] = useState( false );
 	const [ error, setError ] = useState( '' );
@@ -27,7 +28,6 @@ export function ConnectionDialog( { integration, connection, onSaved }: Props ) 
 	const onOpenChange = ( next: boolean ) => {
 		if ( next ) {
 			setSavedId( connection?.id );
-			setLabel( connection?.label ?? '' );
 			setFields( { ...connection?.settings } );
 			setError( '' );
 		} else {
@@ -48,7 +48,7 @@ export function ConnectionDialog( { integration, connection, onSaved }: Props ) 
 						value !== '' || ! integration.fields.find( f => f.name === name )?.secret
 				)
 			);
-			const saved = await saveConnection( integration.id, label, values, savedId );
+			const saved = await saveConnection( integration.id, values, savedId );
 			setSavedId( saved.id );
 			await onSaved();
 			await testConnection( saved.id );
@@ -61,21 +61,32 @@ export function ConnectionDialog( { integration, connection, onSaved }: Props ) 
 		setSaving( false );
 	};
 
+	const newText = another
+		? __( 'Connect another', 'jetpack-flow-pkg' )
+		: __( 'Connect', 'jetpack-flow-pkg' );
+	const triggerText = connection ? __( 'Edit', 'jetpack-flow-pkg' ) : newText;
+
 	return (
 		<Dialog.Root open={ open } onOpenChange={ onOpenChange }>
 			<Dialog.Trigger
 				render={ <Button variant={ connection ? 'minimal' : 'outline' } size="compact" /> }
 			>
-				{ connection ? __( 'Edit', 'jetpack-flow-pkg' ) : __( 'Connect', 'jetpack-flow-pkg' ) }
+				{ triggerText }
 			</Dialog.Trigger>
 			<Dialog.Popup>
 				<Dialog.Header>
 					<Dialog.Title>
-						{ sprintf(
-							/* translators: %s: service name, such as WhatsApp. */
-							__( 'Connect %s', 'jetpack-flow-pkg' ),
-							integration.label
-						) }
+						{ connection
+							? sprintf(
+									/* translators: %s: name of a connection. */
+									__( 'Edit “%s”', 'jetpack-flow-pkg' ),
+									connection.label
+								)
+							: sprintf(
+									/* translators: %s: service name, such as WhatsApp. */
+									__( 'Connect %s', 'jetpack-flow-pkg' ),
+									integration.label
+								) }
 					</Dialog.Title>
 					<Dialog.CloseIconButton />
 				</Dialog.Header>
@@ -101,13 +112,6 @@ export function ConnectionDialog( { integration, connection, onSaved }: Props ) 
 									}
 								/>
 							) ) }
-							<InputControl
-								{ ...noAutofill }
-								label={ __( 'Name (optional)', 'jetpack-flow-pkg' ) }
-								description={ __( 'Tells several accounts apart.', 'jetpack-flow-pkg' ) }
-								value={ label }
-								onValueChange={ setLabel }
-							/>
 							{ error && (
 								<Notice.Root intent="error">
 									<Notice.Description>{ error }</Notice.Description>

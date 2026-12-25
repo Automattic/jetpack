@@ -100,6 +100,20 @@ class Telegram extends Integration {
 	}
 
 	/**
+	 * The bot's name and username.
+	 *
+	 * @param array $credentials Settings and secrets.
+	 * @return string
+	 */
+	public function account_name( $credentials ) {
+		$bot = $this->request( 'getMe', $credentials );
+		if ( is_wp_error( $bot ) || empty( $bot['username'] ) ) {
+			return '';
+		}
+		return trim( ( $bot['first_name'] ?? '' ) . ' (@' . $bot['username'] . ')' );
+	}
+
+	/**
 	 * Chats that recently messaged the bot or added it, which is the only way Telegram reveals their IDs.
 	 *
 	 * @param array $credentials Settings and secrets.

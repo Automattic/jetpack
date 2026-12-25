@@ -9,6 +9,7 @@ namespace Automattic\Jetpack\Flow\Connections;
 
 use Automattic\Jetpack\Flow\Abilities\Flow_Abilities;
 use Automattic\Jetpack\Flow\Engine;
+use PHPUnit\Framework\Attributes\Before;
 use PHPUnit\Framework\Attributes\CoversClass;
 use WorDBless\BaseTestCase;
 
@@ -40,6 +41,16 @@ class Connections_Test extends BaseTestCase {
 	private $requests = array();
 
 	/**
+	 * Saving a connection asks the service for its name, which must never reach the network here.
+	 *
+	 * @before
+	 */
+	#[Before]
+	public function block_http() {
+		add_filter( 'pre_http_request', static fn( $pre ) => false === $pre ? new \WP_Error( 'blocked', 'Blocked.' ) : $pre, 99 );
+	}
+
+	/**
 	 * Save a WhatsApp connection.
 	 *
 	 * @return array
@@ -47,7 +58,6 @@ class Connections_Test extends BaseTestCase {
 	private function connect() {
 		return Connection_Store::create(
 			'whatsapp',
-			'Shop',
 			array(
 				'phone_number_id' => '123',
 				'access_token'    => self::TOKEN,
@@ -97,9 +107,8 @@ class Connections_Test extends BaseTestCase {
 	public function test_update_without_the_secret_keeps_it() {
 		$id = $this->connect()['id'];
 
-		$updated = Connection_Store::update( $id, null, array( 'phone_number_id' => '456' ) );
+		Connection_Store::update( $id, array( 'phone_number_id' => '456' ) );
 
-		$this->assertSame( 'Shop', $updated['label'] );
 		$this->assertSame( '456', Connection_Store::credentials( $id )['phone_number_id'] );
 		$this->assertSame( self::TOKEN, Connection_Store::credentials( $id )['access_token'] );
 	}
@@ -118,7 +127,7 @@ class Connections_Test extends BaseTestCase {
 	 * A missing token must be rejected on save rather than fail in the background later.
 	 */
 	public function test_create_requires_every_required_field() {
-		$result = Connection_Store::create( 'whatsapp', '', array( 'phone_number_id' => '123' ) );
+		$result = Connection_Store::create( 'whatsapp', array( 'phone_number_id' => '123' ) );
 		$this->assertSame( 'missing_field', $result->get_error_code() );
 	}
 
@@ -145,12 +154,13 @@ class Connections_Test extends BaseTestCase {
 		);
 
 		$this->assertTrue( $result );
-		$this->assertSame( WhatsApp::API_URL . '123/messages', $this->requests[0]['url'] );
-		$this->assertSame( 'Bearer ' . self::TOKEN, $this->requests[0]['auth'] );
-		$this->assertSame( '35840123', $this->requests[0]['body']['to'] );
+		$request = end( $this->requests );
+		$this->assertSame( WhatsApp::API_URL . '123/messages', $request['url'] );
+		$this->assertSame( 'Bearer ' . self::TOKEN, $request['auth'] );
+		$this->assertSame( '35840123', $request['body']['to'] );
 		$this->assertSame(
 			array( 'Hello there', 'Ann' ),
-			array_column( $this->requests[0]['body']['template']['components'][0]['parameters'], 'text' )
+			array_column( $request['body']['template']['components'][0]['parameters'], 'text' )
 		);
 	}
 
@@ -188,7 +198,7 @@ class Connections_Test extends BaseTestCase {
 				'description' => 'Bad Request: chat not found',
 			)
 		);
-		$connection = Connection_Store::create( 'telegram', '', array( 'bot_token' => '123:abc-DEF_4' ) );
+		$connection = Connection_Store::create( 'telegram', array( 'bot_token' => '123:abc-DEF_4' ) );
 
 		$result = Engine::run_action(
 			'telegram_send_message',
@@ -201,10 +211,11 @@ class Connections_Test extends BaseTestCase {
 		);
 
 		$this->assertSame( 'Bad Request: chat not found', $result->get_error_message() );
-		$this->assertSame( 'https://api.telegram.org/bot123:abc-DEF_4/sendMessage', $this->requests[0]['url'] );
-		$this->assertSame( array( 'chat_id', 'text' ), array_keys( $this->requests[0]['body'] ) );
-		$this->assertStringStartsWith( '<b>Hi</b> ä', $this->requests[0]['body']['text'] );
-		$this->assertLessThanOrEqual( 4096, mb_strlen( $this->requests[0]['body']['text'] ) );
+		$request = end( $this->requests );
+		$this->assertSame( 'https://api.telegram.org/bot123:abc-DEF_4/sendMessage', $request['url'] );
+		$this->assertSame( array( 'chat_id', 'text' ), array_keys( $request['body'] ) );
+		$this->assertStringStartsWith( '<b>Hi</b> ä', $request['body']['text'] );
+		$this->assertLessThanOrEqual( 4096, mb_strlen( $request['body']['text'] ) );
 	}
 
 	/**
@@ -212,7 +223,7 @@ class Connections_Test extends BaseTestCase {
 	 */
 	public function test_telegram_token_stays_out_of_errors() {
 		add_filter( 'pre_http_request', static fn( $pre, $args, $url ) => new \WP_Error( 'http_request_failed', "Could not reach $url" ), 10, 3 );
-		$connection = Connection_Store::create( 'telegram', '', array( 'bot_token' => '123:abc-DEF_4' ) );
+		$connection = Connection_Store::create( 'telegram', array( 'bot_token' => '123:abc-DEF_4' ) );
 
 		$result = Connection_Store::test( $connection['id'] );
 
@@ -319,5 +330,31 @@ class Connections_Test extends BaseTestCase {
 
 		wp_set_current_user( $user );
 		$this->assertSame( 'link_forbidden', $submit() );
+	}
+
+	/**
+	 * Several bots must be tellable apart, and an unreachable service must not cost one its name.
+	 */
+	public function test_connections_are_named_after_their_accounts() {
+		$this->mock_http(
+			200,
+			array(
+				'ok'     => true,
+				'result' => array(
+					'first_name' => 'Shop',
+					'username'   => 'shop_bot',
+				),
+			)
+		);
+		$fields = array( 'bot_token' => '123:abc' );
+
+		$this->assertSame( 'Shop (@shop_bot)', Connection_Store::create( 'telegram', $fields )['label'] );
+		$second = Connection_Store::create( 'telegram', $fields );
+		$this->assertSame( 'Shop (@shop_bot) 2', $second['label'] );
+		$this->assertSame( 'Shop (@shop_bot) 2', Connection_Store::update( $second['id'], array() )['label'] );
+
+		remove_all_filters( 'pre_http_request' );
+		$this->mock_http( 500 );
+		$this->assertSame( 'Shop (@shop_bot) 2', Connection_Store::update( $second['id'], array() )['label'] );
 	}
 }

@@ -438,7 +438,7 @@ class Flow_Abilities extends Registrar {
 			'jetpack-flow/create-connection-link' => array(
 				'label'               => __( 'Get a link to connect a service', 'jetpack-flow-pkg' ),
 				'description'         => __(
-					'The way to connect a service such as WhatsApp or Telegram, or to replace the keys of a connection by passing its id. Returns a link to a page on the person\'s own site where they enter the keys, so the keys never appear in this chat. The link works once, for 15 minutes, and only for a signed-in administrator, so they may have to sign in to the site first. Tell them where to find the keys (the help of each field in jetpack-flow/get-connections). When they say they are done, call jetpack-flow/get-connections to find the new connection and continue.',
+					'The way to connect a service such as WhatsApp or Telegram, or to replace the keys of a connection by passing its id. Returns a link to a page on the person\'s own site where they enter the keys, so the keys never appear in this chat. Several accounts of one service, such as two bots, can each be connected with a link of their own; each is named after the account. The link works once, for 15 minutes, and only for a signed-in administrator, so they may have to sign in to the site first. Tell them where to find the keys (the help of each field in jetpack-flow/get-connections). When they say they are done, call jetpack-flow/get-connections to find the new connection and continue.',
 					'jetpack-flow-pkg'
 				),
 				'input_schema'        => array(
@@ -452,10 +452,6 @@ class Flow_Abilities extends Registrar {
 						'service' => array(
 							'type'        => 'string',
 							'description' => 'Service ID, needed when adding.',
-						),
-						'label'   => array(
-							'type'        => 'string',
-							'description' => 'Name to tell several accounts apart.',
 						),
 					),
 					'additionalProperties' => false,
@@ -488,10 +484,6 @@ class Flow_Abilities extends Registrar {
 						'service' => array(
 							'type'        => 'string',
 							'description' => 'Service ID, needed when adding.',
-						),
-						'label'   => array(
-							'type'        => 'string',
-							'description' => 'Name to tell several accounts apart.',
 						),
 						'fields'  => array(
 							'type'        => 'object',
@@ -870,7 +862,7 @@ class Flow_Abilities extends Registrar {
 	 * @return array|WP_Error
 	 */
 	public static function create_connection_link( $input = null ) {
-		return Connection_Link::create( (string) ( $input['service'] ?? '' ), (string) ( $input['label'] ?? '' ), (int) ( $input['id'] ?? 0 ) );
+		return Connection_Link::create( (string) ( $input['service'] ?? '' ), (int) ( $input['id'] ?? 0 ) );
 	}
 
 	/**
@@ -882,8 +874,8 @@ class Flow_Abilities extends Registrar {
 	public static function save_connection( $input = null ) {
 		$fields = (array) ( $input['fields'] ?? array() );
 		$saved  = isset( $input['id'] )
-			? Connection_Store::update( (int) $input['id'], $input['label'] ?? null, $fields )
-			: Connection_Store::create( (string) ( $input['service'] ?? '' ), (string) ( $input['label'] ?? '' ), $fields );
+			? Connection_Store::update( (int) $input['id'], $fields )
+			: Connection_Store::create( (string) ( $input['service'] ?? '' ), $fields );
 		if ( is_wp_error( $saved ) ) {
 			return $saved;
 		}

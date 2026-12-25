@@ -38,7 +38,6 @@ class Connections_Controller {
 	public static function register_routes() {
 		$can       = array( Flow::class, 'current_user_can_manage' );
 		$save_args = array(
-			'label'  => array( 'type' => 'string' ),
 			'fields' => array(
 				'type'    => 'object',
 				'default' => array(),
@@ -76,7 +75,7 @@ class Connections_Controller {
 				),
 				array(
 					'methods'             => WP_REST_Server::CREATABLE,
-					'callback'            => static fn( $request ) => rest_ensure_response( Connection_Store::create( $request['integration'], (string) $request['label'], $request['fields'] ) ),
+					'callback'            => static fn( $request ) => rest_ensure_response( Connection_Store::create( $request['integration'], $request['fields'] ) ),
 					'permission_callback' => $can,
 					'args'                => $save_args + array(
 						'integration' => array(
@@ -94,7 +93,7 @@ class Connections_Controller {
 			array(
 				array(
 					'methods'             => WP_REST_Server::EDITABLE,
-					'callback'            => static fn( $request ) => rest_ensure_response( Connection_Store::update( (int) $request['id'], $request['label'], $request['fields'] ) ),
+					'callback'            => static fn( $request ) => rest_ensure_response( Connection_Store::update( (int) $request['id'], $request['fields'] ) ),
 					'permission_callback' => $can,
 					'args'                => $save_args,
 				),

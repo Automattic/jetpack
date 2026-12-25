@@ -144,7 +144,11 @@ function ConnectionsStage() {
 							<Card.Header>
 								<Stack align="center" justify="space-between" gap="sm">
 									<Card.Title>{ integration.label }</Card.Title>
-									<ConnectionDialog integration={ integration } onSaved={ reload } />
+									<ConnectionDialog
+										integration={ integration }
+										another={ own.length > 0 }
+										onSaved={ reload }
+									/>
 								</Stack>
 							</Card.Header>
 							<Card.Content>

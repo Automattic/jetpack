@@ -106,6 +106,16 @@ abstract class Integration {
 	}
 
 	/**
+	 * The account's own name, such as a bot's, which tells several connections apart.
+	 *
+	 * @param array $credentials Settings and secrets keyed by field name.
+	 * @return string Empty when unknown.
+	 */
+	public function account_name( $credentials ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+		return '';
+	}
+
+	/**
 	 * Run one of this service's actions.
 	 *
 	 * @param string $action      Action ID.
