@@ -50,7 +50,7 @@ export function ServiceDialog( { onAdded }: { onAdded: () => Promise< void > } )
 						<Stack direction="column" gap="lg">
 							<Text>
 								{ __(
-									'AI works out how to talk to the service. You enter its keys and webhook addresses afterwards, so leave them out here.',
+									'AI works out how to talk to the service, then you enter any keys it needs.',
 									'jetpack-flow-pkg'
 								) }
 							</Text>
