@@ -967,7 +967,7 @@ async function buildProject( t ) {
 	await t.setStatus( 'building' );
 	if ( script === null ) {
 		await t.output( `No build scripts are defined for ${ t.project }\n` );
-	} else if ( await t.ctx.mirrorCache?.restoreBundle( t.project, composerJson ) ) {
+	} else if ( await t.ctx.mirrorCache?.restoreBundle( t.project ) ) {
 		await t.output( `Restored the build output from the cache\n` );
 	} else {
 		await t.time( 'build', async () =>
@@ -977,7 +977,7 @@ async function buildProject( t ) {
 				buffer: false,
 			} )
 		);
-		await t.ctx.mirrorCache?.saveBundle( t.project, composerJson );
+		await t.ctx.mirrorCache?.saveBundle( t.project );
 	}
 
 	// If we're not mirroring, the build is done. Mirroring has a bunch of stuff to do yet.
