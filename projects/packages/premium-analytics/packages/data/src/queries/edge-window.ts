@@ -1,7 +1,8 @@
 /**
  * External dependencies
  */
-import { getDatePart } from '@jetpack-premium-analytics/datetime';
+import { getDatePart, localTZDate } from '@jetpack-premium-analytics/datetime';
+import { format } from 'date-fns';
 import type { ReportParams } from '../utils/search';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -9,11 +10,17 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 /** Days the rollup keeps, and the most a daily or total `stats/ua-queries` range may span. */
 export const EDGE_ROLLUP_MAX_DAYS = 731;
 
+/** The calendar day a UTC midnight names. */
+function toDay( time: number ): string {
+	return new Date( time ).toISOString().slice( 0, 10 );
+}
+
 /**
  * A report window as the edge templates of `stats/ua-queries` take it: whole
  * days, with an exclusive `end`.
  *
- * A window longer than the rollup keeps is cut to its last days: the requests before them have expired.
+ * A window longer than the rollup keeps is cut to its last days up to today: the requests before
+ * them have expired, and days still to come would take their place.
  *
  * @param params - The report window.
  * @return The bounds, each undefined when the window has no readable day.
@@ -25,15 +32,16 @@ export function edgeWindow( params: Pick< ReportParams, 'from' | 'to' > ) {
 		return { start: from, end: undefined };
 	}
 
-	const endTime = lastDay + MS_PER_DAY;
-	const earliest = new Date( endTime - EDGE_ROLLUP_MAX_DAYS * MS_PER_DAY )
-		.toISOString()
-		.slice( 0, 10 );
+	let endTime = lastDay + MS_PER_DAY;
+	let earliest = toDay( endTime - EDGE_ROLLUP_MAX_DAYS * MS_PER_DAY );
 
-	return {
-		start: from && from < earliest ? earliest : from,
-		end: new Date( endTime ).toISOString().slice( 0, 10 ),
-	};
+	const today = format( localTZDate(), 'yyyy-MM-dd' );
+	if ( from && from < earliest && from <= today ) {
+		endTime = Math.min( endTime, Date.parse( `${ today }T00:00:00Z` ) + MS_PER_DAY );
+		earliest = toDay( endTime - EDGE_ROLLUP_MAX_DAYS * MS_PER_DAY );
+	}
+
+	return { start: from && from < earliest ? earliest : from, end: toDay( endTime ) };
 }
 
 /** A report window, plus the page the edge templates count when it is scoped to one post. */

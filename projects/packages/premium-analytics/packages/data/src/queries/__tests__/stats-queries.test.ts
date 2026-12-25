@@ -1768,6 +1768,29 @@ describe( 'Stats query factories', () => {
 			expect( query.enabled ).toBe( true );
 			expect( query.queryKey[ 5 ] ).toMatchObject( { start: '2024-11-07', end: '2026-11-08' } );
 		} );
+
+		it( 'counts the days it keeps back from the site’s today when a longer window ends in the future', () => {
+			// 20:00 UTC on the 24th is already the 25th in Kolkata.
+			const settings = getSettings();
+			setSettings( {
+				...settings,
+				timezone: { string: 'Asia/Kolkata', offset: 5.5, offsetFormatted: '5:30', abbr: 'IST' },
+			} );
+			jest.useFakeTimers().setSystemTime( new Date( '2026-12-24T20:00:00Z' ) );
+
+			try {
+				const query = statsAiCompaniesQuery( {
+					from: '2024-01-01',
+					to: '2028-12-31',
+					interval: 'month',
+				} );
+
+				expect( query.queryKey[ 5 ] ).toMatchObject( { start: '2024-12-25', end: '2026-12-26' } );
+			} finally {
+				jest.useRealTimers();
+				setSettings( settings );
+			}
+		} );
 	} );
 
 	describe( 'statsTopAiUrlsQuery', () => {

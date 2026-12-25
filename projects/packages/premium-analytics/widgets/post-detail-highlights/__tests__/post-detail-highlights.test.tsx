@@ -332,6 +332,7 @@ describe( 'PostDetailHighlights', () => {
 			await waitFor( () =>
 				expect( tile( 'Shares' ) ).toHaveTextContent( /Connect a social account$/ )
 			);
+			expect( tile( 'Shares' ) ).toHaveTextContent( /Shares need one\./ );
 		} finally {
 			act( () => removeFilter( POST_HIGHLIGHTS_METRICS_FILTER, 'test/shares' ) );
 		}

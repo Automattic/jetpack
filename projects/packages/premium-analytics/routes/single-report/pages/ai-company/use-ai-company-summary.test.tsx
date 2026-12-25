@@ -37,7 +37,7 @@ const company = ( key: string, name: string, botNames: string[] ) => ( {
 	} ) ),
 } );
 
-// The page's window names OpenAI with the bots it sent that week; the year also knows Exa.
+// The page's window names OpenAI with the bots it sent that week; the history also knows Exa.
 const WINDOW_RESPONSE = [ company( 'openai', 'OpenAI', [ 'GPTBot', 'OAI-SearchBot' ] ) ];
 const HISTORY_RESPONSE = [
 	company( 'openai', 'OpenAI', [ 'GPTBot', 'OAI-SearchBot', 'ChatGPT-User' ] ),
