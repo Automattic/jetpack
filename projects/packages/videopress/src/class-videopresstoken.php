@@ -137,6 +137,30 @@ class VideoPressToken {
 	}
 
 	/**
+	 * Ask WordPress.com for an upload JWT.
+	 *
+	 * The request is signed as the site, so it says which user is uploading: WordPress.com sends the
+	 * id back when it asks the site to create the media item.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param int|string $blog_id The WordPress.com blog ID.
+	 * @return array|\WP_Error The response.
+	 */
+	public static function request_upload_jwt( $blog_id ) {
+		$args    = array( 'method' => 'POST' );
+		$body    = null;
+		$user_id = get_current_user_id();
+
+		if ( $user_id ) {
+			$args['headers'] = array( 'Content-Type' => 'application/json' );
+			$body            = wp_json_encode( array( 'external_user_id' => $user_id ), JSON_UNESCAPED_SLASHES );
+		}
+
+		return Client::wpcom_json_api_request_as_blog( "sites/{$blog_id}/media/videopress-upload-jwt", 'v2', $args, $body, 'wpcom' );
+	}
+
+	/**
 	 * Gets the VideoPress Upload JWT
 	 *
 	 * @return string
@@ -144,10 +168,7 @@ class VideoPressToken {
 	 */
 	public static function videopress_upload_jwt() {
 		if ( static::check_connection() ) {
-			$blog_id  = static::blog_id();
-			$endpoint = "sites/{$blog_id}/media/videopress-upload-jwt";
-			$args     = array( 'method' => 'POST' );
-			$result   = Client::wpcom_json_api_request_as_blog( $endpoint, 'v2', $args, null, 'wpcom' );
+			$result = static::request_upload_jwt( static::blog_id() );
 
 			if ( is_wp_error( $result ) ) {
 				throw new Upload_Exception(
