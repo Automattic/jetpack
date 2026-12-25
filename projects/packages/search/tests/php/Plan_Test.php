@@ -4,7 +4,6 @@ namespace Automattic\Jetpack\Search;
 
 use Automattic\Jetpack\Search\TestCase as Search_TestCase;
 use Automattic\Jetpack\Status\Cache;
-use PHPUnit\Framework\Attributes\DataProvider;
 use WP_Error;
 
 /**
@@ -77,51 +76,6 @@ class Plan_Test extends Search_TestCase {
 		} finally {
 			Cache::set( 'is_offline_mode', null );
 		}
-	}
-
-	/**
-	 * Answers from WordPress.com that carry no usable plan.
-	 *
-	 * @return array
-	 */
-	public static function provide_unusable_answers() {
-		return array(
-			'server error'     => array( 503, '{"error":"blocked"}' ),
-			'200 without plan' => array( 200, '{}' ),
-		);
-	}
-
-	/**
-	 * A failed lookup is not repeated by the next page view, and an explicit refresh still works.
-	 *
-	 * @param int    $code Status code.
-	 * @param string $body Response body.
-	 * @dataProvider provide_unusable_answers
-	 */
-	#[DataProvider( 'provide_unusable_answers' )]
-	public function test_failed_lookup_is_not_repeated( $code, $body ) {
-		delete_option( Plan::JETPACK_SEARCH_PLAN_INFO_OPTION_KEY );
-		$requests = 0;
-		$fail     = function () use ( &$requests, $code, $body ) {
-			++$requests;
-			return array(
-				'headers'  => array(),
-				'body'     => $body,
-				'response' => array( 'code' => $code ),
-			);
-		};
-		add_filter( 'pre_http_request', $fail, 99 );
-		try {
-			$this->assertFalse( ( new Plan() )->supports_search() );
-			$this->assertFalse( ( new Plan() )->supports_search() );
-			$this->assertSame( 1, $requests );
-		} finally {
-			remove_filter( 'pre_http_request', $fail, 99 );
-		}
-
-		$plan_info = ( new Plan() )->get_plan_info( true );
-		$this->assertTrue( $plan_info['supports_search'] );
-		$this->assertFalse( get_transient( Plan::FAILED_LOOKUP_TRANSIENT ) );
 	}
 
 	/**

@@ -23,11 +23,6 @@ class Plan {
 	const JETPACK_SEARCH_PLAN_INFO_OPTION_KEY  = 'jetpack_search_plan_info';
 	const JETPACK_SEARCH_EVER_SUPPORTED_SEARCH = 'jetpack_search_ever_supported_search';
 
-	/**
-	 * Set for a few minutes after a lookup brought no plan, so that page views do not each ask again.
-	 */
-	const FAILED_LOOKUP_TRANSIENT = 'jetpack_search_plan_lookup_failed';
-
 	// The pricing update starting from August 2022.
 	const JETPACK_SEARCH_NEW_PRICING_VERSION = '202208';
 	const JETPACK_SEARCH_FREE_PRODUCT_SLUG   = 'jetpack_search_free';
@@ -75,11 +70,7 @@ class Plan {
 		);
 
 		// store plan in options.
-		if ( $this->update_search_plan_info( $response ) ) {
-			delete_transient( self::FAILED_LOOKUP_TRANSIENT );
-		} else {
-			set_transient( self::FAILED_LOOKUP_TRANSIENT, 1, 5 * MINUTE_IN_SECONDS );
-		}
+		$this->update_search_plan_info( $response );
 
 		return $response;
 	}
@@ -94,7 +85,7 @@ class Plan {
 			$this->get_plan_info_from_wpcom();
 		}
 		$plan_info = get_option( self::JETPACK_SEARCH_PLAN_INFO_OPTION_KEY );
-		if ( false === $plan_info && ! $force_refresh && ! get_transient( self::FAILED_LOOKUP_TRANSIENT ) ) {
+		if ( false === $plan_info && ! $force_refresh ) {
 			$plan_info = $this->get_plan_info( true );
 		}
 		return $plan_info;
