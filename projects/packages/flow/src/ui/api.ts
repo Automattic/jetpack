@@ -64,12 +64,12 @@ export const testConnection = ( id: number ) =>
 		method: 'POST',
 	} );
 
-/** Let the site's AI add a service from a description and, optionally, its documentation. */
-export const addService = ( description: string, docsUrl: string ) =>
+/** Let the site's AI add a service from a description, which may link to its documentation. */
+export const addService = ( description: string ) =>
 	apiFetch< { id: string } >( {
 		path: `${ BASE }/services`,
 		method: 'POST',
-		data: { description, docs_url: docsUrl },
+		data: { description },
 	} );
 
 export const deleteService = ( id: string ) =>

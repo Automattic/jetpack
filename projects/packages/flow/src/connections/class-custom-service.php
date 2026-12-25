@@ -356,7 +356,7 @@ class Custom_Service extends Integration {
 			'service_error',
 			is_string( $error ) && '' !== $error
 				? mb_substr( $this->redact( sanitize_text_field( $error ), $credentials ), 0, 300 )
-				/* translators: 1: service name, such as Zapier. 2: HTTP status code. */
+				/* translators: 1: service name. 2: HTTP status code. */
 				: sprintf( __( '%1$s returned status %2$d.', 'jetpack-flow-pkg' ), $this->label(), $status ),
 			array(
 				'status'        => 502,
@@ -404,7 +404,7 @@ class Custom_Service extends Integration {
 			$rest  = substr( $template, strlen( 'https://' . $host ) );
 		}
 		if ( ! $valid ) {
-			/* translators: %s: service name, such as Zapier. */
+			/* translators: %s: service name. */
 			return new \WP_Error( 'invalid_url', sprintf( __( 'The address for %s is not valid. It must start with https://.', 'jetpack-flow-pkg' ), $this->label() ), array( 'status' => 400 ) );
 		}
 

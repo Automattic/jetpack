@@ -38,7 +38,7 @@ Services that need an account, such as WhatsApp and Telegram, live in `src/conne
 - **On the site** (default): `Connection_Store` saves each account as a private `jetpack_flow_conn` post. Fields marked `secret` are encrypted with a key derived from `AUTH_KEY`, so changing `AUTH_KEY` means entering them again.
 - **On WordPress.com**: for services WordPress.com already connects to, such as Google Drive and the social networks in Jetpack Social. It holds the credentials and makes the API calls; the site never sees a token.
 
-- **Added by description** (`Custom_Services`): any other API or webhook, such as Zapier. An AI app sends a definition with `jetpack-flow/save-service`, or the site's AI writes one from a description and a link to the documentation. `Service_Definition::GUIDE` is the format and `Custom_Service` runs it, so its actions, triggers and connections work like built-in ones.
+- **Added by description** (`Custom_Services`): any other API or webhook. An AI app sends a definition with `jetpack-flow/save-service`, or the site's AI writes one from a description, reading the first link in it as documentation. Links that look like private webhook addresses are refused before anything is sent. `Service_Definition::GUIDE` is the format and `Custom_Service` runs it, so its actions, triggers and connections work like built-in ones.
 
 A definition is data, never code. Requests need https, do not follow redirects, and only a connection's own values can choose their host. While a service has connections, its hosts and secret fields cannot change, and changing an address means entering the secrets again. Each service has one secret webhook URL, which only accepts POST; `when` tells events apart and `verify` checks an HMAC signature.
 

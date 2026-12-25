@@ -547,7 +547,7 @@ class Flow_Abilities extends Registrar {
 			'jetpack-flow/save-service'           => array(
 				'label'               => __( 'Add any other service', 'jetpack-flow-pkg' ),
 				'description'         => __(
-					'Add a service that jetpack-flow/get-connections does not list, such as Zapier or any API, or change one added before by sending its whole definition again. Read the official API documentation first; never guess endpoints. Its actions and webhooks then work in flows like built-in ones. Never put a key or a secret URL in the definition: declare a secret field, then use jetpack-flow/create-connection-link so the person enters it. Tell them which hosts it sends to (sends_to). If the service sends events to the site, give them webhook_url to paste there; anyone who has it can start those flows.',
+					'Add a service that jetpack-flow/get-connections does not list, for any API or webhook, or change one added before by sending its whole definition again. Read the official API documentation first; never guess endpoints. Its actions and webhooks then work in flows like built-in ones. Never put a key or a secret URL in the definition: declare a secret field, then use jetpack-flow/create-connection-link so the person enters it. Tell them which hosts it sends to (sends_to). If the service sends events to the site, give them webhook_url to paste there; anyone who has it can start those flows.',
 					'jetpack-flow-pkg'
 				),
 				'input_schema'        => array(

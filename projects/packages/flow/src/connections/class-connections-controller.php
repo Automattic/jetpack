@@ -127,10 +127,6 @@ class Connections_Controller {
 						'type'    => 'string',
 						'default' => '',
 					),
-					'docs_url'    => array(
-						'type'    => 'string',
-						'default' => '',
-					),
 					'definition'  => array( 'type' => 'object' ),
 				),
 			)
@@ -188,7 +184,7 @@ class Connections_Controller {
 	public static function add_service( $request ) {
 		$service = $request['definition']
 			? Custom_Services::save( $request['definition'] )
-			: Custom_Services::draft( $request['description'], $request['docs_url'] );
+			: Custom_Services::draft( $request['description'] );
 		return rest_ensure_response( is_wp_error( $service ) ? $service : array( 'id' => $service->id() ) );
 	}
 

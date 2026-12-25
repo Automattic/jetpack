@@ -400,4 +400,86 @@ class Custom_Services_Test extends BaseTestCase {
 		$this->assertCount( 2, $prompts );
 		$this->assertStringContainsString( 'actions[0].label is required', (string) end( $prompts ) );
 	}
+
+	/**
+	 * The first link is read as documentation, and a page that cannot be read does not stop the draft.
+	 */
+	public function test_draft_reads_the_link_in_the_description() {
+		$prompts = array();
+		$opened  = array();
+		$page    = str_repeat( 'POST /send takes a message. ', 20 );
+		add_filter(
+			'jetpack_flow_pre_ai_text',
+			static function ( $reply, $prompt ) use ( &$prompts ) {
+				$prompts[] = $prompt;
+				return '{"definition":""}';
+			},
+			10,
+			2
+		);
+		add_filter(
+			'pre_http_request',
+			static function ( $reply, $args, $url ) use ( &$opened, &$page ) {
+				$opened[] = $url;
+				return array(
+					'response' => array( 'code' => 200 ),
+					'body'     => $page,
+				);
+			},
+			20,
+			3
+		);
+
+		Custom_Services::draft( 'Send alerts (see https://example.com/docs/send%20it).' );
+		$this->assertSame( array( 'https://example.com/docs/send%20it' ), $opened );
+		$this->assertStringContainsString( 'POST /send takes a message.', (string) reset( $prompts ) );
+
+		$page = '';
+		$this->assertSame( 'service_unknown', Custom_Services::draft( 'Send alerts https://example.com' )->get_error_code() );
+		$this->assertCount( 2, $prompts );
+	}
+
+	/**
+	 * Links, and whether they are private.
+	 *
+	 * @return array
+	 */
+	public static function provide_links() {
+		return array(
+			array( 'https://hooks.zapier.com/hooks/catch/123/abc/', true ),
+			array( 'hooks.slack.com/services/T0/B0/xyz', true ),
+			array( 'https://hook.eu1.make.com/abc123', true ),
+			array( 'https://discord.com/api/webhooks/123456789012345678/a-b_c', true ),
+			array( 'https://n8n.example.com/webhook/0b0b1c1c-1111-2222-3333-444455556666', true ),
+			array( 'https://example.com/run?sig=abc', true ),
+			array( 'https://user:pass@example.com/', true ),
+			array( 'https://docs.stripe.com/webhooks', false ),
+			array( 'https://discord.com/developers/docs/resources/webhook', false ),
+			array( 'https://docs.github.com/en/webhooks/about-webhooks-v2-for-repositories', false ),
+			array( 'https://help.zapier.com/hc/en-us/articles/8496288690317-Trigger-Zaps-from-webhooks', false ),
+		);
+	}
+
+	/**
+	 * Opening a private webhook address could trigger it, and the AI must not see it.
+	 *
+	 * @dataProvider provide_links
+	 * @param string $link    Link.
+	 * @param bool   $private Whether it is private.
+	 */
+	#[DataProvider( 'provide_links' )]
+	public function test_draft_refuses_private_links( $link, $private ) {
+		$used = 0;
+		$stop = static function () use ( &$used ) {
+			++$used;
+			return new \WP_Error( 'blocked', 'Blocked.' );
+		};
+		add_filter( 'pre_http_request', $stop, 20 );
+		add_filter( 'jetpack_flow_pre_ai_text', $stop, 10 );
+
+		$result = Custom_Services::draft( "Send alerts to $link please" );
+
+		$this->assertSame( $private, 'private_link' === $result->get_error_code() );
+		$this->assertSame( $private, 0 === $used );
+	}
 }

@@ -211,7 +211,7 @@ function ConnectionsStage() {
 						<Card.Content>
 							<Text>
 								{ __(
-									'Connect anything else that has an API or webhooks, such as Zapier. Describe it here, or ask an AI app connected to your site to add it.',
+									'Connect anything else that has an API or webhooks. Describe it here, or ask an AI app connected to your site to add it.',
 									'jetpack-flow-pkg'
 								) }
 							</Text>
