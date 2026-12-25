@@ -29,4 +29,14 @@ describe( 'PreviewError', () => {
 			'https://videopress.com/v/AbCd1234'
 		);
 	} );
+
+	it( 'explains that sharing is off, without a retry that cannot help', () => {
+		render( <PreviewError isSharingOff onRetry={ jest.fn() } onChooseAnother={ jest.fn() } /> );
+
+		expect( screen.getByRole( 'alert' ) ).toHaveTextContent(
+			/Sharing is turned off for this video.*Show video sharing menu/
+		);
+		expect( screen.queryByRole( 'button', { name: 'Try again' } ) ).not.toBeInTheDocument();
+		expect( screen.getByRole( 'button', { name: 'Choose another video' } ) ).toBeInTheDocument();
+	} );
 } );
