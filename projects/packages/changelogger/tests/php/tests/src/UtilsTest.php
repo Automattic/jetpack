@@ -560,6 +560,11 @@ class UtilsTest extends TestCase {
 		$this->assertFileDoesNotExist( "$dir/changelog/fix-thing" );
 	}
 
+	public function testLoadSharedChange_fileUsedUpByAnotherProject() {
+		$dir = $this->setUpShared( 'packages/foo', self::SHARED );
+		$this->assertNull( Utils::loadSharedChange( "$dir/changelog/gone", 'packages/foo' ) );
+	}
+
 	public function testLoadSharedChange_rejectsAProjectListedTwice() {
 		$dir = $this->setUpShared( 'packages/foo', "[packages/foo]\nType: fixed\n\n[packages/foo]\nType: added\n" );
 		$this->expectException( LoadChangeFileException::class );

@@ -188,7 +188,13 @@ class Utils {
 	 * @throws LoadChangeFileException On error.
 	 */
 	private static function sharedSections( $filename ) {
-		$parts = preg_split( '!^\\[([a-z-]+/[a-z0-9-]+(?:, *[a-z-]+/[a-z0-9-]+)*)\\]\n!m', file_get_contents( $filename ), -1, PREG_SPLIT_DELIM_CAPTURE );
+		// Another project's release may have used up the file since it was listed.
+		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		$contents = @file_get_contents( $filename );
+		if ( false === $contents ) {
+			return array();
+		}
+		$parts = preg_split( '!^\\[([a-z-]+/[a-z0-9-]+(?:, *[a-z-]+/[a-z0-9-]+)*)\\]\n!m', $contents, -1, PREG_SPLIT_DELIM_CAPTURE );
 		if ( '' !== trim( $parts[0] ) || count( $parts ) < 3 ) {
 			$ex           = new LoadChangeFileException( 'Shared change file must start with a `[type/project]` line.' );
 			$ex->fileLine = 1;
@@ -233,14 +239,26 @@ class Utils {
 			return @unlink( $dir . DIRECTORY_SEPARATOR . $name );
 		}
 		$path = $shared['dir'] . DIRECTORY_SEPARATOR . substr( $name, strlen( self::SHARED_PREFIX ) );
-		$keep = '';
-		foreach ( self::sharedSections( $path ) as $section ) {
-			$slugs = array_diff( $section['slugs'], array( $shared['slug'] ) );
-			if ( $slugs ) {
-				$keep .= '[' . implode( ', ', $slugs ) . "]\n" . $section['contents'];
+
+		// Projects may be processed in parallel, so take a lock and never leave a partial file for others to read.
+		$lock = fopen( $shared['dir'] . '/.shared-changes', 'r' );
+		flock( $lock, LOCK_EX );
+		try {
+			$keep = '';
+			foreach ( self::sharedSections( $path ) as $section ) {
+				$slugs = array_diff( $section['slugs'], array( $shared['slug'] ) );
+				if ( $slugs ) {
+					$keep .= '[' . implode( ', ', $slugs ) . "]\n" . $section['contents'];
+				}
 			}
+			if ( '' === $keep ) {
+				return unlink( $path );
+			}
+			$tmp = $shared['dir'] . '/.' . basename( $path ) . '.tmp';
+			return file_put_contents( $tmp, $keep ) && rename( $tmp, $path );
+		} finally {
+			fclose( $lock );
 		}
-		return '' === $keep ? unlink( $path ) : (bool) file_put_contents( $path, $keep );
 	}
 
 	/**
