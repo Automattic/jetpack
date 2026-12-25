@@ -8,6 +8,7 @@ import getMediaToken from '../../../lib/get-media-token';
 import {
 	deleteTrackForGuid,
 	fetchTrackContentForGuid,
+	fetchTrackFileNamesForGuid,
 	flattenVideoTracks,
 	uploadTrackForGuid,
 } from '../../../lib/video-tracks';
@@ -292,6 +293,7 @@ jest.mock( '../../../lib/video-tracks', () => ( {
 	],
 	deleteTrackForGuid: jest.fn(),
 	fetchTrackContentForGuid: jest.fn(),
+	fetchTrackFileNamesForGuid: jest.fn(),
 	flattenVideoTracks: jest.fn( () => [] ),
 	normalizeVideoTextTrackResponse: jest.fn( ( response, fallback ) => ( {
 		...fallback,
@@ -359,6 +361,7 @@ describe( 'CaptionManagerModal', () => {
 		( uploadTrackForGuid as jest.Mock ).mockResolvedValue( 'uploaded.vtt' );
 		( getMediaToken as jest.Mock ).mockResolvedValue( { token: 'playback-token-123' } );
 		( deleteTrackForGuid as jest.Mock ).mockResolvedValue( {} );
+		( fetchTrackFileNamesForGuid as jest.Mock ).mockResolvedValue( {} );
 		( fetchTrackContentForGuid as jest.Mock ).mockResolvedValue(
 			'WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nGenerated text'
 		);
@@ -1146,6 +1149,42 @@ describe( 'CaptionManagerModal', () => {
 			} ),
 			tracks[ 1 ],
 		] );
+	} );
+
+	it( 'shows the name of the uploaded file, and the new one after replacing it', async () => {
+		const user = userEvent.setup();
+		( fetchTrackFileNamesForGuid as jest.Mock ).mockResolvedValueOnce( {
+			'english.vtt': 'Lesson 1 final.srt',
+		} );
+		( uploadTrackForGuid as jest.Mock ).mockResolvedValue( 'english-1.vtt' );
+		render( <CaptionManagerModal { ...defaultProps } /> );
+		await expect( screen.findByText( 'Lesson 1 final.srt' ) ).resolves.toBeInTheDocument();
+
+		( fetchTrackFileNamesForGuid as jest.Mock ).mockResolvedValueOnce( {
+			'english-1.vtt': 'Lesson 2.srt',
+		} );
+		await user.click( screen.getAllByText( 'Replace file' )[ 0 ] );
+		await user.upload(
+			screen.getByTestId( 'caption-file' ),
+			new File( [ 'WEBVTT' ], 'Lesson 2.srt' )
+		);
+		await user.click( screen.getByText( 'Replace track' ) );
+
+		await expect( screen.findByText( 'Lesson 2.srt' ) ).resolves.toBeInTheDocument();
+		expect( uploadTrackForGuid ).toHaveBeenCalledWith(
+			expect.objectContaining( { fileName: 'Lesson 2.srt' } ),
+			'abc123'
+		);
+		expect( screen.queryByText( 'Lesson 1 final.srt' ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'lists the tracks when the file names can’t be loaded', async () => {
+		( fetchTrackFileNamesForGuid as jest.Mock ).mockRejectedValue( new Error( 'not found' ) );
+		render( <CaptionManagerModal { ...defaultProps } /> );
+
+		await waitFor( () => expect( fetchTrackFileNamesForGuid ).toHaveBeenCalled() );
+		expect( screen.getByText( 'English' ) ).toBeInTheDocument();
+		expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'deletes an existing track', async () => {

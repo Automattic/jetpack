@@ -314,6 +314,39 @@ describe( 'video-tracks', () => {
 		).rejects.toThrow( 'Track delete failed with status 500' );
 	} );
 
+	it( 'sends the file name with an upload and reads the names back with an upload token', async () => {
+		const getMediaToken = await getMediaTokenMock();
+		getMediaToken.mockResolvedValue( { token: 'tok', blogId: 1 } );
+		const fetchMock = jest.fn().mockResolvedValue( {
+			ok: true,
+			json: () => Promise.resolve( { file_names: { 'en.vtt': 'Lesson 1.srt' } } ),
+		} );
+		global.fetch = fetchMock;
+		const { fetchTrackFileNamesForGuid, uploadTrackForGuid } =
+			await getVideoTracksModule( 'jetpack' );
+
+		await uploadTrackForGuid(
+			{
+				kind: 'subtitles',
+				srcLang: 'en',
+				label: 'English',
+				tmpFile: new File( [ 'WEBVTT' ], 'Lesson 1.srt' ),
+				fileName: 'Lesson 1.srt',
+			},
+			'abcd1234'
+		);
+		expect( fetchMock.mock.calls[ 0 ][ 1 ].body.get( 'file_name' ) ).toBe( 'Lesson 1.srt' );
+
+		await expect( fetchTrackFileNamesForGuid( 'abcd1234' ) ).resolves.toEqual( {
+			'en.vtt': 'Lesson 1.srt',
+		} );
+		const [ url, request ] = fetchMock.mock.calls[ 1 ];
+		expect( url ).toBe(
+			'https://public-api.wordpress.com/rest/v1.1/videos/abcd1234/tracks/file-names'
+		);
+		expect( request.headers.Authorization ).toBe( 'X_UPLOAD_TOKEN token="tok" blog_id="1"' );
+	} );
+
 	it.each( [
 		[ 'uploadTrackForGuid', 'simple' ],
 		[ 'uploadTrackForGuid', 'jetpack' ],
