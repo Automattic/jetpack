@@ -139,3 +139,19 @@ body.jetpack_page_jetpack-newsletter {
 	flex: 1;
 	min-inline-size: 0;
 }
+
+// Mirrors ValidityIndicator's valid state, which can't hold a link.
+.newsletter-reply-to__confirmed {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--wpds-dimension-gap-xs);
+	margin: 0;
+	font-size: var(--wpds-typography-font-size-sm);
+	line-height: var(--wpds-typography-line-height-xs);
+	color: var(--wpds-color-foreground-content-success-weak);
+
+	svg {
+		flex-shrink: 0;
+		fill: currentColor;
+	}
+}
