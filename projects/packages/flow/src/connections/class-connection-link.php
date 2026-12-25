@@ -27,6 +27,11 @@ class Connection_Link {
 	const LIFETIME = 15 * MINUTE_IN_SECONDS;
 
 	/**
+	 * Shows and hides keys. The only script the page's security policy lets run.
+	 */
+	const SCRIPT = 'document.querySelectorAll("[data-reveal]").forEach(b=>{const i=document.getElementById(b.dataset.reveal);const set=on=>{i.type=on?"text":"password";b.setAttribute("aria-pressed",on)};b.hidden=false;b.onclick=()=>set(i.type==="password");i.form.addEventListener("submit",()=>set(false))})';
+
+	/**
 	 * Hook the page.
 	 *
 	 * @return void
@@ -152,7 +157,7 @@ class Connection_Link {
 		header( 'Referrer-Policy: no-referrer' );
 		header( 'X-Robots-Tag: noindex, nofollow' );
 		header( 'X-Frame-Options: DENY' );
-		header( "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'" );
+		header( "Content-Security-Policy: default-src 'none'; script-src 'sha256-" . base64_encode( hash( 'sha256', self::SCRIPT, true ) ) . "'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'" ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- The format CSP hashes use.
 		echo self::page( $link, $result ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in page().
 		exit;
 	}
@@ -184,8 +189,9 @@ class Connection_Link {
 		return '<!DOCTYPE html><html ' . get_language_attributes() . '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . esc_html( $title ) . '</title><style>'
 			. ':root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;max-inline-size:26rem;margin:4rem auto;padding:0 1.25rem}h1{font-size:1.5rem}'
 			. 'label{display:block;font-weight:600;margin-block-start:1.25rem}input{box-sizing:border-box;inline-size:100%;font:inherit;padding:.6rem;margin-block-start:.25rem}'
-			. 'small{display:block;margin-block-start:.25rem}button{font:inherit;font-weight:600;padding:.6rem 1.25rem;margin-block-start:1.5rem}.error{border-inline-start:4px solid #d63638;padding-inline-start:.75rem}'
-			. '</style></head><body><main><p>' . esc_html( get_bloginfo( 'name', 'display' ) . ' · ' . $host ) . '</p><h1>' . esc_html( $title ) . '</h1>' . $body . '</main></body></html>';
+			. 'small{display:block;margin-block-start:.25rem}button{font:inherit;font-weight:600;padding:.6rem 1.25rem;margin-block-start:1.5rem}.key{position:relative}.key input{padding-inline-end:3rem}.key button{position:absolute;inset-block:.25rem 0;inset-inline-end:0;inline-size:3rem;margin:0;padding:0;border:0;background:none;color:inherit;cursor:pointer}.key button[hidden]{display:none}.key svg{display:block;margin:auto}[aria-pressed=true] .slash{display:none}'
+			. '.error{border-inline-start:4px solid #d63638;padding-inline-start:.75rem}'
+			. '</style></head><body><main><p>' . esc_html( get_bloginfo( 'name', 'display' ) . ' · ' . $host ) . '</p><h1>' . esc_html( $title ) . '</h1>' . $body . '</main><script>' . self::SCRIPT . '</script></body></html>';
 	}
 
 	/**
@@ -205,20 +211,37 @@ class Connection_Link {
 		foreach ( $integration->connection_fields() as $field ) {
 			$id    = 'field-' . $field['name'];
 			$html .= sprintf(
-				'<label for="%1$s">%2$s</label><input id="%1$s" name="fields[%3$s]" type="%4$s" autocomplete="off" spellcheck="false"%5$s%6$s>%7$s',
+				'<label for="%1$s">%2$s</label><div class="key"><input id="%1$s" name="fields[%3$s]" type="%4$s" autocomplete="off" autocapitalize="none" spellcheck="false"%5$s%6$s>%8$s</div>%7$s',
 				esc_attr( $id ),
 				esc_html( $field['label'] ),
 				esc_attr( $field['name'] ),
 				empty( $field['secret'] ) ? 'text' : 'password',
 				! empty( $field['required'] ) && ! $editing ? ' required' : '',
 				empty( $field['help'] ) ? '' : ' aria-describedby="' . esc_attr( $id ) . '-help"',
-				empty( $field['help'] ) ? '' : '<small id="' . esc_attr( $id ) . '-help">' . esc_html( $field['help'] ) . '</small>'
+				empty( $field['help'] ) ? '' : '<small id="' . esc_attr( $id ) . '-help">' . esc_html( $field['help'] ) . '</small>',
+				empty( $field['secret'] ) ? '' : self::reveal_button( $id, $field['label'] )
 			);
 		}
 		if ( $editing ) {
 			$html .= '<p>' . esc_html__( 'Leave a field empty to keep its saved value.', 'jetpack-flow-pkg' ) . '</p>';
 		}
 		return $html . '<button type="submit">' . esc_html__( 'Connect', 'jetpack-flow-pkg' ) . '</button></form>';
+	}
+
+	/**
+	 * Button that shows or hides a key. Hidden until the script runs, as it does nothing without it.
+	 *
+	 * @param string $id    ID of the input.
+	 * @param string $label Field name.
+	 * @return string HTML.
+	 */
+	private static function reveal_button( $id, $label ) {
+		return sprintf(
+			'<button type="button" hidden data-reveal="%s" aria-pressed="false" aria-label="%s"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M3 12c2-4 5.500-6 9-6s7 2 9 6c-2 4-5.500 6-9 6s-7-2-9-6z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M5 19 19 5"/></svg></button>',
+			esc_attr( $id ),
+			/* translators: %s: field name, such as Access token. */
+			esc_attr( sprintf( __( 'Show %s', 'jetpack-flow-pkg' ), $label ) )
+		);
 	}
 
 	/**
