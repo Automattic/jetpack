@@ -407,7 +407,7 @@ jobs:
 
       - name: Monorepo pnpm install
         run: pnpm install
-      # More workers are slower: each one loads the config and plugins again, and a runner's 4 CPUs are 2 cores.
+      # Three workers are no faster on a runner's 4 CPUs.
       - run: pnpm run lint-required --concurrency=2
 
   ### Runs eslint-changed on JS files listed in eslint-excludelist.json.
