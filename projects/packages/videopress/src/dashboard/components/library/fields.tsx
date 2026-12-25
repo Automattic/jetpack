@@ -251,7 +251,7 @@ export const libraryFields: Field< LibraryItem >[] = [
 		id: 'fileSize',
 		label: __( 'File size', 'jetpack-videopress-pkg' ),
 		getValue: ( { item } ) => item.fileSizeBytes,
-		render: ( { item } ) => formatBytes( item.fileSizeBytes ),
+		render: ( { item } ) => ( item.fileSizeBytes > 0 ? formatBytes( item.fileSizeBytes ) : '—' ),
 		enableSorting: false,
 	},
 ];
