@@ -694,8 +694,8 @@ EOT
 		);
 
 		$this->assertNotFalse(
-			has_filter( 'render_block', '\Automattic\Jetpack\Forms\ContactForm\Util::grunion_contact_form_restore_block_template_id_after_post_content' ),
-			'render_block filter should restore the block_template global'
+			has_filter( 'render_block_core/post-content', '\Automattic\Jetpack\Forms\ContactForm\Util::grunion_contact_form_restore_block_template_id_after_post_content' ),
+			'The block_template global should be restored after the post content renders'
 		);
 
 		$this->assertNotFalse(
