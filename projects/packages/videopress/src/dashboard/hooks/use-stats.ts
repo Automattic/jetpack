@@ -39,7 +39,7 @@ type DayEntry = {
 	data?: VideoPlayEntry[];
 };
 
-type VideoPlaysResponse = {
+export type VideoPlaysResponse = {
 	date?: string;
 	period?: string;
 	days?: Record< string, DayEntry >;
@@ -82,7 +82,7 @@ const COMPARE_FALLBACK_FOR_WATCH_TIME: ChartCompare = 'previous_period';
  *
  * @return UTC date string.
  */
-function todayIso(): string {
+export function todayIso(): string {
 	return new Date().toISOString().slice( 0, 10 );
 }
 

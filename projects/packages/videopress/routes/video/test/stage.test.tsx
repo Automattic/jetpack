@@ -355,6 +355,16 @@ describe( 'video stage', () => {
 	 * equivalent and silently invert the narrow-viewport order, so pin that it
 	 * is outside.
 	 */
+	it( 'shows the stats of a saved video', async () => {
+		await renderReadyStage();
+		expect( screen.getByText( 'Stats' ) ).toBeInTheDocument();
+	} );
+
+	it( 'leaves the stats out while the video is still uploading', async () => {
+		await renderUploadingStage();
+		expect( screen.queryByText( 'Stats' ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'queues Save without a video ID and retains it across navigation', async () => {
 		const { result } = renderHook( useUpload, { wrapper: createTestWrapper( mockTestClient ) } );
 		await act( async () => {
