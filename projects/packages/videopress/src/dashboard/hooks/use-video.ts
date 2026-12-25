@@ -2,7 +2,8 @@ import { isSimpleSite } from '@automattic/jetpack-script-data';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import apiFetch from '@wordpress/api-fetch';
 import { useCallback, useRef } from '@wordpress/element';
-import { toLibraryItem } from '../utils/library-item';
+import { addQueryArgs } from '@wordpress/url';
+import { API_MEDIA_ITEM_FIELDS, toLibraryItem } from '../utils/library-item';
 import { nextProcessingPoll } from '../utils/processing-poll';
 import { LIBRARY_ITEM_QUERY_SEGMENT, LIBRARY_QUERY_KEY } from './use-library';
 import type { LibraryItem } from '../types/library';
@@ -61,7 +62,9 @@ export function useVideo(
 		queryKey: [ LIBRARY_QUERY_KEY, LIBRARY_ITEM_QUERY_SEGMENT, String( id ) ],
 		// getMediaPath() checks the ID again: refetch() runs even while the query is disabled.
 		queryFn: async () => {
-			const raw = await apiFetch< ApiMediaItem >( { path: getMediaPath( id ) } );
+			const raw = await apiFetch< ApiMediaItem >( {
+				path: addQueryArgs( getMediaPath( id ), { _fields: API_MEDIA_ITEM_FIELDS } ),
+			} );
 			return toLibraryItem( raw, isSimpleSite() );
 		},
 		enabled: isValidId,
