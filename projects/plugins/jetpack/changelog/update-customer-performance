@@ -1,0 +1,4 @@
+Significance: minor
+Type: enhancement
+
+Performance: Do less work on every page, and download less code when opening the editor.
