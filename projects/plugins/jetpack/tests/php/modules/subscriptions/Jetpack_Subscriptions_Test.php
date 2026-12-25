@@ -7,6 +7,7 @@ require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/subscriptions/subscription
 require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/paywall/paywall.php';
 require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/premium-content.php';
 require_once JETPACK__PLUGIN_DIR . 'class.json-api-endpoints.php';
+require_once dirname( __DIR__, 2 ) . '/extensions/blocks/premium-content/class-test-jetpack-token-subscription-service.php';
 
 use Automattic\Jetpack\Backup\V0006\REST_Controller as Backup_REST_Controller;
 use Automattic\Jetpack\Connection\XMLRPC_Async_Call;
