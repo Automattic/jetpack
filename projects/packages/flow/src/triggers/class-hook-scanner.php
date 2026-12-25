@@ -27,9 +27,19 @@ class Hook_Scanner {
 	const NOISY = '/^(all|muplugins_loaded|plugins_loaded|setup_theme|after_setup_theme|init|wp_loaded|wp|shutdown|admin_init|admin_menu|current_screen|rest_api_init|widgets_init|template_redirect|gettext|ngettext|query|parse_\w+|pre_get_posts|posts_\w+|the_\w+|(pre_|default_)?(site_)?(option|transient)_.*|wp_(head|footer|enqueue_scripts)|\w*(enqueue|print|register)_(scripts|styles|assets).*)$/';
 
 	/**
-	 * Stop starting new scans after this many seconds. Finished sources stay cached for the next try.
+	 * Seconds one search may spend reading code. AI apps give up on a request after about 30.
 	 */
-	const TIME_LIMIT = 20;
+	const TIME_LIMIT = 15;
+
+	/**
+	 * Cron event that finishes what a search had no time for.
+	 */
+	const HOOK_SCAN = 'jetpack_flow_scan_hooks';
+
+	/**
+	 * Seconds the background scan may spend on one source.
+	 */
+	const BACKGROUND_TIME_LIMIT = 60;
 
 	const STOP_WORDS = array( 'a', 'an', 'the', 'when', 'whenever', 'someone', 'somebody', 'is', 'are', 'on', 'in', 'of', 'to', 'my', 'for', 'and', 'or', 'with', 'via', 'plugin', 'wordpress', 'wp', 'site', 'user', 'gets', 'get', 'has', 'been', 'any', 'new', 'by', 'from', 'it', 'i', 'fills', 'out', 'that' );
 
@@ -64,6 +74,29 @@ class Hook_Scanner {
 	const UNHAPPY = '/(^|_|\/)(fail|error|delet|remov|spam|trash|cancel|refund|corrupt|incomplete|logout|expire)/';
 
 	/**
+	 * Hook the background scan.
+	 *
+	 * @return void
+	 */
+	public static function init() {
+		add_action( self::HOOK_SCAN, array( __CLASS__, 'scan_all' ) );
+	}
+
+	/**
+	 * Read every source that is not cached yet.
+	 *
+	 * @return void
+	 */
+	public static function scan_all() {
+		foreach ( self::sources() as $id => $source ) {
+			if ( ! is_array( get_transient( self::cache_key( $id, $source ) ) ) ) {
+				// Saved even when cut short, or every search would start over on the same source.
+				self::save( $id, $source, self::scan( $source, microtime( true ) + self::BACKGROUND_TIME_LIMIT )['hooks'] );
+			}
+		}
+	}
+
+	/**
 	 * Hooks that best match a description.
 	 *
 	 * @param string $description What should start the flow, in English.
@@ -94,14 +127,20 @@ class Hook_Scanner {
 			}
 		);
 
-		$hooks = array();
-		$start = microtime( true );
+		$hooks    = array();
+		$deadline = microtime( true ) + self::TIME_LIMIT;
 		foreach ( $named ? $named : $sources as $id => $source ) {
-			$cached = get_transient( self::cache_key( $id, $source ) );
-			if ( ! is_array( $cached ) && microtime( true ) - $start > self::TIME_LIMIT ) {
-				continue;
+			$found = get_transient( self::cache_key( $id, $source ) );
+			if ( ! is_array( $found ) ) {
+				$scan  = self::scan( $source, $deadline );
+				$found = $scan['hooks'];
+				if ( $scan['complete'] ) {
+					self::save( $id, $source, $found );
+				} elseif ( ! wp_next_scheduled( self::HOOK_SCAN ) ) {
+					wp_schedule_single_event( time(), self::HOOK_SCAN );
+				}
 			}
-			foreach ( is_array( $cached ) ? $cached : self::scan( $id, $source ) as $hook ) {
+			foreach ( $found as $hook ) {
 				$hooks[] = $hook + array( 'source' => $source['label'] );
 			}
 		}
@@ -221,16 +260,33 @@ class Hook_Scanner {
 	}
 
 	/**
-	 * Read every hook in one source and cache the result.
+	 * Cache a source's hooks.
 	 *
-	 * @param string $id     Source ID.
-	 * @param array  $source Source.
-	 * @return array[]
+	 * @param string  $id     Source ID.
+	 * @param array   $source Source.
+	 * @param array[] $hooks  Hooks.
+	 * @return void
 	 */
-	private static function scan( $id, $source ) {
+	private static function save( $id, $source, $hooks ) {
+		set_transient( self::cache_key( $id, $source ), $hooks, MONTH_IN_SECONDS );
+	}
+
+	/**
+	 * Read the hooks in one source.
+	 *
+	 * @param array $source   Source.
+	 * @param float $deadline When to stop, as a Unix time.
+	 * @return array{hooks:array[],complete:bool}
+	 */
+	private static function scan( $source, $deadline ) {
 		$hooks     = array();
 		$constants = array();
-		foreach ( array_merge( ...array_map( array( __CLASS__, 'files' ), (array) $source['path'] ) ) as $file ) {
+		$complete  = true;
+		foreach ( self::files( (array) $source['path'] ) as $file ) {
+			if ( microtime( true ) > $deadline ) {
+				$complete = false;
+				break;
+			}
 			$code = (string) file_get_contents( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local file.
 			if ( preg_match_all( '/\bconst\s+(?:string\s+)?(\w+)\s*=\s*[\'"]([\w.\/-]+)[\'"]/', $code, $found ) ) {
 				$constants += array_combine( $found[1], $found[2] );
@@ -254,41 +310,42 @@ class Hook_Scanner {
 				}
 			}
 		}
-		$hooks = array_values( $hooks );
-		set_transient( self::cache_key( $id, $source ), $hooks, MONTH_IN_SECONDS );
-		return $hooks;
+		return array(
+			'hooks'    => array_values( $hooks ),
+			'complete' => $complete,
+		);
 	}
 
 	/**
-	 * PHP files of a source, without tests and build tooling.
+	 * PHP files of a source, without tests, build tooling and hidden folders. Found one at a time, so a scan can stop early.
 	 *
-	 * @param string $path File or folder.
-	 * @return string[]
+	 * @param string[] $paths Files or folders.
+	 * @return \Generator<string>
 	 */
-	private static function files( $path ) {
-		if ( is_file( $path ) ) {
-			return array( $path );
+	private static function files( $paths ) {
+		foreach ( $paths as $path ) {
+			if ( is_file( $path ) ) {
+				yield $path;
+			}
+			if ( ! is_dir( $path ) ) {
+				continue;
+			}
+			$walker = new \RecursiveIteratorIterator(
+				new \RecursiveCallbackFilterIterator(
+					new \RecursiveDirectoryIterator( $path, \FilesystemIterator::SKIP_DOTS ),
+					static function ( $item ) {
+						return $item->isDir()
+							? '.' !== $item->getFilename()[0] && ! in_array( $item->getFilename(), array( 'node_modules', 'tests', 'test', 'languages' ), true )
+							: 'php' === $item->getExtension() && $item->getSize() < MB_IN_BYTES;
+					}
+				),
+				\RecursiveIteratorIterator::LEAVES_ONLY,
+				\RecursiveIteratorIterator::CATCH_GET_CHILD
+			);
+			foreach ( $walker as $file ) {
+				yield $file->getPathname();
+			}
 		}
-		if ( ! is_dir( $path ) ) {
-			return array();
-		}
-		$walker = new \RecursiveIteratorIterator(
-			new \RecursiveCallbackFilterIterator(
-				new \RecursiveDirectoryIterator( $path, \FilesystemIterator::SKIP_DOTS ),
-				static function ( $item ) {
-					return $item->isDir()
-						? ! in_array( $item->getFilename(), array( 'node_modules', 'tests', 'test', 'languages', '.git' ), true )
-						: 'php' === $item->getExtension() && $item->getSize() < MB_IN_BYTES;
-				}
-			),
-			\RecursiveIteratorIterator::LEAVES_ONLY,
-			\RecursiveIteratorIterator::CATCH_GET_CHILD
-		);
-		$files  = array();
-		foreach ( $walker as $file ) {
-			$files[] = $file->getPathname();
-		}
-		return $files;
 	}
 
 	/**

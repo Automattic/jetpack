@@ -45,6 +45,7 @@ class Flow {
 		Connections\Connection_Store::init();
 		add_action( 'init', array( Run_Store::class, 'register' ), 0 );
 		Runner::init();
+		Triggers\Hook_Scanner::init();
 		Engine::init();
 		REST_Controller::init();
 		Connections\Connections_Controller::init();
@@ -65,6 +66,7 @@ class Flow {
 		wp_unschedule_hook( 'jetpack_flow_daily' );
 		wp_unschedule_hook( Runner::HOOK_RUN );
 		wp_unschedule_hook( Runner::HOOK_MAINTENANCE );
+		wp_unschedule_hook( Triggers\Hook_Scanner::HOOK_SCAN );
 	}
 
 	/**

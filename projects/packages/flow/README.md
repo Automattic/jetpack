@@ -24,7 +24,7 @@ Actions report a temporary failure by returning a `WP_Error` whose data has the 
 
 `POST /wp-json/jetpack-flow/v1/triggers` with a `description`, such as "Ninja Forms form submitted", adds any hook on the site as a trigger. The planner does the same when no built-in trigger fits.
 
-1. `Hook_Scanner` reads the PHP of active plugins, the theme and WordPress, and ranks the hooks it finds. It follows plugins' own wrappers, such as `gf_do_action()`, and adds `publish_{type}` for content types the description names, which starts a flow on publishing but not on later edits. No AI; results are cached per version.
+1. `Hook_Scanner` reads the PHP of active plugins, the theme and WordPress, and ranks the hooks it finds. It follows plugins' own wrappers, such as `gf_do_action()`, and adds `publish_{type}` for content types the description names, which starts a flow on publishing but not on later edits. No AI; results are cached per version. One search reads code for at most 15 seconds, and WP-Cron finishes the rest.
 2. Core's AI client picks one from about 30 candidates. A hook that is not in the code is refused. Pass `hook` to choose without AI; responses list `alternatives`.
 3. `Payload` flattens whatever the hook passes, plus the submitted request, into tokens. Passwords, nonces, keys and card numbers are left out.
 4. `Normalizer` fills the standard tokens that the steps use: `email`, `phone`, `name`, `first_name`, `last_name`, `title`, `content`, `url`, `amount` and `all_fields`. Rules come first. AI gets the field names and kinds of value, not the values, once per shape of data; the mapping is saved. It reads the text itself only when a value is buried in it.
