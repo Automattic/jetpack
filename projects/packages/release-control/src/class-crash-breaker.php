@@ -59,7 +59,8 @@ class Crash_Breaker {
 	 */
 	public static function init() {
 		self::$reserve = str_repeat( 'x', 512 * 1024 );
-		register_shutdown_function( array( __CLASS__, 'handle' ) );
+		// WordPress closes the object cache right after this action, and Memcached then keeps serving the old state.
+		add_action( 'shutdown', array( __CLASS__, 'handle' ), PHP_INT_MIN );
 
 		$running = State::get( 'running' );
 		$version = Release_Control::plugin( 'version' );

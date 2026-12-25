@@ -31,6 +31,18 @@ class Request_Guard {
 	 */
 	public static function init() {
 		add_filter( 'pre_http_request', array( __CLASS__, 'check' ), 10, 3 );
+		add_action( 'delete_expired_transients', array( __CLASS__, 'clean_up' ) );
+	}
+
+	/**
+	 * Delete old counters during the daily clean-up, which skips the database when there is a persistent object cache.
+	 *
+	 * @return void
+	 */
+	public static function clean_up() {
+		if ( wp_using_ext_object_cache() ) {
+			delete_expired_transients( true );
+		}
 	}
 
 	/**
