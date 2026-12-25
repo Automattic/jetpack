@@ -53,6 +53,27 @@ if ( $prepend ) {
 	array_unshift( $argv, '-dauto_prepend_file=' . $prepend );
 }
 
+// PHPUnit starts a new PHP process for every isolated test, and each one compiles WordPress again.
+// A file-based opcache lets those processes share the compiled code. It has to be set through an extra
+// ini directory, because PHPUnit doesn't pass `-d` flags for opcache on to its child processes.
+// Skipped for coverage runs, as coverage drivers need to see the code being compiled.
+if ( '0' !== getenv( 'PHPUNIT_SELECT_CONFIG_OPCACHE' ) && ! extension_loaded( 'pcov' ) && ! extension_loaded( 'xdebug' ) && 'cli' === php_sapi_name() ) {
+	$cache_dir = getenv( 'PHPUNIT_SELECT_CONFIG_OPCACHE_DIR' );
+	if ( ! $cache_dir ) {
+		$cache_dir = sys_get_temp_dir() . '/phpunit-select-config-opcache-' . posix_geteuid();
+	}
+	if ( ! is_dir( "$cache_dir/files" ) ) {
+		mkdir( $cache_dir, 0700 );
+		mkdir( "$cache_dir/files", 0700 );
+	}
+	// Compiled code gets executed, so only trust a directory that nobody else can write to.
+	if ( is_dir( "$cache_dir/files" ) && ! is_link( $cache_dir ) && fileowner( $cache_dir ) === posix_geteuid() && 0 === ( fileperms( $cache_dir ) & 0022 ) ) {
+		file_put_contents( "$cache_dir/opcache.ini", "opcache.enable=1\nopcache.enable_cli=1\nopcache.file_cache=\"$cache_dir/files\"\nopcache.file_cache_only=1\nopcache.validate_timestamps=1\n", LOCK_EX );
+		// An empty first element stands for the default ini directory.
+		putenv( 'PHP_INI_SCAN_DIR=' . getenv( 'PHP_INI_SCAN_DIR' ) . PATH_SEPARATOR . $cache_dir );
+	}
+}
+
 // Assume phpdbg is being run with -qrr.
 if ( 'phpdbg' === php_sapi_name() ) {
 	array_unshift( $argv, '-qrr' );
