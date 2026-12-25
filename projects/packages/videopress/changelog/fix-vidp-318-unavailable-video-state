@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Video library: Say when a video is no longer available to the site instead of showing it as processing forever.

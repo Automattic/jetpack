@@ -1,7 +1,7 @@
 import { __, sprintf } from '@wordpress/i18n';
 import { Button, Progress, Stack, Text } from '@wordpress/ui';
 import { usePosterUrl } from '../../hooks/use-poster-url';
-import { useProcessingProgress } from '../../hooks/use-processing-progress';
+import { useIsVideoUnavailable, useProcessingProgress } from '../../hooks/use-processing-progress';
 import { formatDuration } from '../../utils/format';
 import { useUploadActions } from './upload-actions-context';
 import { getUploadFailureLabel } from './upload-failure-label';
@@ -28,6 +28,7 @@ export default function ThumbnailField( { item }: Props ) {
 		isPrivate,
 		isVideoPressIdle && isProcessing
 	);
+	const isUnavailable = useIsVideoUnavailable( item );
 
 	return (
 		<div className="vp-library__thumbnail">
@@ -50,7 +51,25 @@ export default function ThumbnailField( { item }: Props ) {
 				</Stack>
 			) : null }
 
-			{ isVideoPressIdle && isProcessing ? (
+			{ isUnavailable ? (
+				<Stack
+					direction="column"
+					gap="xs"
+					align="center"
+					justify="center"
+					className="vp-library__failed"
+				>
+					<Text>{ __( 'Video unavailable', 'jetpack-videopress-pkg' ) }</Text>
+					<Text variant="body-sm">
+						{ __(
+							'WordPress.com doesn’t have this video for your site.',
+							'jetpack-videopress-pkg'
+						) }
+					</Text>
+				</Stack>
+			) : null }
+
+			{ isVideoPressIdle && isProcessing && ! isUnavailable ? (
 				<Stack
 					direction="column"
 					gap="sm"
