@@ -1,6 +1,6 @@
 import { useId, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
-import { Button, Dialog, InputControl, Notice, Stack } from '@wordpress/ui';
+import { Button, Dialog, InputControl, Link, Notice, Stack } from '@wordpress/ui';
 import { saveConnection, testConnection } from '../api';
 import { noAutofill } from '../no-autofill';
 import type { Connection, Integration } from '../types';
@@ -14,6 +14,15 @@ type Props = {
 	another?: boolean;
 	onSaved: () => Promise< void >;
 };
+
+/**
+ * Help without a link. Help with one goes in `details`, as descriptions must be plain text.
+ *
+ * @param field - Connection field.
+ * @return The help text, if it has no link.
+ */
+const plainHelp = ( field: Integration[ 'fields' ][ number ] ) =>
+	field.help_url ? undefined : field.help;
 
 /** Button and dialog for entering a service's keys. The keys are checked with the service on save. */
 export function ConnectionDialog( { integration, connection, another, onSaved }: Props ) {
@@ -103,7 +112,17 @@ export function ConnectionDialog( { integration, connection, another, onSaved }:
 									description={
 										field.secret && savedId
 											? __( 'Leave empty to keep the saved one.', 'jetpack-flow-pkg' )
-											: field.help
+											: plainHelp( field )
+									}
+									details={
+										field.help_url && (
+											<>
+												{ field.help }{ ' ' }
+												<Link href={ field.help_url } openInNewTab>
+													{ __( 'Setup guide', 'jetpack-flow-pkg' ) }
+												</Link>
+											</>
+										)
 									}
 									required={ field.required && ! ( field.secret && savedId ) }
 									value={ fields[ field.name ] ?? '' }

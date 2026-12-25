@@ -222,7 +222,7 @@ class Connection_Link {
 				empty( $field['secret'] ) ? 'text' : 'password',
 				! empty( $field['required'] ) && ! $link['id'] ? ' required' : '',
 				empty( $field['help'] ) ? '' : ' aria-describedby="' . esc_attr( $id ) . '-help"',
-				empty( $field['help'] ) ? '' : '<small id="' . esc_attr( $id ) . '-help">' . esc_html( $field['help'] ) . '</small>',
+				empty( $field['help'] ) ? '' : '<small id="' . esc_attr( $id ) . '-help">' . esc_html( $field['help'] ) . self::guide_link( $field ) . '</small>',
 				empty( $field['secret'] ) ? '' : self::reveal_button( $id, $field['label'] )
 			);
 		}
@@ -231,6 +231,20 @@ class Connection_Link {
 		}
 		return $html . '<button type="submit"><span class="label">' . esc_html__( 'Connect', 'jetpack-flow-pkg' ) . '</span><svg class="spinner" viewBox="0 0 24 24" aria-hidden="true"><path d="m 12 0 a 12 12 0 0 1 0 24"/></svg></button>'
 			. '<span class="status" role="status" data-text="' . esc_attr__( 'Connecting…', 'jetpack-flow-pkg' ) . '"></span></form>';
+	}
+
+	/**
+	 * Link to the service's own guide to finding a value.
+	 *
+	 * @param array $field Connection field.
+	 * @return string HTML.
+	 */
+	private static function guide_link( $field ) {
+		return empty( $field['help_url'] ) ? '' : sprintf(
+			' <a href="%s" target="_blank" rel="noopener noreferrer">%s</a>',
+			esc_url( $field['help_url'] ),
+			esc_html__( 'Setup guide (opens in a new tab)', 'jetpack-flow-pkg' )
+		);
 	}
 
 	/**

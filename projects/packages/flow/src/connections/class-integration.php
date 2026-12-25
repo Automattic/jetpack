@@ -78,7 +78,7 @@ abstract class Integration {
 	/**
 	 * What a connection needs. Fields marked `secret` are encrypted and never returned by the API.
 	 *
-	 * @return array<int,array{name:string,label:string,help?:string,required?:bool,secret?:bool}>
+	 * @return array<int,array{name:string,label:string,help?:string,help_url?:string,required?:bool,secret?:bool}>
 	 */
 	public function connection_fields() {
 		return array();

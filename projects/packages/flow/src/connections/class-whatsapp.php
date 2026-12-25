@@ -48,7 +48,8 @@ class WhatsApp extends Integration {
 			array(
 				'name'     => 'phone_number_id',
 				'label'    => __( 'Phone number ID', 'jetpack-flow-pkg' ),
-				'help'     => __( 'In your app on developers.facebook.com, open WhatsApp and then API Setup.', 'jetpack-flow-pkg' ),
+				'help'     => __( 'In your Meta app, open WhatsApp and then API Setup.', 'jetpack-flow-pkg' ),
+				'help_url' => 'https://developers.facebook.com/documentation/business-messaging/whatsapp/get-started',
 				'required' => true,
 			),
 			array(

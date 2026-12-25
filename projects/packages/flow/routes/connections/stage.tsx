@@ -9,7 +9,8 @@ import {
 } from '../../src/ui/api';
 import { ConnectionDialog } from '../../src/ui/components/connection-dialog';
 import { FlowPage } from '../../src/ui/components/flow-page';
-import type { Connection, Integration } from '../../src/ui/types';
+import { ProductIcon } from '../../src/ui/components/product-icon';
+import type { Connection, Integration, Product } from '../../src/ui/types';
 import '../../src/ui/style.scss';
 
 type Result = { ok: boolean; text: string };
@@ -143,7 +144,10 @@ function ConnectionsStage() {
 						<Card.Root key={ integration.id }>
 							<Card.Header>
 								<Stack align="center" justify="space-between" gap="sm">
-									<Card.Title>{ integration.label }</Card.Title>
+									<Stack align="center" gap="sm">
+										<ProductIcon product={ integration.id as Product } size={ 24 } />
+										<Card.Title>{ integration.label }</Card.Title>
+									</Stack>
 									<ConnectionDialog
 										integration={ integration }
 										another={ own.length > 0 }
