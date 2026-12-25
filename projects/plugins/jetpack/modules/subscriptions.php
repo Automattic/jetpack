@@ -32,6 +32,7 @@ add_action( 'jetpack_modules_loaded', 'jetpack_subscriptions_load' );
 
 // Loads the User Content Link Redirection feature.
 require_once __DIR__ . '/subscriptions/jetpack-user-content-link-redirection.php';
+require_once __DIR__ . '/subscriptions/class-jetpack-newsletter-send-default.php';
 
 /**
  * Loads the Subscriptions module.
@@ -132,6 +133,8 @@ class Jetpack_Subscriptions {
 		add_action( 'transition_post_status', array( $this, 'maybe_send_subscription_email' ), 10, 3 );
 
 		add_filter( 'jetpack_published_post_flags', array( $this, 'set_post_flags' ), 10, 2 );
+
+		add_action( 'init', array( 'Jetpack_Newsletter_Send_Default', 'register' ), 9 );
 
 		add_filter( 'post_updated_messages', array( $this, 'update_published_message' ), 18, 1 );
 
@@ -275,7 +278,7 @@ class Jetpack_Subscriptions {
 	 */
 	public function should_email_post_to_subscribers( $post ) {
 		$should_email = true;
-		if ( get_post_meta( $post->ID, '_jetpack_dont_email_post_to_subs', true ) ) {
+		if ( Jetpack_Newsletter_Send_Default::is_post_excluded( $post->ID ) ) {
 			return false;
 		}
 
@@ -336,6 +339,7 @@ class Jetpack_Subscriptions {
 	 */
 	public function set_post_flags( $flags, $post ) {
 		$flags['send_subscription'] = $this->should_email_post_to_subscribers( $post );
+		Jetpack_Newsletter_Send_Default::store_default_exclusion( $post );
 		return $flags;
 	}
 
