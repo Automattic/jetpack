@@ -7,6 +7,7 @@ use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\My_Jetpack\Products\Anti_Spam;
 use Automattic\Jetpack\My_Jetpack\Products\Backup;
 use Automattic\Jetpack\Redirect;
+use Automattic\Jetpack\Status\Cache as StatusCache;
 use Jetpack_Options;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
@@ -14,6 +15,8 @@ use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use WorDBless\Options as WorDBless_Options;
 use WorDBless\Users as WorDBless_Users;
+
+require_once __DIR__ . '/stubs/wpcom-site-has-feature.php';
 
 /**
  * Unit tests for the REST API endpoints.
@@ -218,6 +221,126 @@ class Backup_Product_Test extends TestCase {
 	}
 
 	/**
+	 * On WordPress.com, a plan with daily backups owns Backup even without a paid Backup plan.
+	 *
+	 * @dataProvider provide_wpcom_ownership
+	 *
+	 * @param string   $host     The host: 'simple' or 'atomic'.
+	 * @param string[] $features The site's active features.
+	 * @param bool     $expected Whether the site owns Backup.
+	 */
+	#[DataProvider( 'provide_wpcom_ownership' )]
+	public function test_is_owned_on_wpcom_follows_daily_backups( $host, $features, $expected ) {
+		$no_standalone = static function ( $plugins ) {
+			return array_diff_key( $plugins, array_flip( Backup::$plugin_filename ) );
+		};
+		add_filter( 'all_plugins', $no_standalone );
+		Jetpack_Options::update_option( 'active_modules', array() );
+		if ( 'simple' === $host ) {
+			Constants::set_constant( 'IS_WPCOM', true );
+			$GLOBALS['my_jetpack_test_site_features'] = $features;
+		} else {
+			Constants::set_constant( 'ATOMIC_SITE_ID', 123 );
+			Constants::set_constant( 'ATOMIC_CLIENT_ID', 123 );
+			Constants::set_constant( 'WPCOMSH__PLUGIN_FILE', '/tmp/wpcomsh/wpcomsh.php' );
+			// The feature lookup fails here, so the stored plan has to answer.
+			update_option( 'jetpack_active_plan', array( 'features' => array( 'active' => $features ) ) );
+		}
+		StatusCache::clear();
+
+		$owned = Backup::is_owned();
+		remove_filter( 'all_plugins', $no_standalone );
+		$this->assertSame( $expected, $owned );
+	}
+
+	/**
+	 * Data provider for test_is_owned_on_wpcom_follows_daily_backups.
+	 *
+	 * @return array
+	 */
+	public static function provide_wpcom_ownership() {
+		return array(
+			'atomic, Personal or Premium' => array( 'atomic', array( 'backups' ), true ),
+			'atomic, no backups'          => array( 'atomic', array(), false ),
+			'simple, Personal or Premium' => array( 'simple', array( 'backups' ), true ),
+			'simple, no backups'          => array( 'simple', array(), false ),
+		);
+	}
+
+	/**
+	 * Whether the site has a paid Backup plan follows the host's identifying feature, in the site features, the available bundles and the purchases.
+	 *
+	 * @dataProvider provide_site_features
+	 *
+	 * @param string   $host     The host: 'self-hosted', 'simple' or 'atomic'.
+	 * @param string[] $features The site's active features.
+	 * @param string   $plan     The product slug of the site's plan purchase, '' for none.
+	 * @param bool     $expected Whether the site has a paid Backup plan.
+	 */
+	#[DataProvider( 'provide_site_features' )]
+	public function test_has_paid_plan_for_product_follows_the_hosts_identifying_feature( $host, $features, $plan, $expected ) {
+		if ( 'simple' === $host ) {
+			Constants::set_constant( 'IS_WPCOM', true );
+			$GLOBALS['my_jetpack_test_site_features'] = $features;
+		} elseif ( 'atomic' === $host ) {
+			Constants::set_constant( 'ATOMIC_SITE_ID', 123 );
+			Constants::set_constant( 'ATOMIC_CLIENT_ID', 123 );
+			Constants::set_constant( 'WPCOMSH__PLUGIN_FILE', '/tmp/wpcomsh/wpcomsh.php' );
+		}
+		StatusCache::clear();
+		set_transient(
+			Product::MY_JETPACK_SITE_FEATURES_TRANSIENT_KEY,
+			array(
+				'active'    => $features,
+				'available' => (object) array(
+					'backups'            => array( 'personal-bundle', 'business-bundle' ),
+					'backups-self-serve' => array( 'business-bundle' ),
+				),
+			),
+			HOUR_IN_SECONDS
+		);
+		update_option(
+			'jetpack_active_plan',
+			array(
+				'product_slug' => $plan,
+				'features'     => array( 'active' => $features ),
+			)
+		);
+		set_transient(
+			Wpcom_Products::MY_JETPACK_PURCHASES_TRANSIENT_KEY,
+			$plan ? array(
+				(object) array(
+					'product_slug'  => $plan,
+					'expiry_status' => 'active',
+				),
+			) : array(),
+			HOUR_IN_SECONDS
+		);
+
+		$this->assertSame( $expected, Backup::has_paid_plan_for_product() );
+
+		delete_transient( Wpcom_Products::MY_JETPACK_PURCHASES_TRANSIENT_KEY );
+	}
+
+	/**
+	 * Site features and the plan purchase per host.
+	 *
+	 * @return array
+	 */
+	public static function provide_site_features() {
+		return array(
+			'self-hosted, backups'         => array( 'self-hosted', array( 'backups' ), '', true ),
+			'self-hosted, no backups'      => array( 'self-hosted', array(), '', false ),
+			'atomic, Personal or Premium'  => array( 'atomic', array( 'backups' ), '', false ),
+			'atomic, Personal purchase'    => array( 'atomic', array( 'backups' ), 'personal-bundle', false ),
+			'atomic, Business purchase'    => array( 'atomic', array( 'backups', 'backups-self-serve' ), 'business-bundle', true ),
+			'simple, Personal or Premium'  => array( 'simple', array( 'backups' ), '', false ),
+			'simple, Personal purchase'    => array( 'simple', array( 'backups' ), 'personal-bundle', false ),
+			'simple, Business or Commerce' => array( 'simple', array( 'backups', 'backups-self-serve' ), 'business-bundle', true ),
+		);
+	}
+
+	/**
 	 * A stored plan for an expired bundle, which lists only the other plans that include Backup.
 	 *
 	 * @param string $slug The bundle's product slug.
@@ -300,6 +423,10 @@ class Backup_Product_Test extends TestCase {
 		remove_filter( 'deprecated_function_trigger_error', '__return_false' );
 		remove_filter( 'jetpack_backup_page_provided_by_host', '__return_true' );
 		Constants::clear_constants();
+		StatusCache::clear();
+		unset( $GLOBALS['my_jetpack_test_site_features'] );
+		delete_transient( Product::MY_JETPACK_SITE_FEATURES_TRANSIENT_KEY );
+		Product::reset_site_features_cache();
 		WorDBless_Options::init()->clear_options();
 		WorDBless_Users::init()->clear_all_users();
 	}

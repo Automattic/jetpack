@@ -1,4 +1,5 @@
-import { render, screen, waitFor, waitForElementToBeRemoved } from '@testing-library/react';
+import { AI_USAGE_CHANGE_EVENT } from '@automattic/jetpack-my-jetpack/header-controls';
+import { act, render, screen, waitFor, waitForElementToBeRemoved } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { speak } from '@wordpress/a11y';
 import apiFetch from '@wordpress/api-fetch';
@@ -6,7 +7,13 @@ import analytics from 'lib/analytics';
 import { isCatalogPending, resetCatalog } from '../../discover/skills';
 import { SKILLS_INDEX } from '../../discover/test/fixtures';
 import AiOverview from '../index';
-import { depletedPayload, freePayload, paidPayload, tieredPayload } from './fixtures';
+import {
+	depletedPayload,
+	fairUsagePayload,
+	freePayload,
+	paidPayload,
+	tieredPayload,
+} from './fixtures';
 
 // The usage hook fetches through @wordpress/api-fetch; stub it so nothing
 // hits the network and each test controls the response.
@@ -148,15 +155,48 @@ describe( 'AiOverview', () => {
 		expect( screen.queryByRole( 'link', { name: 'Upgrade' } ) ).not.toBeInTheDocument();
 	} );
 
-	test( 'paid: no usage card at all', async () => {
-		apiFetch.mockResolvedValueOnce( paidPayload() );
+	test.each( [
+		[ 'against its limit', fairUsagePayload( 500 ), [ '160', '500', 'Resets Sep 1' ] ],
+		[
+			'that the server says is over its limit',
+			{ ...fairUsagePayload(), 'is-over-limit': true },
+			[ '0', '3,000', 'Limit reached · resets Sep 1' ],
+		],
+	] )( 'paid: the card counts this period %s, with no upgrade', async ( _, payload, lines ) => {
+		apiFetch.mockResolvedValueOnce( payload );
+
+		render( <AiOverview { ...PROPS } /> );
+
+		for ( const line of lines ) {
+			await expect( screen.findByText( line ) ).resolves.toBeInTheDocument();
+		}
+		expect( screen.queryByRole( 'link', { name: 'Upgrade' } ) ).not.toBeInTheDocument();
+	} );
+
+	test.each( [
+		[ 'without a fair-usage limit', paidPayload(), undefined ],
+		[
+			'over a fair-usage limit its payload leaves out',
+			{ ...paidPayload(), 'is-over-limit': true },
+			undefined,
+		],
+		[
+			'with a count the server failed to read',
+			{
+				...fairUsagePayload(),
+				'usage-period': { ...fairUsagePayload()[ 'usage-period' ], 'requests-count': false },
+			},
+			undefined,
+		],
+		[ 'on WordPress.com', fairUsagePayload(), false ],
+	] )( 'paid %s: no usage card at all', async ( _, payload, isSelfHosted ) => {
+		window.jetpackAiSettings.isSelfHosted = isSelfHosted;
+		apiFetch.mockResolvedValueOnce( payload );
 
 		// Without a named plan the upsell placeholder holds the slot, which is
 		// also the only queryable handle for "the fetch settled".
 		const { container } = render( <AiOverview { ...PROPS } /> );
 
-		// Nothing to meter and nothing to sell: once the fetch lands the card
-		// unmounts entirely.
 		/* eslint-disable testing-library/no-container, testing-library/no-node-access --
 		   The skeleton bars are decorative and aria-hidden, so Testing Library
 		   has no query that reaches them; the layout class is the only handle. */
@@ -168,13 +208,17 @@ describe( 'AiOverview', () => {
 		expect( screen.queryByText( 'Available requests' ) ).not.toBeInTheDocument();
 		expect( screen.queryByRole( 'progressbar', { hidden: true } ) ).not.toBeInTheDocument();
 		expect( screen.queryByRole( 'link', { name: 'Upgrade' } ) ).not.toBeInTheDocument();
+		expect( speak ).not.toHaveBeenCalledWith(
+			expect.stringMatching( /requests available/ ),
+			'polite'
+		);
 		// The rest of the tab is unaffected.
 		expect(
 			screen.getByRole( 'heading', { level: 2, name: 'Run your site from your AI agent' } )
 		).toBeInTheDocument();
 	} );
 
-	test( 'fixed tier: treated as paid, no usage card', async () => {
+	test( 'fixed tier: no usage card', async () => {
 		apiFetch.mockResolvedValueOnce( tieredPayload() );
 
 		const { container } = render( <AiOverview { ...PROPS } /> );
@@ -610,6 +654,39 @@ describe( 'AiOverview', () => {
 		expect( screen.queryByText( 'Start with a skill' ) ).not.toBeInTheDocument();
 		expect( screen.getByText( 'Documentation' ) ).toBeInTheDocument();
 	} );
+
+	test.each( [
+		[
+			'answered',
+			() => apiFetch.mockResolvedValueOnce( freePayload() ),
+			'8 of 20 requests available',
+		],
+		[
+			'failed',
+			() => apiFetch.mockRejectedValueOnce( new Error( 'Unable to fetch the requested data.' ) ),
+			'Unable to fetch the requested data.',
+		],
+	] )(
+		'header menu: once its own request %s, the card shows the count the menu sent',
+		async ( _, respond, ownResult ) => {
+			respond();
+			render( <AiOverview { ...PROPS } /> );
+			await expect( screen.findByText( ownResult, IGNORE_A11Y ) ).resolves.toBeInTheDocument();
+
+			act( () => {
+				window.dispatchEvent(
+					new CustomEvent( AI_USAGE_CHANGE_EVENT, {
+						detail: { data: { ...freePayload(), 'requests-count': 15 } },
+					} )
+				);
+			} );
+
+			await expect(
+				screen.findByText( '5 of 20 requests available' )
+			).resolves.toBeInTheDocument();
+			expect( screen.queryByText( ownResult, IGNORE_A11Y ) ).not.toBeInTheDocument();
+		}
+	);
 
 	test( 'loading: announces the usage summary once the fetch lands', async () => {
 		apiFetch.mockResolvedValueOnce( freePayload() );

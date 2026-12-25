@@ -20,7 +20,7 @@ import { Notice, Spinner, Stack } from '@wordpress/ui';
  * Internal dependencies
  */
 import { discardedThroughShell } from '../../_inc/hooks/use-admin-shell-leave-guard';
-import { getLinkedSectionId, scrollToSection } from './anchors';
+import { getLinkedSectionId, PAYWALL_RULE_ID_PREFIX, scrollToSection } from './anchors';
 import { fetchSettings, updateSettings } from './api';
 import { CategoriesProvider } from './categories-context';
 import { getNewsletterScriptData } from './script-data';
@@ -31,6 +31,7 @@ import {
 	EmailDefaultsSection,
 	EmailSenderSettingsSection,
 	EmailReplyToSettingsSection,
+	EmailTrackingSection,
 	LegacySubscriptionsSection,
 	NewsletterCategoriesSection,
 	NewsletterSection,
@@ -42,7 +43,7 @@ import {
 import PaywallRulesSection from './sections/paywall-rules-section';
 import { getRulesSaveProperties } from './sections/placement-rules';
 import type { NewsletterSettings } from './types';
-import type { JSX } from 'react';
+import type { Dispatch, JSX, SetStateAction } from 'react';
 
 /**
  * Normalize settings from API response.
@@ -84,6 +85,96 @@ let cachedSettings: NewsletterSettings | null = null;
 // enabled *in the saved state* (an unsaved toggle previews nothing).
 let cachedSavedSettings: NewsletterSettings | null = null;
 
+// Module-level for the same reason: saves still waiting when the visitor
+// switches tabs stay ahead of the ones made after they return.
+let lastAutoSave: Promise< unknown > = Promise.resolve();
+let autoSaveSeq = 0;
+let latestSaveSeqByKey: Record< string, number > = {};
+let pendingAutoSaveCount = 0;
+
+type AutoSaveSyncListener = {
+	setData: Dispatch< SetStateAction< NewsletterSettings | null > >;
+	setSavedData: Dispatch< SetStateAction< NewsletterSettings | null > >;
+	setPendingAutoSaves: Dispatch< SetStateAction< number > >;
+};
+const autoSaveSyncListeners = new Set< AutoSaveSyncListener >();
+
+/**
+ * Adjust the count of queued or in-flight auto-saves and notify mounted settings views.
+ *
+ * @param delta - Amount to add to the pending count.
+ */
+function setModulePendingAutoSaves( delta: number ): void {
+	pendingAutoSaveCount = Math.max( 0, pendingAutoSaveCount + delta );
+	for ( const listener of autoSaveSyncListeners ) {
+		listener.setPendingAutoSaves( pendingAutoSaveCount );
+	}
+}
+
+/**
+ * Advance the saved baseline in both the module cache and any mounted settings view.
+ *
+ * @param updates - Settings just persisted by an auto-save.
+ */
+function commitAutoSaveBaseline( updates: Partial< NewsletterSettings > ): void {
+	if ( cachedSavedSettings ) {
+		cachedSavedSettings = { ...cachedSavedSettings, ...updates };
+	}
+	for ( const listener of autoSaveSyncListeners ) {
+		listener.setSavedData( prev => ( prev ? { ...prev, ...updates } : prev ) );
+	}
+}
+
+/**
+ * Revert failed auto-save keys unless a newer save supersedes them.
+ *
+ * @param updates - Settings from the failed auto-save.
+ * @param seq     - Sequence number of the failed auto-save.
+ */
+function revertFailedAutoSave( updates: Partial< NewsletterSettings >, seq: number ): void {
+	const revert = ( current: NewsletterSettings | null ): NewsletterSettings | null => {
+		if ( ! current ) {
+			return current;
+		}
+		const reverted = { ...current };
+		for ( const key of Object.keys( updates ) ) {
+			if ( latestSaveSeqByKey[ key ] === seq ) {
+				reverted[ key ] = cachedSavedSettings?.[ key ];
+			}
+		}
+		return reverted;
+	};
+	cachedSettings = revert( cachedSettings );
+	for ( const listener of autoSaveSyncListeners ) {
+		listener.setData( revert );
+	}
+}
+
+/**
+ * Apply refreshed server settings without clobbering keys touched by a newer auto-save.
+ *
+ * @param refreshed  - Server settings just loaded.
+ * @param current    - Previous settings holding any newer auto-save values.
+ * @param refreshSeq - Auto-save sequence number when the refresh was scheduled.
+ * @return Merged settings.
+ */
+function mergeRefreshedSettings(
+	refreshed: NewsletterSettings,
+	current: NewsletterSettings | null,
+	refreshSeq: number
+): NewsletterSettings {
+	if ( ! current ) {
+		return refreshed;
+	}
+	const merged = { ...refreshed };
+	for ( const [ key, seq ] of Object.entries( latestSaveSeqByKey ) ) {
+		if ( seq > refreshSeq ) {
+			merged[ key ] = current[ key ];
+		}
+	}
+	return merged;
+}
+
 /**
  * Test-only: clear the module-level settings caches so each test starts cold.
  * The caches deliberately outlive any single component instance (that's the
@@ -94,6 +185,11 @@ let cachedSavedSettings: NewsletterSettings | null = null;
 export function __resetNewsletterSettingsCacheForTests(): void {
 	cachedSettings = null;
 	cachedSavedSettings = null;
+	lastAutoSave = Promise.resolve();
+	autoSaveSeq = 0;
+	latestSaveSeqByKey = {};
+	pendingAutoSaveCount = 0;
+	autoSaveSyncListeners.clear();
 }
 
 export type NewsletterSettingsBodyProps = {
@@ -198,7 +294,16 @@ export function NewsletterSettingsBody( {
 	const [ isSavingSubscribeModal, setIsSavingSubscribeModal ] = useState( false );
 
 	// Auto-saved sections stage nothing, so count their requests that are still in flight.
-	const [ pendingAutoSaves, setPendingAutoSaves ] = useState( 0 );
+	const [ pendingAutoSaves, setPendingAutoSaves ] = useState( () => pendingAutoSaveCount );
+
+	useEffect( () => {
+		const listener: AutoSaveSyncListener = { setData, setSavedData, setPendingAutoSaves };
+		setPendingAutoSaves( pendingAutoSaveCount );
+		autoSaveSyncListeners.add( listener );
+		return () => {
+			autoSaveSyncListeners.delete( listener );
+		};
+	}, [] );
 
 	const hasSubscriptionChanges = Object.keys( subscriptionChanges ).length > 0;
 	const hasSenderNameChanges = Object.keys( senderNameChanges ).length > 0;
@@ -269,18 +374,34 @@ export function NewsletterSettingsBody( {
 	// this refetch runs in the background to refresh values without a spinner —
 	// `isLoading` is only true on the genuine first load.
 	useEffect( () => {
-		fetchSettings()
-			.then( ( settings: Record< string, unknown > ) => {
+		let cancelled = false;
+		const refreshSeq = autoSaveSeq;
+		lastAutoSave
+			.then( () => {
+				if ( cancelled ) {
+					return null;
+				}
+				return fetchSettings();
+			} )
+			.then( ( settings: Record< string, unknown > | null ) => {
+				if ( cancelled || ! settings ) {
+					return;
+				}
 				const normalized = normalizeSettings( settings );
-				setData( normalized );
+				cachedSavedSettings = mergeRefreshedSettings( normalized, cachedSavedSettings, refreshSeq );
+				cachedSettings = mergeRefreshedSettings( normalized, cachedSettings, refreshSeq );
+				setData( prev => mergeRefreshedSettings( normalized, prev, refreshSeq ) );
 				setPaywall( normalized.jetpack_paywall_rules );
 				// Server truth on load is both the optimistic value and the saved baseline.
-				setSavedData( normalized );
+				setSavedData( prev => mergeRefreshedSettings( normalized, prev, refreshSeq ) );
 				setIsLoading( false );
 			} )
 			.catch( ( err: Error ) => {
 				// eslint-disable-next-line no-console
 				console.error( 'Newsletter settings load error:', err );
+				if ( cancelled ) {
+					return;
+				}
 				// Only surface a blocking error when there's no cached data to
 				// fall back on; a background refresh failure shouldn't blank a
 				// page that's already rendering.
@@ -289,6 +410,9 @@ export function NewsletterSettingsBody( {
 				}
 				setIsLoading( false );
 			} );
+		return () => {
+			cancelled = true;
+		};
 	}, [] );
 
 	// The sections only exist once settings have loaded, after the router's own
@@ -298,12 +422,16 @@ export function NewsletterSettingsBody( {
 		if ( isLoading || ! data || hasScrolledToHash.current ) {
 			return;
 		}
-		hasScrolledToHash.current = true;
 		const sectionId = getLinkedSectionId();
+		// On a cached tab, the rules arrive after the rest of the settings.
+		if ( sectionId.startsWith( PAYWALL_RULE_ID_PREFIX ) && ! paywall ) {
+			return;
+		}
+		hasScrolledToHash.current = true;
 		if ( sectionId ) {
 			scrollToSection( sectionId );
 		}
-	}, [ isLoading, data ] );
+	}, [ isLoading, data, paywall ] );
 
 	// Keep the module cache in sync with local state so optimistic edits,
 	// saves, and reverts all carry over to the next mount — a returning visitor
@@ -366,25 +494,35 @@ export function NewsletterSettingsBody( {
 			}
 
 			// Update local state optimistically.
+			if ( cachedSettings ) {
+				cachedSettings = { ...cachedSettings, ...updates };
+			}
 			setData( prev => ( { ...prev, ...updates } ) );
 
 			// Save to backend.
-			setPendingAutoSaves( count => count + 1 );
-			updateSettings( updates )
+			setModulePendingAutoSaves( 1 );
+			// Send one save at a time, so the last click is the last one stored.
+			const seq = ++autoSaveSeq;
+			const save = lastAutoSave.then( () => updateSettings( updates ) );
+			lastAutoSave = save.catch( () => {} );
+			for ( const key of Object.keys( updates ) ) {
+				latestSaveSeqByKey[ key ] = seq;
+			}
+			save
 				.then( () => {
 					// Advance the saved baseline now that these values are persisted.
-					setSavedData( prev => ( { ...prev, ...updates } ) );
+					commitAutoSaveBaseline( updates );
 					createSuccessNotice( successMessage );
 				} )
 				.catch( ( err: Error ) => {
 					// eslint-disable-next-line no-console
 					console.error( 'Newsletter settings auto-save error:', err );
 					createErrorNotice( err.message || __( 'Failed to save settings', 'jetpack-newsletter' ) );
-					// Revert optimistic update on error.
-					setData( data );
+					// Put back only what this save changed, unless a newer save covers it.
+					revertFailedAutoSave( updates, seq );
 				} )
 				.finally( () => {
-					setPendingAutoSaves( count => count - 1 );
+					setModulePendingAutoSaves( -1 );
 				} );
 		},
 		[ createErrorNotice, createSuccessNotice, data, siteType ]
@@ -413,6 +551,11 @@ export function NewsletterSettingsBody( {
 	const autoSaveReplyToSettings = useCallback(
 		( updates: Partial< NewsletterSettings > ) =>
 			handleAutoSave( updates, __( 'Reply-to settings saved', 'jetpack-newsletter' ) ),
+		[ handleAutoSave ]
+	);
+	const autoSaveEmailTracking = useCallback(
+		( updates: Partial< NewsletterSettings > ) =>
+			handleAutoSave( updates, __( 'Email tracking saved', 'jetpack-newsletter' ) ),
 		[ handleAutoSave ]
 	);
 
@@ -757,6 +900,12 @@ export function NewsletterSettingsBody( {
 									isNewsletterEnabled={ data.subscriptions }
 								/>
 
+								<EmailTrackingSection
+									data={ data }
+									onChange={ autoSaveEmailTracking }
+									isNewsletterEnabled={ data.subscriptions }
+								/>
+
 								<WelcomeEmailSection
 									data={ data }
 									onChange={ handleWelcomeEmailChange }
@@ -846,6 +995,12 @@ export function NewsletterSettingsBody( {
 									<EmailReplyToSettingsSection
 										data={ data }
 										onChange={ autoSaveReplyToSettings }
+										isNewsletterEnabled={ data.subscriptions }
+									/>
+
+									<EmailTrackingSection
+										data={ data }
+										onChange={ autoSaveEmailTracking }
 										isNewsletterEnabled={ data.subscriptions }
 									/>
 

@@ -1,26 +1,27 @@
 /* eslint-disable testing-library/prefer-user-event -- user-event is not a dependency of this package. */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import AddSubscribersModal from '../_inc/subscribers/components/modals/add-subscribers-modal';
 
 const mockAddSubscribers = jest.fn();
 const mockFetchWelcomeEmailDefault = jest.fn();
+const mockFetchNewsletterCategories = jest.fn();
 
 jest.mock( '../_inc/subscribers/data/api', () => ( {
 	addSubscribers: ( ...args: unknown[] ) => mockAddSubscribers( ...args ),
 	fetchWelcomeEmailDefault: () => mockFetchWelcomeEmailDefault(),
 	fetchImportJobs: () => Promise.resolve( [] ),
-	fetchNewsletterCategories: () => Promise.resolve( { enabled: false, newsletter_categories: [] } ),
+	fetchNewsletterCategories: () => mockFetchNewsletterCategories(),
 	resetImportState: () => Promise.resolve( {} ),
 } ) );
 
-const renderModal = () => {
+const renderModal = ( onClose = jest.fn() ) => {
 	const queryClient = new QueryClient( {
 		defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
 	} );
 	const modal = ( isOpen: boolean ) => (
 		<QueryClientProvider client={ queryClient }>
-			<AddSubscribersModal isOpen={ isOpen } onClose={ jest.fn() } />
+			<AddSubscribersModal isOpen={ isOpen } onClose={ onClose } />
 		</QueryClientProvider>
 	);
 	const { rerender } = render( modal( true ) );
@@ -39,6 +40,10 @@ beforeEach( () => {
 	mockFetchWelcomeEmailDefault.mockResolvedValue( {
 		send_welcome_email: false,
 		reason: 'coming_soon',
+	} );
+	mockFetchNewsletterCategories.mockResolvedValue( {
+		enabled: false,
+		newsletter_categories: [],
 	} );
 } );
 
@@ -98,5 +103,62 @@ describe( 'AddSubscribersModal welcome email option', () => {
 			screen.queryByRole( 'checkbox', { name: 'Send a welcome email' } )
 		).not.toBeInTheDocument();
 		expect( mockAddSubscribers ).toHaveBeenCalledWith( [ 'reader@example.com' ], [], undefined );
+	} );
+} );
+
+describe( 'AddSubscribersModal categories field', () => {
+	const openCategoryList = async () => {
+		mockFetchNewsletterCategories.mockResolvedValue( {
+			enabled: true,
+			newsletter_categories: [
+				{ id: 1, name: '專欄' },
+				{ id: 2, name: '新聞' },
+				{ id: 3, name: '活動' },
+			],
+		} );
+		const onClose = jest.fn();
+		const { setOpen } = renderModal( onClose );
+		fireEvent.click(
+			await screen.findByRole( 'checkbox', {
+				name: 'Add these subscribers to specific categories',
+			} )
+		);
+		const combobox = screen.getByRole( 'combobox', { name: 'Categories' } );
+		act( () => combobox.focus() );
+		return { onClose, combobox, setOpen };
+	};
+
+	it( 'lists every category, without the separator help text, when the Categories field is focused', async () => {
+		const { combobox } = await openCategoryList();
+
+		expect( screen.getAllByRole( 'option' ).map( option => option.textContent ) ).toEqual( [
+			'專欄',
+			'新聞',
+			'活動',
+		] );
+
+		expect( combobox ).not.toHaveAccessibleDescription();
+	} );
+
+	it( 'closes only the category list on the first Escape, and the dialog on the second', async () => {
+		const { onClose, combobox } = await openCategoryList();
+		expect( screen.getAllByRole( 'option' ) ).toHaveLength( 3 );
+
+		fireEvent.keyDown( combobox, { key: 'Escape' } );
+		expect( screen.queryAllByRole( 'option' ) ).toHaveLength( 0 );
+		expect( onClose ).not.toHaveBeenCalled();
+
+		fireEvent.keyDown( combobox, { key: 'Escape' } );
+		expect( onClose ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( 'keeps a list closed with Escape closed when the page re-renders', async () => {
+		const { combobox, setOpen } = await openCategoryList();
+		fireEvent.keyDown( combobox, { key: 'Escape' } );
+
+		setOpen( true );
+
+		expect( combobox ).toHaveFocus();
+		expect( screen.queryAllByRole( 'option' ) ).toHaveLength( 0 );
 	} );
 } );

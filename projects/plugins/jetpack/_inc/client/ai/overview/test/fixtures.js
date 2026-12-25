@@ -29,8 +29,13 @@ export const paidPayload = () => ( {
 	'current-tier': { value: 1, limit: 999999999, 'readable-limit': 'Unlimited' },
 } );
 
-// A retired fixed-tier shape; every paid shape is treated the same, so it
-// gets no card just like paidPayload.
+// A paid plan whose payload carries its fair-usage limit.
+export const fairUsagePayload = ( limit = 3000 ) => ( {
+	...paidPayload(),
+	'usage-period': { ...paidPayload()[ 'usage-period' ], 'fair-usage-limit': limit },
+} );
+
+// A retired fixed-tier shape, which gets no card.
 export const tieredPayload = () => ( {
 	...paidPayload(),
 	'current-tier': { value: 500, limit: 500 },

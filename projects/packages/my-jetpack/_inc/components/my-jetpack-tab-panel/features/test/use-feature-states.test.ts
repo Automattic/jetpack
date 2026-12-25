@@ -238,3 +238,26 @@ describe( 'Features account connection gate', () => {
 		expect( result.current.states[ 0 ].accountNeeded ).toBeUndefined();
 	} );
 } );
+
+it.each( [
+	[ 'marks a feature that was off at first and is on now', [ false, true ], true ],
+	[ 'does not mark a feature that was on at first', [ true, false, true ], undefined ],
+] )( '%s', ( slug, statuses, marked ) => {
+	// A slug of its own: first statuses last as long as the page.
+	const feature = { ...social, slug, plugin: '' } as MainFeature;
+	let marks: boolean | undefined;
+
+	for ( const activated of statuses ) {
+		mockModules.mockReturnValue( {
+			modules: { publicize: { module: 'publicize', available: true, activated } },
+			isLoading: false,
+		} );
+		const { result, unmount } = renderHook( () =>
+			useFeatureStates( { jetpack: 'active', features: [ feature ] } as MainFeaturesState )
+		);
+		marks = result.current.states[ 0 ].switchedOnSinceLoad;
+		unmount();
+	}
+
+	expect( marks ).toBe( marked );
+} );

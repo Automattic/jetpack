@@ -530,6 +530,7 @@ type OfflineFeaturesSeed = {
 
 type OfflineFeaturesScriptData = import( '@automattic/jetpack-script-data' ).MyJetpackScriptData & {
 	offlineFeatures?: OfflineFeaturesSeed;
+	availableAdminPages?: string[];
 };
 
 type MainFeatureModuleGroup = {
@@ -635,6 +636,7 @@ interface Window {
 		myJetpackFlags: {
 			accountConnect?: boolean;
 			headerControls?: boolean;
+			hostAllowsAi?: boolean;
 			overviewV1: boolean;
 			premiumAnalyticsEnabled: boolean;
 			showAiModuleToggle: boolean;
@@ -692,6 +694,7 @@ interface Window {
 					has_free_offering: boolean;
 					feature_identifying_paid_plan: string;
 					has_paid_plan_for_product: boolean;
+					has_free_plan_for_product?: boolean;
 					has_protect_page?: boolean;
 					scan_results_url?: string;
 					host_may_sell?: boolean;

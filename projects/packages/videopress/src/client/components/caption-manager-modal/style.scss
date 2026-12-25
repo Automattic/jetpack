@@ -36,6 +36,13 @@
 		flex-shrink: 0;
 		margin: 0;
 	}
+
+	// Insets the box to the content edges; text keeps its default padding.
+	.videopress-caption-manager__notice {
+		flex-shrink: 0;
+		margin-block: 10px;
+		margin-inline: 18px;
+	}
 }
 
 .videopress-caption-manager__action-bar {

@@ -2,10 +2,11 @@
  * External dependencies
  */
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Button, DropZone, Modal, Notice, SnackbarList } from '@wordpress/components';
+import { Button, DropZone, Modal, SnackbarList } from '@wordpress/components';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from '@wordpress/element';
 import { __, _x, isRTL, sprintf } from '@wordpress/i18n';
 import { chevronLeft, chevronRight, close, plus, upload } from '@wordpress/icons';
+import { Notice } from '@wordpress/ui';
 import debugFactory from 'debug';
 /**
  * Internal dependencies
@@ -79,6 +80,18 @@ import type { VideoTextTrack } from '../../lib/video-tracks/types';
 import type { KeyboardEvent, ReactElement } from 'react';
 
 const debug = debugFactory( 'videopress:caption-manager-modal' );
+
+const MODAL_FRAME_SELECTOR = '.videopress-caption-manager';
+
+/**
+ * Whether a drag event carries files, as opposed to text or HTML.
+ *
+ * @param event - The drag or drop event.
+ * @return Whether the dragged data includes files.
+ */
+function isFileDrag( event: DragEvent ): boolean {
+	return Array.from( event.dataTransfer?.types ?? [] ).includes( 'Files' );
+}
 
 type ConfirmationState = {
 	message: string;
@@ -154,6 +167,10 @@ function CaptionManagerModalInner( {
 	const [ workspace, dispatch ] = useReducer( workspaceReducer, initialWorkspaceState );
 	// Sticky, inline error for form-validation the current action can't proceed past.
 	const [ validationNotice, setValidationNotice ] = useState< string | null >( null );
+	const [ isPreviewNoticeShown, setIsPreviewNoticeShown ] = useState( false );
+	// Publish stays disabled while any inline notice is showing.
+	const hasNotices = validationNotice !== null || isPreviewNoticeShown;
+	const clearValidationNotice = useCallback( () => setValidationNotice( null ), [] );
 	// Transient snackbars for outcomes and async failures; see use-caption-snackbars.ts.
 	const { snackbars, notify, removeSnackbar, clearSnackbars } = useCaptionSnackbars();
 	const [ confirmation, setConfirmation ] = useState< ConfirmationState | null >( null );
@@ -561,6 +578,40 @@ function CaptionManagerModalInner( {
 		[ confirmDiscardThen, dispatchAndClearNotice, startUploadTrack, workspace.view ]
 	);
 
+	// Only the DropZone inside the modal content receives drops by default. A file dropped
+	// anywhere else (the header, the backdrop) would make the browser open it and leave the
+	// page. While the modal is open, stop that navigation, and accept file drops on the rest
+	// of the modal frame. Drops the DropZone already handled are left alone.
+	useEffect( () => {
+		if ( ! isOpen ) {
+			return;
+		}
+
+		const handleWindowDragOver = ( event: DragEvent ) => {
+			if ( isFileDrag( event ) ) {
+				event.preventDefault();
+			}
+		};
+
+		const handleWindowDrop = ( event: DragEvent ) => {
+			if ( ! isFileDrag( event ) || event.defaultPrevented ) {
+				return;
+			}
+
+			event.preventDefault();
+			if ( event.target instanceof Element && event.target.closest( MODAL_FRAME_SELECTOR ) ) {
+				handleCaptionFileDrop( Array.from( event.dataTransfer?.files ?? [] ) );
+			}
+		};
+
+		window.addEventListener( 'dragover', handleWindowDragOver );
+		window.addEventListener( 'drop', handleWindowDrop );
+		return () => {
+			window.removeEventListener( 'dragover', handleWindowDragOver );
+			window.removeEventListener( 'drop', handleWindowDrop );
+		};
+	}, [ isOpen, handleCaptionFileDrop ] );
+
 	const submitUploadForm = useCallback( async () => {
 		if ( workspace.view !== 'upload' ) {
 			return;
@@ -948,7 +999,9 @@ function CaptionManagerModalInner( {
 												variant="primary"
 												onClick={ () => void publishTrack() }
 												isBusy={ isPublishing }
-												disabled={ isSavingCaptionTrack || isPublishing || isLoadingTrackText }
+												disabled={
+													isSavingCaptionTrack || isPublishing || isLoadingTrackText || hasNotices
+												}
 											>
 												{ /* The context also keeps the branches distinct so minification can't merge the two calls, which would break string extraction. */ }
 												{ isUpdatingPublishedTrack
@@ -994,9 +1047,9 @@ function CaptionManagerModalInner( {
 					</div>
 
 					{ validationNotice && (
-						<Notice status="error" isDismissible={ false }>
-							{ validationNotice }
-						</Notice>
+						<Notice.Root intent="error" className="videopress-caption-manager__notice">
+							<Notice.Description>{ validationNotice }</Notice.Description>
+						</Notice.Root>
 					) }
 
 					<div
@@ -1058,6 +1111,8 @@ function CaptionManagerModalInner( {
 									preview={ previewProps }
 									excludedLanguages={ excludedLanguages }
 									onDirtyChange={ setIsManualDirty }
+									onCueEdit={ clearValidationNotice }
+									onPreviewNoticeChange={ setIsPreviewNoticeShown }
 									onLanguageChange={ ( tag, displayName ) =>
 										dispatchAndClearNotice( {
 											type: 'SET_MANUAL_LANGUAGE',
