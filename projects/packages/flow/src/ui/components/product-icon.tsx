@@ -1,8 +1,22 @@
 import JetpackLogo from '@automattic/jetpack-components/jetpack-logo';
-import { Icon, plugins, wordpress } from '@wordpress/icons';
+import { Icon, plugins } from '@wordpress/icons';
+import { SocialLogo } from 'social-logos';
+import 'social-logos/colors.css';
 import type { Product } from '../types';
 
 const SIZE = 20;
+
+/** Products whose logo is in the social-logos package, with their brand colors. */
+const SOCIAL_LOGOS: Partial<
+	Record< Product, { icon: React.ComponentProps< typeof SocialLogo >[ 'icon' ]; color: string } >
+> = {
+	instagram: { icon: 'instagram', color: 'var(--jetpack-social-logo-color-instagram)' },
+	messenger: { icon: 'messenger', color: 'var(--jetpack-social-logo-color-facebook)' },
+	telegram: { icon: 'telegram', color: 'var(--jetpack-social-logo-color-telegram)' },
+	whatsapp: { icon: 'whatsapp', color: 'var(--jetpack-social-logo-color-whatsapp)' },
+	woocommerce: { icon: 'woocommerce', color: '#7f54b3' },
+	wordpress: { icon: 'wordpress', color: '#2c3338' },
+};
 
 const Disc = ( {
 	color,
@@ -24,26 +38,23 @@ const Disc = ( {
 
 /** Brand marks for the products Flow connects. Decorative: the label next to them names the product. */
 export function ProductIcon( { product, size = SIZE }: { product: Product; size?: number } ) {
+	const logo = SOCIAL_LOGOS[ product ];
+	if ( logo ) {
+		return (
+			<SocialLogo
+				icon={ logo.icon }
+				size={ size }
+				style={ { color: logo.color, fill: 'currentColor', flex: 'none' } }
+				aria-hidden="true"
+				focusable="false"
+			/>
+		);
+	}
+
 	switch ( product ) {
 		case 'jetpack':
+		case 'social':
 			return <JetpackLogo showText={ false } height={ size } />;
-		case 'woocommerce':
-			return (
-				<svg
-					width={ size }
-					height={ size }
-					viewBox="0 0 24 24"
-					aria-hidden="true"
-					focusable="false"
-				>
-					<circle cx="12" cy="12" r="12" fill="#7f54b3" />
-					<path
-						fill="#fff"
-						transform="translate(2.4 2.4) scale(.8)"
-						d="M5.96 8.48c-.78 0-1.17.37-1.17 1.04s.42 1.05 1.18 1.05h.84v4.01c0 1.13.76 1.8 1.87 1.8.89 0 1.6-.44 2.14-1.45l1.2-2.24v1.9c0 1.12.73 1.79 1.85 1.79.88 0 1.53-.38 2.15-1.45l2.76-4.66c.6-1.02.18-1.79-1.15-1.79-.71 0-1.18.23-1.6 1.01l-1.9 3.57V9.89c0-.95-.45-1.41-1.29-1.41-.66 0-1.19.29-1.59 1.08l-1.79 3.5V9.92c0-1.01-.42-1.44-1.43-1.44H5.96Z"
-					/>
-				</svg>
-			);
 		case 'mailpoet':
 			return (
 				<svg
@@ -143,6 +154,27 @@ export function ProductIcon( { product, size = SIZE }: { product: Product; size?
 					/>
 				</svg>
 			);
+		// The logo Jetpack Forms uses.
+		case 'google_drive':
+			return (
+				<svg
+					width={ size }
+					height={ size }
+					viewBox="0 0 64 88"
+					aria-hidden="true"
+					focusable="false"
+				>
+					<path d="M42 0 64 22 53 24 42 22 40 11Z" fill="#188038" />
+					<path
+						d="M42 22V0H6C2.685 0 0 2.685 0 6v76c0 3.315 2.685 6 6 6h52c3.315 0 6-2.685 6-6V22Z"
+						fill="#34a853"
+					/>
+					<path
+						d="M12 34V63H52V34ZM29.5 58H17v-7h12.5zm0-12H17V39H29.5ZM47 58H34.5V51H47ZM47 46H34.5V39H47Z"
+						fill="#fff"
+					/>
+				</svg>
+			);
 		case 'openai':
 			return (
 				<svg
@@ -159,22 +191,6 @@ export function ProductIcon( { product, size = SIZE }: { product: Product; size?
 						strokeWidth="1.6"
 						strokeLinejoin="round"
 						d="M12 4.8l6.2 3.6v7.2L12 19.2l-6.2-3.6V8.4zM12 4.8v7.2m0 0l6.2 3.6M12 12l-6.2 3.6"
-					/>
-				</svg>
-			);
-		// The Instagram, Messenger, Telegram and WhatsApp logos are from the social-logos package.
-		case 'instagram':
-			return (
-				<svg
-					width={ size }
-					height={ size }
-					viewBox="3 3 18 18"
-					aria-hidden="true"
-					focusable="false"
-				>
-					<path
-						fill="#d93174"
-						d="M12,4.622c2.403,0,2.688,0.009,3.637,0.052c0.877,0.04,1.354,0.187,1.671,0.31c0.42,0.163,0.72,0.358,1.035,0.673 c0.315,0.315,0.51,0.615,0.673,1.035c0.123,0.317,0.27,0.794,0.31,1.671c0.043,0.949,0.052,1.234,0.052,3.637 s-0.009,2.688-0.052,3.637c-0.04,0.877-0.187,1.354-0.31,1.671c-0.163,0.42-0.358,0.72-0.673,1.035 c-0.315,0.315-0.615,0.51-1.035,0.673c-0.317,0.123-0.794,0.27-1.671,0.31c-0.949,0.043-1.233,0.052-3.637,0.052 s-2.688-0.009-3.637-0.052c-0.877-0.04-1.354-0.187-1.671-0.31c-0.42-0.163-0.72-0.358-1.035-0.673 c-0.315-0.315-0.51-0.615-0.673-1.035c-0.123-0.317-0.27-0.794-0.31-1.671C4.631,14.688,4.622,14.403,4.622,12 s0.009-2.688,0.052-3.637c0.04-0.877,0.187-1.354,0.31-1.671c0.163-0.42,0.358-0.72,0.673-1.035 c0.315-0.315,0.615-0.51,1.035-0.673c0.317-0.123,0.794-0.27,1.671-0.31C9.312,4.631,9.597,4.622,12,4.622 M12,3 C9.556,3,9.249,3.01,8.289,3.054C7.331,3.098,6.677,3.25,6.105,3.472C5.513,3.702,5.011,4.01,4.511,4.511 c-0.5,0.5-0.808,1.002-1.038,1.594C3.25,6.677,3.098,7.331,3.054,8.289C3.01,9.249,3,9.556,3,12c0,2.444,0.01,2.751,0.054,3.711 c0.044,0.958,0.196,1.612,0.418,2.185c0.23,0.592,0.538,1.094,1.038,1.594c0.5,0.5,1.002,0.808,1.594,1.038 c0.572,0.222,1.227,0.375,2.185,0.418C9.249,20.99,9.556,21,12,21s2.751-0.01,3.711-0.054c0.958-0.044,1.612-0.196,2.185-0.418 c0.592-0.23,1.094-0.538,1.594-1.038c0.5-0.5,0.808-1.002,1.038-1.594c0.222-0.572,0.375-1.227,0.418-2.185 C20.99,14.751,21,14.444,21,12s-0.01-2.751-0.054-3.711c-0.044-0.958-0.196-1.612-0.418-2.185c-0.23-0.592-0.538-1.094-1.038-1.594 c-0.5-0.5-1.002-0.808-1.594-1.038c-0.572-0.222-1.227-0.375-2.185-0.418C14.751,3.01,14.444,3,12,3L12,3z M12,7.378 c-2.552,0-4.622,2.069-4.622,4.622S9.448,16.622,12,16.622s4.622-2.069,4.622-4.622S14.552,7.378,12,7.378z M12,15 c-1.657,0-3-1.343-3-3s1.343-3,3-3s3,1.343,3,3S13.657,15,12,15z M16.804,6.116c-0.596,0-1.08,0.484-1.08,1.08 s0.484,1.08,1.08,1.08c0.596,0,1.08-0.484,1.08-1.08S17.401,6.116,16.804,6.116z"
 					/>
 				</svg>
 			);
@@ -221,60 +237,10 @@ export function ProductIcon( { product, size = SIZE }: { product: Product; size?
 					<circle cx="15" cy="15" r="2.5" fill="#f22f46" />
 				</svg>
 			);
-		case 'messenger':
-			return (
-				<svg
-					width={ size }
-					height={ size }
-					viewBox="0 0 24 24"
-					aria-hidden="true"
-					focusable="false"
-				>
-					<path
-						fill="#0866ff"
-						d="M12.026.375C5.462.375.375 5.172.375 11.652c0 3.389 1.393 6.318 3.66 8.341.391.352.311.556.377 2.73a.934.934 0 0 0 1.307.823c2.48-1.092 2.512-1.178 2.933-1.064 7.185 1.977 14.973-2.621 14.973-10.83 0-6.48-5.035-11.277-11.599-11.277m6.996 8.678L15.6 14.47a1.75 1.75 0 0 1-2.527.465l-2.723-2.038a.7.7 0 0 0-.844 0l-3.674 2.786c-.49.372-1.133-.216-.802-.735l3.422-5.417a1.75 1.75 0 0 1 2.527-.465l2.722 2.037a.7.7 0 0 0 .844 0L18.22 8.32c.489-.374 1.132.213.801.732"
-					/>
-				</svg>
-			);
-		case 'telegram':
-			return (
-				<svg
-					width={ size }
-					height={ size }
-					viewBox="2 2 20 20"
-					aria-hidden="true"
-					focusable="false"
-				>
-					<circle cx="12" cy="12" r="9.5" fill="#fff" />
-					<path
-						fill="#08c"
-						d="M12,2C6.477,2,2,6.477,2,12s4.477,10,10,10s10-4.477,10-10S17.523,2,12,2zM15.08,16.757c0,0-0.25,0.625-0.936,0.325l-2.541-1.949l0,0l-1.63,1.486c0,0-0.127,0.096-0.266,0.036c0,0-0.12-0.011-0.27-0.486c-0.15-0.475-0.911-2.972-0.911-2.972L6,12.349c0,0-0.387-0.137-0.425-0.438c-0.037-0.3,0.437-0.462,0.437-0.462l10.03-3.934c0,0,0.824-0.362,0.824,0.238L15.08,16.757z"
-					/>
-				</svg>
-			);
-		case 'whatsapp':
-			return (
-				<svg
-					width={ size }
-					height={ size }
-					viewBox="2 2 20 20"
-					aria-hidden="true"
-					focusable="false"
-				>
-					<path
-						fill="#43d854"
-						d="M2.048,22l1.406-5.136c-0.867-1.503-1.324-3.208-1.323-4.955C2.133,6.446,6.579,2,12.042,2c2.651,0.001,5.14,1.033,7.011,2.906c1.871,1.873,2.901,4.363,2.9,7.011c-0.002,5.464-4.448,9.91-9.91,9.91c0,0,0,0,0,0h-0.004c-1.659-0.001-3.288-0.417-4.736-1.206L2.048,22zM7.545,18.828l0.301,0.179c1.265,0.751,2.714,1.148,4.193,1.148h0.003c4.54,0,8.235-3.695,8.237-8.237c0.001-2.201-0.855-4.271-2.41-5.828c-1.555-1.557-3.623-2.415-5.824-2.416c-4.544,0-8.239,3.695-8.241,8.237c-0.001,1.556,0.435,3.072,1.259,4.384l0.196,0.312l-0.832,3.04L7.545,18.828zM17.035,14.274c-0.062-0.103-0.227-0.165-0.475-0.289c-0.248-0.124-1.465-0.723-1.692-0.806c-0.227-0.083-0.392-0.124-0.557,0.124c-0.165,0.248-0.64,0.806-0.784,0.971c-0.144,0.165-0.289,0.186-0.536,0.062c-0.248-0.124-1.046-0.385-1.991-1.229c-0.736-0.657-1.233-1.468-1.378-1.715c-0.144-0.248-0.015-0.382,0.109-0.505c0.111-0.111,0.248-0.289,0.371-0.434c0.124-0.145,0.165-0.248,0.248-0.413c0.083-0.165,0.041-0.31-0.021-0.434c-0.062-0.124-0.557-1.343-0.763-1.839C9.364,7.284,9.159,7.35,9.007,7.342c-0.144-0.007-0.31-0.009-0.475-0.009c-0.165,0-0.433,0.062-0.66,0.31C7.646,7.891,7.006,8.49,7.006,9.709c0,1.219,0.887,2.396,1.011,2.562c0.124,0.165,1.746,2.666,4.23,3.739c0.591,0.255,1.052,0.408,1.412,0.522c0.593,0.189,1.133,0.162,1.56,0.098c0.476-0.071,1.465-0.599,1.671-1.177C17.096,14.873,17.096,14.378,17.035,14.274z"
-					/>
-				</svg>
-			);
 		default:
 			return (
 				<Disc color="#2c3338" size={ size }>
-					{ product?.startsWith( 'other_' ) ? (
-						<Icon icon={ plugins } size={ Math.round( size * 0.75 ) } stroke="#fff" />
-					) : (
-						<Icon icon={ wordpress } size={ Math.round( size * 0.75 ) } fill="#fff" />
-					) }
+					<Icon icon={ plugins } size={ Math.round( size * 0.75 ) } stroke="#fff" />
 				</Disc>
 			);
 	}

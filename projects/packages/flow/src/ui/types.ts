@@ -20,10 +20,12 @@ export type Product =
 	| 'sensei'
 	| 'claude'
 	| 'google-ai'
+	| 'google_drive'
 	| 'openai'
 	| 'instagram'
 	| 'messenger'
 	| 'slack'
+	| 'social'
 	| 'telegram'
 	| 'twilio'
 	| 'whatsapp'
@@ -127,6 +129,17 @@ export type Integration = {
 	sends_to?: string[];
 	/** Where the service sends its events; empty when it sends none. */
 	webhook_url?: string;
+	/** What must be done elsewhere before an account can be connected. */
+	setup?: { message: string; label: string; url: string } | null;
+};
+
+/** Accounts of a service that WordPress.com connects. */
+export type IntegrationStatus = {
+	connected: boolean;
+	accounts: Option[];
+	plan_required: boolean;
+	/** Address of the window that connects an account. */
+	connect_url?: string;
 };
 
 /** A saved account of a service. Secret fields are never sent to the browser. */

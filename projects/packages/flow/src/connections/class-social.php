@@ -9,6 +9,7 @@ namespace Automattic\Jetpack\Flow\Connections;
 
 use Automattic\Jetpack\Publicize\Abilities\Social_Abilities;
 use Automattic\Jetpack\Publicize\Connections;
+use Automattic\Jetpack\Publicize\Publicize_Utils;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
@@ -17,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Every network Jetpack Social supports. Accounts are connected in Jetpack Social, which also does the sharing.
  */
-class Social extends Integration {
+class Social extends WPCOM_Integration {
 
 	/**
 	 * Unique ID.
@@ -35,15 +36,6 @@ class Social extends Integration {
 	 */
 	public function label() {
 		return 'Jetpack Social';
-	}
-
-	/**
-	 * Where the credentials live.
-	 *
-	 * @return string
-	 */
-	public function storage() {
-		return self::STORAGE_WPCOM;
 	}
 
 	/**
@@ -169,5 +161,29 @@ class Social extends Integration {
 	 */
 	public function is_connected() {
 		return (bool) $this->accounts();
+	}
+
+	/**
+	 * Accounts are managed by the Social package, so it must be there and switched on.
+	 *
+	 * @return array{message:string,label:string,url:string}|null
+	 */
+	public function setup() {
+		if ( ! class_exists( Publicize_Utils::class ) ) {
+			return array(
+				'message' => __( 'Social networks need the Jetpack or Jetpack Social plugin.', 'jetpack-flow-pkg' ),
+				'label'   => __( 'Find the plugin', 'jetpack-flow-pkg' ),
+				'url'     => admin_url( 'plugin-install.php?tab=search&s=jetpack+social' ),
+			);
+		}
+		$setup = parent::setup();
+		if ( $setup || Publicize_Utils::is_publicize_active() ) {
+			return $setup;
+		}
+		return array(
+			'message' => __( 'Jetpack Social is turned off on this site.', 'jetpack-flow-pkg' ),
+			'label'   => __( 'Open Jetpack Social', 'jetpack-flow-pkg' ),
+			'url'     => admin_url( 'admin.php?page=jetpack-social' ),
+		);
 	}
 }

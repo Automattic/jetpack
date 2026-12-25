@@ -43,7 +43,9 @@
 	},
 	"dependencies": {
 		"@automattic/jetpack-components": "workspace:*",
+		"@automattic/jetpack-publicize": "workspace:*",
 		"@automattic/jetpack-wp-build-polyfills": "workspace:*",
+		"@automattic/request-external-access": "1.0.1",
 		"@jetpack-flow/init": "link:packages/init",
 		"@wordpress/admin-ui": "3.2.0",
 		"@wordpress/api-fetch": "8.2.0",
@@ -56,7 +58,8 @@
 		"@wordpress/theme": "5.0.0",
 		"@wordpress/ui": "0.27.0",
 		"react": "19.3.0",
-		"react-dom": "19.3.0"
+		"react-dom": "19.3.0",
+		"social-logos": "workspace:*"
 	},
 	"devDependencies": {
 		"@automattic/jetpack-base-styles": "workspace:*",

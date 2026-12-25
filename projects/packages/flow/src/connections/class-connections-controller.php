@@ -58,9 +58,16 @@ class Connections_Controller {
 			REST_Controller::API_NAMESPACE,
 			'/integrations/(?P<id>[a-z0-9_]+)/status',
 			array(
-				'methods'             => WP_REST_Server::READABLE,
-				'callback'            => array( __CLASS__, 'integration_status' ),
-				'permission_callback' => $can,
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( __CLASS__, 'integration_status' ),
+					'permission_callback' => $can,
+				),
+				array(
+					'methods'             => WP_REST_Server::DELETABLE,
+					'callback'            => array( __CLASS__, 'disconnect_integration' ),
+					'permission_callback' => $can,
+				),
 			)
 		);
 
@@ -170,7 +177,9 @@ class Connections_Controller {
 				'storage'       => $integration->storage(),
 				'fields'        => $integration->connection_fields(),
 				'plan_required' => ! Plan::has( $integration->plan_feature() ),
-			) + ( $integration instanceof Custom_Service ? $integration->details() : array() );
+			)
+			+ ( $integration instanceof Custom_Service ? $integration->details() : array() )
+			+ ( $integration instanceof WPCOM_Integration ? array( 'setup' => $integration->setup() ) : array() );
 		}
 		return rest_ensure_response( $out );
 	}
@@ -215,13 +224,28 @@ class Connections_Controller {
 		$integration = Integrations::get( $request['id'] );
 		return $integration
 			? rest_ensure_response(
-				array(
-					'connected'     => $integration->is_connected(),
-					'accounts'      => $integration->accounts(),
-					'plan_required' => ! Plan::has_now( $integration->plan_feature() ),
-				)
+				( $integration instanceof WPCOM_Integration ? $integration->status() : array(
+					'connected' => $integration->is_connected(),
+					'accounts'  => $integration->accounts(),
+				) ) + array( 'plan_required' => ! Plan::has_now( $integration->plan_feature() ) )
 			)
 			: new \WP_Error( 'not_found', __( 'Unknown service.', 'jetpack-flow-pkg' ), array( 'status' => 404 ) );
+	}
+
+	/**
+	 * Disconnect the user's account of a service that has one account per user on WordPress.com.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public static function disconnect_integration( $request ) {
+		$integration = Integrations::get( $request['id'] );
+		if ( ! $integration instanceof Google_Drive ) {
+			return new \WP_Error( 'not_found', __( 'Unknown service.', 'jetpack-flow-pkg' ), array( 'status' => 404 ) );
+		}
+		return $integration->disconnect()
+			? rest_ensure_response( array( 'deleted' => true ) )
+			: new \WP_Error( 'not_disconnected', __( 'Could not disconnect. Try again.', 'jetpack-flow-pkg' ), array( 'status' => 502 ) );
 	}
 
 	/**

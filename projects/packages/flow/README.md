@@ -3,7 +3,7 @@
 If-this-then-that automations for Jetpack, MailPoet, CRM and WooCommerce.
 
 - **Triggers** (`src/class-catalog.php`): form submissions, newsletter subscriptions, payments, WooCommerce orders, new posts and comments, new users, Monitor and Stats events, and a daily schedule.
-- **Actions**: email any user, webhooks, POST to URL, MailPoet, Jetpack newsletter, Social, Podcast, Google Sheets, CRM contacts, draft posts. The integrations under `src/integrations/` are copied from the Jetpack Forms package.
+- **Actions**: email any user, webhooks, POST to URL, MailPoet, Jetpack newsletter, Social, Podcast, Google Sheets, CRM contacts, draft posts. The MailPoet client under `src/integrations/` is copied from the Jetpack Forms package; Google Sheets calls Jetpack Forms' own class.
 - **Dashboard**: a WP Build page (`routes/home`) where customers describe flows in plain language (core AI client, falling back to Jetpack AI) or drag cards together.
 - **Inbound events**: Monitor and Stats triggers have no local WordPress hook, so an external service POSTs to `/wp-json/jetpack-flow/v1/events/<trigger>?token=…` (URL shown on the dashboard).
 
@@ -36,7 +36,7 @@ Normalizing also applies to built-in triggers and inbound webhooks. Triggers no 
 Services that need an account, such as WhatsApp, Telegram, Slack and Twilio, live in `src/connections/`. Each extends `Integration`, which declares the fields needed to connect and the actions it adds to flows. To add one, create the class and list it in `Integrations::all()`, or use the `jetpack_flow_integrations` filter. For a token that expires, `refresh()` returns a new one; the hourly maintenance calls it about once a week.
 
 - **On the site** (default): `Connection_Store` saves each account as a private `jetpack_flow_conn` post. Fields marked `secret` are encrypted with a key derived from `AUTH_KEY`, so changing `AUTH_KEY` means entering them again.
-- **On WordPress.com**: for services WordPress.com already connects to, such as Google Drive and the social networks in Jetpack Social. It holds the credentials and makes the API calls; the site never sees a token.
+- **On WordPress.com**: for services WordPress.com already connects to, such as Google Drive and the social networks in Jetpack Social. It holds the credentials and makes the API calls; the site never sees a token. The Connections screen lists these accounts: for social networks it renders Jetpack Social's own list from `@automattic/jetpack-publicize/connection-management`, and Google Drive goes through the External Connections package.
 
 - **Added by description** (`Custom_Services`): any other API or webhook. An AI app sends a definition with `jetpack-flow/save-service`, or the site's AI writes one from a description, reading the first link in it as documentation. Links that look like private webhook addresses are refused before anything is sent. `Service_Definition::GUIDE` is the format and `Custom_Service` runs it, so its actions, triggers and connections work like built-in ones.
 

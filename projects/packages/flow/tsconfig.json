@@ -1,5 +1,11 @@
 {
 	"extends": "jetpack-js-tools/tsconfig.base.json",
-	"include": [ "routes/**/*", "packages/**/*", "src/ui/**/*" ],
+	"include": [
+		"routes/**/*",
+		"packages/**/*",
+		"src/ui/**/*",
+		"../publicize/_inc/declarations.d.ts",
+		"../../js-packages/connection/declarations.d.ts"
+	],
 	"exclude": [ "src/ui/mailpoet-flow" ]
 }

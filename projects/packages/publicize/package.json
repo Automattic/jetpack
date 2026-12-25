@@ -15,6 +15,10 @@
 	"license": "GPL-2.0-or-later",
 	"author": "Automattic",
 	"exports": {
+		"./connection-management": {
+			"jetpack:src": "./_inc/exports/connection-management/index.ts",
+			"default": "./_inc/exports/connection-management/index.ts"
+		},
 		"./link-preview": {
 			"jetpack:src": "./_inc/exports/link-preview/index.ts",
 			"default": "./_inc/exports/link-preview/index.ts"

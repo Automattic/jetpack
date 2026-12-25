@@ -12,6 +12,7 @@ import { FlowPage } from '../../src/ui/components/flow-page';
 import { ProductIcon } from '../../src/ui/components/product-icon';
 import { ServiceDetails } from '../../src/ui/components/service-details';
 import { ServiceDialog } from '../../src/ui/components/service-dialog';
+import { WpcomService } from '../../src/ui/components/wpcom-service';
 import type { Connection, Integration, Product } from '../../src/ui/types';
 import '../../src/ui/style.scss';
 
@@ -124,13 +125,7 @@ function ConnectionsStage() {
 	const [ error, setError ] = useState( '' );
 
 	const reload = useCallback( () => fetchConnections().then( setConnections ), [] );
-	const reloadServices = useCallback(
-		() =>
-			fetchIntegrations().then( all =>
-				setIntegrations( all.filter( ( { storage } ) => storage === 'site' ) )
-			),
-		[]
-	);
+	const reloadServices = useCallback( () => fetchIntegrations().then( setIntegrations ), [] );
 
 	useEffect( () => {
 		Promise.all( [ reloadServices(), reload() ] ).catch( e => setError( errorText( e ) ) );
@@ -141,7 +136,7 @@ function ConnectionsStage() {
 			<Stack direction="column" gap="lg" className="jetpack-flow">
 				<Text>
 					{ __(
-						'Connect the services your flows send to. Keys are stored encrypted on this site and are never shown again. You can also do this by chatting with an AI app connected to your site.',
+						'Connect the services your flows use. Keys you enter are stored encrypted on this site and are never shown again. WordPress.com keeps your social and Google accounts.',
 						'jetpack-flow-pkg'
 					) }
 				</Text>
@@ -152,6 +147,9 @@ function ConnectionsStage() {
 				) }
 				{ ! integrations && ! error && <Spinner /> }
 				{ integrations?.map( integration => {
+					if ( integration.storage === 'wordpress_com' ) {
+						return <WpcomService key={ integration.id } integration={ integration } />;
+					}
 					const own = connections.filter( c => c.integration === integration.id );
 					return (
 						<Card.Root key={ integration.id }>

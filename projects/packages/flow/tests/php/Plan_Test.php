@@ -122,4 +122,25 @@ class Plan_Test extends BaseTestCase {
 		$this->assertSame( 'connection_missing', $result->get_error_code() );
 		$this->assertSame( array(), Social_Abilities::$shares );
 	}
+
+	/**
+	 * WordPress.com services must be listed, with what to do first when no WordPress.com account is connected.
+	 */
+	public function test_wpcom_services_say_what_to_do_first() {
+		$services = array_column( Connections_Controller::list_integrations()->get_data(), null, 'id' );
+
+		$this->assertStringContainsString( 'my-jetpack', $services['google_drive']['setup']['url'] );
+		$this->assertStringContainsString( 'plugin-install.php', $services['social']['setup']['url'] );
+		$this->assertArrayNotHasKey( 'setup', $services['telegram'] );
+	}
+
+	/**
+	 * Only a service with one account may be disconnected here; Social accounts are removed one at a time in its own list.
+	 */
+	public function test_only_google_can_be_disconnected() {
+		$request       = new \WP_REST_Request( 'DELETE' );
+		$request['id'] = 'social';
+
+		$this->assertSame( 'not_found', Connections_Controller::disconnect_integration( $request )->get_error_code() );
+	}
 }

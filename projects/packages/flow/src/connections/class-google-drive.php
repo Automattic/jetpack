@@ -7,7 +7,8 @@
 
 namespace Automattic\Jetpack\Flow\Connections;
 
-use Automattic\Jetpack\Flow\Integrations\Google_Drive as Google_Drive_Client;
+use Automattic\Jetpack\External_Connections;
+use Automattic\Jetpack\Forms\Service\Google_Drive as Forms_Google_Drive;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
@@ -16,7 +17,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * WordPress.com holds one Google account per connected user.
  */
-class Google_Drive extends Integration {
+class Google_Drive extends WPCOM_Integration {
+
+	/**
+	 * ID of the service on WordPress.com.
+	 */
+	const SERVICE = 'google-drive';
 
 	/**
 	 * Unique ID.
@@ -34,15 +40,6 @@ class Google_Drive extends Integration {
 	 */
 	public function label() {
 		return 'Google Drive';
-	}
-
-	/**
-	 * Where the credentials live.
-	 *
-	 * @return string
-	 */
-	public function storage() {
-		return self::STORAGE_WPCOM;
 	}
 
 	/**
@@ -73,7 +70,7 @@ class Google_Drive extends Integration {
 						'required' => true,
 					),
 				),
-				'available'   => class_exists( '\Automattic\Jetpack\External_Connections' ),
+				'available'   => class_exists( Forms_Google_Drive::class ),
 				'requires'    => 'jetpack',
 			),
 		);
@@ -92,8 +89,11 @@ class Google_Drive extends Integration {
 		if ( 'google_sheet' !== $action ) {
 			return parent::run( $action, $config, $credentials, $payload );
 		}
+		if ( ! class_exists( Forms_Google_Drive::class ) ) {
+			return new \WP_Error( 'forms_missing', __( 'Creating a Google Sheet needs the Jetpack plugin.', 'jetpack-flow-pkg' ) );
+		}
 		$values = array_map( static fn( $value ) => is_scalar( $value ) ? (string) $value : '', array_values( $payload ) );
-		$result = Google_Drive_Client::create_sheet( get_current_user_id(), $config['title'], array( array_keys( $payload ), $values ) );
+		$result = Forms_Google_Drive::create_sheet( get_current_user_id(), $config['title'], array( array_keys( $payload ), $values ) );
 		if ( is_wp_error( $result ) ) {
 			return $result;
 		}
@@ -106,6 +106,34 @@ class Google_Drive extends Integration {
 	 * @return bool
 	 */
 	public function is_connected() {
-		return (bool) Google_Drive_Client::has_valid_connection();
+		return (bool) External_Connections::get_connection_data( self::SERVICE )['is_connected'];
+	}
+
+	/**
+	 * The Google account, or the address of the window that connects one.
+	 *
+	 * @return array
+	 */
+	public function status() {
+		$data = External_Connections::get_connection_data( self::SERVICE );
+		return array(
+			'connected'   => (bool) $data['is_connected'],
+			'accounts'    => $data['is_connected'] ? array(
+				array(
+					'value' => self::SERVICE,
+					'label' => (string) $data['account_name'],
+				),
+			) : array(),
+			'connect_url' => $data['is_connected'] ? '' : (string) External_Connections::get_connect_url( self::SERVICE ),
+		);
+	}
+
+	/**
+	 * Remove the user's Google account from WordPress.com.
+	 *
+	 * @return bool
+	 */
+	public function disconnect() {
+		return External_Connections::delete_connection( self::SERVICE );
 	}
 }

@@ -1,0 +1,5 @@
+Significance: patch
+Type: added
+Comment: Let other packages render the connected accounts list. Nothing changes for site owners.
+
+

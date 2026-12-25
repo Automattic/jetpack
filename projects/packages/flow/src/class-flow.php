@@ -8,6 +8,7 @@
 namespace Automattic\Jetpack\Flow;
 
 use Automattic\Jetpack\Admin_UI\Admin_Menu;
+use Automattic\Jetpack\Connection\Initial_State;
 use Automattic\Jetpack\WP_Build_Polyfills\WP_Build_Polyfills;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -126,6 +127,17 @@ class Flow {
 		if ( file_exists( $entry ) ) {
 			require_once $entry;
 		}
+
+		// Jetpack Social's components on the Connections screen read the connection state from the page.
+		add_action(
+			'admin_enqueue_scripts',
+			static function () {
+				if ( wp_script_is( 'jetpack-flow-wp-admin-prerequisites', 'registered' ) ) {
+					Initial_State::render_script( 'jetpack-flow-wp-admin-prerequisites' );
+				}
+			},
+			20
+		);
 
 		// Polyfills replace core handles on WP < 7.0, so scope them to this page.
 		WP_Build_Polyfills::register(

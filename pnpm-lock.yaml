@@ -2942,9 +2942,15 @@ importers:
       '@automattic/jetpack-components':
         specifier: workspace:*
         version: link:../../js-packages/components
+      '@automattic/jetpack-publicize':
+        specifier: workspace:*
+        version: link:../publicize
       '@automattic/jetpack-wp-build-polyfills':
         specifier: workspace:*
         version: link:../wp-build-polyfills
+      '@automattic/request-external-access':
+        specifier: 1.0.1
+        version: 1.0.1
       '@jetpack-flow/init':
         specifier: link:packages/init
         version: link:packages/init
@@ -2984,6 +2990,9 @@ importers:
       react-dom:
         specifier: 19.3.0
         version: 19.3.0(react@19.3.0)
+      social-logos:
+        specifier: workspace:*
+        version: link:../../js-packages/social-logos
     devDependencies:
       '@automattic/jetpack-base-styles':
         specifier: workspace:*

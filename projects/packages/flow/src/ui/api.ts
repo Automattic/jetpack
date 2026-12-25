@@ -1,5 +1,5 @@
 import apiFetch from '@wordpress/api-fetch';
-import type { Catalog, Connection, Flow, Integration, Option } from './types';
+import type { Catalog, Connection, Flow, Integration, IntegrationStatus, Option } from './types';
 
 const BASE = '/jetpack-flow/v1';
 
@@ -40,6 +40,12 @@ export const suggestName = ( flow: Flow ) =>
 
 export const fetchIntegrations = () =>
 	apiFetch< Integration[] >( { path: `${ BASE }/integrations` } );
+
+export const fetchIntegrationStatus = ( id: string ) =>
+	apiFetch< IntegrationStatus >( { path: `${ BASE }/integrations/${ id }/status` } );
+
+export const disconnectIntegration = ( id: string ) =>
+	apiFetch( { path: `${ BASE }/integrations/${ id }/status`, method: 'DELETE' } );
 
 export const fetchConnections = () => apiFetch< Connection[] >( { path: `${ BASE }/connections` } );
 
