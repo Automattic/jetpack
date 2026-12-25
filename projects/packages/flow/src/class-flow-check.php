@@ -1,0 +1,182 @@
+<?php
+/**
+ * Finds what a flow still needs before it can run.
+ *
+ * @package automattic/jetpack-flow
+ */
+
+namespace Automattic\Jetpack\Flow;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 0 );
+}
+
+/**
+ * Compares a flow with the catalog, so a flow that could only fail is never switched on.
+ */
+class Flow_Check {
+
+	/**
+	 * What is missing, in words to show or to ask the person for.
+	 *
+	 * @param array $flow Flow with `triggers` and `steps`.
+	 * @return array<int,array{step:int,field:string,message:string}> Step 0 is the trigger or the flow itself.
+	 */
+	public static function missing( $flow ) {
+		$missing  = array();
+		$triggers = Catalog::triggers();
+		$actions  = Catalog::actions();
+		foreach ( $flow['triggers'] as $id ) {
+			$problem = isset( $triggers[ $id ] ) ? self::unavailable( $id, $triggers[ $id ] ) : self::gone( $id );
+			if ( '' !== $problem ) {
+				$missing[] = self::item( 0, '', $problem );
+			}
+		}
+		if ( ! $flow['steps'] ) {
+			$missing[] = self::item( 0, '', __( 'Add at least one action.', 'jetpack-flow-pkg' ) );
+		}
+		foreach ( array_values( $flow['steps'] ) as $i => $step ) {
+			$action = $actions[ $step['type'] ] ?? null;
+			if ( ! $action ) {
+				$missing[] = self::item( $i + 1, '', self::gone( $step['type'] ) );
+				continue;
+			}
+			$fields = self::fields( $action, (array) $step['config'] );
+			// A missing connection also makes its action unavailable, and says more.
+			$problem = isset( $fields['connection_id'] ) ? '' : self::unavailable( $step['type'], $action );
+			if ( '' !== $problem ) {
+				$missing[] = self::item( $i + 1, '', $problem );
+				continue;
+			}
+			foreach ( $fields as $name => $problem ) {
+				/* translators: 1: action name, such as Send a WhatsApp message. 2: what is missing. */
+				$missing[] = self::item( $i + 1, (string) $name, sprintf( __( '%1$s: %2$s', 'jetpack-flow-pkg' ), $action['label'], $problem ) );
+			}
+		}
+		return $missing;
+	}
+
+	/**
+	 * Error that lists what is missing.
+	 *
+	 * @param array[] $missing Result of missing().
+	 * @return \WP_Error
+	 */
+	public static function error( $missing ) {
+		return new \WP_Error(
+			'incomplete_flow',
+			/* translators: %s: list of what is missing. */
+			sprintf( __( 'This flow cannot run yet. %s', 'jetpack-flow-pkg' ), implode( ' ', array_column( $missing, 'message' ) ) ),
+			array(
+				'status'  => 400,
+				'missing' => $missing,
+			)
+		);
+	}
+
+	/**
+	 * One missing thing.
+	 *
+	 * @param int    $step    Position of the step, from 1.
+	 * @param string $field   Field name, or empty.
+	 * @param string $message Message.
+	 * @return array{step:int,field:string,message:string}
+	 */
+	private static function item( $step, $field, $message ) {
+		return compact( 'step', 'field', 'message' );
+	}
+
+	/**
+	 * Message for an ID that is no longer in the catalog.
+	 *
+	 * @param string $id Trigger or action ID.
+	 * @return string
+	 */
+	private static function gone( $id ) {
+		/* translators: %s: trigger or action ID. */
+		return sprintf( __( '"%s" no longer exists on this site.', 'jetpack-flow-pkg' ), $id );
+	}
+
+	/**
+	 * Why a trigger or action cannot be used on this site.
+	 *
+	 * @param string $id   ID.
+	 * @param array  $item Trigger or action.
+	 * @return string Empty when it can.
+	 */
+	private static function unavailable( $id, $item ) {
+		if ( $item['available'] ?? true ) {
+			return '';
+		}
+		if ( ! empty( $item['plan_required'] ) ) {
+			/* translators: %s: action name, such as Create a Google Sheet. */
+			return sprintf( __( '"%s" needs a paid Jetpack Social plan.', 'jetpack-flow-pkg' ), $item['label'] );
+		}
+		$plugin = Catalog::plugins()[ $item['requires'] ?? '' ]['name'] ?? '';
+		if ( '' !== $plugin ) {
+			/* translators: 1: trigger or action name. 2: plugin name. */
+			return sprintf( __( '"%1$s" needs %2$s.', 'jetpack-flow-pkg' ), $item['label'], $plugin );
+		}
+		return 0 === strpos( $id, 'ai_' )
+			/* translators: %s: action name, such as Summarize with AI. */
+			? sprintf( __( '"%s" needs an AI provider. Connect one on the Connectors page.', 'jetpack-flow-pkg' ), $item['label'] )
+			/* translators: %s: trigger or action name. */
+			: sprintf( __( '"%s" is not available on this site.', 'jetpack-flow-pkg' ), $item['label'] );
+	}
+
+	/**
+	 * Problems with the values of a step.
+	 *
+	 * @param array $action Action.
+	 * @param array $config Step config.
+	 * @return array<string,string> Message per field name.
+	 */
+	private static function fields( $action, $config ) {
+		$problems = array();
+		foreach ( $action['fields'] ?? array() as $field ) {
+			$name = $field['name'];
+			foreach ( $field['showIf'] ?? array() as $other => $needed ) {
+				if ( ( $config[ $other ] ?? '' ) !== $needed ) {
+					continue 2;
+				}
+			}
+			$value    = trim( (string) ( $config[ $name ] ?? '' ) );
+			$required = ! empty( $field['required'] ) || isset( $field['showIf'] );
+			$refused  = Engine::check_tokens( $config, array( $field ) );
+			if ( $refused ) {
+				$problems[ $name ] = $refused->get_error_message();
+			} elseif ( '' === $value && $required ) {
+				$problems[ $name ] = 'connection_id' === $name && empty( $field['options'] )
+					? __( 'connect an account first.', 'jetpack-flow-pkg' )
+					/* translators: %s: field name, such as Phone number. */
+					: sprintf( __( '%s is missing.', 'jetpack-flow-pkg' ), $field['label'] );
+			} elseif ( '' !== $value && ! self::is_valid( $field, $value ) ) {
+				/* translators: %s: field name, such as Connection. */
+				$problems[ $name ] = sprintf( __( '%s has a value that does not exist or is not valid.', 'jetpack-flow-pkg' ), $field['label'] );
+			}
+		}
+		return $problems;
+	}
+
+	/**
+	 * Whether a filled-in value can work.
+	 *
+	 * @param array  $field Field definition.
+	 * @param string $value Value.
+	 * @return bool
+	 */
+	private static function is_valid( $field, $value ) {
+		switch ( $field['type'] ?? 'text' ) {
+			case 'select':
+				return in_array( $value, array_map( 'strval', array_column( $field['options'] ?? array(), 'value' ) ), true );
+			case 'user':
+				return (bool) get_userdata( (int) $value );
+			case 'role':
+				return (bool) get_role( $value );
+			case 'email':
+				return (bool) preg_match( Engine::TOKEN, $value ) || is_email( $value );
+			default:
+				return true;
+		}
+	}
+}

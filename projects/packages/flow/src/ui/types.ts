@@ -71,6 +71,8 @@ export type Flow = {
 	/** Secret URL of the inbound event trigger, once the flow is saved. */
 	inbound_url?: string;
 	steps: Step[];
+	/** Why a flow that should be on was saved switched off. */
+	missing?: { step: number; field: string; message: string }[];
 };
 
 export type DragPayload =

@@ -785,6 +785,23 @@ class Engine {
 	}
 
 	/**
+	 * Every question of a form with its answer, one per line.
+	 *
+	 * @param array[] $fields Labels and values.
+	 * @return string
+	 */
+	public static function form_answers( $fields ) {
+		$lines = array();
+		foreach ( $fields as $field ) {
+			$value = is_scalar( $field['value'] ) ? trim( (string) $field['value'] ) : '';
+			if ( '' !== $value ) {
+				$lines[] = trim( (string) $field['label'], ' :' ) . ': ' . $value;
+			}
+		}
+		return implode( "\n", $lines );
+	}
+
+	/**
 	 * Turn hook arguments into token values; null skips the event.
 	 *
 	 * @param string $id   Trigger ID.
@@ -810,6 +827,7 @@ class Engine {
 						'message'    => (string) $feedback->get_field_value_by_label( 'Message' ),
 						'form_title' => $feedback->get_entry_title(),
 						'entry_url'  => get_permalink( $post_id ),
+						'all_fields' => self::form_answers( $feedback->get_compiled_fields( 'csv', 'label|value' ) ),
 					),
 					(array) $feedback->get_compiled_fields( 'webhook', 'id-value' )
 				);

@@ -73,12 +73,22 @@ class Flow_Store {
 	 *
 	 * @param array    $input Raw flow.
 	 * @param int|null $id    Existing flow ID, or null to create.
-	 * @return array|\WP_Error The saved flow.
+	 * @return array|\WP_Error The saved flow. `missing` says why a flow that should be on was saved switched off.
 	 */
 	public static function save( $input, $id = null ) {
 		$clean = self::sanitize_one( $input );
 		if ( ! $clean ) {
 			return new \WP_Error( 'invalid_flow', __( 'A flow needs a known trigger.', 'jetpack-flow-pkg' ), array( 'status' => 400 ) );
+		}
+
+		$missing = $clean['enabled'] ? Flow_Check::missing( $clean ) : array();
+		if ( $missing ) {
+			$current = $id ? self::get( $id ) : null;
+			if ( $current && $current['enabled'] ) {
+				// Keep the working version rather than silently switch it off.
+				return Flow_Check::error( $missing );
+			}
+			$clean['enabled'] = false;
 		}
 
 		$name = $clean['name'];
@@ -98,7 +108,7 @@ class Flow_Store {
 		);
 		if ( $id ) {
 			if ( ! self::get( $id ) ) {
-				return new \WP_Error( 'not_found', __( 'Flow not found.', 'jetpack-flow-pkg' ), array( 'status' => 404 ) );
+				return self::not_found();
 			}
 			$post['ID'] = (int) $id;
 		}
@@ -135,7 +145,8 @@ class Flow_Store {
 			delete_post_meta( $saved, Flow_Post_Type::META_TOKEN );
 		}
 
-		return self::get( $saved );
+		$flow = self::get( $saved );
+		return $flow ? $flow + array( 'missing' => $missing ) : self::not_found();
 	}
 
 	/**
@@ -172,8 +183,13 @@ class Flow_Store {
 	 * @return array|\WP_Error
 	 */
 	public static function set_enabled( $id, $enabled ) {
-		if ( ! self::get( $id ) ) {
-			return new \WP_Error( 'not_found', __( 'Flow not found.', 'jetpack-flow-pkg' ), array( 'status' => 404 ) );
+		$flow = self::get( $id );
+		if ( ! $flow ) {
+			return self::not_found();
+		}
+		$missing = $enabled ? Flow_Check::missing( $flow ) : array();
+		if ( $missing ) {
+			return Flow_Check::error( $missing );
 		}
 		wp_update_post(
 			array(
@@ -182,6 +198,15 @@ class Flow_Store {
 			)
 		);
 		return self::get( $id );
+	}
+
+	/**
+	 * Error for an ID that matches no flow.
+	 *
+	 * @return \WP_Error
+	 */
+	private static function not_found() {
+		return new \WP_Error( 'not_found', __( 'Flow not found.', 'jetpack-flow-pkg' ), array( 'status' => 404 ) );
 	}
 
 	/**

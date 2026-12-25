@@ -75,7 +75,7 @@ class Normalizer {
 			return $payload;
 		}
 
-		$data   = array_diff_key( $payload, array_flip( array( 'site_name', 'site_url', 'method', 'ai_text' ) ) );
+		$data   = array_diff_key( $payload, array_flip( array( 'site_name', 'site_url', 'method', 'ai_text', 'all_fields' ) ) );
 		$found  = array();
 		$fields = array_diff( $needed, array( 'all_fields' ) );
 		foreach ( $fields as $field ) {
@@ -86,11 +86,11 @@ class Normalizer {
 			$found = array_merge( $found, self::by_map( $trigger, $open, $data, $labels ) );
 		}
 
-		$text = self::as_text( $data, $labels );
+		$text = $payload['all_fields'] ?? self::as_text( $data, $labels );
 		if ( isset( $found['content'] ) && '' === $found['content'] ) {
 			$found['content'] = $text;
 		}
-		return array_merge( $payload, array_filter( $found, 'is_scalar' ), array( 'all_fields' => $text ) );
+		return array_merge( $payload, array_filter( $found, 'is_scalar' ), in_array( 'all_fields', $needed, true ) ? array( 'all_fields' => $text ) : array() );
 	}
 
 	/**

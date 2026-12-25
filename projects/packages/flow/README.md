@@ -55,6 +55,10 @@ Visitors, web pages and other services write much of what a flow handles, so non
 - **AI apps** get a note with results that hold names, errors or documentation written by others.
 - **Abilities** of Flow itself cannot be run by a flow.
 
+## Complete flows
+
+`Flow_Check` lists what a flow lacks: empty fields, a missing connection, plugin or AI provider, or a choice that no longer exists. A new flow that lacks something is saved switched off, with the list in `missing`. Switching it on, or breaking a flow that is on, is refused with `incomplete_flow`.
+
 ## AI apps
 
 `Flow_Abilities` registers everything needed to run Flow from an AI app such as Claude, without WP Admin: find triggers and actions, turn any hook into a trigger, connect a service, try an action, save flows and see why a run failed. The abilities are marked public for MCP, need `manage_options`, and are on by default; return `false` from `jetpack_wp_abilities_enabled` to turn them off.

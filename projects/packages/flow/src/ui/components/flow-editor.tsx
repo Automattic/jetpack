@@ -134,18 +134,33 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 		setSaving( true );
 		setError( null );
 		try {
-			await saveFlow( flow );
-			navigate( { href: '/flows' } );
-		} catch {
-			say( 'assistant', __( 'Could not save the flow.', 'jetpack-flow-pkg' ) );
-			setSaving( false );
+			const saved = await saveFlow( flow );
+			if ( ! saved.missing?.length ) {
+				navigate( { href: '/flows' } );
+				return;
+			}
+			setFlow( { ...saved, enabled: true } );
+			say(
+				'assistant',
+				sprintf(
+					/* translators: %s: list of what is missing. */
+					__( 'Saved, but it stays off until this is fixed: %s', 'jetpack-flow-pkg' ),
+					saved.missing.map( item => item.message ).join( ' ' )
+				)
+			);
+		} catch ( e ) {
+			say(
+				'assistant',
+				( e as Error )?.message || __( 'Could not save the flow.', 'jetpack-flow-pkg' )
+			);
 		}
+		setSaving( false );
 	};
 
 	let saveLabel: string = __( 'Save', 'jetpack-flow-pkg' );
 	if ( saving ) {
 		saveLabel = __( 'Saving…', 'jetpack-flow-pkg' );
-	} else if ( flow.id === null && flow.enabled ) {
+	} else if ( ( flow.id === null || flow.missing?.length ) && flow.enabled ) {
 		saveLabel = __( 'Save and enable', 'jetpack-flow-pkg' );
 	}
 

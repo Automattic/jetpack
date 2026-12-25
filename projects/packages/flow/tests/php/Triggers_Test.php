@@ -108,7 +108,12 @@ class Triggers_Test extends BaseTestCase {
 				'name'     => 'Guide',
 				'enabled'  => true,
 				'triggers' => array( $trigger['id'] ),
-				'steps'    => array(),
+				'steps'    => array(
+					array(
+						'type'   => 'create_draft',
+						'config' => array( 'title' => 'x' ),
+					),
+				),
 			)
 		);
 		Custom_Triggers::listen();

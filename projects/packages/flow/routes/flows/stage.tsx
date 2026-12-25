@@ -2,7 +2,7 @@ import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews';
 import { useEffect, useMemo, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { useNavigate } from '@wordpress/route';
-import { Badge, Button, EmptyState, Stack, Text } from '@wordpress/ui';
+import { Badge, Button, EmptyState, Notice, Stack, Text } from '@wordpress/ui';
 import { deleteFlow, fetchCatalog, fetchFlows, setFlowEnabled } from '../../src/ui/api';
 import { FlowPage } from '../../src/ui/components/flow-page';
 import { ProductIcon } from '../../src/ui/components/product-icon';
@@ -90,6 +90,7 @@ function FlowsStage() {
 	const navigate = useNavigate();
 	const [ catalog, setCatalog ] = useState< Catalog | null >( null );
 	const [ flows, setFlows ] = useState< Flow[] | null >( null );
+	const [ error, setError ] = useState( '' );
 	const [ view, setView ] = useState< View >( DEFAULT_VIEW );
 
 	const reload = () => fetchFlows().then( setFlows );
@@ -182,7 +183,20 @@ function FlowsStage() {
 						? __( 'Disable', 'jetpack-flow-pkg' )
 						: __( 'Enable', 'jetpack-flow-pkg' ),
 				callback: async ( items: Flow[] ) => {
-					await Promise.all( items.map( f => setFlowEnabled( f.id as number, ! f.enabled ) ) );
+					setError( '' );
+					const results = await Promise.allSettled(
+						items.map( f => setFlowEnabled( f.id as number, ! f.enabled ) )
+					);
+					setError(
+						results
+							.map( ( result, i ) =>
+								result.status === 'rejected'
+									? `${ items[ i ].name }: ${ result.reason?.message ?? '' }`
+									: ''
+							)
+							.filter( Boolean )
+							.join( ' ' )
+					);
 					await reload();
 				},
 				supportsBulk: true,
@@ -243,6 +257,15 @@ function FlowsStage() {
 	return (
 		<FlowPage tab="flows">
 			<Stack direction="column" className="jetpack-flow-list">
+				{ error && (
+					<Notice.Root intent="error">
+						<Notice.Description>{ error }</Notice.Description>
+						<Notice.CloseIconButton
+							label={ __( 'Close', 'jetpack-flow-pkg' ) }
+							onClick={ () => setError( '' ) }
+						/>
+					</Notice.Root>
+				) }
 				<DataViews
 					data={ data }
 					fields={ fields }

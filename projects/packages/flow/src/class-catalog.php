@@ -67,7 +67,7 @@ class Catalog {
 		$akismet       = class_exists( 'Akismet' );
 		$sensei        = class_exists( 'Sensei_Main' );
 
-		$form_tokens  = array( 'name', 'email', 'message', 'form_title', 'entry_url' );
+		$form_tokens  = array( 'all_fields', 'name', 'email', 'message', 'form_title', 'entry_url' );
 		$order_tokens = array( 'order_id', 'order_total', 'currency', 'email', 'name', 'products' );
 		$post_tokens  = array( 'post_id', 'post_title', 'post_url', 'author_name', 'author_email' );
 		$spam_tokens  = array( 'name', 'email', 'message' );
@@ -141,7 +141,7 @@ class Catalog {
 			),
 			'form_submitted'            => array(
 				'label'       => __( 'Form submitted', 'jetpack-flow-pkg' ),
-				'description' => __( 'Someone submits a Jetpack Form.', 'jetpack-flow-pkg' ),
+				'description' => __( 'Someone submits a Jetpack Form. {{all_fields}} holds every question and answer.', 'jetpack-flow-pkg' ),
 				'product'     => 'jetpack',
 				'hook'        => 'grunion_after_feedback_post_inserted',
 				'args'        => 4,
@@ -646,7 +646,7 @@ class Catalog {
 				'product'     => 'wordpress',
 				'fields'      => array(
 					$provider,
-					$text( 'content', __( 'Text to summarize', 'jetpack-flow-pkg' ), true, 'textarea', array( 'default' => '{{message}}' ) ),
+					$text( 'content', __( 'Text to summarize', 'jetpack-flow-pkg' ), true, 'textarea', array( 'default' => '{{all_fields}}' ) ),
 					$text(
 						'style',
 						__( 'Summary style', 'jetpack-flow-pkg' ),
