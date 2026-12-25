@@ -142,6 +142,8 @@ export function EmailReplyToSettingsSection( {
 	const [ justConfirmed ] = useState( () => isCustomEnabled && consumeConfirmedQueryArg() );
 	const isEdited = useRef( false );
 	const latestRequest = useRef( 0 );
+	// Set when the admin leaves `custom` before a request could report a pending confirmation.
+	const hasLeftCustom = useRef( false );
 
 	const { createNotice } = useDispatch( noticesStore );
 	const showErrorSnackbar = useCallback(
@@ -203,6 +205,14 @@ export function EmailReplyToSettingsSection( {
 		}
 	}, [ cancelPending, confirmedEmail, onChange, pending, saved ] );
 
+	// A confirmation that only shows up after the admin picked another option is cancelled, like one already showing.
+	useEffect( () => {
+		if ( pending && hasLeftCustom.current ) {
+			hasLeftCustom.current = false;
+			cancelPending();
+		}
+	}, [ pending, cancelPending ] );
+
 	// Picking the option before the status loaded still switches straight back to a confirmed address.
 	useEffect( () => {
 		if ( isCustomPicked && confirmedEmail && ! pending && ! isEdited.current ) {
@@ -225,6 +235,7 @@ export function EmailReplyToSettingsSection( {
 		( value: unknown ) => {
 			const option = value as ReplyToOption;
 			if ( option === 'custom' ) {
+				hasLeftCustom.current = false;
 				if ( confirmedEmail && ! pending ) {
 					switchToConfirmedAddress();
 				} else {
@@ -238,6 +249,8 @@ export function EmailReplyToSettingsSection( {
 			setFieldError( '' );
 			if ( pending ) {
 				cancelPending();
+			} else {
+				hasLeftCustom.current = true;
 			}
 			if ( option !== saved ) {
 				onChange( { jetpack_subscriptions_reply_to: option } );
@@ -250,6 +263,7 @@ export function EmailReplyToSettingsSection( {
 		( address: string ) => {
 			setIsSending( true );
 			setFieldError( '' );
+			hasLeftCustom.current = false;
 			loadStatus( sendReplyToConfirmation( address ) )
 				.then( () => {
 					isEdited.current = false;
