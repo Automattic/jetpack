@@ -194,6 +194,35 @@ describe( 'EmailReplyToSettingsSection', () => {
 		);
 	} );
 
+	// A send still in flight when the admin switches away must not leave its confirmation link usable.
+	it( 'cancels a confirmation that only arrives after another option was picked', async () => {
+		let resolveSend: ( status: ReplyToStatus ) => void = () => {};
+		( sendReplyToConfirmation as jest.Mock ).mockReturnValue(
+			new Promise( resolve => ( resolveSend = resolve ) )
+		);
+		( cancelReplyToConfirmation as jest.Mock ).mockResolvedValue( makeStatus() );
+		await mountSection( 'author' );
+		fireEvent.click( screen.getByRole( 'radio', { name: CUSTOM_LABEL } ) );
+		fireEvent.change( screen.getByRole( 'textbox', { name: 'Reply-to email address' } ), {
+			target: { value: 'new@example.com' },
+		} );
+		fireEvent.click( screen.getByRole( 'button', { name: SEND_LABEL } ) );
+		fireEvent.click( screen.getByRole( 'radio', { name: 'Replies are not allowed' } ) );
+
+		await act( async () =>
+			resolveSend(
+				makeStatus( {
+					pending: { email: 'new@example.com', expires_at: '', resend_available_at: null },
+				} )
+			)
+		);
+
+		await waitFor( () => expect( cancelReplyToConfirmation ).toHaveBeenCalledTimes( 1 ) );
+		await waitFor( () =>
+			expect( screen.queryByText( /Confirm this address/ ) ).not.toBeInTheDocument()
+		);
+	} );
+
 	it( 'shows the confirmed line and keeps sending off for the confirmed address', async () => {
 		await mountSection(
 			'custom',
