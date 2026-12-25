@@ -124,3 +124,22 @@ describe( 'orientation field', () => {
 		expect( field.getValue?.( { item: makeLibraryItem( { orientation: null } ) } ) ).toBe( '' );
 	} );
 } );
+
+describe( 'file size field', () => {
+	const renderSize = ( fileSizeBytes: number ) => {
+		const SizeRender = getField( 'fileSize' ).render as React.ComponentType< {
+			item: LibraryItem;
+		} >;
+		return render( <SizeRender item={ makeLibraryItem( { fileSizeBytes } ) } /> );
+	};
+
+	it( 'shows the size', () => {
+		const { container } = renderSize( 64359641 );
+		expect( container ).toHaveTextContent( '61.4 MB' );
+	} );
+
+	it( 'shows a dash instead of 0 B when the size is not known', () => {
+		const { container } = renderSize( 0 );
+		expect( container ).toHaveTextContent( '—' );
+	} );
+} );
