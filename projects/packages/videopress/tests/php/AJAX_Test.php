@@ -51,6 +51,13 @@ class AJAX_Test extends BaseTestCase {
 	public static $post_input;
 
 	/**
+	 * Bodies of the upload JWT requests sent during a test.
+	 *
+	 * @var string[]
+	 */
+	private $upload_jwt_bodies = array();
+
+	/**
 	 * Outbound requests made during a playback request.
 	 *
 	 * @var string[]
@@ -121,9 +128,8 @@ class AJAX_Test extends BaseTestCase {
 	public function test_get_upload_jwt_names_the_uploader() {
 		$this->set_current_user_role( 'author' );
 
-		$bodies = array();
-		$record = function ( $response, $args ) use ( &$bodies ) {
-			$bodies[] = $args['body'];
+		$record = function ( $response, $args ) {
+			$this->upload_jwt_bodies[] = $args['body'];
 			return $this->return_valid_upload_response();
 		};
 		add_filter( 'pre_http_request', $record, 10, 2 );
@@ -131,8 +137,10 @@ class AJAX_Test extends BaseTestCase {
 		remove_filter( 'pre_http_request', $record );
 
 		$this->assertTrue( $response['success'] );
-		$this->assertCount( 1, $bodies );
-		$this->assertSame( array( 'external_user_id' => get_current_user_id() ), json_decode( $bodies[0], true ) );
+		$this->assertSame(
+			array( wp_json_encode( array( 'external_user_id' => get_current_user_id() ), JSON_UNESCAPED_SLASHES ) ),
+			$this->upload_jwt_bodies
+		);
 	}
 
 	/**
