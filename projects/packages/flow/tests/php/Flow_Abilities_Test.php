@@ -20,20 +20,20 @@ use PHPUnit\Framework\TestCase;
 class Flow_Abilities_Test extends TestCase {
 
 	/**
-	 * Only the delete ability may be destructive, and only the getters read-only.
+	 * Only the delete abilities may be destructive, and only the getters read-only.
 	 */
 	public function test_annotations_match_what_each_ability_does() {
 		$abilities = Flow_Abilities::get_abilities();
 
-		$this->assertSame(
-			array( 'jetpack-flow/get-flow-catalog', 'jetpack-flow/get-flows', 'jetpack-flow/save-flow', 'jetpack-flow/delete-flow' ),
-			array_keys( $abilities )
-		);
 		foreach ( $abilities as $slug => $ability ) {
 			$annotations = $ability['meta']['annotations'];
 			$this->assertSame( 0 === strpos( $slug, 'jetpack-flow/get-' ), $annotations['readonly'], $slug );
-			$this->assertSame( 'jetpack-flow/delete-flow' === $slug, $annotations['destructive'], $slug );
+			$this->assertSame( 0 === strpos( $slug, 'jetpack-flow/delete-' ), $annotations['destructive'], $slug );
 			$this->assertTrue( $ability['meta']['mcp']['public'], $slug );
+			if ( empty( $ability['input_schema']['required'] ) && $annotations['readonly'] ) {
+				// Without a default, WordPress rejects a call that sends no input.
+				$this->assertSame( array(), $ability['input_schema']['default'] ?? null, $slug );
+			}
 		}
 	}
 
@@ -97,12 +97,19 @@ class Flow_Abilities_Test extends TestCase {
 	}
 
 	/**
-	 * Without the opt-in filter, nothing may hook into the Abilities API.
+	 * AI apps see Flow without any setup, and a site can still turn it off.
 	 */
-	public function test_init_registers_nothing_until_enabled() {
+	public function test_abilities_are_on_unless_a_site_turns_them_off() {
+		add_filter( 'jetpack_wp_abilities_enabled', '__return_false' );
+		remove_action( 'wp_abilities_api_init', array( Flow_Abilities::class, 'register_abilities' ) );
 		Flow_Abilities::init();
 
 		$this->assertFalse( has_action( 'wp_abilities_api_init', array( Flow_Abilities::class, 'register_abilities' ) ) );
+
+		remove_filter( 'jetpack_wp_abilities_enabled', '__return_false' );
+		Flow_Abilities::init();
+
+		$this->assertNotFalse( has_action( 'wp_abilities_api_init', array( Flow_Abilities::class, 'register_abilities' ) ) );
 	}
 
 	/**

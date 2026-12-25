@@ -16,6 +16,7 @@ return make_phan_config(
 		'+stubs'             => array( 'woocommerce', 'wpcom' ),
 		'exclude_file_regex' => array(
 			'build/',
+			'tests/php/fixtures/',
 		),
 	)
 );

@@ -42,14 +42,29 @@ class Flow {
 		self::$initialized = true;
 
 		Flow_Post_Type::init();
+		Connections\Connection_Store::init();
+		add_action( 'init', array( Run_Store::class, 'register' ), 0 );
+		Runner::init();
 		Engine::init();
 		REST_Controller::init();
+		Connections\Connections_Controller::init();
 		Abilities\Flow_Abilities::init();
 
 		if ( is_admin() ) {
 			add_action( 'admin_menu', array( __CLASS__, 'register_admin_menu' ) );
 			self::load_build();
 		}
+	}
+
+	/**
+	 * Remove Flow's cron events. Queued runs stay saved and resume if Flow is activated again.
+	 *
+	 * @return void
+	 */
+	public static function deactivate() {
+		wp_unschedule_hook( 'jetpack_flow_daily' );
+		wp_unschedule_hook( Runner::HOOK_RUN );
+		wp_unschedule_hook( Runner::HOOK_MAINTENANCE );
 	}
 
 	/**
@@ -68,6 +83,15 @@ class Flow {
 	 */
 	public static function dashboard_url() {
 		return admin_url( 'admin.php?page=' . self::MENU_PAGE_SLUG );
+	}
+
+	/**
+	 * URL of the screen where people enter the keys of their services.
+	 *
+	 * @return string
+	 */
+	public static function connections_url() {
+		return self::dashboard_url() . '&p=%2Fconnections';
 	}
 
 	/**

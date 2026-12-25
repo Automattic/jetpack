@@ -1,0 +1,326 @@
+<?php
+/**
+ * Runs flows in the background through WP-Cron.
+ *
+ * @package automattic/jetpack-flow
+ */
+
+namespace Automattic\Jetpack\Flow;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 0 );
+}
+
+/**
+ * Queues runs, executes their steps as the flow's owner, and retries temporary failures.
+ */
+class Runner {
+
+	const HOOK_RUN         = 'jetpack_flow_run';
+	const HOOK_MAINTENANCE = 'jetpack_flow_maintenance';
+
+	/**
+	 * Carries the flow chain on requests to this site, so a flow that calls its own webhook URL is caught.
+	 */
+	const CHAIN_HEADER = 'X-Jetpack-Flow-Chain';
+
+	/**
+	 * Seconds to wait before each retry of a step.
+	 */
+	const RETRY_DELAYS = array( MINUTE_IN_SECONDS, 5 * MINUTE_IN_SECONDS, 30 * MINUTE_IN_SECONDS );
+
+	/**
+	 * A run with no progress for this long was cut off, for example by a PHP timeout.
+	 */
+	const STALE_AFTER = 15 * MINUTE_IN_SECONDS;
+
+	const KEEP_DAYS = 30;
+
+	/**
+	 * Flow IDs leading to the run in progress; empty outside a run.
+	 *
+	 * @var int[]
+	 */
+	private static $chain = array();
+
+	/**
+	 * Hook registration.
+	 *
+	 * @return void
+	 */
+	public static function init() {
+		add_action( self::HOOK_RUN, array( __CLASS__, 'run' ) );
+		add_action( self::HOOK_MAINTENANCE, array( __CLASS__, 'maintain' ) );
+	}
+
+	/**
+	 * Schedule maintenance once.
+	 *
+	 * @return void
+	 */
+	public static function schedule() {
+		if ( ! wp_next_scheduled( self::HOOK_MAINTENANCE ) ) {
+			wp_schedule_event( time() + HOUR_IN_SECONDS, 'hourly', self::HOOK_MAINTENANCE );
+		}
+	}
+
+	/**
+	 * Queue a flow, unless it is already part of the chain that triggered it.
+	 *
+	 * @param array      $flow    The flow.
+	 * @param string     $trigger Trigger ID.
+	 * @param array      $payload Token values.
+	 * @param int[]|null $chain   Flow IDs that led here; defaults to the run in progress.
+	 * @return int|\WP_Error|null Run ID, or null when skipped as a loop.
+	 */
+	public static function queue( $flow, $trigger, $payload, $chain = null ) {
+		$chain ??= self::$chain;
+		if ( in_array( $flow['id'], $chain, true ) ) {
+			return null;
+		}
+
+		$run_id = Run_Store::create( $flow, $trigger, $payload, array_merge( $chain, array( $flow['id'] ) ) );
+		if ( is_wp_error( $run_id ) ) {
+			return $run_id;
+		}
+
+		wp_schedule_single_event( time(), self::HOOK_RUN, array( $run_id ) );
+		if ( ! wp_doing_cron() && ! has_action( 'shutdown', 'spawn_cron' ) && ! ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON ) ) {
+			// Start now instead of waiting for the next visit.
+			add_action( 'shutdown', 'spawn_cron', 10, 0 );
+		}
+		return $run_id;
+	}
+
+	/**
+	 * Read the flow chain from an inbound request.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return int[]
+	 */
+	public static function chain_from_request( $request ) {
+		return array_values( array_filter( array_map( 'intval', explode( ',', (string) $request->get_header( self::CHAIN_HEADER ) ) ) ) );
+	}
+
+	/**
+	 * Add the flow chain to requests the run makes to this site.
+	 *
+	 * @param array  $args Request arguments.
+	 * @param string $url  URL.
+	 * @return array
+	 */
+	public static function add_chain_header( $args, $url ) {
+		if ( self::$chain && wp_parse_url( $url, PHP_URL_HOST ) === wp_parse_url( home_url(), PHP_URL_HOST ) ) {
+			$args['headers']                       = is_array( $args['headers'] ?? null ) ? $args['headers'] : array();
+			$args['headers'][ self::CHAIN_HEADER ] = implode( ',', self::$chain );
+		}
+		return $args;
+	}
+
+	/**
+	 * Execute a queued run, starting at its next unfinished step.
+	 *
+	 * @param int $run_id Run ID.
+	 * @return void
+	 */
+	public static function run( $run_id ) {
+		$run_id = (int) $run_id;
+		if ( ! Run_Store::claim( $run_id ) ) {
+			return;
+		}
+
+		$run = Run_Store::get( $run_id );
+		if ( ! $run ) {
+			return;
+		}
+		$flow = Flow_Store::get( $run['flow_id'] );
+		if ( ! $flow || ! $flow['enabled'] ) {
+			Run_Store::move( $run_id, Run_Store::RUNNING, Run_Store::CANCELLED );
+			return;
+		}
+		if ( ! $run['owner'] || ! user_can( $run['owner'], 'manage_options' ) ) {
+			self::fail( $run, $flow, new \WP_Error( 'owner_missing', __( 'The person who last saved this flow can no longer manage it. Save it again to run it as you.', 'jetpack-flow-pkg' ) ) );
+			return;
+		}
+
+		$previous_user  = get_current_user_id();
+		$previous_chain = self::$chain;
+		self::$chain    = $run['data']['chain'];
+		add_filter( 'http_request_args', array( __CLASS__, 'add_chain_header' ), 10, 2 );
+		wp_set_current_user( $run['owner'] );
+		// Payloads carry visitors' text, so filter HTML even when the owner may post unfiltered HTML.
+		kses_init_filters();
+
+		try {
+			self::run_steps( $run, $flow );
+		} finally {
+			wp_set_current_user( $previous_user );
+			kses_init();
+			remove_filter( 'http_request_args', array( __CLASS__, 'add_chain_header' ), 10 );
+			self::$chain = $previous_chain;
+		}
+	}
+
+	/**
+	 * Run the remaining steps, stopping at the first failure.
+	 *
+	 * @param array $run  Run.
+	 * @param array $flow The flow.
+	 * @return void
+	 */
+	private static function run_steps( $run, $flow ) {
+		$steps = $run['data']['steps'];
+		if ( ! $run['data']['log'] ) {
+			$run['data'] = array_merge( $run['data'], array( 'payload' => Triggers\Normalizer::normalize( $run['data']['trigger'], $run['data']['payload'], $steps ) ) );
+			Run_Store::save_data( $run['id'], $run['data'] );
+		}
+		while ( isset( $steps[ $run['data']['next'] ] ) ) {
+			$step = $steps[ $run['data']['next'] ];
+			try {
+				$result = Engine::run_step( $step, $run['data']['payload'] );
+			} catch ( \Throwable $e ) {
+				$result = new \WP_Error( 'step_crashed', $e->getMessage() );
+			}
+
+			if ( is_wp_error( $result ) ) {
+				$delay = self::is_temporary( $result ) ? ( self::RETRY_DELAYS[ $run['data']['retries'] ] ?? null ) : null;
+				if ( null === $delay ) {
+					self::fail( $run, $flow, $result, $step );
+					return;
+				}
+				$run['data']['log'][] = self::log_entry( $step, 'retrying', $result );
+				++$run['data']['retries'];
+				Run_Store::save_data( $run['id'], $run['data'] );
+				Run_Store::move( $run['id'], Run_Store::RUNNING, Run_Store::QUEUED );
+				wp_schedule_single_event( time() + $delay, self::HOOK_RUN, array( $run['id'] ) );
+				return;
+			}
+
+			$run['data']['payload'] = array_merge( $run['data']['payload'], $result );
+			$run['data']['log'][]   = self::log_entry( $step, 'succeeded' );
+			$run['data']['retries'] = 0;
+			++$run['data']['next'];
+			Run_Store::save_data( $run['id'], $run['data'] );
+			// Refreshes the modified time, which is how maintain() tells slow runs from dead ones.
+			Run_Store::move( $run['id'], Run_Store::RUNNING, Run_Store::RUNNING );
+		}
+		Run_Store::move( $run['id'], Run_Store::RUNNING, Run_Store::SUCCEEDED );
+	}
+
+	/**
+	 * Record a final failure.
+	 *
+	 * @param array      $run   Run.
+	 * @param array|null $flow  The flow, when it still exists.
+	 * @param \WP_Error  $error What went wrong.
+	 * @param array      $step  The failing step, or empty when no step was reached.
+	 * @return void
+	 */
+	private static function fail( $run, $flow, $error, $step = array() ) {
+		$run['data']['log'][] = self::log_entry( $step, 'failed', $error );
+		Run_Store::save_data( $run['id'], $run['data'] );
+		Run_Store::move( $run['id'], Run_Store::RUNNING, Run_Store::FAILED );
+
+		/**
+		 * Fires when a flow run fails for good, after any retries.
+		 *
+		 * @since $$next-version$$
+		 *
+		 * @param \WP_Error  $error  The error.
+		 * @param array|null $flow   The flow, or null if it was deleted.
+		 * @param array      $step   The failing step, or an empty array when no step was reached.
+		 * @param int        $run_id Run ID.
+		 */
+		do_action( 'jetpack_flow_action_failed', $error, $flow, $step, $run['id'] );
+	}
+
+	/**
+	 * One line of a run's log.
+	 *
+	 * @param array          $step   Step.
+	 * @param string         $status succeeded, retrying or failed.
+	 * @param \WP_Error|null $error  Error, if any.
+	 * @return array
+	 */
+	private static function log_entry( $step, $status, $error = null ) {
+		return array(
+			'time'    => gmdate( 'c' ),
+			'step'    => $step['id'] ?? '',
+			'type'    => $step['type'] ?? '',
+			'status'  => $status,
+			'code'    => $error ? (string) $error->get_error_code() : '',
+			'message' => $error ? $error->get_error_message() : '',
+		);
+	}
+
+	/**
+	 * Whether trying again later could help: network failures, rate limits and server errors.
+	 *
+	 * @param \WP_Error $error Error.
+	 * @return bool
+	 */
+	private static function is_temporary( $error ) {
+		if ( 'http_request_failed' === $error->get_error_code() ) {
+			return true;
+		}
+		$data = $error->get_error_data();
+		if ( ! is_array( $data ) ) {
+			return false;
+		}
+		// A plain `status` may describe a bug on this site, so only trust the ones that always mean "later".
+		return isset( $data['remote_status'] )
+			? in_array( (int) $data['remote_status'], array( 408, 429, 500, 502, 503, 504 ), true )
+			: in_array( (int) ( $data['status'] ?? 0 ), array( 429, 503 ), true );
+	}
+
+	/**
+	 * Close runs that were cut off, requeue ones that lost their cron event, and delete old ones.
+	 *
+	 * @return void
+	 */
+	public static function maintain() {
+		$stale = array(
+			array(
+				'column' => 'post_modified_gmt',
+				'before' => gmdate( 'Y-m-d H:i:s', time() - self::STALE_AFTER ),
+			),
+		);
+
+		$cut_off = array(
+			'post_status' => Run_Store::RUNNING,
+			'date_query'  => $stale,
+		);
+		foreach ( Run_Store::query( $cut_off ) as $run ) {
+			// Not retried: the step may have finished its work before it was cut off.
+			$step = $run['data']['steps'][ $run['data']['next'] ] ?? array();
+			self::fail( $run, Flow_Store::get( $run['flow_id'] ), new \WP_Error( 'interrupted', __( 'The run was interrupted, possibly by a server time limit.', 'jetpack-flow-pkg' ) ), $step );
+		}
+
+		$waiting = array(
+			'post_status' => Run_Store::QUEUED,
+			'date_query'  => $stale,
+			'order'       => 'ASC',
+		);
+		foreach ( Run_Store::query( $waiting ) as $run ) {
+			if ( ! wp_next_scheduled( self::HOOK_RUN, array( $run['id'] ) ) ) {
+				wp_schedule_single_event( time(), self::HOOK_RUN, array( $run['id'] ) );
+			}
+		}
+
+		$old = array(
+			'post_status'    => array( Run_Store::SUCCEEDED, Run_Store::FAILED, Run_Store::CANCELLED ),
+			'posts_per_page' => 100,
+			'date_query'     => array(
+				array(
+					'column' => 'post_modified_gmt',
+					'before' => gmdate( 'Y-m-d H:i:s', time() - self::KEEP_DAYS * DAY_IN_SECONDS ),
+				),
+			),
+		);
+		foreach ( Run_Store::query( $old ) as $run ) {
+			wp_delete_post( $run['id'], true );
+		}
+
+		Triggers\Custom_Triggers::clean_up();
+	}
+}

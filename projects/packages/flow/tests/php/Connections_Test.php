@@ -1,0 +1,262 @@
+<?php
+/**
+ * Tests for service connections and WhatsApp.
+ *
+ * @package automattic/jetpack-flow
+ */
+
+namespace Automattic\Jetpack\Flow\Connections;
+
+use Automattic\Jetpack\Flow\Abilities\Flow_Abilities;
+use Automattic\Jetpack\Flow\Engine;
+use PHPUnit\Framework\Attributes\CoversClass;
+use WorDBless\BaseTestCase;
+
+/**
+ * Connections.
+ *
+ * @covers \Automattic\Jetpack\Flow\Connections\Connection_Store
+ * @covers \Automattic\Jetpack\Flow\Connections\Encryption
+ * @covers \Automattic\Jetpack\Flow\Connections\Integrations
+ * @covers \Automattic\Jetpack\Flow\Connections\WhatsApp
+ * @covers \Automattic\Jetpack\Flow\Connections\Telegram
+ */
+#[CoversClass( Connection_Store::class )]
+#[CoversClass( Encryption::class )]
+#[CoversClass( Integrations::class )]
+#[CoversClass( WhatsApp::class )]
+#[CoversClass( Telegram::class )]
+class Connections_Test extends BaseTestCase {
+
+	const TOKEN = 'EAAG%20secret<token>';
+
+	/**
+	 * Requests the code under test tried to send.
+	 *
+	 * @var array[]
+	 */
+	private $requests = array();
+
+	/**
+	 * Save a WhatsApp connection.
+	 *
+	 * @return array
+	 */
+	private function connect() {
+		return Connection_Store::create(
+			'whatsapp',
+			'Shop',
+			array(
+				'phone_number_id' => '123',
+				'access_token'    => self::TOKEN,
+			)
+		);
+	}
+
+	/**
+	 * Answer every HTTP request.
+	 *
+	 * @param int   $status Status code.
+	 * @param array $body   Response body.
+	 */
+	private function mock_http( $status, $body = array() ) {
+		add_filter(
+			'pre_http_request',
+			function ( $pre, $args, $url ) use ( $status, $body ) {
+				$this->requests[] = array(
+					'url'  => $url,
+					'auth' => $args['headers']['Authorization'] ?? '',
+					'body' => json_decode( (string) $args['body'], true ),
+				);
+				return array(
+					'response' => array( 'code' => $status ),
+					'body'     => wp_json_encode( $body, JSON_UNESCAPED_SLASHES ),
+				);
+			},
+			10,
+			3
+		);
+	}
+
+	/**
+	 * Secrets must be unreadable in the database and absent from the shape the API returns.
+	 */
+	public function test_secret_is_encrypted_and_only_returned_by_credentials() {
+		$connection = $this->connect();
+
+		$this->assertStringNotContainsString( 'EAAG', (string) wp_json_encode( $connection, JSON_UNESCAPED_SLASHES ) );
+		$this->assertStringNotContainsString( 'EAAG', (string) wp_json_encode( get_post_meta( $connection['id'] ), JSON_UNESCAPED_SLASHES ) );
+		$this->assertSame( self::TOKEN, Connection_Store::credentials( $connection['id'] )['access_token'] );
+	}
+
+	/**
+	 * A client never receives the secret, so it cannot send it back when changing something else.
+	 */
+	public function test_update_without_the_secret_keeps_it() {
+		$id = $this->connect()['id'];
+
+		$updated = Connection_Store::update( $id, null, array( 'phone_number_id' => '456' ) );
+
+		$this->assertSame( 'Shop', $updated['label'] );
+		$this->assertSame( '456', Connection_Store::credentials( $id )['phone_number_id'] );
+		$this->assertSame( self::TOKEN, Connection_Store::credentials( $id )['access_token'] );
+	}
+
+	/**
+	 * After AUTH_KEY changes the owner must be told to reconnect, not have garbage sent to the service.
+	 */
+	public function test_unreadable_secret_is_an_error() {
+		$id = $this->connect()['id'];
+		update_post_meta( $id, Connection_Store::META_SECRETS, base64_encode( str_repeat( 'x', 80 ) ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+
+		$this->assertSame( 'credentials_unreadable', Connection_Store::credentials( $id )->get_error_code() );
+	}
+
+	/**
+	 * A missing token must be rejected on save rather than fail in the background later.
+	 */
+	public function test_create_requires_every_required_field() {
+		$result = Connection_Store::create( 'whatsapp', '', array( 'phone_number_id' => '123' ) );
+		$this->assertSame( 'missing_field', $result->get_error_code() );
+	}
+
+	/**
+	 * A line break in a token's value must not shift the values after it.
+	 */
+	public function test_template_parameters_stay_aligned_when_a_token_has_line_breaks() {
+		$this->mock_http( 200 );
+
+		$result = Engine::run_action(
+			'whatsapp_send_template',
+			array(
+				'connection_id' => (string) $this->connect()['id'],
+				'to'            => '{{phone}}',
+				'template'      => 'new_lead',
+				'language'      => 'en_US',
+				'parameters'    => "{{message}}\n{{name}}",
+			),
+			array(
+				'phone'   => '+358 40 123',
+				'message' => "Hello\nthere",
+				'name'    => 'Ann',
+			)
+		);
+
+		$this->assertTrue( $result );
+		$this->assertSame( WhatsApp::API_URL . '123/messages', $this->requests[0]['url'] );
+		$this->assertSame( 'Bearer ' . self::TOKEN, $this->requests[0]['auth'] );
+		$this->assertSame( '35840123', $this->requests[0]['body']['to'] );
+		$this->assertSame(
+			array( 'Hello there', 'Ann' ),
+			array_column( $this->requests[0]['body']['template']['components'][0]['parameters'], 'text' )
+		);
+	}
+
+	/**
+	 * The service's own explanation and status must survive, since the run log and retries depend on them.
+	 */
+	public function test_service_error_keeps_message_and_status() {
+		$this->mock_http( 429, array( 'error' => array( 'message' => 'Rate limit hit' ) ) );
+
+		$result = Connection_Store::test( $this->connect()['id'] );
+
+		$this->assertSame( 'Rate limit hit', $result->get_error_message() );
+		$this->assertSame( 429, $result->get_error_data()['remote_status'] );
+	}
+
+	/**
+	 * A step whose connection was deleted must fail without calling anything.
+	 */
+	public function test_step_without_a_connection_fails() {
+		$this->mock_http( 200 );
+		$result = Engine::run_action( 'whatsapp_send_message', array( 'to' => '1' ), array() );
+
+		$this->assertSame( 'connection_missing', $result->get_error_code() );
+		$this->assertSame( array(), $this->requests );
+	}
+
+	/**
+	 * Telegram gets plain text within its limit, and its reason for refusing is kept.
+	 */
+	public function test_telegram_message() {
+		$this->mock_http(
+			400,
+			array(
+				'ok'          => false,
+				'description' => 'Bad Request: chat not found',
+			)
+		);
+		$connection = Connection_Store::create( 'telegram', '', array( 'bot_token' => '123:abc-DEF_4' ) );
+
+		$result = Engine::run_action(
+			'telegram_send_message',
+			array(
+				'connection_id' => (string) $connection['id'],
+				'chat_id'       => '-10042',
+				'message'       => '{{content}}',
+			),
+			array( 'content' => '<b>Hi</b> ' . str_repeat( 'ä', 5000 ) )
+		);
+
+		$this->assertSame( 'Bad Request: chat not found', $result->get_error_message() );
+		$this->assertSame( 'https://api.telegram.org/bot123:abc-DEF_4/sendMessage', $this->requests[0]['url'] );
+		$this->assertSame( array( 'chat_id', 'text' ), array_keys( $this->requests[0]['body'] ) );
+		$this->assertStringStartsWith( '<b>Hi</b> ä', $this->requests[0]['body']['text'] );
+		$this->assertLessThanOrEqual( 4096, mb_strlen( $this->requests[0]['body']['text'] ) );
+	}
+
+	/**
+	 * The bot token is part of the URL, so a network error could carry it into the run log.
+	 */
+	public function test_telegram_token_stays_out_of_errors() {
+		add_filter( 'pre_http_request', static fn( $pre, $args, $url ) => new \WP_Error( 'http_request_failed', "Could not reach $url" ), 10, 3 );
+		$connection = Connection_Store::create( 'telegram', '', array( 'bot_token' => '123:abc-DEF_4' ) );
+
+		$result = Connection_Store::test( $connection['id'] );
+
+		$this->assertSame( 'http_request_failed', $result->get_error_code() );
+		$this->assertStringNotContainsString( 'abc-DEF_4', $result->get_error_message() );
+	}
+
+	/**
+	 * An AI app connects a service, finds the chat and sees what broke, without ever getting the key back.
+	 */
+	public function test_connecting_through_abilities_never_returns_the_key() {
+		$this->mock_http(
+			200,
+			array(
+				'ok'     => true,
+				'result' => array(
+					array(
+						'message' => array(
+							'chat' => array(
+								'id'         => 42,
+								'first_name' => 'Ann',
+							),
+						),
+					),
+				),
+			)
+		);
+
+		$saved = Flow_Abilities::save_connection(
+			array(
+				'service' => 'telegram',
+				'fields'  => array( 'bot_token' => '123:abc-DEF_4' ),
+			)
+		);
+		$one   = Flow_Abilities::get_connections( array( 'id' => $saved['id'] ) );
+
+		$this->assertTrue( $saved['working'] );
+		$this->assertSame(
+			array(
+				array(
+					'value' => '42',
+					'label' => 'Ann',
+				),
+			),
+			$one['connections'][0]['recipients']
+		);
+		$this->assertStringNotContainsString( 'abc-DEF_4', (string) wp_json_encode( array( $saved, $one, Flow_Abilities::get_connections() ), JSON_UNESCAPED_SLASHES ) );
+	}
+}

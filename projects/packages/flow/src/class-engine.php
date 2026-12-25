@@ -1,14 +1,14 @@
 <?php
 /**
- * Listens for triggers and runs the matching flows.
+ * Listens for triggers, queues the matching flows, and knows how to run each action.
  *
  * @package automattic/jetpack-flow
  */
 
 namespace Automattic\Jetpack\Flow;
 
+use Automattic\Jetpack\Flow\Connections\Integrations;
 use Automattic\Jetpack\Flow\Integrations\Form_Webhooks;
-use Automattic\Jetpack\Flow\Integrations\Google_Drive;
 use Automattic\Jetpack\Flow\Integrations\MailPoet_Integration;
 use Automattic\Jetpack\Flow\Integrations\Post_To_Url;
 
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Trigger listeners, payload building and action execution.
+ * Trigger listeners, payload building and action execution. Runner decides when and as whom steps run.
  */
 class Engine {
 
@@ -29,11 +29,20 @@ class Engine {
 	private static $outputs = array();
 
 	/**
-	 * Hook up every trigger that has a WordPress action.
+	 * Start listening on `init`, once every plugin and the theme could filter the catalog.
 	 *
 	 * @return void
 	 */
 	public static function init() {
+		add_action( 'init', array( __CLASS__, 'listen' ), 1 );
+	}
+
+	/**
+	 * Hook up every trigger.
+	 *
+	 * @return void
+	 */
+	public static function listen() {
 		foreach ( Catalog::triggers() as $id => $trigger ) {
 			if ( empty( $trigger['hook'] ) ) {
 				continue;
@@ -51,18 +60,21 @@ class Engine {
 			);
 		}
 
+		Triggers\Custom_Triggers::listen();
+
 		add_filter( 'set_site_transient_update_plugins', array( __CLASS__, 'detect_plugin_updates' ) );
 		add_filter( 'set_site_transient_update_core', array( __CLASS__, 'detect_core_update' ) );
 
 		add_action( 'jetpack_flow_event', array( __CLASS__, 'fire' ), 10, 2 );
 
-		add_action( 'init', array( __CLASS__, 'schedule' ) );
 		add_action(
 			'jetpack_flow_daily',
 			static function () {
 				self::fire( 'schedule_daily', array( 'date' => wp_date( get_option( 'date_format' ) ) ) );
 			}
 		);
+		self::schedule();
+		Runner::schedule();
 	}
 
 	/**
@@ -131,63 +143,50 @@ class Engine {
 	}
 
 	/**
-	 * Run every enabled flow that starts with this trigger.
+	 * Queue every enabled flow that starts with this trigger.
 	 *
-	 * @param string $trigger_id Trigger ID.
-	 * @param array  $payload    Values available to {{tokens}}.
+	 * @param string     $trigger_id Trigger ID.
+	 * @param array      $payload    Values available to {{tokens}}.
+	 * @param int[]|null $chain      Flow IDs that led to this event; defaults to the run in progress.
 	 * @return void
 	 */
-	public static function fire( $trigger_id, $payload = array() ) {
-		$flows = Flow_Store::enabled_for( $trigger_id );
-		if ( ! $flows ) {
-			return;
-		}
-
-		$payload = array_merge(
-			array(
-				'site_name' => get_bloginfo( 'name' ),
-				'site_url'  => home_url(),
-			),
-			is_array( $payload ) ? $payload : array()
-		);
-
-		foreach ( $flows as $flow ) {
-			self::run_flow( $flow, $payload );
+	public static function fire( $trigger_id, $payload = array(), $chain = null ) {
+		foreach ( Flow_Store::enabled_for( $trigger_id ) as $flow ) {
+			self::queue_flow( $flow, $trigger_id, is_array( $payload ) ? $payload : array(), $chain );
 		}
 	}
 
 	/**
-	 * Run the steps of one flow.
+	 * Queue one flow, adding the values every trigger provides.
 	 *
-	 * @param array $flow    The flow.
-	 * @param array $payload Values available to {{tokens}}.
-	 * @return void
+	 * @param array      $flow       The flow.
+	 * @param string     $trigger_id Trigger ID.
+	 * @param array      $payload    Values available to {{tokens}}.
+	 * @param int[]|null $chain      Flow IDs that led to this event; defaults to the run in progress.
+	 * @return int|\WP_Error|null Run ID, or null when skipped as a loop.
 	 */
-	public static function run_flow( $flow, $payload ) {
-		$run_payload = array_merge(
-			array(
-				'site_name' => get_bloginfo( 'name' ),
-				'site_url'  => home_url(),
-			),
-			$payload
+	public static function queue_flow( $flow, $trigger_id, $payload, $chain = null ) {
+		$payload += array(
+			'site_name' => get_bloginfo( 'name' ),
+			'site_url'  => home_url(),
 		);
-		foreach ( $flow['steps'] as $step ) {
-			self::$outputs = array();
-			$result        = self::run_action( $step['type'], $step['config'], $run_payload );
-			$run_payload   = array_merge( $run_payload, self::$outputs );
-			if ( is_wp_error( $result ) ) {
-				/**
-				 * Fires when a Flow action fails.
-				 *
-				 * @since $$next-version$$
-				 *
-				 * @param \WP_Error $result  The error.
-				 * @param array     $flow    The flow.
-				 * @param array     $step    The failing step.
-				 */
-				do_action( 'jetpack_flow_action_failed', $result, $flow, $step );
-			}
+		return Runner::queue( $flow, $trigger_id, $payload, $chain );
+	}
+
+	/**
+	 * Run one step.
+	 *
+	 * @param array $step    Step with `type` and `config`.
+	 * @param array $payload Values available to {{tokens}}.
+	 * @return array|\WP_Error New token values for the steps after it.
+	 */
+	public static function run_step( $step, $payload ) {
+		self::$outputs = array();
+		$result        = self::run_action( $step['type'], $step['config'], $payload );
+		if ( is_wp_error( $result ) ) {
+			return $result;
 		}
+		return self::$outputs;
 	}
 
 	/**
@@ -209,6 +208,36 @@ class Engine {
 	}
 
 	/**
+	 * Fill tokens into a JSON template. Decoding first means a token's value can never add or change keys.
+	 *
+	 * @param string $template JSON whose strings may hold tokens.
+	 * @param array  $payload  Values.
+	 * @return mixed|\WP_Error Null when the template is empty.
+	 */
+	public static function json_input( $template, $payload ) {
+		if ( '' === trim( $template ) ) {
+			return null;
+		}
+		$input = json_decode( $template, true );
+		if ( JSON_ERROR_NONE !== json_last_error() ) {
+			return new \WP_Error( 'invalid_input', __( 'The input is not valid JSON. Put {{tokens}} inside quotes.', 'jetpack-flow-pkg' ) );
+		}
+		$fill = static function ( $value ) use ( $payload ) {
+			return is_string( $value ) ? self::render( $value, $payload ) : $value;
+		};
+		if ( ! is_array( $input ) ) {
+			return $fill( $input );
+		}
+		array_walk_recursive(
+			$input,
+			static function ( &$value ) use ( $fill ) {
+				$value = $fill( $value );
+			}
+		);
+		return $input;
+	}
+
+	/**
 	 * Execute one action.
 	 *
 	 * @param string $type    Action ID.
@@ -217,6 +246,11 @@ class Engine {
 	 * @return true|\WP_Error
 	 */
 	public static function run_action( $type, $config, $payload ) {
+		$integration_result = Integrations::run_action( $type, (array) $config, $payload );
+		if ( null !== $integration_result ) {
+			return $integration_result;
+		}
+
 		$c = array();
 		foreach ( (array) $config as $key => $value ) {
 			$c[ $key ] = self::render( $value, $payload );
@@ -248,12 +282,6 @@ class Engine {
 				$result = \Jetpack_Subscriptions::subscribe( $c['email'] ?? '', 0, false, array( 'source' => 'jetpack-flow' ) );
 				return is_wp_error( $result ) ? $result : true;
 
-			case 'social_share':
-				$request = new \WP_REST_Request( 'POST', '/wpcom/v2/publicize/share-post/' . (int) ( $c['post_id'] ?? 0 ) );
-				$request->set_body_params( array( 'message' => $c['message'] ?? '' ) );
-				$response = rest_do_request( $request );
-				return $response->is_error() ? $response->as_error() : true;
-
 			case 'podcast_create_episode':
 				$category = class_exists( '\Automattic\Jetpack\Podcast\Feed\Customize_Feed' ) ? \Automattic\Jetpack\Podcast\Feed\Customize_Feed::resolve_category_id() : 0;
 				$content  = $c['description'] ?? '';
@@ -272,18 +300,16 @@ class Engine {
 				return is_wp_error( $id ) ? $id : true;
 
 			case 'run_ability':
-				$ability = function_exists( 'wp_get_ability' ) ? wp_get_ability( $c['ability'] ?? '' ) : null;
+				$ability = function_exists( 'wp_get_ability' ) ? wp_get_ability( (string) ( $config['ability'] ?? '' ) ) : null;
 				if ( ! $ability ) {
 					return new \WP_Error( 'unknown_ability', __( 'That ability is not available.', 'jetpack-flow-pkg' ) );
 				}
-				$input  = '' === trim( $c['input'] ?? '' ) ? null : json_decode( $c['input'], true );
+				$input = self::json_input( (string) ( $config['input'] ?? '' ), $payload );
+				if ( is_wp_error( $input ) ) {
+					return $input;
+				}
 				$result = $ability->execute( $input );
 				return is_wp_error( $result ) ? $result : true;
-
-			case 'google_sheet':
-				$rows = array( array_keys( $payload ), array_map( 'strval', array_map( static fn( $v ) => is_scalar( $v ) ? $v : '', array_values( $payload ) ) ) );
-				$res  = Google_Drive::create_sheet( get_current_user_id() > 0 ? get_current_user_id() : self::first_admin_id(), $c['title'] ?? 'Jetpack Flow', $rows );
-				return is_wp_error( $res ) ? $res : ( $res ? true : new \WP_Error( 'sheet_failed', __( 'Could not create the sheet.', 'jetpack-flow-pkg' ) ) );
 
 			case 'crm_add_contact':
 				if ( ! function_exists( 'zeroBS_integration_addOrUpdateCustomer' ) ) {
@@ -391,11 +417,12 @@ class Engine {
 		}
 
 		try {
+			// The builder answers these through __call(), so method_exists() is always false for them.
 			$builder = wp_ai_client_prompt( $prompt );
-			if ( '' !== $system && method_exists( $builder, 'using_system_instruction' ) ) {
+			if ( '' !== $system ) {
 				$builder = $builder->using_system_instruction( $system );
 			}
-			if ( ! empty( $c['provider'] ) && method_exists( $builder, 'using_provider' ) ) {
+			if ( ! empty( $c['provider'] ) ) {
 				$builder = $builder->using_provider( $c['provider'] );
 			}
 
@@ -670,7 +697,11 @@ class Engine {
 			return $response;
 		}
 		$code = wp_remote_retrieve_response_code( $response );
-		return $code >= 200 && $code < 300 ? true : new \WP_Error( 'http_error', sprintf( /* translators: %d: HTTP status code. */ __( 'Request failed with status %d.', 'jetpack-flow-pkg' ), $code ) );
+		if ( $code >= 200 && $code < 300 ) {
+			return true;
+		}
+		/* translators: %d: HTTP status code. */
+		return new \WP_Error( 'http_error', sprintf( __( 'Request failed with status %d.', 'jetpack-flow-pkg' ), $code ), array( 'remote_status' => $code ) );
 	}
 
 	/**
@@ -681,22 +712,6 @@ class Engine {
 	 */
 	private static function blank_to_null( $value ) {
 		return '' === $value ? null : $value;
-	}
-
-	/**
-	 * First administrator, for actions that need a user when run from cron.
-	 *
-	 * @return int
-	 */
-	private static function first_admin_id() {
-		$admins = get_users(
-			array(
-				'role'   => 'administrator',
-				'number' => 1,
-				'fields' => 'ID',
-			)
-		);
-		return (int) ( $admins[0] ?? 0 );
 	}
 
 	/**

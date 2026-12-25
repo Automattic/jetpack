@@ -11,8 +11,16 @@
 namespace Automattic\Jetpack\Flow\Abilities;
 
 use Automattic\Jetpack\Flow\Catalog;
+use Automattic\Jetpack\Flow\Connections\Connection_Store;
+use Automattic\Jetpack\Flow\Connections\Integration;
+use Automattic\Jetpack\Flow\Connections\Integrations;
+use Automattic\Jetpack\Flow\Engine;
 use Automattic\Jetpack\Flow\Flow;
 use Automattic\Jetpack\Flow\Flow_Store;
+use Automattic\Jetpack\Flow\Run_Store;
+use Automattic\Jetpack\Flow\Triggers\Custom_Triggers;
+use Automattic\Jetpack\Flow\Triggers\Hook_Scanner;
+use Automattic\Jetpack\Flow\Triggers\Normalizer;
 use Automattic\Jetpack\WP_Abilities\Registrar;
 use WP_Error;
 
@@ -21,17 +29,33 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Registers the Flow abilities:
+ * Registers the Flow abilities, enough to set up and run everything from an AI app without WP Admin:
  *
  * - `jetpack-flow/get-flow-catalog` — the triggers and actions a flow can use.
  * - `jetpack-flow/get-flows` — saved flows, filterable, one of them by ID.
  * - `jetpack-flow/save-flow` — create a flow, or change an existing one.
  * - `jetpack-flow/delete-flow` — permanently remove a flow.
+ * - `jetpack-flow/get-hooks` — hooks on this site that match a description.
+ * - `jetpack-flow/add-trigger` — turn one of those hooks into a trigger.
+ * - `jetpack-flow/get-connections` — services, what each needs, and saved connections.
+ * - `jetpack-flow/save-connection` — connect a service, or change its keys.
+ * - `jetpack-flow/delete-connection` — permanently remove a connection.
+ * - `jetpack-flow/run-action` — run one action now, to try it out.
+ * - `jetpack-flow/get-runs` — what flows did, and why one failed.
  */
 class Flow_Abilities extends Registrar {
 
 	const PER_PAGE_DEFAULT = 20;
 	const PER_PAGE_MAX     = 100;
+
+	/**
+	 * On by default: chatting with an AI app is a main way to use Flow.
+	 *
+	 * @return bool
+	 */
+	protected static function enabled_by_default(): bool {
+		return true;
+	}
 
 	/**
 	 * Return the ability category slug.
@@ -113,14 +137,15 @@ class Flow_Abilities extends Registrar {
 		};
 
 		return array(
-			'jetpack-flow/get-flow-catalog' => array(
+			'jetpack-flow/get-flow-catalog'  => array(
 				'label'               => __( 'Get Flow triggers and actions', 'jetpack-flow-pkg' ),
 				'description'         => __(
-					'Learn what Flow can do. A flow is "when any of these triggers happens, run these actions in order". Returns the available triggers (with the {{tokens}} each one provides) and actions (with their configurable fields, the tokens they output, and the plugin they require). Use the returned IDs when calling jetpack-flow/save-flow; text fields in action config may contain {{token}} placeholders. Filter with kind, product or search. Read-only.',
+					'Learn what Flow can do. A flow is "when any of these triggers happens, run these actions in order". Returns the available triggers (with the {{tokens}} each one provides) and actions (with their configurable fields, the tokens they output, and the plugin they require). Use the returned IDs when calling jetpack-flow/save-flow; text fields in action config may contain {{token}} placeholders. Filter with kind, product or search. If no trigger fits, find one with jetpack-flow/get-hooks. Services such as WhatsApp and Telegram need a connection first: see jetpack-flow/get-connections. Read-only.',
 					'jetpack-flow-pkg'
 				),
 				'input_schema'        => array(
 					'type'                 => 'object',
+					'default'              => array(),
 					'properties'           => array(
 						'kind'    => array(
 							'type'        => 'string',
@@ -155,7 +180,7 @@ class Flow_Abilities extends Registrar {
 				'permission_callback' => array( __CLASS__, 'can_manage' ),
 				'meta'                => $meta( $annotations( true, false, true ) ),
 			),
-			'jetpack-flow/get-flows'        => array(
+			'jetpack-flow/get-flows'         => array(
 				'label'               => __( 'Get flows', 'jetpack-flow-pkg' ),
 				'description'         => __(
 					'List the flows saved on this site, newest first, or fetch one by ID. Each flow has an ID, a name, whether it is enabled, its triggers (any one starts it) and its steps (actions run in order, each with its config). Filter by id, enabled, trigger, action or search; an unknown id returns an empty list. Paginated with page and per_page. Use jetpack-flow/get-flow-catalog to look up trigger and action IDs. Read-only.',
@@ -163,6 +188,7 @@ class Flow_Abilities extends Registrar {
 				),
 				'input_schema'        => array(
 					'type'                 => 'object',
+					'default'              => array(),
 					'properties'           => array(
 						'id'       => array(
 							'type'        => 'integer',
@@ -216,7 +242,7 @@ class Flow_Abilities extends Registrar {
 				'permission_callback' => array( __CLASS__, 'can_manage' ),
 				'meta'                => $meta( $annotations( true, false, true ) ),
 			),
-			'jetpack-flow/save-flow'        => array(
+			'jetpack-flow/save-flow'         => array(
 				'label'               => __( 'Create or edit a flow', 'jetpack-flow-pkg' ),
 				'description'         => __(
 					'Create a flow, or change an existing one by passing its id. Creating needs at least one trigger; a new flow with no name is named automatically and is disabled unless enabled is true. When editing, any field you leave out keeps its current value, and a steps list replaces all the steps, so send every step you want to keep (steps with an id keep it). Set enabled to turn a flow on or off. Returns the saved flow in the same shape as jetpack-flow/get-flows. Look up trigger and action IDs, and the config field names of each action, with jetpack-flow/get-flow-catalog.',
@@ -275,7 +301,7 @@ class Flow_Abilities extends Registrar {
 				'permission_callback' => array( __CLASS__, 'can_manage' ),
 				'meta'                => $meta( $annotations( false, false, false ) ),
 			),
-			'jetpack-flow/delete-flow'      => array(
+			'jetpack-flow/delete-flow'       => array(
 				'label'               => __( 'Delete a flow', 'jetpack-flow-pkg' ),
 				'description'         => __(
 					'Permanently delete a flow by ID. This cannot be undone; to stop a flow without losing it, call jetpack-flow/save-flow with enabled set to false instead. Returns the ID and name of the deleted flow, or an error if no flow has that ID. Find IDs with jetpack-flow/get-flows.',
@@ -303,6 +329,245 @@ class Flow_Abilities extends Registrar {
 				'execute_callback'    => array( __CLASS__, 'delete_flow' ),
 				'permission_callback' => array( __CLASS__, 'can_manage' ),
 				'meta'                => $meta( $annotations( false, true, false ) ),
+			),
+			'jetpack-flow/get-hooks'         => array(
+				'label'               => __( 'Find events on this site', 'jetpack-flow-pkg' ),
+				'description'         => __(
+					'Find WordPress hooks that could start a flow when the catalog has no fitting trigger. Reads the code of the active plugins, the theme and WordPress, and returns the best matches with their arguments and source. Describe the event in English and name the plugin if there is one, for example "Ninja Forms form submitted". Choose the hook that fires once, after the event succeeded, and pass it to jetpack-flow/add-trigger. Replace any {} in its name with a real value. Read-only.',
+					'jetpack-flow-pkg'
+				),
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'description' => array(
+							'type'      => 'string',
+							'minLength' => 3,
+						),
+					),
+					'required'             => array( 'description' ),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array(
+					'type'       => 'object',
+					'properties' => array(
+						'hooks' => array(
+							'type'  => 'array',
+							'items' => array( 'type' => 'object' ),
+						),
+					),
+				),
+				'execute_callback'    => array( __CLASS__, 'get_hooks' ),
+				'permission_callback' => array( __CLASS__, 'can_manage' ),
+				'meta'                => $meta( $annotations( true, false, true ) ),
+			),
+			'jetpack-flow/add-trigger'       => array(
+				'label'               => __( 'Add a trigger', 'jetpack-flow-pkg' ),
+				'description'         => __(
+					'Make a hook from jetpack-flow/get-hooks available as a trigger. Returns the trigger ID to use in jetpack-flow/save-flow and the {{tokens}} it provides; Flow works out the name, email, phone, content and so on from whatever data the hook carries. Triggers that no flow uses are removed after a day.',
+					'jetpack-flow-pkg'
+				),
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'hook'        => array(
+							'type'      => 'string',
+							'minLength' => 1,
+						),
+						'description' => array(
+							'type'        => 'string',
+							'minLength'   => 3,
+							'description' => 'The description that found the hook. It becomes the name people see.',
+						),
+					),
+					'required'             => array( 'hook', 'description' ),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array(
+					'type'       => 'object',
+					'properties' => array(
+						'id'     => array( 'type' => 'string' ),
+						'label'  => array( 'type' => 'string' ),
+						'hook'   => array( 'type' => 'string' ),
+						'tokens' => array(
+							'type'  => 'array',
+							'items' => array( 'type' => 'string' ),
+						),
+					),
+				),
+				'execute_callback'    => array( __CLASS__, 'add_trigger' ),
+				'permission_callback' => array( __CLASS__, 'can_manage' ),
+				'meta'                => $meta( $annotations( false, false, true ) ),
+			),
+			'jetpack-flow/get-connections'   => array(
+				'label'               => __( 'Get connections', 'jetpack-flow-pkg' ),
+				'description'         => __(
+					'List the services that need a connection, the fields each one asks for, and the connections saved on this site. Keys are never returned. Pass the id of a connection to check that it works and list who it can send to, such as Telegram chat IDs. settings_url is the screen where people can enter keys themselves. Read-only.',
+					'jetpack-flow-pkg'
+				),
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'default'              => array(),
+					'properties'           => array(
+						'id' => array(
+							'type'    => 'integer',
+							'minimum' => 1,
+						),
+					),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array(
+					'type'       => 'object',
+					'properties' => array(
+						'services'     => array(
+							'type'  => 'array',
+							'items' => array( 'type' => 'object' ),
+						),
+						'connections'  => array(
+							'type'  => 'array',
+							'items' => array( 'type' => 'object' ),
+						),
+						'settings_url' => array( 'type' => 'string' ),
+					),
+				),
+				'execute_callback'    => array( __CLASS__, 'get_connections' ),
+				'permission_callback' => array( __CLASS__, 'can_manage' ),
+				'meta'                => $meta( $annotations( true, false, true ) ),
+			),
+			'jetpack-flow/save-connection'   => array(
+				'label'               => __( 'Connect a service', 'jetpack-flow-pkg' ),
+				'description'         => __(
+					'Connect a service such as WhatsApp or Telegram with the person\'s own keys, or change a connection by passing its id. The site checks the keys with the service and stores secret ones encrypted. Before asking for a secret key, say that it will stay in this chat\'s history, and offer settings_url from jetpack-flow/get-connections for entering it there instead. Only use keys the person gave you for this, and never repeat them back. If working is false, tell the person the error. Use the returned ID as connection_id in actions.',
+					'jetpack-flow-pkg'
+				),
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'id'      => array(
+							'type'        => 'integer',
+							'minimum'     => 1,
+							'description' => 'Connection to change. Leave out to add one.',
+						),
+						'service' => array(
+							'type'        => 'string',
+							'description' => 'Service ID, needed when adding.',
+						),
+						'label'   => array(
+							'type'        => 'string',
+							'description' => 'Name to tell several accounts apart.',
+						),
+						'fields'  => array(
+							'type'        => 'object',
+							'description' => 'Values keyed by field name. When changing, fields left out keep their value.',
+						),
+					),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array(
+					'type'       => 'object',
+					'properties' => array(
+						'id'      => array( 'type' => 'integer' ),
+						'service' => array( 'type' => 'string' ),
+						'label'   => array( 'type' => 'string' ),
+						'working' => array( 'type' => 'boolean' ),
+						'error'   => array( 'type' => 'string' ),
+					),
+				),
+				'execute_callback'    => array( __CLASS__, 'save_connection' ),
+				'permission_callback' => array( __CLASS__, 'can_manage' ),
+				'meta'                => $meta( $annotations( false, false, false ) ),
+			),
+			'jetpack-flow/delete-connection' => array(
+				'label'               => __( 'Delete a connection', 'jetpack-flow-pkg' ),
+				'description'         => __(
+					'Permanently delete a connection and its keys. This cannot be undone, and flows that use it will fail: used_by in jetpack-flow/get-connections names them, so tell the person first.',
+					'jetpack-flow-pkg'
+				),
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'id' => array(
+							'type'    => 'integer',
+							'minimum' => 1,
+						),
+					),
+					'required'             => array( 'id' ),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array(
+					'type'       => 'object',
+					'properties' => array(
+						'deleted' => array( 'type' => 'boolean' ),
+						'id'      => array( 'type' => 'integer' ),
+					),
+				),
+				'execute_callback'    => array( __CLASS__, 'delete_connection' ),
+				'permission_callback' => array( __CLASS__, 'can_manage' ),
+				'meta'                => $meta( $annotations( false, true, false ) ),
+			),
+			'jetpack-flow/run-action'        => array(
+				'label'               => __( 'Run an action now', 'jetpack-flow-pkg' ),
+				'description'         => __(
+					'Run one action immediately, outside any flow, for example to send a test message. It really happens: messages are delivered and posts are created, so confirm the recipient and the text with the person first. Look up action IDs and config fields with jetpack-flow/get-flow-catalog. {{tokens}} are not filled in here.',
+					'jetpack-flow-pkg'
+				),
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'properties'           => array(
+						'type'   => array(
+							'type'        => 'string',
+							'description' => 'Action ID.',
+						),
+						'config' => array(
+							'type'        => 'object',
+							'description' => 'Values for the action fields, keyed by field name.',
+						),
+					),
+					'required'             => array( 'type' ),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array(
+					'type'       => 'object',
+					'properties' => array( 'done' => array( 'type' => 'boolean' ) ),
+				),
+				'execute_callback'    => array( __CLASS__, 'run_action' ),
+				'permission_callback' => array( __CLASS__, 'can_manage' ),
+				'meta'                => $meta( $annotations( false, false, false ) ),
+			),
+			'jetpack-flow/get-runs'          => array(
+				'label'               => __( 'Get flow runs', 'jetpack-flow-pkg' ),
+				'description'         => __(
+					'See what flows did, newest first: the status of each run, and the result or error of every step. Use it to check that a flow works, or to explain why it did not. Filter by flow_id. Visitors\' data is left out. Read-only.',
+					'jetpack-flow-pkg'
+				),
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'default'              => array(),
+					'properties'           => array(
+						'flow_id'  => array(
+							'type'    => 'integer',
+							'minimum' => 1,
+						),
+						'per_page' => array(
+							'type'    => 'integer',
+							'minimum' => 1,
+							'maximum' => 50,
+							'default' => 10,
+						),
+					),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array(
+					'type'       => 'object',
+					'properties' => array(
+						'runs' => array(
+							'type'  => 'array',
+							'items' => array( 'type' => 'object' ),
+						),
+					),
+				),
+				'execute_callback'    => array( __CLASS__, 'get_runs' ),
+				'permission_callback' => array( __CLASS__, 'can_manage' ),
+				'meta'                => $meta( $annotations( true, false, true ) ),
 			),
 		);
 	}
@@ -337,15 +602,16 @@ class Flow_Abilities extends Registrar {
 		$shape   = static function ( $item ) use ( $catalog ) {
 			$plugin = $item['requires'] ?? '';
 			return array(
-				'id'          => $item['id'],
-				'label'       => $item['label'],
-				'description' => $item['description'] ?? '',
-				'product'     => $item['product'] ?? '',
-				'requires'    => $plugin,
-				'plugin_ok'   => '' === $plugin || 'active' === ( $catalog['plugins'][ $plugin ]['status'] ?? '' ),
-				'tokens'      => $item['tokens'] ?? array(),
-				'outputs'     => $item['outputs'] ?? array(),
-				'fields'      => array_map(
+				'id'            => $item['id'],
+				'label'         => $item['label'],
+				'description'   => $item['description'] ?? '',
+				'product'       => $item['product'] ?? '',
+				'requires'      => $plugin,
+				'plan_required' => ! empty( $item['plan_required'] ),
+				'plugin_ok'     => '' === $plugin || 'active' === ( $catalog['plugins'][ $plugin ]['status'] ?? '' ),
+				'tokens'        => $item['tokens'] ?? array(),
+				'outputs'       => $item['outputs'] ?? array(),
+				'fields'        => array_map(
 					static function ( $field ) {
 						return array(
 							'name'     => $field['name'],
@@ -473,6 +739,166 @@ class Flow_Abilities extends Registrar {
 	}
 
 	/**
+	 * Hooks that match a description.
+	 *
+	 * @param array|null $input Needs `description`.
+	 * @return array
+	 */
+	public static function get_hooks( $input = null ) {
+		return array( 'hooks' => Hook_Scanner::search( (string) ( $input['description'] ?? '' ), 20 ) );
+	}
+
+	/**
+	 * Save a hook as a trigger.
+	 *
+	 * @param array|null $input Needs `hook` and `description`.
+	 * @return array|WP_Error
+	 */
+	public static function add_trigger( $input = null ) {
+		$hook = trim( (string) ( $input['hook'] ?? '' ) );
+		if ( '' === $hook ) {
+			// Without this, the site's own AI would choose.
+			return new WP_Error( 'jetpack_flow_missing_hook', __( 'Pass a hook. Call jetpack-flow/get-hooks to find one.', 'jetpack-flow-pkg' ) );
+		}
+		$trigger = Custom_Triggers::add( (string) ( $input['description'] ?? '' ), $hook );
+		if ( is_wp_error( $trigger ) ) {
+			return $trigger;
+		}
+		return array(
+			'id'     => $trigger['id'],
+			'label'  => $trigger['label'],
+			'hook'   => $trigger['hook'],
+			'tokens' => Normalizer::tokens(),
+		);
+	}
+
+	/**
+	 * Services and saved connections, or one connection checked against its service.
+	 *
+	 * @param array|null $input Optional `id`.
+	 * @return array|WP_Error
+	 */
+	public static function get_connections( $input = null ) {
+		$id          = (int) ( $input['id'] ?? 0 );
+		$connections = $id ? array_filter( array( Connection_Store::get( $id ) ) ) : Connection_Store::all();
+		if ( $id && ! $connections ) {
+			return Connection_Store::not_found();
+		}
+
+		$services = array();
+		foreach ( Integrations::all() as $integration ) {
+			if ( Integration::STORAGE_SITE === $integration->storage() ) {
+				$services[] = array(
+					'id'      => $integration->id(),
+					'label'   => $integration->label(),
+					'fields'  => $integration->connection_fields(),
+					'actions' => array_keys( $integration->actions() ),
+				);
+			}
+		}
+
+		return array(
+			'services'     => $services,
+			'connections'  => array_map(
+				static function ( $connection ) use ( $id ) {
+					$out = array(
+						'id'       => $connection['id'],
+						'service'  => $connection['integration'],
+						'label'    => $connection['label'],
+						'settings' => (object) $connection['settings'],
+						'used_by'  => Connection_Store::used_by( $connection['id'] ),
+					);
+					if ( $id ) {
+						$test       = Connection_Store::test( $id );
+						$recipients = is_wp_error( $test ) ? array() : Connection_Store::recipients( $id );
+						$out       += array(
+							'working'    => ! is_wp_error( $test ),
+							'error'      => is_wp_error( $test ) ? $test->get_error_message() : '',
+							'recipients' => is_wp_error( $recipients ) ? array() : $recipients,
+						);
+					}
+					return $out;
+				},
+				array_values( $connections )
+			),
+			'settings_url' => Flow::connections_url(),
+		);
+	}
+
+	/**
+	 * Add or change a connection, then check it.
+	 *
+	 * @param array|null $input Connection fields; `id` selects the one to change.
+	 * @return array|WP_Error
+	 */
+	public static function save_connection( $input = null ) {
+		$fields = (array) ( $input['fields'] ?? array() );
+		$saved  = isset( $input['id'] )
+			? Connection_Store::update( (int) $input['id'], $input['label'] ?? null, $fields )
+			: Connection_Store::create( (string) ( $input['service'] ?? '' ), (string) ( $input['label'] ?? '' ), $fields );
+		if ( is_wp_error( $saved ) ) {
+			return $saved;
+		}
+		$test = Connection_Store::test( $saved['id'] );
+		return array(
+			'id'      => $saved['id'],
+			'service' => $saved['integration'],
+			'label'   => $saved['label'],
+			'working' => ! is_wp_error( $test ),
+			'error'   => is_wp_error( $test ) ? $test->get_error_message() : '',
+		);
+	}
+
+	/**
+	 * Permanently delete a connection.
+	 *
+	 * @param array|null $input Needs `id`.
+	 * @return array|WP_Error
+	 */
+	public static function delete_connection( $input = null ) {
+		$id = (int) ( $input['id'] ?? 0 );
+		return Connection_Store::delete( $id )
+			? array(
+				'deleted' => true,
+				'id'      => $id,
+			)
+			: Connection_Store::not_found();
+	}
+
+	/**
+	 * Run one action now.
+	 *
+	 * @param array|null $input Needs `type`.
+	 * @return array|WP_Error
+	 */
+	public static function run_action( $input = null ) {
+		$step  = array(
+			'type'   => (string) ( $input['type'] ?? '' ),
+			'config' => (array) ( $input['config'] ?? array() ),
+		);
+		$error = self::validate_steps( array( $step ) );
+		if ( $error ) {
+			return $error;
+		}
+		$result = Engine::run_step( $step, array() );
+		return is_wp_error( $result ) ? $result : array( 'done' => true ) + $result;
+	}
+
+	/**
+	 * Recent runs without the data they carried.
+	 *
+	 * @param array|null $input Optional `flow_id` and `per_page`.
+	 * @return array
+	 */
+	public static function get_runs( $input = null ) {
+		$args = array( 'posts_per_page' => min( 50, max( 1, (int) ( $input['per_page'] ?? 10 ) ) ) );
+		if ( ! empty( $input['flow_id'] ) ) {
+			$args['post_parent'] = (int) $input['flow_id'];
+		}
+		return array( 'runs' => array_map( array( Run_Store::class, 'summary' ), Run_Store::query( $args ) ) );
+	}
+
+	/**
 	 * Check trigger and action IDs and config field names against the catalog.
 	 *
 	 * @param array $flow Flow to save.
@@ -491,8 +917,18 @@ class Flow_Abilities extends Registrar {
 			}
 		}
 
+		return self::validate_steps( $flow['steps'] );
+	}
+
+	/**
+	 * Check action IDs and config field names against the catalog.
+	 *
+	 * @param array[] $steps Steps.
+	 * @return WP_Error|null
+	 */
+	private static function validate_steps( $steps ) {
 		$actions = Catalog::actions();
-		foreach ( $flow['steps'] as $step ) {
+		foreach ( $steps as $step ) {
 			$type = (string) ( $step['type'] ?? '' );
 			if ( ! isset( $actions[ $type ] ) ) {
 				/* translators: %s: action ID */

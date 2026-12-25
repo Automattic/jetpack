@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Reads, validates and saves flows as `jetpack_flow` posts.
  *
- * A flow is `{ id, name, enabled, triggers: [ trigger IDs, any of which starts it ], steps: [ { id, type, config } ] }`.
+ * A flow is `{ id, name, enabled, owner, triggers: [ trigger IDs, any of which starts it ], steps: [ { id, type, config } ] }`.
  */
 class Flow_Store {
 
@@ -93,6 +93,8 @@ class Flow_Store {
 			'post_type'   => Flow_Post_Type::POST_TYPE,
 			'post_title'  => $name,
 			'post_status' => $clean['enabled'] ? 'publish' : 'draft',
+			// The flow runs as whoever last saved it, so nobody can make it act as someone else.
+			'post_author' => get_current_user_id(),
 		);
 		if ( $id ) {
 			if ( ! self::get( $id ) ) {
@@ -208,10 +210,11 @@ class Flow_Store {
 		$token = (string) get_post_meta( $post->ID, Flow_Post_Type::META_TOKEN, true );
 
 		return array(
-			'inbound_url' => $token ? rest_url( REST_Controller::NAMESPACE . '/hooks/' . $token ) : '',
+			'inbound_url' => $token ? rest_url( REST_Controller::API_NAMESPACE . '/hooks/' . $token ) : '',
 			'id'          => $post->ID,
 			'name'        => $post->post_title,
 			'enabled'     => 'publish' === $post->post_status,
+			'owner'       => (int) $post->post_author,
 			'modified'    => get_post_modified_time( 'c', true, $post ),
 			'triggers'    => array_values( $trigger_ids ),
 			'steps'       => (array) ( $definition['steps'] ?? array() ),

@@ -64,4 +64,6 @@ add_filter(
 	}
 );
 
+register_deactivation_hook( __FILE__, array( \Automattic\Jetpack\Flow\Flow::class, 'deactivate' ) );
+
 new Jetpack_Flow();

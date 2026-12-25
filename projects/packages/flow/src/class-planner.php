@@ -50,33 +50,26 @@ class Planner {
 	 * @return string
 	 */
 	private static function instructions() {
-		$catalog = array(
-			'triggers' => array(),
-			'actions'  => array(),
-		);
+		$triggers = '';
 		foreach ( Catalog::triggers() as $id => $t ) {
-			$catalog['triggers'][ $id ] = array(
-				'label'       => $t['label'],
-				'description' => $t['description'] ?? '',
-				'tokens'      => $t['tokens'] ?? array(),
-			);
+			$triggers .= "\n" . $id . ': ' . $t['label'] . ' [' . implode( ',', $t['tokens'] ?? array() ) . ']';
 		}
+		$actions = '';
 		foreach ( Catalog::actions() as $id => $a ) {
 			$fields = array();
 			foreach ( $a['fields'] as $field ) {
-				$fields[ $field['name'] ] = empty( $field['options'] ) ? $field['label'] : wp_list_pluck( $field['options'], 'value' );
+				$values   = empty( $field['options'] ) ? array() : array_filter( wp_list_pluck( $field['options'], 'value' ), 'strlen' );
+				$fields[] = $field['name'] . ( $values ? '=' . implode( '|', $values ) : '' );
 			}
-			$catalog['actions'][ $id ] = array(
-				'label'       => $a['label'],
-				'description' => $a['description'] ?? '',
-				'fields'      => $fields,
-			);
+			$actions .= "\n" . $id . ': ' . $a['label'] . ' (' . implode( ', ', $fields ) . ')' . ( empty( $a['outputs'] ) ? '' : ' -> ' . implode( ',', $a['outputs'] ) );
 		}
 
 		return 'You design automations for a WordPress site in the form "when X happens, do Y". '
-			. 'Use ONLY the trigger and action IDs in this catalog: ' . wp_json_encode( $catalog, JSON_UNESCAPED_SLASHES ) . '. '
+			. 'Use ONLY these action IDs, with fields in parentheses:' . $actions . "\n"
+			. 'Use these trigger IDs, with tokens in brackets:' . $triggers . "\n"
+			. 'If no trigger fits the event, use "new: " followed by the event and its plugin in English, such as "new: Ninja Forms form submitted"; its tokens are ' . implode( ', ', Triggers\Normalizer::tokens() ) . '. '
 			. 'Reply with JSON only, no prose, with exactly ONE flow (list several trigger IDs only when the request says "or"): {"flows":[{"name":"short title","triggers":["trigger_id"],"steps":[{"type":"action_id","config":{"field":"value"}}]}]}. '
-			. 'In config text you may use {{token}} placeholders from the chosen trigger\'s tokens. '
+			. 'In config text you may use {{token}} placeholders from the chosen trigger\'s tokens, and those after "->" from an earlier step. '
 			. 'For fields that list allowed values, use one of them. Leave user_id empty and write sensible subject and message text.';
 	}
 
@@ -87,10 +80,6 @@ class Planner {
 	 * @return string The name, or an empty string when AI is unavailable or fails.
 	 */
 	public static function suggest_name( $flow ) {
-		if ( ! function_exists( 'wp_ai_client_prompt' ) ) {
-			return '';
-		}
-
 		$triggers = Catalog::triggers();
 		$actions  = Catalog::actions();
 		$parts    = array( 'When: ' . implode( ' or ', array_map( static fn( $id ) => $triggers[ $id ]['label'] ?? '', $flow['triggers'] ) ) );
@@ -98,17 +87,8 @@ class Planner {
 			$parts[] = 'Then: ' . ( $actions[ $step['type'] ]['label'] ?? '' );
 		}
 
-		try {
-			$builder = wp_ai_client_prompt( implode( "\n", $parts ) );
-			if ( method_exists( $builder, 'using_system_instruction' ) ) {
-				$builder = $builder->using_system_instruction( 'Name this automation in two to five words, in title case. Reply with the name only: no quotes, no trailing punctuation.' );
-			}
-			$text = $builder->generate_text();
-		} catch ( \Throwable $e ) {
-			return '';
-		}
-
-		if ( ! is_string( $text ) ) {
+		$text = AI::text( implode( "\n", $parts ), 'Name this automation in two to five words, in title case. Reply with the name only: no quotes, no trailing punctuation.' );
+		if ( is_wp_error( $text ) ) {
 			return '';
 		}
 		$name = trim( sanitize_text_field( $text ), " \t\n\r\0\x0B\"'.“”" );
@@ -122,22 +102,9 @@ class Planner {
 	 * @return string|null Raw model text.
 	 */
 	private static function ask_ai( $prompt ) {
-		if ( function_exists( 'wp_ai_client_prompt' ) ) {
-			try {
-				$builder = wp_ai_client_prompt( $prompt );
-				if ( method_exists( $builder, 'using_system_instruction' ) ) {
-					$builder = $builder->using_system_instruction( self::instructions() );
-				}
-				if ( method_exists( $builder, 'as_json_response' ) ) {
-					$builder = $builder->as_json_response();
-				}
-				$text = $builder->generate_text();
-				if ( is_string( $text ) && '' !== $text ) {
-					return $text;
-				}
-			} catch ( \Throwable $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch
-				// Fall through to Jetpack AI.
-			}
+		$text = AI::text( $prompt, self::instructions() );
+		if ( is_string( $text ) ) {
+			return $text;
 		}
 
 		if ( class_exists( Client::class ) && method_exists( Client::class, 'wpcom_json_api_request_as_user' ) ) {
@@ -198,11 +165,19 @@ class Planner {
 			return array();
 		}
 
+		$triggers = array_merge( (array) ( $flow['triggers'] ?? array() ), array( $flow['trigger'] ?? '' ) );
+		foreach ( $triggers as $i => $trigger ) {
+			if ( is_string( $trigger ) && 0 === strpos( $trigger, 'new:' ) ) {
+				$added          = Triggers\Custom_Triggers::add( substr( $trigger, 4 ) );
+				$triggers[ $i ] = is_wp_error( $added ) ? '' : $added['id'];
+			}
+		}
+
 		$clean = Flow_Store::sanitize_one(
 			array(
 				'name'     => $flow['name'] ?? '',
 				'enabled'  => false,
-				'triggers' => array_merge( (array) ( $flow['triggers'] ?? array() ), array( $flow['trigger'] ?? '' ) ),
+				'triggers' => $triggers,
 				'steps'    => $flow['steps'] ?? array(),
 			)
 		);

@@ -1,0 +1,226 @@
+<?php
+/**
+ * Storage for flow runs: both the queue and the log.
+ *
+ * @package automattic/jetpack-flow
+ */
+
+namespace Automattic\Jetpack\Flow;
+
+use Automattic\Jetpack\Flow\Triggers\Custom_Triggers;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 0 );
+}
+
+/**
+ * Saves each run as a private post whose status is the state of the run.
+ *
+ * The data is `{ trigger, steps, payload, chain, next, retries, log }`; steps are copied so later edits cannot change a run.
+ */
+class Run_Store {
+
+	const POST_TYPE = 'jetpack_flow_run';
+	const META_DATA = '_jetpack_flow_run';
+
+	const QUEUED    = 'flow-queued';
+	const RUNNING   = 'flow-running';
+	const SUCCEEDED = 'flow-succeeded';
+	const FAILED    = 'flow-failed';
+	const CANCELLED = 'flow-cancelled';
+
+	const STATUSES = array( self::QUEUED, self::RUNNING, self::SUCCEEDED, self::FAILED, self::CANCELLED );
+
+	/**
+	 * Register the private post type and its statuses. Runs hold personal data, so they stay out of export files.
+	 *
+	 * @return void
+	 */
+	public static function register() {
+		register_post_type(
+			self::POST_TYPE,
+			array(
+				'label'        => __( 'Flow runs', 'jetpack-flow-pkg' ),
+				'public'       => false,
+				'show_in_rest' => false,
+				'can_export'   => false,
+				'supports'     => array( 'title' ),
+				'rewrite'      => false,
+				'query_var'    => false,
+			)
+		);
+		foreach ( self::STATUSES as $status ) {
+			register_post_status( $status, array( 'internal' => true ) );
+		}
+	}
+
+	/**
+	 * Save a queued run.
+	 *
+	 * @param array  $flow    The flow.
+	 * @param string $trigger Trigger ID.
+	 * @param array  $payload Token values.
+	 * @param int[]  $chain   IDs of the flows that led to this run, this one included.
+	 * @return int|\WP_Error Run ID.
+	 */
+	public static function create( $flow, $trigger, $payload, $chain ) {
+		$post = array(
+			'post_type'   => self::POST_TYPE,
+			'post_status' => self::QUEUED,
+			'post_parent' => $flow['id'],
+			'post_author' => $flow['owner'],
+			'post_title'  => wp_slash( $flow['name'] ),
+			'meta_input'  => array(
+				self::META_DATA => self::encode(
+					array(
+						'trigger' => $trigger,
+						'steps'   => $flow['steps'],
+						'payload' => $payload,
+						'chain'   => $chain,
+						'next'    => 0,
+						'retries' => 0,
+						'log'     => array(),
+					)
+				),
+			),
+		);
+		return Custom_Triggers::quietly( static fn() => wp_insert_post( $post, true ) );
+	}
+
+	/**
+	 * One run.
+	 *
+	 * @param int $id Run ID.
+	 * @return array|null
+	 */
+	public static function get( $id ) {
+		$post = $id > 0 ? get_post( $id ) : null;
+		return $post && self::POST_TYPE === $post->post_type ? self::from_post( $post ) : null;
+	}
+
+	/**
+	 * A run without the data it carried, which is about visitors.
+	 *
+	 * @param array $run Run.
+	 * @return array
+	 */
+	public static function summary( $run ) {
+		$run['trigger'] = $run['data']['trigger'];
+		$run['log']     = $run['data']['log'];
+		unset( $run['data'] );
+		return $run;
+	}
+
+	/**
+	 * Runs, newest first.
+	 *
+	 * @param array $args Extra get_posts() arguments.
+	 * @return array[]
+	 */
+	public static function query( $args = array() ) {
+		$posts = get_posts(
+			array_merge(
+				array(
+					'post_type'        => self::POST_TYPE,
+					'post_status'      => self::STATUSES,
+					'posts_per_page'   => 50,
+					'orderby'          => 'ID',
+					'order'            => 'DESC',
+					'suppress_filters' => true,
+				),
+				$args
+			)
+		);
+		return array_map( array( __CLASS__, 'from_post' ), $posts );
+	}
+
+	/**
+	 * Take a queued run. The conditional update lets only one process win.
+	 *
+	 * @param int $id Run ID.
+	 * @return bool
+	 */
+	public static function claim( $id ) {
+		return self::move( $id, self::QUEUED, self::RUNNING );
+	}
+
+	/**
+	 * Change the status, but only from the expected one.
+	 *
+	 * @param int    $id   Run ID.
+	 * @param string $from Expected status.
+	 * @param string $to   New status.
+	 * @return bool
+	 */
+	public static function move( $id, $from, $to ) {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- wp_update_post() cannot update conditionally.
+		$changed = $wpdb->update(
+			$wpdb->posts,
+			array(
+				'post_status'       => $to,
+				'post_modified'     => current_time( 'mysql' ),
+				'post_modified_gmt' => current_time( 'mysql', true ),
+			),
+			array(
+				'ID'          => $id,
+				'post_type'   => self::POST_TYPE,
+				'post_status' => $from,
+			)
+		);
+		Custom_Triggers::quietly( static fn() => clean_post_cache( $id ) );
+		return 1 === $changed;
+	}
+
+	/**
+	 * Save progress.
+	 *
+	 * @param int   $id   Run ID.
+	 * @param array $data Run data.
+	 * @return void
+	 */
+	public static function save_data( $id, $data ) {
+		Custom_Triggers::quietly( static fn() => update_post_meta( $id, self::META_DATA, self::encode( $data ) ) );
+	}
+
+	/**
+	 * Convert a post to the run shape.
+	 *
+	 * @param \WP_Post $post Run post.
+	 * @return array
+	 */
+	private static function from_post( $post ) {
+		$data = json_decode( (string) get_post_meta( $post->ID, self::META_DATA, true ), true );
+		return array(
+			'id'       => $post->ID,
+			'flow_id'  => $post->post_parent,
+			'name'     => $post->post_title,
+			'owner'    => (int) $post->post_author,
+			'status'   => $post->post_status,
+			'created'  => (string) get_post_time( 'c', true, $post ),
+			'modified' => (string) get_post_modified_time( 'c', true, $post ),
+			'data'     => array_merge(
+				array(
+					'trigger' => '',
+					'steps'   => array(),
+					'payload' => array(),
+					'chain'   => array(),
+					'next'    => 0,
+					'retries' => 0,
+					'log'     => array(),
+				),
+				is_array( $data ) ? $data : array()
+			),
+		);
+	}
+
+	/**
+	 * Encode run data for post meta.
+	 *
+	 * @param array $data Run data.
+	 * @return string
+	 */
+	private static function encode( $data ) {
+		return wp_slash( (string) wp_json_encode( $data, JSON_UNESCAPED_SLASHES ) );
+	}
+}

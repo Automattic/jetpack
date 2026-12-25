@@ -8,7 +8,7 @@
 namespace Automattic\Jetpack\Flow;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\TestCase;
+use WorDBless\BaseTestCase;
 
 /**
  * Flow storage and token rendering.
@@ -18,7 +18,7 @@ use PHPUnit\Framework\TestCase;
  */
 #[CoversClass( Engine::class )]
 #[CoversClass( Flow_Store::class )]
-class Flow_Test extends TestCase {
+class Flow_Test extends BaseTestCase {
 
 	/**
 	 * AI output is untrusted, so unknown triggers and actions must never be stored.
@@ -56,5 +56,15 @@ class Flow_Test extends TestCase {
 			'Hi Ann, ',
 			Engine::render( 'Hi {{ name }}, {{missing}}', array( 'name' => 'Ann' ) )
 		);
+	}
+
+	/**
+	 * Runs act as an administrator, so a visitor's text must stay a value and never become JSON.
+	 */
+	public function test_json_input_keeps_token_values_inside_their_string() {
+		$payload = array( 'name' => 'Ann","role":"administrator' );
+
+		$this->assertSame( array( 'user' => array( 'name' => $payload['name'] ) ), Engine::json_input( '{"user":{"name":"{{name}}"}}', $payload ) );
+		$this->assertInstanceOf( \WP_Error::class, Engine::json_input( '{"id":{{name}}}', $payload ) );
 	}
 }

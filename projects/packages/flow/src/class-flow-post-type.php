@@ -39,7 +39,7 @@ class Flow_Post_Type {
 	 * @return void
 	 */
 	public static function init() {
-		add_action( 'init', array( __CLASS__, 'register' ) );
+		add_action( 'init', array( __CLASS__, 'register' ), 0 );
 	}
 
 	/**

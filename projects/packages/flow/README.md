@@ -9,6 +9,43 @@ If-this-then-that automations for Jetpack, MailPoet, CRM and WooCommerce.
 
 Add your own with the `jetpack_flow_triggers` and `jetpack_flow_actions` filters, plus `jetpack_flow_run_action_<id>`.
 
+## Runs
+
+A trigger only saves a run (`Run_Store`) and schedules it; `Runner` executes it through WP-Cron.
+
+- Steps run as the person who last saved the flow, with HTML filtering on because payloads carry visitors' text.
+- The first failure stops the run. Network errors, rate limits and server errors are retried after 1, 5 and 30 minutes. A request that timed out may have been received, so a retry can repeat it.
+- A flow never starts itself, directly or through other flows.
+- Runs are kept for 30 days and listed at `/wp-json/jetpack-flow/v1/runs`.
+
+Actions report a temporary failure by returning a `WP_Error` whose data has the service's HTTP status in `remote_status`. Add triggers before `init` runs.
+
+## Triggers from a description
+
+`POST /wp-json/jetpack-flow/v1/triggers` with a `description`, such as "Ninja Forms form submitted", adds any hook on the site as a trigger. The planner does the same when no built-in trigger fits.
+
+1. `Hook_Scanner` reads the PHP of active plugins, the theme and WordPress, and ranks the hooks it finds. It follows plugins' own wrappers, such as `gf_do_action()`, and adds `publish_{type}` for content types the description names, which starts a flow on publishing but not on later edits. No AI; results are cached per version.
+2. Core's AI client picks one from about 30 candidates. A hook that is not in the code is refused. Pass `hook` to choose without AI; responses list `alternatives`.
+3. `Payload` flattens whatever the hook passes, plus the submitted request, into tokens. Passwords, nonces, keys and card numbers are left out.
+4. `Normalizer` fills the standard tokens that the steps use: `email`, `phone`, `name`, `first_name`, `last_name`, `title`, `content`, `url`, `amount` and `all_fields`. Rules come first. AI gets the field names and kinds of value, not the values, once per shape of data; the mapping is saved. It reads the text itself only when a value is buried in it.
+
+Normalizing also applies to built-in triggers and inbound webhooks. Triggers no flow uses are deleted after a day.
+
+## Connections
+
+Services that need an account, such as WhatsApp and Telegram, live in `src/connections/`. Each extends `Integration`, which declares the fields needed to connect and the actions it adds to flows. To add one, create the class and list it in `Integrations::all()`, or use the `jetpack_flow_integrations` filter.
+
+- **On the site** (default): `Connection_Store` saves each account as a private `jetpack_flow_conn` post. Fields marked `secret` are encrypted with a key derived from `AUTH_KEY`, so changing `AUTH_KEY` means entering them again.
+- **On WordPress.com**: for services WordPress.com already connects to, such as Google Drive and the social networks in Jetpack Social. It holds the credentials and makes the API calls; the site never sees a token.
+
+WordPress.com services need the paid Jetpack Social plan unless `Integration::plan_feature()` says an action is free. Sharing a published post, to all accounts or one, is free because it is free in Jetpack Social. Services stored on the site are never gated. The plan is checked again when a step runs, which fails with `plan_required` without it.
+
+People enter their keys on the Connections tab or by chatting with an AI app (see below). Both use the same storage, and neither ever gets a secret back. Over REST, manage connections at `/wp-json/jetpack-flow/v1/connections`, and list services at `/integrations`.
+
+## AI apps
+
+`Flow_Abilities` registers everything needed to run Flow from an AI app such as Claude, without WP Admin: find triggers and actions, turn any hook into a trigger, connect a service, try an action, save flows and see why a run failed. The abilities are marked public for MCP, need `manage_options`, and are on by default; return `false` from `jetpack_wp_abilities_enabled` to turn them off.
+
 ## Usage
 
 Packages are built with `jp build packages/flow`; the plugin lives in `projects/plugins/flow`.

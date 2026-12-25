@@ -286,6 +286,8 @@ class Catalog {
 			),
 		);
 
+		$triggers += Triggers\Custom_Triggers::catalog();
+
 		/**
 		 * Filters the Flow trigger catalog.
 		 *
@@ -545,17 +547,6 @@ class Catalog {
 				'available'   => class_exists( 'Jetpack_Subscriptions' ),
 				'requires'    => 'jetpack',
 			),
-			'social_share'           => array(
-				'label'       => __( 'Share a post on social media', 'jetpack-flow-pkg' ),
-				'description' => __( 'Share a post to your connected Jetpack Social networks.', 'jetpack-flow-pkg' ),
-				'product'     => 'jetpack',
-				'fields'      => array(
-					$text( 'post_id', __( 'Post ID', 'jetpack-flow-pkg' ), true, 'text', array( 'default' => '{{post_id}}' ) ),
-					$text( 'message', __( 'Message', 'jetpack-flow-pkg' ), false, 'textarea' ),
-				),
-				'available'   => class_exists( '\Automattic\Jetpack\Publicize\Publicize' ),
-				'requires'    => 'jetpack',
-			),
 			'podcast_create_episode' => array(
 				'label'       => __( 'Create a podcast episode', 'jetpack-flow-pkg' ),
 				'description' => __( 'Add an episode to your Jetpack Podcast, with an optional audio file.', 'jetpack-flow-pkg' ),
@@ -581,16 +572,6 @@ class Catalog {
 					),
 				),
 				'available'   => class_exists( '\Automattic\Jetpack\Podcast\Feed\Customize_Feed' ),
-				'requires'    => 'jetpack',
-			),
-			'google_sheet'           => array(
-				'label'       => __( 'Create a Google Sheet', 'jetpack-flow-pkg' ),
-				'description' => __( 'Create a spreadsheet in Google Drive with the trigger data.', 'jetpack-flow-pkg' ),
-				'product'     => 'jetpack',
-				'fields'      => array(
-					$text( 'title', __( 'Sheet title', 'jetpack-flow-pkg' ), true ),
-				),
-				'available'   => class_exists( '\Automattic\Jetpack\External_Connections' ),
 				'requires'    => 'jetpack',
 			),
 			'run_ability'            => array(
@@ -727,6 +708,8 @@ class Catalog {
 				'requires'    => 'zero-bs-crm',
 			),
 		);
+
+		$actions += Connections\Integrations::actions();
 
 		/**
 		 * Filters the Flow action catalog.

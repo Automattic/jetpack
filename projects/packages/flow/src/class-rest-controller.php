@@ -7,6 +7,8 @@
 
 namespace Automattic\Jetpack\Flow;
 
+use Automattic\Jetpack\Flow\Triggers\Custom_Triggers;
+use Automattic\Jetpack\Flow\Triggers\Payload;
 use WP_REST_Request;
 use WP_REST_Server;
 
@@ -19,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class REST_Controller {
 
-	const NAMESPACE = 'jetpack-flow/v1';
+	const API_NAMESPACE = 'jetpack-flow/v1';
 
 	/**
 	 * Hook route registration.
@@ -37,7 +39,7 @@ class REST_Controller {
 	 */
 	public static function register_routes() {
 		register_rest_route(
-			self::NAMESPACE,
+			self::API_NAMESPACE,
 			'/catalog',
 			array(
 				'methods'             => WP_REST_Server::READABLE,
@@ -49,7 +51,7 @@ class REST_Controller {
 		$can = array( Flow::class, 'current_user_can_manage' );
 
 		register_rest_route(
-			self::NAMESPACE,
+			self::API_NAMESPACE,
 			'/flows',
 			array(
 				array(
@@ -66,7 +68,7 @@ class REST_Controller {
 		);
 
 		register_rest_route(
-			self::NAMESPACE,
+			self::API_NAMESPACE,
 			'/flows/(?P<id>\d+)',
 			array(
 				array(
@@ -88,7 +90,7 @@ class REST_Controller {
 		);
 
 		register_rest_route(
-			self::NAMESPACE,
+			self::API_NAMESPACE,
 			'/flows/(?P<id>\d+)/enabled',
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
@@ -98,7 +100,75 @@ class REST_Controller {
 		);
 
 		register_rest_route(
-			self::NAMESPACE,
+			self::API_NAMESPACE,
+			'/triggers',
+			array(
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => static fn() => rest_ensure_response( (object) Custom_Triggers::all() ),
+					'permission_callback' => $can,
+				),
+				array(
+					'methods'             => WP_REST_Server::CREATABLE,
+					'callback'            => static fn( $request ) => self::respond( Custom_Triggers::add( $request['description'], $request['hook'] ) ),
+					'permission_callback' => $can,
+					'args'                => array(
+						'description' => array(
+							'type'     => 'string',
+							'required' => true,
+						),
+						'hook'        => array(
+							'type'    => 'string',
+							'default' => '',
+						),
+					),
+				),
+			)
+		);
+
+		register_rest_route(
+			self::API_NAMESPACE,
+			'/triggers/(?P<id>custom_[a-f0-9]+)',
+			array(
+				'methods'             => WP_REST_Server::DELETABLE,
+				'callback'            => static function ( $request ) {
+					$deleted = Custom_Triggers::delete( $request['id'] );
+					return self::respond( is_wp_error( $deleted ) ? $deleted : array( 'deleted' => true ) );
+				},
+				'permission_callback' => $can,
+			)
+		);
+
+		register_rest_route(
+			self::API_NAMESPACE,
+			'/runs',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => array( __CLASS__, 'get_runs' ),
+				'permission_callback' => $can,
+				'args'                => array(
+					'flow_id' => array( 'type' => 'integer' ),
+					'page'    => array(
+						'type'    => 'integer',
+						'minimum' => 1,
+						'default' => 1,
+					),
+				),
+			)
+		);
+
+		register_rest_route(
+			self::API_NAMESPACE,
+			'/runs/(?P<id>\d+)',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => static fn( $request ) => self::respond( Run_Store::get( (int) $request['id'] ) ?? new \WP_Error( 'not_found', __( 'Run not found.', 'jetpack-flow-pkg' ), array( 'status' => 404 ) ) ),
+				'permission_callback' => $can,
+			)
+		);
+
+		register_rest_route(
+			self::API_NAMESPACE,
 			'/plan',
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
@@ -114,7 +184,7 @@ class REST_Controller {
 		);
 
 		register_rest_route(
-			self::NAMESPACE,
+			self::API_NAMESPACE,
 			'/name',
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
@@ -124,7 +194,7 @@ class REST_Controller {
 		);
 
 		register_rest_route(
-			self::NAMESPACE,
+			self::API_NAMESPACE,
 			'/events/(?P<trigger>[a-z_]+)',
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
@@ -134,7 +204,7 @@ class REST_Controller {
 		);
 
 		register_rest_route(
-			self::NAMESPACE,
+			self::API_NAMESPACE,
 			'/hooks/(?P<token>[A-Za-z0-9]{32,})',
 			array(
 				'methods'             => WP_REST_Server::READABLE . ', ' . WP_REST_Server::CREATABLE,
@@ -145,7 +215,21 @@ class REST_Controller {
 	}
 
 	/**
-	 * Run the flow behind a secret inbound URL.
+	 * Recent runs with their logs. Payloads hold personal data, so only the single-run route returns them.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @return \WP_REST_Response
+	 */
+	public static function get_runs( $request ) {
+		$args = array( 'paged' => (int) $request['page'] );
+		if ( $request['flow_id'] ) {
+			$args['post_parent'] = (int) $request['flow_id'];
+		}
+		return rest_ensure_response( array_map( array( Run_Store::class, 'summary' ), Run_Store::query( $args ) ) );
+	}
+
+	/**
+	 * Queue the flow behind a secret inbound URL.
 	 *
 	 * @param WP_REST_Request $request Request.
 	 * @return \WP_REST_Response|\WP_Error
@@ -157,15 +241,10 @@ class REST_Controller {
 		}
 
 		$fields = array_merge( (array) $request->get_query_params(), (array) $request->get_body_params(), (array) $request->get_json_params() );
-		$data   = array( 'method' => $request->get_method() );
-		foreach ( array_slice( $fields, 0, 50, true ) as $key => $value ) {
-			if ( is_scalar( $value ) && 'token' !== $key ) {
-				$data[ sanitize_key( (string) $key ) ] = mb_substr( sanitize_text_field( (string) $value ), 0, 2000 );
-			}
-		}
+		$data   = array( 'method' => $request->get_method() ) + Payload::flatten( $fields );
 
-		Engine::run_flow( $flow, $data );
-		return rest_ensure_response( array( 'received' => true ) );
+		$run = Engine::queue_flow( $flow, 'inbound_event', $data, Runner::chain_from_request( $request ) );
+		return is_wp_error( $run ) ? $run : rest_ensure_response( array( 'received' => true ) );
 	}
 
 	/**
@@ -201,7 +280,7 @@ class REST_Controller {
 				array(
 					'users'       => $users,
 					'roles'       => $roles,
-					'inbound_url' => add_query_arg( 'token', Flow_Store::inbound_token(), rest_url( self::NAMESPACE . '/events/' ) ),
+					'inbound_url' => add_query_arg( 'token', Flow_Store::inbound_token(), rest_url( self::API_NAMESPACE . '/events/' ) ),
 				)
 			)
 		);
@@ -273,7 +352,7 @@ class REST_Controller {
 			}
 		}
 
-		Engine::fire( $trigger, $payload );
+		Engine::fire( $trigger, $payload, Runner::chain_from_request( $request ) );
 		return rest_ensure_response( array( 'received' => true ) );
 	}
 

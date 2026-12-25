@@ -14,4 +14,7 @@ if ( empty( $_SERVER['SCRIPT_FILENAME'] ) ) {
 	$_SERVER['SCRIPT_FILENAME'] = __FILE__;
 }
 
-\Automattic\Jetpack\Test_Environment::init();
+define( 'AUTH_KEY', 'flow-tests' );
+
+// The run queue relies on real queries and conditional updates.
+\Automattic\Jetpack\Test_Environment::init( 'flow', 'sqlite' );
