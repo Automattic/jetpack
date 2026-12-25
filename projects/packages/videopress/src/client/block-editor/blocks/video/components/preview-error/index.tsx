@@ -49,12 +49,17 @@ export default function PreviewError( {
 	onChooseAnother,
 }: PreviewErrorProps ): ReactElement {
 	const title = isSharingOff
-		? __( 'Sharing is turned off for this video', 'jetpack-videopress-pkg' )
+		? __(
+				'Sharing is turned off for this video',
+				'jetpack-videopress-pkg',
+				/* dummy arg to avoid bad minification */ 0
+			)
 		: __( 'We couldn’t load a preview of this video', 'jetpack-videopress-pkg' );
 	const description = isSharingOff
 		? __(
 				'It belongs to another site, so it can’t be embedded here. On that site, turn on “Show video sharing menu” for the video, then reload this page.',
-				'jetpack-videopress-pkg'
+				'jetpack-videopress-pkg',
+				/* dummy arg to avoid bad minification */ 0
 			)
 		: __(
 				'VideoPress didn’t send a preview back after several tries. This usually means the video is still processing or is no longer available. Try again in a minute, or choose another video.',
