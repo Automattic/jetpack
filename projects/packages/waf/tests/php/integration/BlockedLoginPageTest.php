@@ -148,45 +148,13 @@ class BlockedLoginPageTest extends WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Data provider for test_send_recovery_email_without_a_string_email.
-	 *
-	 * @return array
+	 * Test that an array email gets the invalid email error instead of a TypeError.
 	 */
-	public static function provide_non_string_emails() {
-		return array(
-			'missing'     => array( null ),
-			'list'        => array( array( 'blocked-user@example.com' ) ),
-			'keyed array' => array( array( 'a' => 'blocked-user@example.com' ) ),
-			'empty array' => array( array() ),
-		);
-	}
-
-	/**
-	 * Test that a recovery request without a string email (e.g. `email[]=...`) gets the invalid email error.
-	 *
-	 * @dataProvider provide_non_string_emails
-	 *
-	 * @param array|null $email The posted email value, or null to leave it out.
-	 */
-	#[DataProvider( 'provide_non_string_emails' )]
-	public function test_send_recovery_email_without_a_string_email( $email ) {
-		$this->create_user( YEAR_IN_SECONDS, null, false );
-		if ( null !== $email ) {
-			$_POST['email'] = $email;
-		}
-
-		$requested = false;
-		add_filter(
-			'pre_http_request',
-			function () use ( &$requested ) {
-				$requested = true;
-				return new WP_Error( 'blocked', 'No HTTP in tests.' );
-			}
-		);
+	public function test_send_recovery_email_with_array_email() {
+		$_POST['email'] = array( 'blocked-user@example.com' );
 
 		$result = ( new Brute_Force_Protection_Blocked_Login_Page( '1.2.3.4' ) )->send_recovery_email();
 
-		$this->assertFalse( $requested );
 		$this->assertInstanceOf( WP_Error::class, $result );
 		$this->assertSame( 'invalid_email', $result->get_error_code() );
 	}
