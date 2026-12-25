@@ -6,6 +6,7 @@ import { useCallback, useSyncExternalStore } from '@wordpress/element';
 import { store as noticesStore } from '@wordpress/notices';
 import { createUploadAnalytics } from '../../client/lib/upload-analytics';
 import { syncChapters } from '../../client/utils/video-chapters/sync-chapters';
+import { forgetUploadsOfFile } from '../utils/interrupted-uploads';
 import { toLibraryItem } from '../utils/library-item';
 import { startVideoUpload } from '../utils/start-video-upload';
 import { postVideoMeta } from '../utils/video-meta-request';
@@ -255,6 +256,8 @@ export function useUpload() {
 				store.controllers.get( id )?.abort();
 				store.controllers.delete( id );
 				store.activeId = null;
+				// A cancelled upload isn't an interrupted one, so don't offer to resume it.
+				forgetUploadsOfFile( item.file );
 			}
 			updateSnapshot( { queue: readSnapshot().queue.filter( queued => queued.id !== id ) } );
 			if ( wasActive ) {

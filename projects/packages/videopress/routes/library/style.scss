@@ -20,6 +20,12 @@
 		margin: 24px 24px 0;
 	}
 
+	// One notice per interrupted upload.
+	&__interrupted {
+		display: grid;
+		gap: 12px;
+	}
+
 	// The empty library's upload invitation: one centered card, sized to the
 	// Settings tab's content measure so adjacent screens share a width. The
 	// viewport's `> *` flex rule stretches it; `overflow-y` keeps the card
