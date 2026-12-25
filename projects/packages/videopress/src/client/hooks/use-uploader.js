@@ -139,39 +139,83 @@ export const uploadVideo = ( { file, onProgress, onSuccess, onError, data } ) =>
 	return upload;
 };
 
-export const uploadFromLibrary = ( attachmentId, source ) => {
+// Give up after this many responses in a row that moved no bytes.
+const MAX_STALLED_RESPONSES = 5;
+const STALLED_RETRY_DELAY_MS = 1000;
+
+/**
+ * Send a Media Library attachment to VideoPress. The server uploads one chunk
+ * per request, so this keeps asking until the upload is done.
+ *
+ * @param {number}      attachmentId         - The attachment ID.
+ * @param {string}      [source]             - Where the upload was started from.
+ * @param {object}      [options]            - Options.
+ * @param {Function}    [options.onProgress] - Called with the uploaded and the total bytes after each chunk.
+ * @param {AbortSignal} [options.signal]     - Stops asking for more chunks. The promise then stays pending.
+ * @return {Promise<{guid: string, id: number, src: string}>} The VideoPress video.
+ */
+export const uploadFromLibrary = ( attachmentId, source, { onProgress, signal } = {} ) => {
 	const path = `videopress/v1/upload/${ attachmentId }`;
+	const unexpectedError = __( 'Unexpected error uploading video.', 'jetpack-videopress-pkg' );
+
 	return new Promise( ( resolve, reject ) => {
-		apiFetch( { path, method: 'POST', ...( source ? { data: { source } } : {} ) } )
-			.then( result => {
-				if (
-					'uploading' === result.status ||
-					'new' === result.status ||
-					'resume' === result.status
-				) {
-					uploadFromLibrary( attachmentId, source ).then( resolve ).catch( reject );
-				} else if ( 'complete' === result.status ) {
-					resolve( {
-						guid: result.uploaded_details.guid,
-						id: result.uploaded_details.media_id,
-						src: result.uploaded_details.upload_src,
-					} );
-				} else if ( 'error' === result.status ) {
-					reject( {
-						data: { message: result.error },
-					} );
-				} else {
-					reject( {
-						// Should never happen.
-						data: { message: __( 'Unexpected error uploading video.', 'jetpack-videopress-pkg' ) },
-					} );
-				}
-			} )
-			.catch( error => {
-				reject( {
-					data: { message: error?.message },
-				} );
-			} );
+		const fail = message => reject( { data: { message } } );
+		let lastBytes = -1;
+		let stalledResponses = 0;
+
+		const uploadNextChunk = () => {
+			if ( signal?.aborted ) {
+				return;
+			}
+
+			apiFetch( { path, method: 'POST', ...( source ? { data: { source } } : {} ) } )
+				.then( result => {
+					if ( signal?.aborted ) {
+						return;
+					}
+
+					const { status, bytes_uploaded: bytes, file_size: total } = result;
+
+					if ( 'complete' === status ) {
+						resolve( {
+							guid: result.uploaded_details.guid,
+							id: result.uploaded_details.media_id,
+							src: result.uploaded_details.upload_src,
+						} );
+					} else if ( 'uploaded' === status && result.uploaded_video_guid ) {
+						// Another request finished it first, e.g. from another tab.
+						resolve( {
+							guid: result.uploaded_video_guid,
+							id: Number( result.uploaded_post_id ),
+						} );
+					} else if ( 'uploading' === status || 'new' === status || 'resume' === status ) {
+						if ( bytes > lastBytes ) {
+							lastBytes = bytes;
+							stalledResponses = 0;
+							onProgress?.( bytes, total );
+							uploadNextChunk();
+							return;
+						}
+
+						stalledResponses++;
+						if ( stalledResponses >= MAX_STALLED_RESPONSES ) {
+							fail(
+								__(
+									'The video stopped uploading to VideoPress. Please try again.',
+									'jetpack-videopress-pkg'
+								)
+							);
+							return;
+						}
+						setTimeout( uploadNextChunk, STALLED_RETRY_DELAY_MS );
+					} else {
+						fail( 'error' === status ? result.error : unexpectedError );
+					}
+				} )
+				.catch( error => fail( error?.message ) );
+		};
+
+		uploadNextChunk();
 	} );
 };
 
