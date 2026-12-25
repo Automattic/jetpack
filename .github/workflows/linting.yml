@@ -315,7 +315,7 @@ jobs:
       - name: Run phpcs
         run: |
           echo "::add-matcher::.github/matchers/phpcs-problem-matcher.json"
-          composer phpcs:lint:required -- --report=emacs --standard=.github/files/php-linting-phpcs.xml
+          composer phpcs:lint:required -- --parallel="$(nproc)" --report=emacs --standard=.github/files/php-linting-phpcs.xml
           echo "::remove-matcher owner=phpcs"
 
   ### Runs PHPCompatibility over all PHP files.
@@ -343,7 +343,7 @@ jobs:
       - name: Run phpcs for PHPCompatibility
         run: |
           echo "::add-matcher::.github/matchers/phpcs-problem-matcher.json"
-          composer phpcs:compatibility -- --report=emacs .
+          composer phpcs:compatibility -- --parallel="$(nproc)" --report=emacs .
           echo "::remove-matcher owner=phpcs"
 
   ### Runs phpcs-changed on PHP files listed in phpcs-excludelist.json.
@@ -407,7 +407,8 @@ jobs:
 
       - name: Monorepo pnpm install
         run: pnpm install
-      - run: pnpm run lint-required
+      # One worker fewer than the CPUs; the main thread needs the last one.
+      - run: pnpm run lint-required --concurrency="$(( $(nproc) - 1 ))"
 
   ### Runs eslint-changed on JS files listed in eslint-excludelist.json.
   # Local equivalent: `pnpm run lint-changed --git-base=<base>`
@@ -748,8 +749,35 @@ jobs:
               echo "::endgroup::"
             fi
           done
+      - &phan_deepen
+        name: Deepen to merge base
+        if: github.event_name == 'pull_request'
+        uses: $/.github/actions/deepen-to-merge-base
+        with:
+          checkout: false
+      - &phan_select
+        name: Select projects
+        env:
+          FULL: ${{ github.event_name == 'push' || needs.changed_files.outputs.misc_phan == 'true' }}
+        run: |
+          if [[ "$FULL" == true ]]; then
+            echo '--all' > "$RUNNER_TEMP/phan-projects"
+          else
+            # A change can only affect the projects it touches and the ones that depend on them.
+            EXTRA=test .github/files/list-changed-projects.sh | jq -r 'keys[]' > "$RUNNER_TEMP/phan-projects"
+            if grep -qx monorepo "$RUNNER_TEMP/phan-projects"; then
+              grep -v '^[ \t]*\/\/' .phan/monorepo-pseudo-projects.jsonc | jq -r 'keys[]' >> "$RUNNER_TEMP/phan-projects"
+            fi
+          fi
+          cat "$RUNNER_TEMP/phan-projects"
       - name: Run phan
-        run: pnpm jetpack phan --all -v --update-baseline --format github
+        run: |
+          mapfile -t PROJECTS < "$RUNNER_TEMP/phan-projects"
+          if [[ ${#PROJECTS[@]} -eq 0 ]]; then
+            echo "No project to analyze."
+            exit 0
+          fi
+          pnpm jetpack phan "${PROJECTS[@]}" -v --update-baseline --format github
       - name: Check baselines
         run: |
           # Anything changed? (with a side of printing the diff)
@@ -805,6 +833,8 @@ jobs:
       - name: Pnpm install
         run: pnpm install
       - *phan_add_back_packages
+      - *phan_deepen
+      - *phan_select
       - name: Downgrade stubs
         run: composer update --prefer-lowest php-stubs/wordpress-stubs php-stubs/wordpress-tests-stubs php-stubs/woocommerce-stubs
       - name: Run phan
@@ -812,7 +842,13 @@ jobs:
           # Don't bother complaining about unused suppressions that may be used with the newer stubs. See .phan/config.base.php for how this gets applied.
           NO_PHAN_UNUSED_SUPPRESSION: 1
         # Baselines are only updated and checked in the main static analysis job.
-        run: pnpm jetpack phan --all -v --format github
+        run: |
+          mapfile -t PROJECTS < "$RUNNER_TEMP/phan-projects"
+          if [[ ${#PROJECTS[@]} -eq 0 ]]; then
+            echo "No project to analyze."
+            exit 0
+          fi
+          pnpm jetpack phan "${PROJECTS[@]}" -v --format github
 
   mirror_repos:
     name: Mirror repo check
