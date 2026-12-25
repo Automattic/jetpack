@@ -116,6 +116,26 @@ class AJAX_Test extends BaseTestCase {
 	}
 
 	/**
+	 * The request for an upload JWT is signed by the site, so it names the user who is uploading.
+	 */
+	public function test_get_upload_jwt_names_the_uploader() {
+		$this->set_current_user_role( 'author' );
+
+		$bodies = array();
+		$record = function ( $response, $args ) use ( &$bodies ) {
+			$bodies[] = $args['body'];
+			return $this->return_valid_upload_response();
+		};
+		add_filter( 'pre_http_request', $record, 10, 2 );
+		$response = $this->call_ajax_method( 'wp_ajax_videopress_get_upload_jwt' );
+		remove_filter( 'pre_http_request', $record );
+
+		$this->assertTrue( $response['success'] );
+		$this->assertCount( 1, $bodies );
+		$this->assertSame( array( 'external_user_id' => get_current_user_id() ), json_decode( $bodies[0], true ) );
+	}
+
+	/**
 	 * Test that subscribers cannot get upload tokens.
 	 */
 	public function test_get_upload_token_rejected_for_subscriber() {
