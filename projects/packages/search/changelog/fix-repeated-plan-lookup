@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Plan: Wait five minutes after a failed plan lookup instead of asking WordPress.com again on every page view.

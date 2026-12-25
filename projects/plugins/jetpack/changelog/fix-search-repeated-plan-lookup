@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Search: Stop asking WordPress.com for the plan on every page view while it cannot answer.
