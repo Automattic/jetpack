@@ -103,6 +103,7 @@ jobs:
   fill:
     name: Fill the build cache
     runs-on: ubuntu-latest
+    if: ${{ ! contains( github.event.head_commit.message, '[lint only]' ) }}
     timeout-minutes: 60  # 2026-12-24: Trunk builds everything in two jobs of about 13 minutes.
     env:
       CASE: unchanged
@@ -113,7 +114,7 @@ jobs:
     name: Compare cached and full builds
     runs-on: ubuntu-latest
     needs: build
-    if: ${{ ! cancelled() }}
+    if: ${{ ! cancelled() && needs.build.result != 'skipped' }}
     timeout-minutes: 5  # 2026-12-24: Should take seconds.
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -138,13 +139,14 @@ jobs:
           exit "$EXIT"
 
   lint:
-    name: Lint ${{ matrix.check }}
+    name: Lint ${{ matrix.check }} (${{ matrix.sample }})
     runs-on: ubuntu-latest
     timeout-minutes: 15  # 2026-12-24: The slowest check takes about 6 minutes.
     strategy:
       fail-fast: false
       matrix:
         check: [ phpcs-serial, phpcs-parallel, eslint-serial, eslint-two, eslint-parallel, phan-all, phan-connection, phan-jetpack ]
+        sample: [ 1, 2, 3 ]
     env:
       CHECK: ${{ matrix.check }}
     steps:
