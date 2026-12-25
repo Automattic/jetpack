@@ -109,16 +109,38 @@ export async function computeMirrorKeys( dependencies, buildBase ) {
 		}
 	}
 
-	// Alpha versions of packages embed the last commit's timestamp, so it is an input too.
+	// Commit timestamps that end up in the output: alpha versions of packages, and the social-logos font.
+	// CI's shallow clones only have a stable timestamp for packages with pending changelog entries.
+	const stampPath = slug => {
+		if ( slug === 'js-packages/social-logos' ) {
+			return './src/svg';
+		}
+		const pending = `\tprojects/${ slug }/changelog/`;
+		return slug.startsWith( 'packages/' ) &&
+			files.get( slug )?.some( l => l.includes( pending ) && ! l.includes( `${ pending }.` ) )
+			? '.'
+			: null;
+	};
 	const limit = pLimit( 8 );
 	const stamps = new Map(
 		await Promise.all(
 			[ ...dependencies.keys() ]
-				.filter( slug => slug.startsWith( 'packages/' ) )
+				.filter( slug => stampPath( slug ) )
 				.map( slug =>
 					limit( async () => [
 						slug,
-						( await gitLines( [ 'log', '-1', '--format=%ct', '.' ], projectDir( slug ) ) )[ 0 ],
+						(
+							await gitLines(
+								[
+									'log',
+									'-1',
+									...( stampPath( slug ) === '.' ? [] : [ '--first-parent' ] ),
+									'--format=%ct',
+									stampPath( slug ),
+								],
+								projectDir( slug )
+							)
+						)[ 0 ],
 					] )
 				)
 		)
@@ -148,6 +170,7 @@ export async function computeMirrorKeys( dependencies, buildBase ) {
 			JSON.stringify( [
 				env,
 				slug,
+				slug === 'js-packages/social-logos' && stamps.get( slug ),
 				own.filter( l => ! NOT_BUNDLE_INPUT.test( l ) ),
 				deps.map( d => sources.get( d ) ),
 			] )
@@ -245,6 +268,7 @@ export function createMirrorCache( dir, keys ) {
 				return null;
 			}
 			used.add( `${ archive( dir, key ) }.json` );
+			used.add( archive( dir, keys.bundle.get( slug ) ) );
 			stats.full++;
 			return meta;
 		},

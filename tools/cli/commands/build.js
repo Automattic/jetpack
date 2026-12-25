@@ -304,6 +304,7 @@ export async function handler( argv ) {
 			}
 
 			if ( mirrorCache ) {
+				await mirrorCache.prune();
 				const { full, bundle, built } = mirrorCache.stats;
 				console.log(
 					chalkJetpackGreen(
