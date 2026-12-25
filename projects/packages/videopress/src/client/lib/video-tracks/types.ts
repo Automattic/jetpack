@@ -40,6 +40,8 @@ export type UploadTrackDataProps = {
 	srcLang: string;
 	kind: trackKindOptionProps;
 	tmpFile: File;
+	/** Name of the file the person picked, to show it again later. Only editors of the video can read it. */
+	fileName?: string;
 };
 
 export type DeleteTrackDataProps = {
