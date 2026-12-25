@@ -27,9 +27,11 @@ class Connection_Link {
 	const LIFETIME = 15 * MINUTE_IN_SECONDS;
 
 	/**
-	 * Shows and hides keys. The only script the page's security policy lets run.
+	 * Shows and hides keys, and the form's loading state. The only script the page's security policy lets run.
+	 *
+	 * The timeout matters: a browser leaves out fields that are disabled before it has collected the form.
 	 */
-	const SCRIPT = 'document.querySelectorAll("[data-reveal]").forEach(b=>{const i=document.getElementById(b.dataset.reveal);const set=on=>{i.type=on?"text":"password";b.setAttribute("aria-pressed",on)};b.hidden=false;b.onclick=()=>set(i.type==="password");i.form.addEventListener("submit",()=>set(false))})';
+	const SCRIPT = 'const f=document.querySelector("form");if(f){const keys=f.querySelectorAll("[data-reveal]");const set=(b,on)=>{document.getElementById(b.dataset.reveal).type=on?"text":"password";b.setAttribute("aria-pressed",on)};keys.forEach(b=>{b.hidden=false;b.onclick=()=>set(b,b.getAttribute("aria-pressed")!=="true")});const busy=on=>{f.classList.toggle("is-busy",on);f.querySelectorAll("input,button").forEach(e=>{e.disabled=on});const s=f.querySelector("[role=status]");s.textContent=on?s.dataset.text:""};f.addEventListener("submit",()=>{keys.forEach(b=>set(b,false));setTimeout(()=>busy(true))});addEventListener("pageshow",()=>busy(false))}';
 
 	/**
 	 * Hook the page.
@@ -190,6 +192,9 @@ class Connection_Link {
 			. ':root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;max-inline-size:26rem;margin:4rem auto;padding:0 1.25rem}h1{font-size:1.5rem}'
 			. 'label{display:block;font-weight:600;margin-block-start:1.25rem}input{box-sizing:border-box;inline-size:100%;font:inherit;padding:.6rem;margin-block-start:.25rem}'
 			. 'small{display:block;margin-block-start:.25rem}button{font:inherit;font-weight:600;padding:.6rem 1.25rem;margin-block-start:1.5rem}.key{position:relative}.key input{padding-inline-end:3rem}.key button{position:absolute;inset-block:.25rem 0;inset-inline-end:0;inline-size:3rem;margin:0;padding:0;border:0;background:none;color:inherit;cursor:pointer}.key button[hidden]{display:none}.key svg{display:block;margin:auto}[aria-pressed=true] .slash{display:none}'
+			// The spinner matches the loading Button in @wordpress/ui, which this page cannot load.
+			. '[type=submit]{position:relative}.spinner{display:none;position:absolute;inset:0;margin:auto;inline-size:16px;block-size:16px;overflow:visible;color:CanvasText}.spinner path{fill:transparent;stroke:currentColor;stroke-width:2.75;stroke-linecap:round;transform-origin:50% 50%;animation:spin 1.4s linear infinite both}@keyframes spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}@media(prefers-reduced-motion){.spinner path{animation:none}}'
+			. '.is-busy .spinner{display:block}.is-busy .label{opacity:0}.status{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)}'
 			. '.error{border-inline-start:4px solid #d63638;padding-inline-start:.75rem}'
 			. '</style></head><body><main><p>' . esc_html( get_bloginfo( 'name', 'display' ) . ' · ' . $host ) . '</p><h1>' . esc_html( $title ) . '</h1>' . $body . '</main><script>' . self::SCRIPT . '</script></body></html>';
 	}
@@ -225,7 +230,8 @@ class Connection_Link {
 		if ( $editing ) {
 			$html .= '<p>' . esc_html__( 'Leave a field empty to keep its saved value.', 'jetpack-flow-pkg' ) . '</p>';
 		}
-		return $html . '<button type="submit">' . esc_html__( 'Connect', 'jetpack-flow-pkg' ) . '</button></form>';
+		return $html . '<button type="submit"><span class="label">' . esc_html__( 'Connect', 'jetpack-flow-pkg' ) . '</span><svg class="spinner" viewBox="0 0 24 24" aria-hidden="true"><path d="m 12 0 a 12 12 0 0 1 0 24"/></svg></button>'
+			. '<span class="status" role="status" data-text="' . esc_attr__( 'Connecting…', 'jetpack-flow-pkg' ) . '"></span></form>';
 	}
 
 	/**
