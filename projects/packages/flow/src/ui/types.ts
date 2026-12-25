@@ -21,6 +21,7 @@ export type Product =
 	| 'claude'
 	| 'google-ai'
 	| 'openai'
+	| 'messenger'
 	| 'telegram'
 	| 'whatsapp';
 

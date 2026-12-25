@@ -31,7 +31,7 @@ class Integrations {
 		 *
 		 * @param Integration[] $integrations Integration objects.
 		 */
-		$integrations = apply_filters( 'jetpack_flow_integrations', array( new WhatsApp(), new Telegram(), new Social(), new Google_Drive() ) );
+		$integrations = apply_filters( 'jetpack_flow_integrations', array( new WhatsApp(), new Telegram(), new Messenger(), new Social(), new Google_Drive() ) );
 
 		$keyed = array();
 		foreach ( (array) $integrations as $integration ) {

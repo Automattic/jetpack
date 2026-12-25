@@ -16,9 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @link https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/send-messages
  */
-class WhatsApp extends Integration {
-
-	const API_URL = 'https://graph.facebook.com/v27.0/';
+class WhatsApp extends Meta_Integration {
 
 	/**
 	 * Unique ID.
@@ -126,7 +124,7 @@ class WhatsApp extends Integration {
 	 * @return true|\WP_Error
 	 */
 	public function test( $credentials ) {
-		$result = $this->request( 'GET', '?fields=display_phone_number', $credentials );
+		$result = $this->phone_request( 'GET', '?fields=display_phone_number', $credentials );
 		return is_wp_error( $result ) ? $result : true;
 	}
 
@@ -137,7 +135,7 @@ class WhatsApp extends Integration {
 	 * @return string
 	 */
 	public function account_name( $credentials ) {
-		$account = $this->request( 'GET', '?fields=verified_name,display_phone_number', $credentials );
+		$account = $this->phone_request( 'GET', '?fields=verified_name,display_phone_number', $credentials );
 		if ( is_wp_error( $account ) || empty( $account['display_phone_number'] ) ) {
 			return '';
 		}
@@ -193,7 +191,7 @@ class WhatsApp extends Integration {
 			$body['text'] = array( 'body' => $config['message'] );
 		}
 
-		$result = $this->request( 'POST', '/messages', $credentials, $body );
+		$result = $this->phone_request( 'POST', '/messages', $credentials, $body );
 		return is_wp_error( $result ) ? $result : true;
 	}
 
@@ -206,41 +204,7 @@ class WhatsApp extends Integration {
 	 * @param array|null $body        JSON body.
 	 * @return array|\WP_Error The response.
 	 */
-	private function request( $method, $path, $credentials, $body = null ) {
-		$args = array(
-			'method'  => $method,
-			'timeout' => 15,
-			'headers' => array(
-				'Authorization' => 'Bearer ' . $credentials['access_token'],
-				'Content-Type'  => 'application/json',
-			),
-		);
-		if ( null !== $body ) {
-			$args['body'] = wp_json_encode( $body, JSON_UNESCAPED_SLASHES );
-		}
-
-		$response = wp_safe_remote_request( self::API_URL . rawurlencode( $credentials['phone_number_id'] ) . $path, $args );
-		if ( is_wp_error( $response ) ) {
-			return $response;
-		}
-
-		$status = (int) wp_remote_retrieve_response_code( $response );
-		$data   = json_decode( wp_remote_retrieve_body( $response ), true );
-		if ( $status >= 200 && $status < 300 ) {
-			return is_array( $data ) ? $data : array();
-		}
-		$message = $data['error']['message'] ?? '';
-		return new \WP_Error(
-			'whatsapp_error',
-			is_string( $message ) && '' !== $message
-				? $message
-				/* translators: %d: HTTP status code. */
-				: sprintf( __( 'WhatsApp returned status %d.', 'jetpack-flow-pkg' ), $status ),
-			array(
-				'status'        => 502,
-				'remote_status' => $status,
-				'remote_code'   => $data['error']['code'] ?? null,
-			)
-		);
+	private function phone_request( $method, $path, $credentials, $body = null ) {
+		return $this->request( $method, rawurlencode( $credentials['phone_number_id'] ) . $path, $credentials['access_token'], $body );
 	}
 }

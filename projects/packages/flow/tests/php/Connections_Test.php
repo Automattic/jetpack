@@ -21,6 +21,8 @@ use WorDBless\BaseTestCase;
  * @covers \Automattic\Jetpack\Flow\Connections\Encryption
  * @covers \Automattic\Jetpack\Flow\Connections\Integrations
  * @covers \Automattic\Jetpack\Flow\Connections\WhatsApp
+ * @covers \Automattic\Jetpack\Flow\Connections\Messenger
+ * @covers \Automattic\Jetpack\Flow\Connections\Meta_Integration
  * @covers \Automattic\Jetpack\Flow\Connections\Telegram
  */
 #[CoversClass( Connection_Store::class )]
@@ -28,6 +30,8 @@ use WorDBless\BaseTestCase;
 #[CoversClass( Encryption::class )]
 #[CoversClass( Integrations::class )]
 #[CoversClass( WhatsApp::class )]
+#[CoversClass( Messenger::class )]
+#[CoversClass( Meta_Integration::class )]
 #[CoversClass( Telegram::class )]
 class Connections_Test extends BaseTestCase {
 
@@ -356,5 +360,69 @@ class Connections_Test extends BaseTestCase {
 		remove_all_filters( 'pre_http_request' );
 		$this->mock_http( 500 );
 		$this->assertSame( 'Shop (@shop_bot) 2', Connection_Store::update( $second['id'], array() )['label'] );
+	}
+
+	/**
+	 * People are found through the Page's conversations, which also list the Page itself.
+	 */
+	public function test_messenger_lists_people_and_messages_them() {
+		$page = array(
+			'id'   => '42',
+			'name' => 'Shop',
+			'data' => array(
+				array(
+					'participants' => array(
+						'data' => array(
+							array(
+								'id'   => '7001',
+								'name' => 'Ann',
+							),
+							array(
+								'id'   => '42',
+								'name' => 'Shop',
+							),
+						),
+					),
+				),
+			),
+		);
+		$this->mock_http( 200, $page );
+		$connection = Connection_Store::create( 'messenger', array( 'page_token' => self::TOKEN ) );
+
+		$this->assertSame( 'Shop', $connection['label'] );
+		$this->assertSame(
+			array(
+				array(
+					'value' => '7001',
+					'label' => 'Ann',
+				),
+			),
+			Connection_Store::recipients( $connection['id'] )
+		);
+
+		$sent = Engine::run_action(
+			'messenger_send_message',
+			array(
+				'connection_id' => (string) $connection['id'],
+				'to'            => '7001',
+				'message'       => '{{content}}',
+			),
+			array( 'content' => str_repeat( 'ä', 3000 ) )
+		);
+
+		$request = end( $this->requests );
+		$this->assertTrue( $sent );
+		$this->assertSame( Messenger::API_URL . 'me/messages', $request['url'] );
+		$this->assertSame( array( 'id' => '7001' ), $request['body']['recipient'] );
+		$this->assertLessThanOrEqual( 2000, mb_strlen( $request['body']['message']['text'] ) );
+	}
+
+	/**
+	 * A person's own token passes most checks but cannot send, so it must be refused when connecting.
+	 */
+	public function test_messenger_refuses_a_token_without_a_page() {
+		$this->mock_http( 400, array( 'error' => array( 'code' => 100 ) ) );
+
+		$this->assertSame( 'not_a_page', Connection_Store::check( 'messenger', 0, array( 'page_token' => self::TOKEN ) )->get_error_code() );
 	}
 }
