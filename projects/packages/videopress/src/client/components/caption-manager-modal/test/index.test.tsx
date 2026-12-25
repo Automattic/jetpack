@@ -8,6 +8,7 @@ import getMediaToken from '../../../lib/get-media-token';
 import {
 	deleteTrackForGuid,
 	fetchTrackContentForGuid,
+	orderTracksForGuid,
 	flattenVideoTracks,
 	uploadTrackForGuid,
 } from '../../../lib/video-tracks';
@@ -293,6 +294,7 @@ jest.mock( '../../../lib/video-tracks', () => ( {
 	deleteTrackForGuid: jest.fn(),
 	fetchTrackContentForGuid: jest.fn(),
 	flattenVideoTracks: jest.fn( () => [] ),
+	orderTracksForGuid: jest.fn(),
 	normalizeVideoTextTrackResponse: jest.fn( ( response, fallback ) => ( {
 		...fallback,
 		...( typeof response === 'object' && response !== null ? response : {} ),
@@ -1164,6 +1166,78 @@ describe( 'CaptionManagerModal', () => {
 			expect( deleteTrackForGuid ).toHaveBeenCalledWith( tracks[ 0 ], 'abc123' )
 		);
 		expect( onTracksChange ).toHaveBeenCalledWith( [ tracks[ 1 ] ] );
+	} );
+
+	describe( 'reordering', () => {
+		const chapters = { ...tracks[ 0 ], kind: 'chapters' as const, label: 'Chapters' };
+		const languages = [ 'en', 'es', 'fr' ].map( srcLang => ( {
+			...tracks[ 0 ],
+			kind: 'subtitles' as const,
+			srcLang,
+			label: srcLang.toUpperCase(),
+		} ) );
+		const [ english, spanish, french ] = languages;
+		const allTracks = [ english, chapters, spanish, french ];
+
+		it( 'moves a track past the previous one of its kind and keeps the focus on its button', async () => {
+			const user = userEvent.setup();
+			const onTracksChange = jest.fn();
+			( orderTracksForGuid as jest.Mock ).mockResolvedValueOnce( {} );
+			render(
+				<CaptionManagerModal
+					{ ...defaultProps }
+					tracks={ allTracks }
+					onTracksChange={ onTracksChange }
+				/>
+			);
+
+			const button = screen.getAllByRole( 'button', { name: 'Move up' } )[ 1 ];
+			await user.click( button );
+
+			await waitFor( () =>
+				expect( onTracksChange ).toHaveBeenCalledWith( [ spanish, chapters, english, french ] )
+			);
+			expect( orderTracksForGuid ).toHaveBeenCalledWith(
+				'subtitles',
+				[ 'es', 'en', 'fr' ],
+				'abc123'
+			);
+			expect( button ).toHaveFocus();
+		} );
+
+		it( 'does not move the first track up or the last one down', async () => {
+			const user = userEvent.setup();
+			render( <CaptionManagerModal { ...defaultProps } tracks={ allTracks } /> );
+
+			await user.click( screen.getAllByRole( 'button', { name: 'Move up' } )[ 0 ] );
+			await user.click( screen.getAllByRole( 'button', { name: 'Move down' } )[ 2 ] );
+
+			expect( orderTracksForGuid ).not.toHaveBeenCalled();
+		} );
+
+		it( 'keeps the order and shows the reason when the API refuses', async () => {
+			const user = userEvent.setup();
+			const onTracksChange = jest.fn();
+			( orderTracksForGuid as jest.Mock ).mockRejectedValueOnce( new Error( 'Not allowed.' ) );
+			render(
+				<CaptionManagerModal
+					{ ...defaultProps }
+					tracks={ allTracks }
+					onTracksChange={ onTracksChange }
+				/>
+			);
+
+			await user.click( screen.getAllByRole( 'button', { name: 'Move down' } )[ 0 ] );
+
+			await expect( screen.findByText( 'Track error: Not allowed.' ) ).resolves.toBeInTheDocument();
+			expect( onTracksChange ).not.toHaveBeenCalled();
+		} );
+
+		it( 'offers no reordering for a single track', () => {
+			render( <CaptionManagerModal { ...defaultProps } tracks={ [ english, chapters ] } /> );
+
+			expect( screen.queryByRole( 'button', { name: 'Move up' } ) ).not.toBeInTheDocument();
+		} );
 	} );
 
 	it( 'does not delete when the confirmation is cancelled', async () => {

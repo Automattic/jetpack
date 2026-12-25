@@ -676,6 +676,68 @@ export const deleteTrackForGuid = async ( track: DeleteTrackDataProps, guid: str
 };
 
 /**
+ * Sets the order in which the player lists a video's tracks of one kind.
+ *
+ * Posts to the v1.1 tracks/order endpoint. Uses different transports for
+ * Jetpack and WPCOM.
+ *
+ * @param {string}   kind     - the kind of the tracks to order
+ * @param {string[]} srcLangs - the languages of the tracks, in their new order
+ * @param {string}   guid     - the video guid
+ * @return {Promise} the api request promise
+ */
+export const orderTracksForGuid = async (
+	kind: trackKindOptionProps,
+	srcLangs: string[],
+	guid: string
+): Promise< unknown > => {
+	const path = `/videos/${ getGuidPathSegment( guid ) }/tracks/order`;
+	const srclangs = srcLangs.join( ',' );
+
+	if ( shouldUseJetpackVideoFetch() ) {
+		const { token, blogId } = await getMediaToken( 'upload' );
+		const body = new FormData();
+		body.append( 'kind', kind );
+		body.append( 'srclangs', srclangs );
+
+		const response = await fetch( `${ PUBLIC_TRACKS_API_BASE }${ path }`, {
+			method: 'POST',
+			headers: {
+				// Set auth header with upload token.
+				Authorization: `X_UPLOAD_TOKEN token="${ token }" blog_id="${ blogId }"`,
+			},
+			body,
+		} );
+
+		if ( ! response.ok ) {
+			const errorBody: { message?: string; error?: string } | null = await response
+				.json()
+				.catch( () => null );
+			throw new Error(
+				errorBody?.message ||
+					errorBody?.error ||
+					`Track order failed with status ${ response.status }`
+			);
+		}
+
+		return response.json();
+	}
+
+	const response: Response = await apiFetch( {
+		method: 'POST',
+		path,
+		apiNamespace: 'rest/v1.1',
+		global: true,
+		parse: false,
+		formData: [
+			[ 'kind', kind ],
+			[ 'srclangs', srclangs ],
+		],
+	} );
+	return response.json();
+};
+
+/**
  * Whether a track `src` is already an absolute URL, as opposed to the
  * filename-only form returned for tracks read from the video info endpoint.
  *

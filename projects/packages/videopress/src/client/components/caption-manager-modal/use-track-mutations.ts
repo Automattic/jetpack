@@ -12,6 +12,7 @@ import {
 	deleteTrackForGuid,
 	fetchTrackContentForGuid,
 	normalizeVideoTextTrackResponse,
+	orderTracksForGuid,
 	uploadTrackForGuid,
 } from '../../lib/video-tracks';
 import {
@@ -100,6 +101,7 @@ export function useTrackMutations( {
 	const [ isPublishing, setIsPublishing ] = useState( false );
 	const [ deletingTrackKey, setDeletingTrackKey ] = useState< string | null >( null );
 	const [ downloadingTrackKey, setDownloadingTrackKey ] = useState< string | null >( null );
+	const [ movingTrackKey, setMovingTrackKey ] = useState< string | null >( null );
 
 	const applyTracksChange = useCallback(
 		( updatedTracks: VideoTextTrack[] ) => {
@@ -403,6 +405,63 @@ export function useTrackMutations( {
 	);
 
 	/**
+	 * Move a managed track one place up or down among the tracks of its kind.
+	 *
+	 * @param track     - Track to move.
+	 * @param direction - Where to move it: -1 for up, 1 for down.
+	 */
+	const moveManagedTrack = useCallback(
+		async ( track: VideoTextTrack, direction: -1 | 1 ) => {
+			const key = getTrackKey( track );
+			const sameKind = managedTracks.filter( current => current.kind === track.kind );
+			const index = sameKind.findIndex( current => getTrackKey( current ) === key );
+			const neighbor = sameKind[ index + direction ];
+			if ( index === -1 || ! neighbor ) {
+				return;
+			}
+
+			const updatedTracks = [ ...managedTracks ];
+			updatedTracks[ managedTracks.indexOf( sameKind[ index ] ) ] = neighbor;
+			updatedTracks[ managedTracks.indexOf( neighbor ) ] = sameKind[ index ];
+
+			const notifyMoveError = ( source: unknown ) =>
+				notify(
+					sprintf(
+						/* translators: %s: VideoPress API error. */
+						__( 'Track error: %s', 'jetpack-videopress-pkg' ),
+						getTrackApiErrorMessage(
+							source,
+							__( 'Unable to move track.', 'jetpack-videopress-pkg' )
+						)
+					)
+				);
+
+			setMovingTrackKey( key );
+			try {
+				const response = await orderTracksForGuid(
+					track.kind,
+					updatedTracks
+						.filter( current => current.kind === track.kind )
+						.map( current => current.srcLang ),
+					guid
+				);
+				if ( hasTrackApiError( response ) ) {
+					notifyMoveError( response );
+					return;
+				}
+
+				applyTracksChange( updatedTracks );
+			} catch ( moveError ) {
+				debug( 'move track error', moveError );
+				notifyMoveError( moveError );
+			} finally {
+				setMovingTrackKey( null );
+			}
+		},
+		[ applyTracksChange, guid, managedTracks, notify ]
+	);
+
+	/**
 	 * Delete a saved caption track draft. The caller confirms first.
 	 *
 	 * @param captionTrack - Draft to delete.
@@ -469,10 +528,12 @@ export function useTrackMutations( {
 		isPublishing,
 		deletingTrackKey,
 		downloadingTrackKey,
+		movingTrackKey,
 		uploadSubtitleFile,
 		publishManualTrack,
 		saveCaptionTrackRecord,
 		deleteManagedTrack,
+		moveManagedTrack,
 		deleteDraftTrack,
 		downloadTrack,
 	};

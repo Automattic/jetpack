@@ -314,6 +314,50 @@ describe( 'video-tracks', () => {
 		).rejects.toThrow( 'Track delete failed with status 500' );
 	} );
 
+	it( 'orders tracks on a Simple site through apiFetch', async () => {
+		const apiFetch = await getApiFetchMock();
+		apiFetch.mockResolvedValue( { json: () => Promise.resolve( { srclangs: [ 'fr', 'en' ] } ) } );
+		const { orderTracksForGuid } = await getVideoTracksModule();
+
+		await orderTracksForGuid( 'subtitles', [ 'fr', 'en' ], 'abcd1234' );
+
+		expect( apiFetch ).toHaveBeenCalledWith(
+			expect.objectContaining( {
+				apiNamespace: 'rest/v1.1',
+				formData: [
+					[ 'kind', 'subtitles' ],
+					[ 'srclangs', 'fr,en' ],
+				],
+				method: 'POST',
+				path: '/videos/abcd1234/tracks/order',
+			} )
+		);
+	} );
+
+	it( 'orders tracks on a Jetpack site with an upload token, and rejects on an HTTP error', async () => {
+		const getMediaToken = await getMediaTokenMock();
+		getMediaToken.mockResolvedValue( { token: 'tok', blogId: 1 } );
+		const fetchMock = jest.fn().mockResolvedValue( {
+			ok: false,
+			status: 404,
+			json: () => Promise.resolve( { error: 'not_found', message: 'No tracks of this type.' } ),
+		} );
+		global.fetch = fetchMock;
+		const { orderTracksForGuid } = await getVideoTracksModule( 'jetpack' );
+
+		await expect( orderTracksForGuid( 'subtitles', [ 'fr', 'en' ], 'abcd1234' ) ).rejects.toThrow(
+			'No tracks of this type.'
+		);
+
+		const [ url, request ] = fetchMock.mock.calls[ 0 ];
+		expect( url ).toBe( 'https://public-api.wordpress.com/rest/v1.1/videos/abcd1234/tracks/order' );
+		expect( request.headers.Authorization ).toBe( 'X_UPLOAD_TOKEN token="tok" blog_id="1"' );
+		expect( Object.fromEntries( request.body ) ).toEqual( {
+			kind: 'subtitles',
+			srclangs: 'fr,en',
+		} );
+	} );
+
 	it.each( [
 		[ 'uploadTrackForGuid', 'simple' ],
 		[ 'uploadTrackForGuid', 'jetpack' ],
