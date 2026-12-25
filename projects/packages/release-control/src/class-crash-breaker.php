@@ -96,13 +96,13 @@ class Crash_Breaker {
 	}
 
 	/**
-	 * Whether the whole plugin is paused.
+	 * Whether the whole plugin is paused, for this kind of request.
 	 *
 	 * @return bool
 	 */
 	public static function is_paused() {
 		$paused = State::get( 'paused' );
-		return is_array( $paused ) && $paused['until'] > time();
+		return is_array( $paused ) && $paused['until'] > time() && ( empty( $paused['admin_only'] ) || is_admin() );
 	}
 
 	/**
@@ -140,8 +140,10 @@ class Crash_Breaker {
 			return;
 		}
 
-		if ( self::confirmed_by_probe( $component ) || self::confirmed_by_admin( $component ) ) {
-			self::trip( $component, $error );
+		if ( self::confirmed_by_probe( $component ) ) {
+			self::trip( $component, $error, false );
+		} elseif ( self::confirmed_by_admin( $component ) ) {
+			self::trip( $component, $error, true );
 		}
 	}
 
@@ -223,7 +225,7 @@ class Crash_Breaker {
 	 * @return bool
 	 */
 	private static function confirmed_by_admin( $component ) {
-		if ( in_array( $component, self::SECURITY_MODULES, true ) || ! self::is_admin_user() ) {
+		if ( ! is_admin() || in_array( $component, self::SECURITY_MODULES, true ) || ! self::is_admin_user() ) {
 			return false;
 		}
 		$strike = State::get( 'strike' );
@@ -252,9 +254,10 @@ class Crash_Breaker {
 	 *
 	 * @param string $component Component that crashed.
 	 * @param array  $error     Result of error_get_last().
+	 * @param bool   $admin_only Whether only an administrator met it. Someone may have lured them to a crafted link, so visitors keep Jetpack's protection.
 	 * @return void
 	 */
-	private static function trip( $component, array $error ) {
+	private static function trip( $component, array $error, $admin_only ) {
 		$changes = array(
 			'strike' => null,
 			'reason' => substr( strtok( $error['message'], "\n" ), 0, 300 ),
@@ -270,11 +273,16 @@ class Crash_Breaker {
 				'until' => time() + min( DAY_IN_SECONDS, HOUR_IN_SECONDS * 2 ** ( $count - 1 ) ),
 				'count' => $count,
 			);
-			if ( State::get( 'previous' ) && time() - (int) State::get( 'changed_at', 0 ) < WEEK_IN_SECONDS ) {
+			if ( $admin_only ) {
+				$changes['paused']['admin_only'] = true;
+			}
+			if ( ! $admin_only && State::get( 'previous' ) && time() - (int) State::get( 'changed_at', 0 ) < WEEK_IN_SECONDS ) {
 				$changes['local_block'] = array(
 					'version' => Release_Control::plugin( 'version' ),
 					'to'      => State::get( 'previous' ),
 					'until'   => time() + 2 * WEEK_IN_SECONDS,
+					// One subsite may not change the version of a whole network. Its crash only makes the offer.
+					'auto'    => ! is_multisite() || is_main_site() || ! empty( Updates::blocked( Release_Control::plugin( 'version' ) )['auto'] ),
 				);
 			}
 		}

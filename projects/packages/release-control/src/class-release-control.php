@@ -78,12 +78,12 @@ class Release_Control {
 	}
 
 	/**
-	 * A stable identifier for this site that never leaves it.
+	 * A stable identifier for this site, or for its whole network, that never leaves it.
 	 *
 	 * @return string
 	 */
 	public static function site() {
-		return (string) get_option( 'siteurl' );
+		return (string) ( is_multisite() ? network_site_url() : get_option( 'siteurl' ) );
 	}
 
 	/**

@@ -62,7 +62,7 @@ class Updates {
 			'new_version'      => $to,
 			'url'              => 'https://wordpress.org/plugins/' . $slug . '/',
 			'package'          => 'https://downloads.wordpress.org/plugin/' . $slug . '.' . $to . '.zip',
-			'jetpack_rollback' => true,
+			'jetpack_rollback' => empty( $block['auto'] ) && ! isset( $block['action'] ) ? 'offer' : 'auto',
 		);
 		unset( $updates->no_update[ $plugin ] );
 		return $updates;
@@ -76,8 +76,11 @@ class Updates {
 	 * @return bool|null
 	 */
 	public static function filter_auto_update( $update, $item ) {
-		if ( ! $update || Release_Control::plugin( 'basename' ) !== ( $item->plugin ?? '' ) || ! empty( $item->jetpack_rollback ) ) {
+		if ( ! $update || Release_Control::plugin( 'basename' ) !== ( $item->plugin ?? '' ) ) {
 			return $update;
+		}
+		if ( ! empty( $item->jetpack_rollback ) ) {
+			return 'auto' === $item->jetpack_rollback;
 		}
 		return self::is_our_turn( (string) ( $item->new_version ?? '' ) );
 	}
@@ -139,7 +142,15 @@ class Updates {
 	 * @return void
 	 */
 	public static function schedule() {
+		// WordPress updates plugins only from the main site of a network.
+		$switch = is_multisite() && ! is_main_site();
+		if ( $switch ) {
+			switch_to_blog( get_main_site_id() );
+		}
 		// Not wp_rand(): after an early crash, pluggable functions do not exist yet.
 		wp_schedule_single_event( time() + random_int( 0, 15 * MINUTE_IN_SECONDS ), 'wp_maybe_auto_update' );
+		if ( $switch ) {
+			restore_current_blog();
+		}
 	}
 }
