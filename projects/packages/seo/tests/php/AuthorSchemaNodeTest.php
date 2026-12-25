@@ -25,8 +25,6 @@ class AuthorSchemaNodeTest extends TestCase {
 
 	/**
 	 * Remove filters and test users.
-	 *
-	 * @return void
 	 */
 	protected function tearDown(): void {
 		remove_all_filters( 'get_avatar_url' );

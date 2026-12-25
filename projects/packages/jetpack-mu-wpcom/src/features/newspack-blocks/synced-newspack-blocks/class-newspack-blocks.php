@@ -739,8 +739,6 @@ class Newspack_Blocks {
 	 * Atomic the Jetpack Image CDN (Photon) can be toggled off, so it counts only when
 	 * the module is active — otherwise the crops must still be generated. Self-hosted
 	 * sites are not auto-detected here; they opt in via the filter above.
-	 *
-	 * @return bool
 	 */
 	private static function is_wpcom_image_cdn_active(): bool {
 		if ( ! class_exists( '\Automattic\Jetpack\Status\Host' ) ) {
@@ -1838,7 +1836,6 @@ class Newspack_Blocks {
 	 * Whether a Donate block button left at the default color should render as the site's own button.
 	 *
 	 * @param array $attributes Block attributes.
-	 * @return bool
 	 */
 	public static function donate_button_uses_site_style( array $attributes ): bool {
 		if ( ! wp_is_block_theme() ) {

@@ -78,7 +78,6 @@ function configure_videopress_availability() {
  * Publicize package happens to load, which the standalone Premium Analytics plugin never does.
  *
  * @param array $data The script data passed by the assets package.
- * @return array
  */
 function inject_videopress_script_data( array $data ): array {
 	if ( ! isset( $data['premium_analytics'] ) || ! is_array( $data['premium_analytics'] ) ) {

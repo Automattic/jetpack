@@ -36,8 +36,6 @@ class Playground_Clean_Up {
 	 * Remove a folder.
 	 *
 	 * @param string $folder_path The folder path.
-	 *
-	 * @return bool
 	 */
 	public static function remove_folder( string $folder_path ): bool {
 		if ( ! is_dir( $folder_path ) ) {

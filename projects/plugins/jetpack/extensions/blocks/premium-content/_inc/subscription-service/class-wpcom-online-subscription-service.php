@@ -61,8 +61,6 @@ class WPCOM_Online_Subscription_Service extends Jetpack_Token_Subscription_Servi
 	/**
 	 * Returns true if the current authenticated user is subscribed to the current site,
 	 * either via an active email subscription or by following it in the Reader.
-	 *
-	 * @return bool
 	 */
 	public function is_current_user_subscribed(): bool {
 		include_once WP_CONTENT_DIR . '/mu-plugins/email-subscriptions/subscriptions.php';
@@ -87,8 +85,6 @@ class WPCOM_Online_Subscription_Service extends Jetpack_Token_Subscription_Servi
 
 	/**
 	 * Returns true if the current authenticated user has a pending subscription to the current site.
-	 *
-	 * @return bool
 	 */
 	public function is_current_user_pending_subscriber(): bool {
 		include_once WP_CONTENT_DIR . '/mu-plugins/email-subscriptions/subscriptions.php';

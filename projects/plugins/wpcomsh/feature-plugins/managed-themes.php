@@ -259,7 +259,6 @@ add_filter( 'wp_admin_bar_show_site_icons', 'wpcomsh_admin_bar_hide_default_site
  *
  * @param string   $path  The path to check, e.g. wp-content/themes/twentytwentyfive.
  * @param string[] $bases The directories the link may point into, as written in link targets.
- * @return bool
  */
 function wpcomsh_is_symlinked_into( string $path, array $bases ): bool {
 	if ( ! is_link( $path ) || ! file_exists( $path ) ) {
@@ -305,8 +304,6 @@ function wpcomsh_get_managed_themes( ?array $bases = null ): array {
 /**
  * Save the list of managed (symlinked) themes to an option, so it is synced to WordPress.com
  * the same way as wpcomsh_at_managed_plugins. update_option() only writes when the list changed.
- *
- * @return void
  */
 function wpcomsh_update_managed_themes(): void {
 	update_option( 'wpcomsh_at_managed_themes', wpcomsh_get_managed_themes(), false );
@@ -326,7 +323,6 @@ add_action( 'wpcomsh_refresh_managed_themes', 'wpcomsh_update_managed_themes' );
  *
  * @param WP_Upgrader $upgrader   The upgrader object.
  * @param array       $hook_extra Extra arguments passed to hooked filters.
- * @return void
  */
 function wpcomsh_handle_update_managed_themes_list( $upgrader, $hook_extra ): void {
 	if ( 'theme' === ( $hook_extra['type'] ?? '' ) ) {
@@ -337,8 +333,6 @@ add_action( 'upgrader_process_complete', 'wpcomsh_handle_update_managed_themes_l
 
 /**
  * Schedule the daily refresh of the managed themes list. The first run fills the list on existing sites.
- *
- * @return void
  */
 function wpcomsh_schedule_managed_themes_refresh(): void {
 	if ( false === wp_next_scheduled( 'wpcomsh_refresh_managed_themes' ) ) {

@@ -209,8 +209,6 @@ abstract class Product {
 
 	/**
 	 * This method will be called in the class initializer to register the product's endpoints
-	 *
-	 * @return void
 	 */
 	public static function register_endpoints(): void {
 		// This method should be implemented in the child class.

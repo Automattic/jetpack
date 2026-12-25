@@ -37,8 +37,6 @@ class View_Token_Frame_Script {
 
 	/**
 	 * The state the app gets: valid, missing, or why the token was refused.
-	 *
-	 * @return string
 	 */
 	public static function state(): string {
 		if ( ! View_Token_Request::has_token() ) {

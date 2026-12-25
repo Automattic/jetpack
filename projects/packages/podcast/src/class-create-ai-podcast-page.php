@@ -302,7 +302,6 @@ class Create_AI_Podcast_Page {
 	 *
 	 * @param array  $stats Stats visits response.
 	 * @param string $field Field to sum.
-	 * @return int
 	 */
 	private static function sum_visits_field( array $stats, string $field ): int {
 		if ( ! isset( $stats['data'] ) || ! is_array( $stats['data'] ) ) {
@@ -437,8 +436,6 @@ class Create_AI_Podcast_Page {
 	/**
 	 * Resolve the wpcom blog id for this site. On Atomic Jetpack stores it
 	 * under the `id` option; on Simple sites it's the current blog id.
-	 *
-	 * @return int
 	 */
 	private static function resolve_blog_id(): int {
 		if ( class_exists( '\\Jetpack_Options' ) ) {
@@ -470,8 +467,6 @@ class Create_AI_Podcast_Page {
 	 * Atomic / self-hosted path: hit the local Jetpack-side proxy via
 	 * rest_do_request, which forwards to wpcom over HTTPS using the current
 	 * user's Jetpack token.
-	 *
-	 * @return array
 	 */
 	private static function bootstrap_data_via_proxy(): array {
 		$bootstrap = array(
@@ -559,8 +554,6 @@ class Create_AI_Podcast_Page {
 	 * on the top podcast tier.
 	 *
 	 * @param int $blog_id Current blog id.
-	 *
-	 * @return string
 	 */
 	private static function build_upgrade_url_wpcom( int $blog_id ): string {
 		if ( ! class_exists( '\\WPCOM_Features' ) || ! function_exists( 'wpcom_site_has_feature' ) ) {
@@ -591,8 +584,6 @@ class Create_AI_Podcast_Page {
 	/**
 	 * Default empty episodes envelope used while the page is still loading
 	 * data or when an upstream request errors.
-	 *
-	 * @return array
 	 */
 	private static function empty_episodes_envelope(): array {
 		return array(
@@ -610,8 +601,6 @@ class Create_AI_Podcast_Page {
 	 * and return the envelope.
 	 *
 	 * @param mixed $payload Upstream response body.
-	 *
-	 * @return array
 	 */
 	private static function normalize_episodes_payload( $payload ): array {
 		if ( is_array( $payload ) && isset( $payload['items'] ) && is_array( $payload['items'] ) ) {
@@ -642,8 +631,6 @@ class Create_AI_Podcast_Page {
 	 * behind REST_API_PLUGINS, which isn't set in admin context. Call the
 	 * underlying wpcom helpers directly. Permissions are still enforced via
 	 * the admin caps required to render this page.
-	 *
-	 * @return array
 	 */
 	private static function bootstrap_data_wpcom(): array {
 		$bootstrap = array(

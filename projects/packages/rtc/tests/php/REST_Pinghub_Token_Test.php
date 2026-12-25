@@ -121,7 +121,6 @@ class REST_Pinghub_Token_Test extends \WorDBless\BaseTestCase {
 	 * Build a token request for the given post ID.
 	 *
 	 * @param int|null $post_id Post ID, or null to omit it.
-	 * @return WP_REST_Request
 	 */
 	private function token_request( ?int $post_id ): WP_REST_Request {
 		$request = new WP_REST_Request( 'POST', '/wpcom/v2/rtc/pinghub-token' );

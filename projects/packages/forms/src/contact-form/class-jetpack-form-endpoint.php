@@ -294,7 +294,6 @@ class Jetpack_Form_Endpoint extends \WP_REST_Posts_Controller {
 	 * @since 7.23.0
 	 *
 	 * @param int $form_id Form (jetpack_form) post ID.
-	 * @return bool
 	 */
 	private function is_form_collecting_responses( int $form_id ): bool {
 		$post = get_post( $form_id );

@@ -62,8 +62,6 @@ class StorageNoticesTest extends WP_UnitTestCase {
 
 	/**
 	 * Module and plan combinations.
-	 *
-	 * @return array
 	 */
 	public static function provide_sites(): array {
 		return array(
@@ -102,8 +100,6 @@ class StorageNoticesTest extends WP_UnitTestCase {
 
 	/**
 	 * Environment and WPCOM_HAS_STAGING_SITE combinations.
-	 *
-	 * @return array
 	 */
 	public static function provide_staging_sites(): array {
 		return array(

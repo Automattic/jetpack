@@ -35,8 +35,6 @@ class LlmsTxtTest extends SeoTestCase {
 
 	/**
 	 * Reset the enable option before each test.
-	 *
-	 * @return void
 	 */
 	protected function setUp(): void {
 		parent::setUp();
@@ -47,8 +45,6 @@ class LlmsTxtTest extends SeoTestCase {
 
 	/**
 	 * Remove test content and post types.
-	 *
-	 * @return void
 	 */
 	protected function tearDown(): void {
 		foreach ( $this->post_ids as $post_id ) {
@@ -401,7 +397,6 @@ class LlmsTxtTest extends SeoTestCase {
 	 * SchemaBuilderTest} builds posts directly).
 	 *
 	 * @param array $fields Field overrides.
-	 * @return WP_Post
 	 */
 	private function make_post( array $fields = array() ): WP_Post {
 		return new WP_Post(
@@ -426,7 +421,6 @@ class LlmsTxtTest extends SeoTestCase {
 	 * Invoke the private `link_list` with a set of posts.
 	 *
 	 * @param WP_Post[] $posts Posts to render.
-	 * @return string
 	 */
 	private function link_list( array $posts ): string {
 		$method = new ReflectionMethod( Llms_Txt::class, 'link_list' );
@@ -442,7 +436,6 @@ class LlmsTxtTest extends SeoTestCase {
 	 * Invoke the private `summary` method.
 	 *
 	 * @param WP_Post $post Post to summarize.
-	 * @return string
 	 */
 	private function summary( WP_Post $post ): string {
 		$method = new ReflectionMethod( Llms_Txt::class, 'summary' );
@@ -456,7 +449,6 @@ class LlmsTxtTest extends SeoTestCase {
 	 * Insert and track a published post.
 	 *
 	 * @param array $fields Post fields.
-	 * @return WP_Post
 	 */
 	private function insert_post( array $fields ): WP_Post {
 		$post_id          = wp_insert_post(
@@ -838,9 +830,6 @@ class LlmsTxtTest extends SeoTestCase {
 		$this->assertSameSize( $ids, array_unique( $ids ) );
 	}
 
-	/**
-	 * @return array
-	 */
 	public static function provide_non_page_types(): array {
 		return array(
 			'posts'             => array( 'post', 2 ),
@@ -996,9 +985,6 @@ class LlmsTxtTest extends SeoTestCase {
 		return $cases;
 	}
 
-	/**
-	 * @return array
-	 */
 	public static function provide_supported_types(): array {
 		return array(
 			'page'   => array( 'page' ),
@@ -1061,9 +1047,6 @@ class LlmsTxtTest extends SeoTestCase {
 		$this->assertSame( $expected, $counts );
 	}
 
-	/**
-	 * @return array
-	 */
 	public static function provide_filtered_limits(): array {
 		return array(
 			'pages'                 => array( 'page', 3 ),
@@ -1096,9 +1079,6 @@ class LlmsTxtTest extends SeoTestCase {
 		$this->assertCount( Llms_Txt::MAX_POSTS_PER_TYPE, $posts );
 	}
 
-	/**
-	 * @return array
-	 */
 	public static function provide_invalid_limits(): array {
 		return array(
 			'negative' => array( -1 ),
@@ -1163,7 +1143,6 @@ class LlmsTxtTest extends SeoTestCase {
 	 *
 	 * @param string $title      Page title.
 	 * @param int    $menu_order Page order.
-	 * @return WP_Post
 	 */
 	private function insert_page( $title, $menu_order = 0 ): WP_Post {
 		return $this->insert_post(

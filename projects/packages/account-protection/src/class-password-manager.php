@@ -33,8 +33,6 @@ class Password_Manager {
 	 * @param \WP_Error $errors The error object.
 	 * @param bool      $update Whether the user is being updated.
 	 * @param \stdClass $user A copy of the new user object.
-	 *
-	 * @return void
 	 */
 	public function validate_profile_update( \WP_Error $errors, bool $update, \stdClass $user ): void {
 		if ( empty( $user->user_pass ) ) {
@@ -61,8 +59,6 @@ class Password_Manager {
 	 *
 	 * @param \WP_Error          $errors The error object.
 	 * @param \WP_User|\WP_Error $user The user object.
-	 *
-	 * @return void
 	 */
 	public function validate_password_reset( \WP_Error $errors, $user ): void {
 		if ( is_wp_error( $user ) ) {
@@ -97,8 +93,6 @@ class Password_Manager {
 	 *
 	 * @param int                     $user_id The user ID.
 	 * @param \WP_User|\stdClass|null $old_user_data Object containing user data prior to update.
-	 *
-	 * @return void
 	 */
 	public function on_profile_update( int $user_id, $old_user_data ): void {
 		if ( ! is_object( $old_user_data ) || empty( $old_user_data->user_pass ) ) {
@@ -115,8 +109,6 @@ class Password_Manager {
 	 * Handle the password reset.
 	 *
 	 * @param \WP_User|\stdClass|null $user The user object.
-	 *
-	 * @return void
 	 */
 	public function on_password_reset( $user ): void {
 		if ( ! is_object( $user ) || ! isset( $user->ID ) || empty( $user->user_pass ) ) {
@@ -131,8 +123,6 @@ class Password_Manager {
 	 *
 	 * @param int    $user_id  The user ID.
 	 * @param string $password_hash The password hash to store.
-	 *
-	 * @return void
 	 */
 	public function save_recent_password_hash( int $user_id, string $password_hash ): void {
 		$recent_passwords = get_user_meta( $user_id, Config::RECENT_PASSWORD_HASHES_USER_META_KEY, true );

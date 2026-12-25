@@ -44,8 +44,6 @@ class Jetpack_AI_Sidebar {
 
 	/**
 	 * Initialize hooks.
-	 *
-	 * @return void
 	 */
 	public static function init(): void {
 		// Ahead of the sidebar gate: the notice also shows on sites merely eligible for the Agent.
@@ -98,8 +96,6 @@ class Jetpack_AI_Sidebar {
 	 *
 	 * This runs independently of AM/provider registration so preview abilities
 	 * are available even when Big Sky standalone is the active UI.
-	 *
-	 * @return void
 	 */
 	public static function maybe_enqueue_abilities_script(): void {
 		if ( ! self::should_expose_provider() ) {
@@ -311,8 +307,6 @@ class Jetpack_AI_Sidebar {
 	 * Guarded with class_exists: the autoloader can pick an older jetpack-seo
 	 * copy from another plugin, predating the shared gate. Suggestions stay off
 	 * without it.
-	 *
-	 * @return bool
 	 */
 	private static function is_seo_suggestions_enabled(): bool {
 		return class_exists( Ai_Seo::class )
@@ -324,8 +318,6 @@ class Jetpack_AI_Sidebar {
 	/**
 	 * UI feature flag for the public Jetpack AI Sidebar Preview surface: this
 	 * host loads the sidebar, and at least one feature it surfaces is on.
-	 *
-	 * @return bool
 	 */
 	private static function is_jetpack_ai_sidebar_preview_enabled(): bool {
 		return self::is_host_enabled() && self::has_enabled_sidebar_features();
@@ -335,8 +327,6 @@ class Jetpack_AI_Sidebar {
 	 * Whether this host enables the sidebar, before checking individual features.
 	 *
 	 * @since 16.2
-	 *
-	 * @return bool
 	 */
 	public static function is_host_enabled(): bool {
 		$host = new Host();
@@ -372,8 +362,6 @@ class Jetpack_AI_Sidebar {
 	 * Whether any feature the sidebar surfaces is effectively enabled; with
 	 * nothing to offer it must not load. Caveat: init() runs before seo-tools
 	 * registers jetpack_disable_seo_tools, so that term reads its default here.
-	 *
-	 * @return bool
 	 */
 	private static function has_enabled_sidebar_features(): bool {
 		return \Jetpack_AI_Settings::is_feature_enabled( 'writing_assistant' )
@@ -386,8 +374,6 @@ class Jetpack_AI_Sidebar {
 	 * This is scoped to the supported editor surfaces: post editor, page editor,
 	 * and site editor. Each surface remains subject to the preview and AI feature
 	 * gates.
-	 *
-	 * @return bool
 	 */
 	private static function should_expose_provider(): bool {
 		return self::is_jetpack_ai_sidebar_preview_enabled()
@@ -398,8 +384,6 @@ class Jetpack_AI_Sidebar {
 	/**
 	 * Whether the Agents Manager is loading a disconnected build, which it does
 	 * when the current user has no linked WordPress.com account.
-	 *
-	 * @return bool
 	 */
 	private static function is_agents_manager_disconnected(): bool {
 		$variant = Agents_Manager::get_active_variant();
@@ -472,8 +456,6 @@ class Jetpack_AI_Sidebar {
 	 * the editor renders that toolbar only while this feature is unavailable AND
 	 * the AI Assistant block and its ai-assistant-support extension are
 	 * registered, and both of those are themselves gated on the writing assistant.
-	 *
-	 * @return bool
 	 */
 	public static function is_toolbar_button_enabled(): bool {
 		$preview_config = self::get_jetpack_ai_sidebar_preview_config();
@@ -485,8 +467,6 @@ class Jetpack_AI_Sidebar {
 
 	/**
 	 * Register the Jetpack AI Sidebar toolbar button feature.
-	 *
-	 * @return void
 	 */
 	public static function register_toolbar_button_extension(): void {
 		if ( ! self::is_toolbar_button_enabled() ) {
@@ -505,8 +485,6 @@ class Jetpack_AI_Sidebar {
 	 *
 	 * True once there is a working agent to open, or earlier, once the site is
 	 * eligible to turn one on.
-	 *
-	 * @return bool
 	 */
 	public static function is_agent_notice_enabled(): bool {
 		if ( self::is_agent_action_available() ) {
@@ -525,8 +503,6 @@ class Jetpack_AI_Sidebar {
 	 *
 	 * The Big Sky plugin's own Settings > Writing checkbox can turn it off while
 	 * the plugin stays active, so the option counts as well as the class.
-	 *
-	 * @return bool
 	 */
 	private static function is_wordpress_agent_enabled(): bool {
 		$host = new Host();
@@ -547,8 +523,6 @@ class Jetpack_AI_Sidebar {
 	 * Eligibility follows the plan, not the Big Sky sticker: a site downgraded to
 	 * Free keeps the sticker but is no longer offered the Agent. Not gated on the
 	 * Big_Sky class, which on Simple only loads once the Agent is on.
-	 *
-	 * @return bool
 	 */
 	private static function is_wordpress_agent_eligible(): bool {
 		$host = new Host();
@@ -562,8 +536,6 @@ class Jetpack_AI_Sidebar {
 	 * Prefers the mu-wpcom check, which also counts the Big Sky free trial that the
 	 * plan check cannot see. Atomic can run an older mu-wpcom without it, so fall
 	 * back to Current_Plan, which resolves through the platform plan features.
-	 *
-	 * @return bool
 	 */
 	private static function has_wordpress_agent_plan(): bool {
 		if ( function_exists( 'wpcom_site_has_wordpress_agent_plan' ) ) {
@@ -576,8 +548,6 @@ class Jetpack_AI_Sidebar {
 
 	/**
 	 * Register the WordPress Agent notice feature.
-	 *
-	 * @return void
 	 */
 	public static function register_agent_notice_extension(): void {
 		if ( ! self::is_agent_notice_enabled() ) {
@@ -617,8 +587,6 @@ class Jetpack_AI_Sidebar {
 	 *
 	 * Mirrors the dashboard's canManageSite(), which answers anything else with a 404.
 	 * Membership matters because super admins pass manage_options on sites they do not belong to.
-	 *
-	 * @return bool
 	 */
 	public static function can_current_user_enable_agent(): bool {
 		$host = new Host();
@@ -634,8 +602,6 @@ class Jetpack_AI_Sidebar {
 	 *
 	 * Narrower than is_agent_notice_enabled(): an eligible site shows the notice,
 	 * but only an enabled one has a chat to open.
-	 *
-	 * @return bool
 	 */
 	public static function is_agent_action_available(): bool {
 		return self::should_expose_provider() && ! self::is_agents_manager_disconnected();
@@ -671,7 +637,6 @@ class Jetpack_AI_Sidebar {
 	 * Fields Jetpack should add to `agentsManagerData` for the current screen.
 	 *
 	 * @param array $data Existing Agents Manager data.
-	 * @return array
 	 */
 	private static function get_agents_manager_data_fields( array $data = array() ): array {
 		if ( ! self::should_expose_provider() ) {
@@ -691,7 +656,6 @@ class Jetpack_AI_Sidebar {
 	 * Enable Agents Manager when the Jetpack AI provider can be exposed.
 	 *
 	 * @param mixed $enabled Existing Agents Manager block-editor gate value.
-	 * @return bool
 	 */
 	public static function enable_agents_manager_on_provider_surfaces( $enabled ): bool {
 		if ( $enabled ) {
@@ -715,8 +679,6 @@ class Jetpack_AI_Sidebar {
 	 *
 	 * Skipped on WordPress.com Simple — wpcom's data extension owns the predicate
 	 * there, including any WordPress.com-specific kill-switch override.
-	 *
-	 * @return void
 	 */
 	public static function maybe_patch_jetpack_ai_sidebar_preview_data(): void {
 		if ( ( new Host() )->is_wpcom_simple() ) {
@@ -781,8 +743,6 @@ class Jetpack_AI_Sidebar {
 
 	/**
 	 * Check if the current screen is a block editor.
-	 *
-	 * @return bool
 	 */
 	private static function is_block_editor(): bool {
 		if ( ! function_exists( 'get_current_screen' ) ) {
@@ -795,8 +755,6 @@ class Jetpack_AI_Sidebar {
 
 	/**
 	 * Check if the current screen can consume the Jetpack AI provider bundle.
-	 *
-	 * @return bool
 	 */
 	private static function is_supported_provider_surface(): bool {
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
@@ -818,8 +776,6 @@ class Jetpack_AI_Sidebar {
 	 *
 	 * - wpcom simple: available when Jetpack AI is enabled.
 	 * - Atomic/self-hosted: requires Jetpack AI enabled, a connected owner, and non-offline mode.
-	 *
-	 * @return bool
 	 */
 	private static function has_ai_features(): bool {
 		if ( ! \Jetpack_AI_Settings::is_ai_enabled() ) {

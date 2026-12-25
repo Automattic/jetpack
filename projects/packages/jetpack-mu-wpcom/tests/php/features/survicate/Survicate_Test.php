@@ -205,8 +205,6 @@ class Survicate_Test extends \WorDBless\BaseTestCase {
 
 	/**
 	 * Data provider for non-English locale tests.
-	 *
-	 * @return \Iterator
 	 */
 	public static function provide_non_english_locales(): \Iterator {
 		yield 'French' => array( 'fr_FR' );
@@ -352,8 +350,6 @@ class Survicate_Test extends \WorDBless\BaseTestCase {
 
 	/**
 	 * Data provider for English locale variant tests.
-	 *
-	 * @return \Iterator
 	 */
 	public static function provide_english_locales(): \Iterator {
 		yield 'en_US' => array( 'en_US' );

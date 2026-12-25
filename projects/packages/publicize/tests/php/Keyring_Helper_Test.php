@@ -145,7 +145,6 @@ class Keyring_Helper_Test extends BaseTestCase {
 	/**
 	 * Run intercept_request(), reporting whether it redirected.
 	 *
-	 * @return bool
 	 * @throws RuntimeException Any exception that is not our own redirect signal.
 	 */
 	private function intercept(): bool {
@@ -168,7 +167,6 @@ class Keyring_Helper_Test extends BaseTestCase {
 	 * Put a URL built by Keyring_Helper back on the request it was meant to arrive on.
 	 *
 	 * @param string $url URL to take the query arguments from.
-	 * @return array
 	 */
 	private function arrive_at( string $url ): array {
 		parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $args );
@@ -180,8 +178,6 @@ class Keyring_Helper_Test extends BaseTestCase {
 
 	/**
 	 * Query arguments of the URL intercept_request() redirected to.
-	 *
-	 * @return array
 	 */
 	private function redirect_args(): array {
 		parse_str( (string) wp_parse_url( $this->redirected_to, PHP_URL_QUERY ), $args );

@@ -720,7 +720,6 @@ class Post_Fields_Handler implements Proposal_Handler {
 	 * kses only as JSON, where an escaped tag such as <script> is not yet markup.
 	 *
 	 * @param array $item Stored item.
-	 * @return array
 	 */
 	private static function sanitize_overlay( array $item ): array {
 		foreach ( array( 'post_title', 'post_content', 'post_excerpt' ) as $field ) {
@@ -807,7 +806,6 @@ class Post_Fields_Handler implements Proposal_Handler {
 	 * @param string $label Label.
 	 * @param string $from  Live value.
 	 * @param string $to    Proposed value.
-	 * @return array
 	 */
 	private static function text_entry( string $label, string $from, string $to ): array {
 		return array(

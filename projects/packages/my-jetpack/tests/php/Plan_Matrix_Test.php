@@ -629,7 +629,6 @@ class Plan_Matrix_Test extends TestCase {
 	 * product ships only inside the Jetpack plugin.
 	 *
 	 * @param string $class Product class name.
-	 * @return string|null
 	 */
 	private function standalone_filename( string $class ): ?string {
 		$filenames = $this->standalone_filenames( $class );

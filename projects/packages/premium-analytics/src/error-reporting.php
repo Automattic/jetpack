@@ -18,8 +18,6 @@ use Automattic\Jetpack\Status\Host;
  * Atomic site can carry a local user with no WordPress.com account, so Atomic asks the connection.
  *
  * @since 0.19.0
- *
- * @return bool
  */
 function is_error_reporting_enabled(): bool {
 	$host = new Host();
@@ -41,7 +39,6 @@ function is_error_reporting_enabled(): bool {
  * @since 0.19.0
  *
  * @param bool $delegated Whether another reporter already owns the screen.
- * @return bool
  */
 function delegate_wp_admin_error_reporting( $delegated ): bool {
 	return is_error_reporting_enabled() ? true : (bool) $delegated;
@@ -53,7 +50,6 @@ function delegate_wp_admin_error_reporting( $delegated ): bool {
  * @since 0.19.0
  *
  * @param array $data The script data passed by the assets package.
- * @return array
  */
 function add_error_reporting_script_data( array $data ): array {
 	if ( ! isset( $data['premium_analytics'] ) || ! is_array( $data['premium_analytics'] ) ) {

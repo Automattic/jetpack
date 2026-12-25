@@ -35,8 +35,6 @@ abstract class Registrar {
 
 	/**
 	 * Return the category slug this registrar owns (e.g. "jetpack-forms").
-	 *
-	 * @return string
 	 */
 	abstract public static function get_category_slug(): string;
 
@@ -44,8 +42,6 @@ abstract class Registrar {
 	 * Return the category definition passed to `wp_register_ability_category()`.
 	 *
 	 * Expected shape: [ 'label' => string, 'description' => string ].
-	 *
-	 * @return array
 	 */
 	abstract public static function get_category_definition(): array;
 
@@ -110,8 +106,6 @@ abstract class Registrar {
 	 * The newest copy of this class loads for every plugin on a site, so the
 	 * default belongs to each registrar: a registrar from an older plugin
 	 * release doesn't override this and stays off.
-	 *
-	 * @return bool
 	 */
 	protected static function enabled_by_default(): bool {
 		return false;

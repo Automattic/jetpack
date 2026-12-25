@@ -39,8 +39,6 @@ class Shortlinks_Abilities extends Registrar {
 
 	/**
 	 * Returns the category slug this registrar owns.
-	 *
-	 * @return string
 	 */
 	public static function get_category_slug(): string {
 		return 'jetpack-shortlinks';
@@ -48,8 +46,6 @@ class Shortlinks_Abilities extends Registrar {
 
 	/**
 	 * Returns the category definition passed to wp_register_ability_category().
-	 *
-	 * @return array
 	 */
 	public static function get_category_definition(): array {
 		return array(

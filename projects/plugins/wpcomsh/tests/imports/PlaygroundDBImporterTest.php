@@ -44,8 +44,6 @@ class PlaygroundDBImporterTest extends WP_UnitTestCase {
 
 	/**
 	 * Clear values for each test
-	 *
-	 * @return void
 	 */
 	public function tearDown(): void {
 		if ( file_exists( $this->tmp_db_path ) ) {

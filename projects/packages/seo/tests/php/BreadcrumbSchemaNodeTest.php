@@ -67,8 +67,6 @@ class BreadcrumbSchemaNodeTest extends TestCase {
 
 	/**
 	 * Pin site routing options and home URL for deterministic links.
-	 *
-	 * @return void
 	 */
 	protected function setUp(): void {
 		parent::setUp();
@@ -103,8 +101,6 @@ class BreadcrumbSchemaNodeTest extends TestCase {
 
 	/**
 	 * Clean up test content, registrations, filters, and the global query.
-	 *
-	 * @return void
 	 */
 	protected function tearDown(): void {
 		foreach ( $this->post_ids as $post_id ) {

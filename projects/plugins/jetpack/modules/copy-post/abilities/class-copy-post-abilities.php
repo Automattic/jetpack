@@ -32,8 +32,6 @@ class Copy_Post_Abilities extends Registrar {
 
 	/**
 	 * Returns the category slug this registrar owns.
-	 *
-	 * @return string
 	 */
 	public static function get_category_slug(): string {
 		return 'jetpack-copy-post';
@@ -41,8 +39,6 @@ class Copy_Post_Abilities extends Registrar {
 
 	/**
 	 * Returns the category definition passed to wp_register_ability_category().
-	 *
-	 * @return array
 	 */
 	public static function get_category_definition(): array {
 		return array(
@@ -116,7 +112,6 @@ class Copy_Post_Abilities extends Registrar {
 	 * Permission check, matching the Copy link: the user can create posts of the source's type and edit the source.
 	 *
 	 * @param array|null $input Input matching the ability's input_schema.
-	 * @return bool
 	 */
 	public static function can_copy_post( $input = null ): bool {
 		$source = self::get_source_post( $input );

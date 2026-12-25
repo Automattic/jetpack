@@ -171,7 +171,6 @@ class Comments_Abilities extends Registrar {
 	 * Execute: return the current Comments form settings.
 	 *
 	 * @param array|null $input Unused: the input schema accepts no parameters.
-	 * @return array
 	 */
 	public static function get_settings( $input = null ): array {
 		unset( $input );

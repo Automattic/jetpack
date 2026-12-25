@@ -27,7 +27,6 @@ function configure_date_format() {
  * @since 0.18.0
  *
  * @param array $data The script data passed by the assets package.
- * @return array
  */
 function inject_date_format_script_data( array $data ): array {
 	if ( ! isset( $data['premium_analytics'] ) || ! is_array( $data['premium_analytics'] ) ) {

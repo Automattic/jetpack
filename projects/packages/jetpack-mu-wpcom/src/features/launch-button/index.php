@@ -12,8 +12,6 @@ use Automattic\Jetpack\Jetpack_Mu_Wpcom\Common;
  * Whether a migration into the current site is pending or under way.
  *
  * Mirrors wpcom's migration_flow_get_state(): only the latest flow sticker counts, so a finished or cancelled migration doesn't.
- *
- * @return bool
  */
 function wpcom_launch_button_is_migration_in_progress(): bool {
 	// Latest first, as wpcom ranks them.
@@ -42,8 +40,6 @@ function wpcom_launch_button_is_migration_in_progress(): bool {
 
 /**
  * Determine whether the launch button should be shown/enhanced on this request.
- *
- * @return bool
  */
 function wpcom_should_show_launch_button(): bool {
 	$current_blog_id = get_current_blog_id();

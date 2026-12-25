@@ -403,8 +403,6 @@ abstract class Abstract_Token_Subscription_Service implements Subscription_Servi
 
 	/**
 	 * Returns true if the current authenticated user has a pending subscription to the current site.
-	 *
-	 * @return bool
 	 */
 	abstract public function is_current_user_pending_subscriber(): bool;
 

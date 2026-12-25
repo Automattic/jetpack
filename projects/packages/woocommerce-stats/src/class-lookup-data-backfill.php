@@ -76,8 +76,6 @@ class Lookup_Data_Backfill {
 
 	/**
 	 * Register the hooks.
-	 *
-	 * @return void
 	 */
 	public function register(): void {
 		// Priority 11: Sync_Status_Tracker sets the milestone from the stored full sync status at 10.
@@ -89,8 +87,6 @@ class Lookup_Data_Backfill {
 
 	/**
 	 * Whether a full woocommerce_analytics sync finished under Premium Analytics, or the backfill found nothing missing.
-	 *
-	 * @return bool
 	 */
 	private static function is_synced(): bool {
 		return (int) get_option( self::SYNCED_OPTION, 0 ) > 0;
@@ -98,8 +94,6 @@ class Lookup_Data_Backfill {
 
 	/**
 	 * Whether the first analytics full sync has finished.
-	 *
-	 * @return bool
 	 */
 	private static function is_initial_sync_finished(): bool {
 		// An older copy of the dashboard package has no accessor; its milestone is this option.
@@ -116,7 +110,6 @@ class Lookup_Data_Backfill {
 	 * Runs even when the milestone exists, since on these stores it may come from the standalone plugin's sync.
 	 *
 	 * @param array $actions Processed sync actions.
-	 * @return void
 	 */
 	public function on_sync_processed_actions( array $actions ): void {
 		if ( self::is_synced() ) {
@@ -166,8 +159,6 @@ class Lookup_Data_Backfill {
 
 	/**
 	 * Check for a backfill when the dashboard loads, which covers stores whose milestone was set before and no longer poll.
-	 *
-	 * @return void
 	 */
 	public function on_dashboard_screen(): void {
 		if ( Analytics::is_dashboard_request() ) {
@@ -177,8 +168,6 @@ class Lookup_Data_Backfill {
 
 	/**
 	 * Schedule the backfill when an earlier analytics full sync left orders on WordPress.com without lookup data.
-	 *
-	 * @return void
 	 */
 	public function maybe_schedule(): void {
 		if ( self::is_synced() ) {
@@ -220,7 +209,6 @@ class Lookup_Data_Backfill {
 	 * Jetpack cannot sync, another full sync runs, or WordPress.com does not answer.
 	 *
 	 * @param mixed $first_attempt Time of the first attempt; 0 for this one.
-	 * @return void
 	 */
 	public function start_backfill( $first_attempt = 0 ): void {
 		$first_attempt = absint( $first_attempt );
@@ -305,7 +293,6 @@ class Lookup_Data_Backfill {
 	 *
 	 * @param int $timestamp     When the action runs.
 	 * @param int $first_attempt Time of the first attempt; 0 when this schedules the first one.
-	 * @return void
 	 */
 	private function schedule( int $timestamp, int $first_attempt ): void {
 		if ( ! as_schedule_single_action( $timestamp, self::START_HOOK, array( $first_attempt ) ) ) {
@@ -404,8 +391,6 @@ class Lookup_Data_Backfill {
 
 	/**
 	 * Whether WooCommerce Analytics holds any order stats.
-	 *
-	 * @return bool
 	 */
 	protected function has_orders(): bool {
 		return self::table_has_rows( 'wc_order_stats' );
@@ -413,8 +398,6 @@ class Lookup_Data_Backfill {
 
 	/**
 	 * Whether any WooCommerce Analytics lookup table has rows.
-	 *
-	 * @return bool
 	 */
 	protected function has_lookup_rows(): bool {
 		foreach ( self::LOOKUP_TABLES as $table ) {
@@ -429,7 +412,6 @@ class Lookup_Data_Backfill {
 	 * Whether a WooCommerce table has at least one row; a missing table has none.
 	 *
 	 * @param string $table Table name without the prefix.
-	 * @return bool
 	 */
 	private static function table_has_rows( string $table ): bool {
 		global $wpdb;
@@ -444,8 +426,6 @@ class Lookup_Data_Backfill {
 
 	/**
 	 * Whether the site is connected to WordPress.com.
-	 *
-	 * @return bool
 	 */
 	protected function is_jetpack_connected(): bool {
 		return ( new Connection_Manager() )->is_connected();
@@ -453,8 +433,6 @@ class Lookup_Data_Backfill {
 
 	/**
 	 * Whether Jetpack allows syncing (not offline, in safe mode, or with sync disabled).
-	 *
-	 * @return bool
 	 */
 	protected function is_sync_allowed(): bool {
 		return Actions::sync_allowed();
@@ -462,8 +440,6 @@ class Lookup_Data_Backfill {
 
 	/**
 	 * Whether another full sync is running.
-	 *
-	 * @return bool
 	 */
 	protected function is_full_sync_running(): bool {
 		$module = Modules::get_module( 'full-sync' );
@@ -477,8 +453,6 @@ class Lookup_Data_Backfill {
 
 	/**
 	 * The stored full sync status.
-	 *
-	 * @return array
 	 */
 	protected function get_full_sync_status(): array {
 		$module = Modules::get_module( 'full-sync' );

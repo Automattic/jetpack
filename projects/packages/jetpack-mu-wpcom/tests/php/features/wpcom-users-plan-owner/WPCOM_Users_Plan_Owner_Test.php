@@ -131,8 +131,6 @@ class WPCOM_Users_Plan_Owner_Test extends \WorDBless\BaseTestCase {
 
 	/**
 	 * What the ajax action sends back, without its data unless it is the owner list.
-	 *
-	 * @return array
 	 */
 	private function ajax_response(): array {
 		add_filter( 'wp_doing_ajax', '__return_true' );

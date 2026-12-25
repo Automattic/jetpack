@@ -509,8 +509,6 @@ class REST_Controller_Test extends Stats_TestCase {
 
 	/**
 	 * Data provider for test_post_lists_leave_out_posts_a_stats_viewer_cannot_open.
-	 *
-	 * @return array
 	 */
 	public static function provide_post_lists(): array {
 		return array(

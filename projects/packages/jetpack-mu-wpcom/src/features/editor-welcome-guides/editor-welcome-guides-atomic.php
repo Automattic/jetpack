@@ -23,8 +23,6 @@ const WPCOM_EDITOR_WELCOME_GUIDES_CACHE_TTL = 5 * MINUTE_IN_SECONDS;
 /**
  * Whether the page being loaded is an editor screen.
  * Only editor screens fetch from WordPress.com; every other page uses the cached guides.
- *
- * @return bool
  */
 function wpcom_editor_welcome_guides_atomic_is_editor_page_load(): bool {
 	global $pagenow;
@@ -52,7 +50,6 @@ function wpcom_editor_welcome_guides_atomic_get_cached( int $user_id ): array {
  *
  * @param int   $user_id   User ID.
  * @param array $dismissed Map of preferences scope to dismissed guide keys.
- * @return void
  */
 function wpcom_editor_welcome_guides_atomic_store( int $user_id, array $dismissed ): void {
 	update_user_meta(
@@ -127,7 +124,6 @@ add_filter( 'wpcom_editor_welcome_guides_dismissed', 'wpcom_editor_welcome_guide
  *
  * @param int   $user_id   User ID.
  * @param array $dismissed Map of preferences scope to guide keys just dismissed.
- * @return void
  */
 function wpcom_editor_welcome_guides_atomic_record_dismissed( $user_id, $dismissed ): void {
 	$user_id = (int) $user_id;

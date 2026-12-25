@@ -132,8 +132,6 @@ class Sales_By_Channel_Controller extends Abstract_Csv_Report_Controller {
 
 	/**
 	 * Get the list of API fields needed for this report.
-	 *
-	 * @return array
 	 */
 	public function get_fields(): array {
 		return array(
@@ -154,8 +152,6 @@ class Sales_By_Channel_Controller extends Abstract_Csv_Report_Controller {
 	 * Get the matching field for comparison data alignment.
 	 *
 	 * Sales by Channel is a ranked report, so comparison data should be matched by channel.
-	 *
-	 * @return string|null
 	 */
 	public function get_matching_field(): ?string {
 		return 'channel';

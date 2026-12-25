@@ -15,7 +15,6 @@ use Automattic\Jetpack\Status\Host;
  * Sidebar) can request the shell independently.
  *
  * @param mixed $enabled Whether an earlier filter already enabled it.
- * @return bool
  */
 function wpcom_agents_manager_enable_in_block_editor( $enabled ): bool {
 	return (bool) $enabled || wpcom_is_wordpress_agent_enabled();
@@ -27,8 +26,6 @@ add_filter( 'agents_manager_enabled_in_block_editor', 'wpcom_agents_manager_enab
  *
  * WordPress.com turns it on by deploying `widgets.wp.com/agents-everywhere.json` with `{ "enabled": true }`,
  * and off by removing it. Simple reads the file from disk; Atomic fetches it, so it follows within 5 minutes.
- *
- * @return bool
  */
 function wpcom_is_agents_everywhere_on(): bool {
 	$path      = 'widgets.wp.com/agents-everywhere.json';
@@ -58,8 +55,6 @@ function wpcom_is_agents_everywhere_on(): bool {
 
 /**
  * Whether the current user gets the chat from the Agents Everywhere experiment on this site.
- *
- * @return bool
  */
 function wpcom_user_has_agents_everywhere(): bool {
 	// The chat's token endpoint on Atomic (`/jetpack/v4/jetpack-ai-jwt`) requires `edit_posts`.
@@ -72,7 +67,6 @@ function wpcom_user_has_agents_everywhere(): bool {
  * Load the Agents Manager on non-editor wp-admin screens while the Agents Everywhere experiment is on.
  *
  * @param mixed $should_load Whether an earlier integration already requested it.
- * @return bool
  */
 function wpcom_agents_manager_should_load_on_admin_screens( $should_load ): bool {
 	global $current_screen;

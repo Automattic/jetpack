@@ -146,7 +146,6 @@ class Jetpack_ActivityPub_Reader_Auth_Test extends WP_UnitTestCase {
 	 *
 	 * @param string $route  REST route.
 	 * @param string $method HTTP method.
-	 * @return WP_REST_Request
 	 */
 	private static function make_request( string $route, string $method ): WP_REST_Request {
 		return new WP_REST_Request( $method, $route );
@@ -169,8 +168,6 @@ class Jetpack_ActivityPub_Reader_Auth_Test extends WP_UnitTestCase {
 
 	/**
 	 * Data provider for is_target_route.
-	 *
-	 * @return array
 	 */
 	public static function target_route_provider(): array {
 		return array(

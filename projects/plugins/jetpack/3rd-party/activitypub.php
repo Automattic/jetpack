@@ -98,8 +98,6 @@ function jetpack_activitypub_reader_auth_check_permission( $result, $request ) {
  * `false` rather than a fatal.
  *
  * @since 15.9
- *
- * @return bool
  */
 function jetpack_activitypub_reader_auth_is_oauth_request(): bool {
 	if ( ! class_exists( 'Activitypub\OAuth\Server' ) ) {
@@ -117,8 +115,6 @@ function jetpack_activitypub_reader_auth_is_oauth_request(): bool {
  * from a wpcom shadow request the destination already trusts.
  *
  * @since 15.9
- *
- * @return bool
  */
 function jetpack_activitypub_reader_auth_is_jetpack_signed(): bool {
 	if ( ! class_exists( Rest_Authentication::class ) ) {
@@ -148,8 +144,6 @@ function jetpack_activitypub_reader_auth_is_jetpack_signed(): bool {
  * grant surface on fresh installs.
  *
  * @since 15.9
- *
- * @return bool
  */
 function jetpack_activitypub_reader_auth_is_blog_mode(): bool {
 	$mode = get_option( 'activitypub_actor_mode', null );
@@ -166,7 +160,6 @@ function jetpack_activitypub_reader_auth_is_blog_mode(): bool {
  * @since 15.9
  *
  * @param \WP_REST_Request $request The REST request.
- * @return bool
  */
 function jetpack_activitypub_reader_auth_is_target_route( $request ): bool {
 	if ( ! is_object( $request )

@@ -18,8 +18,6 @@ if ( ! class_exists( __NAMESPACE__ . '\\Server' ) ) {
 	class Server {
 		/**
 		 * Stubbed: always reports the request as carrying a real OAuth bearer.
-		 *
-		 * @return bool
 		 */
 		public static function is_oauth_request(): bool {
 			return true;

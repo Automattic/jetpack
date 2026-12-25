@@ -1344,7 +1344,6 @@ class Forms_Abilities extends Registrar {
 	 * Whether anyone holds a current block editor lock on a post.
 	 *
 	 * @param int $post_id Post ID.
-	 * @return bool
 	 */
 	private static function is_open_in_editor( int $post_id ): bool {
 		$locked_at = (int) strtok( (string) get_post_meta( $post_id, '_edit_lock', true ), ':' );
@@ -1356,7 +1355,6 @@ class Forms_Abilities extends Registrar {
 	 * Why a notification email cannot be saved, if it cannot.
 	 *
 	 * @param string $email Comma-separated addresses, or '' for the default address.
-	 * @return \WP_Error|null
 	 */
 	private static function notification_email_error( string $email ): ?\WP_Error {
 		// Contact_Form skips each address it finds unsafe, so refuse them here rather than lose them.
@@ -1376,7 +1374,6 @@ class Forms_Abilities extends Registrar {
 	 * @param string[]      $fields_removed Names of the fields the update removes.
 	 * @param bool          $unpublishing   Whether the update takes a published form out of publication.
 	 * @param string[]|null $email_change   The stored and the new notification email, or null when it stays the same.
-	 * @return \WP_Error
 	 */
 	private static function confirmation_required_error( array $fields_removed, bool $unpublishing, ?array $email_change ): \WP_Error {
 		$described = array();
@@ -1420,7 +1417,6 @@ class Forms_Abilities extends Registrar {
 	 * A notification email as the confirmation message names it.
 	 *
 	 * @param string $value Comma-separated addresses, or '' for the default address.
-	 * @return string
 	 */
 	private static function describe_email( string $value ): string {
 		if ( '' !== $value ) {
@@ -1435,7 +1431,6 @@ class Forms_Abilities extends Registrar {
 	 * Give a form block that renders no fields the default fields Contact_Form shows in their place, for listing only.
 	 *
 	 * @param array $form A parsed jetpack/contact-form block.
-	 * @return array
 	 */
 	private static function with_listed_default_fields( array $form ): array {
 		$fields = array();
@@ -1474,7 +1469,6 @@ class Forms_Abilities extends Registrar {
 	 *
 	 * @param array $form        The form block to save.
 	 * @param array $stored_form The form block it replaces.
-	 * @return \WP_Error|null
 	 */
 	private static function content_error( array $form, array $stored_form ): ?\WP_Error {
 		$registry = \WP_Block_Type_Registry::get_instance();
@@ -1575,7 +1569,6 @@ class Forms_Abilities extends Registrar {
 	 * Where a form's content holds the form block update-form can change, or null when only the block editor can.
 	 *
 	 * @param array $blocks Parsed blocks of a form's content.
-	 * @return int|null
 	 */
 	private static function form_index( array $blocks ): ?int {
 		$found = array_filter(
@@ -1595,7 +1588,6 @@ class Forms_Abilities extends Registrar {
 	 * Whether a block is a form block whose fields and settings all come from its own blocks and attributes.
 	 *
 	 * @param array $form A parsed block.
-	 * @return bool
 	 */
 	private static function is_self_contained( array $form ): bool {
 		// A shortcode, or a pattern or template part that may hold one, renders with fields and settings of its own.
@@ -1610,7 +1602,6 @@ class Forms_Abilities extends Registrar {
 	 *
 	 * @param array    $blocks   Parsed blocks.
 	 * @param callable $callback Takes a form block and returns its replacement.
-	 * @return array
 	 */
 	private static function map_form_blocks( array $blocks, callable $callback ): array {
 		foreach ( $blocks as $i => $block ) {
@@ -1633,7 +1624,6 @@ class Forms_Abilities extends Registrar {
 	 * top-level attrs. Both layouts are supported.
 	 *
 	 * @param array $blocks Parsed blocks.
-	 * @return array
 	 */
 	private static function extract_fields( array $blocks ): array {
 		$fields = array();
@@ -1684,7 +1674,6 @@ class Forms_Abilities extends Registrar {
 	 * Whether a block's visibility setting hides it from every visitor.
 	 *
 	 * @param array $block Parsed block.
-	 * @return bool
 	 */
 	private static function is_hidden_everywhere( array $block ): bool {
 		$visibility = $block['attrs']['metadata']['blockVisibility'] ?? null;
@@ -1755,7 +1744,6 @@ class Forms_Abilities extends Registrar {
 	 * Rich text as plain text, so agents can name it back without its markup.
 	 *
 	 * @param mixed $text Rich text from a block attribute.
-	 * @return string
 	 */
 	private static function plain_text( $text ): string {
 		return is_string( $text ) ? trim( html_entity_decode( wp_strip_all_tags( $text ), ENT_QUOTES, 'UTF-8' ) ) : '';

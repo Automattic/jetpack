@@ -60,8 +60,6 @@ class Export {
 	/**
 	 * Hook the bootstrap on `woocommerce_init` so it only runs when WooCommerce is active
 	 * (which also guarantees Action Scheduler and the WC_Email base class are available).
-	 *
-	 * @return void
 	 */
 	public static function configure(): void {
 		add_action( 'woocommerce_init', array( self::class, 'init' ) );
@@ -69,8 +67,6 @@ class Export {
 
 	/**
 	 * Hand-wire the export services and register them. No-op unless Jetpack is connected.
-	 *
-	 * @return void
 	 */
 	public static function init(): void {
 		if ( self::$initialized ) {

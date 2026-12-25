@@ -207,7 +207,6 @@ FORMAT;
 	 * Render one attribute as a type string: `type`, `type(a|b|c)`, `type=default`.
 	 *
 	 * @param array $attribute One entry from the schema's `attributes` map.
-	 * @return string
 	 */
 	private static function compact_attribute( array $attribute ): string {
 		$type = $attribute['type'] ?? null;
@@ -278,7 +277,6 @@ FORMAT;
 	 * Render a scalar the way it appears in block JSON, so `false` does not become `''`.
 	 *
 	 * @param mixed $value A scalar.
-	 * @return string
 	 */
 	private static function scalar_to_string( $value ): string {
 		if ( is_bool( $value ) ) {
@@ -396,7 +394,6 @@ FORMAT;
 	 *
 	 * @param mixed    $support  The supports entry.
 	 * @param string[] $features Feature keys.
-	 * @return bool
 	 */
 	private static function supports_any( $support, array $features ): bool {
 		return is_array( $support ) && ! empty( array_filter( array_intersect_key( $support, array_flip( $features ) ) ) );
@@ -407,7 +404,6 @@ FORMAT;
 	 *
 	 * @param mixed  $color   The `color` supports entry.
 	 * @param string $feature `text` or `background`.
-	 * @return bool
 	 */
 	private static function supports_color( $color, string $feature ): bool {
 		return true === $color || ( is_array( $color ) && ! empty( $color ) && (bool) ( $color[ $feature ] ?? true ) );

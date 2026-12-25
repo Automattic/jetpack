@@ -419,7 +419,6 @@ final class Hooked_Blocks {
 	 *
 	 * @param array $block               The hooked block.
 	 * @param array $parsed_anchor_block The anchor block.
-	 * @return array
 	 */
 	private static function wrap_in_group( array $block, array $parsed_anchor_block ): array {
 		$attrs  = array();

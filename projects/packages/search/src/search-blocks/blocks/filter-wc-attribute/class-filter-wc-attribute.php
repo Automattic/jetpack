@@ -26,7 +26,6 @@ class Filter_Wc_Attribute {
 	 * non-`pa_` slugs return '' so render.php bails before half-registering.
 	 *
 	 * @param array $attributes Block attributes.
-	 * @return string
 	 */
 	public static function derive_filter_key( array $attributes ): string {
 		$slug = sanitize_key( (string) ( $attributes['attributeTaxonomy'] ?? '' ) );
@@ -45,7 +44,6 @@ class Filter_Wc_Attribute {
 	 * to humanized slug ("pa_screen_size" → "Screen Size").
 	 *
 	 * @param array $attributes Block attributes.
-	 * @return string
 	 */
 	public static function default_label( array $attributes ): string {
 		$slug = sanitize_key( (string) ( $attributes['attributeTaxonomy'] ?? '' ) );

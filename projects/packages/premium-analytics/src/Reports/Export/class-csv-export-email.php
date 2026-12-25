@@ -80,8 +80,6 @@ class Csv_Export_Email extends \WC_Email implements Registrable_Interface {
 
 	/**
 	 * Register the email.
-	 *
-	 * @return void
 	 */
 	public function register(): void {
 		// Intentionally not hooked into woocommerce_email_classes. This is a transactional export
@@ -91,8 +89,6 @@ class Csv_Export_Email extends \WC_Email implements Registrable_Interface {
 
 	/**
 	 * Get email subject.
-	 *
-	 * @return string
 	 */
 	public function get_default_subject(): string {
 		return __( 'Your export is ready!', 'jetpack-premium-analytics-pkg' );
@@ -100,8 +96,6 @@ class Csv_Export_Email extends \WC_Email implements Registrable_Interface {
 
 	/**
 	 * Get email heading.
-	 *
-	 * @return string
 	 */
 	public function get_default_heading(): string {
 		return __( 'Your export is ready!', 'jetpack-premium-analytics-pkg' );
@@ -109,8 +103,6 @@ class Csv_Export_Email extends \WC_Email implements Registrable_Interface {
 
 	/**
 	 * Get email subject with report name.
-	 *
-	 * @return string
 	 */
 	public function get_subject(): string {
 		if ( ! empty( $this->report_label ) ) {
@@ -125,8 +117,6 @@ class Csv_Export_Email extends \WC_Email implements Registrable_Interface {
 
 	/**
 	 * Get email heading with report name.
-	 *
-	 * @return string
 	 */
 	public function get_heading(): string {
 		if ( ! empty( $this->report_label ) ) {
@@ -204,8 +194,6 @@ class Csv_Export_Email extends \WC_Email implements Registrable_Interface {
 
 	/**
 	 * Get content html.
-	 *
-	 * @return string
 	 */
 	public function get_content_html(): string {
 		return wc_get_template_html(
@@ -225,8 +213,6 @@ class Csv_Export_Email extends \WC_Email implements Registrable_Interface {
 
 	/**
 	 * Get content plain.
-	 *
-	 * @return string
 	 */
 	public function get_content_plain(): string {
 		return wc_get_template_html(

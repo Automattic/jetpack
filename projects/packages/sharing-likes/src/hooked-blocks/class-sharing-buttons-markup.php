@@ -61,7 +61,6 @@ final class Sharing_Buttons_Markup {
 	 * Fill a hooked `jetpack/sharing-buttons` block with its buttons and markup.
 	 *
 	 * @param array $block The hooked block, in parsed block format.
-	 * @return array
 	 */
 	public static function fill( array $block ): array {
 		$labels   = self::labels();

@@ -79,8 +79,6 @@ class Plan_Window {
 
 	/**
 	 * Whether this site has the full history feature; a missing or stale plan reads as full history, so a site is never limited by missing data.
-	 *
-	 * @return bool
 	 */
 	private static function has_full_history(): bool {
 		$host = new Host();

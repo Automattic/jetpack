@@ -350,8 +350,6 @@ class Playground_DB_Importer {
 	 * @param string[] $formats  The format of each column.
 	 * @param array    $values   The row's values, in column order.
 	 * @param array    $geometry The spatial columns' types and nullability, by column position.
-	 *
-	 * @return string
 	 */
 	private function prepare_row( array $formats, array $values, array $geometry = array() ): string {
 		$placeholders = array();
@@ -431,8 +429,6 @@ class Playground_DB_Importer {
 	 * Whether a value starts like WKB: a byte order of 0 or 1, then a geometry type from 1 to 7.
 	 *
 	 * @param string $value The value.
-	 *
-	 * @return bool
 	 */
 	private static function is_wkb( string $value ): bool {
 		if ( strlen( $value ) < 9 || ! in_array( $value[0], array( "\x00", "\x01" ), true ) ) {
@@ -452,8 +448,6 @@ class Playground_DB_Importer {
 	 * options table that does is used, preferring `wp_`.
 	 *
 	 * @param string $requested_prefix The prefix to use when its options table exists.
-	 *
-	 * @return string
 	 */
 	private function get_input_prefix( string $requested_prefix ): string {
 		$prefixes = array();
@@ -484,8 +478,6 @@ class Playground_DB_Importer {
 	 * Get the input table name without the prefix.
 	 *
 	 * @param string $table_name The table name.
-	 *
-	 * @return string
 	 */
 	private function get_input_table_name( string $table_name ): string {
 		return substr( $table_name, 0, strlen( $this->options['prefix'] ) ) === $this->options['prefix'] ?
@@ -497,8 +489,6 @@ class Playground_DB_Importer {
 	 * Get the output table name.
 	 *
 	 * @param string $table_name The table name.
-	 *
-	 * @return string
 	 */
 	private function get_output_table_name( string $table_name ): string {
 		// Add the temporary prefix, if needed.
@@ -733,8 +723,6 @@ class Playground_DB_Importer {
 	 * @param bool   $has_autoinc Whether the table has an AUTO_INCREMENT column.
 	 * @param array  $field_names The field names.
 	 * @param array  $formats     The field formats.
-	 *
-	 * @return array
 	 */
 	private function finish_table_types_map( string $table_name, array $map, bool $has_autoinc, array $field_names, array $formats ): array {
 		// Hot fix: add the missing index sizes. The fixes are listed under the `wp_` prefix.
@@ -764,8 +752,6 @@ class Playground_DB_Importer {
 	 * The table's spatial columns, by column position.
 	 *
 	 * @param array $map The columns and indices map.
-	 *
-	 * @return array
 	 */
 	private function get_geometry_columns( array $map ): array {
 		$geometry = array();
@@ -800,8 +786,6 @@ class Playground_DB_Importer {
 	 *
 	 * @param string $table_name The SQLite table name.
 	 * @param array  $map        The columns and indices map.
-	 *
-	 * @return array
 	 */
 	private function fit_column_lengths( string $table_name, array $map ): array {
 		if ( 1 !== $this->get_bytes_per_char() ) {
@@ -851,8 +835,6 @@ class Playground_DB_Importer {
 	 * Indexed columns are kept, since a TEXT column needs a prefix length to be indexed.
 	 *
 	 * @param array $map The columns and indices map.
-	 *
-	 * @return array
 	 */
 	private function fit_row_size( array $map ): array {
 		$mb       = $this->get_bytes_per_char();
@@ -923,8 +905,6 @@ class Playground_DB_Importer {
 	 * a long UNIQUE index as a hash.
 	 *
 	 * @param array $map The columns and indices map.
-	 *
-	 * @return array
 	 */
 	private function fit_index_size( array $map ): array {
 		$mb    = $this->get_bytes_per_char();
@@ -1025,8 +1005,6 @@ class Playground_DB_Importer {
 
 	/**
 	 * The bytes per character of the output charset.
-	 *
-	 * @return int
 	 */
 	private function get_bytes_per_char(): int {
 		$bytes_per_char = array(
@@ -1158,8 +1136,6 @@ class Playground_DB_Importer {
 	 * Get the SQLite type to MySQL format.
 	 *
 	 * @param string $type The SQLite type.
-	 *
-	 * @return string
 	 */
 	public function sqlite_type_to_format( string $type ): string {
 		switch ( $type ) {
@@ -1184,8 +1160,6 @@ class Playground_DB_Importer {
 	 * @see wp_get_db_schema $max_index_length for more info.
 	 *
 	 * @param array $key_map The key map.
-	 *
-	 * @return bool
 	 */
 	public function needs_191_limit( array $key_map ): bool {
 		if ( $key_map['sqlite_type'] !== 'text' ) {
@@ -1215,8 +1189,6 @@ class Playground_DB_Importer {
 	 * Get the table autoincrement value.
 	 *
 	 * @param string $table_name The table name.
-	 *
-	 * @return int
 	 */
 	private function get_table_autoincrement( $table_name ): int {
 		$query = $this->prepare( 'SELECT seq from ' . self::SQLITE_SEQUENCE_TABLE . ' WHERE name=%s', $table_name );
@@ -1226,8 +1198,6 @@ class Playground_DB_Importer {
 
 	/**
 	 * Get an export random file name.
-	 *
-	 * @return string
 	 */
 	public function get_tmp_file_name(): string {
 		// A random string to avoid collisions.
@@ -1312,8 +1282,6 @@ class Playground_DB_Importer {
 	 * Check if the table is valid.
 	 *
 	 * @param string $table_name The table name.
-	 *
-	 * @return bool
 	 */
 	public function is_valid_table( string $table_name ): bool {
 		// Skip SQLite internal tables.

@@ -25,7 +25,6 @@ function configure_home_url() {
  * @since 0.21.0
  *
  * @param array $data The script data passed by the assets package.
- * @return array
  */
 function inject_home_url_script_data( array $data ): array {
 	if ( ! Analytics::renders_dashboard() ) {

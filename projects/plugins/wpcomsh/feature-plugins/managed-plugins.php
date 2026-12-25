@@ -606,8 +606,6 @@ add_filter( 'site_transient_update_plugins', 'wpcomsh_remove_managed_plugins_fro
 /**
  * Save the list of managed plugins to an option after the active plugins are updated.
  * This is used to determine if a plugin is symlinked and should be auto-updated.
- *
- * @return void
  */
 function wpcomsh_update_managed_plugins(): void {
 	if ( ! function_exists( 'get_plugins' ) ) {
@@ -631,7 +629,6 @@ add_action( 'deleted_plugin', 'wpcomsh_update_managed_plugins', 100 );
  *
  * @param WP_Upgrader $upgrader The upgrader object.
  * @param array       $hook_extra Extra arguments passed to hooked filters.
- * @return void
  */
 function wpcomsh_handle_update_managed_plugins_list( $upgrader, $hook_extra ): void {
 	$is_plugin_operation = isset( $hook_extra['type'] ) && 'plugin' === $hook_extra['type'];

@@ -107,7 +107,6 @@ class View_Token {
 	 * the site's stored Jetpack blog token.
 	 *
 	 * @param int $blog_id WordPress.com blog ID of this site.
-	 * @return string
 	 */
 	private static function key( int $blog_id ): string {
 		if ( Constants::is_true( 'IS_WPCOM' ) ) {

@@ -197,8 +197,6 @@ class BruteForceProtectionLoginAttemptTokenTest extends WorDBless\BaseTestCase {
 
 	/**
 	 * Protect answers, and whether saved login attempts survive them.
-	 *
-	 * @return array
 	 */
 	public static function protect_answer_data_provider(): array {
 		return array(
@@ -250,8 +248,6 @@ class BruteForceProtectionLoginAttemptTokenTest extends WorDBless\BaseTestCase {
 
 	/**
 	 * Client IPs whose approved forms need a token.
-	 *
-	 * @return array
 	 */
 	public static function approved_form_data_provider(): array {
 		return array(
@@ -299,8 +295,6 @@ class BruteForceProtectionLoginAttemptTokenTest extends WorDBless\BaseTestCase {
 
 	/**
 	 * Login form states that must not receive a token.
-	 *
-	 * @return array
 	 */
 	public static function unapproved_form_data_provider(): array {
 		return array(

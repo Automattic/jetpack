@@ -7,8 +7,6 @@ use Automattic\Jetpack\Schema\Utils as Schema_Utils;
 class DS_Utils {
 	/**
 	 * Is the current environment a development environment?
-	 *
-	 * @return bool
 	 */
 	public static function is_debug(): bool {
 		return ( defined( 'DATASYNC_DEBUG' ) && \DATASYNC_DEBUG ) || Schema_Utils::is_debug();

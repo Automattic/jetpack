@@ -39,8 +39,6 @@ class Admin_Shell_Test extends TestCase {
 
 	/**
 	 * Register the flag the way the plugin does.
-	 *
-	 * @return void
 	 */
 	protected function setUp(): void {
 		parent::setUp();
@@ -50,8 +48,6 @@ class Admin_Shell_Test extends TestCase {
 
 	/**
 	 * Clear the registry, filters and query string.
-	 *
-	 * @return void
 	 */
 	protected function tearDown(): void {
 		Feature_Flags::reset();

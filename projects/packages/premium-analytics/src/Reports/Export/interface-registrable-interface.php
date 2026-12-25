@@ -20,8 +20,6 @@ interface Registrable_Interface {
 
 	/**
 	 * Register the hooks.
-	 *
-	 * @return void
 	 */
 	public function register(): void;
 }

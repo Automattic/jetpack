@@ -107,8 +107,6 @@ class Revenue_By_Customer_Type_Controller extends Abstract_Csv_Report_Controller
 
 	/**
 	 * Get the list of API fields needed for this report.
-	 *
-	 * @return array
 	 */
 	public function get_fields(): array {
 		return array(

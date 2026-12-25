@@ -52,8 +52,6 @@ class ReaderLinkTest extends WP_UnitTestCase {
 
 	/**
 	 * Activation outcomes.
-	 *
-	 * @return array
 	 */
 	public static function provide_activation_outcomes(): array {
 		return array(

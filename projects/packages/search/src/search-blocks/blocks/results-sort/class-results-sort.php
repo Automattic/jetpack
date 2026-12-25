@@ -57,7 +57,6 @@ class Results_Sort {
 	 * fallback matches `parse_url_sort()` and `DEFAULT_SORT_ORDER` in JS.
 	 *
 	 * @param array $attributes Block attributes.
-	 * @return string
 	 */
 	public static function normalize_default_sort( array $attributes ): string {
 		$candidate = (string) ( $attributes['defaultSort'] ?? 'relevance' );
@@ -112,7 +111,6 @@ class Results_Sort {
 	 * posts saved before the attribute existed).
 	 *
 	 * @param array $attributes Block attributes.
-	 * @return string
 	 */
 	public static function resolve_label( array $attributes ): string {
 		$label = trim( (string) ( $attributes['label'] ?? '' ) );

@@ -126,8 +126,6 @@ class Sales_By_Coupon_Controller extends Abstract_Csv_Report_Controller {
 
 	/**
 	 * Get the list of API fields needed for this report.
-	 *
-	 * @return array
 	 */
 	public function get_fields(): array {
 		return array(
@@ -145,8 +143,6 @@ class Sales_By_Coupon_Controller extends Abstract_Csv_Report_Controller {
 	 * Get the matching field for comparison data alignment.
 	 *
 	 * Uses coupon_code for ID-based merging in this ranked report.
-	 *
-	 * @return string|null
 	 */
 	public function get_matching_field(): ?string {
 		return 'coupon_code';
@@ -154,8 +150,6 @@ class Sales_By_Coupon_Controller extends Abstract_Csv_Report_Controller {
 
 	/**
 	 * Get the identifying fields that should be preserved in comparison data.
-	 *
-	 * @return array
 	 */
 	public function get_identifying_fields(): array {
 		return array( 'coupon_code' );

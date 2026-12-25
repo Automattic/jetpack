@@ -70,7 +70,6 @@ class CommandLoader implements CommandLoaderInterface {
 	 * Checks if a command exists.
 	 *
 	 * @param string $name Command name.
-	 * @return bool
 	 */
 	public function has( $name ): bool {
 		return $this->doHas( $name );
@@ -80,7 +79,6 @@ class CommandLoader implements CommandLoaderInterface {
 	 * Loads a command.
 	 *
 	 * @param string $name Command name.
-	 * @return Command
 	 * @throws CommandNotFoundException If the command is not found.
 	 */
 	public function get( $name ): Command {
