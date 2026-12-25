@@ -32,7 +32,7 @@ jp phan     packages/paypal-payments      # Static analysis
 `jp test php` does not accept passthrough options. To run a single PHPUnit class, invoke PHPUnit directly from this directory:
 
 ```bash
-php vendor/bin/phpunit --configuration phpunit.11.xml.dist --filter PayPal_OAuth_Test
+composer phpunit -- --filter PayPal_OAuth_Test
 ```
 
 The `wpcom/v2/paypal/platform/signup-link` endpoint lives in `plugins/jetpack` and needs a full WordPress environment:
