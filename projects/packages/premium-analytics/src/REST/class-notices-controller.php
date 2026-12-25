@@ -44,8 +44,6 @@ class Notices_Controller {
 
 	/**
 	 * Hook the controller's routes onto rest_api_init.
-	 *
-	 * @return void
 	 */
 	public static function register(): void {
 		$controller = new self();
@@ -54,8 +52,6 @@ class Notices_Controller {
 
 	/**
 	 * Register the notices route.
-	 *
-	 * @return void
 	 */
 	public function register_routes(): void {
 		register_rest_route(
@@ -96,8 +92,6 @@ class Notices_Controller {
 
 	/**
 	 * Whether the current user may read or change the dashboard notices: they are Stats notices.
-	 *
-	 * @return bool
 	 */
 	public function check_permission(): bool {
 		return Capabilities::current_user_can_view_stats();
@@ -107,8 +101,6 @@ class Notices_Controller {
 	 * Get the notices to show, with locally-derived flags merged in.
 	 *
 	 * @param WP_REST_Request $request Request object.
-	 *
-	 * @return array
 	 */
 	public function get_notices( WP_REST_Request $request ): array {
 		return ( new Notices() )->get_notices_to_show( null !== $request->get_param( 'force_refresh' ) );

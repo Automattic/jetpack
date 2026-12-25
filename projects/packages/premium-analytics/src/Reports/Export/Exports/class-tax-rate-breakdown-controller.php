@@ -177,8 +177,6 @@ class Tax_Rate_Breakdown_Controller extends Abstract_Csv_Report_Controller {
 
 	/**
 	 * Get the list of API fields needed for this report.
-	 *
-	 * @return array
 	 */
 	public function get_fields(): array {
 		return array(
@@ -218,8 +216,6 @@ class Tax_Rate_Breakdown_Controller extends Abstract_Csv_Report_Controller {
 	 * Get the matching field for comparison data alignment.
 	 *
 	 * Tax Rate Breakdown is a ranked report, so comparison data should be matched by tax_rate_id.
-	 *
-	 * @return string|null
 	 */
 	public function get_matching_field(): ?string {
 		return 'tax_rate_id';

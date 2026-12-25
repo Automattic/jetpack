@@ -106,8 +106,6 @@ class Csv_Export_Controller extends WC_REST_Controller implements Registrable_In
 
 	/**
 	 * Register the controller.
-	 *
-	 * @return void
 	 */
 	public function register(): void {
 		add_action( 'rest_api_init', array( $this, 'register_routes' ) );
@@ -115,8 +113,6 @@ class Csv_Export_Controller extends WC_REST_Controller implements Registrable_In
 
 	/**
 	 * Register REST API routes.
-	 *
-	 * @return void
 	 */
 	public function register_routes(): void {
 		$args = array(

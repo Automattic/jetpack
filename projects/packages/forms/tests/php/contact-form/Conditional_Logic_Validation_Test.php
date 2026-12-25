@@ -32,8 +32,6 @@ class Conditional_Logic_Validation_Test extends BaseTestCase {
 	 *
 	 * @param string $trigger_value   Value submitted for the trigger field.
 	 * @param string $dependent_value Value submitted for the dependent field.
-	 *
-	 * @return Contact_Form
 	 */
 	private function build_form( $trigger_value, $dependent_value ): Contact_Form {
 		$form = new Contact_Form( array( 'id' => 'cf-validation-test' ) );

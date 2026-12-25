@@ -10,8 +10,6 @@ declare( strict_types = 1 );
 
 /**
  * The current site's editor preferences meta key.
- *
- * @return string
  */
 function wpcom_editor_welcome_guides_meta_key(): string {
 	global $wpdb;
@@ -43,7 +41,6 @@ function wpcom_editor_welcome_guides_current_editor_scope(): ?string {
  *
  * @param string $scope Preferences scope.
  * @param string $guide Guide key.
- * @return void
  */
 function wpcom_editor_welcome_guides_record_suppressed( string $scope, string $guide ): void {
 	// The preferences are read several times per request; count each guide once.

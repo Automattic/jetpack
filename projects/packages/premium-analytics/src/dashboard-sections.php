@@ -72,7 +72,6 @@ function configure_dashboard_sections_script_data() {
  * @since 0.6.0
  *
  * @param array $data The script data passed by the assets package.
- * @return array
  */
 function inject_dashboard_sections_script_data( array $data ): array {
 	if ( ! isset( $data['premium_analytics'] ) || ! is_array( $data['premium_analytics'] ) ) {

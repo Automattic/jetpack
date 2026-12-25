@@ -81,7 +81,6 @@ class Proposal_Store {
 	 * Get a proposal by ID.
 	 *
 	 * @param int $proposal_id Proposal post ID.
-	 * @return array|null
 	 */
 	public static function get( int $proposal_id ): ?array {
 		self::register();
@@ -98,7 +97,6 @@ class Proposal_Store {
 	 * Get a proposal by its preview token. Numeric IDs are never accepted.
 	 *
 	 * @param string $uuid A v4 UUID.
-	 * @return array|null
 	 */
 	public static function get_by_uuid( string $uuid ): ?array {
 		if ( ! wp_is_uuid( $uuid, 4 ) ) {
@@ -266,7 +264,6 @@ class Proposal_Store {
 	 * @param array $data                Sanitized post data.
 	 * @param array $postarr             Post data.
 	 * @param array $unsanitized_postarr Post data before sanitizing.
-	 * @return array
 	 */
 	public static function preserve_payload( array $data, array $postarr, array $unsanitized_postarr ): array { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable -- Filter signature.
 		if ( self::POST_TYPE === $data['post_type'] && isset( $unsanitized_postarr['post_content'] ) ) {

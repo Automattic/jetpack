@@ -253,7 +253,6 @@ class Related_Posts_Abilities extends Registrar {
 	 * Reduce the rich Related Posts result to a high-signal summary.
 	 *
 	 * @param array $related Single related-post entry from get_for_post_id().
-	 * @return array
 	 */
 	private static function summarize_related_post( array $related ): array {
 		$id = isset( $related['id'] ) ? (int) $related['id'] : 0;

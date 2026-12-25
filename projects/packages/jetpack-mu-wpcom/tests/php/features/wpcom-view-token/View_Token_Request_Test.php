@@ -87,7 +87,6 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 	 *
 	 * @param int         $exp Expiry.
 	 * @param string|null $app App the token is bound to, or null for none.
-	 * @return string
 	 */
 	private static function mint( int $exp = 0, ?string $app = null ): string {
 		Jetpack_Options::update_option( 'blog_token', self::BLOG_TOKEN );
@@ -130,8 +129,6 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 
 	/**
 	 * Request URIs with a token, and what's left.
-	 *
-	 * @return array
 	 */
 	public static function provide_scrubbed_uris(): array {
 		return array(
@@ -206,8 +203,6 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 
 	/**
 	 * Requests that aren't in a frame.
-	 *
-	 * @return array
 	 */
 	public static function provide_unframed_destinations(): array {
 		return array(
@@ -281,8 +276,6 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 
 	/**
 	 * Requests that print the frame script, and the state each one reports.
-	 *
-	 * @return array
 	 */
 	public static function provide_frame_script_states(): array {
 		return array(
@@ -294,8 +287,6 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 
 	/**
 	 * Prints from both of the script's hooks, as a template with wp_head() and wp_footer() does.
-	 *
-	 * @return string
 	 */
 	private function printed_page_scripts(): string {
 		ob_start();
@@ -345,8 +336,6 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 
 	/**
 	 * Fetch Metadata and whether the cookie counts.
-	 *
-	 * @return array
 	 */
 	public static function provide_cookie_requests(): array {
 		return array(
@@ -406,8 +395,6 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 
 	/**
 	 * Token carriers and the cookie each response sets.
-	 *
-	 * @return array
 	 */
 	public static function provide_response_cookies(): array {
 		$attributes = 'Path=/; HttpOnly; Secure; SameSite=None; Partitioned';
@@ -456,8 +443,6 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 
 	/**
 	 * Requests that aren't front-end pages.
-	 *
-	 * @return array
 	 */
 	public static function provide_non_front_end_uris(): array {
 		return array(
@@ -492,8 +477,6 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 
 	/**
 	 * Host headers and whether a token counts on them.
-	 *
-	 * @return array
 	 */
 	public static function provide_hosts(): array {
 		return array(
@@ -519,8 +502,6 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 
 	/**
 	 * URLs and what carry() makes of them.
-	 *
-	 * @return array
 	 */
 	public static function provide_urls(): array {
 		return array(
@@ -559,8 +540,6 @@ class View_Token_Request_Test extends \WorDBless\BaseTestCase {
 
 	/**
 	 * Outgoing headers and the merged policies.
-	 *
-	 * @return array
 	 */
 	public static function provide_policies(): array {
 		return array(

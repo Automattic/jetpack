@@ -20,8 +20,6 @@ class Page_Handles_Test extends TestCase {
 
 	/**
 	 * Remove what the test set.
-	 *
-	 * @return void
 	 */
 	protected function tearDown(): void {
 		remove_all_filters( 'jetpack_admin_shell_members' );

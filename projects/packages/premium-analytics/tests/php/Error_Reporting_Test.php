@@ -241,8 +241,6 @@ class Error_Reporting_Test extends BaseTestCase {
 
 	/**
 	 * Runs the filter callback and returns the error reporting config.
-	 *
-	 * @return array
 	 */
 	private function get_config(): array {
 		$data = add_error_reporting_script_data( array( 'premium_analytics' => array( 'has_videopress' => true ) ) );

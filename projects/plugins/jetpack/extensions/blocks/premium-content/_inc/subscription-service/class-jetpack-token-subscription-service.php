@@ -58,8 +58,6 @@ class Jetpack_Token_Subscription_Service extends Abstract_Token_Subscription_Ser
 
 	/**
 	 * Returns true if the current authenticated user has a pending subscription to the current site.
-	 *
-	 * @return bool
 	 */
 	public function is_current_user_pending_subscriber(): bool {
 

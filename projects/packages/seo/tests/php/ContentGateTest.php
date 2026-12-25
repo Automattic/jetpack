@@ -25,8 +25,6 @@ class ContentGateTest extends SeoTestCase {
 
 	/**
 	 * Drop the meta this test writes so it cannot reach another class's fixture.
-	 *
-	 * @return void
 	 */
 	protected function tearDown(): void {
 		foreach ( $this->created_post_ids as $post_id ) {
@@ -299,7 +297,6 @@ class ContentGateTest extends SeoTestCase {
 	 * Insert a published post.
 	 *
 	 * @param array $fields Post fields.
-	 * @return WP_Post
 	 */
 	private function make_post( array $fields = array() ): WP_Post {
 		$post_id = wp_insert_post(

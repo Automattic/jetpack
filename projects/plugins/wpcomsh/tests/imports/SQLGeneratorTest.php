@@ -31,8 +31,6 @@ class SQLGeneratorTest extends WP_UnitTestCase {
 
 	/**
 	 * Clear values for each test.
-	 *
-	 * @return void
 	 */
 	public function tearDown(): void {
 		if ( $this->generator ) {

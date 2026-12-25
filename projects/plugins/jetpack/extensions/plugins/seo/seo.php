@@ -59,8 +59,6 @@ add_filter(
  * SEO tools should be hidden from non-admins if the module is not active.
  *
  * @since 14.6
- *
- * @return bool
  */
 function is_seo_tools_disabled(): bool {
 	// Hidden from everyone while the SEO switch holds SEO Tools off.

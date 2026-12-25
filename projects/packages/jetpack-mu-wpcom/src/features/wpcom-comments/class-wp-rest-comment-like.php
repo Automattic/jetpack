@@ -55,8 +55,6 @@ class WP_REST_Comment_Like extends WP_REST_Controller {
 
 	/**
 	 * Permission callback.
-	 *
-	 * @return bool
 	 */
 	public function permission_callback(): bool {
 		return is_user_logged_in();

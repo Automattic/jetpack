@@ -97,8 +97,6 @@ class WordAds_Smart {
 	 * Main Class Instance.
 	 *
 	 * Ensures only one instance of WordAds_Smart is loaded or can be loaded.
-	 *
-	 * @return WordAds_Smart
 	 */
 	public static function instance(): self {
 		if ( null === self::$instance ) {
@@ -305,8 +303,6 @@ class WordAds_Smart {
 
 	/**
 	 * Enable formats by post types and the display options.
-	 *
-	 * @return void
 	 */
 	private function enable_formats(): void {
 		$this->formats['top']['enabled']                  = $this->params->options['enable_header_ad'];
@@ -318,8 +314,6 @@ class WordAds_Smart {
 
 	/**
 	 * Allow format enabled override from query string, eg. ?inline=true.
-	 *
-	 * @return void
 	 */
 	private function override_formats_from_query_string(): void {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended

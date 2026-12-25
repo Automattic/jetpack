@@ -18,8 +18,6 @@ class SchemaNodeIdsTest extends TestCase {
 
 	/**
 	 * Remove the home_url filter a test added so it doesn't leak across the process.
-	 *
-	 * @return void
 	 */
 	protected function tearDown(): void {
 		remove_all_filters( 'home_url' );

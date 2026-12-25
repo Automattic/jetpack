@@ -55,8 +55,6 @@ class WPCOM_JSON_API_Rest_Parity_Coverage_Test extends WP_UnitTestCase {
 	 * One data set per REST-enabled simple GET endpoint. Captures the endpoint object itself --
 	 * the shared registry can be overwritten by other tests, so re-resolving by path later is unsafe.
 	 *
-	 * @return array
-	 *
 	 * @phan-suppress PhanTypeArraySuspicious -- $api->endpoints is a map of method => endpoint.
 	 */
 	public static function simple_get_endpoints_provider(): array {

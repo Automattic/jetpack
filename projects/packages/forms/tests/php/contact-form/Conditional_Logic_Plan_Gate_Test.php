@@ -32,7 +32,6 @@ class Conditional_Logic_Plan_Gate_Test extends BaseTestCase {
 	 * value set so the dependent field would be hidden if the feature were on.
 	 *
 	 * @param bool $available Whether the site's plan includes conditional logic.
-	 * @return Contact_Form
 	 */
 	private function build_form( bool $available = true ): Contact_Form {
 		// Before the fields: constructing them already consults the gate.

@@ -26,7 +26,6 @@ class Filter_Date {
 	 * Derive the filter key.
 	 *
 	 * @param array $_attributes Unused; kept for helper-registry shape.
-	 * @return string
 	 */
 	public static function derive_filter_key( array $_attributes ): string {
 		unset( $_attributes ); // Satisfy VariableAnalysis sniff.
@@ -35,8 +34,6 @@ class Filter_Date {
 
 	/**
 	 * Default group label.
-	 *
-	 * @return string
 	 */
 	public static function default_label(): string {
 		return __( 'Date', 'jetpack-search-pkg' );
@@ -71,7 +68,6 @@ class Filter_Date {
 	 * Normalize interval to 'year' | 'month'.
 	 *
 	 * @param mixed $value Raw attribute value.
-	 * @return string
 	 */
 	public static function normalize_interval( $value ): string {
 		$value = (string) $value;

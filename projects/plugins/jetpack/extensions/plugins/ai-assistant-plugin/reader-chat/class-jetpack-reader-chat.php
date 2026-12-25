@@ -47,8 +47,6 @@ class Jetpack_Reader_Chat {
 
 	/**
 	 * Initialize hooks.
-	 *
-	 * @return void
 	 */
 	public static function init(): void {
 		// Register the setting unconditionally so the Search REST endpoint can
@@ -91,8 +89,6 @@ class Jetpack_Reader_Chat {
 	 * Register the reader_chat option so Search settings can read and write it.
 	 *
 	 * @since 15.9
-	 *
-	 * @return void
 	 */
 	public static function register_settings(): void {
 		register_setting(
@@ -114,8 +110,6 @@ class Jetpack_Reader_Chat {
 	 * can only enforce it through the synced `reader_chat_query_filter` option.
 	 *
 	 * @since 16.5
-	 *
-	 * @return void
 	 */
 	public static function sync_query_filter_option(): void {
 		/**
@@ -174,8 +168,6 @@ class Jetpack_Reader_Chat {
 	 * posts). Skips admin, feeds, and AJAX to keep the bundle off contexts
 	 * where the chat UI doesn't belong. currentPost in the config is only
 	 * populated on singular views — stream views get general suggestions.
-	 *
-	 * @return void
 	 */
 	public static function enqueue_scripts(): void {
 		if ( is_admin() || is_feed() || wp_doing_ajax() ) {
@@ -365,8 +357,6 @@ JS;
 	 * Render the mount div in the footer.
 	 *
 	 * Only outputs the div when the script was successfully enqueued.
-	 *
-	 * @return void
 	 */
 	public static function render_mount_div(): void {
 		if ( ! wp_script_is( 'jetpack-reader-chat' ) ) {
@@ -593,8 +583,6 @@ JS;
 
 	/**
 	 * Check whether AI features are available for this site.
-	 *
-	 * @return bool
 	 */
 	private static function has_ai_features(): bool {
 		$host = new Host();
@@ -614,8 +602,6 @@ JS;
 	 * Uses WordPress.com's local Search plan source on Simple sites. Elsewhere,
 	 * uses the cached Jetpack Search plan option instead of forcing a remote
 	 * refresh on public frontend requests.
-	 *
-	 * @return bool
 	 */
 	private static function has_search_plan_access(): bool {
 		$plan_access = apply_filters( 'jetpack_reader_chat_has_search_plan_access', null );
@@ -664,8 +650,6 @@ JS;
 	 *
 	 * Matches the pattern used in Jetpack_AI_Sidebar::is_dev_mode().
 	 * IMPORTANT: Only use for feature gating, not authorization.
-	 *
-	 * @return bool
 	 */
 	private static function is_dev_mode(): bool {
 		$domain = wp_parse_url( get_site_url(), PHP_URL_HOST );

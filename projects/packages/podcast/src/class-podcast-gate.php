@@ -41,8 +41,6 @@ class Podcast_Gate {
 
 	/**
 	 * Whether the current site can use the paid podcast surfaces.
-	 *
-	 * @return bool
 	 */
 	public static function has_product_access(): bool {
 		if ( ! ( new Host() )->is_wpcom_platform() ) {
@@ -63,8 +61,6 @@ class Podcast_Gate {
 
 	/**
 	 * The plan slug offered by the editor's upgrade prompt.
-	 *
-	 * @return string
 	 */
 	public static function get_required_plan_slug(): string {
 		if ( ( new Host() )->is_wpcom_platform() ) {

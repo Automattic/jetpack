@@ -19,8 +19,6 @@ class Editor_Abilities_Test extends \WorDBless\BaseTestCase {
 
 	/**
 	 * The ability names.
-	 *
-	 * @return array
 	 */
 	public static function ability_names(): array {
 		return array(

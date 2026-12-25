@@ -20,7 +20,6 @@ namespace Automattic\Jetpack\Jetpack_Mu_Wpcom\Blog_Privacy;
  *
  * @param string $output The contents of robots.txt.
  * @param bool   $public Whether the site is considered public.
- * @return string
  */
 function robots_txt( $output, $public ): string {
 	if ( ! is_string( $output ) ) {

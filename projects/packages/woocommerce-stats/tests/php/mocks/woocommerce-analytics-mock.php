@@ -27,7 +27,6 @@ if ( ! class_exists( FeaturesUtil::class ) ) {
 		 * Whether a feature is on.
 		 *
 		 * @param string $feature_id Feature id.
-		 * @return bool
 		 */
 		public static function feature_is_enabled( string $feature_id ): bool {
 			if ( 'fulfillments' === $feature_id ) {

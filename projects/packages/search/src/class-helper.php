@@ -1160,7 +1160,6 @@ class Helper {
 	 *
 	 * @param array      $api_query_args API query arguments.
 	 * @param array|null $options        Filtered `jetpack_instant_search_options` value. Defaults to `generate_initial_javascript_state()`.
-	 * @return array
 	 */
 	public static function apply_instant_search_query_options_to_api_args( array $api_query_args, ?array $options = null ): array {
 		if ( null === $options ) {

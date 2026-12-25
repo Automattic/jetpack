@@ -234,7 +234,6 @@ class Filter_Static {
 	 *
 	 * @param array<string, mixed> $entry      Normalized server-config entry.
 	 * @param array<string, mixed> $attributes Block attributes.
-	 * @return string
 	 */
 	public static function derive_label( array $entry, array $attributes ): string {
 		$override = sanitize_text_field( (string) ( $attributes['label'] ?? '' ) );

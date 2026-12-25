@@ -24,8 +24,6 @@ class Media_Library_Test extends TestCase {
 
 	/**
 	 * Start each test with nothing printed yet.
-	 *
-	 * @return void
 	 */
 	protected function setUp(): void {
 		parent::setUp();
@@ -35,8 +33,6 @@ class Media_Library_Test extends TestCase {
 
 	/**
 	 * Remove what the tests hooked.
-	 *
-	 * @return void
 	 */
 	protected function tearDown(): void {
 		remove_all_actions( 'print_media_templates' );

@@ -130,7 +130,6 @@ class Proposals {
 	 * A proposal in brief, for lists.
 	 *
 	 * @param array $proposal Proposal.
-	 * @return array
 	 */
 	public static function to_summary( array $proposal ): array {
 		return array(
@@ -543,7 +542,6 @@ class Proposals {
 	 *
 	 * @param array $proposal Proposal.
 	 * @param array $warnings Warnings from create() or update().
-	 * @return array
 	 */
 	public static function to_response( array $proposal, array $warnings = array() ): array {
 		$handlers = self::handlers();
@@ -748,7 +746,6 @@ class Proposals {
 	 * @param string $action  applying, applied or rejected.
 	 * @param string $hash    Hash of the version acted on.
 	 * @param array  $context Optional `client` and `agent` names.
-	 * @return array
 	 */
 	private static function review_record( string $action, string $hash, array $context ): array {
 		$record = array(

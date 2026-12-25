@@ -29,7 +29,6 @@ class Expiry_Wpcom {
 	 *
 	 * @param string   $cache_key Transient name.
 	 * @param callable $lookup    Returns the answer, or null when it could not be established.
-	 * @return string|null
 	 */
 	public static function remember( string $cache_key, callable $lookup ): ?string {
 		$cached = get_transient( $cache_key );

@@ -27,7 +27,6 @@ trait IsTestClassTrait {
 	 * @param File      $phpcsFile PHPCS File object.
 	 * @param int|false $stackPtr PHPCS stack token pointer to a T_CLASS or to something with a T_CLASS condition.
 	 *   If not given, the first T_CLASS token in the file will be checked.
-	 * @return bool
 	 */
 	private function isTestFile( File $phpcsFile, $stackPtr = false ): bool {
 		$filename = $phpcsFile->getFilename();
@@ -69,7 +68,6 @@ trait IsTestClassTrait {
 	 *
 	 * @param File      $phpcsFile PHPCS File object.
 	 * @param int|false $classToken PHPCS stack token pointer. Should point at a T_CLASS token.
-	 * @return bool
 	 */
 	private function isTestClass( File $phpcsFile, $classToken ): bool {
 		$tokens = $phpcsFile->getTokens();

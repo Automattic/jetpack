@@ -95,8 +95,6 @@ class SQL_Importer {
 	 *
 	 * @param string[] $output   Lines of output.
 	 * @param int|null $fallback The pipeline's exit status, used if the marker is missing.
-	 *
-	 * @return int
 	 */
 	private static function pop_exit_status( array &$output, $fallback ): int {
 		$last = end( $output );
@@ -115,8 +113,6 @@ class SQL_Importer {
 	 * Prefers mysql's ERROR lines, since some hosts echo the failing statement before them.
 	 *
 	 * @param string[] $output Lines of output.
-	 *
-	 * @return string
 	 */
 	private static function get_error_details( array $output ): string {
 		$lines = array_filter(

@@ -50,8 +50,6 @@ class Social_Abilities extends Registrar {
 
 	/**
 	 * Return the ability category slug.
-	 *
-	 * @return string
 	 */
 	public static function get_category_slug(): string {
 		return 'jetpack-social';
@@ -59,8 +57,6 @@ class Social_Abilities extends Registrar {
 
 	/**
 	 * Return the ability category definition.
-	 *
-	 * @return array
 	 */
 	public static function get_category_definition(): array {
 		return array(
@@ -95,8 +91,6 @@ class Social_Abilities extends Registrar {
 
 	/**
 	 * Is Jetpack Social sharing turned on for this site?
-	 *
-	 * @return bool
 	 */
 	private static function social_is_on(): bool {
 		/**
@@ -352,8 +346,6 @@ class Social_Abilities extends Registrar {
 
 	/**
 	 * Output schema for one connection.
-	 *
-	 * @return array
 	 */
 	private static function connection_schema(): array {
 		return array(
@@ -373,8 +365,6 @@ class Social_Abilities extends Registrar {
 
 	/**
 	 * Can the current user use Jetpack Social data (connections and shares)?
-	 *
-	 * @return bool
 	 */
 	public static function can_view_connections(): bool {
 		return Publicize_Utils::current_user_can_access_publicize_data();
@@ -642,7 +632,6 @@ class Social_Abilities extends Registrar {
 	 *
 	 * @param array $items Full list.
 	 * @param array $input Ability input.
-	 * @return array
 	 */
 	private static function page_of( array $items, array $input ): array {
 		// Schema defaults are not filled in, and direct callers skip schema validation.
@@ -657,7 +646,6 @@ class Social_Abilities extends Registrar {
 	 * Format a Unix timestamp as an ISO 8601 date in UTC, or null when there is none.
 	 *
 	 * @param mixed $timestamp Unix timestamp in seconds.
-	 * @return string|null
 	 */
 	private static function iso_date( $timestamp ): ?string {
 		return (int) $timestamp > 0 ? gmdate( 'c', (int) $timestamp ) : null;
@@ -667,7 +655,6 @@ class Social_Abilities extends Registrar {
 	 * Does Jetpack Social share posts of this type?
 	 *
 	 * @param string $post_type Post type.
-	 * @return bool
 	 */
 	private static function post_type_is_shareable( string $post_type ): bool {
 		// Same rule as Publicize_Base::post_type_is_publicizeable(); reading the global $publicize here widens Phan's type for it.
@@ -678,7 +665,6 @@ class Social_Abilities extends Registrar {
 	 * Is this connection id in the list the current user can see?
 	 *
 	 * @param int $connection_id Connection id.
-	 * @return bool
 	 */
 	private static function connection_is_listed( int $connection_id ): bool {
 		$items = self::dispatch( new WP_REST_Request( 'GET', self::CONNECTIONS_ROUTE ) );

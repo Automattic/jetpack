@@ -188,7 +188,6 @@ final class Status_Controller extends Controller {
 	 *
 	 * @param string $feature One of the `Placement_Section::FEATURE_*` constants.
 	 * @param string $state   The `Section_State` constant that offers the action.
-	 * @return WP_Error|null
 	 */
 	private static function refuse_unless( string $feature, string $state ): ?WP_Error {
 		$is_likes = Placement_Section::FEATURE_LIKES === $feature;

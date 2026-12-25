@@ -611,7 +611,6 @@ function configure_stats_plan_gates() {
  * @since 0.13.0
  *
  * @param array $data The script data passed by the assets package.
- * @return array
  */
 function inject_stats_plan_gates_script_data( array $data ): array {
 	// Script data prints on every Jetpack admin page; only the dashboard reads the gates.

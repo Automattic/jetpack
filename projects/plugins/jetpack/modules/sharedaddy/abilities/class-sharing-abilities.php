@@ -433,8 +433,6 @@ class Sharing_Abilities extends Registrar {
 
 	/**
 	 * The stored value behind each field, normalized for comparison.
-	 *
-	 * @return array
 	 */
 	private static function stored_settings(): array {
 		$services = get_option( 'sharing-services' );

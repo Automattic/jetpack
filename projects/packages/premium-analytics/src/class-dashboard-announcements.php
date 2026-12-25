@@ -59,7 +59,6 @@ class Dashboard_Announcements {
 	 * Tell the dashboard's client whether to mount the What's new surface.
 	 *
 	 * @param array $data The script data passed by the assets package.
-	 * @return array
 	 */
 	public static function add_script_data( array $data ): array {
 		if ( ! isset( $data['premium_analytics'] ) || ! is_array( $data['premium_analytics'] ) ) {

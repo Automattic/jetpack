@@ -621,7 +621,6 @@ class Customize_Feed {
 	 * action and so can't lean on `maybe_register_feed_hooks()`.
 	 *
 	 * @param \WP_Query $query Query to inspect.
-	 * @return bool
 	 */
 	private static function is_podcast_feed_query( $query ): bool {
 		if ( ! $query->is_main_query() || ! $query->is_feed() || ! $query->is_category() ) {
@@ -639,8 +638,6 @@ class Customize_Feed {
 	 * Stored explicit value, normalized to the `'true'`/`'false'` strings the
 	 * iTunes spec requires. Reuses `Settings::sanitize_explicit`
 	 * so legacy `'yes'`/`'no'`/`'clean'` and modern boolean storage both work.
-	 *
-	 * @return string
 	 */
 	public static function explicit_string(): string {
 		return Settings::sanitize_explicit( get_option( 'podcasting_explicit', false ) ) ? 'true' : 'false';
@@ -649,8 +646,6 @@ class Customize_Feed {
 	/**
 	 * Show-level cover image URL — `Settings::raw_show_image_url()` routed
 	 * through Photon at 3000×3000 when available.
-	 *
-	 * @return string
 	 */
 	private static function show_image_url(): string {
 		$url = Settings::raw_show_image_url();
@@ -668,7 +663,6 @@ class Customize_Feed {
 	 *                             `wpcom_podcasting_tracked_blog_id` filter).
 	 * @param int    $post_id      Episode post ID.
 	 * @param string $original_url Original enclosure URL — extension is pulled from here.
-	 * @return string
 	 */
 	private static function build_stats_url( int $blog_id, int $post_id, string $original_url ): string {
 		$path = (string) wp_parse_url( $original_url, PHP_URL_PATH );
@@ -688,7 +682,6 @@ class Customize_Feed {
 	 * Resolve the configured podcast category ID.
 	 *
 	 * @see Settings::resolve_category_id()
-	 * @return int
 	 */
 	public static function resolve_category_id(): int {
 		return Settings::resolve_category_id();
@@ -700,7 +693,6 @@ class Customize_Feed {
 	 * cover when the block doesn't supply its own.
 	 *
 	 * @param int $post_id Episode post ID.
-	 * @return string
 	 */
 	private static function episode_image_url( int $post_id ): string {
 		if ( ! has_post_thumbnail( $post_id ) ) {
@@ -720,7 +712,6 @@ class Customize_Feed {
 	 * 1400–3000 px square art and rejects non-square covers.
 	 *
 	 * @param string $url Image URL.
-	 * @return string
 	 */
 	public static function maybe_photon( string $url ): string {
 		if ( ! function_exists( 'jetpack_photon_url' ) ) {

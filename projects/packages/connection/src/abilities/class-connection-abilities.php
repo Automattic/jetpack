@@ -130,8 +130,6 @@ class Connection_Abilities extends Registrar {
 	 * but subscribers and contributors have no legitimate need to inspect it.
 	 * Gating on `jetpack_admin_page` aligns with how {@see Modules_Abilities}
 	 * scopes its read.
-	 *
-	 * @return bool
 	 */
 	public static function can_view_connection(): bool {
 		return current_user_can( 'jetpack_admin_page' );
@@ -181,8 +179,6 @@ class Connection_Abilities extends Registrar {
 	/**
 	 * Return a Connection_Manager instance. Filterable for tests so they can
 	 * inject a partial mock without having to seed Jetpack_Options + tokens.
-	 *
-	 * @return Connection_Manager
 	 */
 	protected static function get_manager(): Connection_Manager {
 		/**
@@ -213,8 +209,6 @@ class Connection_Abilities extends Registrar {
 	 * for the file directly (rather than a `class_exists()` on the registry)
 	 * because the file is what actually serves the URL — if it isn't on
 	 * disk, the redirect 404s regardless of which classes have loaded.
-	 *
-	 * @return string
 	 */
 	private static function registration_url(): string {
 		if ( defined( 'ABSPATH' ) && file_exists( ABSPATH . 'wp-admin/options-connectors.php' ) ) {

@@ -272,8 +272,6 @@ class Backup_Import_Manager {
 	 * Updates the deployment status option.
 	 *
 	 * @param array $content The contents to be merged to the existing option.
-	 *
-	 * @return bool
 	 */
 	private function update_status( array $content ): bool {
 		$existing = \get_option( self::$backup_import_status_option, array() );

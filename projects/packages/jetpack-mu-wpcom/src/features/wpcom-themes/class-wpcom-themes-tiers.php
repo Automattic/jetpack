@@ -83,7 +83,6 @@ class WPCom_Themes_Tiers {
 	 * The capability name gating a tier.
 	 *
 	 * @param string $tier Tier slug.
-	 * @return string
 	 */
 	public static function feature_for( string $tier ): string {
 		return $tier . '-themes';

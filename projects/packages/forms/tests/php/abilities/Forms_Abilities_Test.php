@@ -1732,7 +1732,6 @@ class Forms_Abilities_Test extends BaseTestCase {
 	 *
 	 * @param array    $attrs  Contact-form block attributes.
 	 * @param string[] $fields Fields as `type:label`.
-	 * @return string
 	 */
 	private static function form_markup( array $attrs, array $fields ): string {
 		$markup = '<!-- wp:jetpack/contact-form ' . ( $attrs ? wp_json_encode( $attrs, JSON_UNESCAPED_SLASHES ) . ' ' : '' ) . '-->';
@@ -1750,7 +1749,6 @@ class Forms_Abilities_Test extends BaseTestCase {
 	 *
 	 * @param array  $attrs Contact-form block attributes.
 	 * @param string $inner Markup of the blocks inside the form.
-	 * @return string
 	 */
 	private static function form_holding( array $attrs, string $inner ): string {
 		return str_replace( '<!-- /wp', $inner . '<!-- /wp', self::form_markup( $attrs, array() ) );
@@ -1761,7 +1759,6 @@ class Forms_Abilities_Test extends BaseTestCase {
 	 *
 	 * @param int    $form_id Form post ID.
 	 * @param string $content Content to send.
-	 * @return array
 	 */
 	private static function content_args( int $form_id, string $content ): array {
 		return array(
@@ -1775,7 +1772,6 @@ class Forms_Abilities_Test extends BaseTestCase {
 	 * Wrap block markup in a group block.
 	 *
 	 * @param string $markup Block markup.
-	 * @return string
 	 */
 	private static function in_group( string $markup ): string {
 		return '<!-- wp:group --><div class="wp-block-group">' . $markup . '</div><!-- /wp:group -->';
@@ -1783,8 +1779,6 @@ class Forms_Abilities_Test extends BaseTestCase {
 
 	/**
 	 * Contact-form attributes with the notification email set, and a redirect and a setting update-form never change.
-	 *
-	 * @return array
 	 */
 	private static function stored_settings(): array {
 		return array(
@@ -1797,8 +1791,6 @@ class Forms_Abilities_Test extends BaseTestCase {
 
 	/**
 	 * Contact-form attributes with every message set.
-	 *
-	 * @return array
 	 */
 	private static function stored_messages(): array {
 		return array(
@@ -1812,7 +1804,6 @@ class Forms_Abilities_Test extends BaseTestCase {
 	 * Stored content of a form.
 	 *
 	 * @param int $form_id Form post ID.
-	 * @return string
 	 */
 	private static function stored_content( int $form_id ): string {
 		return get_post( $form_id )->post_content;
@@ -1822,7 +1813,6 @@ class Forms_Abilities_Test extends BaseTestCase {
 	 * Attributes of the first contact-form block a form stores.
 	 *
 	 * @param int $form_id Form post ID.
-	 * @return array
 	 */
 	private static function stored_form_attributes( int $form_id ): array {
 		return parse_blocks( self::stored_content( $form_id ) )[0]['attrs'];
@@ -1842,7 +1832,6 @@ class Forms_Abilities_Test extends BaseTestCase {
 	 * Register the Forms abilities and return one.
 	 *
 	 * @param string $name Ability name.
-	 * @return \WP_Ability
 	 */
 	private function ability( string $name ): \WP_Ability {
 		if ( ! function_exists( 'wp_get_ability' ) ) {

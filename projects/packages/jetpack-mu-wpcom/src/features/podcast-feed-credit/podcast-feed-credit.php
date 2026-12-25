@@ -94,8 +94,6 @@ function wpcom_podcast_feed_credit_append_to_content( $content ) {
 
 /**
  * Plain-text credit, for `<description>` and `<itunes:summary>`.
- *
- * @return string
  */
 function wpcom_podcast_feed_credit_text(): string {
 	$title = wpcom_podcast_feed_credit_show_title();

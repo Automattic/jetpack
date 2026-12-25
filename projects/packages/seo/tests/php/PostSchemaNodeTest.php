@@ -43,7 +43,6 @@ class PostSchemaNodeTest extends TestCase {
 	 * Build a WP_Post from a field overrides array, with sensible publish defaults.
 	 *
 	 * @param array $fields Field overrides.
-	 * @return WP_Post
 	 */
 	private function make_post( array $fields = array() ): WP_Post {
 		return new WP_Post(

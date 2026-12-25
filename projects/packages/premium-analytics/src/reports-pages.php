@@ -68,7 +68,6 @@ function configure_reports_pages_script_data() {
  * Adds `premium_analytics.reports_pages` to the dashboard's script data; other admin screens get nothing.
  *
  * @param array $data Script data.
- * @return array
  */
 function inject_reports_pages_script_data( array $data ): array {
 	if ( ! Analytics::renders_dashboard() ) {

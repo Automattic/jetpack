@@ -47,7 +47,6 @@ class Expiry_Data {
 	 * The plan purchase with the latest expiry; add-ons and domains are skipped.
 	 *
 	 * @param array<int,object>|null $purchases List of purchase objects.
-	 * @return object|null
 	 */
 	public static function pick_primary_plan_purchase( $purchases ): ?object {
 		$plans = array_filter( (array) $purchases, array( self::class, 'is_plan_purchase' ) );

@@ -82,29 +82,21 @@ abstract class Singleton_Template_Cpt {
 
 	/**
 	 * Default title for the singleton on first creation.
-	 *
-	 * @return string
 	 */
 	abstract protected static function post_title(): string;
 
 	/**
 	 * Initial `post_content` for the singleton. Called only during lazy creation.
-	 *
-	 * @return string
 	 */
 	abstract protected static function read_seed_content(): string;
 
 	/**
 	 * `wp_die()` copy for non-admin editor-URL attempts.
-	 *
-	 * @return string
 	 */
 	abstract protected static function forbidden_message(): string;
 
 	/**
 	 * `wp_die()` copy when singleton creation fails (e.g. `wp_insert_post()` WP_Error).
-	 *
-	 * @return string
 	 */
 	abstract protected static function create_failure_message(): string;
 
@@ -222,8 +214,6 @@ abstract class Singleton_Template_Cpt {
 	/**
 	 * Singleton post content, or `null` if no customization exists (callers
 	 * fall back to the bundled template). Memoized per-request.
-	 *
-	 * @return string|null
 	 */
 	public static function get_customized_content(): ?string {
 		if ( array_key_exists( static::class, self::$caches ) ) {
@@ -248,8 +238,6 @@ abstract class Singleton_Template_Cpt {
 
 	/**
 	 * Singleton post ID, or 0 if no customization exists yet.
-	 *
-	 * @return int
 	 */
 	public static function get_post_id(): int {
 		return (int) get_option( static::OPTION_POST_ID, 0 );
@@ -259,8 +247,6 @@ abstract class Singleton_Template_Cpt {
 	 * Whether a live customization exists — option set AND not trashed. The
 	 * trash check matters because `show_ui` is on, so an admin could trash
 	 * the singleton from the post-list while the option still points at it.
-	 *
-	 * @return bool
 	 */
 	public static function is_customized(): bool {
 		$post_id = static::get_post_id();
@@ -279,8 +265,6 @@ abstract class Singleton_Template_Cpt {
 	 * the returned string has raw `&` separators, not `&amp;`. React/JSX
 	 * doesn't HTML-decode attribute values, so encoded amps would round-trip
 	 * into the URL bar verbatim and break `$_GET` parsing.
-	 *
-	 * @return string
 	 */
 	public static function get_editor_url(): string {
 		return add_query_arg(

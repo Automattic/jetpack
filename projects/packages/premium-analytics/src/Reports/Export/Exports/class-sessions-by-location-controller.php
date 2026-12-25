@@ -141,8 +141,6 @@ class Sessions_By_Location_Controller extends Abstract_Csv_Report_Controller {
 
 	/**
 	 * Get the list of API fields needed for this report.
-	 *
-	 * @return array
 	 */
 	public function get_fields(): array {
 		return array(
@@ -157,8 +155,6 @@ class Sessions_By_Location_Controller extends Abstract_Csv_Report_Controller {
 	 * Get the matching field for comparison data alignment.
 	 *
 	 * Sessions by Location is a ranked report, so comparison data should be matched by country_code.
-	 *
-	 * @return string|null
 	 */
 	public function get_matching_field(): ?string {
 		return 'country_code';

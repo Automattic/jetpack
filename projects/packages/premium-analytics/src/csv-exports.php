@@ -27,7 +27,6 @@ function configure_csv_exports() {
  * Injects the CSV export flag into JetpackScriptData.
  *
  * @param array $data The script data passed by the assets package.
- * @return array
  */
 function inject_csv_exports_script_data( array $data ): array {
 	if ( ! isset( $data['premium_analytics'] ) || ! is_array( $data['premium_analytics'] ) ) {

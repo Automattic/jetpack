@@ -47,7 +47,6 @@ class View_Token_Test extends \WorDBless\BaseTestCase {
 	 * @param array  $claims Claims to override.
 	 * @param string $secret Secret the key is derived from.
 	 * @param mixed  $alg    Header algorithm.
-	 * @return string
 	 */
 	private static function mint( array $claims = array(), string $secret = self::BLOG_TOKEN, $alg = 'HS256' ): string {
 		$claims = array_merge(
@@ -71,8 +70,6 @@ class View_Token_Test extends \WorDBless\BaseTestCase {
 
 	/**
 	 * Tokens and the error each one gets ('' for valid).
-	 *
-	 * @return array
 	 */
 	public static function provide_tokens(): array {
 		$valid = explode( '.', self::mint() );

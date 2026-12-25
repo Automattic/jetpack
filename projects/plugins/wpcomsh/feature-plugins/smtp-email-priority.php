@@ -29,7 +29,6 @@ const WPCOMSH_SMTP_LEVEL_LOCAL_PRIORITY = 5;
  * Add the custom email priority SMTP header if that's something we need for this site.
  *
  * @param \PHPMailer\PHPMailer\PHPMailer $phpmailer The current PHPMailer instance, which is passed by reference.
- * @return void
  * @throws \PHPMailer\PHPMailer\Exception Exception may be thrown by the {@see PHP_Mailer::addCustomHeader()} function.
  */
 function wpcomsh_smtp_add_priority_header( $phpmailer ): void {

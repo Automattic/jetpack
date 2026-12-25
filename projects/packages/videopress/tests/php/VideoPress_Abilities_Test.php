@@ -249,7 +249,6 @@ class VideoPress_Abilities_Test extends BaseTestCase {
 	 * @param string $content Post content.
 	 * @param string $status  Post status.
 	 * @param string $type    Post type.
-	 * @return int
 	 */
 	private function add_post( string $content, string $status = 'publish', string $type = 'post' ): int {
 		$id            = wp_insert_post(
@@ -269,7 +268,6 @@ class VideoPress_Abilities_Test extends BaseTestCase {
 	 * Create a user with the given role and make them the current user.
 	 *
 	 * @param string $role Role slug.
-	 * @return int
 	 */
 	private function login_as( string $role ): int {
 		$user_id = wp_insert_user(
@@ -300,7 +298,6 @@ class VideoPress_Abilities_Test extends BaseTestCase {
 	 * Add a VideoPress video to the site.
 	 *
 	 * @param array $videopress Overrides for its VideoPress metadata.
-	 * @return int
 	 */
 	private function add_video( array $videopress = array() ): int {
 		$id = wp_insert_post(
@@ -340,7 +337,6 @@ class VideoPress_Abilities_Test extends BaseTestCase {
 	 * Add an image to the media library.
 	 *
 	 * @param string $mime Mime type.
-	 * @return int
 	 */
 	private function add_image( string $mime = 'image/jpeg' ): int {
 		$id = wp_insert_post(
@@ -400,7 +396,6 @@ class VideoPress_Abilities_Test extends BaseTestCase {
 	 * Bodies of the requests sent to a WordPress.com path.
 	 *
 	 * @param string $fragment URL fragment.
-	 * @return array
 	 */
 	private function sent_to( string $fragment ): array {
 		$bodies = array();
@@ -630,7 +625,6 @@ class VideoPress_Abilities_Test extends BaseTestCase {
 	 * Get one video and the posts that embed it.
 	 *
 	 * @param int $id Video ID.
-	 * @return array
 	 */
 	private static function get_video_with_embeds( int $id ): array {
 		return self::run_ability(

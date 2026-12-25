@@ -1720,8 +1720,6 @@ function hide_footnotes_from_rest( $response, $post ) {
 
 /**
  * Is the Jetpack_Token_Subscription_Service class loaded
- *
- * @return bool
  */
 function is_jetpack_token_subscription_service_loaded(): bool {
 	return class_exists( 'Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Jetpack_Token_Subscription_Service' );
@@ -1926,8 +1924,6 @@ function get_paywall_blocks() {
 
 /**
  * Returns true if user is auth for subscriptions check, otherwise returns false.
- *
- * @return bool
  */
 function is_user_auth(): bool {
 	if ( ( new Host() )->is_wpcom_simple() && is_user_logged_in() ) {

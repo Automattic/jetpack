@@ -179,8 +179,6 @@ class SchemaSettingsControllerTest extends TestCase {
 
 	/**
 	 * Clean option between tests.
-	 *
-	 * @return void
 	 */
 	protected function setUp(): void {
 		parent::setUp();
@@ -189,8 +187,6 @@ class SchemaSettingsControllerTest extends TestCase {
 
 	/**
 	 * Remove filters and stored option so state doesn't leak.
-	 *
-	 * @return void
 	 */
 	protected function tearDown(): void {
 		remove_all_filters( 'pre_option_blogname' );

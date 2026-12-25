@@ -34,7 +34,6 @@ class Application extends SymfonyApplication {
 	 *
 	 * @param InputInterface  $input InputInterface.
 	 * @param OutputInterface $output OutputInterface.
-	 * @return int
 	 */
 	public function doRun( InputInterface $input, OutputInterface $output ): int {
 		$output->getFormatter()->setStyle( 'warning', new OutputFormatterStyle( 'black', 'yellow' ) );

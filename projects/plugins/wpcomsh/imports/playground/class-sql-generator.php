@@ -406,8 +406,6 @@ class SQL_Generator {
 	 * Get the real index name, from the SQLite index name.
 	 *
 	 * @param string $index_name The index name.
-	 *
-	 * @return string
 	 */
 	public static function get_index_name( string $index_name ): string {
 		if ( strlen( $index_name ) < 4 ) {
@@ -428,8 +426,6 @@ class SQL_Generator {
 	 *
 	 * @param string $name   The column name.
 	 * @param array  $column The column definition.
-	 *
-	 * @return string
 	 */
 	public function get_column( string $name, array $column ): string {
 		if ( $name === '' || ! array_key_exists( 'type', $column ) || ! array_key_exists( 'sqlite_type', $column ) ) {
@@ -468,8 +464,6 @@ class SQL_Generator {
 
 	/**
 	 * Get the dump.
-	 *
-	 * @return string
 	 */
 	public function get_dump(): string {
 		if ( $this->output_mode === self::OUTPUT_TYPE_STRING ) {
@@ -481,8 +475,6 @@ class SQL_Generator {
 
 	/**
 	 * Get current table.
-	 *
-	 * @return string|null
 	 */
 	public function get_current_table(): ?string {
 		return $this->current_table;
