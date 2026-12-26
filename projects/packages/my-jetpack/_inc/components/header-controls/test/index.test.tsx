@@ -1,8 +1,11 @@
+import { store as modulesStore } from '@automattic/jetpack-shared-stores';
 import '@testing-library/jest-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render as rtlRender, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
+import { dispatch, resolveSelect } from '@wordpress/data';
+import { useCallback } from 'react';
 import HeaderControls, { getHeaderControls } from '../';
 import {
 	QUERY_AI_USAGE_KEY,
@@ -10,6 +13,7 @@ import {
 	REST_API_AI_USAGE_ENDPOINT,
 	REST_API_SITE_PURCHASES_ENDPOINT,
 } from '../../../data/constants';
+import useActivatePlugins from '../../../data/products/use-activate-plugins';
 import { getSimpleQueryKey } from '../../../data/use-simple-query';
 import useAnalytics from '../../../hooks/use-analytics';
 import { useConnectionState } from '../../../hooks/use-connection-state';
@@ -28,6 +32,7 @@ let mockIsWpcomPlatformSite = false;
 jest.mock( '@automattic/jetpack-script-data', () => ( {
 	getMyJetpackUrl: ( section = '' ) => `admin.php?page=my-jetpack${ section }`,
 	isWpcomPlatformSite: () => mockIsWpcomPlatformSite,
+	isSimpleSite: () => false,
 } ) );
 const mockRestoreConnectionError = { current: '' };
 const mockManageConnectionDialog = jest.fn();
@@ -106,8 +111,17 @@ const setPageState = ( myJetpackFlags: Record< string, boolean > = {} ) => {
 	} as unknown as typeof window.myJetpackInitialState;
 };
 
-const mockAiUsage = ( usage: object, { isUserConnected = true, hostAllowsAi = true } = {} ) => {
-	setPageState( { hostAllowsAi } );
+const mockAiUsage = (
+	usage: object,
+	{
+		isUserConnected = true,
+		hostAllowsAi = true,
+		aiHeldOff = false,
+		aiForcedOff = false,
+		showAiModuleToggle = false,
+	} = {}
+) => {
+	setPageState( { hostAllowsAi, aiHeldOff, aiForcedOff, showAiModuleToggle } );
 	mockUseMyJetpackConnection.mockReturnValue( {
 		isSiteConnected: true,
 		isUserConnected,
@@ -642,6 +656,7 @@ describe( 'HeaderControls', () => {
 	it.each( [
 		[ 'a user whose account is not connected', { isUserConnected: false } ],
 		[ 'a host that turns AI off', { hostAllowsAi: false } ],
+		[ 'a site where AI is held off', { aiHeldOff: true } ],
 	] )( 'neither requests nor shows AI usage for %s', async ( _, gates ) => {
 		const usage = { 'current-tier': { value: 0 }, 'requests-count': 17, 'requests-limit': 20 };
 		mockAiUsage( usage, gates );
@@ -657,6 +672,127 @@ describe( 'HeaderControls', () => {
 			expect.objectContaining( { path: REST_API_AI_USAGE_ENDPOINT } )
 		);
 		expect( within( dialog ).queryByText( 'Available AI requests' ) ).not.toBeInTheDocument();
+	} );
+
+	describe( 'with the module list other views load', () => {
+		const MODULES_PATH = '/jetpack/v4/module/all';
+		const usage = { 'current-tier': { value: 0 }, 'requests-count': 17, 'requests-limit': 20 };
+		const mockModules = ( modules: object ) =>
+			mockApiFetch.mockImplementation( ( { path } ) => {
+				if ( path === MODULES_PATH ) {
+					return Promise.resolve( modules );
+				}
+				return Promise.resolve( path === REST_API_AI_USAGE_ENDPOINT ? usage : [] );
+			} );
+		const loadModules = ( modules: object ) => {
+			mockModules( modules );
+			return act( () => resolveSelect( modulesStore ).getJetpackModules() );
+		};
+		const switchAi = ( active: boolean ) => {
+			mockModules( { ai: { activated: active } } );
+			return act( () =>
+				dispatch( modulesStore ).updateJetpackModuleStatus( { name: 'ai', active } )
+			);
+		};
+
+		// The store outlives a test, so the next one starts with the list not loaded.
+		afterEach( () =>
+			act( () => {
+				dispatch( modulesStore ).invalidateResolution( 'getJetpackModules', [] );
+			} )
+		);
+
+		it( 'follows the AI switch in the list, which it never asks for itself', async () => {
+			mockAiUsage( usage, { showAiModuleToggle: true } );
+			render( <HeaderControls trackingContext="my-jetpack" /> );
+
+			const dialog = await openControl();
+			await expect(
+				within( dialog ).findByText( 'Available AI requests' )
+			).resolves.toBeInTheDocument();
+			expect( mockApiFetch ).not.toHaveBeenCalledWith(
+				expect.objectContaining( { path: MODULES_PATH } )
+			);
+
+			await loadModules( { ai: { activated: false } } );
+			expect( within( dialog ).queryByText( 'Available AI requests' ) ).not.toBeInTheDocument();
+
+			await userEvent.keyboard( '{Escape}' );
+			await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+			await switchAi( true );
+
+			await expect(
+				within( await openControl() ).findByText( 'Available AI requests' )
+			).resolves.toBeInTheDocument();
+		} );
+
+		it( 'shows usage once an activation on the same page turns AI on', async () => {
+			mockAiUsage( usage, { aiHeldOff: true, showAiModuleToggle: true } );
+			window.myJetpackInitialState.products = {
+				items: { 'jetpack-ai': { slug: 'jetpack-ai', is_plugin_active: true } },
+			} as unknown as Window[ 'myJetpackInitialState' ][ 'products' ];
+			const Activate = () => {
+				const { activate } = useActivatePlugins( 'jetpack-ai' );
+				return <button onClick={ useCallback( () => activate(), [ activate ] ) }>Activate</button>;
+			};
+			render(
+				<>
+					<HeaderControls trackingContext="my-jetpack" />
+					<Activate />
+				</>
+			);
+			await loadModules( { ai: { activated: false } } );
+
+			mockModules( { ai: { activated: true } } );
+			await userEvent.click( screen.getByRole( 'button', { name: 'Activate' } ) );
+
+			await expect(
+				within( await openControl() ).findByText( 'Available AI requests' )
+			).resolves.toBeInTheDocument();
+		} );
+
+		it.each( [
+			[
+				'keeps to page data for a list that has no AI module',
+				{ showAiModuleToggle: true },
+				{ stats: { activated: true } },
+				1,
+			],
+			[
+				'keeps to page data for a list on a site without the switch',
+				{},
+				{ ai: { activated: false } },
+				1,
+			],
+			[
+				'neither requests nor shows usage for a list with AI off',
+				{ showAiModuleToggle: true },
+				{ ai: { activated: false } },
+				0,
+			],
+			[
+				'neither requests nor shows usage where custom code holds AI off and the list has it on',
+				{ aiForcedOff: true, showAiModuleToggle: true },
+				{ ai: { activated: true } },
+				0,
+			],
+		] )( 'on first open, %s', async ( _, flags, modules, shown ) => {
+			mockAiUsage( usage, flags );
+			render( <HeaderControls trackingContext="my-jetpack" /> );
+			await loadModules( modules );
+
+			const dialog = await openControl();
+			await expect(
+				within( dialog ).findByText( /Jetpack Essentials/ )
+			).resolves.toBeInTheDocument();
+
+			await waitFor( () =>
+				expect( within( dialog ).queryAllByText( 'Available AI requests' ) ).toHaveLength( shown )
+			);
+			expect(
+				mockApiFetch.mock.calls.filter( ( [ { path } ] ) => path === REST_API_AI_USAGE_ENDPOINT )
+			).toHaveLength( shown );
+		} );
 	} );
 
 	it( 'loads the plan once, on first open', async () => {

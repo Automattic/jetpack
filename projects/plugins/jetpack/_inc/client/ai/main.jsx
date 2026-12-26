@@ -388,9 +388,15 @@ export default function App() {
 		showFeaturesView,
 	} );
 
+	// Off by custom code, or by the switch where this host offers one. Not the
+	// notice state: another notice can outrank the one that says AI is off.
+	const isAiOff = !! masterForcedOff || ( masterEnabled === false && showFeaturesView );
+
 	// The three things the usage endpoint needs: a registered site, a host that
-	// allows AI, and this user's own account linked. Nothing else stops it.
-	const canLoadUsage = !! blogId && hostAllowsAi !== false && isUserConnected !== false;
+	// allows AI, and this user's own account linked. Usage is also left out
+	// while AI is off.
+	const canLoadUsage =
+		!! blogId && hostAllowsAi !== false && isUserConnected !== false && ! isAiOff;
 
 	// The hash is the single source of truth for the current view: popstate
 	// covers back/forward, hashchange covers direct hash edits and links.
