@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+MailPoet: Prevent the plugin from redirecting wp-admin to its onboarding page after it is activated during a site transfer.
