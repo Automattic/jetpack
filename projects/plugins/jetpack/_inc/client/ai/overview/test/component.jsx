@@ -68,7 +68,9 @@ describe( 'AiOverview', () => {
 		await expect( screen.findByText( '8' ) ).resolves.toBeInTheDocument();
 		expect( screen.getByText( '20' ) ).toBeInTheDocument();
 		expect( screen.getByText( 'Available requests' ) ).toBeInTheDocument();
-		expect( screen.getByRole( 'progressbar', { hidden: true } ) ).toBeInTheDocument();
+		const meter = screen.getByRole( 'meter', { hidden: true } );
+		expect( meter ).toHaveValue( 8 );
+		expect( meter ).toHaveAttribute( 'aria-valuemax', '20' );
 	} );
 
 	test( 'upsell: with requests left, the card pitches upgrading before they run out', async () => {
@@ -103,8 +105,8 @@ describe( 'AiOverview', () => {
 		// fully translatable sentence carries the counts, so nothing is read
 		// twice and no bare percentage is announced.
 		await expect( screen.findByText( '8' ) ).resolves.toBeInTheDocument();
-		expect( screen.queryByRole( 'progressbar' ) ).not.toBeInTheDocument();
-		expect( screen.getByRole( 'progressbar', { hidden: true } ) ).toBeInTheDocument();
+		expect( screen.queryByRole( 'meter' ) ).not.toBeInTheDocument();
+		expect( screen.getByRole( 'meter', { hidden: true } ) ).toBeInTheDocument();
 		expect( screen.getByText( '8 of 20 requests available' ) ).toBeInTheDocument();
 	} );
 
@@ -126,8 +128,8 @@ describe( 'AiOverview', () => {
 		expect( screen.getByText( '0' ) ).toBeInTheDocument();
 		expect( screen.getByText( '20' ) ).toBeInTheDocument();
 		expect( screen.getByText( '0 of 20 requests available' ) ).toBeInTheDocument();
-		expect( screen.queryByRole( 'progressbar' ) ).not.toBeInTheDocument();
-		expect( screen.getByRole( 'progressbar', { hidden: true } ) ).toBeInTheDocument();
+		expect( screen.queryByRole( 'meter' ) ).not.toBeInTheDocument();
+		expect( screen.getByRole( 'meter', { hidden: true } ) ).toBeInTheDocument();
 		expect( screen.getByRole( 'link', { name: 'Upgrade' } ) ).toHaveAttribute(
 			'href',
 			'https://example.com/upgrade'
@@ -206,7 +208,7 @@ describe( 'AiOverview', () => {
 		/* eslint-enable testing-library/no-container, testing-library/no-node-access */
 		expect( screen.queryByText( 'Unlimited' ) ).not.toBeInTheDocument();
 		expect( screen.queryByText( 'Available requests' ) ).not.toBeInTheDocument();
-		expect( screen.queryByRole( 'progressbar', { hidden: true } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'meter', { hidden: true } ) ).not.toBeInTheDocument();
 		expect( screen.queryByRole( 'link', { name: 'Upgrade' } ) ).not.toBeInTheDocument();
 		expect( speak ).not.toHaveBeenCalledWith(
 			expect.stringMatching( /requests available/ ),
@@ -278,7 +280,7 @@ describe( 'AiOverview', () => {
 		// The remote usage call must not block the static sections.
 		expect( screen.getByRole( 'link', { name: /Activity Log/ } ) ).toBeInTheDocument();
 		expect( screen.getByRole( 'link', { name: /MCP integration guide/ } ) ).toBeInTheDocument();
-		expect( screen.queryByRole( 'progressbar', { hidden: true } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'meter', { hidden: true } ) ).not.toBeInTheDocument();
 	} );
 
 	test( 'load failure: the usage card shows an error notice; docs and activity remain', async () => {
