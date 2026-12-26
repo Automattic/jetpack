@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Forms: Give the editable required text in field labels an accessible name in the editor.
