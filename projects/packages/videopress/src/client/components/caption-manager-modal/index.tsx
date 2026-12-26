@@ -59,6 +59,7 @@ import TrackList from './track-list';
 import UploadWorkspace from './upload-workspace';
 import { useCaptionSnackbars } from './use-caption-snackbars';
 import { useCaptionTracks } from './use-caption-tracks';
+import { useTrackFileNames } from './use-track-file-names';
 import { useTrackMutations } from './use-track-mutations';
 import { useVideoTracks } from './use-video-tracks';
 import {
@@ -319,9 +320,10 @@ function CaptionManagerModalInner( {
 		[ visibleCaptionTracks, visibleManagedTracks ]
 	);
 
+	const { fileNames, refetchFileNames } = useTrackFileNames( { guid, isOpen } );
 	const trackRows = useMemo(
-		() => buildTrackRows( visibleManagedTracks, draftCaptionTracks ),
-		[ visibleManagedTracks, draftCaptionTracks ]
+		() => buildTrackRows( visibleManagedTracks, draftCaptionTracks, fileNames ),
+		[ visibleManagedTracks, draftCaptionTracks, fileNames ]
 	);
 
 	/*
@@ -636,6 +638,7 @@ function CaptionManagerModalInner( {
 		if ( outcome === 'failed' ) {
 			return;
 		}
+		void refetchFileNames();
 
 		// A late-resolving upload must not wipe an editor the user has since started.
 		if ( ! isCurrentWorkspace( workspace.requestId ) ) {
@@ -650,7 +653,14 @@ function CaptionManagerModalInner( {
 				'jetpack-videopress-pkg'
 			)
 		);
-	}, [ concludeTrackFlow, isCurrentWorkspace, managedTracks, uploadSubtitleFile, workspace ] );
+	}, [
+		concludeTrackFlow,
+		isCurrentWorkspace,
+		managedTracks,
+		refetchFileNames,
+		uploadSubtitleFile,
+		workspace,
+	] );
 
 	const saveDraft = useCallback( async () => {
 		if ( workspace.view !== 'manual' ) {
@@ -746,6 +756,8 @@ function CaptionManagerModalInner( {
 		if ( outcome !== 'published' && outcome !== 'cleanup-failed' ) {
 			return;
 		}
+		// Edited text no longer has the name of the file it came from.
+		void refetchFileNames();
 
 		// A late-resolving publish must not wipe an editor the user has since started.
 		if ( ! isCurrentWorkspace( requestId ) ) {
@@ -767,6 +779,7 @@ function CaptionManagerModalInner( {
 		isCurrentWorkspace,
 		managedTracks,
 		publishManualTrack,
+		refetchFileNames,
 		workspace,
 	] );
 
