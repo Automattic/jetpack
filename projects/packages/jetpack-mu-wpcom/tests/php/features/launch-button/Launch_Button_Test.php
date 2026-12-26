@@ -43,4 +43,29 @@ class Launch_Button_Test extends \WorDBless\BaseTestCase {
 			'legacy pending with no flow' => array( array( 'migration-pending' ), false ),
 		);
 	}
+
+	public function test_site_name_is_decoded(): void {
+		if ( ! file_exists( Jetpack_Mu_Wpcom::BASE_DIR . 'build/adminbar-launch-button/adminbar-launch-button.asset.php' ) ) {
+			$this->markTestSkipped( 'The button is enqueued from its build, which this run does not have.' );
+		}
+
+		$user_id = wp_insert_user(
+			array(
+				'user_login' => 'launch_button_user',
+				'user_pass'  => 'password',
+				'role'       => 'administrator',
+			)
+		);
+		wp_set_current_user( $user_id );
+		update_option( 'launch-status', 'unlaunched' );
+		update_option( 'blogname', "Cain's Cuts & Co" );
+		$this->assertSame( 'Cain&#039;s Cuts &amp; Co', get_option( 'blogname' ) );
+
+		wpcom_enqueue_launch_button_assets();
+
+		$script = implode( '', wp_scripts()->get_data( 'adminbar-launch-button', 'before' ) );
+		wp_deregister_script( 'adminbar-launch-button' );
+		wp_set_current_user( 0 );
+		$this->assertStringContainsString( '"siteName":"Cain\'s Cuts \u0026 Co"', $script );
+	}
 }

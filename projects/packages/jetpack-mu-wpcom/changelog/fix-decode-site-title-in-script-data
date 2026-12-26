@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Launch site: Show apostrophes and ampersands in the site title correctly in the launch modal.

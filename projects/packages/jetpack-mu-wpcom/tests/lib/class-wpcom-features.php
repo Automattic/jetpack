@@ -21,4 +21,5 @@ class WPCOM_Features {
 	const REAL_TIME_COLLABORATION = 'real-time-collaboration';
 	const SCAN                    = 'scan';
 	const SCAN_SELF_SERVE         = 'scan-self-serve';
+	const SITE_PREVIEW_LINKS      = 'site-preview-links';
 }

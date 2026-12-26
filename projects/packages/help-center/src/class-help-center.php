@@ -395,7 +395,7 @@ class Help_Center {
 
 		$return_data = array(
 			'ID'              => $site,
-			'name'            => get_bloginfo( 'name' ),
+			'name'            => wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ),
 			'URL'             => get_bloginfo( 'url' ),
 			'plan'            => array(
 				'product_slug' => $plan->product_slug ?? null,
