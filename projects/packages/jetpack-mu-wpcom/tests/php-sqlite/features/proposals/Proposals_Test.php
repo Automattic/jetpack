@@ -115,6 +115,7 @@ class Proposals_Test extends Proposals_TestCase {
 		$draft_id = $this->create_post( array( 'post_status' => 'draft' ) );
 
 		$result = Proposals::create( 'Refused', $requests( $page_id, $draft_id ) );
+		unregister_taxonomy( 'proposals_internal' );
 
 		$this->assert_wp_error_code( $code, $result );
 		$this->assertStringStartsWith( 'Nothing was saved: ', $result->get_error_message(), 'MCP clients see only the message.' );
@@ -127,7 +128,7 @@ class Proposals_Test extends Proposals_TestCase {
 	 */
 	public static function invalid_requests(): array {
 		return array(
-			'matches the live post'          => array(
+			'matches the live post'           => array(
 				'proposal_no_changes',
 				static fn( int $page_id ) => array(
 					array(
@@ -136,7 +137,7 @@ class Proposals_Test extends Proposals_TestCase {
 					),
 				),
 			),
-			'unpublished post'               => array(
+			'unpublished post'                => array(
 				'proposal_invalid_post',
 				static fn( int $page_id, int $draft_id ) => array(
 					array(
@@ -145,7 +146,7 @@ class Proposals_Test extends Proposals_TestCase {
 					),
 				),
 			),
-			'meta outside the list'          => array(
+			'meta outside the list'           => array(
 				'proposal_invalid_meta',
 				static fn( int $page_id ) => array(
 					array(
@@ -154,7 +155,7 @@ class Proposals_Test extends Proposals_TestCase {
 					),
 				),
 			),
-			'the same post twice'            => array(
+			'the same post twice'             => array(
 				'proposal_duplicate_item',
 				static fn( int $page_id ) => array(
 					array(
@@ -167,7 +168,7 @@ class Proposals_Test extends Proposals_TestCase {
 					),
 				),
 			),
-			'an image URL as featured_media' => array(
+			'an image URL as featured_media'  => array(
 				'proposal_invalid_media',
 				static fn( int $page_id ) => array(
 					array(
@@ -176,7 +177,7 @@ class Proposals_Test extends Proposals_TestCase {
 					),
 				),
 			),
-			'nested term IDs'                => array(
+			'nested term IDs'                 => array(
 				'proposal_invalid_terms',
 				static fn() => array(
 					array(
@@ -185,7 +186,7 @@ class Proposals_Test extends Proposals_TestCase {
 					),
 				),
 			),
-			'a title that is not text'       => array(
+			'a title that is not text'        => array(
 				'proposal_invalid_item',
 				static fn( int $page_id ) => array(
 					array(
@@ -193,6 +194,38 @@ class Proposals_Test extends Proposals_TestCase {
 						'title'   => array( 'Pricing' ),
 					),
 				),
+			),
+			'terms the post type lacks'       => array(
+				'proposal_invalid_terms',
+				static fn( int $page_id ) => array(
+					array(
+						'post_id' => $page_id,
+						'terms'   => array( 'category' => array( 1 ) ),
+					),
+				),
+			),
+			// Otherwise terms silently overrides categories.
+			'categories given twice'          => array(
+				'proposal_invalid_terms',
+				static fn() => array(
+					array(
+						'post_id'    => wp_insert_post( array( 'post_status' => 'publish', 'post_title' => 'Post' ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+						'categories' => array( 1 ),
+						'terms'      => array( 'category' => array( 1 ) ),
+					),
+				),
+			),
+			'a taxonomy outside the REST API' => array(
+				'proposal_invalid_terms',
+				static function () {
+					register_taxonomy( 'proposals_internal', 'post', array( 'show_ui' => true ) );
+					return array(
+						array(
+							'post_id' => wp_insert_post( array( 'post_status' => 'publish', 'post_title' => 'Post' ) ), // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+							'terms'   => array( 'proposals_internal' => array( (int) wp_insert_term( 'Hidden', 'proposals_internal' )['term_id'] ) ),
+						),
+					);
+				},
 			),
 		);
 	}
@@ -245,10 +278,133 @@ class Proposals_Test extends Proposals_TestCase {
 		$this->assertSame( 'new-slug', $post->post_name );
 		$this->assertSame( array( $category_id ), Post_Fields_Handler::get_term_ids( $post_id, 'category' ) );
 		$this->assertSame( 'Search description', get_post_meta( $post_id, 'advanced_seo_description', true ) );
-		$this->assertTrue( Post_Fields_Handler::get_meta_value( $post_id, 'jetpack_seo_noindex' ) );
+		$this->assertTrue( Post_Fields_Handler::get_meta_value( $post_id, 'jetpack_seo_noindex', 'bool' ) );
 		$this->assertSame( 'applied', $this->stored( $proposal['id'] )['status'] );
 
 		wp_delete_term( $category_id, 'category' );
+	}
+
+	public function test_apply_sets_terms_of_any_taxonomy_and_sharing_meta(): void {
+		register_taxonomy( 'proposals_genre', 'post', array( 'show_in_rest' => true ) );
+		try {
+			$post_id  = $this->create_post( array( 'post_type' => 'post' ) );
+			$genre_id = (int) wp_insert_term( 'Mystery', 'proposals_genre' )['term_id'];
+			$proposal = $this->create_proposal(
+				array(
+					array(
+						'post_id' => $post_id,
+						'terms'   => array( 'proposals_genre' => array( $genre_id ) ),
+						'meta'    => array( 'sharing_disabled' => true ),
+					),
+				)
+			);
+
+			$result = Proposals::apply( $proposal['id'], $proposal['hash'] );
+
+			$this->assert_not_wp_error( $result );
+			$this->assertSame( array(), array_column( $result['results'], 'error' ) );
+			$this->assertSame( array( $genre_id ), Post_Fields_Handler::get_term_ids( $post_id, 'proposals_genre' ) );
+			$this->assertSame( '1', get_post_meta( $post_id, 'sharing_disabled', true ) );
+		} finally {
+			unregister_taxonomy( 'proposals_genre' );
+		}
+	}
+
+	public function test_protected_taxonomies_and_meta_need_their_capabilities(): void {
+		register_taxonomy(
+			'proposals_featured',
+			'post',
+			array(
+				'show_in_rest' => true,
+				'capabilities' => array( 'assign_terms' => 'manage_options' ),
+			)
+		);
+		register_post_meta(
+			'post',
+			'proposals_rating',
+			array(
+				'type'          => 'string',
+				'single'        => true,
+				'auth_callback' => static fn() => current_user_can( 'manage_options' ),
+			)
+		);
+		add_filter(
+			'jetpack_proposals_post_meta',
+			static fn( $fields ) => $fields + array(
+				'proposals_rating' => array(
+					'kind'  => 'text',
+					'label' => 'Rating',
+				),
+			)
+		);
+		try {
+			$term_id   = (int) wp_insert_term( 'Featured', 'proposals_featured' )['term_id'];
+			$author_id = $this->user( 'author' );
+			$post_id   = $this->create_post(
+				array(
+					'post_type'   => 'post',
+					'post_author' => $author_id,
+				)
+			);
+			$requests  = array(
+				'terms' => array( 'terms' => array( 'proposals_featured' => array( $term_id ) ) ),
+				'meta'  => array( 'meta' => array( 'proposals_rating' => 'Five' ) ),
+			);
+			$by_admin  = array_map( fn( $request ) => $this->create_proposal( array( array( 'post_id' => $post_id ) + $request ) ), $requests );
+			wp_set_current_user( $author_id );
+
+			foreach ( $requests as $name => $request ) {
+				$this->assertFalse( Proposals::current_user_can_review( $by_admin[ $name ] ), "The author can edit the post but not apply the $name." );
+				$this->assert_wp_error_code( 'proposal_forbidden', Proposals::create( 'Refused', array( array( 'post_id' => $post_id ) + $request ) ) );
+			}
+		} finally {
+			remove_all_filters( 'jetpack_proposals_post_meta' );
+			unregister_post_meta( 'post', 'proposals_rating' );
+			unregister_taxonomy( 'proposals_featured' );
+		}
+	}
+
+	public function test_the_meta_filter_adds_text_and_flag_keys_only(): void {
+		add_filter(
+			'jetpack_proposals_post_meta',
+			static fn( $fields ) => $fields + array(
+				'proposals_subtitle' => array(
+					'kind'  => 'text',
+					'label' => 'Subtitle',
+				),
+				'_thumbnail_id'      => array(
+					'kind'  => 'text',
+					'label' => 'Bypasses featured_media',
+				),
+				'proposals_markup'   => array(
+					'kind'  => 'html',
+					'label' => 'Unsanitized',
+				),
+				'proposals_layout'   => array(
+					'kind'  => 'template',
+					'label' => 'Not checked against the theme on apply',
+				),
+			),
+			20
+		);
+		add_filter(
+			'jetpack_proposals_post_meta',
+			static function ( $fields ) {
+				$fields['_wp_page_template']['kind']   = 'text';
+				$fields['jetpack_seo_noindex']['kind'] = 'text';
+				return $fields;
+			},
+			30
+		);
+		$fields = Post_Fields_Handler::meta_fields();
+		remove_all_filters( 'jetpack_proposals_post_meta' );
+
+		$this->assertSame( 'Subtitle', $fields['proposals_subtitle']['label'] );
+		$this->assertArrayNotHasKey( '_thumbnail_id', $fields );
+		$this->assertArrayNotHasKey( 'proposals_markup', $fields );
+		$this->assertArrayNotHasKey( 'proposals_layout', $fields );
+		$this->assertSame( 'template', $fields['_wp_page_template']['kind'], 'The page template must stay checked against the theme.' );
+		$this->assertSame( 'bool', $fields['jetpack_seo_noindex']['kind'], 'Stored flags must keep validating.' );
 	}
 
 	public function test_applying_text_fields_creates_a_revision_credited_to_the_person_applying(): void {
@@ -584,10 +740,11 @@ class Proposals_Test extends Proposals_TestCase {
 	 *
 	 * @dataProvider tampered_payloads
 	 *
-	 * @param callable $tamper Changes the stored items.
+	 * @param callable $tamper  Changes the stored items.
+	 * @param string   $outcome 'invalid' empties the proposal; 'stale' keeps a well-formed item readable as a conflict.
 	 */
 	#[DataProvider( 'tampered_payloads' )]
-	public function test_payloads_the_engine_could_not_produce_are_never_applied( callable $tamper ): void {
+	public function test_payloads_the_engine_could_not_produce_are_never_applied( callable $tamper, string $outcome = 'invalid' ): void {
 		$page_id  = $this->create_post();
 		$proposal = $this->create_proposal(
 			array(
@@ -603,16 +760,21 @@ class Proposals_Test extends Proposals_TestCase {
 		$this->write_payload_directly( $proposal['id'], (string) wp_json_encode( $payload, JSON_UNESCAPED_SLASHES ) );
 		$tampered = $this->stored( $proposal['id'] );
 
-		$this->assertSame( array(), $tampered['items'] );
-		$this->assertFalse( Proposals::current_user_can_review( $tampered ) );
-		$this->assert_wp_error_code( 'proposal_invalid', Proposals::apply( $proposal['id'], $tampered['hash'] ) );
+		if ( 'stale' === $outcome ) {
+			$this->assertNotEmpty( Proposals::find_conflicts( $tampered ) );
+			$this->assert_wp_error_code( 'proposal_stale', Proposals::apply( $proposal['id'], $tampered['hash'] ) );
+		} else {
+			$this->assertSame( array(), $tampered['items'] );
+			$this->assertFalse( Proposals::current_user_can_review( $tampered ) );
+			$this->assert_wp_error_code( 'proposal_invalid', Proposals::apply( $proposal['id'], $tampered['hash'] ) );
+		}
 		$this->assertSame( 'Pricing', get_post( $page_id )->post_title );
 	}
 
 	/**
 	 * Payloads the engine could not have produced.
 	 *
-	 * @return array<string, array{callable}>
+	 * @return array<string, array{0: callable, 1?: string}>
 	 */
 	public static function tampered_payloads(): array {
 		return array(
@@ -637,6 +799,12 @@ class Proposals_Test extends Proposals_TestCase {
 					return $items;
 				},
 			),
+			'title without from'   => array(
+				static function ( array $items ): array {
+					$items[0]['change']['fields']['post_title'] = array( 'to' => 'Skips the conflict check' );
+					return $items;
+				},
+			),
 			'unlisted meta key'    => array(
 				static function ( array $items ): array {
 					$items[0]['change']['meta']['_edit_lock'] = array(
@@ -645,6 +813,7 @@ class Proposals_Test extends Proposals_TestCase {
 					);
 					return $items;
 				},
+				'stale',
 			),
 			'unlisted taxonomy'    => array(
 				static function ( array $items ): array {
@@ -654,6 +823,7 @@ class Proposals_Test extends Proposals_TestCase {
 					);
 					return $items;
 				},
+				'stale',
 			),
 			'unlisted post type'   => array(
 				static function ( array $items ): array {
@@ -1127,6 +1297,101 @@ class Proposals_Test extends Proposals_TestCase {
 		update_post_meta( $page_id, 'jetpack_seo_html_title', 'Edited live' );
 
 		$this->assertNotEmpty( Proposals::find_conflicts( $this->stored( $proposal['id'] ) ) );
+	}
+
+	/**
+	 * A configuration change after staging makes a proposal stale, and its items stay readable.
+	 *
+	 * @dataProvider configuration_changes
+	 *
+	 * @param callable $request     Builds the request from a genre term ID.
+	 * @param callable $reconfigure Changes the site's configuration.
+	 */
+	#[DataProvider( 'configuration_changes' )]
+	public function test_configuration_changes_make_proposals_stale_not_unreadable( callable $request, callable $reconfigure ): void {
+		register_taxonomy( 'proposals_genre', 'post', array( 'show_in_rest' => true ) );
+		$subtitle = static fn( $fields ) => $fields + array(
+			'proposals_subtitle' => array(
+				'kind'  => 'text',
+				'label' => 'Subtitle',
+			),
+		);
+		add_filter( 'jetpack_proposals_post_meta', $subtitle );
+		try {
+			$post_id  = $this->create_post( array( 'post_type' => 'post' ) );
+			$term_id  = (int) wp_insert_term( uniqid( 'Genre ' ), 'proposals_genre' )['term_id'];
+			$proposal = $this->create_proposal( array( array( 'post_id' => $post_id ) + $request( $term_id ) ) );
+
+			$reconfigure( $subtitle );
+			$stored = $this->stored( $proposal['id'] );
+
+			$this->assertCount( 1, $stored['items'] );
+			$this->assertTrue( Proposals::current_user_can_review( $stored ) );
+			$this->assertNotEmpty( Proposals::find_conflicts( $stored ) );
+			$this->assert_wp_error_code( 'proposal_stale', Proposals::apply( $proposal['id'], $stored['hash'] ) );
+		} finally {
+			remove_all_filters( 'jetpack_proposals_post_meta' );
+			unregister_taxonomy( 'proposals_genre' );
+		}
+	}
+
+	/**
+	 * Proposed changes and the configuration change that leaves each one no longer allowed.
+	 *
+	 * @return array<string, array{callable, callable}>
+	 */
+	public static function configuration_changes(): array {
+		return array(
+			'a taxonomy no longer registered'      => array(
+				static fn( int $term_id ) => array( 'terms' => array( 'proposals_genre' => array( $term_id ) ) ),
+				static fn() => unregister_taxonomy( 'proposals_genre' ),
+			),
+			'a taxonomy taken out of the REST API' => array(
+				static fn( int $term_id ) => array( 'terms' => array( 'proposals_genre' => array( $term_id ) ) ),
+				static fn() => register_taxonomy(
+					'proposals_genre',
+					'post',
+					array(
+						'show_in_rest' => false,
+						'capabilities' => array( 'assign_terms' => 'do_not_allow' ),
+					)
+				),
+			),
+			'a meta key the filter dropped'        => array(
+				static fn() => array( 'meta' => array( 'proposals_subtitle' => 'Proposed' ) ),
+				static fn( callable $subtitle ) => remove_filter( 'jetpack_proposals_post_meta', $subtitle ),
+			),
+			'a meta key the filter made a flag'    => array(
+				static fn() => array( 'meta' => array( 'proposals_subtitle' => 'Proposed' ) ),
+				static fn() => add_filter(
+					'jetpack_proposals_post_meta',
+					static function ( $fields ) {
+						$fields['proposals_subtitle']['kind'] = 'bool';
+						return $fields;
+					},
+					20
+				),
+			),
+		);
+	}
+
+	public function test_a_deleted_proposed_term_stops_apply_before_live_terms_change(): void {
+		$post_id  = $this->create_post( array( 'post_type' => 'post' ) );
+		$live     = Post_Fields_Handler::get_term_ids( $post_id, 'category' );
+		$new_id   = (int) wp_insert_term( uniqid( 'Proposed ' ), 'category' )['term_id'];
+		$proposal = $this->create_proposal(
+			array(
+				array(
+					'post_id'    => $post_id,
+					'categories' => array( $new_id ),
+				),
+			)
+		);
+
+		wp_delete_term( $new_id, 'category' );
+
+		$this->assert_wp_error_code( 'proposal_stale', Proposals::apply( $proposal['id'], $proposal['hash'] ) );
+		$this->assertSame( $live, Post_Fields_Handler::get_term_ids( $post_id, 'category' ) );
 	}
 
 	public function test_rejection_records_feedback_and_revision_reopens_the_proposal(): void {
