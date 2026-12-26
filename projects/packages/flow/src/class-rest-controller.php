@@ -106,6 +106,22 @@ class REST_Controller {
 
 		register_rest_route(
 			self::API_NAMESPACE,
+			'/content-types/find',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => static fn( $request ) => self::respond( Source_Finder::find( (string) $request->get_param( 'description' ) ) ),
+				'permission_callback' => $can,
+				'args'                => array(
+					'description' => array(
+						'type'     => 'string',
+						'required' => true,
+					),
+				),
+			)
+		);
+
+		register_rest_route(
+			self::API_NAMESPACE,
 			'/decide',
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,

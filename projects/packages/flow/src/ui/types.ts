@@ -3,7 +3,18 @@ export type Option = { value: string; label: string };
 export type FieldDef = {
 	name: string;
 	label: string;
-	type: 'text' | 'time' | 'textarea' | 'email' | 'url' | 'select' | 'user' | 'role' | 'questions';
+	type:
+		| 'text'
+		| 'time'
+		| 'textarea'
+		| 'email'
+		| 'url'
+		| 'select'
+		| 'user'
+		| 'role'
+		| 'questions'
+		| 'query'
+		| 'plugin';
 	required?: boolean;
 	default?: string;
 	options?: Option[];
@@ -11,6 +22,8 @@ export type FieldDef = {
 	showIf?: Record< string, string | string[] >;
 	/** The field takes what the step reads. */
 	reads?: boolean;
+	/** AI finds the other settings from what is written here. */
+	finds?: boolean;
 	/** What to offer while typing. */
 	suggest?: 'recipients' | 'post_types' | 'meta_fields';
 };

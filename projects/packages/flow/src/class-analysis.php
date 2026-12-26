@@ -187,6 +187,9 @@ class Analysis {
 	 * @return string
 	 */
 	private static function describe( $selection ) {
+		if ( 'table' === $selection['source'] ) {
+			return 'records of the database table "' . $selection['query']['table'] . '"';
+		}
 		return 'custom' === $selection['source']
 			? 'posts of the type "' . sanitize_key( $selection['post_type'] ) . '"'
 			: str_replace( '_', ' ', sanitize_key( $selection['source'] ) );

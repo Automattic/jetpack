@@ -1,9 +1,10 @@
 import { __ } from '@wordpress/i18n';
 import { useNavigate } from '@wordpress/route';
-import { Button, Field, Input, Text, Textarea } from '@wordpress/ui';
+import { Button, Field, Input, Stack, Text, Textarea } from '@wordpress/ui';
 import { fetchMetaFields, fetchPostTypes, fetchRecipients } from '../api';
 import { noAutofill } from '../no-autofill';
 import { QuestionsField } from './questions-field';
+import { QuerySummary, SourceFinder } from './source-finder';
 import { SuggestInput } from './suggest-input';
 import type { Catalog, CatalogItem, FieldDef, Option } from '../types';
 
@@ -81,6 +82,15 @@ export function StepFields( { item, config, catalog, tokens, onChange }: Props )
 				/>
 			);
 		}
+		if ( field.finds ) {
+			return (
+				<SourceFinder
+					value={ value( field.name ) }
+					onChange={ next => set( field.name, next ) }
+					onFind={ found => onChange( { ...config, ...found } ) }
+				/>
+			);
+		}
 		if ( field.type === 'textarea' ) {
 			return (
 				<Textarea
@@ -124,6 +134,16 @@ export function StepFields( { item, config, catalog, tokens, onChange }: Props )
 				);
 				if ( ! visible ) {
 					return null;
+				}
+
+				if ( field.type === 'query' || field.type === 'plugin' ) {
+					const known = field.type === 'plugin' ? value( 'plugin_name', value( 'plugin' ) ) : '';
+					return value( field.name ) ? (
+						<Stack key={ field.name } direction="column" gap="xs">
+							<Text variant="heading-sm">{ field.label }</Text>
+							{ known ? <Text>{ known }</Text> : <QuerySummary query={ value( field.name ) } /> }
+						</Stack>
+					) : null;
 				}
 
 				if ( field.type === 'questions' ) {

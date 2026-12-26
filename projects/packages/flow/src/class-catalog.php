@@ -936,6 +936,43 @@ class Catalog {
 						)
 					),
 					$text(
+						'description',
+						__( 'Description', 'jetpack-flow-pkg' ),
+						false,
+						'textarea',
+						array(
+							'fixed'    => true,
+							'optional' => true,
+							'finds'    => true,
+							'format'   => 'what is collected, in words; only for people to read later',
+							'help'     => __( 'Say what to collect and from which plugin.', 'jetpack-flow-pkg' ),
+							'showIf'   => array( 'source' => array( 'custom', 'table' ) ),
+						)
+					),
+					$text(
+						'query',
+						__( 'Where it is', 'jetpack-flow-pkg' ),
+						true,
+						'query',
+						array(
+							'fixed'  => true,
+							'format' => 'JSON object; jetpack-flow/get-content-types lists tables, columns and the format, and tests it',
+							'showIf' => array( 'source' => 'table' ),
+						)
+					),
+					$text(
+						'plugin',
+						__( 'Plugin', 'jetpack-flow-pkg' ),
+						false,
+						'plugin',
+						array(
+							'fixed'    => true,
+							'optional' => true,
+							'format'   => 'file of the plugin whose data it is, from jetpack-flow/get-content-types; the step stops while it is off',
+							'showIf'   => array( 'source' => array( 'custom', 'table' ) ),
+						)
+					),
+					$text(
 						'post_type',
 						__( 'Post type', 'jetpack-flow-pkg' ),
 						true,

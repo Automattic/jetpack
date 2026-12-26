@@ -66,19 +66,87 @@ class Items {
 			'products'       => class_exists( 'WooCommerce' ) ? __( 'Products', 'jetpack-flow-pkg' ) : '',
 			'reviews'        => class_exists( 'WooCommerce' ) ? __( 'Product reviews', 'jetpack-flow-pkg' ) : '',
 			'subscribers'    => ( new Manager() )->is_connected() ? __( 'Newsletter subscribers', 'jetpack-flow-pkg' ) : '',
+			'orders'         => class_exists( 'WooCommerce' ) ? __( 'Orders', 'jetpack-flow-pkg' ) : '',
 			'custom'         => __( 'Another post type', 'jetpack-flow-pkg' ),
+			'table'          => __( 'Data from another plugin', 'jetpack-flow-pkg' ),
 		);
 		return array_filter( $sources );
 	}
 
 	/**
+	 * Active plugins of this site.
+	 *
+	 * @return array<string,string> Names keyed by plugin file.
+	 */
+	public static function active_plugins() {
+		$files = (array) get_option( 'active_plugins', array() );
+		if ( is_multisite() ) {
+			$files = array_merge( $files, array_keys( (array) get_site_option( 'active_sitewide_plugins', array() ) ) );
+		}
+		$active = array();
+		foreach ( array_unique( $files ) as $file ) {
+			$active[ $file ] = self::plugin_name( $file );
+		}
+		return $active;
+	}
+
+	/**
+	 * Plugins of this site, on or off.
+	 *
+	 * @return array<string,string> Names keyed by plugin file.
+	 */
+	public static function installed_plugins() {
+		if ( ! function_exists( 'get_plugins' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+		return wp_list_pluck( get_plugins(), 'Name' );
+	}
+
+	/**
+	 * Name of a plugin, on or off.
+	 *
+	 * @param string $file Plugin file.
+	 * @return string Empty when it is not installed.
+	 */
+	public static function plugin_name( $file ) {
+		return (string) ( self::installed_plugins()[ $file ] ?? '' );
+	}
+
+	/**
+	 * Why a step cannot collect now, such as a plugin that was turned off.
+	 *
+	 * @param array $config Step config.
+	 * @return string Empty when it can.
+	 */
+	public static function problem( $config ) {
+		$source = (string) ( $config['source'] ?? '' );
+		$plugin = in_array( $source, array( 'custom', 'table' ), true ) ? (string) ( $config['plugin'] ?? '' ) : '';
+		$name   = '';
+		if ( in_array( $source, array( 'products', 'reviews', 'orders' ), true ) && ! class_exists( 'WooCommerce' ) ) {
+			$name = 'WooCommerce';
+		} elseif ( 'form_responses' === $source && ! isset( self::sources()[ $source ] ) ) {
+			$name = 'Jetpack Forms';
+		} elseif ( '' !== $plugin && ! isset( self::active_plugins()[ $plugin ] ) ) {
+			$name = (string) ( $config['plugin_name'] ?? '' );
+			$name = '' === $name ? $plugin : $name;
+		}
+		/* translators: %s: plugin name. */
+		return '' === $name ? '' : sprintf( __( 'Collecting items needs the plugin %s, which is not active.', 'jetpack-flow-pkg' ), $name );
+	}
+
+	/**
 	 * Collect items for the steps after this one.
 	 *
-	 * @param array $config Step config: `source`, `period`, `days`, `post_type` and `meta_fields`.
+	 * @param array $config Step config: `source`, `period`, `days`, `post_type`, `meta_fields` and `query`.
 	 * @param array $window `since`, when the last run that worked collected, or 0; `until`, when this run started; and `first`, how far a first run looks back.
 	 * @return array|\WP_Error The selection and its size.
 	 */
 	public static function collect( $config, $window ) {
+		$problem = self::problem( $config );
+		if ( '' !== $problem ) {
+			// What is left of a plugin that is off may be out of date.
+			return new \WP_Error( 'plugin_inactive', $problem );
+		}
 		$until  = (int) ( $window['until'] ?? time() );
 		$period = (string) ( $config['period'] ?? 'last_run' );
 		$since  = 0;
@@ -92,13 +160,16 @@ class Items {
 			$since = empty( $window['since'] ) ? $until - (int) ( $window['first'] ?? WEEK_IN_SECONDS ) : (int) $window['since'];
 		}
 
-		$selection  = array(
+		$selection = array(
 			'source'      => (string) ( $config['source'] ?? '' ),
 			'post_type'   => (string) ( $config['post_type'] ?? '' ),
 			'meta_fields' => (string) ( $config['meta_fields'] ?? '' ),
 			'since'       => $since,
 			'until'       => $until,
 		);
+		if ( 'table' === $selection['source'] ) {
+			$selection['query'] = Table_Query::tidy( $config['query'] ?? '' );
+		}
 		self::$read = array();
 		$found      = self::read( $selection, 0 );
 		return is_wp_error( $found ) ? $found : array(
@@ -193,6 +264,10 @@ class Items {
 
 		if ( 'subscribers' === $source ) {
 			$found = self::subscribers( $period, $limit );
+		} elseif ( 'table' === $source ) {
+			$found = Table_Query::read( $selection['query'] ?? array(), $period, $limit );
+		} elseif ( 'orders' === $source && function_exists( 'wc_get_orders' ) ) {
+			$found = self::orders( $period, $limit );
 		} elseif ( in_array( $source, array( 'comments', 'reviews' ), true ) ) {
 			$found = self::comments( 'reviews' === $source ? 'review' : 'comment', $period, $limit );
 		} else {
@@ -315,6 +390,51 @@ class Items {
 		}
 		return array(
 			'total' => (int) get_comments( $args + array( 'count' => true ) ),
+			'items' => $items,
+		);
+	}
+
+	/**
+	 * WooCommerce orders, newest first, without the customer's contact details.
+	 *
+	 * @param int[] $period Start, or 0, and end.
+	 * @param int   $limit  Most to read, or 0.
+	 * @return array{total:int,items:array[]}
+	 */
+	private static function orders( $period, $limit ) {
+		$found = wc_get_orders(
+			array(
+				'type'         => 'shop_order',
+				'status'       => array_diff( array_keys( wc_get_order_statuses() ), array( 'wc-checkout-draft' ) ),
+				'limit'        => max( 1, $limit ),
+				'paginate'     => true,
+				'orderby'      => 'date',
+				'order'        => 'DESC',
+				'date_created' => $period[0] ? ( $period[0] + 1 ) . '...' . $period[1] : '<=' . $period[1],
+			)
+		);
+		$items = array();
+		foreach ( $limit ? $found->orders : array() as $order ) {
+			$products = array();
+			foreach ( $order->get_items() as $item ) {
+				$products[] = $item->get_quantity() . ' x ' . $item->get_name();
+			}
+			$items[] = array(
+				'date' => $order->get_date_created() ? $order->get_date_created()->date( 'Y-m-d' ) : '',
+				'text' => implode(
+					"\n",
+					array_filter(
+						array(
+							'Order ' . $order->get_order_number() . ' (' . $order->get_status() . '), ' . $order->get_total() . ' ' . $order->get_currency(),
+							implode( ', ', $products ),
+							$order->get_customer_note() ? 'Customer note: ' . $order->get_customer_note() : '',
+						)
+					)
+				),
+			);
+		}
+		return array(
+			'total' => (int) $found->total,
 			'items' => $items,
 		);
 	}

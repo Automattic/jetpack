@@ -31,7 +31,10 @@ A "Collect items" step (`Items::collect()`) selects posts, comments, form respon
 
 - A run stores the selection, not the items, which may be personal. They are read again when a step uses them.
 - "Since the last run" starts where the last run that worked ended, per step (`Flow_Post_Type::META_COLLECTED`). A first run looks back one hour, day or week, like its schedule, or a week.
-- An AI gets the newest 100 items at most. Other plugins' data in their own database tables is out of reach.
+- An AI gets the newest 100 items at most.
+- Any plugin's data can be collected: source `custom` reads a post type and its meta fields, `table` reads database tables (`Table_Query`). `Source_Finder` asks AI once, with names of tables and columns but no content, and the step stores the result as `query`. Runs only read the database. The `description` is for people and is never used as an instruction.
+- A `query` is data, never SQL. Core tables, other sites' tables on a network, and names that suggest accounts, sessions, settings or secrets are refused.
+- The step stores the `plugin` that owns the data. While it is off, the step fails with the plugin's name instead of collecting, and the flow says what it needs. The next run that works continues from the last one that did.
 
 ## Schedules
 

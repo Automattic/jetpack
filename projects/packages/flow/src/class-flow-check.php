@@ -75,6 +75,11 @@ class Flow_Check {
 					}
 				}
 			}
+			$inactive = 'collect_items' === $type ? Items::problem( (array) $step['config'] ) : '';
+			if ( '' !== $inactive ) {
+				$missing[] = self::item( $i + 1, 'plugin', $inactive );
+				continue;
+			}
 			// A missing connection also makes its action unavailable, and says more.
 			$problem = isset( $fields['connection_id'] ) ? '' : self::unavailable( $type, $action );
 			if ( '' !== $problem ) {
@@ -124,6 +129,7 @@ class Flow_Check {
 			foreach ( $flow['steps'] as $step ) {
 				$action  = $actions[ $step['type'] ] ?? null;
 				$parts[] = $action ? self::unavailable( $step['type'], $action ) : self::gone( $step['type'] );
+				$parts[] = 'collect_items' === $step['type'] ? Items::problem( (array) $step['config'] ) : '';
 			}
 			$parts = array_unique( array_filter( $parts ) );
 			if ( '' === $flow['problem'] ) {
@@ -234,6 +240,14 @@ class Flow_Check {
 			$refused  = Engine::check_tokens( $config, array( $field ) );
 			if ( 'questions' === $field['type'] ) {
 				$refused = Question::validate( Question::tidy( $value ) );
+			}
+			if ( 'query' === $field['type'] ) {
+				$problem = Table_Query::problem( Table_Query::tidy( $value ) );
+				$refused = '' === $problem ? null : new \WP_Error( 'invalid_query', $problem );
+			}
+			if ( 'plugin' === $field['type'] ) {
+				$problem = '' === $value && 'table' === ( $config['source'] ?? '' ) ? __( 'say which plugin the data belongs to.', 'jetpack-flow-pkg' ) : '';
+				$refused = '' === $problem ? null : new \WP_Error( 'missing_plugin', $problem );
 			}
 			if ( $refused ) {
 				$problems[ $name ] = $refused->get_error_message();

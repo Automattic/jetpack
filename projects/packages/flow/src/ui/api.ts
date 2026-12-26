@@ -83,6 +83,14 @@ export const fetchMetaFields = ( postType: string ) =>
 		path: `${ BASE }/content-types?post_type=${ encodeURIComponent( postType ) }`,
 	} );
 
+/** Work out where a plugin keeps what is described. */
+export const findSource = ( description: string ) =>
+	apiFetch< { config: Record< string, string >; count: number } >( {
+		path: `${ BASE }/content-types/find`,
+		method: 'POST',
+		data: { description },
+	} );
+
 /** Add a service from its definition, or let the site's AI write one from a description. */
 export const addService = ( service: { description: string } | { definition: object } ) =>
 	apiFetch< { id: string } >( {

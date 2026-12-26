@@ -270,4 +270,23 @@ class Analysis_Test extends BaseTestCase {
 
 		$this->assertSame( 'New: - ' . gmdate( 'Y-m-d' ) . ": Entry\nHello", Engine::render( 'New: {{collected_items}}', $found ) );
 	}
+
+	/**
+	 * A step stops, and says why, while the plugin whose data it collects is off.
+	 */
+	public function test_stops_while_the_plugin_is_off() {
+		$this->add_entry( 'Hello' );
+		$plugin = array(
+			'plugin'      => 'acme/acme.php',
+			'plugin_name' => 'Acme Forms',
+		);
+
+		$result = $this->run_step( 'count', array(), $plugin );
+		$this->assertSame( 'plugin_inactive', $result->get_error_code() );
+		$this->assertStringContainsString( 'Acme Forms', $result->get_error_message() );
+
+		update_option( 'active_plugins', array( 'acme/acme.php' ) );
+		$this->assertSame( array( 'counted' => 1 ), $this->run_step( 'count', array(), $plugin ) );
+		delete_option( 'active_plugins' );
+	}
 }

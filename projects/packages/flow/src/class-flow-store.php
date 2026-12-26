@@ -359,6 +359,18 @@ class Flow_Store {
 				$clean[ $name ] = (string) wp_json_encode( (object) Decisions\Question::tidy( $config[ $name ] ?? '' ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
 				continue;
 			}
+			if ( 'plugin' === $field['type'] ) {
+				$file                 = sanitize_text_field( (string) ( $config[ $name ] ?? '' ) );
+				$known                = '' === $file ? '' : Items::plugin_name( $file );
+				$clean[ $name ]       = $file;
+				$clean['plugin_name'] = '' === $known ? sanitize_text_field( (string) ( $config['plugin_name'] ?? '' ) ) : $known;
+				continue;
+			}
+			if ( 'query' === $field['type'] ) {
+				$query          = Table_Query::tidy( $config[ $name ] ?? '' );
+				$clean[ $name ] = $query ? (string) wp_json_encode( $query, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) : '';
+				continue;
+			}
 			$value = isset( $config[ $name ] ) ? (string) $config[ $name ] : (string) ( $field['default'] ?? '' );
 			switch ( $field['type'] ) {
 				case 'url':
