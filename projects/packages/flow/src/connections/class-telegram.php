@@ -115,6 +115,32 @@ class Telegram extends Integration {
 	}
 
 	/**
+	 * How to let the bot write to each kind of chat.
+	 *
+	 * @return array<int,array{label:string,text:string}>
+	 */
+	public function instructions() {
+		return array(
+			array(
+				'label' => __( 'Person', 'jetpack-flow-pkg' ),
+				'text'  => __( 'They open the bot and press Start, or send it any message.', 'jetpack-flow-pkg' ),
+			),
+			array(
+				'label' => __( 'Group', 'jetpack-flow-pkg' ),
+				'text'  => __( 'Add the bot to the group.', 'jetpack-flow-pkg' ),
+			),
+			array(
+				'label' => __( 'Private channel', 'jetpack-flow-pkg' ),
+				'text'  => __( 'Add the bot as an administrator.', 'jetpack-flow-pkg' ),
+			),
+			array(
+				'label' => __( 'Public channel', 'jetpack-flow-pkg' ),
+				'text'  => __( 'Add the bot as an administrator. You don’t need an ID. Enter its name, such as @yourchannel.', 'jetpack-flow-pkg' ),
+			),
+		);
+	}
+
+	/**
 	 * The bot's page, where people start a chat with it.
 	 *
 	 * @param string $name Name from account_name().

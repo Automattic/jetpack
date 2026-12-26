@@ -274,6 +274,7 @@ class Connections_Test extends BaseTestCase {
 			),
 			$one['connections'][0]['recipients']
 		);
+		$this->assertStringContainsString( 'press Start', $one['services'][ array_search( 'telegram', array_column( $one['services'], 'id' ), true ) ]['instructions'][0]['text'] );
 		$this->assertStringNotContainsString( 'abc-DEF_4', (string) wp_json_encode( array( $saved, $one, Flow_Abilities::get_connections() ), JSON_UNESCAPED_SLASHES ) );
 	}
 

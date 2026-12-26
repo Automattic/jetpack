@@ -176,6 +176,7 @@ class Connections_Controller {
 				'label'         => $integration->label(),
 				'storage'       => $integration->storage(),
 				'fields'        => $integration->connection_fields(),
+				'instructions'  => $integration->instructions(),
 				'plan_required' => ! Plan::has( $integration->plan_feature() ),
 			)
 			+ ( $integration instanceof Custom_Service ? $integration->details() : array() )

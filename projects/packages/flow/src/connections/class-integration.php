@@ -136,6 +136,15 @@ abstract class Integration {
 	}
 
 	/**
+	 * How to let a connected account write to someone.
+	 *
+	 * @return array<int,array{label:string,text:string}>
+	 */
+	public function instructions() {
+		return array();
+	}
+
+	/**
 	 * Public page of the account.
 	 *
 	 * @param string $name Name from account_name().

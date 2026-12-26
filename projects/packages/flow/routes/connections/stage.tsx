@@ -9,6 +9,7 @@ import {
 } from '../../src/ui/api';
 import { ConnectionDialog } from '../../src/ui/components/connection-dialog';
 import { FlowPage } from '../../src/ui/components/flow-page';
+import { InstructionsDialog } from '../../src/ui/components/instructions-dialog';
 import { ProductIcon } from '../../src/ui/components/product-icon';
 import { ServiceDetails } from '../../src/ui/components/service-details';
 import { ServiceDialog } from '../../src/ui/components/service-dialog';
@@ -85,6 +86,9 @@ function ConnectionRow( {
 					<Button variant="minimal" size="compact" loading={ testing } onClick={ test }>
 						{ __( 'Test', 'jetpack-flow-pkg' ) }
 					</Button>
+					{ !! integration.instructions?.length && (
+						<InstructionsDialog instructions={ integration.instructions } />
+					) }
 					<ConnectionDialog
 						integration={ integration }
 						connection={ connection }
