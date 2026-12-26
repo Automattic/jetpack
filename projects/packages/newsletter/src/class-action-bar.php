@@ -161,6 +161,16 @@ class Action_Bar {
 				$status_subscribed = true;
 				$status_message    = '<div>' . __( 'You’re already subscribed to this site!', 'jetpack-newsletter' ) . '</div>';
 				break;
+			case 'resumed':
+				$status_subscribed = true;
+				$status_message    = '<div>' .
+					sprintf(
+						/* translators: %s is the URL of the reader's email settings. */
+						__( 'You’re subscribed and will get emails from this site. Emails from your other subscriptions are still off. <a href="%s">Manage email settings</a>', 'jetpack-newsletter' ),
+						'https://wordpress.com/me/notifications/subscriptions'
+					) .
+					'</div>';
+				break;
 			case 'flooded':
 				$status_message =
 					'<div>' .
