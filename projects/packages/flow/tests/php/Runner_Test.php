@@ -115,9 +115,9 @@ class Runner_Test extends BaseTestCase {
 	}
 
 	/**
-	 * The visitor's request must only queue; the work happens later as the owner.
+	 * The visitor's request must only queue; the work happens later, without anyone's permissions.
 	 */
-	public function test_fire_queues_and_cron_runs_as_owner() {
+	public function test_fire_queues_and_cron_runs_as_no_user() {
 		$this->flow( array( array( 'type' => 'probe' ) ) );
 
 		Engine::fire( 'schedule_daily', array( 'name' => 'Ann \\ "x"' ) );
@@ -131,10 +131,69 @@ class Runner_Test extends BaseTestCase {
 		Runner::run( $run['id'] );
 
 		$this->assertCount( 1, $this->calls, 'A run must not execute twice.' );
-		$this->assertSame( $this->owner, $this->calls[0]['user'] );
+		$this->assertSame( 0, $this->calls[0]['user'] );
 		$this->assertSame( 'Ann \\ "x"', $this->calls[0]['payload']['name'] );
 		$this->assertSame( 0, get_current_user_id() );
 		$this->assertSame( Run_Store::SUCCEEDED, Run_Store::get( $run['id'] )['status'] );
+	}
+
+	/**
+	 * Abilities check permissions, so they run as the owner, who must not be left signed in for the next step.
+	 *
+	 * @param array $annotations What the ability says about itself.
+	 * @param array $users       Users the ability and the step after it ran as; null for the owner.
+	 * @dataProvider provide_abilities
+	 */
+	#[DataProvider( 'provide_abilities' )]
+	public function test_only_safe_abilities_run_as_owner( $annotations, $users ) {
+		$name = 'test/' . strtolower( wp_generate_password( 8, false ) );
+		\WP_Ability_Categories_Registry::get_instance()->register(
+			str_replace( '/', '-', $name ),
+			array(
+				'label'       => 'Test',
+				'description' => 'Test',
+			)
+		);
+		\WP_Abilities_Registry::get_instance()->register(
+			$name,
+			array(
+				'label'               => 'Test',
+				'description'         => 'Test',
+				'category'            => str_replace( '/', '-', $name ),
+				'execute_callback'    => function () {
+					$this->calls[] = array( 'user' => get_current_user_id() );
+					return true;
+				},
+				'permission_callback' => static fn() => current_user_can( 'manage_options' ),
+				'meta'                => array( 'annotations' => $annotations ),
+			)
+		);
+		$flow = $this->flow(
+			array(
+				array(
+					'type'   => 'run_ability',
+					'config' => array( 'ability' => $name ),
+				),
+				array( 'type' => 'probe' ),
+			)
+		);
+
+		Runner::run( Runner::queue( $flow, 'schedule_daily', array() ) );
+
+		$this->assertSame( array_map( fn( $user ) => $user ?? $this->owner, $users ), array_column( $this->calls, 'user' ) );
+	}
+
+	/**
+	 * Abilities by what they say about themselves.
+	 *
+	 * @return array
+	 */
+	public static function provide_abilities() {
+		return array(
+			'not destructive' => array( array( 'destructive' => false ), array( null, 0 ) ),
+			'destructive'     => array( array( 'destructive' => true ), array() ),
+			'does not say'    => array( array(), array() ),
+		);
 	}
 
 	/**

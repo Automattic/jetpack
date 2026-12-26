@@ -1112,7 +1112,7 @@ class Flow_Abilities extends Registrar {
 		if ( $error ) {
 			return $error;
 		}
-		$result = Engine::run_step( $step, array() );
+		$result = Engine::run_step( $step, array(), get_current_user_id() );
 		return is_wp_error( $result ) ? $result : array( 'done' => true ) + $result + ( $result ? array( 'note' => self::UNTRUSTED ) : array() );
 	}
 

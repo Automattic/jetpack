@@ -29,6 +29,13 @@ class Engine {
 	private static $outputs = array();
 
 	/**
+	 * User whose step is running.
+	 *
+	 * @var int
+	 */
+	private static $owner = 0;
+
+	/**
 	 * Name of a value. A dot separates the name of the step that gave it.
 	 */
 	const NAME = '[a-z0-9_]+(?:\.[a-z0-9_]+)?';
@@ -47,6 +54,11 @@ class Engine {
 	 * Field types that are choices for the site owner alone.
 	 */
 	const CHOICES = array( 'select', 'role', 'user' );
+
+	/**
+	 * Actions that need the owner's permissions or their own accounts. All others run as no user.
+	 */
+	const AS_OWNER = array( 'run_ability', 'google_sheet', 'social_share' );
 
 	/**
 	 * Start listening on `init`, once every plugin and the theme could filter the catalog.
@@ -188,19 +200,28 @@ class Engine {
 	}
 
 	/**
-	 * Run one step.
+	 * Run one step, as no user unless its action is in AS_OWNER.
 	 *
-	 * @param array $step    Step with `type` and `config`.
-	 * @param array $payload Values available to {{tokens}}.
-	 * @return array|\WP_Error New token values for the steps after it.
+	 * @param array $step    Step.
+	 * @param array $payload Token values.
+	 * @param int   $owner   User whose step it is, who also becomes the author of what it creates.
+	 * @return array|\WP_Error Values the step made, for later steps.
 	 */
-	public static function run_step( $step, $payload ) {
+	public static function run_step( $step, $payload, $owner ) {
 		self::$outputs = array();
-		$result        = self::run_action( $step['type'], $step['config'], $payload );
-		if ( is_wp_error( $result ) ) {
-			return $result;
+		self::$owner   = (int) $owner;
+		$previous_user = get_current_user_id();
+		wp_set_current_user( in_array( $step['type'], self::AS_OWNER, true ) ? self::$owner : 0 );
+		// Payloads carry visitors' text, so filter HTML even when the owner may post unfiltered HTML.
+		kses_init_filters();
+
+		try {
+			$result = self::run_action( $step['type'], $step['config'], $payload );
+			return is_wp_error( $result ) ? $result : self::$outputs;
+		} finally {
+			wp_set_current_user( $previous_user );
+			kses_init();
 		}
-		return self::$outputs;
 	}
 
 	/**
@@ -287,6 +308,21 @@ class Engine {
 	}
 
 	/**
+	 * Whether flows may run an ability with their owner's permissions.
+	 *
+	 * @param \WP_Ability $ability Ability.
+	 * @return bool False when it can destroy something, or does not say that it cannot.
+	 */
+	public static function is_safe_ability( $ability ) {
+		// A flow that edits flows or connections could be used to take over the site.
+		if ( 0 === strpos( $ability->get_name(), 'jetpack-flow/' ) ) {
+			return false;
+		}
+		$annotations = (array) $ability->get_meta_item( 'annotations', array() );
+		return false === ( $annotations['destructive'] ?? null );
+	}
+
+	/**
 	 * Execute one action.
 	 *
 	 * @param string $type    Action ID.
@@ -344,6 +380,7 @@ class Engine {
 				}
 				$id = wp_insert_post(
 					array(
+						'post_author'   => self::$owner,
 						'post_title'    => $c['title'] ?? '',
 						'post_content'  => $content,
 						'post_status'   => 'publish' === ( $c['status'] ?? '' ) ? 'publish' : 'draft',
@@ -354,11 +391,9 @@ class Engine {
 				return is_wp_error( $id ) ? $id : true;
 
 			case 'run_ability':
-				$name = (string) ( $config['ability'] ?? '' );
-				// A flow that edits flows or connections could be used to take over the site.
-				$ability = function_exists( 'wp_get_ability' ) && 0 !== strpos( $name, 'jetpack-flow/' ) ? wp_get_ability( $name ) : null;
-				if ( ! $ability ) {
-					return new \WP_Error( 'unknown_ability', __( 'That ability is not available.', 'jetpack-flow-pkg' ) );
+				$ability = function_exists( 'wp_get_ability' ) ? wp_get_ability( (string) ( $config['ability'] ?? '' ) ) : null;
+				if ( ! $ability || ! self::is_safe_ability( $ability ) ) {
+					return new \WP_Error( 'unknown_ability', __( 'That ability is not available to flows.', 'jetpack-flow-pkg' ) );
 				}
 				$input = self::json_input( (string) ( $config['input'] ?? '' ), $payload );
 				if ( is_wp_error( $input ) ) {
@@ -387,6 +422,7 @@ class Engine {
 				);
 				$id            = wp_insert_post(
 					array(
+						'post_author'  => self::$owner,
 						'post_type'    => $type_of_draft[ $type ],
 						'post_title'   => $c['title'] ?? '',
 						'post_content' => $c['content'] ?? '',
@@ -431,6 +467,7 @@ class Engine {
 			case 'sensei_create_course':
 				$id = wp_insert_post(
 					array(
+						'post_author'  => self::$owner,
 						'post_type'    => 'course',
 						'post_title'   => $c['title'] ?? '',
 						'post_content' => $c['content'] ?? '',
@@ -556,6 +593,7 @@ class Engine {
 		require_once ABSPATH . 'wp-admin/includes/image.php';
 		$id = wp_insert_attachment(
 			array(
+				'post_author'    => self::$owner,
 				'post_mime_type' => $mime,
 				'post_title'     => wp_trim_words( $prompt, 10, '' ),
 				'post_status'    => 'inherit',
@@ -664,7 +702,8 @@ class Engine {
 				'tmp_name' => $tmp,
 			),
 			0,
-			'' === ( $c['title'] ?? '' ) ? null : $c['title']
+			'' === ( $c['title'] ?? '' ) ? null : $c['title'],
+			array( 'post_author' => self::$owner )
 		);
 		if ( is_wp_error( $id ) ) {
 			wp_delete_file( $tmp );

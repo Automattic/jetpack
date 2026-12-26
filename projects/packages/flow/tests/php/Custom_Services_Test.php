@@ -266,7 +266,8 @@ class Custom_Services_Test extends BaseTestCase {
 					'limit'         => '5',
 				),
 			),
-			array( 'name' => '../x?{{key}}' )
+			array( 'name' => '../x?{{key}}' ),
+			0
 		);
 
 		$this->assertSame( array( 'item_id' => 7 ), $outputs );

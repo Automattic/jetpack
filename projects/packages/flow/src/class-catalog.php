@@ -481,7 +481,7 @@ class Catalog {
 		$abilities = array();
 		if ( function_exists( 'wp_get_abilities' ) ) {
 			foreach ( wp_get_abilities() as $ability ) {
-				if ( 0 === strpos( $ability->get_name(), 'jetpack-flow/' ) ) {
+				if ( ! Engine::is_safe_ability( $ability ) ) {
 					continue;
 				}
 				$abilities[ $ability->get_name() ] = $ability->get_label() ? $ability->get_label() : $ability->get_name();
@@ -702,7 +702,7 @@ class Catalog {
 			),
 			'run_ability'            => array(
 				'label'       => __( 'Run a Jetpack ability', 'jetpack-flow-pkg' ),
-				'description' => __( 'Run any WordPress ability, such as Jetpack module, Monitor and newsletter abilities.', 'jetpack-flow-pkg' ),
+				'description' => __( 'Run a WordPress ability with your permissions. Abilities that can delete or overwrite things are left out.', 'jetpack-flow-pkg' ),
 				'product'     => 'jetpack',
 				'fields'      => array(
 					$text(

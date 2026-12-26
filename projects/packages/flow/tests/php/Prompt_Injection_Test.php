@@ -79,7 +79,7 @@ class Prompt_Injection_Test extends BaseTestCase {
 			'type'   => $type,
 			'config' => $config,
 		);
-		$result = Engine::run_step( $step, array( 'message' => self::ATTACK ) );
+		$result = Engine::run_step( $step, array( 'message' => self::ATTACK ), 0 );
 
 		$this->assertSame( array( 'ai_text' => 'mallory@example.com' ), $result );
 		list( $prompt, $system ) = $this->requests[0];

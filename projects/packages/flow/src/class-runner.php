@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Queues runs, executes their steps as the flow's owner, and retries temporary failures.
+ * Queues runs, executes their steps, and retries temporary failures.
  */
 class Runner {
 
@@ -150,15 +150,12 @@ class Runner {
 		$previous_chain = self::$chain;
 		self::$chain    = $run['data']['chain'];
 		add_filter( 'http_request_args', array( __CLASS__, 'add_chain_header' ), 10, 2 );
-		wp_set_current_user( $run['owner'] );
-		// Payloads carry visitors' text, so filter HTML even when the owner may post unfiltered HTML.
-		kses_init_filters();
+		wp_set_current_user( 0 );
 
 		try {
 			self::run_steps( $run, $flow );
 		} finally {
 			wp_set_current_user( $previous_user );
-			kses_init();
 			remove_filter( 'http_request_args', array( __CLASS__, 'add_chain_header' ), 10 );
 			self::$chain = $previous_chain;
 		}
@@ -188,7 +185,7 @@ class Runner {
 				continue;
 			}
 			try {
-				$result = Engine::run_step( $step, $run['data']['payload'] );
+				$result = Engine::run_step( $step, $run['data']['payload'], $run['owner'] );
 			} catch ( \Throwable $e ) {
 				$result = new \WP_Error( 'step_crashed', $e->getMessage() );
 			}
