@@ -254,6 +254,44 @@
 	overflow-wrap: anywhere;
 }
 
+// Three numbers side by side. Each is at least as wide as its content, so a
+// long number or translated label wraps the row instead of running into the
+// next one.
+.vp-video-stats {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 16px;
+	margin: 0;
+}
+
+.vp-video-stats__item {
+	display: flex;
+	flex-direction: column;
+	flex: 1 0 auto;
+	gap: 4px;
+	min-inline-size: 88px;
+
+	dt,
+	dd {
+		margin: 0;
+	}
+
+	dt {
+		color: var(--wpds-color-foreground-content-neutral-weak);
+	}
+}
+
+.vp-video-stats__value {
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+// Same height as the value it stands in for, so nothing moves when it lands.
+.vp-video-stats__loading {
+	inline-size: 48px;
+	block-size: 28px;
+}
+
 .vp-frame-scrubber {
 	position: relative;
 	width: 100%;
