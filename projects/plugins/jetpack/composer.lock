@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "c8580b03e13c97d0f15e79c015808769",
+    "content-hash": "ad6abf5f402e412210130b7cbba52d93",
     "packages": [
         {
             "name": "automattic/block-delimiter",
@@ -3894,6 +3894,62 @@
             }
         },
         {
+            "name": "automattic/jetpack-release-control",
+            "version": "dev-trunk",
+            "dist": {
+                "type": "path",
+                "url": "../../packages/release-control",
+                "reference": "e4ebce0b81db4147c9bf75334406e8aeaf664c14"
+            },
+            "require": {
+                "php": ">=7.4"
+            },
+            "require-dev": {
+                "automattic/phpunit-select-config": "@dev",
+                "yoast/phpunit-polyfills": "^4.0.0"
+            },
+            "suggest": {
+                "automattic/jetpack-autoloader": "Allow for better interoperability with other plugins that use this package."
+            },
+            "type": "jetpack-library",
+            "extra": {
+                "branch-alias": {
+                    "dev-trunk": "0.1.x-dev"
+                },
+                "changelogger": {
+                    "link-template": "https://github.com/Automattic/jetpack-release-control/compare/v${old}...v${new}"
+                },
+                "mirror-repo": "Automattic/jetpack-release-control",
+                "textdomain": "jetpack-release-control",
+                "version-constants": {
+                    "::PACKAGE_VERSION": "src/class-release-control.php"
+                }
+            },
+            "autoload": {
+                "classmap": [
+                    "src/"
+                ]
+            },
+            "scripts": {
+                "phpunit": [
+                    "phpunit-select-config phpunit.#.xml.dist --colors=always"
+                ],
+                "test-php": [
+                    "@composer phpunit"
+                ],
+                "test-php-coverage": [
+                    "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\""
+                ]
+            },
+            "license": [
+                "GPL-2.0-or-later"
+            ],
+            "description": "Lets a released Jetpack be switched off, slowed down or rolled back without a new release.",
+            "transport-options": {
+                "relative": true
+            }
+        },
+        {
             "name": "automattic/jetpack-roles",
             "version": "dev-trunk",
             "dist": {
@@ -7058,6 +7114,7 @@
         "automattic/jetpack-protect": 20,
         "automattic/jetpack-publicize": 20,
         "automattic/jetpack-redirect": 20,
+        "automattic/jetpack-release-control": 20,
         "automattic/jetpack-roles": 20,
         "automattic/jetpack-search": 20,
         "automattic/jetpack-seo": 20,

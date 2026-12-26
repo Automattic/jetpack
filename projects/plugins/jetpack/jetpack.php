@@ -132,6 +132,14 @@ if ( version_compare( $GLOBALS['wp_version'], JETPACK__MINIMUM_WP_VERSION, '<' )
 	return;
 }
 
+// Loads without the autoloader, so that a broken release can still be switched off or rolled back.
+if ( is_readable( JETPACK__PLUGIN_DIR . 'jetpack_vendor/automattic/jetpack-release-control/bootstrap.php' ) ) {
+	require_once JETPACK__PLUGIN_DIR . 'jetpack_vendor/automattic/jetpack-release-control/bootstrap.php';
+	if ( ! \Automattic\Jetpack\Release_Control\Release_Control::start( 'jetpack', __FILE__, JETPACK__VERSION ) ) {
+		return;
+	}
+}
+
 /**
  * This is where the loading of Jetpack begins.
  *

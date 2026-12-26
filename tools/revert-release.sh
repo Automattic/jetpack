@@ -25,6 +25,11 @@ function usage {
 		Options:
 		  --dir <dir>  Use the specified directory for the SVN checkout,
 		               instead of creating a random directory in TMPDIR.
+		  --to <ver>   Revert to this version instead of the highest one below
+		               the current stable version.
+
+		Sites that already updated stay on the version they have. This only
+		stops more sites from getting it.
 	EOH
 	exit 1
 }
@@ -32,6 +37,7 @@ function usage {
 # Process args.
 ARGS=()
 BUILD_DIR=
+TO_VERSION=
 while [[ $# -gt 0 ]]; do
 	arg="$1"
 	shift
@@ -42,6 +48,13 @@ while [[ $# -gt 0 ]]; do
 			;;
 		--dir=*)
 			BUILD_DIR="${arg#--dir=}"
+			;;
+		--to)
+			TO_VERSION="$1"
+			shift
+			;;
+		--to=*)
+			TO_VERSION="${arg#--to=}"
 			;;
 		--help)
 			usage
@@ -82,9 +95,9 @@ cd "$BUILD_DIR"
 DIR=$(pwd)
 
 # Get JSON
-JSON=$(curl -s "http://api.wordpress.org/plugins/info/1.0/$WPSLUG.json")
+JSON=$(curl -s "https://api.wordpress.org/plugins/info/1.0/$WPSLUG.json")
 if ! jq -e '.' <<<"$JSON" &>/dev/null; then
-	die "Failed to retrieve JSON data from http://api.wordpress.org/plugins/info/1.0/$WPSLUG.json"
+	die "Failed to retrieve JSON data from https://api.wordpress.org/plugins/info/1.0/$WPSLUG.json"
 fi
 
 # Current stable version
@@ -93,7 +106,18 @@ CURRENT_STABLE_VERSION=$(jq -r .version <<<"$JSON")
 # Get all versions, strip anything with alpha characters such as -beta or trunk.
 SVN_TMP=$(jq -r '.versions | keys[] | select( test( "^[0-9]+(\\.[0-9]+)+$" ) )' <<<"$JSON"  | sort -V )
 mapfile -t SVN_TAGS <<<"$SVN_TMP"
-LAST_STABLE_TAG=${SVN_TAGS[-2]}
+
+# A tag above the current stable version is a release still waiting for its stable flip, not something to go back to.
+LAST_STABLE_TAG=
+for TAG in "${SVN_TAGS[@]}"; do
+	[[ "$TAG" == "$CURRENT_STABLE_VERSION" ]] && break
+	LAST_STABLE_TAG="$TAG"
+done
+if [[ -n "$TO_VERSION" ]]; then
+	[[ " ${SVN_TAGS[*]} " == *" $TO_VERSION "* && "$TO_VERSION" != "$CURRENT_STABLE_VERSION" ]] || die "Version $TO_VERSION is not a tag that can be reverted to."
+	LAST_STABLE_TAG="$TO_VERSION"
+fi
+[[ -n "$LAST_STABLE_TAG" ]] || die "Found no version older than $CURRENT_STABLE_VERSION."
 
 red CAUTION
 echo "This script does one thing, which is to revert stable tag in WordPress.org svn to the prior tag."
