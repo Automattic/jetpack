@@ -624,6 +624,7 @@ function get_element_class_names_from_attributes( $attributes ) {
 			'wp-block-jetpack-subscriptions__supports-newline' => true,
 			'wp-block-jetpack-subscriptions__use-newline' => (bool) get_attribute( $attributes, 'buttonOnNewLine' ),
 			'wp-block-jetpack-subscriptions__show-subs'   => (bool) get_attribute( $attributes, 'showSubscribersTotal' ),
+			'wp-block-jetpack-subscriptions__post-end'    => 'subscribe-block-post-end' === get_attribute( $attributes, 'appSource' ),
 		)
 	);
 
