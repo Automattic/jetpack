@@ -127,8 +127,8 @@ export type Integration = {
 		required?: boolean;
 		secret?: boolean;
 	}[];
-	/** How to let a connected account write to someone. */
-	instructions?: { label: string; text: string }[];
+	/** Who a connected account can write to, and what that takes. */
+	instructions?: { label: string; text: string; url?: string }[];
 	/** Added by description, so the rest is set. */
 	custom?: boolean;
 	description?: string;

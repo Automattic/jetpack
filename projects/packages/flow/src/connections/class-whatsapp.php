@@ -132,6 +132,35 @@ class WhatsApp extends Meta_Integration {
 	}
 
 	/**
+	 * Who it can write to.
+	 *
+	 * @return array<int,array{label:string,text:string,url?:string}>
+	 */
+	public function instructions() {
+		return array(
+			array(
+				'label' => __( 'Person', 'jetpack-flow-pkg' ),
+				'text'  => __( 'Enter their phone number with its country code.', 'jetpack-flow-pkg' ),
+			),
+			array(
+				'label' => __( 'At any time', 'jetpack-flow-pkg' ),
+				'text'  => __( 'Send a template. Create it in your Meta account and wait for Meta to approve it.', 'jetpack-flow-pkg' ),
+				'url'   => 'https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/overview',
+			),
+			array(
+				'label' => __( 'Your own words', 'jetpack-flow-pkg' ),
+				'text'  => __( 'They must have messaged your number within the last 24 hours.', 'jetpack-flow-pkg' ),
+				'url'   => 'https://developers.facebook.com/documentation/business-messaging/whatsapp/messages/send-messages',
+			),
+			array(
+				'label' => __( 'Meta’s test number', 'jetpack-flow-pkg' ),
+				'text'  => __( 'It only writes to numbers you have added under API Setup in your Meta app.', 'jetpack-flow-pkg' ),
+				'url'   => 'https://developers.facebook.com/documentation/business-messaging/whatsapp/get-started',
+			),
+		);
+	}
+
+	/**
 	 * The business's name and phone number.
 	 *
 	 * @param array $credentials Settings and secrets.

@@ -136,9 +136,9 @@ abstract class Integration {
 	}
 
 	/**
-	 * How to let a connected account write to someone.
+	 * Who a connected account can write to, and what that takes. `url` is the service's own guide.
 	 *
-	 * @return array<int,array{label:string,text:string}>
+	 * @return array<int,array{label:string,text:string,url?:string}>
 	 */
 	public function instructions() {
 		return array();

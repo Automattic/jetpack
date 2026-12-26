@@ -141,6 +141,31 @@ class Twilio extends Integration {
 	}
 
 	/**
+	 * Who it can write to.
+	 *
+	 * @return array<int,array{label:string,text:string,url?:string}>
+	 */
+	public function instructions() {
+		return array(
+			array(
+				'label' => __( 'Person', 'jetpack-flow-pkg' ),
+				'text'  => __( 'Enter their phone number with + and its country code.', 'jetpack-flow-pkg' ),
+				'url'   => 'https://www.twilio.com/docs/glossary/what-e164',
+			),
+			array(
+				'label' => __( 'Trial account', 'jetpack-flow-pkg' ),
+				'text'  => __( 'It only writes to phone numbers you have verified in Twilio.', 'jetpack-flow-pkg' ),
+				'url'   => 'https://www.twilio.com/docs/usage/tutorials/how-to-use-your-free-trial-account',
+			),
+			array(
+				'label' => __( 'United States', 'jetpack-flow-pkg' ),
+				'text'  => __( 'Register your US number with Twilio before you send to people there.', 'jetpack-flow-pkg' ),
+				'url'   => 'https://www.twilio.com/docs/messaging/compliance/a2p-10dlc',
+			),
+		);
+	}
+
+	/**
 	 * The account's name and what it sends from, as one account can have many numbers.
 	 *
 	 * @param array $credentials Settings and secrets.

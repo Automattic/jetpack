@@ -106,6 +106,25 @@ class Instagram extends Meta_Integration {
 	}
 
 	/**
+	 * Who it can write to.
+	 *
+	 * @return array<int,array{label:string,text:string,url?:string}>
+	 */
+	public function instructions() {
+		return array(
+			array(
+				'label' => __( 'Person', 'jetpack-flow-pkg' ),
+				'text'  => __( 'They message your Instagram account first. You can write to them for 24 hours after their last message.', 'jetpack-flow-pkg' ),
+				'url'   => 'https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/messaging-api',
+			),
+			array(
+				'label' => __( 'Instagram ID', 'jetpack-flow-pkg' ),
+				'text'  => __( 'Press Test to see the ID of everyone who has messaged you. A username does not work.', 'jetpack-flow-pkg' ),
+			),
+		);
+	}
+
+	/**
 	 * The account's username.
 	 *
 	 * @param array $credentials Settings and secrets.

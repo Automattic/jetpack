@@ -115,9 +115,9 @@ class Telegram extends Integration {
 	}
 
 	/**
-	 * How to let the bot write to each kind of chat.
+	 * Who it can write to.
 	 *
-	 * @return array<int,array{label:string,text:string}>
+	 * @return array<int,array{label:string,text:string,url?:string}>
 	 */
 	public function instructions() {
 		return array(
@@ -132,10 +132,16 @@ class Telegram extends Integration {
 			array(
 				'label' => __( 'Private channel', 'jetpack-flow-pkg' ),
 				'text'  => __( 'Add the bot as an administrator.', 'jetpack-flow-pkg' ),
+				'url'   => 'https://telegram.org/faq_channels#q-what-can-administrators-do',
 			),
 			array(
 				'label' => __( 'Public channel', 'jetpack-flow-pkg' ),
 				'text'  => __( 'Add the bot as an administrator. You don’t need an ID. Enter its name, such as @yourchannel.', 'jetpack-flow-pkg' ),
+				'url'   => 'https://telegram.org/faq_channels#q-what-can-administrators-do',
+			),
+			array(
+				'label' => __( 'Chat ID', 'jetpack-flow-pkg' ),
+				'text'  => __( 'Press Test to see the ID of each chat. Telegram only lists chats from the last 24 hours.', 'jetpack-flow-pkg' ),
 			),
 		);
 	}

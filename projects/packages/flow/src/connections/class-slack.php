@@ -122,6 +122,33 @@ class Slack extends Integration {
 	}
 
 	/**
+	 * Who it can write to.
+	 *
+	 * @return array<int,array{label:string,text:string,url?:string}>
+	 */
+	public function instructions() {
+		return array(
+			array(
+				'label' => __( 'Public channel', 'jetpack-flow-pkg' ),
+				'text'  => __( 'Enter its name, such as #general.', 'jetpack-flow-pkg' ),
+			),
+			array(
+				'label' => __( 'Private channel', 'jetpack-flow-pkg' ),
+				'text'  => __( 'Add the app to the channel first: open the channel, select its name and then Agents & apps.', 'jetpack-flow-pkg' ),
+				'url'   => 'https://slack.com/help/articles/360001537467-Guide-to-apps-in-Slack',
+			),
+			array(
+				'label' => __( 'Person', 'jetpack-flow-pkg' ),
+				'text'  => __( 'Enter their member ID. To copy it, open the menu in their Slack profile.', 'jetpack-flow-pkg' ),
+			),
+			array(
+				'label' => __( 'Channel ID', 'jetpack-flow-pkg' ),
+				'text'  => __( 'Press Test to see the channels it can find and their IDs.', 'jetpack-flow-pkg' ),
+			),
+		);
+	}
+
+	/**
 	 * The workspace's name.
 	 *
 	 * @param array $credentials Settings and secrets.

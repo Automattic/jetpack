@@ -106,6 +106,25 @@ class Messenger extends Meta_Integration {
 	}
 
 	/**
+	 * Who it can write to.
+	 *
+	 * @return array<int,array{label:string,text:string,url?:string}>
+	 */
+	public function instructions() {
+		return array(
+			array(
+				'label' => __( 'Person', 'jetpack-flow-pkg' ),
+				'text'  => __( 'They message your Facebook Page first. You can write to them for 24 hours after their last message.', 'jetpack-flow-pkg' ),
+				'url'   => 'https://developers.facebook.com/documentation/business-messaging/messenger-platform/send-messages',
+			),
+			array(
+				'label' => __( 'Messenger ID', 'jetpack-flow-pkg' ),
+				'text'  => __( 'Press Test to see the ID of everyone who has messaged your Page.', 'jetpack-flow-pkg' ),
+			),
+		);
+	}
+
+	/**
 	 * The Page's name.
 	 *
 	 * @param array $credentials Settings and secrets.

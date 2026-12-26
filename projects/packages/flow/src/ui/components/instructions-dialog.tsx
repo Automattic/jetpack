@@ -1,10 +1,10 @@
 import { __ } from '@wordpress/i18n';
-import { Button, Dialog, Stack, Text } from '@wordpress/ui';
+import { Button, Dialog, Link, Stack, Text } from '@wordpress/ui';
 import type { Integration } from '../types';
 
 type Props = { instructions: NonNullable< Integration[ 'instructions' ] > };
 
-/** How to let a connected account write to someone. */
+/** Who a connected account can write to, and what that takes. */
 export function InstructionsDialog( { instructions }: Props ) {
 	return (
 		<Dialog.Root>
@@ -18,13 +18,19 @@ export function InstructionsDialog( { instructions }: Props ) {
 				</Dialog.Header>
 				<Dialog.Content>
 					<Stack direction="column" gap="lg">
-						{ instructions.map( ( { label, text } ) => (
+						{ instructions.map( ( { label, text, url } ) => (
 							<Stack key={ label } direction="column" gap="xs">
 								<Text variant="heading-sm">{ label }</Text>
-								<Text>{ text }</Text>
+								<Text>
+									{ text }{ ' ' }
+									{ url && (
+										<Link href={ url } openInNewTab>
+											{ __( 'Learn more', 'jetpack-flow-pkg' ) }
+										</Link>
+									) }
+								</Text>
 							</Stack>
 						) ) }
-						<Text>{ __( 'Then press Test to see who it can send to.', 'jetpack-flow-pkg' ) }</Text>
 					</Stack>
 				</Dialog.Content>
 			</Dialog.Popup>
