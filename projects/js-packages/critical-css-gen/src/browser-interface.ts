@@ -1,4 +1,4 @@
-import type { Viewport } from './types.ts';
+import type { StylesheetLink, Viewport } from './types.ts';
 
 export type BrowserRunnable< ReturnType > = ( arg: unknown ) => ReturnType;
 
@@ -56,21 +56,21 @@ export class BrowserInterface {
 		// No-op.
 	}
 
-	async getCssIncludes( pageUrl: string ): Promise< { [ url: string ]: { media: string } } > {
+	/**
+	 * Get a page's stylesheet links in document order, including repeated ones.
+	 *
+	 * @param {string} pageUrl - URL of the page to read.
+	 * @return {Promise<StylesheetLink[]>} The stylesheet links.
+	 */
+	async getCssIncludes( pageUrl: string ): Promise< StylesheetLink[] > {
 		return await this.runInPage( pageUrl, null, BrowserInterface.innerGetCssIncludes );
 	}
 
-	static innerGetCssIncludes( { innerWindow } ) {
+	static innerGetCssIncludes( { innerWindow } ): StylesheetLink[] {
 		innerWindow = null === innerWindow ? window : innerWindow;
 		return [ ...innerWindow.document.getElementsByTagName( 'link' ) ]
 			.filter( link => link.rel.includes( 'stylesheet' ) )
-			.reduce( ( set, link ) => {
-				set[ link.href ] = {
-					media: link.media || null,
-				};
-
-				return set;
-			}, {} );
+			.map( link => ( { url: link.href, media: link.media || null } ) );
 	}
 
 	async getInternalStyles( pageUrl: string ): Promise< string > {

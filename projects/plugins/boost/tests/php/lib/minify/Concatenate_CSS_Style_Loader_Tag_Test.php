@@ -3,6 +3,7 @@
 namespace Automattic\Jetpack_Boost\Tests\Lib\Minify;
 
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Display_Critical_CSS;
+use Automattic\Jetpack_Boost\Lib\Critical_CSS\Generator;
 use Automattic\Jetpack_Boost\Lib\Minify\Concatenate_CSS;
 use PHPUnit\Framework\Attributes\DataProvider;
 use WorDBless\BaseTestCase;
@@ -38,6 +39,8 @@ class Concatenate_CSS_Style_Loader_Tag_Test extends BaseTestCase {
 
 	public function tear_down() {
 		remove_all_filters( 'style_loader_tag' );
+		remove_all_filters( 'css_do_concat' );
+		unset( $_GET[ Generator::GENERATE_QUERY_ACTION ] );
 		foreach ( array( 'widget.css', 'nav.css' ) as $name ) {
 			if ( file_exists( $this->asset_dir . '/' . $name ) ) {
 				unlink( $this->asset_dir . '/' . $name );
@@ -86,6 +89,24 @@ class Concatenate_CSS_Style_Loader_Tag_Test extends BaseTestCase {
 		$this->assertStringNotContainsString( '??', $output );
 		$this->assertMatchesRegularExpression( '/<link[^>]+rel="preload"[^>]+widget\.css/', $output );
 		$this->assertMatchesRegularExpression( '/<link[^>]+rel=[\'"]stylesheet[\'"][^>]+nav\.css/', $output );
+	}
+
+	public function test_critical_css_generation_gets_separate_stylesheets_in_bundle_order() {
+		// A stylesheet left out of the bundle loads after it, even when enqueued first.
+		add_filter(
+			'css_do_concat',
+			function ( $do_concat, $handle ) {
+				return $do_concat && 'trustindex-widget-css-abc' !== $handle;
+			},
+			10,
+			2
+		);
+		$_GET[ Generator::GENERATE_QUERY_ACTION ] = '1';
+
+		$output = $this->render_styles();
+
+		$this->assertStringNotContainsString( '??', $output );
+		$this->assertMatchesRegularExpression( '/nav\.css.*widget\.css/s', $output );
 	}
 
 	/**

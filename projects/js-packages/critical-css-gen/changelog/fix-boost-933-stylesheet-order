@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Keep every page's stylesheet order when several pages share Critical CSS.

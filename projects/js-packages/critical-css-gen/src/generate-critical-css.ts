@@ -4,7 +4,7 @@ import { deduplicateCss } from './deduplicate-css.ts';
 import { SuccessTargetError, EmptyCSSError, UrlError } from './errors.ts';
 import { removeIgnoredPseudoElements } from './ignored-pseudo-elements.ts';
 import { minifyCss } from './minify-css.ts';
-import { FilterSpec, Viewport } from './types.ts';
+import { FilterSpec, StylesheetLink, Viewport } from './types.ts';
 
 const noop = () => {
 	// No op.
@@ -35,22 +35,16 @@ async function collateCssFiles(
 			const cssIncludes = await browserInterface.getCssIncludes( url );
 
 			// Convert relative URLs to absolute.
-			const relativeUrls = Object.keys( cssIncludes );
-			const absoluteIncludes = relativeUrls.reduce(
-				( set, relative ) => {
-					try {
-						const absolute = new URL( relative, url ).toString();
-						set[ absolute ] = cssIncludes[ relative ];
-					} catch {
-						// Ignore invalid URLs.
-						// eslint-disable-next-line no-console
-						console.log( `Could not absolutify URL: ${ relative }` );
-					}
-
-					return set;
-				},
-				{} as typeof cssIncludes
-			);
+			const absoluteIncludes: StylesheetLink[] = [];
+			for ( const link of cssIncludes ) {
+				try {
+					absoluteIncludes.push( { ...link, url: new URL( link.url, url ).toString() } );
+				} catch {
+					// Ignore invalid URLs.
+					// eslint-disable-next-line no-console
+					console.log( `Could not absolutify URL: ${ link.url }` );
+				}
+			}
 
 			await cssFiles.addMultiple( url, absoluteIncludes );
 
