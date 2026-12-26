@@ -7,6 +7,8 @@
 
 namespace Automattic\Jetpack\Flow;
 
+use Automattic\Jetpack\Modules;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
@@ -181,25 +183,9 @@ class Catalog {
 			),
 			'site_down'                 => array(
 				'label'       => __( 'Site goes down', 'jetpack-flow-pkg' ),
-				'description' => __( 'Jetpack Monitor reports downtime. Send the event to the inbound URL shown on the dashboard.', 'jetpack-flow-pkg' ),
+				'description' => __( 'An outside monitoring service reports downtime, by sending the event to the inbound URL shown on the dashboard. The site cannot notice this by itself.', 'jetpack-flow-pkg' ),
 				'product'     => 'jetpack',
 				'tokens'      => array( 'site_url', 'reason' ),
-				'available'   => true,
-				'inbound'     => true,
-			),
-			'site_recovered'            => array(
-				'label'       => __( 'Site is back up', 'jetpack-flow-pkg' ),
-				'description' => __( 'Jetpack Monitor reports the site recovered.', 'jetpack-flow-pkg' ),
-				'product'     => 'jetpack',
-				'tokens'      => array( 'site_url', 'downtime' ),
-				'available'   => true,
-				'inbound'     => true,
-			),
-			'stats_spike'               => array(
-				'label'       => __( 'Traffic spike', 'jetpack-flow-pkg' ),
-				'description' => __( 'Stats show a sudden jump in visits. Send the event to the inbound URL shown on the dashboard.', 'jetpack-flow-pkg' ),
-				'product'     => 'jetpack',
-				'tokens'      => array( 'site_url', 'views', 'post_title' ),
 				'available'   => true,
 				'inbound'     => true,
 			),
@@ -316,6 +302,8 @@ class Catalog {
 			),
 		);
 
+		$triggers += Triggers\Jetpack_Checks::catalog();
+		$triggers += Triggers\Jetpack_Events::catalog();
 		$triggers += Triggers\Jetpack_Payments::catalog();
 		$triggers += Triggers\Custom_Triggers::catalog();
 		$triggers += Connections\Custom_Services::triggers();
@@ -333,6 +321,30 @@ class Catalog {
 			$triggers[ $id ]['tokens'] = array_values( array_unique( array_merge( $trigger['tokens'] ?? array(), array( 'all_fields' ) ) ) );
 		}
 		return $triggers;
+	}
+
+	/**
+	 * Whether a Jetpack feature can be used, as the keys of a trigger.
+	 *
+	 * @param string $class  Class that shows its code is on the site.
+	 * @param string $module Module that has to be on, if any.
+	 * @param string $needs  What to turn on, for the message "X needs …".
+	 * @return array
+	 */
+	public static function jetpack_feature( $class, $module = '', $needs = '' ) {
+		if ( ! class_exists( $class ) ) {
+			return array(
+				'available' => false,
+				'requires'  => 'jetpack',
+			);
+		}
+		if ( '' === $module || ( new Modules() )->is_active( $module ) ) {
+			return array( 'available' => true );
+		}
+		return array(
+			'available' => false,
+			'needs'     => $needs,
+		);
 	}
 
 	/**

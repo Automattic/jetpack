@@ -2,10 +2,10 @@
 
 If-this-then-that automations for Jetpack, MailPoet, CRM and WooCommerce.
 
-- **Triggers** (`src/class-catalog.php`): form submissions, newsletter subscriptions, payments, WooCommerce orders, new posts and comments, new users, Monitor and Stats events, and a daily schedule.
+- **Triggers** (`src/class-catalog.php`): form submissions, newsletter subscriptions, payments and donations, WooCommerce orders, new posts and comments, new users, security threats, failed backups, downtime, traffic spikes, social shares, blocked logins, and a daily schedule.
 - **Actions**: email any user, webhooks, POST to URL, MailPoet, Jetpack newsletter, Social, Podcast, Google Sheets, CRM contacts, draft posts. The MailPoet client under `src/integrations/` is copied from the Jetpack Forms package; Google Sheets calls Jetpack Forms' own class.
 - **Dashboard**: a WP Build page (`routes/home`) where customers describe flows in plain language (core AI client, falling back to Jetpack AI) or drag cards together.
-- **Inbound events**: Monitor and Stats triggers have no local WordPress hook, so an external service POSTs to `/wp-json/jetpack-flow/v1/events/<trigger>?token=…` (URL shown on the dashboard).
+- **Inbound events**: a site cannot notice that it is down, so for `site_down` an outside monitoring service POSTs to `/wp-json/jetpack-flow/v1/events/<trigger>?token=…` (URL shown on the dashboard).
 
 Add your own with the `jetpack_flow_triggers` and `jetpack_flow_actions` filters, plus `jetpack_flow_run_action_<id>`.
 
@@ -19,6 +19,10 @@ A trigger only saves a run (`Run_Store`) and schedules it; `Runner` executes it 
 - Runs are kept for 30 days and listed at `/wp-json/jetpack-flow/v1/runs`.
 
 Actions report a temporary failure by returning a `WP_Error` whose data has the service's HTTP status in `remote_status`. Add triggers before `init` runs.
+
+## Jetpack events the site is not told about
+
+`Triggers\Jetpack_Checks` asks every hour for new threats, failed backups, downtime and traffic spikes, only for triggers an enabled flow uses. It should be replaced by events from WordPress.com. `Triggers\Jetpack_Events` handles social shares and blocked logins, which reach the site as they happen.
 
 ## Jetpack payments and donations
 

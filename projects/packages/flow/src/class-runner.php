@@ -342,7 +342,7 @@ class Runner {
 
 		Triggers\Custom_Triggers::clean_up();
 		Connections\Connection_Store::refresh();
-		// @todo Remove once WordPress.com sends payment events, see Jetpack_Payments.
-		Triggers\Jetpack_Payments::check();
+		// @todo Remove once WordPress.com sends these events, see Jetpack_Checks and Jetpack_Payments.
+		Triggers\Jetpack_Checks::check();
 	}
 }

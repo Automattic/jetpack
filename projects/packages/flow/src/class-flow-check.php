@@ -128,9 +128,9 @@ class Flow_Check {
 			/* translators: %s: action name, such as Create a Google Sheet. */
 			return sprintf( __( '"%s" needs a paid Jetpack Social plan.', 'jetpack-flow-pkg' ), $item['label'] );
 		}
-		$plugin = Catalog::plugins()[ $item['requires'] ?? '' ]['name'] ?? '';
+		$plugin = $item['needs'] ?? Catalog::plugins()[ $item['requires'] ?? '' ]['name'] ?? '';
 		if ( '' !== $plugin ) {
-			/* translators: 1: trigger or action name. 2: plugin name. */
+			/* translators: 1: trigger or action name. 2: plugin name, or a feature to turn on. */
 			return sprintf( __( '"%1$s" needs %2$s.', 'jetpack-flow-pkg' ), $item['label'], $plugin );
 		}
 		return 'decide' === $id || 0 === strpos( $id, 'ai_' )

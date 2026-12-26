@@ -10,7 +10,6 @@ namespace Automattic\Jetpack\Flow\Triggers;
 use Automattic\Jetpack\Connection\Client;
 use Automattic\Jetpack\Connection\Manager;
 use Automattic\Jetpack\Flow\Engine;
-use Automattic\Jetpack\Flow\Flow_Post_Type;
 use Automattic\Jetpack\Flow\Flow_Store;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -23,8 +22,6 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @todo Have WordPress.com send these events to the site as they happen, then remove the hourly check.
  */
 class Jetpack_Payments {
-
-	const HOOK = 'jetpack_flow_check_payments';
 
 	const OPTION = 'jetpack_flow_seen_payments';
 
@@ -47,25 +44,6 @@ class Jetpack_Payments {
 	 * Pages read at each end of a longer list.
 	 */
 	const END_PAGES = 20;
-
-	/**
-	 * Hook up the check, and make the first one as soon as a flow is turned on.
-	 *
-	 * @return void
-	 */
-	public static function init() {
-		add_action( self::HOOK, array( __CLASS__, 'check' ) );
-		add_action(
-			'save_post_' . Flow_Post_Type::POST_TYPE,
-			static function ( $id, $post ) {
-				if ( 'publish' === $post->post_status && ! get_option( self::OPTION ) && ! wp_next_scheduled( self::HOOK ) ) {
-					wp_schedule_single_event( time(), self::HOOK );
-				}
-			},
-			10,
-			2
-		);
-	}
 
 	/**
 	 * Catalog entries.
