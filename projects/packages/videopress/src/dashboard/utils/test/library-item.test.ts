@@ -56,3 +56,20 @@ describe( 'terminal conversion failure', () => {
 		} );
 	} );
 } );
+
+describe( 'file size', () => {
+	const sizeOf = ( media_details: Parameters< typeof toLibraryItem >[ 0 ][ 'media_details' ] ) =>
+		toLibraryItem( { id: 5, mime_type: 'video/videopress', media_details }, false ).fileSizeBytes;
+
+	it( 'is the size of the original for a hosted video', () => {
+		expect( sizeOf( { videopress: { original_file_size: 64359641 } } ) ).toBe( 64359641 );
+	} );
+
+	it( 'is the size core recorded for a file on this site', () => {
+		expect( sizeOf( { filesize: 1000 } ) ).toBe( 1000 );
+	} );
+
+	it( 'is 0 when nobody recorded it', () => {
+		expect( sizeOf( { videopress: { finished: true } } ) ).toBe( 0 );
+	} );
+} );

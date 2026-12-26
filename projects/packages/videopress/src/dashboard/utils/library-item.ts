@@ -22,6 +22,7 @@ export type ApiMediaItem = {
 		height?: number;
 		videopress?: {
 			original?: string;
+			original_file_size?: number;
 			duration?: number;
 			poster?: string;
 			finished?: boolean;
@@ -138,7 +139,9 @@ export function toLibraryItem( raw: ApiMediaItem, simple: boolean ): LibraryItem
 		uploadDate: raw.date ?? '',
 		privacy: privacyIntToString( vp?.privacy_setting ),
 		isPrivate: Boolean( vp?.is_private ),
-		fileSizeBytes: raw.media_details?.filesize ?? 0,
+		// Core records `filesize` for files on this site only. WordPress.com sends the
+		// size of a hosted video's original with its other details.
+		fileSizeBytes: details?.filesize || vpDetails?.original_file_size || 0,
 		upload: { status: 'idle', progress: 0 },
 		description: vp?.description ?? '',
 		rating: ( vp?.rating ?? 'G' ) as LibraryItem[ 'rating' ],
