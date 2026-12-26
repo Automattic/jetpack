@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Connection: Ignore a connection authorization link whose destination is not on the site or on a WordPress.com or Jetpack host.
