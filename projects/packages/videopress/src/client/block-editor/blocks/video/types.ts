@@ -94,6 +94,7 @@ export type VideoBlockAttributes = VideoBlockColorAttributesProps & {
 	autoplay?: boolean;
 	caption?: string;
 	controls?: boolean;
+	showTitle?: boolean;
 	loop?: boolean;
 	muted?: boolean;
 	playsinline?: boolean;
