@@ -122,7 +122,7 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules_Test extends Jetpack_
 		$this->assertSame( array(), Jetpack_Memberships_Paywall_Rules::get() );
 	}
 
-	public function test_route_is_missing_while_the_flag_is_off() {
+	public function test_route_is_forbidden_while_the_flag_is_off() {
 		global $wp_rest_server;
 		remove_all_filters( self::FLAG_FILTER );
 		$wp_rest_server = new JPTest_Spy_REST_Server();
@@ -130,7 +130,7 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules_Test extends Jetpack_
 		do_action( 'rest_api_init' );
 		wp_set_current_user( self::$admin_id );
 
-		$this->assertSame( 404, $this->server->dispatch( new WP_REST_Request( 'GET', self::ROUTE ) )->get_status() );
+		$this->assertSame( 403, $this->server->dispatch( new WP_REST_Request( 'GET', self::ROUTE ) )->get_status() );
 	}
 
 	public function test_admin_reads_rules_left_after_a_downgrade() {
