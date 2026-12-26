@@ -42,6 +42,13 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 	protected $plan_id;
 	protected $product_id = 1234;
 
+	/**
+	 * Registration of the "don't email" meta before a test unregistered it (empty if none), restored in tear_down().
+	 *
+	 * @var array|null
+	 */
+	private $dont_email_meta_args;
+
 	/** Core's Tests_Query_CommentFeed::test_archive_comment_feed args. */
 	const COMMENT_FEED_QUERY_ARGS = array(
 		'withcomments'           => 1,
@@ -88,6 +95,13 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		// Process-wide statics that WP_UnitTestCase does not reset; later tests can reuse these post IDs.
 		\Automattic\Jetpack\Status\Cache::clear();
 		Jetpack_Memberships::clear_post_access_level_cache();
+		if ( null !== $this->dont_email_meta_args ) {
+			unregister_meta_key( 'post', Jetpack_Newsletter_Send_Default::META_KEY, 'post' );
+			if ( $this->dont_email_meta_args ) {
+				register_post_meta( 'post', Jetpack_Newsletter_Send_Default::META_KEY, $this->dont_email_meta_args );
+			}
+			$this->dont_email_meta_args = null;
+		}
 
 		parent::tear_down();
 	}
@@ -157,7 +171,6 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 
 		$expected_meta_keys = array(
 			META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS,
-			META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS,
 			META_NAME_CONTAINS_PAYWALLED_CONTENT,
 			META_NAME_FOR_POST_TIER_ID_SETTINGS,
 			META_NAME_CONTAINS_PAID_CONTENT,
@@ -227,10 +240,115 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		$this->assertFalse( $token_subscription_service->visitor_can_view_content( array( $this->plan_id ), 'paid_subscribers' ) );
 	}
 
+	/**
+	 * Unregisters the "don't email" meta, as with the Blocks feature off and before the module registered it.
+	 */
+	private function unregister_dont_email_meta() {
+		$this->dont_email_meta_args = get_registered_meta_keys( 'post', 'post' )[ Jetpack_Newsletter_Send_Default::META_KEY ] ?? array();
+		unregister_meta_key( 'post', Jetpack_Newsletter_Send_Default::META_KEY, 'post' );
+	}
+
 	public function test_publishing_post_first_time_does_not_set_do_not_send_subscription_flag() {
 		$post_id = $this->factory->post->create();
 		wp_publish_post( $post_id );
 		$this->assertEmpty( get_post_meta( $post_id, '_jetpack_dont_email_post_to_subs', true ) );
+	}
+
+	/**
+	 * @return array
+	 */
+	public static function send_default_and_stored_flag_provider() {
+		return array(
+			'default on, no flag'           => array( 1, null, true ),
+			'default off, no flag'          => array( 0, null, false ),
+			'default off, flag set to send' => array( 0, 0, true ),
+			'default on, flag set to skip'  => array( 1, 1, false ),
+		);
+	}
+
+	/**
+	 * Without the Subscriptions block the meta has no registered default, so the module must read the setting itself.
+	 *
+	 * @param int      $send_default Value of the "Email new posts to subscribers by default" setting.
+	 * @param int|null $stored       Flag stored on the post, or null for none.
+	 * @param bool     $should_send  Expected `send_subscription` flag.
+	 * @dataProvider send_default_and_stored_flag_provider
+	 */
+	#[DataProvider( 'send_default_and_stored_flag_provider' )]
+	public function test_send_flag_follows_stored_flag_then_setting_without_the_block( $send_default, $stored, $should_send ) {
+		$this->unregister_dont_email_meta();
+		update_option( 'wpcom_newsletter_send_default', $send_default );
+		$post_id = $this->factory->post->create( array( 'post_status' => 'draft' ) );
+		if ( null !== $stored ) {
+			update_post_meta( $post_id, Jetpack_Newsletter_Send_Default::META_KEY, $stored );
+		}
+
+		$flags = Jetpack_Subscriptions::init()->set_post_flags( array(), get_post( $post_id ) );
+
+		$this->assertSame( $should_send, $flags['send_subscription'] );
+	}
+
+	/**
+	 * The Newsletter module registers and syncs the flag itself, so it works with the Blocks feature off.
+	 */
+	public function test_module_registers_and_syncs_the_flag() {
+		$this->unregister_dont_email_meta();
+		update_option( 'wpcom_newsletter_send_default', 0 );
+
+		$this->assertSame( 9, has_action( 'init', array( 'Jetpack_Newsletter_Send_Default', 'register' ) ) );
+		Jetpack_Newsletter_Send_Default::register();
+
+		$this->assertContains( Jetpack_Newsletter_Send_Default::META_KEY, Defaults::get_post_meta_whitelist() );
+		$post_id = $this->factory->post->create( array( 'post_status' => 'draft' ) );
+		wp_set_current_user( $this->admin_user_id );
+		$response = rest_do_request( new WP_REST_Request( 'GET', "/wp/v2/posts/$post_id" ) );
+		$this->assertTrue( $response->get_data()['meta'][ Jetpack_Newsletter_Send_Default::META_KEY ] );
+	}
+
+	/**
+	 * @return array
+	 */
+	public static function unpublished_status_provider() {
+		return array(
+			'draft'     => array( 'draft' ),
+			'scheduled' => array( 'future' ),
+		);
+	}
+
+	/**
+	 * Digests only skip posts with the flag stored, and a later change to the setting must not reach the post.
+	 *
+	 * @param string $status Status the post is published from.
+	 * @dataProvider unpublished_status_provider
+	 */
+	#[DataProvider( 'unpublished_status_provider' )]
+	public function test_first_publish_with_the_setting_off_stores_the_flag( $status ) {
+		update_option( 'wpcom_newsletter_send_default', 0 );
+		$post_id = $this->factory->post->create(
+			array(
+				'post_status' => $status,
+				'post_date'   => gmdate( 'Y-m-d H:i:s', time() + DAY_IN_SECONDS ),
+			)
+		);
+
+		wp_publish_post( $post_id );
+
+		$this->assertTrue( metadata_exists( 'post', $post_id, Jetpack_Newsletter_Send_Default::META_KEY ) );
+		$this->assertSame( '1', get_post_meta( $post_id, Jetpack_Newsletter_Send_Default::META_KEY, true ) );
+	}
+
+	public function test_updating_a_published_post_stores_no_flag() {
+		$post_id = $this->factory->post->create( array( 'post_status' => 'publish' ) );
+		update_option( 'wpcom_newsletter_send_default', 0 );
+
+		wp_update_post(
+			array(
+				'ID'         => $post_id,
+				'post_title' => 'Edited',
+			)
+		);
+
+		$this->assertFalse( metadata_exists( 'post', $post_id, Jetpack_Newsletter_Send_Default::META_KEY ) );
 	}
 
 	/**

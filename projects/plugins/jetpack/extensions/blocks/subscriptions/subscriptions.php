@@ -28,6 +28,7 @@ require_once __DIR__ . '/class-jetpack-subscription-site.php';
 require_once __DIR__ . '/constants.php';
 require_once __DIR__ . '/paywall-access.php';
 require_once JETPACK__PLUGIN_DIR . 'modules/subscriptions/class-jetpack-subscriber-data.php';
+require_once JETPACK__PLUGIN_DIR . 'modules/subscriptions/class-jetpack-newsletter-send-default.php';
 require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/_inc/subscription-service/include.php';
 
 /**
@@ -104,24 +105,8 @@ function register_block() {
 		)
 	);
 
-	// The meta is a "don't send" flag, so invert the blog option (which defaults to true = "send").
-	$dont_email_default = ! get_option( 'wpcom_newsletter_send_default', true );
-
-	register_post_meta(
-		'post',
-		META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS,
-		array(
-			'default'       => $dont_email_default,
-			'show_in_rest'  => true,
-			'single'        => true,
-			'type'          => 'boolean',
-			/* translators: Keep the quoted values, block names and meta keys in English. */
-			'description'   => __( 'Set to true to publish without emailing the post to subscribers. The email is sent once, when the post goes live, so this has to be set in the request that publishes it, or any time before the date of a scheduled post. Once the post is published, changing it neither sends nor recalls the email. The default comes from the site\'s newsletter settings and can be either value, so send it explicitly when the email matters.', 'jetpack' ),
-			'auth_callback' => function () {
-				return wp_get_current_user()->has_cap( 'edit_posts' );
-			},
-		)
-	);
+	// The Newsletter module registers this too, but it doesn't run on WordPress.com Simple.
+	\Jetpack_Newsletter_Send_Default::register();
 
 	register_post_meta(
 		'post',
@@ -165,7 +150,6 @@ function register_block() {
 				$allowed_meta,
 				array(
 					META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS,
-					META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS,
 					META_NAME_CONTAINS_PAYWALLED_CONTENT,
 					META_NAME_FOR_POST_TIER_ID_SETTINGS,
 					META_NAME_CONTAINS_PAID_CONTENT,
@@ -217,12 +201,6 @@ function register_block() {
 
 	add_filter( 'rest_pre_insert_post', __NAMESPACE__ . '\reject_unknown_access_level', 10, 2 );
 
-	// On WordPress.com, public-api and async jobs run `init` on their own blog, so the default registered
-	// above isn't the site's. Priority 11 runs after core's filter_default_metadata().
-	if ( ( new Host() )->is_wpcom_simple() ) {
-		add_filter( 'default_post_metadata', __NAMESPACE__ . '\get_dont_email_post_to_subs_default', 11, 4 );
-	}
-
 	add_filter(
 		'jetpack_options_whitelist',
 		function ( $options ) {
@@ -260,6 +238,8 @@ add_action( 'wp_after_insert_post', __NAMESPACE__ . '\update_gated_content_post_
 /**
  * Defaults the "don't email" flag of a post from the newsletter settings of the site the post is read on.
  *
+ * @deprecated $$next-version$$ Use Jetpack_Newsletter_Send_Default::filter_default().
+ *
  * @param mixed  $value     Default value so far.
  * @param int    $object_id Post ID.
  * @param string $meta_key  Meta key being read.
@@ -267,13 +247,8 @@ add_action( 'wp_after_insert_post', __NAMESPACE__ . '\update_gated_content_post_
  * @return mixed
  */
 function get_dont_email_post_to_subs_default( $value, $object_id, $meta_key, $single ) {
-	if ( META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS !== $meta_key || 'post' !== get_post_type( $object_id ) ) {
-		return $value;
-	}
-
-	$dont_email = ! get_option( 'wpcom_newsletter_send_default', true );
-
-	return $single ? $dont_email : array( $dont_email );
+	_deprecated_function( __FUNCTION__, 'jetpack-$$next-version$$', 'Jetpack_Newsletter_Send_Default::filter_default' );
+	return \Jetpack_Newsletter_Send_Default::filter_default( $value, $object_id, $meta_key, $single );
 }
 
 /**
