@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Code block: Allow the stylesheet to be inlined so it does not block rendering.

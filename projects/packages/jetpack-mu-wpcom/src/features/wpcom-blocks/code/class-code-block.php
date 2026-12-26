@@ -232,6 +232,8 @@ abstract class Code_Block {
 			array(),
 			$version
 		);
+		// Core can only inline styles that have a path.
+		wp_style_add_data( 'wp-block-code', 'path', Jetpack_Mu_Wpcom::BASE_DIR . 'build/wpcom-blocks-code-style/wpcom-blocks-code-style.css' );
 		if ( $was_enqueued ) {
 			wp_enqueue_style( 'wp-block-code' );
 		}
