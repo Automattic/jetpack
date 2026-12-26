@@ -1,15 +1,17 @@
 import AdminPage from '@automattic/jetpack-components/admin-page';
-import { useCallback, useEffect, useMemo, useRef } from '@wordpress/element';
+import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { useNavigate, useSearch } from '@wordpress/route';
 import { Tabs } from '@wordpress/ui';
 import Overview from './components/overview';
 import PageBreadcrumbs from './components/page-breadcrumbs';
 import SettingsTab from './components/settings-tab';
+import WelcomeModal from './components/welcome-modal';
+import ShowWelcomeGuideButton from './components/welcome-modal/show-welcome-guide';
 import { recordPageView } from './data/page-views';
 import useProtectSettings from './data/use-protect-settings';
 import sections from './sections';
-import { CLOSED_INSPECTOR } from './sections/inspector-params';
+import { CLOSED_INSPECTOR, INSPECTOR_PARAMS } from './sections/inspector-params';
 import { REPORT_PARAM, parseThreatIds } from './sections/scan/group-threats';
 import HeaderScanButton from './sections/scan/header-scan-button';
 import ScanStartNotice from './sections/scan/scan-start-notice';
@@ -102,6 +104,8 @@ const Stage = () => {
 	);
 	const goTo = useCallback( ( next: string ) => openTab( next ), [ openTab ] );
 	const settings = useProtectSettings();
+	const [ welcomeRequest, setWelcomeRequest ] = useState( 0 );
+	const openWelcomeGuide = useCallback( () => setWelcomeRequest( count => count + 1 ), [] );
 	// Above the report's early return, so every view follows a running scan.
 	useScanPolling();
 	const context = useMemo( () => ( { settings, openTab } ), [ settings, openTab ] );
@@ -120,6 +124,9 @@ const Stage = () => {
 		hasScan
 	);
 	const { load } = settings;
+	// A deep link scrolls to and focuses its target, which the guide would cover.
+	const isDeepLink =
+		Boolean( requestedSection ) || INSPECTOR_PARAMS.some( param => search[ param ] );
 
 	useEffect( () => {
 		if ( activeTab === 'settings' && ! showReport ) {
@@ -191,7 +198,12 @@ const Stage = () => {
 			// "Protect" is a product name and is not translated.
 			title="Protect"
 			ariaLabel="Protect"
-			actions={ state.scan ? <HeaderScanButton /> : undefined }
+			actions={
+				<>
+					<ShowWelcomeGuideButton onClick={ openWelcomeGuide } />
+					{ state.scan ? <HeaderScanButton /> : null }
+				</>
+			}
 		>
 			<Tabs.Root value={ activeTab } onValueChange={ goTo }>
 				<div className="jp-admin-page-tabs jp-admin-page-tabs--minimal">
@@ -223,6 +235,7 @@ const Stage = () => {
 				</div>
 			</Tabs.Root>
 			<ThreatFileViewer />
+			<WelcomeModal deferred={ isDeepLink } openRequest={ welcomeRequest } />
 		</AdminPage>
 	);
 };

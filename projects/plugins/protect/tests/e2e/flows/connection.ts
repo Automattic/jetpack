@@ -10,6 +10,11 @@ import type { Page } from '@playwright/test';
 export async function connect( page: Page, admin: Admin ) {
 	logger.debug( 'Connect Jetpack Protect' );
 
+	// The dashboard's first-visit welcome guide is modal and hides the tabs from role queries.
+	await page.addInitScript( () =>
+		window.localStorage.setItem( `jetpack-protect-welcome-seen-${ window.location.host }`, '1' )
+	);
+
 	await admin.visitAdminPage( 'admin.php', 'page=jetpack-protect' );
 
 	const getJetpackProtectButton = page.getByRole( 'button', { name: 'Get Jetpack Protect' } );
