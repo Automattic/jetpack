@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Subscribe block: Resolve theme palette border color slugs to valid CSS colors on the front end and in emails.

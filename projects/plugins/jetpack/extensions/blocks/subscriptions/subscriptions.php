@@ -711,9 +711,12 @@ function get_element_styles_from_attributes( $attributes ) {
 	}
 
 	if ( has_attribute( $attributes, 'borderColor' ) ) {
-		$style                 = sprintf( 'border-color: %s;', get_attribute( $attributes, 'borderColor', '' ) );
-		$submit_button_styles .= $style;
-		$email_field_styles   .= $style;
+		$border_color = get_color_from_slug( get_attribute( $attributes, 'borderColor' ) );
+		if ( $border_color ) {
+			$style                 = sprintf( 'border-color: %s; border-style: solid;', $border_color );
+			$submit_button_styles .= $style;
+			$email_field_styles   .= $style;
+		}
 	}
 
 	$style                 = sprintf( 'border-radius: %dpx;', get_attribute( $attributes, 'borderRadius', DEFAULT_BORDER_RADIUS_VALUE ) );
@@ -804,7 +807,8 @@ function get_color_from_slug( $slug ) {
 		return null;
 	}
 
-	foreach ( $color_palettes as $palette ) {
+	// Palettes are keyed default, theme, custom: check the last first so theme and user colors win.
+	foreach ( array_reverse( $color_palettes ) as $palette ) {
 		if ( is_array( $palette ) ) {
 			foreach ( $palette as $color ) {
 				if ( isset( $color['slug'] ) && $color['slug'] === $slug && isset( $color['color'] ) ) {
