@@ -175,8 +175,11 @@ class Engine {
 	 * @return void
 	 */
 	public static function fire( $trigger_id, $payload = array(), $chain = null ) {
+		$payload = is_array( $payload ) ? $payload : array();
 		foreach ( Flow_Store::enabled_for( $trigger_id ) as $flow ) {
-			self::queue_flow( $flow, $trigger_id, is_array( $payload ) ? $payload : array(), $chain );
+			if ( Triggers\Post_Triggers::matches( $trigger_id, $flow['trigger_config'][ $trigger_id ] ?? array(), $payload ) ) {
+				self::queue_flow( $flow, $trigger_id, $payload, $chain );
+			}
 		}
 	}
 
@@ -857,6 +860,12 @@ class Engine {
 				'tags'       => $names( (int) $payload['post_id'], 'post_tag' ),
 			);
 		}
+		if ( Triggers\Post_Triggers::CUSTOM === $id && ! empty( $payload['post_id'] ) ) {
+			return array(
+				'categories' => implode( ', ', Triggers\Post_Triggers::terms_of( (int) $payload['post_id'], 'category' ) ),
+				'tags'       => implode( ', ', Triggers\Post_Triggers::terms_of( (int) $payload['post_id'], 'tag' ) ),
+			);
+		}
 		if ( 'product_published' === $id && function_exists( 'wc_get_product' ) ) {
 			$product = wc_get_product( (int) ( $payload['product_id'] ?? 0 ) );
 			if ( $product ) {
@@ -977,6 +986,14 @@ class Engine {
 
 			case 'post_published':
 			case 'page_published':
+			case Triggers\Post_Triggers::CUSTOM:
+				list( , $post, , $before ) = array_pad( $args, 4, null );
+				if ( ! $post ) {
+					return null;
+				}
+				// These wait for the categories and tags, which the block editor saves after the status.
+				$args = array( $post->post_status, $before ? $before->post_status : 'new', $post );
+				// Fall through.
 			case 'podcast_episode_published':
 			case 'post_pending':
 				list( $new, $old, $post ) = array_pad( $args, 3, null );
@@ -988,6 +1005,9 @@ class Engine {
 					'page_published' => array( 'page' ),
 					'post_pending'   => array( 'post', 'page' ),
 				);
+				if ( Triggers\Post_Triggers::CUSTOM === $id ) {
+					$types[ $id ] = array_column( Triggers\Post_Triggers::post_types(), 'value' );
+				}
 				if ( ! in_array( $post->post_type, $types[ $id ] ?? array( 'post' ), true ) ) {
 					return null;
 				}

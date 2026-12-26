@@ -3,7 +3,6 @@
 body.toplevel_page_jetpack-flow-wp-admin,
 body.jetpack_page_jetpack-flow-wp-admin,
 body.jetpack-flow {
-
 	@include jetpack-admin-page-layout-wp-build;
 }
 
@@ -33,7 +32,8 @@ body.jetpack-flow {
 	overflow-y: auto;
 }
 
-.jp-admin-page:has(.jetpack-flow-editor) {
+.jp-admin-page:has(.jetpack-flow-editor),
+.jp-admin-page:has(.jetpack-flow-start) {
 
 	.jetpack-flow-tabs {
 		flex: 1 1 auto;
@@ -41,8 +41,24 @@ body.jetpack-flow {
 	}
 }
 
+// A new flow starts with only the question, in the middle of the page.
+.jetpack-flow-start {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	min-block-size: 50vh;
+
+	.jetpack-flow-prompt {
+		box-sizing: border-box;
+		inline-size: min(100%, 640px);
+	}
+}
+
 // Flow on the left, chat sidebar on the right; each column scrolls on its own.
-.jetpack-flow-editor {
+// The parent class makes this win over the shared page layout.
+.jetpack-flow-tabs > .jetpack-flow-editor {
 	display: grid;
 	flex: 1 1 auto;
 	grid-template-columns: minmax(0, 1fr) minmax(280px, 380px);
@@ -60,6 +76,7 @@ body.jetpack-flow {
 	min-block-size: 0;
 	border-inline-start: var(--wpds-border-width-xs) solid var(--wpds-color-stroke-surface-neutral);
 	background: var(--wpds-color-background-surface-neutral-strong);
+	animation: jetpack-flow-rise var(--wpds-motion-duration-lg) var(--wpds-motion-easing-expressive) backwards;
 
 	&__messages {
 		display: flex;
@@ -75,6 +92,7 @@ body.jetpack-flow {
 	&__message {
 		margin: 0;
 		overflow-wrap: anywhere;
+		white-space: pre-wrap;
 
 		&.is-user {
 			align-self: flex-end;
@@ -88,16 +106,23 @@ body.jetpack-flow {
 		&.is-assistant {
 			align-self: flex-start;
 		}
-	}
 
-	&__actions {
-		margin-block-start: var(--wpds-dimension-gap-md);
+		// Something to do, rather than something said.
+		&.is-step {
+			box-sizing: border-box;
+			inline-size: 100%;
+			padding: var(--wpds-dimension-padding-lg);
+			border: var(--wpds-border-width-xs) solid var(--wpds-color-stroke-surface-neutral);
+			border-radius: var(--wpds-border-radius-lg);
+			background: var(--wpds-color-background-surface-neutral);
+			white-space: normal;
+		}
 	}
 }
 
 @media ( max-width: 782px ) {
 
-	.jetpack-flow-editor {
+	.jetpack-flow-tabs > .jetpack-flow-editor {
 		grid-template-columns: minmax(0, 1fr);
 		overflow-y: auto;
 
@@ -243,6 +268,36 @@ $jetpack-flow-glow: conic-gradient(from var(--jetpack-flow-angle), transparent 0
 	&.is-active::before {
 		opacity: 1;
 	}
+
+	// The chat is about this card.
+	&.is-selected > .jetpack-flow-card {
+		outline: var(--wpds-border-width-sm) solid var(--wpds-color-stroke-interactive-brand);
+	}
+}
+
+// The name of a trigger, which picks it for the chat.
+.jetpack-flow-pick {
+	display: flex;
+	align-items: center;
+	gap: var(--wpds-dimension-gap-md);
+	margin-inline-start: calc(-1 * var(--wpds-dimension-padding-sm));
+	padding: var(--wpds-dimension-padding-sm);
+	border: 0;
+	border-radius: var(--wpds-border-radius-md);
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+
+	&:hover {
+		background: var(--wpds-color-background-surface-neutral-weak);
+	}
+
+	&:focus-visible,
+	&[aria-pressed="true"] {
+		outline: var(--wpds-border-width-sm) solid var(--wpds-color-stroke-interactive-brand);
+	}
 }
 
 .jetpack-flow-card {
@@ -302,12 +357,21 @@ $jetpack-flow-glow: conic-gradient(from var(--jetpack-flow-angle), transparent 0
 	}
 }
 
+@keyframes jetpack-flow-rise {
+
+	from {
+		opacity: 0;
+		transform: translateY(var(--wpds-dimension-gap-xl));
+	}
+}
+
 .jetpack-flow-prompt {
 	flex: 0 0 auto;
 	padding: var(--wpds-dimension-padding-lg);
 }
 
 .jetpack-flow-prompt__box {
+	position: relative;
 	display: flex;
 	align-items: flex-end;
 	gap: var(--wpds-dimension-gap-sm);
@@ -320,12 +384,22 @@ $jetpack-flow-glow: conic-gradient(from var(--jetpack-flow-angle), transparent 0
 	&:focus-within {
 		border-color: var(--wpds-color-stroke-interactive-brand);
 	}
+
+	&:has(.jetpack-flow-prompt__about) {
+		flex-wrap: wrap;
+	}
+}
+
+.jetpack-flow-prompt__about {
+	flex: 0 0 100%;
+	min-inline-size: 0;
 }
 
 .jetpack-flow-prompt__input {
 	flex: 1;
 	box-sizing: border-box;
 	min-inline-size: 0;
+	min-block-size: calc(2lh + 2 * var(--wpds-dimension-padding-sm));
 	max-block-size: 33vh;
 	margin: 0;
 	padding: var(--wpds-dimension-padding-sm) 0;
@@ -335,21 +409,108 @@ $jetpack-flow-glow: conic-gradient(from var(--jetpack-flow-angle), transparent 0
 	font: inherit;
 	font-size: var(--wpds-typography-font-size-lg);
 	line-height: var(--wpds-typography-line-height-md);
-	resize: none;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
 	overflow-y: auto;
-	box-shadow: none;
 
-	&::placeholder {
+	&[data-placeholder]::before {
+		content: attr(data-placeholder);
+		float: inline-start;
+		block-size: 0;
+		pointer-events: none;
 		color: var(--wpds-color-foreground-content-neutral-weak);
 	}
 
 	&:focus {
 		outline: none;
-		box-shadow: none;
+	}
+}
+
+// A trigger or action picked in the middle of a text.
+.jetpack-flow-badge {
+	display: inline-block;
+	padding-inline: var(--wpds-dimension-padding-sm);
+	border: var(--wpds-border-width-xs) solid;
+	border-radius: var(--wpds-border-radius-md);
+	white-space: normal;
+
+	svg,
+	.jetpack-flow-disc {
+		margin-inline-end: var(--wpds-dimension-gap-xs);
+		vertical-align: text-bottom;
 	}
 
-	&:disabled {
-		opacity: 0.7;
+	&--trigger {
+		background: var(--wpds-color-background-surface-brand);
+		border-color: var(--wpds-color-stroke-surface-brand);
+	}
+
+	&--action {
+		background: var(--wpds-color-background-surface-success-weak);
+		border-color: var(--wpds-color-stroke-surface-success);
+	}
+
+	&--recipient {
+		background: var(--wpds-color-background-surface-neutral-weak);
+		border-color: var(--wpds-color-stroke-surface-neutral);
+	}
+}
+
+// The place of the flow that a message is about.
+.jetpack-flow-focus {
+	display: inline-flex;
+	box-sizing: border-box;
+	align-items: center;
+	max-inline-size: 100%;
+
+	&__label {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.jetpack-flow-chat__message & {
+		display: flex;
+		inline-size: fit-content;
+		margin-block-end: var(--wpds-dimension-gap-sm);
+	}
+}
+
+.jetpack-flow-menu {
+	--jetpack-flow-menu-size: min(360px, 100%);
+
+	position: absolute;
+	z-index: 1;
+	inset-inline-start: clamp(0px, var(--jetpack-flow-menu-inline), 100% - var(--jetpack-flow-menu-size));
+	box-sizing: border-box;
+	inline-size: var(--jetpack-flow-menu-size);
+	max-block-size: 280px;
+	margin-block: var(--wpds-dimension-gap-sm);
+	padding: var(--wpds-dimension-padding-xs);
+	overflow-y: auto;
+	border: var(--wpds-border-width-xs) solid var(--wpds-color-stroke-surface-neutral);
+	border-radius: var(--wpds-border-radius-lg);
+	background: var(--wpds-color-background-surface-neutral-strong);
+
+	&__item {
+		display: flex;
+		align-items: center;
+		gap: var(--wpds-dimension-gap-md);
+		padding: var(--wpds-dimension-padding-sm) var(--wpds-dimension-padding-md);
+		border-radius: var(--wpds-border-radius-md);
+		cursor: pointer;
+
+		&[aria-selected="true"] {
+			background: var(--wpds-color-background-interactive-neutral-weak-active);
+		}
+	}
+
+	&__label {
+		flex: 1;
+	}
+
+	&__kind {
+		color: var(--wpds-color-foreground-content-neutral-weak);
 	}
 }
 
@@ -374,7 +535,8 @@ $jetpack-flow-glow: conic-gradient(from var(--jetpack-flow-angle), transparent 0
 @media ( prefers-reduced-motion: reduce ) {
 
 	.jetpack-flow-enter,
-	.jetpack-flow-canvas__then {
+	.jetpack-flow-canvas__then,
+	.jetpack-flow-chat {
 		animation: none;
 	}
 

@@ -100,7 +100,7 @@ class Flow_Store {
 			$name = Planner::suggest_name( $clean );
 		}
 		if ( '' === $name ) {
-			$name = Catalog::triggers()[ $clean['triggers'][0] ]['label'];
+			$name = Triggers\Post_Triggers::label( $clean['triggers'][0], $clean, Catalog::triggers()[ $clean['triggers'][0] ]['label'] );
 		}
 
 		$post = array(

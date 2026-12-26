@@ -84,20 +84,32 @@ class Catalog {
 		$triggers = array(
 			'post_published'            => array(
 				'label'       => __( 'New post published', 'jetpack-flow-pkg' ),
-				'description' => __( 'A post is published.', 'jetpack-flow-pkg' ),
+				'description' => __( 'A post is published, or only one in a certain category, with a certain tag or by a certain author.', 'jetpack-flow-pkg' ),
 				'product'     => 'wordpress',
-				'hook'        => 'transition_post_status',
-				'args'        => 3,
+				'hook'        => 'wp_after_insert_post',
+				'args'        => 4,
 				'tokens'      => $post_tokens,
+				'fields'      => Triggers\Post_Triggers::fields( 'post_published' ),
 				'available'   => true,
 			),
 			'page_published'            => array(
 				'label'       => __( 'New page published', 'jetpack-flow-pkg' ),
-				'description' => __( 'A page is published.', 'jetpack-flow-pkg' ),
+				'description' => __( 'A page is published, or only one by a certain author.', 'jetpack-flow-pkg' ),
 				'product'     => 'wordpress',
-				'hook'        => 'transition_post_status',
-				'args'        => 3,
+				'hook'        => 'wp_after_insert_post',
+				'args'        => 4,
 				'tokens'      => $page_tokens,
+				'fields'      => Triggers\Post_Triggers::fields( 'page_published' ),
+				'available'   => true,
+			),
+			'post_type_published'       => array(
+				'label'       => __( 'Custom post type published', 'jetpack-flow-pkg' ),
+				'description' => __( 'Something that a plugin or theme adds is published, such as an event or a recipe. Can be limited to a category, tag or author.', 'jetpack-flow-pkg' ),
+				'product'     => 'wordpress',
+				'hook'        => 'wp_after_insert_post',
+				'args'        => 4,
+				'tokens'      => array_merge( array( 'post_type' ), $post_tokens ),
+				'fields'      => Triggers\Post_Triggers::fields( 'post_type_published' ),
 				'available'   => true,
 			),
 			'post_pending'              => array(
@@ -363,7 +375,7 @@ class Catalog {
 			'post_pending'                 => __( 'approval, moderation, draft, editorial', 'jetpack-flow-pkg' ),
 			'user_registered'              => __( 'signup, sign up, register, registration, member, account', 'jetpack-flow-pkg' ),
 			'comment_posted'               => __( 'reply, discussion, feedback', 'jetpack-flow-pkg' ),
-			'form_submitted'               => __( 'contact, lead, enquiry, inquiry, response, survey', 'jetpack-flow-pkg' ),
+			'form_submitted'               => __( 'contact, lead, enquiry, inquiry, response, survey, form submission, submit, message received', 'jetpack-flow-pkg' ),
 			'newsletter_subscribed'        => __( 'email, mailing list, follower, signup', 'jetpack-flow-pkg' ),
 			'site_down'                    => __( 'offline, outage, downtime, uptime, monitor', 'jetpack-flow-pkg' ),
 			'site_recovered'               => __( 'offline, outage, downtime, uptime, monitor, back up, recovered', 'jetpack-flow-pkg' ),
@@ -381,7 +393,7 @@ class Catalog {
 			'jetpack_donation_received'    => __( 'tip, support, money, stripe', 'jetpack-flow-pkg' ),
 			'jetpack_subscription_started' => __( 'member, membership, plan, recurring payment', 'jetpack-flow-pkg' ),
 			'jetpack_subscription_ended'   => __( 'cancel, churn, expired, member, membership', 'jetpack-flow-pkg' ),
-			'email_user'                   => __( 'mail, send, notify, notification, alert', 'jetpack-flow-pkg' ),
+			'email_user'                   => __( 'mail, send, send email, send an email, email me, notify, notify me, notification, alert, tell', 'jetpack-flow-pkg' ),
 			'add_media'                    => __( 'image, photo, upload, file', 'jetpack-flow-pkg' ),
 			'webhook'                      => __( 'api, http, request, integration', 'jetpack-flow-pkg' ),
 			'post_to_url'                  => __( 'api, http, request, webhook', 'jetpack-flow-pkg' ),
@@ -391,7 +403,7 @@ class Catalog {
 			'reply_to_comment'             => __( 'answer, respond, feedback', 'jetpack-flow-pkg' ),
 			'update_form_response'         => __( 'submission, entry, feedback, spam, delete', 'jetpack-flow-pkg' ),
 			'protect_start_scan'           => __( 'malware, virus, threat, vulnerability', 'jetpack-flow-pkg' ),
-			'ai_summarize'                 => __( 'report, digest, recap, overview, weekly', 'jetpack-flow-pkg' ),
+			'ai_summarize'                 => __( 'summary, summarise, report, digest, recap, overview, weekly', 'jetpack-flow-pkg' ),
 			'ai_sentiment'                 => __( 'mood, feeling, tone, positive, negative, happy, angry, analyse', 'jetpack-flow-pkg' ),
 			'count'                        => __( 'number, how many, total, stats', 'jetpack-flow-pkg' ),
 			'collect_items'                => __( 'find, get, fetch, query, list, posts, pages, comments, reviews, products, form responses, subscribers, period, past week', 'jetpack-flow-pkg' ),
@@ -404,6 +416,31 @@ class Catalog {
 			'slack_send_message'           => $chat,
 			'twilio_send_sms'              => 'twilio, ' . __( 'text message, phone, notify, notification, alert', 'jetpack-flow-pkg' ),
 			'social_share'                 => __( 'publicize, facebook, linkedin, instagram', 'jetpack-flow-pkg' ),
+			'post_type_published'          => 'CPT, ' . implode( ', ', array_column( Triggers\Post_Triggers::post_types(), 'label' ) ),
+			'page_published'               => __( 'content, landing page, publish page', 'jetpack-flow-pkg' ),
+			'plugin_update_available'      => __( 'upgrade, new version, outdated, maintenance', 'jetpack-flow-pkg' ),
+			'wp_update_available'          => __( 'upgrade, new version, core update, outdated, maintenance', 'jetpack-flow-pkg' ),
+			'podcast_episode_published'    => __( 'show, audio, publish episode', 'jetpack-flow-pkg' ),
+			'form_spam_caught'             => __( 'contact, junk, akismet, blocked, form submitted, submission', 'jetpack-flow-pkg' ),
+			'comment_spam_caught'          => __( 'junk, akismet, blocked, discussion', 'jetpack-flow-pkg' ),
+			'sensei_course_enrolled'       => __( 'student, class, lms, enrolment, enrollment, signup, sensei', 'jetpack-flow-pkg' ),
+			'sensei_course_completed'      => __( 'student, class, lms, graduate, finish, certificate, sensei', 'jetpack-flow-pkg' ),
+			'sensei_lesson_completed'      => __( 'student, class, lms, finish, sensei', 'jetpack-flow-pkg' ),
+			'product_published'            => __( 'shop, store, item, launch, publish product', 'jetpack-flow-pkg' ),
+			'crm_contact_created'          => __( 'customer, lead, client, person', 'jetpack-flow-pkg' ),
+			'create_draft'                 => __( 'write, blog, article, new post, publish', 'jetpack-flow-pkg' ),
+			'create_draft_page'            => __( 'write, landing page, new page', 'jetpack-flow-pkg' ),
+			'create_user'                  => __( 'register, account, member, add user', 'jetpack-flow-pkg' ),
+			'newsletter_subscribe'         => __( 'subscribe, email, mailing list, follower, sign up', 'jetpack-flow-pkg' ),
+			'podcast_create_episode'       => __( 'show, audio, publish, new episode', 'jetpack-flow-pkg' ),
+			'woo_add_order_note'           => __( 'comment, shop, store', 'jetpack-flow-pkg' ),
+			'woo_create_product'           => __( 'shop, store, item, add product, new product', 'jetpack-flow-pkg' ),
+			'sensei_enrol_learner'         => __( 'student, class, lms, enroll, add learner', 'jetpack-flow-pkg' ),
+			'sensei_create_course'         => __( 'class, lms, lesson, new course', 'jetpack-flow-pkg' ),
+			'ai_generate_text'             => __( 'generate, draft, compose, rewrite, translate', 'jetpack-flow-pkg' ),
+			'ai_generate_image'            => __( 'picture, photo, illustration, create image, draw', 'jetpack-flow-pkg' ),
+			'mailpoet_subscribe'           => __( 'subscribe, newsletter, mailing list, subscriber, email', 'jetpack-flow-pkg' ),
+			'crm_add_contact'              => __( 'customer, lead, client, person, create contact', 'jetpack-flow-pkg' ),
 			'google_sheet'                 => __( 'spreadsheet, excel, table, drive', 'jetpack-flow-pkg' ),
 		);
 	}
@@ -564,7 +601,16 @@ class Catalog {
 							),
 						)
 					),
-					$text( 'user_id', __( 'User', 'jetpack-flow-pkg' ), false, 'user', array( 'showIf' => array( 'recipient_type' => 'user' ) ) ),
+					$text(
+						'user_id',
+						__( 'User', 'jetpack-flow-pkg' ),
+						false,
+						'user',
+						array(
+							'showIf'   => array( 'recipient_type' => 'user' ),
+							'question' => __( 'Who should get the email?', 'jetpack-flow-pkg' ),
+						)
+					),
 					$text(
 						'role',
 						__( 'Role', 'jetpack-flow-pkg' ),
@@ -581,8 +627,9 @@ class Catalog {
 						false,
 						'email',
 						array(
-							'showIf' => array( 'recipient_type' => 'email' ),
-							'target' => true,
+							'showIf'   => array( 'recipient_type' => 'email' ),
+							'target'   => true,
+							'question' => __( 'To which address should the email be sent?', 'jetpack-flow-pkg' ),
 						)
 					),
 					$text( 'subject', __( 'Subject', 'jetpack-flow-pkg' ), true ),
@@ -639,7 +686,16 @@ class Catalog {
 				'description' => __( 'Send the trigger data to any HTTPS URL.', 'jetpack-flow-pkg' ),
 				'product'     => 'wordpress',
 				'fields'      => array(
-					$text( 'url', __( 'HTTPS URL', 'jetpack-flow-pkg' ), true, 'url', array( 'target' => true ) ),
+					$text(
+						'url',
+						__( 'HTTPS URL', 'jetpack-flow-pkg' ),
+						true,
+						'url',
+						array(
+							'target'   => true,
+							'question' => __( 'To which web address should the data be sent?', 'jetpack-flow-pkg' ),
+						)
+					),
 					$text(
 						'method',
 						__( 'Method', 'jetpack-flow-pkg' ),
@@ -674,7 +730,16 @@ class Catalog {
 				'description' => __( 'POST the trigger data to a URL.', 'jetpack-flow-pkg' ),
 				'product'     => 'wordpress',
 				'fields'      => array(
-					$text( 'url', __( 'URL', 'jetpack-flow-pkg' ), true, 'url', array( 'target' => true ) ),
+					$text(
+						'url',
+						__( 'URL', 'jetpack-flow-pkg' ),
+						true,
+						'url',
+						array(
+							'target'   => true,
+							'question' => __( 'To which web address should the data be sent?', 'jetpack-flow-pkg' ),
+						)
+					),
 					$text(
 						'format',
 						__( 'Format', 'jetpack-flow-pkg' ),

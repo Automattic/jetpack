@@ -12,7 +12,12 @@ type Props = {
 	connection?: Connection;
 	/** Whether the service already has a connection. */
 	another?: boolean;
-	onSaved: () => Promise< void >;
+	/** Text of the button, when not the usual one. */
+	label?: string;
+	/** The keys are saved, but the service may still refuse them. */
+	onSaved: ( connection: Connection ) => Promise< void > | void;
+	/** The service accepted the keys. */
+	onConnected?: ( connection: Connection ) => void;
 };
 
 /**
@@ -25,7 +30,14 @@ const plainHelp = ( field: Integration[ 'fields' ][ number ] ) =>
 	field.help_url ? undefined : field.help;
 
 /** Button and dialog for entering a service's keys. The keys are checked with the service on save. */
-export function ConnectionDialog( { integration, connection, another, onSaved }: Props ) {
+export function ConnectionDialog( {
+	integration,
+	connection,
+	another,
+	label,
+	onSaved,
+	onConnected,
+}: Props ) {
 	const formId = useId();
 	const [ open, setOpen ] = useState( false );
 	// Set once saved, so that correcting a refused key does not add a second connection.
@@ -59,9 +71,10 @@ export function ConnectionDialog( { integration, connection, another, onSaved }:
 			);
 			const saved = await saveConnection( integration.id, values, savedId );
 			setSavedId( saved.id );
-			await onSaved();
+			await onSaved( saved );
 			await testConnection( saved.id );
 			onOpenChange( false );
+			onConnected?.( saved );
 		} catch ( e ) {
 			setError(
 				( e as Error )?.message || __( 'Something went wrong. Try again.', 'jetpack-flow-pkg' )
@@ -73,19 +86,21 @@ export function ConnectionDialog( { integration, connection, another, onSaved }:
 	const newText = another
 		? __( 'Connect another', 'jetpack-flow-pkg' )
 		: __( 'Connect', 'jetpack-flow-pkg' );
-	const triggerText = connection ? __( 'Edit', 'jetpack-flow-pkg' ) : newText;
+	const triggerText = label ?? ( connection ? __( 'Edit', 'jetpack-flow-pkg' ) : newText );
 
 	return (
 		<Dialog.Root open={ open } onOpenChange={ onOpenChange }>
 			<Dialog.Trigger
-				render={ <Button variant={ connection ? 'minimal' : 'outline' } size="compact" /> }
+				render={
+					<Button variant={ connection && ! label ? 'minimal' : 'outline' } size="compact" />
+				}
 			>
 				{ triggerText }
 			</Dialog.Trigger>
 			<Dialog.Popup>
 				<Dialog.Header>
 					<Dialog.Title>
-						{ connection
+						{ connection && ! label
 							? sprintf(
 									/* translators: %s: name of a connection. */
 									__( 'Edit “%s”', 'jetpack-flow-pkg' ),

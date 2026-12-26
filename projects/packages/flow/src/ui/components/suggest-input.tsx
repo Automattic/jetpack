@@ -9,12 +9,23 @@ type Props = {
 	load: ( of: string ) => Promise< Option[] >;
 	/** The value is a comma-separated list. */
 	list?: boolean;
+	placeholder?: string;
+	/** Name of the input, when no field around it names it. */
+	label?: string;
 	value: string;
 	onChange: ( value: string ) => void;
 };
 
 /** A value to type, or to find by its name. */
-export function SuggestInput( { of, load, list = false, value, onChange }: Props ) {
+export function SuggestInput( {
+	of,
+	load,
+	list = false,
+	placeholder,
+	label,
+	value,
+	onChange,
+}: Props ) {
 	const [ options, setOptions ] = useState< Option[] >( [] );
 
 	useEffect( () => {
@@ -51,7 +62,7 @@ export function SuggestInput( { of, load, list = false, value, onChange }: Props
 				filter={ matches }
 				openOnInputClick
 			>
-				<Autocomplete.Input { ...noAutofill } />
+				<Autocomplete.Input { ...noAutofill } aria-label={ label } placeholder={ placeholder } />
 				{ /* An empty popup would still draw its border. */ }
 				{ options.some( matches ) && (
 					<Autocomplete.Popup>

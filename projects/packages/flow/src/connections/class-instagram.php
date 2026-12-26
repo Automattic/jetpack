@@ -80,6 +80,7 @@ class Instagram extends Meta_Integration {
 						'name'     => 'to',
 						'target'   => true,
 						'label'    => __( 'Instagram ID of the person', 'jetpack-flow-pkg' ),
+						'question' => __( 'To whom should the Instagram message be sent?', 'jetpack-flow-pkg' ),
 						'type'     => 'text',
 						'required' => true,
 						'suggest'  => 'recipients',

@@ -1,4 +1,7 @@
 import apiFetch from '@wordpress/api-fetch';
+import { pickedIds, pickedRecipients, promptText } from './prompt';
+import type { Focus } from './focus';
+import type { Prompt } from './prompt';
 import type {
 	Catalog,
 	Connection,
@@ -7,6 +10,7 @@ import type {
 	IntegrationStatus,
 	Option,
 	Run,
+	SetupItem,
 } from './types';
 
 const BASE = '/jetpack-flow/v1';
@@ -34,13 +38,38 @@ export const setFlowEnabled = ( id: number, enabled: boolean ) =>
 		data: { enabled },
 	} );
 
-export const planFlow = ( prompt: string, signal?: AbortSignal ) =>
+/** Build a flow as described, or change the given one, in one place or as a whole. */
+export const planFlow = (
+	prompt: Prompt,
+	flow: Flow,
+	focus: Focus | null,
+	/** What the chat just asked, which the prompt may answer. */
+	question: { step: string; field: string } | null,
+	signal?: AbortSignal
+) =>
 	apiFetch< { flows: Flow[]; source: 'ai' | 'keywords' } >( {
 		path: `${ BASE }/plan`,
 		method: 'POST',
-		data: { prompt },
+		data: {
+			prompt: promptText( prompt ),
+			triggers: pickedIds( prompt, 'trigger' ),
+			actions: pickedIds( prompt, 'action' ),
+			recipients: pickedRecipients( prompt ).map( ( { id, label, action, connection } ) => ( {
+				value: id,
+				label,
+				action,
+				connection,
+			} ) ),
+			...( flow.triggers.length ? { flow } : {} ),
+			...( focus ? { focus } : {} ),
+			...( question ? { question } : {} ),
+		},
 		signal,
 	} );
+
+/** What a flow, saved or not, still needs before it can run. */
+export const fetchSetup = ( flow: Flow ) =>
+	apiFetch< SetupItem[] >( { path: `${ BASE }/setup`, method: 'POST', data: { flow } } );
 
 /** Runs that match, without the data they carried. */
 export const fetchRuns = ( query: Record< string, string > ) =>
@@ -95,6 +124,12 @@ export const fetchPostTypes = () => apiFetch< Option[] >( { path: `${ BASE }/con
 export const fetchMetaFields = ( postType: string ) =>
 	apiFetch< string[] >( {
 		path: `${ BASE }/content-types?post_type=${ encodeURIComponent( postType ) }`,
+	} );
+
+/** Names of the categories or tags that posts of a type can have. */
+export const fetchTerms = ( postType: string, terms: 'category' | 'tag' ) =>
+	apiFetch< Option[] >( {
+		path: `${ BASE }/content-types?post_type=${ encodeURIComponent( postType ) }&terms=${ terms }`,
 	} );
 
 /** Work out where a plugin keeps what is described. */

@@ -1,13 +1,25 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from '@wordpress/element';
+import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, getLocaleData } from '@wordpress/i18n';
 import { arrowUp } from '@wordpress/icons';
 import { IconButton } from '@wordpress/ui';
-import { noAutofill } from '../no-autofill';
+import { promptText } from '../prompt';
+import { FocusBubble } from './focus-bubble';
+import { PromptInput } from './prompt-input';
+import type { FocusLabel } from '../focus';
+import type { Prompt, Recipients, Suggestion } from '../prompt';
 
 type Props = {
-	value: string;
+	label: string;
+	value: Prompt;
+	suggestions: Suggestion[];
+	recipients: Recipients;
+	currentActions: string[];
 	busy: boolean;
-	onChange: ( value: string ) => void;
+	focusOnMount?: boolean;
+	/** The place of the flow that the text is about, when not the whole flow. */
+	about?: FocusLabel;
+	onClearAbout?: () => void;
+	onChange: ( value: Prompt ) => void;
 	onSubmit: () => void;
 	onStop: () => void;
 };
@@ -55,23 +67,24 @@ const stopIcon = (
 	</svg>
 );
 
-/** The "What should happen?" bar, pinned above the footer. */
-export function PromptBox( { value, busy, onChange, onSubmit, onStop }: Props ) {
-	const id = useId();
-	const field = useRef< HTMLTextAreaElement >( null );
+/** Where people say what should happen, by typing or by voice. */
+export function PromptBox( {
+	label,
+	value,
+	suggestions,
+	recipients,
+	currentActions,
+	busy,
+	focusOnMount,
+	about,
+	onClearAbout,
+	onChange,
+	onSubmit,
+	onStop,
+}: Props ) {
 	const recognition = useRef< Recognition | null >( null );
 	const [ listening, setListening ] = useState( false );
 	const canDictate = !! speechApi();
-
-	// Grow with the text; the CSS max-height takes over with a scrollbar.
-	useLayoutEffect( () => {
-		const el = field.current;
-		if ( ! el ) {
-			return;
-		}
-		el.style.blockSize = 'auto';
-		el.style.blockSize = `${ el.scrollHeight + el.offsetHeight - el.clientHeight }px`;
-	}, [ value ] );
 
 	useEffect( () => () => recognition.current?.stop(), [] );
 
@@ -85,7 +98,6 @@ export function PromptBox( { value, busy, onChange, onSubmit, onStop }: Props ) 
 			return;
 		}
 		const spoken = new Api();
-		const base = value.trim();
 		spoken.continuous = true;
 		spoken.interimResults = true;
 		const header = getLocaleData()?.[ '' ] as { lang?: string } | undefined;
@@ -95,44 +107,43 @@ export function PromptBox( { value, busy, onChange, onSubmit, onStop }: Props ) 
 				.map( result => result[ 0 ].transcript )
 				.join( '' )
 				.trim();
-			onChange( base ? `${ base } ${ transcript }` : transcript );
+			onChange( [ ...value, value.length ? ` ${ transcript }` : transcript ] );
 		};
 		spoken.onend = () => setListening( false );
 		spoken.onerror = () => setListening( false );
 		recognition.current = spoken;
 		spoken.start();
 		setListening( true );
-		field.current?.focus();
 	};
 
-	const hasText = value.trim() !== '';
+	const canSubmit = ! busy && promptText( value ) !== '';
 
 	const submit = () => {
-		recognition.current?.stop();
-		onSubmit();
+		if ( canSubmit ) {
+			recognition.current?.stop();
+			onSubmit();
+		}
 	};
 
 	return (
 		<div className="jetpack-flow-prompt">
 			<div className="jetpack-flow-prompt__border">
 				<div className="jetpack-flow-prompt__box">
-					<textarea
-						{ ...noAutofill }
-						id={ id }
-						ref={ field }
-						className="jetpack-flow-prompt__input"
-						aria-label={ __( 'What should happen?', 'jetpack-flow-pkg' ) }
-						rows={ 2 }
+					{ about && (
+						<div className="jetpack-flow-prompt__about">
+							<FocusBubble about={ about } onClear={ onClearAbout } />
+						</div>
+					) }
+					<PromptInput
+						label={ label }
 						value={ value }
-						disabled={ busy }
-						placeholder={ __( 'What should happen?', 'jetpack-flow-pkg' ) }
-						onChange={ event => onChange( event.target.value ) }
-						onKeyDown={ event => {
-							if ( event.key === 'Enter' && ! event.shiftKey && hasText && ! busy ) {
-								event.preventDefault();
-								submit();
-							}
-						} }
+						suggestions={ suggestions }
+						recipients={ recipients }
+						currentActions={ currentActions }
+						focusOnMount={ focusOnMount }
+						onChange={ onChange }
+						onSubmit={ submit }
+						onBackspace={ onClearAbout }
 					/>
 					<div className="jetpack-flow-prompt__actions">
 						{ canDictate && (
@@ -160,7 +171,7 @@ export function PromptBox( { value, busy, onChange, onSubmit, onStop }: Props ) 
 							<IconButton
 								label={ __( 'Build my flow', 'jetpack-flow-pkg' ) }
 								icon={ arrowUp }
-								disabled={ ! hasText }
+								disabled={ ! canSubmit }
 								onClick={ submit }
 							/>
 						) }

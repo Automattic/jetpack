@@ -89,6 +89,7 @@ class Integrations {
 				$action += array(
 					'fields'    => array(),
 					'product'   => $integration->id(),
+					'service'   => $integration->id(),
 					'available' => (bool) $accounts,
 				);
 				if ( $local || $accounts ) {

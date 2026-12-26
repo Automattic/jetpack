@@ -94,12 +94,20 @@ class REST_Controller {
 			'/content-types',
 			array(
 				'methods'             => WP_REST_Server::READABLE,
-				'callback'            => static fn( $request ) => rest_ensure_response(
-					null === $request->get_param( 'post_type' ) ? Items::post_types() : Items::meta_fields( (string) $request->get_param( 'post_type' ) )
-				),
+				'callback'            => static function ( $request ) {
+					$type = (string) $request->get_param( 'post_type' );
+					if ( null !== $request->get_param( 'terms' ) ) {
+						return rest_ensure_response( Triggers\Post_Triggers::terms( $type, $request->get_param( 'terms' ) ) );
+					}
+					return rest_ensure_response( '' === $type ? Items::post_types() : Items::meta_fields( $type ) );
+				},
 				'permission_callback' => $can,
 				'args'                => array(
 					'post_type' => array( 'type' => 'string' ),
+					'terms'     => array(
+						'type' => 'string',
+						'enum' => array( 'category', 'tag' ),
+					),
 				),
 			)
 		);
@@ -222,8 +230,60 @@ class REST_Controller {
 				'callback'            => array( __CLASS__, 'plan' ),
 				'permission_callback' => array( Flow::class, 'current_user_can_manage' ),
 				'args'                => array(
-					'prompt' => array(
+					'prompt'     => array(
 						'type'     => 'string',
+						'required' => true,
+					),
+					'triggers'   => array(
+						'type'    => 'array',
+						'items'   => array( 'type' => 'string' ),
+						'default' => array(),
+					),
+					'actions'    => array(
+						'type'    => 'array',
+						'items'   => array( 'type' => 'string' ),
+						'default' => array(),
+					),
+					'recipients' => array(
+						'type'    => 'array',
+						'items'   => array(
+							'type'       => 'object',
+							'properties' => array_fill_keys( array( 'action', 'connection', 'value', 'label' ), array( 'type' => 'string' ) ),
+						),
+						'default' => array(),
+					),
+					'flow'       => array( 'type' => 'object' ),
+					'focus'      => array(
+						'type'       => 'object',
+						'properties' => array(
+							'kind' => array(
+								'type' => 'string',
+								'enum' => array( 'step', 'new_step', 'trigger', 'new_trigger' ),
+							),
+							'id'   => array( 'type' => 'string' ),
+						),
+					),
+					'question'   => array(
+						'type'       => 'object',
+						'properties' => array(
+							'step'  => array( 'type' => 'string' ),
+							'field' => array( 'type' => 'string' ),
+						),
+					),
+				),
+			)
+		);
+
+		register_rest_route(
+			self::API_NAMESPACE,
+			'/setup',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => static fn( $request ) => rest_ensure_response( Setup_Guide::steps( $request->get_param( 'flow' ) ) ),
+				'permission_callback' => $can,
+				'args'                => array(
+					'flow' => array(
+						'type'     => 'object',
 						'required' => true,
 					),
 				),
@@ -339,13 +399,25 @@ class REST_Controller {
 	}
 
 	/**
-	 * Plan flows from a description.
+	 * Plan flows from a description, or change the given flow.
 	 *
 	 * @param WP_REST_Request $request Request.
 	 * @return \WP_REST_Response
 	 */
 	public static function plan( $request ) {
-		return rest_ensure_response( Planner::plan( (string) $request->get_param( 'prompt' ) ) );
+		return rest_ensure_response(
+			Planner::plan(
+				(string) $request->get_param( 'prompt' ),
+				array(
+					'triggers'   => $request->get_param( 'triggers' ),
+					'actions'    => $request->get_param( 'actions' ),
+					'recipients' => $request->get_param( 'recipients' ),
+				),
+				$request->get_param( 'flow' ),
+				$request->get_param( 'focus' ),
+				$request->get_param( 'question' )
+			)
+		);
 	}
 
 	/**
@@ -360,7 +432,7 @@ class REST_Controller {
 		if ( $flow && $flow['steps'] ) {
 			$name = Planner::suggest_name( $flow );
 			if ( '' === $name ) {
-				$name = Catalog::triggers()[ $flow['triggers'][0] ]['label'];
+				$name = Triggers\Post_Triggers::label( $flow['triggers'][0], $flow, Catalog::triggers()[ $flow['triggers'][0] ]['label'] );
 			}
 		}
 		return rest_ensure_response( array( 'name' => $name ) );

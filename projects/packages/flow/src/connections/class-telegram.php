@@ -75,6 +75,7 @@ class Telegram extends Integration {
 						'name'     => 'chat_id',
 						'target'   => true,
 						'label'    => __( 'Chat ID or @channel', 'jetpack-flow-pkg' ),
+						'question' => __( 'To whom, or to which group or channel, should the Telegram message be sent?', 'jetpack-flow-pkg' ),
 						'type'     => 'text',
 						'required' => true,
 						'suggest'  => 'recipients',

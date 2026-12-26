@@ -160,7 +160,12 @@ class Schedules {
 	 * @return string|null Null when the field does not accept the value.
 	 */
 	public static function clean( $value, $field ) {
-		$value = is_scalar( $value ) ? strtolower( trim( (string) $value ) ) : '';
+		$value = is_scalar( $value ) ? trim( (string) $value ) : '';
+		if ( in_array( $field['type'], array( 'text', 'user' ), true ) ) {
+			$value = mb_substr( sanitize_text_field( $value ), 0, 200 );
+			return 'user' === $field['type'] ? Post_Triggers::user( $value ) : $value;
+		}
+		$value = strtolower( $value );
 		if ( 'time' === $field['type'] ) {
 			return preg_match( '/^([01]?\d|2[0-3]):([0-5]\d)$/', $value, $m ) ? sprintf( '%02d:%02d', $m[1], $m[2] ) : null;
 		}

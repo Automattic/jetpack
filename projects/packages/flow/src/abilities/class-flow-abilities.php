@@ -31,6 +31,7 @@ use Automattic\Jetpack\Flow\Table_Query;
 use Automattic\Jetpack\Flow\Triggers\Custom_Triggers;
 use Automattic\Jetpack\Flow\Triggers\Hook_Scanner;
 use Automattic\Jetpack\Flow\Triggers\Normalizer;
+use Automattic\Jetpack\Flow\Triggers\Post_Triggers;
 use Automattic\Jetpack\Flow\Triggers\Schedules;
 use Automattic\Jetpack\WP_Abilities\Registrar;
 use WP_Error;
@@ -806,7 +807,7 @@ class Flow_Abilities extends Registrar {
 							'options'  => isset( $field['options'] ) ? wp_list_pluck( $field['options'], 'value' ) : array(),
 						) + ( isset( $field['format'] ) ? array( 'format' => $field['format'] ) : array() );
 					},
-					$item['fields'] ?? array()
+					Post_Triggers::offered( $item['fields'] ?? array() )
 				),
 			);
 		};
@@ -1283,7 +1284,7 @@ class Flow_Abilities extends Registrar {
 				static function ( $trigger_id ) use ( $triggers, $flow ) {
 					return array(
 						'id'     => $trigger_id,
-						'label'  => $triggers[ $trigger_id ]['label'] ?? $trigger_id,
+						'label'  => Post_Triggers::label( $trigger_id, $flow, $triggers[ $trigger_id ]['label'] ?? $trigger_id ),
 						'config' => (object) ( $flow['trigger_config'][ $trigger_id ] ?? array() ),
 					);
 				},

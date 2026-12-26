@@ -1,0 +1,143 @@
+import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
+import { fetchIntegrations, fetchIntegrationStatus, fetchSetup } from './api';
+import { actionOf, triggerOf } from './shortcuts';
+import type { Catalog, Flow, Integration, PluginInfo, SetupItem } from './types';
+
+/** One thing that a flow needs from the person before it can run. */
+export type SetupStep = { key: string } & (
+	| { kind: 'plugin'; plugin: PluginInfo; labels: string[] }
+	| Extract< SetupItem, { kind: 'question' | 'note' } >
+	| ( Extract< SetupItem, { kind: 'connect' } > & { integration: Integration } )
+);
+
+const CHECK_DELAY = 300;
+
+/** Plugins that the flow needs but the site lacks. */
+function missingPlugins( flow: Flow, catalog: Catalog ): SetupStep[] {
+	const needs = new Map< string, string[] >();
+	const used = [
+		...flow.triggers.map( id => triggerOf( id, flow, catalog ) ),
+		...flow.steps.map( step => actionOf( step, catalog ) ),
+	];
+	for ( const item of used ) {
+		if ( item && ! item.available && catalog.plugins[ item.requires ] ) {
+			const labels = needs.get( item.requires ) ?? [];
+			needs.set( item.requires, [ ...new Set( [ ...labels, item.label ] ) ] );
+		}
+	}
+	return [ ...needs ].map( ( [ slug, labels ] ) => ( {
+		key: `plugin:${ slug }`,
+		kind: 'plugin',
+		plugin: catalog.plugins[ slug ],
+		labels,
+	} ) );
+}
+
+/**
+ * What is left to set up in a flow, checked again whenever the flow or the catalog changes.
+ *
+ * @param flow    - Flow being edited.
+ * @param catalog - Catalog, once loaded.
+ * @return The steps that were not skipped, and ways to move on.
+ */
+export function useSetup( flow: Flow, catalog: Catalog | null ) {
+	// Which flow and catalog the items are for, as a check takes a moment.
+	const [ checked, setChecked ] = useState< {
+		flow: Flow;
+		catalog: Catalog;
+		items: SetupItem[];
+	} | null >( null );
+	const [ integrations, setIntegrations ] = useState< Integration[] >( [] );
+	const [ connected, setConnected ] = useState< Record< string, boolean > >( {} );
+	const [ skipped, setSkipped ] = useState< string[] >( [] );
+	const requested = useRef( new Set< string >() );
+
+	useEffect( () => {
+		if ( ! catalog || ! flow.triggers.length || ! flow.steps.length ) {
+			setChecked( null );
+			return undefined;
+		}
+		let current = true;
+		const timer = setTimeout( () => {
+			fetchSetup( flow )
+				.then( items => current && setChecked( { flow, catalog, items } ) )
+				.catch( () => {} );
+		}, CHECK_DELAY );
+		return () => {
+			current = false;
+			clearTimeout( timer );
+		};
+	}, [ flow, catalog ] );
+
+	const items = checked?.items;
+
+	useEffect( () => {
+		const services = ( items ?? [] ).flatMap( item =>
+			item.kind === 'connect' ? [ item.service ] : []
+		);
+		const once = ( key: string, load: () => Promise< void > ) => {
+			if ( ! requested.current.has( key ) ) {
+				requested.current.add( key );
+				load().catch( () => requested.current.delete( key ) );
+			}
+		};
+		if ( services.some( id => ! integrations.some( found => found.id === id ) ) ) {
+			once( '', () => fetchIntegrations().then( setIntegrations ) );
+		}
+		for ( const id of services ) {
+			if ( integrations.find( found => found.id === id )?.storage === 'wordpress_com' ) {
+				once( id, () =>
+					fetchIntegrationStatus( id ).then( status =>
+						setConnected( all => ( { ...all, [ id ]: status.connected } ) )
+					)
+				);
+			}
+		}
+	}, [ items, integrations ] );
+
+	const steps: SetupStep[] = catalog ? missingPlugins( flow, catalog ) : [];
+	for ( const item of items ?? [] ) {
+		const configIn = ( { steps: list }: Flow ) =>
+			list.find( step => step.id === item.step_id )?.config;
+		const field = item.kind === 'question' ? item.field : 'connection_id';
+		// The step was removed, or the value given since the last check.
+		if (
+			item.step_id &&
+			( ! configIn( flow ) ||
+				( checked && configIn( flow )?.[ field ] !== configIn( checked.flow )?.[ field ] ) )
+		) {
+			continue;
+		}
+		if ( item.kind !== 'connect' ) {
+			const about = item.kind === 'question' ? item.field : item.message;
+			steps.push( { ...item, key: `${ item.kind }:${ item.step_id }:${ about }` } );
+			continue;
+		}
+		const key = `connect:${ item.service }`;
+		const integration = integrations.find( found => found.id === item.service );
+		const isNeeded = integration?.storage === 'site' || connected[ item.service ] === false;
+		// Several steps can wait for the same account.
+		if ( integration && isNeeded && ! steps.some( step => step.key === key ) ) {
+			steps.push( { ...item, key, integration } );
+		}
+	}
+
+	return {
+		/** What to do now. One at a time, as a conversation. */
+		current: steps.find( step => ! skipped.includes( step.key ) ),
+		count: steps.filter( step => ! skipped.includes( step.key ) ).length,
+		/** Whether nothing is left, also nothing that was skipped or is still being looked up. */
+		isReady:
+			checked?.flow === flow &&
+			checked?.catalog === catalog &&
+			! steps.length &&
+			checked.items.every( item => item.kind === 'connect' && connected[ item.service ] ),
+		skip: ( key: string ) => setSkipped( keys => [ ...keys, key ] ),
+		/** Look up again which accounts are connected. */
+		recheckAccounts: useCallback( () => {
+			requested.current.clear();
+			setConnected( {} );
+			setIntegrations( [] );
+		}, [] ),
+	};
+}

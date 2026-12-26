@@ -25,7 +25,13 @@ export type FieldDef = {
 	/** AI finds the other settings from what is written here. */
 	finds?: boolean;
 	/** What to offer while typing. */
-	suggest?: 'recipients' | 'post_types' | 'meta_fields';
+	suggest?: 'recipients' | 'post_types' | 'meta_fields' | 'categories' | 'tags';
+	/** Post type that the suggestions are for, when no other field chooses it. */
+	post_type?: string;
+	/** Whether it narrows down when a trigger starts. */
+	condition?: boolean;
+	/** What an empty field means. */
+	placeholder?: string;
 };
 
 export type Product =
@@ -57,6 +63,8 @@ export type CatalogItem = {
 	product: Product;
 	available: boolean;
 	requires: string;
+	/** ID of the service that runs the action, if any. */
+	service?: string;
 	/** The action needs a paid Jetpack Social plan this site lacks. */
 	plan_required?: boolean;
 	fields: FieldDef[];
@@ -132,6 +140,23 @@ export type Flow = {
 	/** Why a flow that should be on was saved switched off. */
 	missing?: { step: number; field: string; message: string }[];
 };
+
+/** Something a flow lacks, as the server reports it. */
+export type SetupItem = {
+	/** The step it is for; empty for the triggers. */
+	step_id: string;
+	message: string;
+} & (
+	| { kind: 'connect'; service: string }
+	| {
+			kind: 'question';
+			field: string;
+			question: string;
+			/** Who the account can write to, when the question is about that. */
+			instructions?: Integration[ 'instructions' ];
+	  }
+	| { kind: 'note'; url: string; link: string }
+);
 
 /** What one step of a run did. */
 export type LogEntry = {

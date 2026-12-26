@@ -6,7 +6,7 @@ import { Badge, Button, EmptyState, Notice, Stack, Text } from '@wordpress/ui';
 import { deleteFlow, fetchCatalog, fetchFlows, setFlowEnabled } from '../../src/ui/api';
 import { FlowPage } from '../../src/ui/components/flow-page';
 import { ProductIcon } from '../../src/ui/components/product-icon';
-import { actionOf } from '../../src/ui/shortcuts';
+import { actionOf, triggerOf } from '../../src/ui/shortcuts';
 import type { Catalog, Flow } from '../../src/ui/types';
 import type { Action, Field, View } from '@wordpress/dataviews';
 import '../../src/ui/style.scss';
@@ -25,7 +25,7 @@ function FlowSummary( { flow, catalog }: { flow: Flow; catalog: Catalog } ) {
 	return (
 		<Stack direction="column" gap="md">
 			{ flow.triggers.map( ( id, index ) => {
-				const trigger = catalog.triggers.find( t => t.id === id );
+				const trigger = triggerOf( id, flow, catalog );
 				return (
 					<Stack key={ id } align="center" gap="sm">
 						{ trigger && <ProductIcon product={ trigger.product } size={ 24 } /> }
@@ -120,7 +120,7 @@ function FlowsStage() {
 				render: ( { item } ) => (
 					<Stack direction="column" gap="xs" align="flex-start">
 						{ item.triggers.map( id => {
-							const trigger = catalog?.triggers.find( t => t.id === id );
+							const trigger = catalog ? triggerOf( id, item, catalog ) : undefined;
 							return (
 								<Stack key={ id } align="center" gap="xs">
 									{ trigger && <ProductIcon product={ trigger.product } /> }

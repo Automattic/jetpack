@@ -4,7 +4,7 @@ If-this-then-that automations for Jetpack, MailPoet, CRM and WooCommerce.
 
 - **Triggers** (`src/class-catalog.php`): form submissions, newsletter subscriptions, payments and donations, WooCommerce orders, new posts and comments, new users, security threats, failed backups, downtime, traffic spikes, social shares, blocked logins, and schedules: every hour, day or week, or when a chosen month, date, weekday and time match.
 - **Actions**: email any user, webhooks, POST to URL, MailPoet, Jetpack newsletter, Social, Podcast, Google Sheets, CRM contacts, draft posts. The MailPoet client under `src/integrations/` is copied from the Jetpack Forms package; Google Sheets calls Jetpack Forms' own class.
-- **Dashboard**: a WP Build page (`routes/home`) where customers describe flows in plain language (core AI client, falling back to Jetpack AI) or drag cards together.
+- **Dashboard**: a WP Build page (`routes/home`) where customers describe flows in plain language (core AI client, falling back to Jetpack AI) and then change them in the chat or on the canvas. While typing, triggers and actions are suggested by label and by `Catalog::keywords()`, and picked ones stay in the text as badges. After a messaging action, the people and channels its connections can reach are suggested too; AI only gets a stand-in for them, and `Planner` fills in the ID. Picking a step, trigger or plus on the canvas makes the next request about that place only (`src/ui/focus.ts`); `Planner::only_at()` keeps the rest of the flow as it was, whatever the AI replies. When a flow still lacks something, the chat leads through it one step at a time: `Setup_Guide` lists the accounts to connect, the questions to answer and the rest, from what `Flow_Check` finds missing (`src/ui/use-setup.ts`). A field can word its own `question`.
 - **Inbound events**: a site cannot notice that it is down, so for `site_down` an outside monitoring service POSTs to `/wp-json/jetpack-flow/v1/events/<trigger>?token=…` (URL shown on the dashboard).
 
 Add your own with the `jetpack_flow_triggers` and `jetpack_flow_actions` filters, plus `jetpack_flow_run_action_<id>`.
@@ -48,6 +48,10 @@ A "Collect items" step (`Items::collect()`) selects posts, comments, form respon
 ## Jetpack payments and donations
 
 Checkout for Jetpack's payment blocks happens on WordPress.com, so the site gets no event. While a flow uses one of these triggers, `Triggers\Jetpack_Payments` reads the site's payments as the connection owner every hour and fires for what changed. Sites with over 2,000 payments get new ones and renewals from both ends of the list, but not ended subscriptions. PayPal buttons are not in that list.
+
+## Published content
+
+`Triggers\Post_Triggers` adds a category, tag and author condition to "New post published", "New page published" and "Custom post type published", only where the post type supports them. Hierarchical taxonomies of a post type count as its categories, other ones as its tags. A post must meet every condition that is set. A condition whose category, tag or user is gone matches nothing and keeps the flow from being turned on, so it never starts for everything. "Custom post type published" can have a `name`, which the dashboard shows instead of its label.
 
 ## Triggers from a description
 

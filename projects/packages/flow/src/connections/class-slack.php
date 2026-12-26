@@ -92,6 +92,7 @@ class Slack extends Integration {
 						'name'     => 'channel',
 						'target'   => true,
 						'label'    => __( 'Channel name or ID', 'jetpack-flow-pkg' ),
+						'question' => __( 'To which channel, or to whom, should the Slack message be sent?', 'jetpack-flow-pkg' ),
 						'type'     => 'text',
 						'required' => true,
 						'suggest'  => 'recipients',

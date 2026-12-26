@@ -1,7 +1,7 @@
 import { __ } from '@wordpress/i18n';
 import { useNavigate } from '@wordpress/route';
 import { Button, Field, Input, Stack, Text, Textarea } from '@wordpress/ui';
-import { fetchMetaFields, fetchPostTypes, fetchRecipients } from '../api';
+import { fetchMetaFields, fetchPostTypes, fetchRecipients, fetchTerms } from '../api';
 import { noAutofill } from '../no-autofill';
 import { QuestionsField } from './questions-field';
 import { QuerySummary, SourceFinder } from './source-finder';
@@ -23,6 +23,8 @@ const suggestions: Record<
 > = {
 	recipients: { of: 'connection_id', load: fetchRecipients },
 	post_types: { load: fetchPostTypes },
+	categories: { of: 'post_type', load: type => fetchTerms( type, 'category' ) },
+	tags: { of: 'post_type', load: type => fetchTerms( type, 'tag' ) },
 	meta_fields: {
 		of: 'post_type',
 		load: async type =>
@@ -31,7 +33,7 @@ const suggestions: Record<
 	},
 };
 
-const optionsFor = ( field: FieldDef, catalog: Catalog ) => {
+export const optionsFor = ( field: FieldDef, catalog: Catalog ) => {
 	if ( field.type === 'user' ) {
 		return catalog.users;
 	}
@@ -62,16 +64,22 @@ export function StepFields( { item, config, catalog, tokens, onChange }: Props )
 			);
 		}
 		if ( options ) {
+			const current = value( field.name, field.default );
+			const isUnknown =
+				( field.type === 'user' || field.name === 'post_type' ) &&
+				!! current &&
+				! options.some( option => option.value === current );
 			return (
 				<Field.Control
 					render={
 						<select
 							{ ...noAutofill }
 							className="jetpack-flow-select"
-							value={ value( field.name, field.default ) }
+							value={ current }
 							onChange={ event => set( field.name, event.target.value ) }
 						>
-							{ field.type === 'user' && <option value="">—</option> }
+							{ field.type === 'user' && <option value="">{ field.placeholder ?? '—' }</option> }
+							{ isUnknown && <option value={ current }>{ current }</option> }
 							{ options.map( option => (
 								<option key={ option.value } value={ option.value }>
 									{ option.label }
@@ -106,9 +114,13 @@ export function StepFields( { item, config, catalog, tokens, onChange }: Props )
 			return (
 				<SuggestInput
 					key={ field.name }
-					of={ of && value( of, item.fields.find( f => f.name === of )?.default ) }
+					of={
+						field.post_type ??
+						( of && value( of, item.fields.find( f => f.name === of )?.default ) )
+					}
 					load={ load }
 					list={ list }
+					placeholder={ field.placeholder }
 					value={ value( field.name, field.default ) }
 					onChange={ next => set( field.name, next ) }
 				/>
@@ -132,7 +144,8 @@ export function StepFields( { item, config, catalog, tokens, onChange }: Props )
 						.flat()
 						.includes( value( key, item.fields.find( f => f.name === key )?.default ) )
 				);
-				if ( ! visible ) {
+				// A condition that has a value still counts, so it must stay in sight.
+				if ( ! visible && ! ( field.condition && value( field.name ) ) ) {
 					return null;
 				}
 

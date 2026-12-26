@@ -92,6 +92,7 @@ class Twilio extends Integration {
 						'name'     => 'to',
 						'target'   => true,
 						'label'    => __( 'Phone number with country code', 'jetpack-flow-pkg' ),
+						'question' => __( 'To which phone number should the SMS be sent? Include the country code.', 'jetpack-flow-pkg' ),
 						'type'     => 'text',
 						'required' => true,
 					),

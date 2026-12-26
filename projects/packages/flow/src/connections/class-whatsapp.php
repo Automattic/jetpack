@@ -70,6 +70,7 @@ class WhatsApp extends Meta_Integration {
 			'name'     => 'to',
 			'target'   => true,
 			'label'    => __( 'Phone number with country code', 'jetpack-flow-pkg' ),
+			'question' => __( 'To which phone number should the WhatsApp message be sent? Include the country code.', 'jetpack-flow-pkg' ),
 			'type'     => 'text',
 			'required' => true,
 		);
@@ -84,6 +85,7 @@ class WhatsApp extends Meta_Integration {
 						'name'     => 'template',
 						'target'   => true,
 						'label'    => __( 'Template name', 'jetpack-flow-pkg' ),
+						'question' => __( 'Which of your approved WhatsApp templates should be sent?', 'jetpack-flow-pkg' ),
 						'type'     => 'text',
 						'required' => true,
 					),
