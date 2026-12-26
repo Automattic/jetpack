@@ -148,9 +148,19 @@ class WPCOM_Feature_Definitions {
 					__( 'Referrers and visitor countries', 'jetpack-mu-wpcom' ),
 				),
 			),
-			// Videos share the plan's storage, which is far below a terabyte.
+			// Personal and Premium have no free VideoPress, so no line offers one. Videos share the plan's storage, which is far
+			// below a terabyte, so no line names a size.
 			'videopress'        => array(
-				'included_highlights' => array(
+				'long_description'          => __( 'Keep the focus on your videos with ad-free playback that fits your brand. VideoPress comes with the Business and Commerce plans.', 'jetpack-mu-wpcom' ),
+				// Older Premium purchases include VideoPress too, so a site that has it reads no plan names.
+				'included_long_description' => __( 'Keep the focus on your videos with ad-free playback that fits your brand. Drag and drop videos into the WordPress editor to get started.', 'jetpack-mu-wpcom' ),
+				'included_highlights'       => array(
+					__( 'Host unlimited videos', 'jetpack-mu-wpcom' ),
+					__( 'Ad-free playback up to 4K', 'jetpack-mu-wpcom' ),
+					__( 'Match the player to your brand', 'jetpack-mu-wpcom' ),
+				),
+				'free_highlights'           => array(),
+				'paid_highlights'           => array(
 					__( 'Host unlimited videos', 'jetpack-mu-wpcom' ),
 					__( 'Ad-free playback up to 4K', 'jetpack-mu-wpcom' ),
 					__( 'Match the player to your brand', 'jetpack-mu-wpcom' ),
