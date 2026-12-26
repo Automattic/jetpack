@@ -196,7 +196,7 @@ class Main_Features {
 				'docs_url'         => 'https://jetpack.com/support/backup/',
 				'name'             => __( 'VaultPress Backup', 'jetpack-my-jetpack' ),
 				'description'      => __( 'Get your site back online in one click if anything goes wrong.', 'jetpack-my-jetpack' ),
-				'long_description' => __( 'Every change you make is saved off-site as it happens, so your content and WooCommerce orders stay safe even if your host goes down. Restore your site in one click, even when it is offline.', 'jetpack-my-jetpack' ),
+				'long_description' => self::get_backup_long_description(),
 				'icon'             => 'backup',
 				'product'          => 'backup',
 				// The plan decides it, whichever plugin delivers it, so its card has no switch.
@@ -205,7 +205,7 @@ class Main_Features {
 				'interstitial'     => '/add-backup',
 				'setup_note'       => __( 'Backups start once you add a paid plan.', 'jetpack-my-jetpack' ),
 				'paid_highlights'  => array(
-					__( 'Real-time backups of your files, database and WooCommerce orders', 'jetpack-my-jetpack' ),
+					self::get_backup_realtime_line(),
 					__( 'One-click restores, even from the Jetpack mobile app', 'jetpack-my-jetpack' ),
 					__( 'Move your site to any host without a developer', 'jetpack-my-jetpack' ),
 				),
@@ -1562,6 +1562,15 @@ class Main_Features {
 			if ( $included && self::pays_now( $definition, $product_class ) ) {
 				$feature['included_highlights'] = $definition['included_highlights'] ?? array_merge( $feature['free_highlights'], $feature['paid_highlights'] );
 				$feature['included_with']       = self::get_included_with( $definition, $product_class );
+				// Swap only the catalog's real-time copy: a host may have replaced it.
+				if ( 'backup' === $slug && ! $local && self::backs_up_daily() ) {
+					if ( self::get_backup_realtime_line() === ( $feature['included_highlights'][0] ?? null ) ) {
+						$feature['included_highlights'][0] = __( 'Daily backups of your files, database and WooCommerce orders', 'jetpack-my-jetpack' );
+					}
+					if ( self::get_backup_long_description() === $feature['long_description'] ) {
+						$feature['long_description'] = __( 'Your site is saved off-site every day, so your content and WooCommerce orders stay safe even if your host goes down. Restore your site in one click, even when it is offline.', 'jetpack-my-jetpack' );
+					}
+				}
 				if ( ! $local && isset( $definition['included_long_description'] ) ) {
 					$feature['long_description'] = $definition['included_long_description'];
 				}
@@ -1630,6 +1639,33 @@ class Main_Features {
 	 */
 	private static function get_activity_log_history_line() {
 		return __( '30 days of history with VaultPress Backup or Jetpack Security, a full year with Jetpack Complete', 'jetpack-my-jetpack' );
+	}
+
+	/**
+	 * Backup's catalog line for real-time backups, which get_features() swaps for daily sites.
+	 *
+	 * @return string
+	 */
+	private static function get_backup_realtime_line() {
+		return __( 'Real-time backups of your files, database and WooCommerce orders', 'jetpack-my-jetpack' );
+	}
+
+	/**
+	 * Backup's catalog description, which get_features() swaps for daily sites.
+	 *
+	 * @return string
+	 */
+	private static function get_backup_long_description() {
+		return __( 'Every change you make is saved off-site as it happens, so your content and WooCommerce orders stay safe even if your host goes down. Restore your site in one click, even when it is offline.', 'jetpack-my-jetpack' );
+	}
+
+	/**
+	 * Whether the site's backups run daily: a failed features lookup counts as real-time, the catalog's default.
+	 *
+	 * @return bool
+	 */
+	private static function backs_up_daily() {
+		return Product::does_site_have_feature( 'backups-daily' ) && ! Product::does_site_have_feature( 'real-time-backups' );
 	}
 
 	/**
