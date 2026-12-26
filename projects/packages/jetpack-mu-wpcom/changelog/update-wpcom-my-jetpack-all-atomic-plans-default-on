@@ -1,0 +1,4 @@
+Significance: minor
+Type: changed
+
+My Jetpack: Show My Jetpack and the Protect page on Atomic Personal and Premium plans, instead of sending the Jetpack menu to Stats. Jetpack › Settings leaves the menu there, since its security settings move to the Protect page.

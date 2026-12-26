@@ -468,7 +468,7 @@ class WPCOM_Hosting_Feature_Page_Test extends \WorDBless\BaseTestCase {
 		$this->set_up_protect_dashboard( true, true );
 		$this->grant_feature( $granted );
 		if ( ! $lifted ) {
-			remove_all_filters( 'jetpack_feature_flag_enabled_' . WPCOM_MY_JETPACK_ALL_ATOMIC_PLANS_FLAG );
+			add_filter( 'jetpack_feature_flag_enabled_' . WPCOM_MY_JETPACK_ALL_ATOMIC_PLANS_FLAG, '__return_false', 11 );
 		}
 		$GLOBALS['pagenow'] = 'admin.php';
 		$_GET['page']       = $page;
