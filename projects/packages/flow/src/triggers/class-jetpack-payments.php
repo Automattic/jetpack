@@ -19,6 +19,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /**
  * Checkout happens on WordPress.com, which tells the site nothing, so compare its list of payments with the last one.
+ *
+ * @todo Have WordPress.com send these events to the site as they happen, then remove the hourly check.
  */
 class Jetpack_Payments {
 
