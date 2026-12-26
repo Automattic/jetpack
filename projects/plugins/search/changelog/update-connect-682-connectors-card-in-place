@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Connection: Update the Connectors card in place after disconnecting the site outside Safe Mode, instead of reloading the page.

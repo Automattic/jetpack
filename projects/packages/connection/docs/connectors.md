@@ -59,7 +59,7 @@ Everything else is card-only and comes from `Jetpack_Connector::get_connector_da
 
 The rest — site and home URLs, SSO status, Safe Mode details, protected-owner state, hosting flags, auth errors, the connector's name, description, and logo, the redirect path, and the connected users link — is specific to the card. Card-only data is not added to `Initial_State`, which every consumer of the connection package receives.
 
-Actions that change only store data update the card in place, such as a non-owner disconnecting their own account. Actions that also change card-only data reload the page.
+Actions that change only store data update the card in place, such as a non-owner disconnecting their own account, which moves focus to **Connect account**. So does disconnecting the site, which moves focus to **Connect**, except in Safe Mode, where only a reload removes the admin bar's Safe Mode button. Other actions that also change card-only data reload the page.
 
 ## Tracking
 

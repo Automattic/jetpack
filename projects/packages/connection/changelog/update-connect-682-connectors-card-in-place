@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Connectors card: Update in place after disconnecting the site outside Safe Mode, instead of reloading the page. Also move focus to "Connect account" after disconnecting your own account.
