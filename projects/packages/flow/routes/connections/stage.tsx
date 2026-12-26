@@ -170,28 +170,27 @@ function ConnectionsStage() {
 									) }
 								</Stack>
 							</Card.Header>
-							<Card.Content>
-								<Stack direction="column" gap="md">
-									{ integration.custom && (
-										<ServiceDetails
-											service={ integration }
-											connected={ own.length > 0 }
-											onDeleted={ reloadServices }
-										/>
-									) }
-									{ own.length === 0 && ! integration.custom && (
-										<Text>{ __( 'Not connected yet.', 'jetpack-flow-pkg' ) }</Text>
-									) }
-									{ own.map( connection => (
-										<ConnectionRow
-											key={ connection.id }
-											connection={ connection }
-											integration={ integration }
-											onChange={ reload }
-										/>
-									) ) }
-								</Stack>
-							</Card.Content>
+							{ ( integration.custom || own.length > 0 ) && (
+								<Card.Content>
+									<Stack direction="column" gap="md">
+										{ integration.custom && (
+											<ServiceDetails
+												service={ integration }
+												connected={ own.length > 0 }
+												onDeleted={ reloadServices }
+											/>
+										) }
+										{ own.map( connection => (
+											<ConnectionRow
+												key={ connection.id }
+												connection={ connection }
+												integration={ integration }
+												onChange={ reload }
+											/>
+										) ) }
+									</Stack>
+								</Card.Content>
+							) }
 						</Card.Root>
 					);
 				} ) }

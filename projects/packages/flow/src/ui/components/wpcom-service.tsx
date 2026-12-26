@@ -62,12 +62,15 @@ function SingleAccount( { integration }: { integration: Integration } ) {
 
 	return (
 		<Stack direction="column" gap="md">
-			<Stack align="center" justify="space-between" gap="sm" wrap="wrap">
-				<Text>
-					{ status.connected
-						? status.accounts[ 0 ]?.label || __( 'Connected', 'jetpack-flow-pkg' )
-						: __( 'Not connected yet.', 'jetpack-flow-pkg' ) }
-				</Text>
+			<Stack
+				align="center"
+				justify={ status.connected ? 'space-between' : 'flex-end' }
+				gap="sm"
+				wrap="wrap"
+			>
+				{ status.connected && (
+					<Text>{ status.accounts[ 0 ]?.label || __( 'Connected', 'jetpack-flow-pkg' ) }</Text>
+				) }
 				{ status.connected ? (
 					<AlertDialog.Root onConfirm={ disconnect }>
 						<AlertDialog.Trigger render={ <Button variant="minimal" size="compact" /> }>
