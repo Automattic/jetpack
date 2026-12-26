@@ -849,3 +849,20 @@ describe( 'currency formatting with current ISO 4217 codes', () => {
 		}
 	);
 } );
+
+describe( 'Nano (XNO) currency', () => {
+	it( 'formats XNO with the Nano sign instead of falling back to USD', () => {
+		const money = getCurrencyObject( {
+			number: 1234.5,
+			currency: 'XNO',
+			browserSafeLocale,
+		} );
+		expect( money.symbol ).toBe( 'Ӿ' );
+		expect( money.integer ).toBe( '1,234' );
+		expect( money.fraction ).toBe( '.50' );
+		// Same layout as BTC: the symbol, a no-break space, then the amount.
+		expect( numberFormatCurrency( { number: 1234.5, currency: 'XNO', browserSafeLocale } ) ).toBe(
+			'Ӿ\u00a01,234.50'
+		);
+	} );
+} );
