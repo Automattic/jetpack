@@ -37,6 +37,15 @@ describe( 'Rating', () => {
 		expect( setRatingMock.mock.calls[ 1 ][ 0 ] ).toBe( defaultProps.id );
 	} );
 
+	test( 'sets the rating when Space is pressed', async () => {
+		const user = userEvent.setup();
+		render( <Rating { ...defaultProps } /> );
+		await user.tab();
+		await user.keyboard( ' ' );
+		expect( setRatingMock ).toHaveBeenCalledTimes( 1 );
+		expect( setRatingMock ).toHaveBeenCalledWith( defaultProps.id );
+	} );
+
 	test( 'exposes an accessible name with rating position and max rating', () => {
 		render( <Rating { ...defaultProps } id={ 3 } maxRating={ 5 } /> );
 		expect( screen.getByRole( 'button', { name: 'Rate 3 out of 5' } ) ).toBeInTheDocument();
