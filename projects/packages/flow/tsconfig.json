@@ -6,6 +6,5 @@
 		"src/ui/**/*",
 		"../publicize/_inc/declarations.d.ts",
 		"../../js-packages/connection/declarations.d.ts"
-	],
-	"exclude": [ "src/ui/mailpoet-flow" ]
+	]
 }
