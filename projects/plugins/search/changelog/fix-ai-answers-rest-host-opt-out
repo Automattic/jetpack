@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+AI Answers: Stop showing answers in search results, and keep the setting unavailable, when the host has turned AI off.
