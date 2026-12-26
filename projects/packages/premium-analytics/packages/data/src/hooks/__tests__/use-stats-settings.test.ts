@@ -3,6 +3,7 @@ import { useStatsSettings } from '../use-stats-settings';
 
 type Site = {
 	stats_options?: { admin_bar?: boolean; roles?: string[]; count_roles?: string[] };
+	jetpack_premium_analytics_ai_tab?: boolean;
 };
 
 const mockSite: {
@@ -92,6 +93,19 @@ describe( 'useStatsSettings', () => {
 		const { result } = renderHook( () => useStatsSettings( offered ) );
 
 		expect( result.current.isError ).toBe( isError );
+	} );
+
+	it( 'reads and saves the AI tab through its own option, outside `stats_options`', async () => {
+		mockSite.stored = { ...mockSite.stored, jetpack_premium_analytics_ai_tab: true };
+		const { result } = renderHook( () => useStatsSettings( [ 'admin_bar', 'ai_tab' ] ) );
+		expect( result.current.settings?.ai_tab ).toBe( true );
+
+		const save = result.current.saveChange( { ai_tab: false } );
+		await sent();
+
+		expect( mockSite.saves[ 0 ].record ).toEqual( { jetpack_premium_analytics_ai_tab: false } );
+		mockSite.saves[ 0 ].resolve();
+		await save;
 	} );
 
 	it( 'saves a setting changed back to its stored value while its first save is pending', async () => {

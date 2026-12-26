@@ -13,6 +13,7 @@ import { useTrackEvent } from '@jetpack-premium-analytics/widgets-toolkit';
 import { useDispatch } from '@wordpress/data';
 import { useCallback, useMemo } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
+import { reloadPage } from './reload-page';
 import { getFields } from './settings-form-fields';
 import type { JSX } from 'react';
 
@@ -32,13 +33,19 @@ const getCardGroups = ( offered?: string[] ): CardGroup[] => {
 			children: [ 'admin_bar' ],
 		},
 		{
+			id: 'ai-tab',
+			label: __( 'AI tab', 'jetpack-premium-analytics-pkg' ),
+			children: [ 'ai_tab' ],
+		},
+		{
 			id: 'permissions',
 			label: __( 'Manage permissions', 'jetpack-premium-analytics-pkg' ),
 			children: [ 'roles', 'count_roles' ],
 		},
 	];
 	if ( ! offered ) {
-		return groups;
+		// Only a site that gets the AI tab offers its setting.
+		return groups.filter( group => group.id !== 'ai-tab' );
 	}
 
 	return groups
@@ -146,6 +153,9 @@ export function SettingsForm(): JSX.Element | null {
 				id: 'stats-settings-saved',
 				type: 'snackbar',
 			} );
+			if ( 'ai_tab' in edits ) {
+				reloadPage();
+			}
 		},
 		[ createErrorNotice, createSuccessNotice, saveChange, settings, trackEvent ]
 	);
