@@ -2,7 +2,7 @@ import { getSettings as getDateSettings } from '@wordpress/date';
 import { __, sprintf } from '@wordpress/i18n';
 import { Icon, mobile } from '@wordpress/icons';
 import { Badge, Button, Stack, Text } from '@wordpress/ui';
-import { useProcessingProgress } from '../../hooks/use-processing-progress';
+import { useIsVideoUnavailable, useProcessingProgress } from '../../hooks/use-processing-progress';
 import { formatBytes, formatDuration } from '../../utils/format';
 import ThumbnailField from './thumbnail-field';
 import { useUploadActions } from './upload-actions-context';
@@ -100,6 +100,7 @@ const TitleCell = ( { item }: { item: LibraryItem } ) => {
 		isPrivate,
 		type === 'videopress' && upload.status === 'idle' && isProcessing
 	);
+	const isUnavailable = useIsVideoUnavailable( item );
 	let pill: { intent: BadgeIntent; label: string } | null = null;
 	if ( upload.status === 'uploading' || upload.status === 'promoting' ) {
 		pill = {
@@ -132,6 +133,8 @@ const TitleCell = ( { item }: { item: LibraryItem } ) => {
 		};
 	} else if ( item.conversionFailed ) {
 		pill = { intent: 'high', label: __( 'Conversion failed', 'jetpack-videopress-pkg' ) };
+	} else if ( isUnavailable ) {
+		pill = { intent: 'high', label: __( 'Video unavailable', 'jetpack-videopress-pkg' ) };
 	} else if ( isProcessing ) {
 		pill = {
 			intent: 'informational',

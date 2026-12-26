@@ -1,6 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useProcessingProgress } from '../../../hooks/use-processing-progress';
+import {
+	useIsVideoUnavailable,
+	useProcessingProgress,
+} from '../../../hooks/use-processing-progress';
 import { makeLibraryItem as item } from '../../../test-utils/library-item';
 import { setSimpleSite, unsetSimpleSite } from '../../../test-utils/simple-site';
 import { libraryFields } from '../fields';
@@ -17,6 +20,7 @@ jest.mock( '../../../hooks/use-poster-url', () => ( {
 // Avoid the socket.io connection; tests drive the returned value directly.
 jest.mock( '../../../hooks/use-processing-progress', () => ( {
 	useProcessingProgress: jest.fn( () => null ),
+	useIsVideoUnavailable: jest.fn( () => false ),
 } ) );
 
 const makeActions = ( overrides: Partial< UploadActions > = {} ): UploadActions => ( {
@@ -359,4 +363,22 @@ it( 'shows failed conversion guidance without an upload retry button', () => {
 	expect( screen.getByText( 'Delete this video and upload it again.' ) ).toBeInTheDocument();
 	expect( screen.queryByRole( 'button', { name: 'Retry' } ) ).not.toBeInTheDocument();
 	expect( screen.queryByRole( 'progressbar' ) ).not.toBeInTheDocument();
+} );
+
+describe( 'unavailable videos', () => {
+	it( 'says so in the thumbnail and the title instead of "Processing"', () => {
+		jest.mocked( useIsVideoUnavailable ).mockReturnValue( true );
+		const orphan = item( { isProcessing: true } );
+		renderField(
+			<>
+				<ThumbnailField item={ orphan } />
+				<TitleCellRender item={ orphan } />
+			</>,
+			makeActions()
+		);
+		jest.mocked( useIsVideoUnavailable ).mockReturnValue( false );
+
+		expect( screen.getAllByText( 'Video unavailable' ) ).toHaveLength( 2 );
+		expect( screen.queryByText( 'Processing' ) ).not.toBeInTheDocument();
+	} );
 } );
