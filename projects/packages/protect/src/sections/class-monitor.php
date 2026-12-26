@@ -11,6 +11,7 @@ use Automattic\Jetpack\Connection\Client;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Protect\Dashboard;
 use Automattic\Jetpack\Protect\Dashboard_Section;
+use Automattic\Jetpack\Protect\Hosting_Message;
 use Automattic\Jetpack\Status;
 use Jetpack_Options;
 use WP_Error;
@@ -61,7 +62,8 @@ class Monitor implements Dashboard_Section {
 
 	/**
 	 * Whether Monitor can run here and is on, the days of uptime shown, whether the site and the user can reach WordPress.com,
-	 * whether the site is in offline mode, and the email address of their WordPress.com account, where their alerts go (null when unknown).
+	 * whether the site is in offline mode, the email address of their WordPress.com account, where their alerts go (null when unknown),
+	 * and whether the site and user could see the hosting message.
 	 *
 	 * @return array
 	 */
@@ -72,21 +74,23 @@ class Monitor implements Dashboard_Section {
 		return array_merge(
 			Dashboard::get_module_state( 'monitor' ),
 			array(
-				'uptimeDays'    => self::UPTIME_DAYS,
-				'siteConnected' => $manager->is_connected(),
-				'offlineMode'   => ( new Status() )->is_offline_mode(),
-				'userConnected' => $user_connected,
-				'alertEmail'    => is_array( $wpcom_user ) && is_email( $wpcom_user['email'] ?? '' ) ? $wpcom_user['email'] : null,
+				'uptimeDays'     => self::UPTIME_DAYS,
+				'siteConnected'  => $manager->is_connected(),
+				'offlineMode'    => ( new Status() )->is_offline_mode(),
+				'userConnected'  => $user_connected,
+				'alertEmail'     => is_array( $wpcom_user ) && is_email( $wpcom_user['email'] ?? '' ) ? $wpcom_user['email'] : null,
+				'hostingMessage' => Hosting_Message::is_available(),
 			)
 		);
 	}
 
 	/**
-	 * Register the uptime route.
+	 * Register the uptime and hosting message routes.
 	 *
 	 * @return void
 	 */
 	public function register_routes() {
+		Hosting_Message::register_routes();
 		register_rest_route(
 			'jetpack/v4',
 			'/protect-dashboard/uptime',

@@ -24,6 +24,7 @@ const card = ( {
 			offlineMode: false,
 			userConnected,
 			alertEmail,
+			hostingMessage: false,
 		} }
 		settings={
 			{
