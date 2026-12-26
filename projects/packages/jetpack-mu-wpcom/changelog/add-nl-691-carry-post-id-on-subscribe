@@ -1,0 +1,4 @@
+Significance: patch
+Type: added
+
+Verbum Comments: Pass the current post ID when subscribing to post emails.
