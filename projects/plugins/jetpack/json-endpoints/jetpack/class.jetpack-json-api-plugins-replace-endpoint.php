@@ -91,6 +91,8 @@ class Jetpack_JSON_API_Plugins_Replace_Endpoint extends Jetpack_JSON_API_Plugins
 		'fs_no_temp_backup_dir',
 		'fs_temp_backup_mkdir',
 		'fs_temp_backup_move',
+		'slug_mismatch',
+		'symlinked_plugin',
 	);
 
 	/**
@@ -137,12 +139,74 @@ class Jetpack_JSON_API_Plugins_Replace_Endpoint extends Jetpack_JSON_API_Plugins
 		$skin     = new Automatic_Install_Skin();
 		$upgrader = new Plugin_Upgrader( $skin );
 
-		$result = $upgrader->install(
+		$backup         = array();
+		$prepare_source = function ( $source ) use ( $upgrader, $expected_slug, &$backup ) {
+			if ( is_wp_error( $source ) ) {
+				return $source;
+			}
+
+			// `overwrite_package=true` trusts the zip's own folder name, so a zip whose
+			// top-level folder differs from the declared slug would clobber an unrelated plugin.
+			$folder = basename( $source );
+			if ( strtolower( $folder ) !== $expected_slug ) {
+				return new WP_Error( 'slug_mismatch' );
+			}
+
+			$plugin_dir = WP_PLUGIN_DIR . '/' . $folder;
+			if ( is_link( $plugin_dir ) ) {
+				return new WP_Error( 'symlinked_plugin' );
+			}
+
+			if ( ! is_dir( $plugin_dir ) ) {
+				return $source;
+			}
+
+			$target = array(
+				'slug' => $folder,
+				'src'  => WP_PLUGIN_DIR,
+				'dir'  => 'plugins',
+			);
+			$moved  = $upgrader->move_to_temp_backup_dir( $target );
+			if ( true !== $moved ) {
+				return is_wp_error( $moved ) ? $moved : new WP_Error( 'fs_temp_backup_move' );
+			}
+			$backup = array( $target );
+
+			return $source;
+		};
+		$restore        = function () use ( $upgrader, &$backup ) {
+			if ( ! $backup ) {
+				return true;
+			}
+			$restored = $upgrader->restore_temp_backup( $backup );
+			$backup   = array();
+			wp_clean_plugins_cache( false );
+			return $restored;
+		};
+
+		add_filter( 'upgrader_source_selection', $prepare_source, PHP_INT_MAX );
+		// Covers a timeout, fatal error or exception between the backup and the restore below.
+		add_action( 'shutdown', $restore );
+		$result      = $upgrader->install(
 			$local_file,
 			array( 'overwrite_package' => true )
 		);
+		$plugin_file = true === $result ? $upgrader->plugin_info() : false;
+		if ( $plugin_file && $backup ) {
+			// Cleared first, so an interrupted delete can't restore a partial backup over the new version.
+			$old_backup = $backup;
+			$backup     = array();
+			$upgrader->delete_temp_backup( $old_backup );
+		}
+		$restored = $restore();
+		remove_action( 'shutdown', $restore );
+		remove_filter( 'upgrader_source_selection', $prepare_source, PHP_INT_MAX );
 
 		wp_delete_attachment( $plugin_attachment_id, true );
+
+		if ( is_wp_error( $restored ) ) {
+			return new WP_Error( 'restore_failed', __( 'Plugin installation failed, and the previous version could not be restored.', 'jetpack' ), 500 );
+		}
 
 		if ( is_wp_error( $result ) ) {
 			return $this->sanitize_upgrader_error( $result );
@@ -159,17 +223,8 @@ class Jetpack_JSON_API_Plugins_Replace_Endpoint extends Jetpack_JSON_API_Plugins
 			return new WP_Error( $error_code, __( 'Plugin installation failed.', 'jetpack' ), 400 );
 		}
 
-		$plugin_file = $upgrader->plugin_info();
-		if ( empty( $plugin_file ) ) {
+		if ( ! $plugin_file ) {
 			return new WP_Error( 'plugin_replace_info_missing', __( 'Plugin was installed but its identifier could not be determined.', 'jetpack' ), 500 );
-		}
-
-		// `overwrite_package=true` trusts the zip's own folder name, so a zip whose
-		// top-level folder differs from the declared slug would clobber an unrelated
-		// plugin. Verify the post-install identifier matches the caller's contract.
-		$installed_slug = dirname( $plugin_file );
-		if ( '.' === $installed_slug || strtolower( $installed_slug ) !== $expected_slug ) {
-			return new WP_Error( 'slug_mismatch', __( 'The installed plugin does not match the declared slug.', 'jetpack' ), 400 );
 		}
 
 		$this->plugins             = array( $plugin_file );
