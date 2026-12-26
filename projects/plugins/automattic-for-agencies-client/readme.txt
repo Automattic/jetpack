@@ -1,10 +1,10 @@
 === Automattic For Agencies Client ===
 Contributors: automattic, jeherve, njweller, rcanepa
 Tags: agency, dashboard, management, sites, monitoring
-Requires at least: 7.0
+Requires at least: 7.1
 Requires PHP: 7.4
-Tested up to: 7.1
-Stable tag: 0.9.0
+Tested up to: 7.2
+Stable tag: 0.12.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -23,7 +23,7 @@ This plugin will also enhance the overall Automattic for Agencies portal experie
 - Downtime monitoring so you’ll instantly know if a client’s site needs attention.
 - And more to come.
 
-Like other Automattic products, this plugin connects to WordPress.com’s servers to provide the best end-user experience. We only sync what’s absolutely necessary to provide our program experience. When connecting your site to the Automattic for Agencies Sites Dashboard, you agree to [our Terms of Service](https://wordpress.com/tos/).
+Like other Automattic products, this plugin connects to WordPress.com’s servers to provide the best end-user experience. We only sync what’s absolutely necessary to provide our program experience. When connecting your site to the Automattic for Agencies Sites Dashboard, you agree to [our Terms of Service](https://automattic.com/tos/).
 
 == Installation ==
 
@@ -44,13 +44,12 @@ Once connected, your site will display within Automattic for Agencies.
 1. Manage your connection to the agency dashboard from the Settings screen in your WordPress dashboard.
 
 == Changelog ==
-### 0.9.0 - 2026-08-14
+### 0.12.0 - 2026-12-17
 #### Changed
-- Components: Use Link from `@wordpress/ui` instead of ExternalLink.
-- General: Update minimum WordPress version to 6.9.
-- Internal: No longer require automattic/jetpack-changelogger as a per-project dev dependency.
-- Remove unneeded development and documentation files from the published plugin.
-- Replace deprecated jetpack-components Spinner with WordPress Core Spinner.
-- Tested up to WordPress 7.0.
-- Updated package dependencies.
+- Connection: Let any connected administrator transfer connection ownership, not only the current owner.
+- Update dependencies.
+- Update package dependencies.
+
+#### Fixed
+- Connection: Improve the security of requests to WordPress.com.
 

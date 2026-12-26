@@ -8,6 +8,9 @@ namespace Automattic\Jetpack\Publicize;
 use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Publicize\REST_API\Scheduled_Actions_Controller;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use WorDBless\Options as WorDBless_Options;
 use WorDBless\Posts as WorDBless_Posts;
@@ -686,5 +689,105 @@ class Scheduled_Actions_Controller_Test extends TestCase {
 		// Editor shoudld be able to get items without post_id.
 		$this->assertEquals( 200, $response->get_status() );
 		$this->assertEquals( $mock_item, $response->get_data() );
+	}
+
+	/**
+	 * Update and delete on WordPress.com enforce the same connection access as create.
+	 *
+	 * @dataProvider provide_wpcom_connection_access
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @param string $method          HTTP method.
+	 * @param string $role            Role of the requesting user.
+	 * @param string $connection_role Role of the connection owner, 'shared', or 'removed'.
+	 * @param int    $expected_status Expected response status.
+	 */
+	#[DataProvider( 'provide_wpcom_connection_access' )]
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_wpcom_update_and_delete_check_connection_access( $method, $role, $connection_role, $expected_status ) {
+		global $publicize;
+
+		require_once __DIR__ . '/files/class-publicize-actions.php';
+		Constants::set_constant( 'IS_WPCOM', true );
+
+		// WordPress.com reads connections from $publicize; the test supplies them through the filter instead.
+		$publicize = new class() extends Publicize {
+			/**
+			 * No connections, so only the filtered ones are used.
+			 *
+			 * @param int $blog_id Blog ID.
+			 * @return array
+			 */
+			public function get_all_connections_for_blog_id( $blog_id ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable -- Matches the WordPress.com signature.
+				return array();
+			}
+		};
+
+		$connections = array(
+			'editor' => array(
+				'connection_id' => '201',
+				'shared'        => false,
+				'wpcom_user_id' => static::$user_ids['editor'],
+			),
+			'author' => array(
+				'connection_id' => '202',
+				'shared'        => false,
+				'wpcom_user_id' => static::$user_ids['author'],
+			),
+			'shared' => array(
+				'connection_id' => '203',
+				'shared'        => true,
+				'wpcom_user_id' => static::$user_ids['editor'],
+			),
+		);
+
+		add_filter(
+			'jetpack_publicize_connections',
+			function () use ( $connections ) {
+				return array_values( $connections );
+			}
+		);
+
+		// @phan-suppress-next-line PhanUndeclaredStaticProperty -- Defined by the test stub, which Phan excludes in favor of the wpcom stubs.
+		\Publicize_Actions::$actions[55] = array(
+			'publicize_scheduled_action_id' => 55,
+			'blog_id'                       => get_current_blog_id(),
+			'post_id'                       => static::$post_ids['author']['publish'],
+			'user_id'                       => static::$user_ids['editor'],
+			'connection_id'                 => (int) ( $connections[ $connection_role ]['connection_id'] ?? 299 ),
+			'message'                       => 'Original',
+			'scheduled_datetime'            => '2030-01-01 00:00:00',
+		);
+
+		wp_set_current_user( static::$user_ids[ $role ] );
+
+		$request = new WP_REST_Request( $method, static::$path . '/55' );
+		if ( Requests::POST === $method ) {
+			$request->set_body_params( array( 'message' => 'Changed' ) );
+		}
+		$response = $this->server->dispatch( $request );
+
+		$this->assertSame( $expected_status, $response->get_status() );
+		if ( 200 === $expected_status && Requests::POST === $method ) {
+			$this->assertSame( static::$user_ids['editor'], $response->get_data()['wpcom_user_id'] );
+		}
+	}
+
+	/**
+	 * Data provider for test_wpcom_update_and_delete_check_connection_access.
+	 *
+	 * @return array
+	 */
+	public static function provide_wpcom_connection_access() {
+		return array(
+			"Author can't update a share to an Editor's own connection" => array( Requests::POST, 'author', 'editor', 403 ),
+			"Author can't delete a share to an Editor's own connection" => array( Requests::DELETE, 'author', 'editor', 403 ),
+			'Author can update a share to their own connection'         => array( Requests::POST, 'author', 'author', 200 ),
+			'Author can delete a share to a shared connection'          => array( Requests::DELETE, 'author', 'shared', 200 ),
+			"Editor can update a share to another user's connection"    => array( Requests::POST, 'editor', 'author', 200 ),
+			"Author can't update a share to a removed connection"           => array( Requests::POST, 'author', 'removed', 403 ),
+		);
 	}
 }

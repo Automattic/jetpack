@@ -38,6 +38,7 @@ function jetpack_get_youtube_id( $url ) {
 	}
 
 	parse_str( $url['query'], $qargs );
+	$qargs = array_filter( $qargs, 'is_string' );
 
 	if ( ! isset( $qargs['v'] ) && ! isset( $qargs['list'] ) ) {
 		return false;
@@ -48,7 +49,7 @@ function jetpack_get_youtube_id( $url ) {
 	}
 
 	if ( empty( $id ) ) {
-		$id = preg_replace( '|[^_a-z0-9-]|i', '', $qargs['v'] );
+		$id = preg_replace( '|[^_a-z0-9-]|i', '', $qargs['v'] ?? '' );
 	}
 
 	return $id;
@@ -71,7 +72,7 @@ if ( ! function_exists( 'jetpack_youtube_sanitize_url' ) ) :
 
 		$url = trim( $url, ' "' );
 		$url = trim( $url );
-		$url = str_replace( array( 'youtu.be/', '/v/', '/shorts/', '#!v=', '&amp;', '&#038;', 'playlist' ), array( 'youtu.be/?v=', '/?v=', '/watch?v=', '?v=', '&', '&', 'videoseries' ), $url );
+		$url = str_replace( array( 'youtu.be/', '/v/', '/shorts/', '/live/', '#!v=', '&amp;', '&#038;', 'playlist' ), array( 'youtu.be/?v=', '/?v=', '/watch?v=', '/watch?v=', '?v=', '&', '&', 'videoseries' ), $url );
 
 		// Replace any extra question marks with ampersands - the result of a URL like "https://www.youtube.com/v/dQw4w9WgXcQ?fs=1&hl=en_US" being passed in.
 		$query_string_start = strpos( $url, '?' );

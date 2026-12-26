@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Button } from '@automattic/jetpack-components';
+import SaveButton from '$features/ui/save-button/save-button';
 import { useDataSync } from '@automattic/jetpack-react-data-sync-client';
 import { createInterpolateElement } from '@wordpress/element';
-import { __, sprintf } from '@wordpress/i18n';
+import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
 import { recordBoostEvent } from '$lib/utils/analytics';
 import styles from './render-blocking-js-meta.module.scss';
@@ -83,31 +83,16 @@ const RenderBlockingJsMeta = () => {
 
 	const htmlId = `jb-render-blocking-js-meta-${ datasyncKey }`;
 
-	// Be explicit about this because the optimizer breaks the linter otherwise.
-	let summary;
-	if ( values.length > 0 ) {
-		/* Translators: %s refers to the list of excluded items. */
-		summary = sprintf( __( 'Except: %s', 'jetpack-boost' ), values.join( ', ' ) );
-	}
-
-	if ( values.length === 0 ) {
-		summary = __( 'No exceptions.', 'jetpack-boost' );
-	}
-
 	const content = (
-		<div className={ styles.section }>
-			<div className={ styles.title }>{ __( 'Exceptions', 'jetpack-boost' ) }</div>
+		<div className={ styles.section } data-except-content>
 			<div className={ styles[ 'manage-excludes' ] }>
 				<label className={ styles[ 'sub-header' ] } htmlFor={ htmlId }>
-					{ __( 'Exclude URL patterns:', 'jetpack-boost' ) }
+					{ __( 'Add URLs or patterns separated with a comma:', 'jetpack-boost' ) }
 				</label>
 				<input
 					type="text"
 					value={ inputValue }
-					placeholder={ __(
-						'Comma-separated list of URL patterns to exclude, e.g.: checkout, gallery/(.*)',
-						'jetpack-boost'
-					) }
+					placeholder={ __( 'e.g. checkout, gallery/(.*)', 'jetpack-boost' ) }
 					id={ htmlId }
 					onChange={ e => setInputValue( e.target.value ) }
 					onKeyDown={ e => {
@@ -117,28 +102,21 @@ const RenderBlockingJsMeta = () => {
 					} }
 				/>
 				<div className={ styles.description }>
-					{ __(
-						'JavaScript will not be deferred on pages matching these URL patterns. Use a comma (,) to separate the patterns. Use (.*) to address multiple URLs under a given path.',
-						'jetpack-boost'
-					) }
+					{ __( "JavaScript won't be deferred on these pages.", 'jetpack-boost' ) }
 					<br />
 					{ createInterpolateElement(
 						__(
-							'To keep a single script in place on every page instead, add the <code>data-jetpack-boost="ignore"</code> attribute to its script tag.',
+							'Need to exclude a specific script instead? Add <code>data-jetpack-boost="ignore"</code> to its script tag.',
 							'jetpack-boost'
 						),
-						{
-							code: <code />,
-						}
+						{ code: <code /> }
 					) }
 				</div>
-				<Button
+				<SaveButton
 					disabled={ serverValue === inputValue }
 					className={ styles.button }
 					onClick={ save }
-				>
-					{ __( 'Save', 'jetpack-boost' ) }
-				</Button>
+				/>
 			</div>
 		</div>
 	);
@@ -146,8 +124,7 @@ const RenderBlockingJsMeta = () => {
 	return (
 		<div className={ styles.wrapper } data-testid={ `meta-${ datasyncKey }` }>
 			<CollapsibleMeta
-				headerText={ summary }
-				toggleText={ __( 'Exclude URL patterns', 'jetpack-boost' ) }
+				exceptions={ values }
 				tracksEvent="defer_js_excludes_panel_toggle"
 				onToggleHandler={ onToggleHandler }
 			>

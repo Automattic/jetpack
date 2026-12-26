@@ -19,21 +19,22 @@ module.exports = async () => {
 					'./src/features/custom-css/custom-css/js/core-customizer-css-preview.js',
 				'customizer-control': './src/features/custom-css/custom-css/css/customizer-control.css',
 				'error-reporting': './src/features/error-reporting/index.js',
-				'expiry-notices-admin-banner': [
-					'./src/features/expiry-notices/js/admin-banner.ts',
-					'./src/features/expiry-notices/css/admin-banner.scss',
+				'expiry-notices-admin-banner': './src/features/expiry-notices/css/admin-banner.scss',
+				'expiry-notices-admin-modal': [
+					'./src/features/expiry-notices/js/admin-modal.tsx',
+					'./src/features/expiry-notices/css/admin-modal.scss',
 				],
+				'expiry-notices-banner': './src/features/expiry-notices/js/banner.ts',
+				'expiry-notices-editor-notice': './src/features/expiry-notices/js/editor-notice.tsx',
+				'expiry-notices-frontend-banner': './src/features/expiry-notices/css/frontend-banner.scss',
 				'holiday-snow': './src/features/holiday-snow/holiday-snow.scss',
+				'icann-verification-notice': './src/features/icann-verification-notice/js/notice.ts',
 				'html-block-restricted-tags':
 					'./src/features/html-block-restricted-tags/html-block-restricted-tags.tsx',
 				'jetpack-global-styles': './src/features/jetpack-global-styles/index.js',
 				'jetpack-global-styles-customizer-fonts':
 					'./src/features/jetpack-global-styles/customizer-fonts/index.js',
 				'mailerlite-subscriber-popup': './src/features/mailerlite/subscriber-popup.js',
-				marketing: [
-					'./src/features/marketing/marketing.js',
-					'./src/features/marketing/marketing.scss',
-				],
 				'newspack-blocks-blog-posts-editor': './src/features/newspack-blocks/blog-posts/editor.js',
 				'newspack-blocks-blog-posts-view': './src/features/newspack-blocks/blog-posts/view.js',
 				'newspack-blocks-carousel-editor': './src/features/newspack-blocks/carousel/editor.js',
@@ -44,6 +45,8 @@ module.exports = async () => {
 					'./src/features/paragraph-block-placeholder/paragraph-block-placeholder.js',
 				'tags-education': './src/features/tags-education/tags-education.jsx',
 				'wpcom-admin-bar': './src/features/wpcom-admin-bar/wpcom-admin-bar.js',
+				'wpcom-admin-bar-support-session':
+					'./src/features/wpcom-admin-bar/wpcom-admin-bar-support-session.scss',
 				'wpcom-blocks-code-block-definition':
 					'./src/features/wpcom-blocks/code/block-definition/block-definition.tsx',
 				'wpcom-blocks-code-editor-style': './src/features/wpcom-blocks/code/editor.css',
@@ -60,8 +63,10 @@ module.exports = async () => {
 					'./src/features/wpcom-comments/wpcom-comment-like.css',
 				],
 				'wpcom-hotfixes-colors-modern': './src/features/wpcom-hotfixes/colors/modern/colors.css',
+				'wpcom-dashboard-tracks': './src/features/wpcom-dashboard-tracks/wpcom-dashboard-tracks.ts',
 				'wpcom-dashboard-widgets':
 					'./src/features/wpcom-dashboard-widgets/wpcom-dashboard-widgets.jsx',
+				'wpcom-gift-banner': './src/features/wpcom-gift-banner/js/wpcom-gift-banner.js',
 				'wpcom-global-styles-editor': './src/features/wpcom-global-styles/index.jsx',
 				'wpcom-global-styles-frontend':
 					'./src/features/wpcom-global-styles/wpcom-global-styles-view.js',
@@ -75,6 +80,10 @@ module.exports = async () => {
 				'wpcom-post-list-tracks': './src/features/wpcom-post-list/js/wpcom-post-list-tracks.ts',
 				'wpcom-plugins-banner': './src/features/wpcom-plugins/js/banner.js',
 				'wpcom-plugins-banner-style': './src/features/wpcom-plugins/css/banner.css',
+				'wpcom-marketplace-tab': './src/features/wpcom-plugins/js/marketplace-tab.ts',
+				'wpcom-marketplace-included-install':
+					'./src/features/wpcom-plugins/js/marketplace-included-install.ts',
+				'wpcom-themes-tab-tracks': './src/features/wpcom-themes/js/themes-tab-tracks-entry.ts',
 				'wpcom-profile-settings-link-to-wpcom':
 					'./src/features/wpcom-profile-settings/profile-settings-link-to-wpcom.ts',
 				'wpcom-replace-site-visibility':
@@ -139,6 +148,20 @@ module.exports = async () => {
 							presets: [
 								'@automattic/jetpack-webpack-config/babel/preset',
 								[ '@babel/preset-react', { runtime: 'automatic' } ],
+							],
+						},
+					} ),
+
+					// newspack-components has i18n calls.
+					jetpackWebpackConfig.TranspileRule( {
+						includeNodeModules: [ 'newspack-components/' ],
+						babelOpts: {
+							configFile: false,
+							plugins: [
+								[
+									require.resolve( '@automattic/babel-plugin-replace-textdomain' ),
+									{ textdomain: 'jetpack-mu-wpcom' },
+								],
 							],
 						},
 					} ),

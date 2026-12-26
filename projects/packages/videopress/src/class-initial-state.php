@@ -9,6 +9,7 @@ namespace Automattic\Jetpack\VideoPress;
 
 use Automattic\Jetpack\Connection\Initial_State as Connection_Initial_State;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
+use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\My_Jetpack\Product;
 use Automattic\Jetpack\My_Jetpack\Products as My_Jetpack_Products;
 use Automattic\Jetpack\Status;
@@ -17,9 +18,11 @@ use Jetpack_Options;
 use function admin_url;
 use function esc_url_raw;
 use function get_bloginfo;
+use function get_current_user_id;
 use function get_locale;
 use function get_option;
 use function get_site_url;
+use function get_user_meta;
 use function plugins_url;
 use function rest_url;
 use function wp_add_inline_script;
@@ -79,14 +82,35 @@ class Initial_State {
 			return;
 		}
 
-		wp_add_inline_script( self::SCRIPT_HANDLE, ( new self() )->render(), 'before' );
+		self::attach_to( self::SCRIPT_HANDLE );
+	}
 
+	/**
+	 * Inline the initial-state payload, and the connection state, before a script.
+	 *
+	 * @since 0.63.0
+	 *
+	 * @param string $handle A registered script handle.
+	 * @return void
+	 */
+	public static function attach_to( $handle ) {
+		wp_add_inline_script( $handle, self::get_script(), 'before' );
+	}
+
+	/**
+	 * The initial-state payload and the connection state, as one inline script.
+	 *
+	 * @since 0.64.0
+	 *
+	 * @return string
+	 */
+	public static function get_script() {
 		// Hydrate the JP connection store (`window.JP_CONNECTION_INITIAL_STATE`)
 		// so shared connection-aware hooks — notably
 		// `useProductCheckoutWorkflow`, which powers the upgrade CTA — work on
 		// the modernized dashboard exactly as they do on the legacy one. This
 		// also sets `window.jpTracksContext.blog_id` for `@automattic/jetpack-analytics`.
-		Connection_Initial_State::render_script( self::SCRIPT_HANDLE );
+		return ( new self() )->render() . "\n" . Connection_Initial_State::render();
 	}
 
 	/**
@@ -127,16 +151,24 @@ class Initial_State {
 				// cache miss this issues a synchronous WPCOM request that blocks
 				// page rendering until it returns.
 				'hasVideoPressAccess'   => self::has_videopress_access(),
+				// False on WoA plans without VideoPress (e.g. Personal). Those sites can't
+				// upload at all, so the dashboard must not describe them as the free plan.
+				'isVideoPressEligible'  => self::is_videopress_eligible(),
 				'isVideoPress1TB'       => self::has_videopress_feature( 'videopress-1tb-storage' ),
 				'isVideoPressUnlimited' => self::has_videopress_feature( 'videopress-unlimited-storage' ),
 			),
 			'assets'                 => array(
 				'buildUrl' => plugins_url( '../build/', __FILE__ ),
 			),
+			// Per-user preferences. Read from user meta so a dismissal holds in every browser.
+			'currentUser'            => array(
+				'onboardingSeen' => (bool) get_user_meta( get_current_user_id(), VideoPress_Rest_Api_V1_Settings::ONBOARDING_SEEN_META_KEY, true ),
+			),
 			// Feature gates mirrored from the PHP-side filters so the client can
 			// hide gated UI without a round trip.
 			'features'               => array(
 				'chaptersEditor' => Admin_UI::is_chapters_editor_enabled(),
+				'trimCut'        => Admin_UI::is_trim_cut_enabled(),
 			),
 			// Authoritative map of accepted upload types (extension => mimetype),
 			// so the dashboard's drag-and-drop filter accepts exactly what the
@@ -189,26 +221,45 @@ class Initial_State {
 	 * counts as paid access. On WPCOM the legacy `videopress` slug also
 	 * grants access.
 	 *
-	 * @return bool
+	 * @return bool|null Null when site features could not be retrieved.
 	 */
 	public static function has_videopress_access() {
-		// Any paid storage tier grants access; on the WPCOM platform (Simple or
-		// Atomic) the legacy `videopress` slug does too. No Simple special-case is
-		// needed here: each has_videopress_feature() call already routes through the
-		// Simple-local wpcom_site_has_feature() check under IS_WPCOM, and
-		// is_wpcom_platform() is true on Simple, so the third term reduces to
-		// wpcom_site_has_feature( 'videopress' ) there — the check the old early
-		// return performed, minus the redundancy.
-		return self::has_videopress_feature( 'videopress-1tb-storage' )
-			|| self::has_videopress_feature( 'videopress-unlimited-storage' )
-			|| ( ( new Host() )->is_wpcom_platform() && self::has_videopress_feature( 'videopress' ) );
+		$feature_slugs = array( 'videopress-1tb-storage', 'videopress-unlimited-storage' );
+		if ( ( new Host() )->is_wpcom_platform() ) {
+			$feature_slugs[] = 'videopress';
+		}
+
+		foreach ( $feature_slugs as $feature_slug ) {
+			$has_feature = self::has_videopress_feature( $feature_slug );
+			if ( null === $has_feature || $has_feature ) {
+				return $has_feature;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Whether the site's plan can upload VideoPress videos at all.
+	 *
+	 * Only WoA sites are gated by plan here. Elsewhere Current_Plan::supports()
+	 * reports the free tier as available to every plan, so the check is true.
+	 *
+	 * @return bool
+	 */
+	public static function is_videopress_eligible() {
+		if ( ! ( new Host() )->is_woa_site() ) {
+			return true;
+		}
+
+		return (bool) Current_Plan::supports( 'videopress' );
 	}
 
 	/**
 	 * Whether the named feature appears in the WPCOM active-features list.
 	 *
 	 * @param string $feature_slug Feature slug as returned by WPCOM (e.g. `videopress-1tb-storage`).
-	 * @return bool
+	 * @return bool|null Null when site features could not be retrieved.
 	 */
 	private static function has_videopress_feature( $feature_slug ) {
 		if ( ( new Host() )->is_wpcom_simple() ) {
@@ -218,7 +269,7 @@ class Initial_State {
 		$features = Product::get_site_features_from_wpcom();
 
 		if ( is_wp_error( $features ) ) {
-			return false;
+			return null;
 		}
 
 		$active = $features['active'] ?? array();

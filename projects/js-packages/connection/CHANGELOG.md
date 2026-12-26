@@ -2,6 +2,247 @@
 
 ### This is a list detailing changes for the Jetpack RNA Connection Component releases.
 
+## [2.24.0] - 2026-12-21
+### Added
+- Add a disconnectSite store action that records a site disconnect in the connection store, and use it in DisconnectDialog. [#55911]
+- Add product_card, onboarding, product_interstitial and connection_screen placements for registration failure events, and pass the tracking options through ConnectScreen. [#56149]
+- Product checkout: Let callers set where checkout's Back button goes. [#56183]
+
+## [2.23.2] - 2026-12-17
+### Changed
+- Update dependencies.
+
+## [2.23.1] - 2026-12-17
+### Changed
+- Update dependencies.
+
+## [2.23.0] - 2026-12-16
+### Added
+- Add a connection entry-point name for the newsletter Email Design screen. [#56167]
+- Track site registration and connection hand-off failures by page, placement and error code. [#55653]
+
+### Changed
+- Manage connection dialog: Offer the ownership transfer to any connected administrator the site allows, not only the owner. [#55900]
+- Update package dependencies. [#55217]
+
+### Fixed
+- Pricing: Show the introductory period and renewal price when connecting a site. [#56253]
+
+## [2.22.2] - 2026-12-10
+### Changed
+- Update dependencies.
+
+## [2.22.1] - 2026-12-10
+### Changed
+- Update dependencies.
+
+## [2.22.0] - 2026-12-10
+### Added
+- Add jetpack_protect_dashboard_monitor to CONNECTION_FROM. [#55797]
+
+### Removed
+- Remove the deprecated `runConnectionHealthCheck` action. [#55555]
+
+## [2.21.3] - 2026-12-07
+### Added
+- Add jetpack_ai_hub_mcp, jetpack_ai_hub_notice_user, jetpack_ai_hub_notice_site and jetpack_ai_hub_notice_reconnect to CONNECTION_FROM. [#55796]
+
+### Fixed
+- Checkout workflow: Stop the purchase button staying busy when a product availability check throws instead of rejecting. [#55836]
+
+## [2.21.2] - 2026-12-04
+### Changed
+- Update package dependencies. [#55619] [#55621]
+
+### Deprecated
+- ManageConnectionDialog: Deprecate the `connectedUser` prop; the dialog reads the viewer from the connection store. [#55805]
+
+### Fixed
+- Ownership transfer: Show the right copy to an administrator who is not the connection owner, including one who transfers ownership to themselves. [#55637]
+- Safe Mode: Say that the site is no longer in Safe Mode when an admin chooses to stay in Safe Mode after it ended. [#55556]
+- Tell a firewall or security plugin's block page apart from extra output when a request to the site fails, instead of suggesting to deactivate plugins. [#55634]
+
+## [2.21.1] - 2026-12-01
+### Changed
+- Update dependencies.
+
+## [2.21.0] - 2026-11-30
+### Added
+- Safe Mode: Add a step-by-step guide to the new Safe Mode screen, for administrators who are not sure which answer fits. [#55389]
+- Safe Mode: Add the "Another address for this same site" answer and its result to the new Safe Mode screen. [#55182]
+- Safe Mode: Record Tracks events when the new Safe Mode screen is seen, when its questions and step-by-step guide are used, and when its actions start, succeed, or fail. [#55183]
+- Safe Mode: Tell the admin when a failed fresh connection has left the site disconnected. [#55384]
+- Safe Mode screen: Leave or reload the page after an action by default, and export `onIdentityCrisisActionSuccess` for hosts that change one action. [#55181]
+
+### Changed
+- Safe Mode: Improve the design of the new screen, behind a feature flag, and disable a host's own actions while an action runs. [#55460]
+- Share one set of messages for failed requests to the site’s REST API between the connect screen and Safe Mode, worded to fit any request. [#55435]
+
+### Fixed
+- Safe Mode: On the new screen, behind the `connection-idc-screen` flag, keep offering only Try again once a failed fresh connection has disconnected the site, also after a later failure or reopening the screen, and only Reload once the site has left Safe Mode in another tab. [#55402]
+
+## [2.20.0] - 2026-11-23
+### Added
+- Add a getIdentityCrisis selector for the Safe Mode state. [#55014]
+- Add a `from` option to useIdentityCrisisActions(), and connection_safe_mode_notice and my_jetpack_safe_mode to CONNECTION_FROM. [#55099]
+- Add the building blocks for the new Safe Mode screen: an actions hook, a layout, an address diagram, migrated and non-admin views, and error messages that name the cause. [#55022]
+- Safe Mode: Add the question flow to the new Safe Mode screen. [#55143]
+- Safe Mode: Let the new Safe Mode screen run on the Connectors card, including on a site where Safe Mode is already confirmed. [#55167]
+
+## [2.19.1] - 2026-11-17
+### Changed
+- Update dependencies.
+
+## [2.19.0] - 2026-11-16
+### Added
+- Add a connection name for the Monetize dashboard, and export the connection names on their own. [#54684]
+- Add a connection name for the Monetize Settings tab. [#54662]
+
+### Changed
+- Update package dependencies. [#54703]
+
+### Fixed
+- Connect prompt: Only offer to make the viewer the connection owner when connecting would do so. [#54469]
+- Fix the connect button getting stuck when the authorization URL fails to load, and show the error on the shared connect screens. [#54613]
+- Restore Connection: Keep the progress indicator on screen until the redirect to WordPress.com. [#54744]
+- Send connection requests to the site's REST API even before a connection component has rendered. [#54655]
+
+## [2.18.0] - 2026-11-06
+### Added
+- Transfer connection ownership: Note that moving a Jetpack plan is an additional step, and link to the support doc on transferring a plan.
+
+## [2.17.0] - 2026-11-04
+### Added
+- Add CONNECTION_FROM entry-point names with isStandardEntryPoint() and isUnifiedConnectionFlow(), and warn in development when a connect link has no `from`, a legacy `from`, or no return URL. [#54498]
+
+### Changed
+- Update package dependencies. [#54512]
+
+## [2.16.0] - 2026-11-02
+### Changed
+- Tracking: Send a null context instead of `jetpack-dashboard` when the connection dialogs get none, and add a ConnectionPlacement placement option to the dialogs, the ownership transfer and the error notice. [#54214]
+- Update package dependencies. [#53869]
+
+### Fixed
+- Show connection owner and administrator names containing characters like & correctly. [#54197]
+
+## [2.15.0] - 2026-10-28
+### Added
+- Add a refreshConnectionStatus() store action that reads the site's connection status from the server again. [#53941]
+- Tracking: Add trackConnectionEvent() and bumpConnectionStat() helpers, and record Tracks events from the ownership transfer, owner disconnect and protected owner dialogs. [#54059]
+
+### Fixed
+- Record the offline mode that setIsOfflineMode() is given. [#53941]
+
+## [2.14.0] - 2026-10-26
+### Added
+- Add a get-calypso-origin subpath export, so a bundle can get the Calypso origin without loading the connection store. [#53721]
+- Add `getTracksIdentity()` and `initializeTracksIdentity()` helpers that identify the viewer to Tracks by their WordPress.com account. [#53861]
+- Ask for confirmation before disconnecting your user account, and offer to transfer ownership first when you own the connection. [#53865]
+- Connection error notice: Add a ConnectionErrorView component that renders an existing useConnectionErrorNotice() result, and let the reconnect flow return to a chosen page via `reconnectRedirectUrl` and `reconnectFrom`. [#53596]
+- Connect screen and ConnectButton: Show clear messages for every registration failure (WordPress.com rejected or couldn't verify the site, the site's own REST request failed, or the site couldn't reach WordPress.com), with the underlying cause underneath when it helps (for example the network error). [#53289]
+- Support React 19. [#53882]
+
+### Changed
+- Describe the ownership lock from one place, so a badge and the confirmation dialog cannot say it differently, and name the owner disconnect dialog in sentence case. [#54034]
+- Update package dependencies. [#53951]
+
+## [2.13.2] - 2026-10-20
+### Changed
+- Add `isInSafeMode` to the connection status type and the local `displayName` and `email` to the current user type. [#53785]
+
+## [2.13.1] - 2026-10-19
+### Changed
+- Update package dependencies. [#53806]
+
+## [2.13.0] - 2026-10-15
+### Added
+- Transfer connection ownership to another connected administrator from the Connectors page. [#53581]
+
+## [2.12.1] - 2026-10-15
+### Changed
+- Update package dependencies. [#53004]
+
+## [2.12.0] - 2026-10-14
+### Added
+- Add a component for transferring connection ownership, and offer it from the manage connection dialog instead of linking out to WordPress.com. The connection owner can now be updated in the store, so surfaces reflect a transfer without a page reload. [#53359]
+- Add the registration failure reason to the connection status type. [#51177]
+
+## [2.11.1] - 2026-10-12
+### Changed
+- Update dependencies.
+
+## [2.11.0] - 2026-10-06
+### Fixed
+- Checkout workflow: Stop the busy state and return a checkoutError when site registration or the product lookup fails, and show an error on the Required Plan connect screen. [#53069]
+
+## [2.10.0] - 2026-10-05
+### Added
+- Add a confirmation dialog an administrator uses to become the protected owner. [#52980]
+- Add a dialog for the confirmed owner to release protected ownership of a site. [#53028]
+
+### Deprecated
+- Deprecate `runConnectionHealthCheck`, which is now a no-op. [#52977]
+
+### Removed
+- Remove the `includeHealthErrors` option from `useConnectionErrorNotice` and `ConnectionError`, along with the connection health-check store state and selector. [#52977]
+
+## [2.9.0] - 2026-09-29
+### Added
+- Add protected owner selectors and types to the connection store. [#52861]
+
+## [2.8.0] - 2026-09-28
+### Added
+- Disconnect dialog: Ask for optional feedback when deactivating Jetpack from the Plugins page. [#52828]
+- Export `getUserConnectionUrl` from a subpath that bundlers without SCSS support can import. [#52810]
+
+### Changed
+- Use logical CSS properties so layouts mirror in right-to-left languages. [#52749]
+
+### Fixed
+- Show restore failures in connection error notices without the "ApiError:" prefix. [#52718]
+
+## [2.7.0] - 2026-09-23
+### Added
+- Add `ConnectionErrorDetails`, for describing a connection error outside a notice, and rate each error for the viewer so the connection error notice shows a break only the connection owner can repair as a warning. [#52130]
+
+### Fixed
+- Explain what to do when the connection store is registered more than once. [#51731]
+
+## [2.6.0] - 2026-09-23
+### Added
+- Track clicks on the reconnect CTA and the Site Health and support links in the connection error notice. [#52617]
+
+## [2.5.3] - 2026-09-21
+### Changed
+- Update dependencies.
+
+## [2.5.2] - 2026-09-18
+### Changed
+- Update package dependencies. [#52187]
+
+## [2.5.1] - 2026-09-15
+### Changed
+- Disconnect dialog: Load the illustrations from the Connection PHP package. [#52204]
+- Update package dependencies. [#52297]
+
+## [2.5.0] - 2026-09-14
+### Added
+- Connection errors: Derive the notice title, the grouped messages, their scope lines and any Site Health link in the package, so every consumer renders the same detail. [#51504]
+
+## [2.4.2] - 2026-09-09
+### Changed
+- Update dependencies.
+
+## [2.4.1] - 2026-09-08
+### Changed
+- Update package dependencies. [#51701]
+
+## [2.4.0] - 2026-09-01
+### Changed
+- Type the connection script data's `wpcomUser` with the fields WordPress.com actually returns, including `ID` and `login`. [#51673]
+- Update package dependencies. [#51303] [#51802]
+
 ## [2.3.2] - 2026-08-20
 ### Changed
 - Internal updates. [#51360]
@@ -127,8 +368,7 @@
 
 ## [1.4.52] - 2026-05-21
 ### Changed
-- Update package dependencies. [#48405]
-- Update package dependencies. [#49012]
+- Update package dependencies. [#48405] [#49012]
 
 ## [1.4.51] - 2026-05-19
 ### Changed
@@ -777,8 +1017,7 @@
 
 ## [0.32.0] - 2024-02-05
 ### Changed
-- Allow using blog ID instead of site suffix in checkout URL. [#34996]
-- Allow using blog ID instead of site suffix in checkout URL. [#35004]
+- Allow using blog ID instead of site suffix in checkout URL. [#34996] [#35004]
 - Updated package dependencies.
 
 ## [0.31.2] - 2024-01-29
@@ -1470,6 +1709,44 @@
 - `Main` and `ConnectUser` components added.
 - `JetpackRestApiClient` API client added.
 
+[2.24.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.23.2...v2.24.0
+[2.23.2]: https://github.com/Automattic/jetpack-connection-js/compare/v2.23.1...v2.23.2
+[2.23.1]: https://github.com/Automattic/jetpack-connection-js/compare/v2.23.0...v2.23.1
+[2.23.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.22.2...v2.23.0
+[2.22.2]: https://github.com/Automattic/jetpack-connection-js/compare/v2.22.1...v2.22.2
+[2.22.1]: https://github.com/Automattic/jetpack-connection-js/compare/v2.22.0...v2.22.1
+[2.22.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.21.3...v2.22.0
+[2.21.3]: https://github.com/Automattic/jetpack-connection-js/compare/v2.21.2...v2.21.3
+[2.21.2]: https://github.com/Automattic/jetpack-connection-js/compare/v2.21.1...v2.21.2
+[2.21.1]: https://github.com/Automattic/jetpack-connection-js/compare/v2.21.0...v2.21.1
+[2.21.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.20.0...v2.21.0
+[2.20.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.19.1...v2.20.0
+[2.19.1]: https://github.com/Automattic/jetpack-connection-js/compare/v2.19.0...v2.19.1
+[2.19.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.18.0...v2.19.0
+[2.18.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.17.0...v2.18.0
+[2.17.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.16.0...v2.17.0
+[2.16.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.15.0...v2.16.0
+[2.15.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.14.0...v2.15.0
+[2.14.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.13.2...v2.14.0
+[2.13.2]: https://github.com/Automattic/jetpack-connection-js/compare/v2.13.1...v2.13.2
+[2.13.1]: https://github.com/Automattic/jetpack-connection-js/compare/v2.13.0...v2.13.1
+[2.13.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.12.1...v2.13.0
+[2.12.1]: https://github.com/Automattic/jetpack-connection-js/compare/v2.12.0...v2.12.1
+[2.12.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.11.1...v2.12.0
+[2.11.1]: https://github.com/Automattic/jetpack-connection-js/compare/v2.11.0...v2.11.1
+[2.11.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.10.0...v2.11.0
+[2.10.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.9.0...v2.10.0
+[2.9.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.8.0...v2.9.0
+[2.8.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.7.0...v2.8.0
+[2.7.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.6.0...v2.7.0
+[2.6.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.5.3...v2.6.0
+[2.5.3]: https://github.com/Automattic/jetpack-connection-js/compare/v2.5.2...v2.5.3
+[2.5.2]: https://github.com/Automattic/jetpack-connection-js/compare/v2.5.1...v2.5.2
+[2.5.1]: https://github.com/Automattic/jetpack-connection-js/compare/v2.5.0...v2.5.1
+[2.5.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.4.2...v2.5.0
+[2.4.2]: https://github.com/Automattic/jetpack-connection-js/compare/v2.4.1...v2.4.2
+[2.4.1]: https://github.com/Automattic/jetpack-connection-js/compare/v2.4.0...v2.4.1
+[2.4.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.3.2...v2.4.0
 [2.3.2]: https://github.com/Automattic/jetpack-connection-js/compare/v2.3.1...v2.3.2
 [2.3.1]: https://github.com/Automattic/jetpack-connection-js/compare/v2.3.0...v2.3.1
 [2.3.0]: https://github.com/Automattic/jetpack-connection-js/compare/v2.2.3...v2.3.0

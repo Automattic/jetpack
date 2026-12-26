@@ -9,7 +9,7 @@ import { __ } from '@wordpress/i18n';
 import { Notice } from '@wordpress/ui';
 import { useSingleModuleState } from '$features/module/lib/stores';
 import styles from './page-cache.module.scss';
-import { isWpCloudClient, isWoaHosting } from '$lib/utils/hosting';
+import { isAtomicPlatform, isWoaHosting } from '$lib/utils/hosting';
 import { hasConflictingCache } from '$lib/utils/caching';
 
 const DismissableNotice = ( { title, children }: { title: string; children: ReactNode } ) => {
@@ -24,7 +24,7 @@ const DismissableNotice = ( { title, children }: { title: string; children: Reac
 			<Notice.Root intent="info">
 				<Notice.Title>{ title }</Notice.Title>
 				<Notice.Description>{ children }</Notice.Description>
-				<Notice.CloseIcon
+				<Notice.CloseIconButton
 					onClick={ () => setDismissed( true ) }
 					label={ __( 'Dismiss', 'jetpack-boost' ) }
 				/>
@@ -42,8 +42,18 @@ const PageCache = () => {
 	const showCacheEngineErrorNotice = useShowCacheEngineErrorNotice(
 		pageCacheSetup.isSuccess && !! moduleState?.active
 	);
+	const hasHostPageCache = isAtomicPlatform();
 	const showCacheFromHostingNotice =
-		! moduleState?.available && ( isWoaHosting() || isWpCloudClient() || hasConflictingCache() );
+		! moduleState?.available && ( hasHostPageCache || hasConflictingCache() );
+	const hostPageCacheDescription = isWoaHosting()
+		? __(
+				'Your website already has a page cache running on it powered by WordPress.com.',
+				'jetpack-boost'
+			)
+		: __(
+				'Your website already has a page cache running on it powered by your hosting provider.',
+				'jetpack-boost'
+			);
 
 	const [ removePageCacheNotice ] = useMutationNotice(
 		'page-cache-setup',
@@ -100,21 +110,16 @@ const PageCache = () => {
 				<>
 					<p>
 						{ __(
-							'Store and serve preloaded content to reduce load times and enhance your site performance and user experience.',
+							'Stores prepared versions of your pages so they can be served more efficiently.',
 							'jetpack-boost'
 						) }
 					</p>
 					{ showCacheFromHostingNotice &&
-						( isWoaHosting() ? (
+						( hasHostPageCache ? (
 							<Notice.Root intent="success">
 								<Notice.Title>{ __( 'Page Cache is running', 'jetpack-boost' ) }</Notice.Title>
 								<Notice.Description>
-									<p>
-										{ __(
-											'Your website already has a page cache running on it powered by WordPress.com.',
-											'jetpack-boost'
-										) }
-									</p>
+									<p>{ hostPageCacheDescription }</p>
 								</Notice.Description>
 							</Notice.Root>
 						) : (
@@ -130,11 +135,23 @@ const PageCache = () => {
 								</Notice.Description>
 							</Notice.Root>
 						) ) }
-					<Health
-						error={ pageCacheError.data }
-						setError={ pageCacheErrorMutation.mutate }
-						cacheSetup={ pageCacheSetup }
-					/>
+					{ /* When Page Cache is unavailable, for example because the host already caches pages, no one can change it, so skip the network-administrator line. */ }
+					{ moduleState?.can_manage === false && moduleState.available && (
+						<Notice.Root intent="info">
+							<Notice.Description>
+								<p>
+									{ __( 'Only a network administrator can change Page Cache.', 'jetpack-boost' ) }
+								</p>
+							</Notice.Description>
+						</Notice.Root>
+					) }
+					{ moduleState?.can_manage !== false && (
+						<Health
+							error={ pageCacheError.data }
+							setError={ pageCacheErrorMutation.mutate }
+							cacheSetup={ pageCacheSetup }
+						/>
+					) }
 				</>
 			}
 		>

@@ -5,16 +5,18 @@
  * @package automattic/jetpack-backup
  */
 
-namespace Automattic\Jetpack\Backup\V0005\Abilities;
+namespace Automattic\Jetpack\Backup\V0006\Abilities;
 
 use Automattic\Jetpack\Connection\Utils as Connection_Utils;
+use Automattic\Jetpack\Status\Cache as Status_Cache;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionClass;
 use WorDBless\BaseTestCase;
+use WP_Error;
 
 /**
- * @covers \Automattic\Jetpack\Backup\V0005\Abilities\Backup_Abilities
+ * @covers \Automattic\Jetpack\Backup\V0006\Abilities\Backup_Abilities
  */
 #[CoversClass( Backup_Abilities::class )]
 class Backup_Abilities_Test extends BaseTestCase {
@@ -58,6 +60,8 @@ class Backup_Abilities_Test extends BaseTestCase {
 		wp_set_current_user( 0 );
 		remove_filter( 'jetpack_wp_abilities_enabled', '__return_true' );
 		remove_filter( 'jetpack_wp_abilities_enabled', '__return_false' );
+		remove_filter( 'jetpack_offline_mode', '__return_true' );
+		Status_Cache::clear();
 		remove_all_filters( 'jetpack_wp_abilities_should_register' );
 		remove_all_filters( 'jetpack_backup_abilities_should_load' );
 		remove_all_filters( 'pre_http_request' );
@@ -257,6 +261,8 @@ class Backup_Abilities_Test extends BaseTestCase {
 			$this->assertArrayHasKey( 'output_schema', $spec, "Ability {$slug} missing output_schema." );
 			$this->assertNotEmpty( $spec['output_schema'], "Ability {$slug} must declare a non-empty output_schema." );
 			$this->assertArrayHasKey( 'meta', $spec, "Ability {$slug} missing meta." );
+			$this->assertArrayHasKey( 'public', $spec['meta'], "Ability {$slug} must declare meta.public." );
+			$this->assertTrue( $spec['meta']['public'], "{$slug} must be marked public." );
 			$this->assertArrayHasKey( 'mcp', $spec['meta'], "Ability {$slug} must publish meta.mcp." );
 			$this->assertSame(
 				array(
@@ -302,6 +308,7 @@ class Backup_Abilities_Test extends BaseTestCase {
 					'destructive' => false,
 					'idempotent'  => false,
 				),
+				'public'       => true,
 				'mcp'          => array(
 					'public' => true,
 					'type'   => 'tool',
@@ -492,13 +499,17 @@ class Backup_Abilities_Test extends BaseTestCase {
 			$this->assertSame( $spec['output_schema'], $registered[ $slug ]->get_output_schema(), "{$slug} registered output_schema drifted." );
 
 			$meta = $registered[ $slug ]->get_meta();
-			$this->assertSame( $spec['meta']['annotations'], $meta['annotations'], "{$slug} registered annotations drifted." );
+			$this->assertSame( $spec['meta']['annotations'], array_intersect_key( $meta['annotations'], $spec['meta']['annotations'] ), "{$slug} registered annotations drifted." );
+			$this->assertSame( $spec['meta']['public'], $meta['public'], "{$slug} registered public metadata drifted." );
 			$this->assertSame( $spec['meta']['mcp'], $meta['mcp'], "{$slug} registered MCP metadata drifted." );
 			$this->assertSame( $spec['meta']['show_in_rest'], $meta['show_in_rest'], "{$slug} registered show_in_rest metadata drifted." );
 		}
 	}
 
 	public function test_init_registers_nothing_when_gate_filter_is_false(): void {
+		// The package's own plugins_loaded wiring already hooked these while the test environment loaded.
+		remove_action( 'wp_abilities_api_categories_init', array( Backup_Abilities::class, 'register_category' ) );
+		remove_action( 'wp_abilities_api_init', array( Backup_Abilities::class, 'register_abilities' ) );
 		remove_filter( 'jetpack_wp_abilities_enabled', '__return_true' );
 		add_filter( 'jetpack_wp_abilities_enabled', '__return_false' );
 
@@ -643,9 +654,9 @@ class Backup_Abilities_Test extends BaseTestCase {
 	 * Without a Backup plan, `register_abilities()` must bail before
 	 * touching the registry so the abilities never appear in
 	 * /wp-abilities/v1/abilities/. We exercise the bail by leaving the
-	 * `jetpack_backup_abilities_should_load` filter unset and not mocking
-	 * `My_Jetpack\Products\Backup::is_active()` — in the test environment
-	 * that resolves to false, which makes the gate close.
+	 * `jetpack_backup_abilities_should_load` filter unset and seeding no
+	 * plugin or plan — in the test environment that resolves to false,
+	 * which makes the gate close.
 	 *
 	 * Pre-registering the `site` fixture category so `register_abilities()`
 	 * *could* register if the gate were open — that's the realistic
@@ -667,6 +678,94 @@ class Backup_Abilities_Test extends BaseTestCase {
 				"Ability {$slug} must not register when there is no Backup plan."
 			);
 		}
+	}
+
+	/**
+	 * The plan, not the backup module, decides Backup, so a plan holder who turned the module off still gets the abilities.
+	 */
+	public function test_register_ignores_the_backup_module(): void {
+		if ( ! function_exists( 'wp_register_ability' ) || ! function_exists( 'wp_has_ability' ) ) {
+			$this->markTestSkipped( 'Abilities API not available in this test environment.' );
+		}
+
+		$this->activate_mock_jetpack_plugin();
+		\Jetpack_Options::update_option( 'active_modules', array() );
+		update_option( 'jetpack_active_plan', array( 'features' => array( 'active' => array( 'backups' ) ) ) );
+		$http_requests = $this->count_http_requests();
+
+		$this->ensure_site_category();
+		$this->simulate_doing_abilities_init();
+		Backup_Abilities::register_abilities();
+
+		foreach ( array_keys( Backup_Abilities::get_abilities() ) as $slug ) {
+			$this->assertTrue( wp_has_ability( $slug ), "Ability {$slug} must register for a plan holder with the backup module off." );
+		}
+		$this->assertSame( 0, $http_requests->count, 'Registering must not ask WordPress.com.' );
+	}
+
+	/**
+	 * Without a current plan the abilities stay out, and deciding that asks WordPress.com nothing.
+	 */
+	public function test_register_bails_without_a_current_plan_and_without_asking_wpcom(): void {
+		if ( ! function_exists( 'wp_register_ability' ) || ! function_exists( 'wp_has_ability' ) ) {
+			$this->markTestSkipped( 'Abilities API not available in this test environment.' );
+		}
+
+		// A connected site with nothing cached, where a plan lookup would reach WordPress.com.
+		( new \Automattic\Jetpack\Connection\Tokens() )->update_blog_token( 'test.test' );
+		\Jetpack_Options::update_option( 'id', 123 );
+		\Automattic\Jetpack\My_Jetpack\Product::reset_site_features_cache();
+		\Automattic\Jetpack\My_Jetpack\Wpcom_Products::reset_purchases_cache();
+
+		$this->activate_mock_jetpack_plugin();
+		update_option(
+			'jetpack_site_products',
+			array(
+				array(
+					'product_slug' => 'jetpack_backup_t1_yearly',
+					'expired'      => true,
+				),
+			)
+		);
+		$http_requests = $this->count_http_requests();
+
+		$this->ensure_site_category();
+		$this->simulate_doing_abilities_init();
+		Backup_Abilities::register_abilities();
+
+		foreach ( array_keys( Backup_Abilities::get_abilities() ) as $slug ) {
+			$this->assertFalse( wp_has_ability( $slug ), "Ability {$slug} must not register for an expired Backup plan." );
+		}
+		$this->assertSame( 0, $http_requests->count, 'Registering must not ask WordPress.com.' );
+	}
+
+	/**
+	 * Install and activate a stub Jetpack plugin, which ships Backup.
+	 */
+	private function activate_mock_jetpack_plugin(): void {
+		if ( ! is_dir( WP_PLUGIN_DIR . '/jetpack' ) ) {
+			mkdir( WP_PLUGIN_DIR . '/jetpack', 0777, true );
+		}
+		file_put_contents( WP_PLUGIN_DIR . '/jetpack/jetpack.php', "<?php\n/**\n * Plugin Name: Jetpack\n */\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		wp_cache_delete( 'plugins', 'plugins' );
+		activate_plugin( 'jetpack/jetpack.php' );
+	}
+
+	/**
+	 * Fail every outgoing HTTP request for the rest of the test, counting them.
+	 *
+	 * @return object With a `count` property.
+	 */
+	private function count_http_requests() {
+		$counter = (object) array( 'count' => 0 );
+		add_filter(
+			'pre_http_request',
+			static function () use ( $counter ) {
+				++$counter->count;
+				return new \WP_Error( 'http_request_failed', 'Outgoing requests are not expected here.' );
+			}
+		);
+		return $counter;
 	}
 
 	public function test_can_view_backups_allows_admin(): void {
@@ -692,6 +791,32 @@ class Backup_Abilities_Test extends BaseTestCase {
 	public function test_can_manage_backups_allows_admin(): void {
 		wp_set_current_user( $this->admin_id );
 		$this->assertTrue( Backup_Abilities::can_manage_backups() );
+	}
+
+	/**
+	 * @param string $callback Permission callback name.
+	 * @dataProvider provider_permission_callbacks
+	 */
+	#[DataProvider( 'provider_permission_callbacks' )]
+	public function test_offline_mode_denies_an_admin_with_its_reason( string $callback ): void {
+		wp_set_current_user( $this->admin_id );
+		add_filter( 'jetpack_offline_mode', '__return_true' );
+		Status_Cache::clear();
+
+		$result = Backup_Abilities::$callback();
+
+		$this->assertInstanceOf( WP_Error::class, $result );
+		$this->assertSame( 'offline_mode', $result->get_error_code() );
+	}
+
+	/**
+	 * @return array<string, array{string}>
+	 */
+	public static function provider_permission_callbacks(): array {
+		return array(
+			'view'   => array( 'can_view_backups' ),
+			'manage' => array( 'can_manage_backups' ),
+		);
 	}
 
 	/**

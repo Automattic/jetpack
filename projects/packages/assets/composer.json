@@ -1,29 +1,50 @@
 {
 	"name": "automattic/jetpack-assets",
 	"description": "Asset management utilities for Jetpack ecosystem packages",
-	"type": "jetpack-library",
 	"license": "GPL-2.0-or-later",
+	"type": "jetpack-library",
 	"require": {
 		"php": ">=7.4",
 		"automattic/jetpack-constants": "@dev",
 		"automattic/jetpack-status": "@dev"
 	},
 	"require-dev": {
+		"automattic/phpunit-select-config": "@dev",
 		"brain/monkey": "^2.6.2",
-		"yoast/phpunit-polyfills": "^4.0.0",
 		"wikimedia/testing-access-wrapper": "^3.0 || ^4.0",
-		"automattic/phpunit-select-config": "@dev"
+		"yoast/phpunit-polyfills": "^4.0.0"
 	},
 	"suggest": {
 		"automattic/jetpack-autoloader": "Allow for better interoperability with other plugins that use this package."
 	},
+	"repositories": [
+		{
+			"type": "path",
+			"url": "../*",
+			"options": {
+				"monorepo": true
+			}
+		}
+	],
+	"minimum-stability": "dev",
+	"prefer-stable": true,
 	"autoload": {
-		"files": [
-			"actions.php"
-		],
 		"classmap": [
 			"src/"
+		],
+		"files": [
+			"actions.php"
 		]
+	},
+	"extra": {
+		"branch-alias": {
+			"dev-trunk": "5.0.x-dev"
+		},
+		"changelogger": {
+			"link-template": "https://github.com/Automattic/jetpack-assets/compare/v${old}...v${new}"
+		},
+		"mirror-repo": "Automattic/jetpack-assets",
+		"textdomain": "jetpack-assets"
 	},
 	"scripts": {
 		"build-development": [
@@ -39,27 +60,5 @@
 		"test-js-coverage": "pnpm run test-coverage",
 		"test-php": "@composer phpunit",
 		"test-php-coverage": "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\""
-	},
-	"repositories": [
-		{
-			"type": "path",
-			"url": "../*",
-			"options": {
-				"monorepo": true
-			}
-		}
-	],
-	"minimum-stability": "dev",
-	"prefer-stable": true,
-	"extra": {
-		"autotagger": true,
-		"mirror-repo": "Automattic/jetpack-assets",
-		"textdomain": "jetpack-assets",
-		"changelogger": {
-			"link-template": "https://github.com/Automattic/jetpack-assets/compare/v${old}...v${new}"
-		},
-		"branch-alias": {
-			"dev-trunk": "5.0.x-dev"
-		}
 	}
 }

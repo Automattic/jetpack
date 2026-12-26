@@ -6,10 +6,14 @@ test.describe( 'Auto refresh of speed scores', () => {
 		const page = await browser.newPage( playwrightConfig.use );
 		await boostUtils.resetEnvironment();
 		await boostUtils.connectIfNeeded( page );
-		await boostUtils.unMockSpeedScore();
+		await boostUtils.mockSpeedScore();
 
 		await boostUtils.deactivateBoostModule( [ 'critical_css', 'render_blocking_js' ] );
 		await page.close();
+	} );
+
+	test.afterAll( async ( { boostUtils } ) => {
+		await boostUtils.unMockSpeedScore();
 	} );
 
 	[ 'render_blocking_js' ].forEach( moduleSlug => {
@@ -41,10 +45,7 @@ test.describe( 'Auto refresh of speed scores', () => {
 		} );
 	} );
 
-	test( 'Score refresh should be debounced after module toggle', async ( {
-		jetpackBoostPage,
-		page,
-	} ) => {
+	test( 'Score refresh should be debounced after module toggle', async ( { jetpackBoostPage } ) => {
 		await test.step( 'Visit Jetpack Boost page', async () => {
 			await jetpackBoostPage.visit();
 		} );
@@ -69,10 +70,10 @@ test.describe( 'Auto refresh of speed scores', () => {
 		} );
 
 		await test.step( 'Verify score refresh has not started within debounce window', async () => {
-			await expect( page.getByRole( 'heading', { name: 'Loading…' } ) ).toBeHidden();
-			await expect( page.getByRole( 'heading', { name: /Overall Score: [A-Z]/i } ) ).toBeVisible();
-			await expect( page.locator( '.jb-score-bar--mobile .jb-score-bar__loading' ) ).toBeHidden();
-			await expect( page.locator( '.jb-score-bar--desktop .jb-score-bar__loading' ) ).toBeHidden();
+			const scores = jetpackBoostPage.scoresCard();
+			await expect( scores.getByText( 'Checking site speed…' ) ).toBeHidden();
+			await expect( scores.locator( '[aria-busy="true"]' ) ).toHaveCount( 0 );
+			await expect( scores.getByRole( 'region', { name: 'Overall', exact: true } ) ).toBeVisible();
 		} );
 
 		await test.step( 'Verify score refresh starts after debounce', async () => {

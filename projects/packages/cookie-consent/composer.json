@@ -1,21 +1,45 @@
 {
 	"name": "automattic/jetpack-cookie-consent",
 	"description": "GDPR cookie-consent banner, CCPA opt-out, and consent logging for WordPress.",
-	"type": "jetpack-library",
 	"license": "GPL-2.0-or-later",
+	"type": "jetpack-library",
 	"require": {
 		"php": ">=7.4",
 		"automattic/jetpack-ip": "@dev"
 	},
 	"require-dev": {
-		"yoast/phpunit-polyfills": "^4.0.0",
 		"automattic/jetpack-test-environment": "@dev",
-		"automattic/phpunit-select-config": "@dev"
+		"automattic/phpunit-select-config": "@dev",
+		"yoast/phpunit-polyfills": "^4.0.0"
 	},
+	"repositories": [
+		{
+			"type": "path",
+			"url": "../*",
+			"options": {
+				"monorepo": true
+			}
+		}
+	],
+	"minimum-stability": "dev",
+	"prefer-stable": true,
 	"autoload": {
 		"classmap": [
 			"src/"
 		]
+	},
+	"extra": {
+		"branch-alias": {
+			"dev-trunk": "0.2.x-dev"
+		},
+		"changelogger": {
+			"link-template": "https://github.com/Automattic/jetpack-cookie-consent/compare/v${old}...v${new}"
+		},
+		"mirror-repo": "Automattic/jetpack-cookie-consent",
+		"textdomain": "jetpack-cookie-consent",
+		"version-constants": {
+			"::PACKAGE_VERSION": "src/class-cookie-consent.php"
+		}
 	},
 	"scripts": {
 		"build-development": [
@@ -33,27 +57,5 @@
 		"test-php-coverage": [
 			"php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\""
 		]
-	},
-	"repositories": [
-		{
-			"type": "path",
-			"url": "../*",
-			"options": {
-				"monorepo": true
-			}
-		}
-	],
-	"minimum-stability": "dev",
-	"prefer-stable": true,
-	"extra": {
-		"autotagger": true,
-		"mirror-repo": "Automattic/jetpack-cookie-consent",
-		"textdomain": "jetpack-cookie-consent",
-		"changelogger": {
-			"link-template": "https://github.com/Automattic/jetpack-cookie-consent/compare/${old}...${new}"
-		},
-		"branch-alias": {
-			"dev-trunk": "0.1.x-dev"
-		}
 	}
 }

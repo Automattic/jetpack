@@ -1,6 +1,8 @@
 import '@testing-library/jest-dom';
 import { jest } from '@jest/globals';
 import { render, screen } from '@testing-library/react';
+import { dispatch } from '@wordpress/data';
+import { SEEDED_SETTINGS } from '../../../data/test/fixtures/store-fixtures';
 import type { OverviewResponse } from '../../../data/overview-types';
 import type { ReactNode } from 'react';
 
@@ -17,15 +19,8 @@ jest.unstable_mockModule( '@wordpress/route', () => ( {
 	Link: ( { children }: { children?: ReactNode } ) => <a href="#">{ children }</a>,
 } ) );
 
-// Still stubbed: the Overview renders `EnableSeoCard` when the module is off, and
-// that card uses the toggle. Keeps the Overview off the module-toggle REST plumbing.
-jest.unstable_mockModule( '../../../data/use-seo-tools-toggle', () => ( {
-	default: () => ( { isToggling: false, setActive: jest.fn() } ),
-} ) );
-
 const { default: OverviewScreen } = await import( '../index' );
-
-const OFF_RAMP_TEXT = 'Using a different SEO solution?';
+const { settingsStore } = await import( '../../../data/settings-store' );
 
 /**
  * Build an Overview payload with SEO tools active.
@@ -53,9 +48,7 @@ const buildOverview = (): OverviewResponse => ( {
 		with_description: 5,
 		with_search_visible: 5,
 	},
-	plan: {
-		seo_enabled_for_site: true,
-	},
+	verification_switchable: true,
 } );
 
 describe( 'OverviewScreen', () => {
@@ -64,25 +57,20 @@ describe( 'OverviewScreen', () => {
 		getOverview.mockReturnValue( buildOverview() );
 	} );
 
-	it( 'no longer carries the disable-SEO off-ramp', () => {
-		// It moved to the Advanced module at the foot of Settings, where it can carry
-		// the context explaining what turning SEO tools off actually stops.
-		render( <OverviewScreen /> );
-
-		expect( screen.queryByText( OFF_RAMP_TEXT ) ).not.toBeInTheDocument();
-		// Queried against the strings the Advanced module actually uses, so putting the
-		// control back on this screen fails here. The old wording no longer exists
-		// anywhere, which would have made this assertion unfalsifiable.
-		expect(
-			screen.queryByRole( 'button', { name: 'Disable Jetpack SEO' } )
-		).not.toBeInTheDocument();
-		expect( screen.queryByText( 'Disable Jetpack’s SEO tools' ) ).not.toBeInTheDocument();
-	} );
-
 	it( 'renders its cards', () => {
 		render( <OverviewScreen /> );
 
 		expect( screen.getByText( 'Site visibility' ) ).toBeInTheDocument();
 		expect( screen.getByText( 'Site verification' ) ).toBeInTheDocument();
+	} );
+
+	it( 'shows a code saved in Settings as set without a reload', () => {
+		dispatch( settingsStore ).setSettings( {
+			...SEEDED_SETTINGS,
+			verification: { ...SEEDED_SETTINGS.verification, google: 'abc' },
+		} );
+		render( <OverviewScreen /> );
+
+		expect( screen.getByText( 'Set' ) ).toBeInTheDocument();
 	} );
 } );

@@ -13,8 +13,17 @@ import ModuleOverriddenBanner from 'components/module-overridden-banner';
 import { withModuleSettingsFormHelpers } from 'components/module-settings/with-module-settings-form-helpers';
 import SettingsCard from 'components/settings-card';
 import SettingsGroup from 'components/settings-group';
+import SupportLink from 'components/support-link';
 import { imagePath } from 'constants/urls';
 import analytics from 'lib/analytics';
+import { isOdysseyStatsEnabled } from 'state/initial-state';
+import { getAnalyticsUrl } from '../../shared/analytics-url';
+
+// Kept out of the ternary below: the minifier merges `c ? __( a ) : __( b )` into `__( c ? a : b )`, which breaks string extraction.
+const STATS_SETTINGS_DESCRIPTION = __(
+	'Choose who can view your Stats, which views are counted, and more.',
+	'jetpack'
+);
 
 class SiteStatsComponent extends Component {
 	constructor( props ) {
@@ -37,8 +46,6 @@ class SiteStatsComponent extends Component {
 			roles_author: !! roles?.includes( 'author' ),
 			roles_contributor: !! roles?.includes( 'contributor' ),
 			roles_subscriber: !! roles?.includes( 'subscriber' ),
-
-			wpcom_reader_views_enabled: props.getOptionValue( 'wpcom_reader_views_enabled' ),
 		};
 
 		const defaultRoles = [ 'administrator', 'editor', 'author', 'contributor', 'subscriber' ];
@@ -121,27 +128,6 @@ class SiteStatsComponent extends Component {
 		return () => this.props.updateFormStateModuleOption( 'stats', option_slug );
 	}
 
-	handleOptionToggle = option_slug => () => {
-		const value = ! this.props.getOptionValue( option_slug );
-
-		this.setState(
-			{
-				[ option_slug ]: ! this.state[ option_slug ],
-			},
-			() => {
-				this.props.updateOptions( {
-					[ option_slug ]: value,
-				} );
-			}
-		);
-
-		analytics.tracks.recordEvent( 'jetpack_wpa_settings_toggle', {
-			module: 'stats',
-			setting: option_slug,
-			toggled: value ? 'on' : 'off',
-		} );
-	};
-
 	render() {
 		const stats = this.props.getModule( 'stats' );
 		const isStatsActive = this.props.getOptionValue( 'stats' );
@@ -179,14 +165,13 @@ class SiteStatsComponent extends Component {
 										),
 										{
 											a: (
-												<a
+												<SupportLink
 													href={ getRedirectUrl( 'jetpack-support-wordpress-com-stats' ) }
-													target="_blank"
-													rel="noopener noreferrer"
+													wpcomLink="https://wordpress.com/support/stats/"
 												/>
 											),
 										}
-								  ) }
+									) }
 						</div>
 						{ ! this.props.isOfflineMode && (
 							<div className="jp-at-a-glance__stats-inactive-button">
@@ -197,6 +182,45 @@ class SiteStatsComponent extends Component {
 						) }
 					</div>
 				</Card>
+			);
+		}
+
+		const support = {
+			text: __(
+				'Displays information on your site activity, including visitors and popular posts or pages.',
+				'jetpack'
+			),
+			link: getRedirectUrl( 'jetpack-support-wordpress-com-stats' ),
+			wpcomLink: 'https://wordpress.com/support/stats/',
+		};
+
+		if ( this.props.isOdysseyStatsEnabled || this.props.settingsOnStatsPage ) {
+			return (
+				<SettingsCard
+					{ ...this.props }
+					header={ _x( 'Jetpack Stats', 'Settings header', 'jetpack' ) }
+					hideButton
+					module="site-stats"
+				>
+					<SettingsGroup disableInOfflineMode module={ stats } support={ support }>
+						<p>
+							{ unavailableInOfflineMode
+								? __( 'Unavailable in Offline Mode', 'jetpack' )
+								: STATS_SETTINGS_DESCRIPTION }
+						</p>
+					</SettingsGroup>
+					{ ! unavailableInOfflineMode && (
+						<Card
+							compact
+							className="jp-settings-card__configure-link"
+							href={
+								getAnalyticsUrl( { view: 'settings' } ) ?? 'admin.php?page=stats#!/stats/settings'
+							}
+						>
+							{ __( 'Manage Stats settings', 'jetpack' ) }
+						</Card>
+					) }
+				</SettingsCard>
 			);
 		}
 
@@ -218,17 +242,7 @@ class SiteStatsComponent extends Component {
 						'jp-foldable-settings-disable': unavailableInOfflineMode,
 					} ) }
 				>
-					<SettingsGroup
-						disableInOfflineMode
-						module={ stats }
-						support={ {
-							text: __(
-								'Displays information on your site activity, including visitors and popular posts or pages.',
-								'jetpack'
-							),
-							link: getRedirectUrl( 'jetpack-support-wordpress-com-stats' ),
-						} }
-					>
+					<SettingsGroup disableInOfflineMode module={ stats } support={ support }>
 						<FormFieldset className="jp-stats-form-fieldset">
 							<ToggleControl
 								__nextHasNoMarginBottom={ true }
@@ -240,7 +254,7 @@ class SiteStatsComponent extends Component {
 								}
 								onChange={ this.handleStatsOptionToggle( 'admin_bar' ) }
 								label={ __(
-									'Include a small chart in your admin bar with a 48-hour traffic snapshot',
+									'Include a small chart in your admin bar with your daily views for the last 7 days',
 									'jetpack'
 								) }
 							/>
@@ -287,16 +301,6 @@ class SiteStatsComponent extends Component {
 								) : null
 							) }
 						</FormFieldset>
-						<FormFieldset className="jp-stats-form-fieldset">
-							<FormLegend>{ __( 'WordPress.com Reader', 'jetpack' ) }</FormLegend>
-							<ToggleControl
-								__nextHasNoMarginBottom={ true }
-								checked={ this.state.wpcom_reader_views_enabled }
-								disabled={ ! isStatsActive || unavailableInOfflineMode }
-								onChange={ this.handleOptionToggle( 'wpcom_reader_views_enabled' ) }
-								label={ __( 'Show post views for this site.', 'jetpack' ) }
-							/>
-						</FormFieldset>
 					</SettingsGroup>
 				</FoldableCard>
 			</SettingsCard>
@@ -304,4 +308,6 @@ class SiteStatsComponent extends Component {
 	}
 }
 
-export const SiteStats = connect()( withModuleSettingsFormHelpers( SiteStatsComponent ) );
+export const SiteStats = connect( state => ( {
+	isOdysseyStatsEnabled: isOdysseyStatsEnabled( state ),
+} ) )( withModuleSettingsFormHelpers( SiteStatsComponent ) );

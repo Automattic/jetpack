@@ -1,8 +1,8 @@
 {
 	"name": "automattic/jetpack-phpcs-filter",
 	"description": "A filter for PHP CodeSniffer to add support for .phpcsignore files and per-directory configuration files.",
-	"type": "library",
 	"license": "MIT",
+	"type": "library",
 	"keywords": [
 		"phpcs",
 		"filter",
@@ -18,20 +18,8 @@
 		"squizlabs/php_codesniffer": "^3.6.1 || ^4.0.0"
 	},
 	"require-dev": {
-		"yoast/phpunit-polyfills": "^4.0.0",
-		"automattic/phpunit-select-config": "@dev"
-	},
-	"autoload": {
-		"classmap": [
-			"src/"
-		]
-	},
-	"scripts": {
-		"phpunit": [
-			"phpunit-select-config phpunit.#.xml.dist --colors=always"
-		],
-		"test-php": "@composer phpunit",
-		"test-php-coverage": "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\""
+		"automattic/phpunit-select-config": "@dev",
+		"yoast/phpunit-polyfills": "^4.0.0"
 	},
 	"repositories": [
 		{
@@ -48,9 +36,21 @@
 	],
 	"minimum-stability": "dev",
 	"prefer-stable": true,
+	"autoload": {
+		"classmap": [
+			"src/"
+		]
+	},
 	"extra": {
 		"branch-alias": {
-			"dev-trunk": "4.0.x-dev"
+			"dev-trunk": "5.0.x-dev"
 		}
+	},
+	"scripts": {
+		"phpunit": [
+			"phpunit-select-config phpunit.#.xml.dist --colors=always"
+		],
+		"test-php": "@composer phpunit",
+		"test-php-coverage": "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\""
 	}
 }

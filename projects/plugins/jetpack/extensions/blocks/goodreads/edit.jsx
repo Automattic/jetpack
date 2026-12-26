@@ -1,43 +1,29 @@
 import { getBlockIconComponent } from '@automattic/jetpack-shared-extension-utils';
 import { BlockControls, InspectorControls, useBlockProps } from '@wordpress/block-editor';
-import { Placeholder, SandBox, Button, Spinner, withNotices } from '@wordpress/components';
+import { Placeholder, SandBox, Button, withNotices } from '@wordpress/components';
 import { useState, useEffect, useRef } from '@wordpress/element';
+import { escapeAttribute, escapeHTML } from '@wordpress/escape-html';
 import { __, _x } from '@wordpress/i18n';
+import { Spinner } from '@wordpress/ui';
+import { getAllowedEmbedUrl } from '../../shared/is-allowed-embed-url';
 import metadata from './block.json';
 import { GoodreadsBlockControls, GoodreadsInspectorControls } from './controls';
-import useFetchGoodreadsData from './hooks/use-fetch-goodreads-data';
-import { createGoodreadsEmbedLink } from './utils';
+import resolveGoodreadsId from './resolve-goodreads-id';
+import { GOODREADS_ALLOWED_HOSTS, createGoodreadsEmbedLink, getGoodreadsShelfLink } from './utils';
 
 const GoodreadsEdit = props => {
 	const { attributes, className, noticeOperations, noticeUI, setAttributes } = props;
 	const [ userInput, setUserInput ] = useState( '' );
-	const [ url, setUrl ] = useState( '' );
 	const [ isResolvingUrl, setIsResolvingUrl ] = useState( false );
 	const blockProps = useBlockProps();
 
-	const { isFetchingData, goodreadsUserId, isError } = useFetchGoodreadsData( url );
 	const { goodreadsId, widgetId, link, style } = attributes;
 	const hasSyncedRef = useRef( false );
-
-	useEffect( () => {
-		if ( isFetchingData ) {
-			setIsResolvingUrl( true );
-		}
-
-		if ( ! isFetchingData ) {
-			setIsResolvingUrl( false );
-
-			if ( isError ) {
-				setAttributes( { widgetId: undefined, goodreadsId: undefined, link: undefined } );
-				setErrorNotice();
-			}
-
-			if ( goodreadsUserId && ! isError ) {
-				setAttributes( { goodreadsId: goodreadsUserId } );
-			}
-		}
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [ goodreadsUserId, isFetchingData, isResolvingUrl, isError, setAttributes ] );
+	// Older saved widget links may contain HTML-encoded query separators.
+	const embedLink = getAllowedEmbedUrl(
+		typeof link === 'string' ? link.replace( /&amp;|&#0*38;|&#x0*26;/gi, '&' ) : '',
+		GOODREADS_ALLOWED_HOSTS
+	);
 
 	// Rebuild the embed link and container id whenever the block settings change,
 	// minting a fresh widget id each time. Goodreads caches each widget render by
@@ -87,20 +73,58 @@ const GoodreadsEdit = props => {
 		setAttributes,
 	] );
 
-	const setErrorNotice = () => {
-		noticeOperations.removeAllNotices();
-		noticeOperations.createErrorNotice(
-			<>{ __( 'Sorry, this content could not be embedded.', 'jetpack' ) }</>
-		);
-	};
-
-	const submitForm = event => {
-		if ( event ) {
-			event.preventDefault();
+	const submitForm = async event => {
+		event.preventDefault();
+		if ( isResolvingUrl ) {
+			return;
 		}
 
-		setUrl( userInput );
+		noticeOperations.removeAllNotices();
 		setIsResolvingUrl( true );
+
+		try {
+			const { id, shelf, error } = await resolveGoodreadsId( userInput );
+			if ( id ) {
+				setAttributes( {
+					goodreadsId: id,
+					widgetId: undefined,
+					link: undefined,
+					id: undefined,
+					...( shelf && { shelfOption: shelf } ),
+				} );
+				return;
+			}
+
+			let message;
+			switch ( error ) {
+				case 'invalid_profile':
+					message = __(
+						'Enter a Goodreads profile or bookshelf URL, or a numeric Goodreads user ID.',
+						'jetpack'
+					);
+					break;
+				case 'not_found':
+					message = __(
+						'We could not find the Goodreads user ID for this link. Try copying a link to a Goodreads bookshelf or entering a numeric user ID.',
+						'jetpack'
+					);
+					break;
+				default:
+					message = __(
+						"We couldn't retrieve this Goodreads profile. Try again, or enter a Goodreads reader profile or bookshelf URL or numeric user ID.",
+						'jetpack'
+					);
+			}
+			setAttributes( {
+				widgetId: undefined,
+				goodreadsId: undefined,
+				link: undefined,
+				id: undefined,
+			} );
+			noticeOperations.createErrorNotice( message );
+		} finally {
+			setIsResolvingUrl( false );
+		}
 	};
 
 	const renderLoading = () => {
@@ -117,17 +141,20 @@ const GoodreadsEdit = props => {
 			<div className={ className }>
 				<Placeholder
 					label={ __( 'Goodreads', 'jetpack' ) }
-					instructions={ __( 'Paste a link to a Goodreads profile.', 'jetpack' ) }
+					instructions={ __(
+						'Paste a Goodreads profile or bookshelf link, or enter a numeric Goodreads user ID.',
+						'jetpack'
+					) }
 					icon={ getBlockIconComponent( metadata ) }
 					notices={ noticeUI }
 				>
 					<form onSubmit={ submitForm }>
 						<input
-							type="url"
+							type="text"
 							value={ userInput }
 							className="components-placeholder__input"
-							aria-label={ __( 'Goodreads profile URL', 'jetpack' ) }
-							placeholder={ __( 'Enter a Goodreads profile URL to embed here…', 'jetpack' ) }
+							aria-label={ __( 'Goodreads profile URL or user ID', 'jetpack' ) }
+							placeholder={ __( 'Enter a Goodreads URL or user ID…', 'jetpack' ) }
 							onChange={ event => setUserInput( event.target.value ) }
 						/>
 						<Button variant="secondary" type="submit">
@@ -141,11 +168,12 @@ const GoodreadsEdit = props => {
 
 	const renderInlinePreview = () => {
 		const { id } = attributes;
+		const shelfLink = getGoodreadsShelfLink( embedLink );
 
 		const html = `
 		<style> [class^=gr_custom_container_] { border: 1px solid gray; border-radius: 10px; margin: auto; padding: 0 5px 10px 5px; background-color: #fff; color: #000; width: 300px; }  [class^=gr_custom_header_] { border-bottom: 1px solid gray; width: 100%; padding: 10px 0; margin: auto; text-align: center; font-size: 120%; }  [class^=gr_custom_each_container_] { width: 100%; clear: both; margin: auto; overflow: auto; padding-bottom: 4px; border-bottom: 1px solid #aaa; }  [class^=gr_custom_each_container_] { width: 100%; clear: both; margin-bottom: 10px; overflow: auto; padding-bottom: 4px; border-bottom: 1px solid #aaa; }  [class^=gr_custom_book_container_] { overflow: hidden; height: 60px; float: left; margin-right: 6px; width: 39px; }  [class^=gr_custom_author_] { font-size: 10px; }  [class^=gr_custom_tags_] { font-size: 10px; color: gray; }  [class^=gr_custom_rating_] { float: right; }  [class^=gr_grid_book_container] { float: left; width: 98px; height: 160px; padding: 0 0; overflow: hidden; }  [class^=gr_grid_book_container] img { height: 100%; width: 100%; }  a { text-decoration: none; }  a:hover { text-decoration: underline; }  img { max-width: 100%; }</style>
-		<script src="${ link }"></script>
-      	<div id="${ id }"></div>
+		<div id="${ escapeAttribute( id ?? '' ) }">${ shelfLink ? `<a href="${ escapeAttribute( shelfLink ) }">${ escapeHTML( __( 'View this bookshelf on Goodreads', 'jetpack' ) ) }</a>` : '' }</div>
+		<script src="${ escapeAttribute( embedLink ) }"></script>
     	`;
 
 		return (
@@ -160,7 +188,10 @@ const GoodreadsEdit = props => {
 
 	if ( isResolvingUrl ) {
 		content = renderLoading();
-	} else if ( attributes.goodreadsId ) {
+	} else if ( goodreadsId && ! link ) {
+		// The embed link is minted by an effect, so a freshly resolved profile has none for a frame.
+		content = renderLoading();
+	} else if ( goodreadsId && embedLink ) {
 		content = (
 			<>
 				<InspectorControls>

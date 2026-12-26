@@ -36,36 +36,45 @@ class LCP_Analyzer {
 			->set_pending_pages( $pages )
 			->save();
 
-		// Get the data
-		$data = $this->state->get();
+		// No new results follow a refused request, so keep the previous ones.
+		if ( $this->request_analysis( $pages ) ) {
+			$this->storage->clear();
+		}
 
-		// Start the analysis process
-		$this->analyze_pages( $pages );
-
-		// Clear previous LCP analysis data from storage
-		$this->storage->clear();
-
-		return $data;
+		return $this->state->get();
 	}
 
 	/**
-	 * Start a partial analysis for the given pages.
-	 * Sets status to pending and updates only the pages that are in the $pages array.
-	 * Pages that are not in the $pages array will not be updated.
+	 * Start a partial analysis of the given pages when the saved state has pages.
+	 * Includes pages a stopped run left pending, as they would keep this one from finishing.
+	 * Otherwise return the state unchanged. Don't call it during a run: the cloud would drop the request.
 	 *
 	 * @param array $pages The pages to analyze.
 	 * @return array The current state data
 	 */
 	public function start_partial_analysis( $pages ) {
-		$current_pages = $this->state->get_pages();
+		$current_state = $this->state->get();
+		if ( empty( $current_state['pages'] ) ) {
+			return $current_state;
+		}
+
+		$keys = array_column( $pages, 'key' );
+		foreach ( $current_state['pages'] as $page ) {
+			if ( LCP_State::PAGE_STATES['pending'] === $page['status'] && ! in_array( $page['key'], $keys, true ) ) {
+				$pages[] = array(
+					'key' => $page['key'],
+					'url' => $page['url'],
+				);
+			}
+		}
 
 		$this->state
 			->prepare_request()
-			->set_pages( $current_pages )
+			->set_pages( $current_state['pages'] )
 			->set_pending_pages( $pages )
 			->save();
 
-		$this->analyze_pages( $pages );
+		$this->request_analysis( $pages );
 
 		// @todo - Clear previous LCP analysis data from storage for pages in the $pages array.
 		// We currently don't have a way to do this.
@@ -87,6 +96,26 @@ class LCP_Analyzer {
 		}
 
 		return $pages;
+	}
+
+	/**
+	 * Request an analysis of the given pages, saving an error if the request is refused.
+	 *
+	 * @param array $pages Pages to analyze.
+	 * @return bool Whether the request was accepted.
+	 */
+	private function request_analysis( $pages ) {
+		$response = $this->analyze_pages( $pages );
+
+		// No callback follows a refused request, so the pages would otherwise stay pending.
+		if ( is_wp_error( $response ) ) {
+			// Some connection errors, such as `tokens_locked`, have no message.
+			$message = $response->get_error_message();
+			$this->state->set_error( $message ? $message : $response->get_error_code() )->save();
+			return false;
+		}
+
+		return true;
 	}
 
 	/**

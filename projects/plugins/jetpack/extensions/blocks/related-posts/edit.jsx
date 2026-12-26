@@ -5,9 +5,9 @@ import {
 	InnerBlocks,
 	useBlockProps,
 } from '@wordpress/block-editor';
-import { Path, SVG } from '@wordpress/components';
 import { useInstanceId } from '@wordpress/compose';
 import { __ } from '@wordpress/i18n';
+import { Path, SVG } from '@wordpress/primitives';
 import { LoadingPostsGrid } from '../../shared/components/loading-posts-grid';
 import { getEditorType, SITE_EDITOR } from '../../shared/get-editor-type';
 import metadata from './block.json';
@@ -33,11 +33,11 @@ function PlaceholderPostEdit( props ) {
 					? __(
 							'Preview unavailable in site editor. The post title will appear normally on your site.',
 							'jetpack'
-					  )
+						)
 					: __(
 							"Preview unavailable: you haven't published enough posts with similar content.",
 							'jetpack'
-					  ) }
+						) }
 			</strong>
 			{ props.displayThumbnails && (
 				<figure

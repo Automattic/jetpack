@@ -1,21 +1,100 @@
 .jetpack-ai-overview {
 
-	&__loading {
-		display: flex;
-		justify-content: center;
-		padding-block: var(--wpds-dimension-padding-lg, 16px);
+	// Loading state. The bars sit in the loaded card's own grid, and each one
+	// reserves its whole line box through symmetric margins while painting at
+	// text weight — so the column is exactly as tall as the copy it stands in
+	// for without the placeholders reading as slabs. The line boxes are the ui
+	// Text variants' own, which pair a font size with a *smaller* line-height
+	// token: heading-lg and body-md are 20px, heading-sm is 16px. Skeleton
+	// brings its own pulse, reduced-motion and forced-colors handling; only
+	// geometry belongs here.
+	&__skeleton-icon {
+		// Matches the loaded card's 36px icon tile, as the skill tiles are.
+		inline-size: 36px;
+		block-size: 36px;
+		border-radius: var(--wpds-border-radius-md);
 	}
 
-	// The i4 usage card: two equal cells split by a hairline divider —
-	// available requests over the meter, plan beside upgrade/renewal.
+	// Bar thickness sits a little under each variant's font size — enough to
+	// read as a line of text, not as a filled box. The margins are the leftover
+	// half-leading, so the outer height is the line box exactly.
+	&__skeleton-line {
+		// Fully rounded ends: at text weight a pill reads as a line of copy,
+		// where a 4px corner reads as a small box.
+		border-radius: 999px;
+
+		// heading-lg: a 20px line box, plus the 8px the real <h2> carries above it.
+		&--title {
+			inline-size: 52%;
+			block-size: 14px;
+			margin-block: 3px;
+			margin-block-start: calc(3px + var(--wpds-dimension-gap-sm));
+		}
+
+		// The copy is a single two-line body-md paragraph — 20px a line, so 40px —
+		// but it takes two bars with the column's 8px gap between them. 16px each.
+		&--copy {
+			block-size: 10px;
+			margin-block: 3px;
+		}
+
+		// Roughly where the real second line ends.
+		&--copy-short {
+			inline-size: 76%;
+		}
+
+		// heading-sm: a 16px line box. Pinned to the top of the cell exactly as the
+		// real eyebrow is, so the readout below it stays bottom-anchored.
+		&--eyebrow {
+			inline-size: 44%;
+			block-size: 8px;
+			margin-block: 4px;
+			margin-block-end: auto;
+		}
+
+		// heading-xl, which this file lifts to a 32px line box (see __requests-value
+		// below). Narrow, because the number it stands in for is two digits.
+		&--value {
+			inline-size: 18%;
+			block-size: 20px;
+			margin-block: 6px;
+		}
+	}
+
+	// The meter runs the full width under the number. Unlike the real one it
+	// keeps the column's gap: the live meter tucks up 8px into the whitespace
+	// under the digits' baseline, but a placeholder bar has no whitespace to
+	// tuck into, so the same pull would sit it on top of the bar above.
+	&__skeleton-meter {
+		block-size: 4px;
+		// Pill, as above — at 4px the radius only softens the ends.
+		border-radius: 999px;
+	}
+
+	// Stands in for the Upgrade button: the ui Button's own default height, and
+	// a gap-sized margin that takes back the pull the real meter above it has.
+	&__skeleton-cta {
+		inline-size: 88px;
+		block-size: var(--wpds-dimension-size-lg);
+		margin-block-start: var(--wpds-dimension-gap-sm);
+		border-radius: var(--wpds-border-radius-sm);
+	}
+
+	// The resolved card fades up in place of the skeleton it replaces, so the
+	// text arrives rather than snapping in.
+	&__fade-in {
+
+		@media (prefers-reduced-motion: no-preference) {
+			animation:
+				jetpack-ai-overview-fade-in var(--wpds-motion-duration-lg)
+				var(--wpds-motion-easing-balanced);
+		}
+	}
+
+	// The usage card body: the available-requests readout over its meter.
 	&__usage {
 		display: flex;
 		align-items: stretch;
-
-		@media (max-width: 600px) {
-			flex-direction: column;
-			gap: var(--wpds-dimension-gap-lg, 16px);
-		}
 	}
 
 	&__usage-cell {
@@ -23,158 +102,211 @@
 		min-inline-size: 0;
 		display: flex;
 		flex-direction: column;
-		gap: var(--wpds-dimension-gap-sm, 8px);
+		gap: var(--wpds-dimension-gap-sm);
 
-		// Label stays at the top; value + meter (and plan name + renewal) drop to the
-		// bottom so both cells share a baseline — matches the Figma paid-plan card.
+		// Label stays at the top; the readout drops to the bottom so the cell
+		// shares a baseline with the upsell's right column.
 		.jetpack-ai-overview__eyebrow {
 			margin-block-end: auto;
 		}
+	}
 
-		&--plan {
-			border-inline-start: 1px solid var(--wpds-color-stroke-surface-neutral, #dbdbdb);
-			padding-inline-start: var(--wpds-dimension-gap-xl, 24px);
-			margin-inline-start: var(--wpds-dimension-gap-xl, 24px);
-			// Full-height divider: bleed through the card content's padding,
-			// then take the same space back (tracks the ui Card's own token).
-			margin-block: calc(-1 * var(--wp-ui-card-padding, 24px));
-			padding-block: var(--wp-ui-card-padding, 24px);
+	// The upsell card breathes more than the standard one — 32px (3xl) per
+	// the mock. The ui Card reads this token for its own padding.
+	&__card--upsell {
+		--wp-ui-card-padding: var(--wpds-dimension-padding-3xl);
+	}
 
-			@media (max-width: 600px) {
-				// Stacked cells divide with a horizontal rule instead.
-				border-inline-start: none;
-				padding-inline-start: 0;
-				margin-inline-start: 0;
-				margin-block: 0;
-				border-block-start: 1px solid var(--wpds-color-stroke-surface-neutral, #dbdbdb);
-				padding-block: var(--wpds-dimension-padding-lg, 16px) 0;
-			}
+	// The upsell replaces the two-cell layout whenever an upgrade is on
+	// offer, mirroring its grid without the divider: icon and pitch on the
+	// left, the requests readout with the Upgrade button on the right (the
+	// right cell reuses __usage-cell above).
+	&__upsell {
+		display: flex;
+		align-items: stretch;
+		gap: var(--wpds-dimension-gap-xl);
+
+		@media (max-width: 600px) {
+			// Stacks with the copy on top, as the MCP upsell does.
+			flex-direction: column;
 		}
 	}
 
+	&__upsell-content {
+		flex: 1;
+		min-inline-size: 0;
+		display: flex;
+		flex-direction: column;
+		gap: var(--wpds-dimension-gap-sm);
+
+		// Element + class outranks the Text runtime margin reset by
+		// specificity, not order (same fight as the doubled classes below).
+		> h2 {
+			margin-block-start: var(--wpds-dimension-gap-sm);
+		}
+	}
+
+	// Icon pinned top, heading and copy bottom-anchored — the same rhythm the
+	// usage cell gives its eyebrow and readout, so the two columns align.
+	// The skill tiles' Jetpack greens and size (see discover/style.scss).
+	&__upsell-icon {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		align-self: flex-start;
+		inline-size: 36px;
+		block-size: 36px;
+		margin-block-end: auto;
+		border-radius: var(--wpds-border-radius-md);
+		background: #003010;
+		color: #0ced57;
+
+		svg {
+			// Kill the inline-svg baseline gap inside the wrapper.
+			display: block;
+		}
+	}
+
+	// Doubled class beats the component's runtime-injected rules by order.
+	&__upsell-cta#{&}__upsell-cta {
+		align-self: flex-start;
+		margin-block-start: var(--wpds-dimension-gap-lg);
+	}
+
 	&__muted {
-		color: var(--wpds-color-foreground-content-neutral-weak, #707070);
+		color: var(--wpds-color-foreground-content-neutral-weak);
 	}
 
-	// Basis auto, not 0: the name starts from its own width so the renewal
-	// date beside it yields and wraps, rather than squeezing the name.
-	&__plan-name {
-		flex: 1 1 auto;
-	}
-
-	// Capped as in the frame, but only beside a plan name: uncapped the date
-	// claims a full line and the name breaks, while alone it needs no cap.
-	&__plan-name + &__renewal {
-		max-inline-size: 118px;
-	}
-
-	// The frame breaks this line after the label, never inside the date
-	// (AI-Settings node 6021-3997), so the date is a single unbreakable run.
-	&__renewal-date {
-		white-space: nowrap;
-	}
-
-	// The frame gives the requests number a taller line box than the plan name,
+	// The frame gives the requests number a taller line box than body text,
 	// which one shared heading-xl variant cannot express. Two classes, because the
 	// variant's runtime-injected line-height rule outranks a lone class in order.
+	&__upsell &__requests-value,
 	&__usage &__requests-value {
-		line-height: var(--wpds-typography-line-height-xl, 32px);
+		line-height: var(--wpds-typography-line-height-xl);
 	}
 
 	// Clip the row's hover background to the card's rounded corners.
 	&__row-card {
 		overflow: hidden;
+
+		// Fill the stretched grid card so the hover covers all of it.
+		.jetpack-ai-nav-row {
+			flex-grow: 1;
+		}
 	}
 
-	// The titled sections sit 48px under the preceding card: the outer
-	// stack's 24px gap plus this margin.
-	&__quick-start,
-	&__videos,
-	&__docs {
+	// Documentation: the four guides as rows of one card, split by the weak
+	// stroke (as the Discover list's rows are). A step less padding than a
+	// standalone row, so four of them read as one list rather than a stack.
+	&__docs .jetpack-ai-nav-row {
+		padding-block: var(--wpds-dimension-padding-lg);
+		padding-inline: var(--wpds-dimension-padding-2xl);
+
+		+ .jetpack-ai-nav-row {
+			border-block-start: var(--wpds-border-width-xs) solid var(--wpds-color-stroke-surface-neutral-weak);
+		}
+	}
+
+	// The opening: a centred column over a label and a row of two cards, spaced by
+	// the page's between-sections gap (3xl, as the outer Stack).
+	&__skills {
 		display: flex;
 		flex-direction: column;
-		gap: var(--wpds-dimension-gap-lg, 16px);
-		margin-block-start: var(--wpds-dimension-gap-xl, 24px);
+		gap: var(--wpds-dimension-gap-3xl);
 	}
 
-	&__quick-start-grid,
-	&__video-grid {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: var(--wpds-dimension-gap-lg, 16px);
-
-		@media (max-width: 600px) {
-			grid-template-columns: minmax(0, 1fr);
-		}
-	}
-
-	&__video {
+	&__hero {
 		display: flex;
 		flex-direction: column;
-		border: 1px solid var(--wpds-color-stroke-surface-neutral, #dbdbdb);
-		border-radius: var(--wpds-border-radius-lg, 8px);
-		overflow: hidden;
-
-		&,
-		&:visited,
-		&:hover,
-		&:active {
-			color: inherit;
-			text-decoration: none;
-		}
-
-		&:hover .jetpack-ai-overview__video-meta {
-			background: var(--wpds-color-background-surface-neutral-weak, #f4f4f4);
-		}
-	}
-
-	// The thumbnails share this tint, so it stands in while they load. The
-	// ratio matches the exported assets (644×348) so cover crops nothing.
-	&__video-thumb {
-		display: block;
-		inline-size: 100%;
-		block-size: auto;
-		aspect-ratio: 644 / 348;
-		object-fit: cover;
-		background: var(--wpds-color-background-surface-brand, #ecf0f9);
-	}
-
-	&__video-meta {
-		display: flex;
 		align-items: center;
-		justify-content: space-between;
-		// gap-sm, not the frame's 12: at the shipped 600 weight the longest
-		// title misses a single line by under a pixel, and 8px seats it.
-		gap: var(--wpds-dimension-gap-sm, 8px);
-		padding: var(--wpds-dimension-padding-md, 12px) var(--wpds-dimension-padding-xl, 20px);
-		border-block-start: 1px solid var(--wpds-color-stroke-surface-neutral, #dbdbdb);
-	}
-
-	// Size, weight, and uppercase come from the Text heading-sm variant
-	// (the design system's eyebrow style); only the colour is ours.
-	&__eyebrow {
-		color: var(--wpds-color-foreground-content-neutral-weak, #707070);
-	}
-
-	// Two classes: the Text component's runtime-injected p reset (margin: 0)
-	// otherwise outranks the auto margin by order alone.
-	&__usage &__unlimited {
-		text-transform: uppercase;
-		margin-inline-start: auto;
-	}
-
-	// Doubled class beats the component's runtime-injected rules. ProgressBar
-	// derives its track from the foreground colour (accent at 10%); the frame
-	// wants a neutral track under a rounded brand-coloured fill.
-	&__meter#{&}__meter {
+		gap: var(--wpds-dimension-gap-sm);
 		inline-size: 100%;
-		block-size: 4px;
+		max-inline-size: var(--wpds-dimension-surface-width-xl);
+		margin-inline: auto;
+		text-align: center;
+
+		// Element + class outranks the Text runtime margin reset by
+		// specificity (as in __upsell-content above).
+		> h2,
+		> p {
+			margin: 0;
+		}
+	}
+
+	// Even line lengths, so a two-line subhead never leaves one word behind.
+	&__hero p {
+		text-wrap: balance;
+	}
+
+	// The subhead holds to two even lines rather than one long one and a
+	// word left over.
+	&__hero .jetpack-ai-mcp__connect-description:first-child {
+		max-inline-size: 28rem;
+	}
+
+	// The Jetpack AI sparkle over the heading, in jetpack.com's
+	// jetpack-green-50, which has no design-system token.
+	&__hero-icon {
+		display: inline-flex;
+		inline-size: var(--wpds-dimension-size-md);
+		block-size: var(--wpds-dimension-size-md);
+		margin-block-end: var(--wpds-dimension-gap-xs);
+		color: #008710;
+
+		svg {
+			display: block;
+			inline-size: 100%;
+			block-size: 100%;
+		}
+	}
+
+	// The usage card's "Available requests" label; only the colour is ours.
+	&__eyebrow {
+		color: var(--wpds-color-foreground-content-neutral-weak);
+	}
+
+	// The small muted label over a list ("Start with a skill",
+	// "Documentation"). Doubled class beats the Text runtime margin reset.
+	&__section-label#{&}__section-label {
+		margin: 0;
+		color: var(--wpds-color-foreground-content-neutral-weak);
+	}
+
+	// Sits as close to the cards it names as Documentation's label does to
+	// its list (md), pulling back the column's 3xl gap.
+	&__pick-label#{&}__pick-label {
+		margin-block-end: calc(var(--wpds-dimension-gap-md) - var(--wpds-dimension-gap-3xl));
+	}
+
+	// Belongs to the cards above, so it sits closer than a section would.
+	&__browse {
+		display: flex;
+		justify-content: center;
+		margin-block-start: calc(var(--wpds-dimension-gap-xl) - var(--wpds-dimension-gap-3xl));
+	}
+
+	&__meter {
+		inline-size: 100%;
 		// The frame's meter sits flush under the number's line box, so the
 		// cell's own gap is cancelled here.
-		margin-block-start: calc(-1 * var(--wpds-dimension-gap-sm, 8px));
-		border-radius: var(--wpds-border-radius-lg, 8px);
-		overflow: hidden;
-		background-color: var(--wpds-color-background-interactive-neutral-weak-active, #ededed);
-		--wp-components-color-foreground: var(--wpds-color-foreground-interactive-brand, #3858e9);
+		margin-block-start: calc(-1 * var(--wpds-dimension-gap-sm));
+	}
+
+	// The frame wants a neutral track under the brand-coloured fill, which
+	// the Indicator's `color` prop sets.
+	&__meter-track {
+		block-size: 4px;
+		background-color: var(--wpds-color-background-interactive-neutral-weak-active);
+	}
+}
+
+@keyframes jetpack-ai-overview-fade-in {
+
+	from {
+		opacity: 0;
+	}
+
+	to {
+		opacity: 1;
 	}
 }

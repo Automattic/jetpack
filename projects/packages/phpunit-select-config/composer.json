@@ -1,8 +1,8 @@
 {
 	"name": "automattic/phpunit-select-config",
 	"description": "Run PHPUnit, choosing a configuration file by version.",
-	"type": "library",
 	"license": "GPL-2.0-or-later",
+	"type": "library",
 	"keywords": [
 		"phpunit",
 		"config",
@@ -14,20 +14,8 @@
 		"phpunit/phpunit": "*"
 	},
 	"require-dev": {
-		"yoast/phpunit-polyfills": "^4.0.0",
-		"antecedent/patchwork": "^2.2"
-	},
-	"bin": [
-		"bin/phpunit-select-config"
-	],
-	"scripts": {
-		"phpunit": [
-			"./vendor/bin/phpunit-select-config phpunit.#.xml.dist --colors=always"
-		],
-		"test-php": "@composer phpunit",
-		"test-php-coverage": "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\"",
-		"post-install-cmd": "rm -f vendor/bin/phpunit-select-config && ln -s ../../bin/local-phpunit-select-config vendor/bin/phpunit-select-config",
-		"post-update-cmd": "rm -f vendor/bin/phpunit-select-config && ln -s ../../bin/local-phpunit-select-config vendor/bin/phpunit-select-config"
+		"antecedent/patchwork": "^2.2",
+		"yoast/phpunit-polyfills": "^4.0.0"
 	},
 	"repositories": [
 		{
@@ -40,8 +28,10 @@
 	],
 	"minimum-stability": "dev",
 	"prefer-stable": true,
+	"bin": [
+		"bin/phpunit-select-config"
+	],
 	"extra": {
-		"autotagger": true,
 		"branch-alias": {
 			"dev-trunk": "1.0.x-dev"
 		},
@@ -49,5 +39,14 @@
 			"link-template": "https://github.com/Automattic/phpunit-select-config/compare/v${old}...v${new}"
 		},
 		"mirror-repo": "Automattic/phpunit-select-config"
+	},
+	"scripts": {
+		"post-install-cmd": "rm -f vendor/bin/phpunit-select-config && ln -s ../../bin/local-phpunit-select-config vendor/bin/phpunit-select-config",
+		"post-update-cmd": "rm -f vendor/bin/phpunit-select-config && ln -s ../../bin/local-phpunit-select-config vendor/bin/phpunit-select-config",
+		"phpunit": [
+			"./vendor/bin/phpunit-select-config phpunit.#.xml.dist --colors=always"
+		],
+		"test-php": "@composer phpunit",
+		"test-php-coverage": "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\""
 	}
 }

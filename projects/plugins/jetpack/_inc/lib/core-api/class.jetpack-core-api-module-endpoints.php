@@ -7,11 +7,14 @@
 
 use Automattic\Jetpack\Connection\REST_Connector;
 use Automattic\Jetpack\Current_Plan as Jetpack_Plan;
+use Automattic\Jetpack\Sharing_Likes\Settings\Sharing_Options;
 use Automattic\Jetpack\Stats\WPCOM_Stats;
 use Automattic\Jetpack\Stats_Admin\Main as Stats_Admin_Main;
 use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Waf\Brute_Force_Protection\Brute_Force_Protection;
 use Automattic\Jetpack\Waf\Brute_Force_Protection\Brute_Force_Protection_Shared_Functions;
+use Automattic\Jetpack\Waf\Waf_Multisite;
+use Automattic\Jetpack\Waf\Waf_Rules_Manager;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
@@ -83,6 +86,11 @@ class Jetpack_Core_API_Module_Toggle_Endpoint extends Jetpack_Core_API_XMLRPC_Co
 			);
 		}
 
+		$waf_error = self::get_waf_module_error( $module_slug );
+		if ( $waf_error ) {
+			return $waf_error;
+		}
+
 		if ( ! Jetpack_Plan::supports( $module_slug ) ) {
 			return new WP_Error(
 				'not_supported',
@@ -92,6 +100,14 @@ class Jetpack_Core_API_Module_Toggle_Endpoint extends Jetpack_Core_API_XMLRPC_Co
 		}
 
 		if ( Jetpack::activate_module( $module_slug, false, false ) ) {
+			if ( ! Jetpack::is_module_active( $module_slug ) ) {
+				return new WP_Error(
+					'module_forced',
+					esc_html__( 'The requested Jetpack module is disabled by your host or site administrator, so it stays off.', 'jetpack' ),
+					array( 'status' => 409 )
+				);
+			}
+
 			return rest_ensure_response(
 				array(
 					'code'    => 'success',
@@ -105,6 +121,16 @@ class Jetpack_Core_API_Module_Toggle_Endpoint extends Jetpack_Core_API_XMLRPC_Co
 			esc_html__( 'The requested Jetpack module could not be activated.', 'jetpack' ),
 			array( 'status' => 424 )
 		);
+	}
+
+	/**
+	 * Why this request can't turn the firewall on or off, if it can't. Another plugin may load an older package.
+	 *
+	 * @param string $module_slug Module slug.
+	 * @return WP_Error|null
+	 */
+	private static function get_waf_module_error( $module_slug ) {
+		return 'waf' === $module_slug && method_exists( Waf_Multisite::class, 'get_module_error' ) ? Waf_Multisite::get_module_error() : null;
 	}
 
 	/**
@@ -145,6 +171,11 @@ class Jetpack_Core_API_Module_Toggle_Endpoint extends Jetpack_Core_API_XMLRPC_Co
 			);
 		}
 
+		$waf_error = self::get_waf_module_error( $module_slug );
+		if ( $waf_error ) {
+			return $waf_error;
+		}
+
 		if ( ! Jetpack::is_module_active( $module_slug ) ) {
 			return new WP_Error(
 				'already_inactive',
@@ -153,11 +184,22 @@ class Jetpack_Core_API_Module_Toggle_Endpoint extends Jetpack_Core_API_XMLRPC_Co
 			);
 		}
 
-		if ( Jetpack::deactivate_module( $module_slug ) ) {
+		$deactivated = Jetpack::deactivate_module( $module_slug );
+
+		// A module that was never saved as active leaves nothing to change, so check the outcome.
+		if ( Jetpack::is_module_active( $module_slug ) ) {
+			return new WP_Error(
+				'module_forced',
+				esc_html__( 'The requested Jetpack module is enabled by your host or site administrator, so it stays on.', 'jetpack' ),
+				array( 'status' => 409 )
+			);
+		}
+
+		if ( $deactivated ) {
 			return rest_ensure_response(
 				array(
 					'code'    => 'success',
-					'message' => esc_html__( 'The requested Jetpack module was deactivated.', 'jetpack' ),
+					'message' => esc_html( trim( __( 'The requested Jetpack module was deactivated.', 'jetpack' ) . ' ' . Jetpack::get_module_deactivation_note( $module_slug ) ) ),
 				)
 			);
 		}
@@ -263,7 +305,7 @@ class Jetpack_Core_API_Module_List_Endpoint {
 		$failed    = array();
 
 		foreach ( $request['modules'] as $module ) {
-			if ( Jetpack::activate_module( $module, false, false ) ) {
+			if ( Jetpack::activate_module( $module, false, false ) && Jetpack::is_module_active( $module ) ) {
 				$activated[] = $module;
 			} else {
 				$failed[] = $module;
@@ -371,10 +413,30 @@ class Jetpack_Core_API_Data extends Jetpack_Core_API_XMLRPC_Consumer_Endpoint {
 				return $this->get_module( $request );
 			}
 
-			return $this->get_all_options();
-		} else {
-			return $this->update_data( $request );
+			$response = $this->get_all_options();
+			if ( current_user_can( 'manage_options' ) ) {
+				require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships-paywall-rules-settings.php';
+				if ( Jetpack_Memberships_Paywall_Rules::is_enabled() ) {
+					$rules = Jetpack_Memberships_Paywall_Rules_Settings::get();
+					if ( ! is_wp_error( $rules ) ) {
+						$response->data['jetpack_paywall_rules'] = $rules;
+					}
+				}
+			}
+			return $response;
 		}
+
+		$input = $request->get_json_params() ?? $request->get_body_params();
+		if ( is_array( $input ) && array_key_exists( 'jetpack_paywall_rules', $input ) ) {
+			if ( 'POST' !== $request->get_method() || isset( $request->get_url_params()['slug'] ) ) {
+				return new WP_Error( 'invalid_paywall_rules_request', __( 'Save paywall rules with a POST to the settings endpoint.', 'jetpack' ), array( 'status' => 400 ) );
+			}
+
+			require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships-paywall-rules-settings.php';
+			return Jetpack_Memberships_Paywall_Rules_Settings::update_settings( $input, $request->is_json_content_type() ? $request->get_body() : '' );
+		}
+
+		return $this->update_data( $request );
 	}
 
 	/**
@@ -461,7 +523,10 @@ class Jetpack_Core_API_Data extends Jetpack_Core_API_XMLRPC_Consumer_Endpoint {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		}
 
-		$response['categories'] = get_categories( array( 'get' => 'all' ) );
+		$can_manage_options = current_user_can( 'manage_options' );
+		if ( $can_manage_options ) {
+			$response['categories'] = get_categories( array( 'get' => 'all' ) );
+		}
 
 		foreach ( $settings as $setting => $properties ) {
 			switch ( $setting ) {
@@ -503,6 +568,11 @@ class Jetpack_Core_API_Data extends Jetpack_Core_API_XMLRPC_Consumer_Endpoint {
 					$response[ $setting ] = Jetpack_Core_Json_Api_Endpoints::cast_value( get_option( $setting, $default ), $settings[ $setting ] );
 					break;
 			}
+		}
+
+		// The site data below is read only by screens that need `manage_options`.
+		if ( ! $can_manage_options ) {
+			return rest_ensure_response( $response );
 		}
 
 		$response['akismet'] = is_plugin_active( 'akismet/akismet.php' );
@@ -577,6 +647,16 @@ class Jetpack_Core_API_Data extends Jetpack_Core_API_XMLRPC_Consumer_Endpoint {
 			if ( is_int( $key ) || 'slug' === $key || 'context' === $key ) {
 				unset( $params[ $key ] );
 			}
+		}
+
+		// Check every change before saving any. Another plugin may load an older package without this class.
+		$has_multisite_checks = class_exists( Waf_Multisite::class );
+		if ( $has_multisite_checks ) {
+			$params = Waf_Multisite::filter_changes( $params );
+			if ( is_wp_error( $params ) ) {
+				return $params;
+			}
+			Waf_Rules_Manager::take_rebuild_error();
 		}
 
 		// Get available module options.
@@ -702,7 +782,9 @@ class Jetpack_Core_API_Data extends Jetpack_Core_API_XMLRPC_Consumer_Endpoint {
 					}
 
 					if ( 'en_US' === $value || empty( $value ) ) {
-						return delete_option( 'WPLANG' );
+						delete_option( 'WPLANG' );
+						$updated = '' === get_option( 'WPLANG', '' );
+						break;
 					}
 
 					if ( ! function_exists( 'request_filesystem_credentials' ) ) {
@@ -770,10 +852,12 @@ class Jetpack_Core_API_Data extends Jetpack_Core_API_XMLRPC_Consumer_Endpoint {
 					break;
 
 				case 'jetpack_protect_global_whitelist':
+					_deprecated_argument( 'jetpack/v4/settings', 'jetpack-16.5', esc_html__( 'The jetpack_protect_global_whitelist setting is deprecated. Use jetpack_waf_ip_allow_list instead.', 'jetpack' ) );
 					$updated = Brute_Force_Protection_Shared_Functions::save_allow_list( explode( PHP_EOL, str_replace( array( ' ', ',' ), array( '', "\n" ), $value ) ) );
 
 					if ( is_wp_error( $updated ) ) {
-						$error = $updated->get_error_message();
+						$error   = $updated->get_error_message();
+						$updated = false;
 					}
 					break;
 
@@ -816,12 +900,13 @@ class Jetpack_Core_API_Data extends Jetpack_Core_API_XMLRPC_Consumer_Endpoint {
 					$grouped_options_current = (array) get_option( 'verification_services_codes' );
 					$grouped_options         = $grouped_options_current;
 
-					// Extracts the content attribute from the HTML meta tag if needed.
-					if ( preg_match( '#.*<meta name="(?:[^"]+)" content="([^"]+)" />.*#i', $value, $matches ) ) {
-						$grouped_options[ $option ] = $matches[1];
-					} else {
-						$grouped_options[ $option ] = $value;
+					$validated_code = jetpack_verification_validate_code( $value );
+					if ( false === $validated_code ) {
+						$error = esc_html__( 'The site verification code is invalid.', 'jetpack' );
+						break;
 					}
+
+					$grouped_options[ $option ] = $validated_code;
 
 					// If option value was the same, consider it done.
 					$updated = $grouped_options_current !== $grouped_options
@@ -855,6 +940,11 @@ class Jetpack_Core_API_Data extends Jetpack_Core_API_XMLRPC_Consumer_Endpoint {
 				case 'sharing_label':
 				case 'show':
 					if ( ! class_exists( 'Sharing_Service' ) && ! include_once JETPACK__PLUGIN_DIR . 'modules/sharedaddy/sharing-service.php' ) {
+						break;
+					}
+
+					if ( method_exists( Sharing_Options::class, 'update' ) ) {
+						$updated = Sharing_Options::update( array( $option => 'sharing_label' === $option ? wp_slash( $value ) : $value ) );
 						break;
 					}
 
@@ -1002,6 +1092,20 @@ class Jetpack_Core_API_Data extends Jetpack_Core_API_XMLRPC_Consumer_Endpoint {
 					$updated   = (string) get_option( $option ) !== (string) $sub_value ? update_option( $option, $sub_value ) : true;
 					break;
 
+				case 'jetpack_subscribe_overlay_rules':
+				case 'jetpack_subscribe_modal_rules':
+				case 'jetpack_subscribe_floating_button_rules':
+					require_once JETPACK__PLUGIN_DIR . 'modules/subscriptions/class-subscribe-form-rules.php';
+					$form      = Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::get_form_for_option( $option );
+					$sub_value = Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::sanitize( $form, $value );
+					if ( is_wp_error( $sub_value ) ) {
+						$error   = $sub_value->get_error_message();
+						$updated = false;
+						break;
+					}
+					$updated = get_option( $option ) !== $sub_value ? update_option( $option, $sub_value ) : true;
+					break;
+
 				case 'stb_enabled':
 				case 'stc_enabled':
 				case 'sm_enabled':
@@ -1013,6 +1117,7 @@ class Jetpack_Core_API_Data extends Jetpack_Core_API_XMLRPC_Consumer_Endpoint {
 				case 'jetpack_author_in_email':
 				case 'jetpack_post_date_in_email':
 				case 'wpcom_subscription_emails_use_excerpt':
+				case 'wpcom_subscription_emails_only_track_if_allowed':
 				case 'jetpack_subscriptions_subscribe_post_end_enabled':
 				case 'jetpack_subscriptions_login_navigation_enabled':
 				case 'jetpack_subscriptions_subscribe_navigation_enabled':
@@ -1147,6 +1252,12 @@ class Jetpack_Core_API_Data extends Jetpack_Core_API_XMLRPC_Consumer_Endpoint {
 					$updated = get_option( $option, $default ) != $value // phpcs:ignore Universal.Operators.StrictComparisons.LooseNotEqual -- ensure we support scalars or strings saved by update_option.
 						? update_option( $option, $value )
 						: true;
+
+					$rebuild_error = $has_multisite_checks ? Waf_Rules_Manager::take_rebuild_error() : null;
+					if ( $rebuild_error ) {
+						$updated = false;
+						$error   = $rebuild_error->get_error_message();
+					}
 					break;
 			}
 
@@ -1347,7 +1458,7 @@ class Jetpack_Core_API_Module_Data_Endpoint {
 	 * @return WP_REST_Response|WP_Error A REST response if the request was served successfully, otherwise an error.
 	 */
 	public function process( $request ) {
-		switch ( $request['slug'] ) {
+		switch ( self::get_route_slug( $request ) ) {
 			case 'protect':
 				return $this->get_protect_data();
 			case 'stats':
@@ -1768,11 +1879,38 @@ class Jetpack_Core_API_Module_Data_Endpoint {
 	 * decides if the current user has enough privileges to act.
 	 *
 	 * @since 4.3.0
+	 * @since 16.5.1 Checks each module's own capability.
+	 *
+	 * @param WP_REST_Request|null $request The request sent to the WP REST API.
 	 *
 	 * @return bool does a current user have enough privileges.
 	 */
-	public function can_request() {
+	public function can_request( $request = null ) {
+		switch ( self::get_route_slug( $request ) ) {
+			case 'stats':
+				return current_user_can( 'view_stats' );
+			case 'vaultpress':
+				return current_user_can( 'manage_options' );
+		}
+
 		return current_user_can( 'jetpack_admin_page' );
+	}
+
+	/**
+	 * Get the module slug from the route, ignoring any `slug` query argument.
+	 *
+	 * @param WP_REST_Request|null $request The request sent to the WP REST API.
+	 *
+	 * @return string Module slug, or an empty string.
+	 */
+	private static function get_route_slug( $request ) {
+		if ( ! $request instanceof WP_REST_Request ) {
+			return '';
+		}
+
+		$url_params = $request->get_url_params();
+
+		return isset( $url_params['slug'] ) ? (string) $url_params['slug'] : '';
 	}
 }
 
@@ -1801,15 +1939,3 @@ function jetpack_do_after_gravatar_hovercards_deactivation() {
 	update_option( 'gravatar_disable_hovercards', 'disabled' );
 }
 add_action( 'jetpack_deactivate_module_gravatar-hovercards', 'jetpack_do_after_gravatar_hovercards_deactivation' );
-
-/**
- * Actions performed only when Markdown is activated through the endpoint call.
- *
- * @since 4.7.0
- */
-function jetpack_do_after_markdown_activation() {
-
-	// When Markdown is activated, enable support for post editing automatically.
-	update_option( 'wpcom_publish_posts_with_markdown', true );
-}
-add_action( 'jetpack_activate_module_markdown', 'jetpack_do_after_markdown_activation' );

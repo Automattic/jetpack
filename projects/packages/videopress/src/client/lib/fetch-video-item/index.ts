@@ -8,6 +8,7 @@ import debugFactory from 'debug';
  * Internal dependencies
  */
 import getMediaToken from '../get-media-token';
+import { getGuidPathSegment } from '../url';
 /**
  * Types
  */
@@ -46,6 +47,8 @@ export async function fetchVideoItem( {
 	skipRatingControl?: boolean;
 	retries?: number;
 } ): Promise< WPCOMRestAPIVideosGetEndpointResponseProps > {
+	const guidSegment = getGuidPathSegment( guid );
+
 	try {
 		const params: WPCOMRestAPIVideosGetEndpointRequestArguments = skipRatingControl
 			? {}
@@ -53,7 +56,7 @@ export async function fetchVideoItem( {
 					birth_day: '1',
 					birth_month: '1',
 					birth_year: '2000',
-			  };
+				};
 
 		let tokenData: MediaTokenProps;
 		if ( isPrivate && ! token ) {
@@ -70,8 +73,10 @@ export async function fetchVideoItem( {
 			: '';
 
 		const endpoint = isNative
-			? { path: `/rest/v1.1/videos/${ guid }${ requestArgs }` }
-			: { url: `https://public-api.wordpress.com/rest/v1.1/videos/${ guid }${ requestArgs }` };
+			? { path: `/rest/v1.1/videos/${ guidSegment }${ requestArgs }` }
+			: {
+					url: `https://public-api.wordpress.com/rest/v1.1/videos/${ guidSegment }${ requestArgs }`,
+				};
 
 		return await apiFetch( {
 			...endpoint,

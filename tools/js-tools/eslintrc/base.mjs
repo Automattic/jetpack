@@ -21,6 +21,7 @@ import wordpressEslintPlugin from '@wordpress/eslint-plugin';
 import makeDebug from 'debug';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import { defaultConditionNames } from 'eslint-import-resolver-typescript';
+import eslintPluginComposerJson from 'eslint-plugin-composer-json';
 import eslintPluginImport from 'eslint-plugin-import';
 import eslintPluginLodash from 'eslint-plugin-lodash';
 import eslintPluginN from 'eslint-plugin-n';
@@ -32,7 +33,7 @@ import eslintPluginYouDontNeedLodashUnderscore from 'eslint-plugin-you-dont-need
 import { glob } from 'glob';
 import globals from 'globals';
 import typescriptEslint from 'typescript-eslint';
-import loadIgnorePatterns from '../load-eslint-ignore.js';
+import loadIgnorePatterns from '../load-ignore-patterns.js';
 import { javascriptFiles, jsonFiles, typescriptFiles, jestFiles } from './files.mjs';
 import jestConfig from './jest.mjs';
 import makeReactConfig from './react.mjs';
@@ -45,8 +46,6 @@ const debug = makeDebug( 'eslintrc/base' );
 const rootdir = fileURLToPath( new URL( '../../..', import.meta.url ) );
 
 const restrictedPaths = [
-	'lib/sites-list',
-	'lib/mixins/data-observe',
 	{
 		name: 'classnames',
 		message:
@@ -67,6 +66,7 @@ const restrictedPaths = [
 export function makeBaseConfig( configurl, opts = {} ) {
 	const basedir = path.dirname( fileURLToPath( configurl ) );
 
+	const extraCfgs = [];
 	let m;
 	if (
 		basedir.startsWith( rootdir ) &&
@@ -106,6 +106,33 @@ export function makeBaseConfig( configurl, opts = {} ) {
 				debug( `No auto-detected react for ${ configurl }: ${ e.message }` );
 			}
 		}
+
+		// Set `import/no-extraneous-dependencies` option `packageDir` for wp-build dirs with package.json files
+		extraCfgs.push(
+			...glob
+				.sync(
+					path.join(
+						rootdir,
+						'projects',
+						m.groups.slug,
+						'{packages,routes,widgets}/*/package.json'
+					)
+				)
+				.map( f => path.relative( basedir, path.dirname( f ) ) )
+				.filter( p => ! p.startsWith( '../' ) )
+				.map( p => ( {
+					files: javascriptFiles.map( v => [ p + '/**', v ] ),
+					rules: {
+						'import/no-extraneous-dependencies': [
+							'error',
+							{
+								packageDir: path.join( rootdir, 'projects', m.groups.slug ),
+								peerDependencies: true,
+							},
+						],
+					},
+				} ) )
+		);
 	}
 
 	let tsconfigPath = false;
@@ -139,8 +166,20 @@ export function makeBaseConfig( configurl, opts = {} ) {
 		path.join( rootdir, 'projects/js-packages/storybook/storybook/main.js' )
 	);
 
+	const ignorePatterns = loadIgnorePatterns( basedir, [ '.gitignore', '.eslintignore' ] );
+	if ( process.env.ESLINT_IGNORE_REQUIRED ) {
+		for ( const file of JSON.parse(
+			fs.readFileSync( path.join( rootdir, 'tools/eslint-excludelist.json' ) )
+		) ) {
+			const f = path.relative( basedir, path.resolve( rootdir, file ) );
+			if ( ! f.startsWith( '../' ) ) {
+				ignorePatterns.push( f );
+			}
+		}
+	}
+
 	return defineConfig(
-		globalIgnores( loadIgnorePatterns( basedir ) ),
+		globalIgnores( ignorePatterns ),
 
 		// Extended configs.
 		{
@@ -241,9 +280,7 @@ export function makeBaseConfig( configurl, opts = {} ) {
 				},
 			},
 			settings: {
-				'import/extensions': javascriptFiles
-					.map( v => v.replace( '**/*', '' ) )
-					.filter( v => v !== '.svelte' ),
+				'import/extensions': javascriptFiles.map( v => v.replace( '**/*', '' ) ),
 				'import/internal-regex': '^jetpack-js-tools/',
 				'import/resolver': {
 					typescript: {
@@ -252,7 +289,6 @@ export function makeBaseConfig( configurl, opts = {} ) {
 						alias: {
 							// These somehow confuse import/named (maybe they're outdated or incomplete?), alias them to nothing.
 							'@types/lodash': [ null ],
-							'@types/wordpress__block-editor': [ null ],
 						},
 					},
 				},
@@ -268,6 +304,8 @@ export function makeBaseConfig( configurl, opts = {} ) {
 				},
 			},
 			rules: {
+				'@wordpress/use-recommended-components': [ 'error', { allowUseWithCaution: true } ],
+
 				// Set domain from opts, with a bogus default in case it's omitted.
 				'@wordpress/i18n-text-domain': [
 					'error',
@@ -457,6 +495,17 @@ export function makeBaseConfig( configurl, opts = {} ) {
 			extends: [ 'json/recommended' ],
 		},
 
+		// composer.json files.
+		{
+			name: 'Composer.json',
+			files: [ '**/composer.json' ],
+			extends: [ eslintPluginComposerJson.configs.recommended ],
+			rules: {
+				// Maybe someday, but not yet.
+				'composer-json/require-properties': [ 'error', { authors: false } ],
+			},
+		},
+
 		// package.json files.
 		{
 			name: 'Package.json - base',
@@ -493,6 +542,8 @@ export function makeBaseConfig( configurl, opts = {} ) {
 			rules: {
 				'package-json/require-description': 'off',
 				'package-json/require-version': 'off',
+				// Sometimes we need four-point versions, which semver (and thus this rule) disallows.
+				'package-json/valid-version': 'off',
 				'package-json/require-license': 'off',
 			},
 		},
@@ -501,7 +552,9 @@ export function makeBaseConfig( configurl, opts = {} ) {
 		{
 			files: jestFiles,
 			extends: [ jestConfig ],
-		}
+		},
+
+		extraCfgs
 	);
 }
 

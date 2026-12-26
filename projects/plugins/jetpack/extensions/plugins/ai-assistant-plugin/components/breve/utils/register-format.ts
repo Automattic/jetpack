@@ -1,13 +1,15 @@
 /**
  * External dependencies
  */
+import { store as blockEditorStore } from '@wordpress/block-editor';
 import { getBlockContent, type Block as WPBlock } from '@wordpress/blocks';
 import { dispatch, select } from '@wordpress/data';
 import { registerFormatType, removeFormat, RichTextValue } from '@wordpress/rich-text';
-import md5 from 'crypto-js/md5';
+import md5 from 'md5';
 /**
  * Internal dependencies
  */
+import { getFeatureAvailability } from '../../../../../blocks/ai-assistant/lib/utils/get-feature-availability';
 import features from '../features';
 import registerEvents from '../features/events';
 import highlight from '../highlight/highlight';
@@ -21,14 +23,9 @@ import {
  * Types
  */
 import type { BreveDispatch, BreveFeature, BreveSelect } from '../types';
-import type { Block } from '@automattic/jetpack-ai-client';
 
 type RichTextFormatList = RichTextValue[ 'formats' ][ number ];
 type WPFormat = Parameters< typeof registerFormatType >[ 1 ];
-
-type CoreBlockEditorSelect = {
-	getBlock: ( clientId: string ) => Block;
-};
 
 export function getFormatName( featureName: string ) {
 	return `jetpack/ai-proofread-${ featureName }`;
@@ -77,7 +74,7 @@ export function registerBreveHighlight( feature: BreveFeature ) {
 			{ blockClientId, richTextIdentifier }
 		) {
 			return ( formats: Array< RichTextFormatList >, text: string ) => {
-				const { getBlock } = select( 'core/block-editor' ) as CoreBlockEditorSelect;
+				const { getBlock } = select( blockEditorStore );
 				const { getBlockMd5 } = select( breveStore ) as unknown as BreveSelect;
 				const { invalidateSuggestions, setBlockMd5 } = dispatch(
 					'jetpack/ai-breve'
@@ -102,7 +99,7 @@ export function registerBreveHighlight( feature: BreveFeature ) {
 						blockContent = getBlockContent( block as WPBlock );
 					}
 
-					const textMd5 = md5( blockContent ).toString();
+					const textMd5 = md5( blockContent );
 
 					if ( currentMd5 !== textMd5 ) {
 						ignoredList = [];
@@ -140,6 +137,12 @@ export function registerBreveHighlight( feature: BreveFeature ) {
 }
 
 export function registerBreveHighlights() {
+	// WordPress consults every registered format type on each RichText render, and
+	// ours reach the AI feature endpoint to decide what to highlight.
+	if ( ! getFeatureAvailability( 'ai-proofread-breve' ) ) {
+		return;
+	}
+
 	features.forEach( feature => {
 		registerBreveHighlight( feature );
 	} );

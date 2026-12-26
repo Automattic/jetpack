@@ -11,6 +11,7 @@ import { addQueryArgs } from '@wordpress/url';
 import { getApiErrorCode } from '../utils/api-error';
 import { statsProxyPath } from './constants';
 import { isResponse } from './is-response';
+import { scheduleProxyGet, shouldBatchProxyReads } from './proxy-scheduler';
 
 export type StatsProxyVersion = '1.1' | '1.2' | '2';
 
@@ -43,6 +44,9 @@ export type StatsProxyFetchParams< TBody = unknown > = {
 	 * otherwise silently miss the global-request handling.
 	 */
 	global?: boolean;
+	/** Batched reads sharing a group go out together, such as a widget's two periods. */
+	group?: string;
+	signal?: AbortSignal;
 };
 
 type ResolvedStatsProxyRequest = {
@@ -129,12 +133,6 @@ function resolveStatsProxyRequest( {
 	};
 }
 
-export function getStatsProxyPath(
-	request: Pick< StatsProxyFetchParams, 'version' | 'endpoint' | 'params' | 'global' >
-) {
-	return resolveStatsProxyRequest( request ).path;
-}
-
 const localNoticesPath = '/jetpack-premium-analytics/v1/notices';
 
 // WPCOM Simple has no local notices endpoint: requests use the WPCOM Stats
@@ -194,7 +192,7 @@ function isPlainErrorBody( body: unknown ): body is Record< string, unknown > {
  * @param response - The failed response.
  * @return The error value to throw.
  */
-async function normalizeErrorResponse( response: Response ): Promise< unknown > {
+export async function normalizeErrorResponse( response: Response ): Promise< unknown > {
 	const { status } = response;
 
 	let body: unknown;
@@ -293,6 +291,8 @@ export async function fetchStatsProxy< TResponse = unknown, TBody = unknown >( {
 	method = 'GET',
 	body,
 	global,
+	group,
+	signal,
 }: StatsProxyFetchParams< TBody > ): Promise< TResponse > {
 	const { path, global: isGlobal } = resolveStatsProxyRequest( {
 		version,
@@ -301,10 +301,15 @@ export async function fetchStatsProxy< TResponse = unknown, TBody = unknown >( {
 		global,
 	} );
 
+	if ( method === 'GET' && ! isSimpleSite() && shouldBatchProxyReads() ) {
+		return scheduleProxyGet< TResponse >( path, group, signal );
+	}
+
 	return fetchPreservingStatus< TResponse >( {
 		path,
 		method,
 		...( method === 'POST' ? { data: body } : {} ),
 		...( isGlobal ? { global: true } : {} ),
+		...( signal ? { signal } : {} ),
 	} );
 }

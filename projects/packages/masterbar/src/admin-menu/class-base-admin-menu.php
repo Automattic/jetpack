@@ -67,7 +67,9 @@ abstract class Base_Admin_Menu {
 	 * Base_Admin_Menu constructor.
 	 */
 	protected function __construct() {
-		$this->is_api_request = defined( 'REST_REQUEST' ) && REST_REQUEST || isset( $_SERVER['REQUEST_URI'] ) && str_starts_with( filter_var( wp_unslash( $_SERVER['REQUEST_URI'] ) ), '/?rest_route=%2Fwpcom%2Fv2%2Fadmin-menu' );
+		$rest_route           = wp_unslash( $_GET['rest_route'] ?? '' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$this->is_api_request = defined( 'REST_REQUEST' ) && REST_REQUEST
+			|| str_starts_with( wp_unslash( $_SERVER['REQUEST_URI'] ), '/?rest_route=%2Fwpcom%2Fv2%2Fadmin-menu' ) && is_string( $rest_route ) && str_starts_with( $rest_route, '/wpcom/v2/admin-menu' ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 		$this->domain         = ( new Status() )->get_site_suffix();
 
 		add_action( 'admin_menu', array( $this, 'reregister_menu_items' ), 99998 );
@@ -97,73 +99,6 @@ abstract class Base_Admin_Menu {
 		}
 
 		return static::$instances[ $class ];
-	}
-
-	/**
-	 * Updates the menu data of the given menu slug.
-	 *
-	 * @param string  $slug Slug of the menu to update.
-	 * @param ?string $url New menu URL. Defaults to null.
-	 * @param ?string $title New menu title. Defaults to null.
-	 * @param ?string $cap New menu capability. Defaults to null.
-	 * @param ?string $icon New menu icon. Defaults to null.
-	 * @param ?int    $position New menu position. Defaults to null.
-	 * @return bool Whether the menu has been updated.
-	 */
-	public function update_menu( $slug, $url = null, $title = null, $cap = null, $icon = null, $position = null ) {
-		global $menu, $submenu;
-
-		$menu_item     = null;
-		$menu_position = 0;
-
-		foreach ( $menu as $i => $item ) {
-			if ( $slug === $item[2] ) {
-				$menu_item     = $item;
-				$menu_position = $i;
-				break;
-			}
-		}
-
-		if ( ! $menu_item ) {
-			return false;
-		}
-
-		if ( $title ) {
-			$menu_item[0] = $title;
-			$menu_item[3] = esc_attr( $title );
-		}
-
-		if ( $cap ) {
-			$menu_item[1] = $cap;
-		}
-
-		// Change parent slug only if there are no submenus (the slug of the 1st submenu will be used if there are submenus).
-		if ( $url ) {
-			$this->hide_submenu_page( $slug, $slug );
-
-			if ( ! isset( $submenu[ $slug ] ) || ! $this->has_visible_items( $submenu[ $slug ] ) ) {
-				$menu_item[2] = $url;
-			}
-		}
-
-		if ( $icon ) {
-			$menu_item[4] = 'menu-top';
-			$menu_item[6] = $icon;
-		}
-
-		unset( $menu[ $menu_position ] );
-		if ( $position ) {
-			$menu_position = $position;
-		}
-		$this->set_menu_item( $menu_item, $menu_position );
-
-		// Only add submenu when there are other submenu items.
-		if ( $url && isset( $submenu[ $slug ] ) && $this->has_visible_items( $submenu[ $slug ] ) ) {
-			// @phan-suppress-next-line PhanTypeMismatchArgumentProbablyReal -- Core should ideally document null for no-callback arg. https://core.trac.wordpress.org/ticket/52539.
-			add_submenu_page( $slug, $menu_item[3], $menu_item[0], $menu_item[1], $url, null, 0 );
-		}
-
-		return true;
 	}
 
 	/**
@@ -219,7 +154,7 @@ abstract class Base_Admin_Menu {
 				$submenu_item[0] ?? '',
 				$submenu_item[1] ?? 'read',
 				$submenus_to_update[ $submenu_item[2] ],
-				null, // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal -- Core should ideally document null for no-callback arg. https://core.trac.wordpress.org/ticket/52539.
+				null, // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 				0 === $i ? 0 : $i + 1
 			);
 		}
@@ -326,21 +261,6 @@ abstract class Base_Admin_Menu {
 
 		// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 		$submenu [ $parent_slug ][ $index ][4] = $css_classes;
-	}
-
-	/**
-	 * Check if the menu has submenu items visible
-	 *
-	 * @param array $submenu_items The submenu items.
-	 * @return bool
-	 */
-	public function has_visible_items( $submenu_items ) {
-		$visible_items = array_filter(
-			$submenu_items,
-			array( $this, 'is_item_visible' )
-		);
-
-		return array() !== $visible_items;
 	}
 
 	/**

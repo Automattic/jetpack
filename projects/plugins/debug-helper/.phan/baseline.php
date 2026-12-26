@@ -9,18 +9,17 @@
  */
 return [
     // # Issue statistics:
-    // PhanUndeclaredClassMethod : 65+ occurrences
-    // PhanUndeclaredClassStaticProperty : 4 occurrences
-    // PhanUndeclaredClassConstant : 3 occurrences
+    // PhanUndeclaredClassMethod : 70+ occurrences
+    // PhanUndeclaredClassConstant : 8 occurrences
     // PhanUndeclaredConstantOfClass : 3 occurrences
     // PhanUndeclaredMethod : 3 occurrences
-    // PhanTypeMismatchArgument : 2 occurrences
     // PhanTypeMismatchReturnProbablyReal : 2 occurrences
     // PhanUndeclaredClass : 2 occurrences
     // PhanEmptyForeach : 1 occurrence
     // PhanNonClassMethodCall : 1 occurrence
     // PhanSuspiciousValueComparison : 1 occurrence
     // PhanTypeConversionFromArray : 1 occurrence
+    // PhanTypeMismatchArgument : 1 occurrence
     // PhanTypePossiblyInvalidDimOffset : 1 occurrence
     // PhanUndeclaredFunction : 1 occurrence
     // PhanUndeclaredTypeProperty : 1 occurrence
@@ -34,13 +33,12 @@ return [
         'modules/class-idc-simulator.php' => ['PhanUndeclaredClassMethod'],
         'modules/class-jetpack-sync-debug-helper.php' => ['PhanNonClassMethodCall'],
         'modules/class-modules-helper.php' => ['PhanUndeclaredClassMethod'],
-        'modules/class-protect-helper.php' => ['PhanUndeclaredClassMethod', 'PhanUndeclaredClassStaticProperty'],
+        'modules/class-protect-helper.php' => ['PhanUndeclaredClassConstant', 'PhanUndeclaredClassMethod'],
         'modules/class-scan-helper.php' => ['PhanSuspiciousValueComparison', 'PhanTypeConversionFromArray', 'PhanTypeMismatchReturnProbablyReal'],
         'modules/class-social-helper.php' => ['PhanUndeclaredClassMethod'],
         'modules/class-sync-data-settings-tester.php' => ['PhanTypePossiblyInvalidDimOffset', 'PhanUndeclaredClass'],
         'modules/class-waf-helper.php' => ['PhanTypeMismatchReturnProbablyReal', 'PhanUndeclaredClassConstant', 'PhanUndeclaredClassMethod'],
         'modules/class-wpcom-api-request-faker-module.php' => ['PhanUndeclaredClassMethod'],
-        'modules/class-wpcom-api-request-tracker-module.php' => ['PhanTypeMismatchArgument'],
         'modules/class-xmlrpc-logger.php' => ['PhanUndeclaredFunction'],
         'modules/inc/class-broken-token-connection-errors.php' => ['PhanTypeMismatchArgument', 'PhanUndeclaredClassMethod', 'PhanUndeclaredTypeProperty'],
     ],

@@ -5,7 +5,11 @@
  * @package automattic/jetpack
  */
 
+use Automattic\Jetpack\PremiumAnalytics\Classic_Stats;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversFunction;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 require_once JETPACK__PLUGIN_DIR . 'class-jetpack-stats-dashboard-widget.php';
 require_once JETPACK__PLUGIN_DIR . 'modules/stats.php';
@@ -14,8 +18,10 @@ require_once JETPACK__PLUGIN_DIR . 'modules/stats.php';
  * Tests for Jetpack::is_premium_analytics_enabled().
  *
  * @covers \Jetpack
+ * @covers ::stats_load
  */
 #[CoversClass( Jetpack::class )]
+#[CoversFunction( 'stats_load' )]
 class Jetpack_Premium_Analytics_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 
@@ -24,6 +30,9 @@ class Jetpack_Premium_Analytics_Test extends WP_UnitTestCase {
 	 */
 	public function set_up() {
 		parent::set_up();
+		Jetpack_Options::update_option( 'active_modules', array( 'stats' ) );
+		// A host such as wpcomsh may retire classic Stats, which turns the dashboard on regardless of the opt-in.
+		add_filter( 'jetpack_feature_flag_enabled_' . Classic_Stats::RETIRED_FLAG, '__return_false' );
 		self::reset_flag_cache();
 	}
 
@@ -32,8 +41,12 @@ class Jetpack_Premium_Analytics_Test extends WP_UnitTestCase {
 	 */
 	public function tear_down() {
 		delete_option( 'jetpack_premium_analytics_enabled' );
+		unregister_setting( 'general', 'jetpack_premium_analytics_enabled' );
+		Jetpack_Options::delete_option( 'active_modules' );
 		self::reset_flag_cache();
 		remove_action( 'jetpack_admin_menu', 'stats_admin_menu' );
+		remove_all_filters( 'jetpack_feature_flag_enabled_' . Classic_Stats::RETIRED_FLAG );
+		remove_all_filters( 'jetpack_premium_analytics_enabled' );
 		parent::tear_down();
 	}
 
@@ -115,48 +128,27 @@ class Jetpack_Premium_Analytics_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * An option value that is present but falsy is still off.
+	 * Off while the Stats module is inactive, without even consulting the flag; back once it is active again.
 	 */
-	public function test_disabled_by_a_falsy_option() {
-		update_option( 'jetpack_premium_analytics_enabled', 0 );
+	public function test_follows_the_stats_module() {
+		update_option( 'jetpack_premium_analytics_enabled', 1 );
+		Jetpack_Options::update_option( 'active_modules', array() );
 
-		$this->assertFalse( Jetpack::is_premium_analytics_enabled() );
-	}
-
-	/**
-	 * The filter wins over the option, in both directions.
-	 *
-	 * @param bool $option   Stored option value.
-	 * @param bool $filtered What the filter returns.
-	 * @param bool $expected Expected answer.
-	 * @dataProvider provide_filter_overrides
-	 */
-	#[PHPUnit\Framework\Attributes\DataProvider( 'provide_filter_overrides' )]
-	public function test_filter_overrides_the_option( $option, $filtered, $expected ) {
-		update_option( 'jetpack_premium_analytics_enabled', $option ? 1 : 0 );
-
-		$filter = function () use ( $filtered ) {
-			return $filtered;
+		$not_consulted = function () {
+			$this->fail( 'The flag must not be consulted while the Stats module is inactive.' );
 		};
-		add_filter( 'jetpack_premium_analytics_enabled', $filter );
+		add_filter( 'jetpack_premium_analytics_enabled', $not_consulted );
 
 		try {
-			$this->assertSame( $expected, Jetpack::is_premium_analytics_enabled() );
+			$this->assertFalse( Jetpack::is_premium_analytics_enabled() );
 		} finally {
-			remove_filter( 'jetpack_premium_analytics_enabled', $filter );
+			remove_filter( 'jetpack_premium_analytics_enabled', $not_consulted );
 		}
-	}
 
-	/**
-	 * Data for test_filter_overrides_the_option.
-	 *
-	 * @return array
-	 */
-	public static function provide_filter_overrides() {
-		return array(
-			'filter turns it on'  => array( false, true, true ),
-			'filter turns it off' => array( true, false, false ),
-		);
+		self::reset_flag_cache();
+		Jetpack_Options::update_option( 'active_modules', array( 'stats' ) );
+
+		$this->assertTrue( Jetpack::is_premium_analytics_enabled() );
 	}
 
 	/**
@@ -199,11 +191,13 @@ class Jetpack_Premium_Analytics_Test extends WP_UnitTestCase {
 			return false;
 		};
 		add_filter( 'jetpack_stats_dashboard_widget_show_to_user', $spy );
+		add_filter( 'jetpack_is_connection_ready', '__return_true', PHP_INT_MAX );
 
 		try {
 			Jetpack_Stats_Dashboard_Widget::wp_dashboard_setup();
 		} finally {
 			remove_filter( 'jetpack_stats_dashboard_widget_show_to_user', $spy );
+			remove_filter( 'jetpack_is_connection_ready', '__return_true', PHP_INT_MAX );
 		}
 
 		$this->assertTrue( $reached, 'wp_dashboard_setup() should reach its own visibility check regardless of the flag.' );
@@ -220,30 +214,100 @@ class Jetpack_Premium_Analytics_Test extends WP_UnitTestCase {
 			return false;
 		};
 		add_filter( 'jetpack_stats_dashboard_widget_show_to_user', $spy );
+		add_filter( 'jetpack_is_connection_ready', '__return_true', PHP_INT_MAX );
 
 		try {
 			Jetpack_Stats_Dashboard_Widget::wp_dashboard_setup();
 		} finally {
 			remove_filter( 'jetpack_stats_dashboard_widget_show_to_user', $spy );
+			remove_filter( 'jetpack_is_connection_ready', '__return_true', PHP_INT_MAX );
 		}
 
 		$this->assertTrue( $reached );
 	}
 
 	/**
-	 * The legacy Stats admin menu stays registered alongside Stats v2 instead of
-	 * being suppressed, on any site.
+	 * The classic Stats menu goes only once the page is retired and Stats v2 is there to replace it.
 	 *
-	 * Calling stats_load() also registers other hooks (pre_option_db_version,
-	 * the stats_array filter, the upgrade-nudges action) that this test
-	 * doesn't assert on and tear_down() doesn't remove — intentional, since
-	 * this test only cares about the admin menu.
+	 * Calling stats_load() also registers other hooks that tear_down() doesn't remove; only the menu matters here.
+	 *
+	 * @param bool $retired   Whether the classic page is retired.
+	 * @param bool $v2_on     What the `jetpack_premium_analytics_enabled` filter answers.
+	 * @param bool $kept      Whether the classic menu is registered.
+	 * @dataProvider provide_stats_admin_menu_cases
 	 */
-	public function test_stats_admin_menu_kept_when_enabled() {
-		update_option( 'jetpack_premium_analytics_enabled', 1 );
+	#[PHPUnit\Framework\Attributes\DataProvider( 'provide_stats_admin_menu_cases' )]
+	public function test_stats_admin_menu( $retired, $v2_on, $kept ) {
+		add_filter( 'jetpack_feature_flag_enabled_' . Classic_Stats::RETIRED_FLAG, $retired ? '__return_true' : '__return_false' );
+		add_filter( 'jetpack_premium_analytics_enabled', $v2_on ? '__return_true' : '__return_false' );
 
 		stats_load();
 
-		$this->assertNotFalse( has_action( 'jetpack_admin_menu', 'stats_admin_menu' ) );
+		$this->assertSame( $kept, false !== has_action( 'jetpack_admin_menu', 'stats_admin_menu' ) );
+	}
+
+	/**
+	 * Data for test_stats_admin_menu.
+	 *
+	 * @return array
+	 */
+	public static function provide_stats_admin_menu_cases() {
+		return array(
+			'kept alongside Stats v2'    => array( false, true, true ),
+			'retired'                    => array( true, true, false ),
+			'kept while Stats v2 is off' => array( true, false, true ),
+		);
+	}
+
+	/**
+	 * The opt-in is exposed while the dashboard is still off — it is the setting that turns it on,
+	 * so registering it behind the flag would leave nothing able to flip it.
+	 */
+	public function test_enablement_setting_is_registered_while_the_dashboard_is_off() {
+		$this->assertFalse( Jetpack::is_premium_analytics_enabled() );
+
+		Jetpack::register_premium_analytics_enablement_setting();
+
+		$this->assertArrayHasKey( 'jetpack_premium_analytics_enabled', get_registered_settings() );
+	}
+
+	/**
+	 * Stats v2 store tracking follows the WooCommerce Analytics module.
+	 *
+	 * @param array $modules  Active modules.
+	 * @param bool  $expected Whether store tracking stays on.
+	 * @dataProvider provide_store_tracking_cases
+	 */
+	#[PHPUnit\Framework\Attributes\DataProvider( 'provide_store_tracking_cases' )]
+	public function test_store_tracking_follows_the_woocommerce_analytics_module( $modules, $expected ) {
+		Jetpack_Options::update_option( 'active_modules', $modules );
+
+		$this->assertSame( $expected, Jetpack::premium_analytics_store_tracking_enabled( true ) );
+	}
+
+	/**
+	 * Data for test_store_tracking_follows_the_woocommerce_analytics_module.
+	 *
+	 * @return array
+	 */
+	public static function provide_store_tracking_cases() {
+		return array(
+			'module off' => array( array( 'stats' ), false ),
+			'module on'  => array( array( 'stats', 'woocommerce-analytics' ), true ),
+		);
+	}
+
+	/**
+	 * The module does not apply once the WooCommerce Analytics plugin loads the package; `WC_ANALYTICS` cannot be undefined.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_store_tracking_ignores_the_module_when_the_woocommerce_analytics_plugin_loads_the_package() {
+		define( 'WC_ANALYTICS', true );
+
+		$this->assertTrue( Jetpack::premium_analytics_store_tracking_enabled( true ) );
 	}
 }

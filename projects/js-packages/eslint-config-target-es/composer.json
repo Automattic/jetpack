@@ -1,12 +1,8 @@
 {
 	"name": "automattic/eslint-config-target-es",
+	"description": "ESLint sharable config to activate eslint-plugin-es-x checks based on browserslist targets.",
+	"license": "MIT",
 	"type": "library",
-	"license": "GPL-2.0-or-later",
-	"require": {},
-	"scripts": {
-		"test-js": "pnpm run test",
-		"test-js-coverage": "pnpm run test-coverage"
-	},
 	"repositories": [
 		{
 			"type": "path",
@@ -19,11 +15,14 @@
 	"minimum-stability": "dev",
 	"prefer-stable": true,
 	"extra": {
-		"autotagger": true,
-		"npmjs-autopublish": true,
-		"mirror-repo": "Automattic/eslint-config-target-es",
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/eslint-config-target-es/compare/${old}...${new}"
-		}
+		},
+		"mirror-repo": "Automattic/eslint-config-target-es",
+		"npmjs-autopublish": true
+	},
+	"scripts": {
+		"test-js": "pnpm run test",
+		"test-js-coverage": "pnpm run test-coverage"
 	}
 }

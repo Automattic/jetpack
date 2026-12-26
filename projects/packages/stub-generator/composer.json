@@ -1,8 +1,8 @@
 {
 	"name": "automattic/jetpack-stub-generator",
 	"description": "Extract stubs for specific functions/classes/etc from a codebase.",
-	"type": "project",
 	"license": "GPL-2.0-or-later",
+	"type": "project",
 	"keywords": [
 		"stub",
 		"generator",
@@ -18,26 +18,9 @@
 		"symfony/console": "^5.4 || ^6.4 || ^7.1"
 	},
 	"require-dev": {
-		"yoast/phpunit-polyfills": "^4.0.0",
-		"automattic/phpunit-select-config": "@dev"
+		"automattic/phpunit-select-config": "@dev",
+		"yoast/phpunit-polyfills": "^4.0.0"
 	},
-	"autoload": {
-		"psr-4": {
-			"Automattic\\Jetpack\\StubGenerator\\": "src/"
-		}
-	},
-	"scripts": {
-		"phpunit": [
-			"phpunit-select-config phpunit.#.xml.dist --colors=always"
-		],
-		"test-php": "@composer phpunit",
-		"test-php-coverage": "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\"",
-		"post-install-cmd": "rm -f vendor/bin/jetpack-stub-generator && ln -s ../../bin/local-jetpack-stub-generator vendor/bin/jetpack-stub-generator",
-		"post-update-cmd": "rm -f vendor/bin/jetpack-stub-generator && ln -s ../../bin/local-jetpack-stub-generator vendor/bin/jetpack-stub-generator"
-	},
-	"bin": [
-		"bin/jetpack-stub-generator"
-	],
 	"repositories": [
 		{
 			"type": "path",
@@ -49,10 +32,17 @@
 	],
 	"minimum-stability": "dev",
 	"prefer-stable": true,
+	"autoload": {
+		"psr-4": {
+			"Automattic\\Jetpack\\StubGenerator\\": "src/"
+		}
+	},
+	"bin": [
+		"bin/jetpack-stub-generator"
+	],
 	"extra": {
-		"autotagger": true,
 		"branch-alias": {
-			"dev-trunk": "2.1.x-dev"
+			"dev-trunk": "2.2.x-dev"
 		},
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/jetpack-stub-generator/compare/v${old}...v${new}"
@@ -61,5 +51,14 @@
 		"version-constants": {
 			"::VERSION": "src/Application.php"
 		}
+	},
+	"scripts": {
+		"post-install-cmd": "rm -f vendor/bin/jetpack-stub-generator && ln -s ../../bin/local-jetpack-stub-generator vendor/bin/jetpack-stub-generator",
+		"post-update-cmd": "rm -f vendor/bin/jetpack-stub-generator && ln -s ../../bin/local-jetpack-stub-generator vendor/bin/jetpack-stub-generator",
+		"phpunit": [
+			"phpunit-select-config phpunit.#.xml.dist --colors=always"
+		],
+		"test-php": "@composer phpunit",
+		"test-php-coverage": "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\""
 	}
 }

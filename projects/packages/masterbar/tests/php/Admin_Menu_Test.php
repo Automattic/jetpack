@@ -23,7 +23,6 @@ require_once __DIR__ . '/data/admin-menu.php';
  */
 #[CoversClass( Admin_Menu::class )]
 class Admin_Menu_Test extends TestCase {
-	use \Yoast\PHPUnitPolyfills\Polyfills\AssertionRenames;
 
 	/**
 	 * Menu data fixture.
@@ -128,18 +127,6 @@ class Admin_Menu_Test extends TestCase {
 		static::$admin_menu->add_appearance_menu();
 
 		$this->assertSame( 'https://wordpress.com/themes/' . static::$domain, array_shift( $submenu['themes.php'] )[2] );
-	}
-
-	/**
-	 * Tests add_plugins_menu
-	 */
-	public function test_add_plugins_menu() {
-		global $menu, $submenu;
-
-		static::$admin_menu->add_plugins_menu();
-
-		$this->assertSame( 'https://wordpress.com/plugins/' . static::$domain, $menu[65][2] );
-		$this->assertFalse( self::$admin_menu->has_visible_items( $submenu['plugins.php'] ) );
 	}
 
 	/**

@@ -12,12 +12,12 @@ class Request {
 	private static $current_request = null;
 
 	/**
-	 * @var string - The normalized path for the current request. This is not sanitized. Only to be used for comparison purposes.
+	 * @var string|false - The normalized path for the current request. This is not sanitized. Only to be used for comparison purposes.
 	 */
 	private $request_uri = false;
 
 	/**
-	 * @var array - The GET parameters and cookies for the current request. Everything considered in the cache key.
+	 * @var array - The GET parameters, cookies and scheme of the current request. Everything considered in the cache key.
 	 */
 	private $request_parameters;
 
@@ -36,6 +36,8 @@ class Request {
 				array(
 					'cookies' => $_COOKIE,
 					'get'     => $_GET,    // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.NonceVerification.Recommended
+					// Pages render absolute URLs with the request's scheme, so HTTP and HTTPS need separate copies.
+					'ssl'     => is_ssl(),
 				)
 			);
 		}
@@ -55,7 +57,7 @@ class Request {
 	/**
 	 * Returns the parameters for the current request.
 	 *
-	 * @return array The parameters for the current request, made up of cookies and get parameters.
+	 * @return array The parameters for the current request, made up of cookies, GET parameters and whether it is HTTPS.
 	 */
 	public function get_parameters() {
 		/**
@@ -63,7 +65,7 @@ class Request {
 		 *
 		 * @since 3.8.0
 		 *
-		 * @param array $parameters The parameters for the current request, made up of cookies and get parameters.
+		 * @param array $parameters The parameters for the current request, made up of cookies, GET parameters and whether it is HTTPS.
 		 */
 		return apply_filters( 'jetpack_boost_cache_parameters', $this->request_parameters );
 	}
@@ -135,6 +137,10 @@ class Request {
 	 * @return bool
 	 */
 	public function is_cacheable() {
+		if ( false === $this->request_uri ) {
+			return false;
+		}
+
 		/**
 		 * Determines if the request is considered cacheable.
 		 *

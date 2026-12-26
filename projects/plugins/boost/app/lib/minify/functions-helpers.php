@@ -9,6 +9,12 @@ use Automattic\Jetpack_Boost\Modules\Module;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Minify\Minify_CSS;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Minify\Minify_JS;
 
+// Version of the rules deciding what the minify caches may hold. Bump it in any release that changes
+// those rules, or bundles built under the old rules stay in place until cleanup removes them.
+// A script-only change raises jetpack_boost_minify_list_cache_buster() instead, because raising
+// this also empties the stylesheet caches.
+const JETPACK_BOOST_MINIFY_CACHE_RULES_VERSION = 1;
+
 /**
  * Get an extra cache key for requests. We can manually bump this when we want
  * to ensure a new version of Jetpack Boost never reuses old cached URLs.
@@ -20,6 +26,26 @@ function jetpack_boost_minify_cache_buster() {
 	// after upgrade. Changing the buster invalidates those cache keys and forces a
 	// rebuild through the new structural-validation/fallback path.
 	return 2;
+}
+
+/**
+ * Get the cache buster for a list of files, so script bundles can get new URLs without
+ * rebuilding stylesheet bundles.
+ *
+ * @since $$next-version$$
+ *
+ * @param string[] $paths File paths in list order. A list holds files of one type.
+ *
+ * @return int|string
+ */
+function jetpack_boost_minify_list_cache_buster( $paths ) {
+	if ( ! str_ends_with( (string) reset( $paths ), '.js' ) ) {
+		return jetpack_boost_minify_cache_buster();
+	}
+
+	// Raise the number after -js to give script bundles new URLs. js1: script bundles built by
+	// earlier versions could hold scripts the minifier had broken.
+	return jetpack_boost_minify_cache_buster() . '-js1';
 }
 
 /**
@@ -40,6 +66,37 @@ function jetpack_boost_minify_cache_buster() {
  */
 function jetpack_boost_page_optimize_is_already_minified( $fullpath ) {
 	return (bool) preg_match( '/\.min\.(css|js)$/', (string) $fullpath );
+}
+
+/**
+ * Whether a script's content is already minified, though its name does not say so.
+ *
+ * Re-minifying it saves almost nothing and the bundled minifier can break it. Lines of 500+
+ * bytes must hold over half its bytes; source map comment lines are not counted.
+ *
+ * @since $$next-version$$
+ *
+ * @param string $js The script's content.
+ *
+ * @return bool
+ */
+function jetpack_boost_page_optimize_is_minified_js( $js ) {
+	$code_bytes      = 0;
+	$long_line_bytes = 0;
+
+	foreach ( explode( "\n", (string) $js ) as $line ) {
+		if ( preg_match( '~^\s*//[#@]\s*sourceMappingURL=~', $line ) ) {
+			continue;
+		}
+
+		$length      = strlen( $line );
+		$code_bytes += $length;
+		if ( $length >= 500 ) {
+			$long_line_bytes += $length;
+		}
+	}
+
+	return $long_line_bytes * 2 > $code_bytes;
 }
 
 /**
@@ -79,6 +136,24 @@ function jetpack_boost_minify_cron_cache_cleanup() {
 
 	jetpack_boost_legacy_minify_cache_cleanup();
 	jetpack_boost_minify_cache_cleanup();
+}
+
+/**
+ * Empty both minify caches once for each cache rules version, across a multisite network.
+ *
+ * Bundles built under older rules may not meet the current ones, and the web server serves static
+ * files without checking them. Legacy files may sit under keys the current code no longer reads.
+ */
+function jetpack_boost_minify_empty_caches_for_rules() {
+	// Options read back as strings once stored.
+	if ( (int) get_site_option( 'jetpack_boost_minify_cache_rules_applied' ) === JETPACK_BOOST_MINIFY_CACHE_RULES_VERSION ) {
+		return;
+	}
+
+	update_site_option( 'jetpack_boost_minify_cache_rules_applied', JETPACK_BOOST_MINIFY_CACHE_RULES_VERSION );
+
+	jetpack_boost_legacy_minify_cache_cleanup( 0 );
+	jetpack_boost_minify_cache_cleanup( 0 );
 }
 
 /**
@@ -439,7 +514,7 @@ function jetpack_boost_page_optimize_cache_bust_mtime( $path, $siteurl ) {
 	// Absolute paths should dump the path component of siteurl.
 	if ( str_starts_with( $path, '/' ) ) {
 		$parts   = wp_parse_url( $siteurl );
-		$siteurl = $parts['scheme'] . '://' . $parts['host'];
+		$siteurl = $parts['scheme'] . '://' . $parts['host'] . ( isset( $parts['port'] ) ? ':' . $parts['port'] : '' );
 	}
 
 	$url = $siteurl . $path;
@@ -617,7 +692,7 @@ function jetpack_boost_page_optimize_generate_concat_path( $url_paths, $dependen
 	}
 
 	$file_paths = new File_Paths();
-	$file_paths->set( $paths, $mtime, jetpack_boost_minify_cache_buster() );
+	$file_paths->set( $paths, $mtime, jetpack_boost_minify_list_cache_buster( (array) $url_paths ) );
 	$file_paths->store();
 
 	return $file_paths->get_cache_id();

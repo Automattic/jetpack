@@ -2,15 +2,21 @@ import { useAnalytics, useModuleStatus } from '@automattic/jetpack-shared-extens
 import { store as blockEditorStore } from '@wordpress/block-editor';
 import { createBlock } from '@wordpress/blocks';
 import { useCommandLoader } from '@wordpress/commands';
-import { Path, SVG } from '@wordpress/components';
 import { useSelect, useDispatch } from '@wordpress/data';
 import { store as editorStore } from '@wordpress/editor';
 import { useMemo, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { people } from '@wordpress/icons';
+import { Path, SVG } from '@wordpress/primitives';
 import PlansSetupDialog from '../../shared/components/plans-setup-dialog';
 import { accessOptions } from '../../shared/memberships/constants';
 import { useSetAccess } from '../../shared/memberships/settings';
+import { usePaywallAccess } from '../../shared/memberships/use-paywall-access';
+import {
+	getAskAdminForPaidText,
+	getPaidAccessState,
+	getPaidPlanLink,
+} from '../../shared/memberships/utils';
 import paywallMeta from '../paywall/block.json';
 
 function CommandPalette() {
@@ -42,12 +48,25 @@ function CommandPalette() {
 		};
 	} );
 
+	const { isPaidAvailable } = getPaidAccessState( { stripeConnectUrl, hasTierPlans } );
+
+	/**
+	 * Set the post's access level, or explain how to set up paid subscribers first.
+	 *
+	 * @param {string} value - The access level.
+	 * @return {boolean} Whether the access level was set.
+	 */
 	function selectAccess( value ) {
-		if ( accessOptions.paid_subscribers.key === value && ( stripeConnectUrl || ! hasTierPlans ) ) {
-			setShowDialog( true );
-			return;
+		if ( accessOptions.paid_subscribers.key === value && ! isPaidAvailable ) {
+			if ( getPaidPlanLink( hasTierPlans ) ) {
+				setShowDialog( true );
+			} else {
+				createInfoNotice( getAskAdminForPaidText(), { type: 'snackbar' } );
+			}
+			return false;
 		}
 		setAccess( value );
+		return true;
 	}
 
 	function removePaywallBlock() {
@@ -86,6 +105,7 @@ function CommandPalette() {
 	}
 
 	function useSubscriptionsCommandLoader() {
+		const { blocked } = usePaywallAccess();
 		// Check for editor context
 		const { postType, isLoading } = useSelect( select => {
 			const { getCurrentPostType } = select( editorStore );
@@ -100,7 +120,7 @@ function CommandPalette() {
 		// Create the commands.
 		const commands = useMemo( () => {
 			// Don't register commands
-			if ( postType !== 'post' || ! isModuleActive ) {
+			if ( postType !== 'post' || ! isModuleActive || blocked ) {
 				return [];
 			}
 
@@ -111,8 +131,11 @@ function CommandPalette() {
 					icon: paywallIcon,
 					callback: ( { close } ) => {
 						tracks.recordEvent( 'jetpack_editor_command_palette_access_paid_click' );
+						if ( ! selectAccess( accessOptions.paid_subscribers.key ) ) {
+							close();
+							return;
+						}
 						addPaywallBlock();
-						selectAccess( accessOptions.paid_subscribers.key );
 
 						createInfoNotice( __( 'Post limited to paid subscribers only.', 'jetpack' ), {
 							id: 'jetpack/subscriptions-access-paid/notice',
@@ -150,9 +173,17 @@ function CommandPalette() {
 					callback: ( { close } ) => {
 						tracks.recordEvent( 'jetpack_editor_command_palette_access_everyone_click' );
 						removePaywallBlock();
+						if ( getBlocksByName( paywallBlockName ).length ) {
+							createInfoNotice(
+								__( 'Remove the Paywall block before choosing Everyone.', 'jetpack' ),
+								{ type: 'snackbar' }
+							);
+							close();
+							return;
+						}
 						selectAccess( accessOptions.everybody.key );
 
-						createInfoNotice( __( 'Post made accesible to everyone.', 'jetpack' ), {
+						createInfoNotice( __( 'Post made accessible to everyone.', 'jetpack' ), {
 							id: 'jetpack/subscriptions-access-everyone/notice',
 							type: 'snackbar',
 						} );
@@ -161,7 +192,7 @@ function CommandPalette() {
 					},
 				},
 			];
-		}, [ postType ] );
+		}, [ postType, blocked ] );
 
 		return {
 			commands,

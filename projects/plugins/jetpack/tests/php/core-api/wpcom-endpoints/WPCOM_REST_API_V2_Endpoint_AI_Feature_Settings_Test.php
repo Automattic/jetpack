@@ -16,13 +16,9 @@ use Automattic\Jetpack\Modules;
 use Automattic\Jetpack\Search\Plan as Search_Plan;
 use Automattic\Jetpack\Status\Cache as StatusCache;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 require_once dirname( __DIR__, 2 ) . '/lib/Jetpack_REST_TestCase.php';
-// Defines the is_image_studio_enabled() predicate the feature_clip availability
-// reads (shared environment plus the image editor toggle). The endpoint falls
-// back to available when it is absent, so it has to be loaded here for these
-// assertions to exercise the predicate at all.
-require_once JETPACK__PLUGIN_DIR . '/extensions/plugins/image-studio/image-studio.php';
 
 /**
  * Class WPCOM_REST_API_V2_Endpoint_AI_Feature_Settings_Test
@@ -94,6 +90,8 @@ class WPCOM_REST_API_V2_Endpoint_AI_Feature_Settings_Test extends Jetpack_REST_T
 
 		remove_filter( 'jetpack_offline_mode', '__return_true' );
 		StatusCache::clear();
+		// Module overrides are cached per request, which spans the whole test run.
+		Jetpack_Modules_Overrides::instance()->clear_cache();
 		\Jetpack_Options::delete_option( array( 'master_user', 'user_tokens' ) );
 		( new Connection_Manager( 'jetpack' ) )->reset_connection_status();
 
@@ -164,9 +162,9 @@ class WPCOM_REST_API_V2_Endpoint_AI_Feature_Settings_Test extends Jetpack_REST_T
 			static function ( $modules ) use ( $active ) {
 				$modules = array_diff( (array) $modules, array( 'seo-tools' ) );
 				if ( $active ) {
-					$modules[] = 'seo-tools';
+					$modules = array_merge( $modules, array( 'seo-tools', 'seo-dashboard' ) );
 				}
-				return array_values( $modules );
+				return array_values( array_unique( $modules ) );
 			}
 		);
 	}
@@ -209,7 +207,7 @@ class WPCOM_REST_API_V2_Endpoint_AI_Feature_Settings_Test extends Jetpack_REST_T
 	 * satisfied the row is available.
 	 *
 	 * Positive-entitlement is asserted on the self-hosted flavor only. On
-	 * WordPress.com Atomic (wpcomsh) `advanced-seo` is a registered wpcom
+	 * WordPress.com Atomic (wpcomsh) `ai-seo-enhancer` is a registered wpcom
 	 * feature, so Current_Plan::supports() resolves it through the real
 	 * wpcom_site_has_feature() purchase lookup rather than the
 	 * `jetpack_active_plan` filter set here; forcing a matching purchase would
@@ -262,18 +260,20 @@ class WPCOM_REST_API_V2_Endpoint_AI_Feature_Settings_Test extends Jetpack_REST_T
 	}
 
 	/**
-	 * Input 3 on a free plan: the row follows `advanced-seo`, which sits in the
-	 * free plan's supports list, so it is offered wherever SEO tools run. The
-	 * row governs user-initiated suggestions as well as automatic generation,
-	 * and only the automatic half needs the higher `ai-seo-enhancer` tier.
+	 * Manual SEO eligibility does not make the AI SEO settings row available.
 	 */
-	public function test_seo_row_available_on_a_free_plan() {
+	public function test_seo_row_requires_enhancer_even_with_a_sidebar_host() {
 		wp_set_current_user( self::$admin_id );
 
 		self::set_seo_tools_active( true );
 		self::set_plan( 'jetpack_free' );
+		add_filter( 'jetpack_ai_sidebar_enabled', '__return_true', 99 );
 
-		$this->assertTrue( $this->get_seo_available() );
+		try {
+			$this->assertFalse( $this->get_seo_available() );
+		} finally {
+			remove_filter( 'jetpack_ai_sidebar_enabled', '__return_true', 99 );
+		}
 	}
 
 	/**
@@ -287,63 +287,59 @@ class WPCOM_REST_API_V2_Endpoint_AI_Feature_Settings_Test extends Jetpack_REST_T
 	}
 
 	/**
-	 * Read `features.feature_clip.available` off a fresh GET.
-	 *
-	 * @return bool
+	 * @dataProvider provide_seo_site_data
+	 * @param object|WP_Error $site_data Site record returned by the connection manager.
+	 * @param bool            $expected Whether the SEO settings link is available.
 	 */
-	private function get_feature_clip_available() {
-		return $this->dispatch( 'GET' )->get_data()['features']['feature_clip']['available'];
+	#[DataProvider( 'provide_seo_site_data' )]
+	public function test_can_manage_seo_uses_site_features( $site_data, $expected ) {
+		wp_set_current_user( self::$admin_id );
+		self::connect_owner();
+		self::set_plan( 'vip' );
+		$mock = \Patchwork\redefine( Connection_Manager::class . '::get_connected_site_data', \Patchwork\always( $site_data ) );
+
+		try {
+			$this->assertSame( $expected, $this->dispatch( 'GET' )->get_data()['features']['ai_seo']['can_manage'] );
+		} finally {
+			if ( null !== $mock ) {
+				\Patchwork\restore( $mock );
+			}
+		}
 	}
 
 	/**
-	 * A normal environment — connected owner, master switch on — offers Feature
-	 * Clip, so the row is available.
+	 * @return array Site records and expected SEO settings access.
 	 */
-	public function test_feature_clip_available_in_normal_environment() {
-		wp_set_current_user( self::$admin_id );
-		self::connect_owner();
-		self::set_ai_module_active( true );
-
-		$this->assertTrue( $this->get_feature_clip_available() );
+	public static function provide_seo_site_data() {
+		return array(
+			'active SEO feature'     => array( json_decode( '{"plan":{"features":{"active":["advanced-seo"]}}}' ), true ),
+			'excluded SEO feature'   => array( json_decode( '{"plan":{"features":{"active":["ai-seo-enhancer"]}}}' ), false ),
+			'available but inactive' => array( json_decode( '{"plan":{"features":{"available":["advanced-seo"],"active":[]}}}' ), false ),
+			'missing features'       => array( new stdClass(), false ),
+			'malformed features'     => array( json_decode( '{"plan":{"features":{"active":"advanced-seo"}}}' ), false ),
+			'request failed'         => array( new WP_Error( 'request_failed' ), false ),
+		);
 	}
 
 	/**
-	 * The master switch is the first check inside the Image Studio environment
-	 * predicate: with it off nothing about Image Studio loads, so the row is
-	 * unavailable.
+	 * Disconnected sites must not request the WordPress.com site record.
 	 */
-	public function test_feature_clip_unavailable_when_environment_gate_fails() {
+	public function test_cannot_manage_seo_without_a_connection() {
 		wp_set_current_user( self::$admin_id );
-		self::connect_owner();
+		$mock = \Patchwork\redefine(
+			Connection_Manager::class . '::get_connected_site_data',
+			function () {
+				$this->fail( 'Disconnected sites must not request site data.' );
+			}
+		);
 
-		// Master enforcement only runs on internal testing environments.
-		$_SERVER['A8C_PROXIED_REQUEST'] = '1';
-
-		// Off-Simple the master is the `ai` module; turn it off.
-		self::set_ai_module_active( false );
-
-		$this->assertFalse( $this->get_feature_clip_available() );
-	}
-
-	/**
-	 * Feature Clip is nested under the image editor: with the image editor
-	 * toggle off, availability reports false. The settings page keys the greyed
-	 * (but still visible) nested clip row off this field.
-	 */
-	public function test_feature_clip_unavailable_when_image_editor_off() {
-		wp_set_current_user( self::$admin_id );
-		self::connect_owner();
-		self::set_ai_module_active( true );
-
-		// The owned toggles only apply on internal testing environments.
-		$_SERVER['A8C_PROXIED_REQUEST'] = '1';
-
-		update_option( Jetpack_AI_Settings::FEATURE_OPTIONS['image_editor'], false );
-
-		$data = $this->dispatch( 'GET' )->get_data();
-
-		$this->assertFalse( $data['features']['image_editor']['enabled'] );
-		$this->assertFalse( $data['features']['feature_clip']['available'] );
+		try {
+			$this->assertFalse( $this->dispatch( 'GET' )->get_data()['features']['ai_seo']['can_manage'] );
+		} finally {
+			if ( null !== $mock ) {
+				\Patchwork\restore( $mock );
+			}
+		}
 	}
 
 	/**
@@ -440,6 +436,8 @@ class WPCOM_REST_API_V2_Endpoint_AI_Feature_Settings_Test extends Jetpack_REST_T
 		// The automatic-generation option keeps its own surfaces; the settings
 		// page only carries the AI SEO row.
 		$this->assertArrayNotHasKey( 'seo_enhancer', $features );
+		// Video clip generation was removed.
+		$this->assertArrayNotHasKey( 'feature_clip', $features );
 		$this->assertFalse( $features['ai_search']['enabled'] );
 		// No paid Search product in the test environment.
 		$this->assertTrue( $features['ai_search']['requires_upgrade'] );
@@ -590,6 +588,20 @@ class WPCOM_REST_API_V2_Endpoint_AI_Feature_Settings_Test extends Jetpack_REST_T
 		// The automatic-generation option is owned by the Traffic page and the SEO
 		// dashboard: this endpoint no longer writes it.
 		$this->assertFalse( (bool) get_option( 'ai_seo_enhancer_enabled', false ) );
+	}
+
+	/**
+	 * An explicit `{ enabled: null }` is a present value (sanitizes to false),
+	 * not an absent key — it must still write, not be skipped as absent.
+	 */
+	public function test_post_enabled_null_writes_false() {
+		wp_set_current_user( self::$admin_id );
+		$_SERVER['A8C_PROXIED_REQUEST'] = '1';
+		update_option( Jetpack_AI_Settings::FEATURE_OPTIONS['writing_assistant'], true );
+
+		$this->dispatch( 'POST', array( 'features' => array( 'writing_assistant' => array( 'enabled' => null ) ) ) );
+
+		$this->assertFalse( Jetpack_AI_Settings::is_feature_enabled( 'writing_assistant' ) );
 	}
 
 	/**

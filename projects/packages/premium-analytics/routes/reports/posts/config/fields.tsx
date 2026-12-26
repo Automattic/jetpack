@@ -3,66 +3,130 @@
  */
 import {
 	useSiteHomeUrl,
-	type StatsArchivesComparisonItem,
-	type StatsArchivesItem,
+	type PostThumbnailUrls,
 	type StatsTopPostsComparisonItem,
 } from '@jetpack-premium-analytics/data';
-import { Link as UiLink } from '@jetpack-premium-analytics/externals';
-import { createReportOriginSearch, pickReportDateParams } from '@jetpack-premium-analytics/routing';
+import {
+	createReportOriginSearch,
+	pickReportNavigationParams,
+} from '@jetpack-premium-analytics/routing';
 import { safeHttpUrl } from '@jetpack-premium-analytics/ui';
-import { MetricWithComparison, PostTitleLink } from '@jetpack-premium-analytics/widgets-toolkit';
+import {
+	ExternalLink,
+	MetricWithComparison,
+	PostTitleLink,
+	REPORT_TITLE_LINK_CLASS_NAMES,
+	ReportThumbnail,
+} from '@jetpack-premium-analytics/widgets-toolkit';
 import { __ } from '@wordpress/i18n';
+import { page as pageIcon, post as postIcon } from '@wordpress/icons';
 import { useSearch } from '@wordpress/route';
-import { useMemo } from 'react';
+import { createContext, memo, useContext, useMemo, type JSX } from 'react';
+/**
+ * Internal dependencies
+ */
 import type { ReportPostsTabId } from './tabs';
 import type { Field } from '@jetpack-premium-analytics/externals';
+import type { ArchiveRow } from '@jetpack-premium-analytics/widgets-toolkit';
 
 const VIEWS_DATA_FORMAT = {
 	type: 'number',
 	options: { decimals: 0, useMultipliers: false },
 } as const;
 
-/**
- * Render a post row's title. Rows with an ID drill into the internal post/page
- * detail page, carrying the report's current date window so the detail page
- * opens on the range being inspected; the public URL is the external fallback
- * for rows without one.
- *
- * The API sends no URL for homepage rows, so they fall back to the site home
- * resolved from core settings. They never take the detail page: the homepage
- * is not a single post.
- *
- * @param props               - Component props.
- * @param props.item          - The posts report row.
- * @param props.originSection - The active Posts & Pages report tab.
- * @return The linked or plain post title.
- */
-function PostTitle( {
-	item,
-	originSection,
-}: {
+/** Link context every post title shares, resolved once per table rather than once per row. */
+export type PostTitleLinks = {
+	detailSearch: Record< string, unknown >;
+	homeUrl?: string;
+};
+
+type PostTitleProps = {
 	item: StatsTopPostsComparisonItem;
-	originSection: ReportPostsTabId;
-} ) {
+	links: PostTitleLinks;
+};
+
+/**
+ * Resolve the post titles' link context: the report's date window for the detail page, and the
+ * site home for the homepage row.
+ *
+ * @param originSection - The active Posts & Pages report tab.
+ * @return The shared title link context.
+ */
+export function usePostTitleLinks( originSection: ReportPostsTabId ): PostTitleLinks {
 	const search = useSearch( { strict: false } ) as Record< string, unknown > | undefined;
-	const detailSearch = useMemo(
-		() => ( {
-			...pickReportDateParams( search ),
-			...createReportOriginSearch( 'posts', originSection ),
-		} ),
-		[ search, originSection ]
-	);
 	const homeUrl = useSiteHomeUrl();
 
+	return useMemo(
+		() => ( {
+			detailSearch: {
+				...pickReportNavigationParams( search ),
+				...createReportOriginSearch( 'posts', originSection ),
+			},
+			homeUrl,
+		} ),
+		[ search, originSection, homeUrl ]
+	);
+}
+
+/**
+ * Render a post row's title. Rows with an ID drill into the internal post/page
+ * detail page, carrying the report's current date window for its breadcrumbs
+ * to return to; the public URL is the external fallback for rows without one.
+ *
+ * The API sends no URL for homepage rows, so they take the site's home URL from
+ * the page. They never take the detail page: the homepage is not a single post.
+ *
+ * @param {PostTitleProps} props - Component props.
+ * @return The linked or plain post title.
+ */
+function PostTitle( { item, links }: PostTitleProps ): JSX.Element {
+	const { detailSearch, homeUrl } = links;
 	const isHomepage = item.type === 'homepage';
 	const title = String( item.label ?? '' );
 
 	return (
 		<PostTitleLink
 			id={ isHomepage ? undefined : item.id }
+			postType={ String( item.type ?? '' ) }
 			label={ title }
 			link={ isHomepage ? homeUrl : item.link }
 			search={ detailSearch }
+			classNames={ REPORT_TITLE_LINK_CLASS_NAMES }
+			title={ title }
+		/>
+	);
+}
+
+// DataViews re-renders every mounted row, each item a fresh copy, whenever a batch mounts; the
+// title link builds a router location per row, so skip it while what it shows is unchanged.
+const MemoizedPostTitle = memo(
+	PostTitle,
+	( previous, next ) =>
+		previous.links === next.links &&
+		previous.item.id === next.item.id &&
+		previous.item.label === next.item.label &&
+		previous.item.link === next.item.link &&
+		previous.item.type === next.item.type
+);
+
+// Thumbnails resolve as rows mount; read them from context so a new one does not rebuild the
+// fields, which DataViews renders as component types and would remount in every row.
+export const PostThumbnailUrlsContext = createContext< PostThumbnailUrls >( {} );
+
+/**
+ * Render a post row's featured-image thumbnail, or its post type icon.
+ *
+ * @param {object}                      props      - Component props.
+ * @param {StatsTopPostsComparisonItem} props.item - The post row.
+ * @return The thumbnail.
+ */
+function PostThumbnail( { item }: { item: StatsTopPostsComparisonItem } ): JSX.Element {
+	const thumbnailUrls = useContext( PostThumbnailUrlsContext );
+
+	return (
+		<ReportThumbnail
+			thumbnailUrl={ thumbnailUrls[ Number( item.id ) ] }
+			fallbackIcon={ item.type === 'page' ? pageIcon : postIcon }
 		/>
 	);
 }
@@ -75,12 +139,12 @@ function PostTitle( {
  * other routes.
  *
  * @param withComparison - Whether to render available period-over-period deltas.
- * @param originSection  - The active Posts & Pages report tab.
+ * @param titleLinks     - Link context from `usePostTitleLinks`.
  * @return The field config.
  */
 export function getPostsFields(
 	withComparison: boolean,
-	originSection: ReportPostsTabId
+	titleLinks: PostTitleLinks
 ): Field< StatsTopPostsComparisonItem >[] {
 	return [
 		{
@@ -89,7 +153,14 @@ export function getPostsFields(
 			enableGlobalSearch: true,
 			enableHiding: false,
 			getValue: ( { item } ) => String( item.label ?? '' ),
-			render: ( { item } ) => <PostTitle item={ item } originSection={ originSection } />,
+			render: ( { item } ) => <MemoizedPostTitle item={ item } links={ titleLinks } />,
+		},
+		{
+			id: 'thumbnail',
+			type: 'media',
+			label: __( 'Thumbnail', 'jetpack-premium-analytics-pkg' ),
+			enableHiding: false,
+			render: ( { item } ) => <PostThumbnail item={ item } />,
 		},
 		{
 			id: 'views',
@@ -107,148 +178,6 @@ export function getPostsFields(
 	];
 }
 
-/** A flat DataViews row carrying its place in the archives hierarchy. */
-export type ArchiveRow = {
-	id: string;
-	parentId?: string;
-	label: string;
-	views: number;
-	previousViews?: number;
-	link?: string;
-	isGroup: boolean;
-};
-
-/**
- * Human-readable labels for the archive-type keys returned by the API.
- *
- * @param archiveType - The raw archive-type key.
- * @return The archive type's display label.
- */
-function getArchiveTypeLabel( archiveType: string ): string {
-	switch ( archiveType ) {
-		case 'author':
-			return __( 'Authors', 'jetpack-premium-analytics-pkg' );
-		case 'cat':
-			return __( 'Categories', 'jetpack-premium-analytics-pkg' );
-		case 'err':
-			return __( 'Error', 'jetpack-premium-analytics-pkg' );
-		case 'home':
-			return __( 'Homepage (Latest posts)', 'jetpack-premium-analytics-pkg' );
-		case 'search':
-			return __( 'Searches', 'jetpack-premium-analytics-pkg' );
-		case 'tag':
-			return __( 'Tags', 'jetpack-premium-analytics-pkg' );
-		case 'tax':
-			return __( 'Taxonomies', 'jetpack-premium-analytics-pkg' );
-		case 'date':
-			return __( 'Dates', 'jetpack-premium-analytics-pkg' );
-		case 'multiple':
-			return __( 'Aggregated', 'jetpack-premium-analytics-pkg' );
-		case 'other':
-			return __( 'Others', 'jetpack-premium-analytics-pkg' );
-		case 'post_type':
-			return __( 'Post types', 'jetpack-premium-analytics-pkg' );
-		default:
-			return archiveType.charAt( 0 ).toUpperCase() + archiveType.slice( 1 ).toLowerCase();
-	}
-}
-
-/**
- * Humanize an intermediate archive group such as a taxonomy key.
- *
- * @param label - The raw group label.
- * @return The human-readable group label.
- */
-function getArchiveGroupLabel( label: string ): string {
-	const spaced = label.replace( /_/g, ' ' );
-	return spaced.charAt( 0 ).toUpperCase() + spaced.slice( 1 );
-}
-
-/**
- * Convert one normalized archive item into DataViews' flat hierarchy shape.
- *
- * @param item       - The normalized archive item.
- * @param id         - Stable ID for the item.
- * @param parentId   - Stable ID of the parent item, when nested.
- * @param isTopLevel - Whether this item is an archive-type row.
- * @return The item followed by all of its descendants.
- */
-function buildArchiveEntryRows(
-	item: StatsArchivesItem | StatsArchivesComparisonItem,
-	id: string,
-	parentId: string | undefined,
-	isTopLevel: boolean
-): ArchiveRow[] {
-	const rawLabel = String( item.label ?? '' );
-	const children = item.children ?? [];
-	const link = typeof item.link === 'string' ? item.link : undefined;
-	const previousViews =
-		'previousValue' in item && item.previousValue !== undefined
-			? { previousViews: item.previousValue }
-			: {};
-	let label = rawLabel;
-	if ( isTopLevel ) {
-		label = getArchiveTypeLabel( rawLabel );
-	} else if ( children.length ) {
-		label = getArchiveGroupLabel( rawLabel );
-	}
-	const row: ArchiveRow = {
-		id,
-		...( parentId ? { parentId } : {} ),
-		label: label || __( 'Untitled', 'jetpack-premium-analytics-pkg' ),
-		views: item.value,
-		...previousViews,
-		...( link ? { link } : {} ),
-		isGroup: children.length > 0,
-	};
-
-	return [
-		row,
-		...children.flatMap( ( child, index ) =>
-			buildArchiveEntryRows( child, `${ id }-${ index }`, id, false )
-		),
-	];
-}
-
-/**
- * Flatten the normalized archives tree while retaining parent IDs for
- * DataViews' native hierarchy. The API's value-sorted order is preserved at
- * each level; the table can also re-sort siblings without breaking nesting.
- *
- * @param items - The top-level archive groups.
- * @return Parent and child rows in depth-first order.
- */
-export function buildArchiveRows(
-	items: Array< StatsArchivesItem | StatsArchivesComparisonItem >
-): ArchiveRow[] {
-	return items.flatMap( ( group, groupIndex ) =>
-		buildArchiveEntryRows( group, `${ String( group.label ) }-${ groupIndex }`, undefined, true )
-	);
-}
-
-/**
- * Prepare the archive rows for CSV export the way legacy Stats does: group
- * rows stay in as subtotals, and every descendant carries its ancestors in the
- * label (`Tags > video`) so a row still identifies itself once the table's
- * nesting is gone. `buildArchiveRows` emits parents ahead of their children,
- * so each parent's full label is already resolved by the time a child needs it.
- *
- * @param rows - The flat archive rows, in depth-first order.
- * @return The same rows, with ancestor-qualified labels.
- */
-export function buildArchiveCsvRows( rows: ArchiveRow[] ): ArchiveRow[] {
-	const pathById = new Map< string, string >();
-
-	return rows.map( row => {
-		const parentPath = row.parentId ? pathById.get( row.parentId ) : undefined;
-		const label = parentPath ? `${ parentPath } > ${ row.label }` : row.label;
-
-		pathById.set( row.id, label );
-
-		return { ...row, label };
-	} );
-}
-
 /**
  * DataViews field config for the Archives records table.
  *
@@ -264,18 +193,13 @@ export function getArchivesFields( withComparison = false ): Field< ArchiveRow >
 			enableHiding: false,
 			getValue: ( { item } ) => item.label,
 			render: ( { item } ) => {
-				const label = item.isGroup ? <strong>{ item.label }</strong> : <>{ item.label }</>;
 				const href = safeHttpUrl( item.link );
 
 				if ( ! href ) {
-					return label;
+					return <>{ item.label }</>;
 				}
 
-				return (
-					<UiLink href={ href } variant="unstyled" openInNewTab rel="noopener noreferrer">
-						{ label }
-					</UiLink>
-				);
+				return <ExternalLink href={ href }>{ item.label }</ExternalLink>;
 			},
 		},
 		{

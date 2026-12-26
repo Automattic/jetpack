@@ -1,30 +1,18 @@
 {
 	"name": "automattic/jetpack-password-checker",
 	"description": "Password Checker.",
-	"type": "jetpack-library",
 	"license": "GPL-2.0-or-later",
+	"type": "jetpack-library",
 	"require": {
 		"php": ">=7.4"
 	},
 	"require-dev": {
 		"automattic/jetpack-test-environment": "@dev",
-		"yoast/phpunit-polyfills": "^4.0.0",
-		"automattic/phpunit-select-config": "@dev"
+		"automattic/phpunit-select-config": "@dev",
+		"yoast/phpunit-polyfills": "^4.0.0"
 	},
 	"suggest": {
 		"automattic/jetpack-autoloader": "Allow for better interoperability with other plugins that use this package."
-	},
-	"autoload": {
-		"classmap": [
-			"src/"
-		]
-	},
-	"scripts": {
-		"phpunit": [
-			"phpunit-select-config phpunit.#.xml.dist --colors=always"
-		],
-		"test-php": "@composer phpunit",
-		"test-php-coverage": "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\""
 	},
 	"repositories": [
 		{
@@ -37,20 +25,26 @@
 	],
 	"minimum-stability": "dev",
 	"prefer-stable": true,
+	"autoload": {
+		"classmap": [
+			"src/"
+		]
+	},
 	"extra": {
-		"autotagger": true,
-		"mirror-repo": "Automattic/jetpack-password-checker",
-		"textdomain": "jetpack-password-checker",
+		"branch-alias": {
+			"dev-trunk": "0.5.x-dev"
+		},
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/jetpack-password-checker/compare/v${old}...v${new}"
 		},
-		"branch-alias": {
-			"dev-trunk": "0.5.x-dev"
-		}
+		"mirror-repo": "Automattic/jetpack-password-checker",
+		"textdomain": "jetpack-password-checker"
 	},
-	"config": {
-		"allow-plugins": {
-			"roots/wordpress-core-installer": true
-		}
+	"scripts": {
+		"phpunit": [
+			"phpunit-select-config phpunit.#.xml.dist --colors=always"
+		],
+		"test-php": "@composer phpunit",
+		"test-php-coverage": "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\""
 	}
 }

@@ -1,26 +1,14 @@
 {
 	"name": "automattic/ignorefile",
 	"description": "Handle .gitignore style files.",
-	"type": "library",
 	"license": "GPL-2.0-or-later",
+	"type": "library",
 	"require": {
 		"php": ">=7.4"
 	},
 	"require-dev": {
-		"yoast/phpunit-polyfills": "^4.0.0",
-		"automattic/phpunit-select-config": "@dev"
-	},
-	"autoload": {
-		"classmap": [
-			"src/"
-		]
-	},
-	"scripts": {
-		"phpunit": [
-			"phpunit-select-config phpunit.#.xml.dist --colors=always"
-		],
-		"test-php": "@composer phpunit",
-		"test-php-coverage": "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\""
+		"automattic/phpunit-select-config": "@dev",
+		"yoast/phpunit-polyfills": "^4.0.0"
 	},
 	"repositories": [
 		{
@@ -33,14 +21,25 @@
 	],
 	"minimum-stability": "dev",
 	"prefer-stable": true,
+	"autoload": {
+		"classmap": [
+			"src/"
+		]
+	},
 	"extra": {
-		"mirror-repo": "Automattic/ignorefile",
+		"branch-alias": {
+			"dev-trunk": "4.0.x-dev"
+		},
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/ignorefile/compare/v${old}...v${new}"
 		},
-		"autotagger": true,
-		"branch-alias": {
-			"dev-trunk": "3.0.x-dev"
-		}
+		"mirror-repo": "Automattic/ignorefile"
+	},
+	"scripts": {
+		"phpunit": [
+			"phpunit-select-config phpunit.#.xml.dist --colors=always"
+		],
+		"test-php": "@composer phpunit",
+		"test-php-coverage": "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\""
 	}
 }

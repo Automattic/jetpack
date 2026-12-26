@@ -18,7 +18,14 @@ class Help_Center {
 	 *
 	 * @var string
 	 */
-	const PACKAGE_VERSION = '0.3.2';
+	const PACKAGE_VERSION = '0.5.0';
+
+	/**
+	 * WordPress.com page that runs the Help Center of a WoA site, in the frame and in the window.
+	 *
+	 * @var string
+	 */
+	const EMBED_URL = 'https://wordpress.com/widgets/help-center/';
 
 	/**
 	 * Class instance.
@@ -103,6 +110,7 @@ class Help_Center {
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_wp_admin_scripts' ), 100 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_wp_admin_scripts' ), 100 );
 		add_filter( 'in_admin_header', array( $this, 'jetpack_remove_core_help_tab' ) );
+		add_action( 'admin_bar_menu', array( $this, 'add_admin_bar_node' ), 12 );
 	}
 
 	/**
@@ -253,43 +261,7 @@ class Help_Center {
 	public function enqueue_script( $variant, $dependencies, $version ) {
 		$script_dependencies = $dependencies ?? array();
 
-		if ( $variant === 'wp-admin' || $variant === 'wp-admin-disconnected' || $variant === 'gutenberg' || $variant === 'gutenberg-disconnected' ) {
-			add_action(
-				'admin_bar_menu',
-				function ( $wp_admin_bar ) {
-					$wp_admin_bar->add_menu(
-						array(
-							'id'     => 'help-center',
-							'title'  => '<span title="' . __( 'Help Center', 'jetpack-help-center' ) . '"><svg id="help-center-icon" class="ab-icon" width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-												<path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.477 2 12s4.477 10 10 10 10-4.477 10-10S17.523 2 12 2zm-1 16v-2h2v2h-2zm2-3v-1.141A3.991 3.991 0 0016 10a4 4 0 00-8 0h2c0-1.103.897-2 2-2s2 .897 2 2-.897 2-2 2a1 1 0 00-1 1v2h2z" />
-											</svg>
-											<svg id="help-center-icon-with-notification" class="ab-icon"  width="24" height="24" viewBox="0 0 25 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-												<path d="M12 2C6.477 2 2 6.477 2 12C2 17.523 6.477 22 12 22C17.523 22 22 17.523 22 12C22 6.477 17.523 2 12 2ZM13 18H11V16H13V18ZM13 13.859V15H11V13C11 12.448 11.448 12 12 12C13.103 12 14 11.103 14 10C14 8.897 13.103 8 12 8C10.897 8 10 8.897 10 10H8C8 7.791 9.791 6 12 6C14.209 6 16 7.791 16 10C16 11.862 14.722 13.413 13 13.859Z" fill="currentColor"/>
-												<circle cx="20" cy="3.5" r="4.3" fill="#e65054" stroke="#1d2327" stroke-width="2"/>
-											</svg>
-										</span>',
-							'parent' => 'top-secondary',
-							'href'   => $this->get_help_center_url(),
-							'meta'   => array(
-								'html'   => '<div id="help-center-masterbar" />',
-								'class'  => 'menupop',
-								'target' => '_blank',
-							),
-						)
-					);
-				},
-				// Add the help center icon to the admin bar after the reader icon.
-				12
-			);
-
-			if ( is_user_logged_in() && $variant === 'wp-admin' && $this->is_menu_panel_enabled() ) {
-				// Initialize the help center menu panel
-				require_once __DIR__ . '/class-help-center-menu-panel.php';
-				Help_Center_Menu_Panel::init();
-			}
-		}
-
-		if ( $variant !== 'wp-admin-disconnected' && $variant !== 'gutenberg-disconnected' ) {
+		if ( ! self::is_light_variant( $variant ) ) {
 			$locale = self::determine_iso_639_locale();
 
 			if ( 'en' !== $locale ) {
@@ -316,6 +288,28 @@ class Help_Center {
 			true
 		);
 
+		// The node carries an href so the keyboard can reach it, but where the panel opens
+		// in place the click must not navigate. Registered here so a Jetpack-only deploy
+		// behaves, rather than relying on the bundle to cancel it.
+		if ( $this->opens_help_center_in_place() ) {
+			wp_add_inline_script(
+				'help-center',
+				"document.addEventListener( 'click', function ( event ) {"
+				. "if ( event.target.closest( '#wp-admin-bar-help-center > .ab-item' ) ) { event.preventDefault(); }"
+				. '} );',
+				'before'
+			);
+		} elseif ( $this->uses_embed() ) {
+			wp_add_inline_script(
+				'help-center',
+				'window.helpCenterEmbed = ' . wp_json_encode(
+					$this->get_embed_config( $variant ),
+					JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP
+				) . ';',
+				'before'
+			);
+		}
+
 		wp_enqueue_style(
 			'help-center-' . $variant . '-style',
 			'https://widgets.wp.com/help-center/help-center-' . $variant . ( is_rtl() ? '.rtl.css' : '.css' ),
@@ -323,11 +317,19 @@ class Help_Center {
 			$version
 		);
 
+		// Core recolours admin bar icons through `.ab-icon::before`, which only reaches the
+		// dashicon font. This icon is an SVG, so it has to follow the item's colour itself.
+		wp_add_inline_style(
+			'help-center-' . $variant . '-style',
+			'#wpadminbar #wp-toolbar #wp-admin-bar-help-center>.ab-item:hover .ab-icon,'
+			. '#wpadminbar #wp-toolbar #wp-admin-bar-help-center>.ab-item:focus .ab-icon{color:inherit;}'
+		);
+
 		// In the block editor the Help Center is already present in the editor toolbar
 		// via SlotFill at viewports >= 600px. Hide the admin bar item at those widths
 		// to avoid showing it in two places; keep it visible on mobile where the admin
 		// bar is the primary navigation and the SlotFill button is hidden.
-		if ( $variant === 'gutenberg' || $variant === 'gutenberg-disconnected' ) {
+		if ( str_starts_with( $variant, 'gutenberg' ) ) {
 			wp_add_inline_style(
 				'help-center-' . $variant . '-style',
 				'@media (min-width:600px){#wpadminbar #wp-admin-bar-help-center{display:none!important;}}'
@@ -335,7 +337,7 @@ class Help_Center {
 		}
 
 		// This information is only needed for the connected version of the help center.
-		if ( $variant !== 'wp-admin-disconnected' && $variant !== 'gutenberg-disconnected' ) {
+		if ( ! self::is_light_variant( $variant ) ) {
 			wp_add_inline_script(
 				'help-center',
 				'if ( typeof helpCenterData === "undefined" ) { var helpCenterData = ' . wp_json_encode(
@@ -367,52 +369,6 @@ class Help_Center {
 	}
 
 	/**
-	 * Returns whether the menu panel experiment is enabled for the current user.
-	 *
-	 * @return boolean True if the menu panel experiment variation is enabled, false otherwise.
-	 */
-	private function is_menu_panel_enabled() {
-		$experiment_name      = 'calypso_help_center_menu_popover_increase_exposure';
-		$experiment_variation = 'menu_popover';
-		$user_id              = get_current_user_id();
-		$cache_key            = 'help-center-menu-panel-enabled-' . $user_id . '-' . $experiment_name;
-
-		// Check cache first.
-		$cached_result = get_transient( $cache_key );
-		if ( false !== $cached_result ) {
-			return (bool) $cached_result;
-		}
-
-		$result = false;
-
-		if ( ( new Host() )->is_wpcom_simple() ) {
-			$result = $experiment_variation === \ExPlat\assign_current_user( $experiment_name );
-		} elseif ( $this->wpcom_request_client->is_user_connected() ) {
-			$request_path = '/experiments/0.1.0/assignments/calypso';
-			$response     = $this->wpcom_request_client->request(
-				add_query_arg( array( 'experiment_name' => $experiment_name ), $request_path ),
-				'v2'
-			);
-
-			if ( ! is_wp_error( $response ) ) {
-				$response_code = wp_remote_retrieve_response_code( $response );
-				if ( 200 === $response_code ) {
-					$data = json_decode( wp_remote_retrieve_body( $response ), true );
-					if ( isset( $data['variations'] ) && isset( $data['variations'][ $experiment_name ] ) ) {
-						$variation = $data['variations'][ $experiment_name ];
-						$result    = $experiment_variation === $variation;
-					}
-				}
-			}
-		}
-
-		// Cache the result for 1 hour.
-		set_transient( $cache_key, $result ? 1 : 0, HOUR_IN_SECONDS );
-
-		return $result;
-	}
-
-	/**
 	 * Get current site details.
 	 */
 	public function get_current_site() {
@@ -421,13 +377,15 @@ class Help_Center {
 		}
 
 		/*
-		* Atomic sites have the WP.com blog ID stored as a Jetpack option. This code deliberately
-		* doesn't use `Jetpack_Options::get_option` so it works even when Jetpack has not been loaded.
-		*/
-		$jetpack_options = get_option( 'jetpack_options' );
-		if ( is_array( $jetpack_options ) && isset( $jetpack_options['id'] ) ) {
-			$site = (int) $jetpack_options['id'];
-		} else {
+		 * Use the WP.com blog ID of wpcomsh or WP.com when it is loaded. Otherwise, read it through
+		 * `Jetpack_Options`, which reads the platform's external storage before the `jetpack_options`
+		 * row. After a site migration onto Atomic, the row can lack the ID.
+		 */
+		$site = function_exists( '_wpcom_get_current_blog_id' ) ? (int) \_wpcom_get_current_blog_id() : 0;
+		if ( ! $site && class_exists( 'Jetpack_Options' ) ) {
+			$site = (int) \Jetpack_Options::get_option( 'id' );
+		}
+		if ( ! $site ) {
 			$site = get_current_blog_id();
 		}
 
@@ -557,6 +515,10 @@ class Help_Center {
 		$controller = new WP_REST_Help_Center_Fetch_Post( $this->wpcom_request_client );
 		$controller->register_rest_route();
 
+		require_once __DIR__ . '/class-wp-rest-help-center-article-rating.php';
+		$controller = new WP_REST_Help_Center_Article_Rating( $this->wpcom_request_client );
+		$controller->register_rest_route();
+
 		require_once __DIR__ . '/class-wp-rest-help-center-ticket.php';
 		$controller = new WP_REST_Help_Center_Ticket( $this->wpcom_request_client );
 		$controller->register_rest_route();
@@ -577,6 +539,10 @@ class Help_Center {
 		$controller = new WP_REST_Help_Center_User_Fields( $this->wpcom_request_client );
 		$controller->register_rest_route();
 
+		require_once __DIR__ . '/class-wp-rest-help-center-classify-chat.php';
+		$controller = new WP_REST_Help_Center_Classify_Chat( $this->wpcom_request_client );
+		$controller->register_rest_route();
+
 		require_once __DIR__ . '/class-wp-rest-help-center-odie.php';
 		$controller = new WP_REST_Help_Center_Odie( $this->wpcom_request_client );
 		$controller->register_rest_route();
@@ -591,6 +557,10 @@ class Help_Center {
 
 		require_once __DIR__ . '/class-wp-rest-help-center-ticket-csat.php';
 		$controller = new WP_REST_Help_Center_Ticket_CSAT( $this->wpcom_request_client );
+		$controller->register_rest_route();
+
+		require_once __DIR__ . '/class-wp-rest-help-center-cta.php';
+		$controller = new WP_REST_Help_Center_CTA( $this->wpcom_request_client );
 		$controller->register_rest_route();
 	}
 
@@ -658,16 +628,95 @@ class Help_Center {
 
 	/**
 	 * Returns the URL for the Help Center redirect.
-	 * Used for the Help Center when disconnected.
+	 *
+	 * Always set on the admin bar node: without an href WordPress renders the item as a
+	 * div, which the keyboard cannot reach and the admin bar's hover styles skip. Where
+	 * the panel is available its bundle opens it and cancels the navigation, so this is
+	 * the fallback for disconnected sites and for a failed script load.
+	 *
+	 * @return string
 	 */
 	public function get_help_center_url() {
-		$help_url = 'https://wordpress.com/help?help-center=home';
+		if ( $this->uses_embed() ) {
+			$site = $this->get_current_site();
 
-		if ( $this->is_jetpack_disconnected() || ( $this->is_loading_on_frontend() && ! $this->is_support_site ) ) {
-			return $help_url;
+			return empty( $site['ID'] ) ? self::EMBED_URL : add_query_arg( 'siteId', (int) $site['ID'], self::EMBED_URL );
 		}
 
-		return false;
+		return 'https://wordpress.com/help?help-center=home';
+	}
+
+	/**
+	 * Whether the Help Center runs on WordPress.com, shown here in a frame or in its own window.
+	 *
+	 * Only on WoA sites: elsewhere it already uses the visitor's own WordPress.com session. A user
+	 * who isn't connected keeps the link to WordPress.com, which would not know the site as theirs.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return bool
+	 */
+	public function uses_embed() {
+		return ! $this->is_support_site
+			&& ( new Host() )->is_woa_site()
+			&& ! $this->is_jetpack_disconnected();
+	}
+
+	/**
+	 * What the bundle needs to show the Help Center from WordPress.com.
+	 *
+	 * @param string $variant The bundle variant.
+	 * @return array
+	 */
+	private function get_embed_config( $variant ) {
+		$site = $this->get_current_site();
+
+		return array(
+			'url'         => self::EMBED_URL,
+			// Where the entry points lead when the browser blocks the window.
+			'fallbackUrl' => $this->get_help_center_url(),
+			'siteId'      => empty( $site['ID'] ) ? null : (int) $site['ID'],
+			'sectionName' => str_starts_with( $variant, 'gutenberg' ) ? 'gutenberg' : 'wp-admin',
+			'strings'     => array(
+				'title'      => __( 'Help Center', 'jetpack-help-center' ),
+				'blocked'    => __( 'Your browser keeps the Help Center from loading on this page.', 'jetpack-help-center' ),
+				'openWindow' => __( 'Open the Help Center in a new window', 'jetpack-help-center' ),
+			),
+		);
+	}
+
+	/**
+	 * Whether the variant is a light bundle, which needs neither translations nor `helpCenterData`.
+	 *
+	 * @param string $variant The bundle variant.
+	 * @return bool
+	 */
+	private static function is_light_variant( $variant ) {
+		return str_ends_with( $variant, '-disconnected' ) || str_ends_with( $variant, '-embed' );
+	}
+
+	/**
+	 * Suffix of the light bundle this request loads in place of the full Help Center, if any.
+	 *
+	 * @return string
+	 */
+	private function get_light_variant_suffix() {
+		if ( $this->uses_embed() ) {
+			return '-embed';
+		}
+
+		return $this->is_jetpack_disconnected() ? '-disconnected' : '';
+	}
+
+	/**
+	 * Whether the Help Center panel opens in place instead of following the node's href.
+	 *
+	 * @return bool
+	 */
+	public function opens_help_center_in_place() {
+		return ! $this->uses_embed()
+			&& ! $this->is_jetpack_disconnected()
+			&& ! ( $this->is_loading_on_frontend() && ! $this->is_support_site );
 	}
 
 	/**
@@ -691,11 +740,8 @@ class Help_Center {
 	 * Enqueue Help Center assets for the customizer.
 	 */
 	public function enqueue_customizer_scripts() {
-		if ( $this->is_jetpack_disconnected() ) {
-			$variant = 'wp-admin-disconnected';
-		} else {
-			$variant = 'customizer';
-		}
+		$suffix  = $this->get_light_variant_suffix();
+		$variant = $suffix ? 'wp-admin' . $suffix : 'customizer';
 
 		$cache_key  = 'help-center-asset-' . $variant . '.asset.json';
 		$asset_file = get_transient( $cache_key );
@@ -724,11 +770,13 @@ class Help_Center {
 	}
 
 	/**
-	 * Add icon to WP-ADMIN admin bar.
+	 * Which Help Center variant this request gets, or null when it gets none.
+	 *
+	 * @return string|null 'wp-admin' or 'gutenberg', each alone or with a '-disconnected' or '-embed' suffix, 'logged-out', or null.
 	 */
-	public function enqueue_wp_admin_scripts() {
+	private function get_active_variant() {
 		if ( $this->is_wc_admin_home_page() ) {
-			return;
+			return null;
 		}
 
 		require_once ABSPATH . 'wp-admin/includes/screen.php';
@@ -755,15 +803,15 @@ class Help_Center {
 		// 3. On the front end of the site and the theme is not P2
 		// 4. If it is the frontend we show the disconnected version of the help center.
 		if ( ! is_admin() && ( ! $can_edit_posts || $is_p2 ) && ! $this->is_support_site && ! $should_load_logged_out ) {
-			return;
+			return null;
 		}
 
 		// Do not load Help Center for logged-out users if we are not on support sites.
 		if ( ! is_user_logged_in() && ! $this->is_support_site && ! $should_load_logged_out ) {
-			return;
+			return null;
 		}
 
-		$suffix = $this->is_jetpack_disconnected() ? '-disconnected' : '';
+		$suffix = $this->get_light_variant_suffix();
 
 		if ( $should_load_logged_out ) {
 			$variant = 'logged-out';
@@ -774,9 +822,77 @@ class Help_Center {
 				$variant = ( $this->is_block_editor() ? 'gutenberg' : 'wp-admin' ) . $suffix;
 			}
 		} elseif ( $this->is_loading_on_frontend() ) {
-			$variant = 'wp-admin-disconnected';
+			$variant = $this->uses_embed() ? 'wp-admin-embed' : 'wp-admin-disconnected';
 		} else {
 			$variant = ( $this->is_block_editor() ? 'gutenberg' : 'wp-admin' ) . $suffix;
+		}
+
+		return $variant;
+	}
+
+	/**
+	 * Add the Help Center "?" to the admin bar.
+	 *
+	 * Eligibility is resolved here, not at hook time: the admin-bar REST endpoints fire
+	 * `admin_bar_menu` without enqueueing scripts.
+	 *
+	 * @param \WP_Admin_Bar $wp_admin_bar The WP_Admin_Bar instance.
+	 */
+	public function add_admin_bar_node( $wp_admin_bar ) {
+		$variant = $this->get_active_variant();
+		if ( null === $variant || ! ( str_starts_with( $variant, 'wp-admin' ) || str_starts_with( $variant, 'gutenberg' ) ) ) {
+			return;
+		}
+
+		// Calypso renders `menu_title` as the entry point's label, so it stays empty for an icon alone.
+		$meta = array(
+			'menu_title' => '',
+			'icon'       => 'help',
+			'html'       => '<div id="help-center-masterbar" />',
+			'class'      => 'menupop',
+			'target'     => '_blank',
+			'title'      => __( 'Help Center', 'jetpack-help-center' ),
+		);
+
+		$icon  = function_exists( 'wp_is_valid_icon_name' ) ? 'core-admin/help' : false;
+		$title = $icon ? '' : '<span>' . self::get_admin_bar_icons() . '</span>';
+
+		$wp_admin_bar->add_menu(
+			array(
+				'id'     => 'help-center',
+				'title'  => $title,
+				'icon'   => $icon,
+				'parent' => 'top-secondary',
+				'href'   => $this->get_help_center_url(),
+				'meta'   => $meta,
+			)
+		);
+	}
+
+	/**
+	 * The entry point's icons: the default one, and the one the unread badge swaps in.
+	 *
+	 * Both are always rendered; the stylesheet shows one at a time.
+	 *
+	 * @return string
+	 */
+	private static function get_admin_bar_icons() {
+		return '<svg id="help-center-icon" class="ab-icon" width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">'
+			. '<path fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.477 2 12s4.477 10 10 10 10-4.477 10-10S17.523 2 12 2zm-1 16v-2h2v2h-2zm2-3v-1.141A3.991 3.991 0 0016 10a4 4 0 00-8 0h2c0-1.103.897-2 2-2s2 .897 2 2-.897 2-2 2a1 1 0 00-1 1v2h2z" />'
+			. '</svg>'
+			. '<svg id="help-center-icon-with-notification" class="ab-icon" width="24" height="24" viewBox="0 0 25 24" fill="none" xmlns="http://www.w3.org/2000/svg">'
+			. '<path d="M12 2C6.477 2 2 6.477 2 12C2 17.523 6.477 22 12 22C17.523 22 22 17.523 22 12C22 6.477 17.523 2 12 2ZM13 18H11V16H13V18ZM13 13.859V15H11V13C11 12.448 11.448 12 12 12C13.103 12 14 11.103 14 10C14 8.897 13.103 8 12 8C10.897 8 10 8.897 10 10H8C8 7.791 9.791 6 12 6C14.209 6 16 7.791 16 10C16 11.862 14.722 13.413 13 13.859Z" fill="currentColor"/>'
+			. '<circle cx="20" cy="3.5" r="4.3" fill="#e65054" stroke="#1d2327" stroke-width="2"/>'
+			. '</svg>';
+	}
+
+	/**
+	 * Enqueue the Help Center bundle for this request's variant.
+	 */
+	public function enqueue_wp_admin_scripts() {
+		$variant = $this->get_active_variant();
+		if ( null === $variant ) {
+			return;
 		}
 
 		$cache_key  = 'help-center-asset-' . $variant . '.asset.json';

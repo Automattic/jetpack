@@ -1,5 +1,3 @@
-import type * as BlockEditorSelectors from '@wordpress/block-editor/store/selectors.js';
-
 export const ERROR_SERVICE_UNAVAILABLE = 'error_service_unavailable' as const;
 export const ERROR_QUOTA_EXCEEDED = 'error_quota_exceeded' as const;
 export const ERROR_MODERATION = 'error_moderation' as const;
@@ -23,10 +21,7 @@ export const ROLE_ASSISTANT = 'assistant' as const;
 export const ROLE_JETPACK_AI = 'jetpack-ai' as const;
 
 export type RoleType =
-	| typeof ROLE_SYSTEM
-	| typeof ROLE_USER
-	| typeof ROLE_ASSISTANT
-	| typeof ROLE_JETPACK_AI;
+	typeof ROLE_SYSTEM | typeof ROLE_USER | typeof ROLE_ASSISTANT | typeof ROLE_JETPACK_AI;
 
 /*
  * Prompt types
@@ -95,9 +90,7 @@ export const AI_MODEL_GPT_3_5_Turbo_16K = 'gpt-3.5-turbo-16k' as const;
 export const AI_MODEL_GPT_4 = 'gpt-4' as const;
 export const AI_MODEL_DEFAULT = 'default' as const;
 export type AiModelTypeProp =
-	| typeof AI_MODEL_GPT_3_5_Turbo_16K
-	| typeof AI_MODEL_GPT_4
-	| typeof AI_MODEL_DEFAULT;
+	typeof AI_MODEL_GPT_3_5_Turbo_16K | typeof AI_MODEL_GPT_4 | typeof AI_MODEL_DEFAULT;
 
 /*
  * Media recording types
@@ -129,9 +122,3 @@ export type TranscriptionState = RecordingState | 'validating' | 'processing' | 
  * Lib types
  */
 export type { RenderHTMLRules } from './libs/index.ts';
-
-export interface BlockEditorStore {
-	selectors: {
-		[ key in keyof typeof BlockEditorSelectors ]: ( typeof BlockEditorSelectors )[ key ];
-	};
-}

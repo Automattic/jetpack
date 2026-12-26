@@ -16,7 +16,7 @@ const MinifyCss = () => {
 			description={
 				<p>
 					{ __(
-						'Styles are grouped by their original placement, concatenated and minified to reduce site loading time and reduce the number of requests.',
+						'Combines and minifies stylesheet files to reduce the number of styles your site needs to load.',
 						'jetpack-boost'
 					) }
 				</p>
@@ -25,7 +25,6 @@ const MinifyCss = () => {
 		>
 			<MinifyMeta
 				datasyncKey="minify_css_excludes"
-				buttonText={ __( 'Exclude CSS handles', 'jetpack-boost' ) }
 				placeholder={ __( 'Comma-separated list of CSS handles to exclude', 'jetpack-boost' ) }
 			/>
 			{

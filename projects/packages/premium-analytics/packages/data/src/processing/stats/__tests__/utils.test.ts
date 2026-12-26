@@ -1,7 +1,13 @@
-import { combineStatsNormalizedReports, sanitizeStatsTopPostsResponse } from '..';
-import { topPostsFixture, topPostsSummaryFixture } from '../__fixtures__/top-posts';
+/**
+ * Internal dependencies
+ */
+import { StatsResponseShapeError } from '../../../utils/api-error';
+import { sanitizeStatsAiCompaniesResponse } from '../ai-companies';
+import { sanitizeStatsBotActivityResponse } from '../bot-activity';
+import { sanitizeStatsEdgeBotRequestsResponse } from '../edge-bot-requests';
 import {
 	flattenStatsLeaves,
+	getStatsBuckets,
 	getStatsLabel,
 	getStatsSummaryIntervalFields,
 	mergeStatsComparisonRows,
@@ -10,24 +16,6 @@ import {
 } from '../utils';
 
 describe( 'Stats report utilities', () => {
-	it( 'combines separately requested summary and by-date data', () => {
-		const summaryReport = sanitizeStatsTopPostsResponse( topPostsSummaryFixture, {
-			period: 'day',
-			start_date: '2026-06-16',
-			end_date: '2026-06-22',
-			summarize: true,
-		} );
-		const dataReport = sanitizeStatsTopPostsResponse( topPostsFixture, {
-			period: 'day',
-			end_date: '2026-06-16',
-		} );
-
-		expect( combineStatsNormalizedReports( summaryReport, dataReport ) ).toEqual( {
-			summary: summaryReport.summary,
-			data: dataReport.data,
-		} );
-	} );
-
 	it( 'preserves non-numeric summary scalars', () => {
 		expect(
 			normalizeStatsSummary( {
@@ -44,6 +32,35 @@ describe( 'Stats report utilities', () => {
 			enabled: true,
 			date_start: '2026-06-16T00:00:00',
 		} );
+	} );
+
+	it( 'keeps a week bucket that starts before a mid-week window', () => {
+		const days = {
+			'2026-06-08': { views: 1 },
+			'2026-06-15': { views: 6 },
+			'2026-06-22': { views: 3 },
+			'2026-07-13': { views: 9 },
+		};
+
+		expect(
+			[
+				...getStatsBuckets(
+					{ days },
+					{ period: 'week', start_date: '2026-06-18', end_date: '2026-07-15' }
+				),
+			].map( ( [ date ] ) => date )
+		).toEqual( [ '2026-06-15', '2026-06-22', '2026-07-13' ] );
+	} );
+
+	it( 'keeps a month bucket keyed by month that starts before the window', () => {
+		expect(
+			[
+				...getStatsBuckets(
+					{ days: { '2026-05': { views: 1 }, '2026-06': { views: 2 } } },
+					{ period: 'month', start_date: '2026-06-18', end_date: '2026-07-15' }
+				),
+			].map( ( [ date ] ) => date )
+		).toEqual( [ '2026-06' ] );
 	} );
 
 	it( 'derives summary start date from response buckets when query start date is absent', () => {
@@ -223,5 +240,15 @@ describe( 'Stats report utilities', () => {
 		const capped = merge( 1 );
 		expect( capped.rows.map( row => row.key ) ).toEqual( [ 'visible' ] );
 		expect( capped.hasComparison ).toBe( false );
+	} );
+} );
+
+describe( 'stats/ua-queries sanitizers', () => {
+	it.each( [
+		[ 'bot-activity', sanitizeStatsBotActivityResponse ],
+		[ 'ai-companies', sanitizeStatsAiCompaniesResponse ],
+		[ 'edge-bot-requests', sanitizeStatsEdgeBotRequestsResponse ],
+	] )( '%s reads a wrapped answer as unusable, not as a period with no rows', ( _, sanitize ) => {
+		expect( () => sanitize( { error: 'ua_query_error' } ) ).toThrow( StatsResponseShapeError );
 	} );
 } );

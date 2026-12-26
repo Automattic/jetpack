@@ -10,17 +10,16 @@ import { AdminPage } from '@automattic/jetpack-components';
 // Deep imports (not the package barrel): wp-build's esbuild bundles the whole
 // re-export graph of a barrel, and the connection barrel pulls in the
 // disconnect-dialog's `.jpg` imports, which esbuild has no loader for.
-import CONNECTION_STORE_ID from '@automattic/jetpack-connection/state/store-id';
 import useConnectionErrorNotice, {
 	ConnectionError,
 } from '@automattic/jetpack-connection/use-connection-error-notice';
 import { useQuery } from '@tanstack/react-query';
-import { useDispatch } from '@wordpress/data';
 import { DataViews } from '@wordpress/dataviews';
 import { __, sprintf } from '@wordpress/i18n';
 import { Notice } from '@wordpress/ui';
 import fastDeepEqual from 'fast-deep-equal/es6';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { config } from '../../config';
 import {
 	activityLogQuery,
 	activityLogGroupCountsQuery,
@@ -28,11 +27,14 @@ import {
 } from '../../hooks/use-activity-log';
 import { useAnalytics } from '../../hooks/use-analytics';
 import { usePersistentView } from '../../hooks/use-persistent-view';
-import { DateRangePicker } from '../DateRangePicker';
+import { usePresetFilters } from '../../hooks/use-preset-filters';
+import { DateRangePicker, DateRangePickerPlaceholder } from '../DateRangePicker';
 import { formatYmd, parseYmdLocal } from '../DateRangePicker/datetime';
+import { LockedDataViewsUI } from './LockedDataViewsUI';
 import { UpsellCallout } from './UpsellCallout';
 import { useActivityActions } from './actions';
 import { transformActivityLogEntry } from './activity-transformer';
+import { ALL_AI_AGENTS_ACTOR_ID } from './actor-elements';
 import { useActivityFields } from './fields';
 import { extractActivityLogTypeValues, extractActorIdValues } from './filters';
 import { DEFAULT_LAYOUTS, DEFAULT_VIEW } from './views';
@@ -147,7 +149,7 @@ const buildErrorNotice = (
 						/* translators: %s is the underlying error message returned by the server. */
 						__( 'Couldn’t load the activity log: %s', 'jetpack-activity-log' ),
 						rawMessage
-				  )
+					)
 				: __( 'Couldn’t load the activity log. Try refreshing the page.', 'jetpack-activity-log' ),
 		};
 	}
@@ -172,50 +174,12 @@ const buildErrorNotice = (
 export default function ActivityLog() {
 	const { gmtOffset, timezoneString, locale } = readSiteTimeContext();
 	const hasActivityLogsAccess = readHasActivityLogsAccess();
-	const { view, setView, resetView, isViewModified } = usePersistentView( DEFAULT_VIEW );
+	const presetFilters = usePresetFilters( hasActivityLogsAccess );
+	const { view, setView, resetView, isViewModified } = usePersistentView(
+		DEFAULT_VIEW,
+		presetFilters
+	);
 	const { tracks } = useAnalytics();
-	const wrapperRef = useRef< HTMLDivElement >( null );
-
-	// On free tier, neutralize DataViews' real search + filter cluster
-	// (the `.dataviews__search` Stack rendered by `DataViews`'s default
-	// UI). We let DataViews ship its own toolbar so the page tracks
-	// upstream changes for free, then mark the cluster `inert` — which
-	// blocks pointer + keyboard interaction and removes descendants from
-	// the a11y tree in one shot — and add a `title` attribute that
-	// surfaces the upgrade nudge as a native browser tooltip on hover.
-	// Tradeoff: Firefox suppresses `title` tooltips inside an inert
-	// subtree, so the nudge doesn't appear there; accepted per #48527.
-	// `MutationObserver` re-applies after DataViews remounts the toolbar
-	// / re-renders the input (e.g., on initial fetch resolution or
-	// layout switch) so React's render doesn't strip the attributes.
-	useEffect( () => {
-		if ( hasActivityLogsAccess ) {
-			return;
-		}
-
-		const wrapper = wrapperRef.current;
-		if ( ! wrapper ) {
-			return;
-		}
-
-		const tooltipText = __( 'Upgrade your plan to use this feature.', 'jetpack-activity-log' );
-
-		const apply = ( root: ParentNode ) => {
-			const cluster = root.querySelector< HTMLElement >( '.dataviews__search' );
-			if ( ! cluster || cluster.hasAttribute( 'inert' ) ) {
-				return;
-			}
-
-			cluster.setAttribute( 'inert', '' );
-			cluster.setAttribute( 'title', tooltipText );
-		};
-
-		apply( wrapper );
-		const observer = new MutationObserver( () => apply( wrapper ) );
-		observer.observe( wrapper, { subtree: true, childList: true } );
-
-		return () => observer.disconnect();
-	}, [ hasActivityLogsAccess ] );
 
 	// Date-range defaults to "Last 7 days" anchored at the site's calendar
 	// today (not the browser's) — matches Calypso's `getDefaultDateRange`.
@@ -266,6 +230,9 @@ export default function ActivityLog() {
 			after: afterIso,
 			before: beforeIso,
 		};
+		if ( config.hiddenGroups.length ) {
+			params.not_group = config.hiddenGroups;
+		}
 		if ( searchTerm ) {
 			params.text_search = searchTerm;
 		}
@@ -314,6 +281,7 @@ export default function ActivityLog() {
 			number: 1000,
 			after: afterIso,
 			before: beforeIso,
+			...( config.hiddenGroups.length && { not_group: config.hiddenGroups } ),
 		} )
 	);
 
@@ -343,51 +311,14 @@ export default function ActivityLog() {
 
 	const logData = ( activityLogData?.activityLogs ?? [] ) as Activity[];
 
-	// When the list request fails, it may be because the site's connection to
-	// WordPress.com is broken (the activity feed is proxied through a
-	// user-token-signed WPCOM request). Reactively probe the connection health
-	// check so a real broken-connection state surfaces an actionable notice
-	// instead of a generic "couldn't load" dead-end. Never runs on mount — only
-	// off a failure — so the multi-call probe stays off the happy path.
-	const { runConnectionHealthCheck } = useDispatch( CONNECTION_STORE_ID );
-	// Opt in to health-check errors: AL is the consumer that runs the probe, so it
-	// is the one that should surface its result. Other consumers of the shared
-	// hook default to `includeHealthErrors: false` and never inherit this slot.
-	const { hasConnectionError } = useConnectionErrorNotice( { includeHealthErrors: true } );
-	// Deliberately use a layout effect so the "generic" error notice never
-	// paints before we begin the connection health check. A regular
-	// useEffect produces a brief flash of the generic notice before it is
-	// replaced by the actionable connection banner.
-	const [ isCheckingHealth, setIsCheckingHealth ] = useState( false );
-	useLayoutEffect( () => {
-		let cancelled = false;
+	const { hasConnectionError } = useConnectionErrorNotice();
 
-		if ( ! isListError ) {
-			setIsCheckingHealth( false );
-			return () => {
-				cancelled = true;
-			};
-		}
-		setIsCheckingHealth( true );
-		// runConnectionHealthCheck always settles (its thunk try/catches to `{}`
-		// or a mapped error), so the pending flag is guaranteed to clear.
-		Promise.resolve( runConnectionHealthCheck() ).finally( () => {
-			if ( ! cancelled ) {
-				setIsCheckingHealth( false );
-			}
-		} );
-		return () => {
-			cancelled = true;
-		};
-	}, [ isListError, runConnectionHealthCheck ] );
-
-	// Prefer the shared, actionable connection-error notice over the generic
-	// one whenever the failure is attributable to a broken connection.
+	// Prefer the shared connection-error notice when a connection error is stored;
+	// the failure is likely caused by it.
 	const showConnectionError = isListError && hasConnectionError;
-	// Hold the generic notice until the health probe resolves (so a broken
-	// connection shows only the actionable banner) and until the list query
-	// settles (so the aux warning doesn't flash before the list errors).
-	const showGenericNotice = ! showConnectionError && ! isCheckingHealth && ! isLoadingList;
+	// Hold the generic notice until the list query settles, so the aux warning
+	// doesn't flash before the list errors.
+	const showGenericNotice = ! showConnectionError && ! isLoadingList;
 
 	// Surface request failures so a broken WPCOM round-trip doesn't read as "no events".
 	const errorNotice = useMemo< ErrorNoticeState | null >(
@@ -407,15 +338,24 @@ export default function ActivityLog() {
 		// controls. The server-side clamp in REST_Controller already caps
 		// the returned set at FREE_TIER_ITEM_CAP; this just keeps the UI
 		// honest.
-		totalPages: hasActivityLogsAccess ? activityLogData?.totalPages ?? 0 : 0,
+		totalPages: hasActivityLogsAccess ? ( activityLogData?.totalPages ?? 0 ) : 0,
 	};
 
-	const fields = useActivityFields( {
+	const activityFields = useActivityFields( {
 		gmtOffset,
 		timezoneString,
 		activityLogTypes: groupCountsData?.groups,
 		actors: actorsData?.actors,
+		isAllAiAgentsActive: actorIdValues.includes( ALL_AI_AGENTS_ACTOR_ID ),
 	} );
+	// Without this, the table's column menus offer "Add filter" on the free tier too.
+	const fields = useMemo(
+		() =>
+			hasActivityLogsAccess
+				? activityFields
+				: activityFields.map( field => ( { ...field, filterBy: false as const } ) ),
+		[ activityFields, hasActivityLogsAccess ]
+	);
 
 	const actions = useActivityActions( { isLoading: isFetching, tracks } );
 
@@ -512,10 +452,9 @@ export default function ActivityLog() {
 
 	// Mounting the picker as an admin-ui `actions` slot places it in the
 	// AdminPage header alongside the title/subtitle — matches MSD's
-	// layout for the logs pages. On free tier the picker renders as a
-	// disabled upgrade affordance (no popover, hover tooltip), keeping
-	// the page surface visually consistent with the paid version.
-	const headerActions = (
+	// layout for the logs pages. The free tier ignores dates server-side,
+	// so it gets an empty, locked picker rather than a range.
+	const headerActions = hasActivityLogsAccess ? (
 		<DateRangePicker
 			start={ dateRange.start }
 			end={ dateRange.end }
@@ -523,9 +462,9 @@ export default function ActivityLog() {
 			timezoneString={ timezoneString }
 			gmtOffset={ gmtOffset }
 			locale={ locale }
-			disabled={ ! hasActivityLogsAccess }
-			disabledTooltipText={ __( 'Upgrade your plan to use this feature.', 'jetpack-activity-log' ) }
 		/>
+	) : (
+		<DateRangePickerPlaceholder />
 	);
 
 	return (
@@ -540,10 +479,10 @@ export default function ActivityLog() {
 			unwrapped
 		>
 			<div
-				ref={ wrapperRef }
 				className={
 					'jp-activity-log__dataviews-wrapper' +
-					( hasActivityLogsAccess ? '' : ' jp-activity-log__dataviews-wrapper--free-tier' )
+					( hasActivityLogsAccess ? '' : ' jp-activity-log__dataviews-wrapper--free-tier' ) +
+					( config.apiSource === 'wpcom' ? ' jp-activity-log__dataviews-wrapper--wpcom' : '' )
 				}
 			>
 				{ /*
@@ -559,11 +498,7 @@ export default function ActivityLog() {
 				<div className="jp-activity-log__inner">
 					{ showConnectionError ? (
 						<ConnectionError
-							// `<ConnectionError>` re-runs `useConnectionErrorNotice`
-							// internally, so it needs the same opt-in as the gate above
-							// or it re-computes `hasConnectionError` as false and renders
-							// nothing.
-							includeHealthErrors
+							trackingContext="activity-log"
 							context={ __(
 								'Your activity log couldn’t load because your site isn’t fully connected to WordPress.com.',
 								'jetpack-activity-log'
@@ -603,15 +538,7 @@ export default function ActivityLog() {
 						defaultLayouts={ DEFAULT_LAYOUTS }
 						onChangeView={ onChangeView }
 						onReset={ isViewModified ? onResetView : false }
-						// On the free tier, lock the perPage selector to the
-						// capped size. DataViews keeps rendering its real
-						// toolbar (search + filter toggle + cog); the
-						// search/filter cluster is neutralized by the
-						// `aria-disabled` + `tabindex="-1"` overlay
-						// applied in the effect above — Calypso's
-						// equivalent switch at logs-activity/dataviews/
-						// index.tsx:201-208 hides them, but we want the
-						// upgrade affordance to be discoverable on hover.
+						// On the free tier, lock the perPage selector to the capped size.
 						config={
 							hasActivityLogsAccess
 								? undefined
@@ -624,7 +551,9 @@ export default function ActivityLog() {
 									: __( 'No activities', 'jetpack-activity-log' ) }
 							</p>
 						}
-					/>
+					>
+						{ hasActivityLogsAccess ? undefined : <LockedDataViewsUI /> }
+					</DataViews>
 					{ ! hasActivityLogsAccess && ! isFetching && logData.length > 0 && <UpsellCallout /> }
 				</div>
 			</div>

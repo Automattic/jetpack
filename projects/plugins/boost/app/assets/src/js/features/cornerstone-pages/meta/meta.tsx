@@ -4,18 +4,19 @@ import { useRegenerationReason } from '$features/critical-css/lib/stores/suggest
 import { useLcpState } from '$features/lcp/lib/stores/lcp-state';
 import { useModulesState } from '$features/module/lib/stores';
 import { useNotices } from '$features/notice/context';
-import InterstitialModalCTA from '$features/upgrade-cta/interstitial-modal-cta';
+import UpgradeNotice from '$features/upgrade-cta/upgrade-notice';
 import { usePremiumFeatures } from '$lib/stores/premium-features';
 import { recordBoostEvent } from '$lib/utils/analytics';
 import getSupportLink from '$lib/utils/get-support-link';
 import { isSameSiteUrl } from '$lib/utils/is-same-site-url';
 import { Button, getRedirectUrl } from '@automattic/jetpack-components';
-import { Tooltip } from '@wordpress/components';
+import SaveButton from '$features/ui/save-button/save-button';
+import clsx from 'clsx';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { Notice, Link } from '@wordpress/ui';
+import { Notice, Link, Tooltip, VisuallyHidden } from '@wordpress/ui';
 import type { FC, ReactNode } from 'react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import {
 	useCornerstonePagesProperties,
 	useCustomCornerstonePages,
@@ -58,7 +59,6 @@ const CornerstonePagesContent = () => {
 	const [ { refetch: refetchRegenerationReason } ] = useRegenerationReason();
 	const [ lcpState ] = useLcpState( { enabled: false } );
 	const { setNotice } = useNotices();
-	const listInputRows = isPremium ? 10 : 5;
 	const [ { data: modulesState } ] = useModulesState();
 
 	const updateCornerstonePages = ( newValue: string ) => {
@@ -74,12 +74,12 @@ const CornerstonePagesContent = () => {
 			setNotice( {
 				id: 'cornerstone-pages-save',
 				type: 'success',
-				message: __( 'Cornerstone pages saved', 'jetpack-boost' ),
+				message: __( 'Cornerstone Pages saved', 'jetpack-boost' ),
 			} );
 
 			if ( isCriticalCssEnabled( modulesState ) ) {
 				refetchRegenerationReason();
-				if ( isPremium ) {
+				if ( isPremium && modulesState?.cloud_css?.active ) {
 					regenerateAction.mutate();
 				}
 			}
@@ -103,7 +103,7 @@ const CornerstonePagesContent = () => {
 				setItems={ updateCornerstonePages }
 				maxItems={ cornerstonePagesProperties.max_pages }
 				defaultValue={ cornerstonePagesProperties.default_pages.join( '\n' ) }
-				inputRows={ listInputRows }
+				inputRows={ 5 }
 				description={
 					<>
 						{ createInterpolateElement(
@@ -126,35 +126,32 @@ const CornerstonePagesContent = () => {
 	);
 };
 
-const Meta = () => {
+export const CornerstonePagesDescription = () => {
+	const description = __(
+		'Add your most important pages for targeted optimizations, including Critical CSS. Your homepage is included automatically for PageSpeed scoring. <link>Learn more</link>',
+		'jetpack-boost'
+	);
 	const cornerstonePagesSupportLink = getRedirectUrl( 'jetpack-boost-cornerstone-pages' );
+
+	return createInterpolateElement( description, {
+		link: (
+			<Link
+				openInNewTab
+				href={ cornerstonePagesSupportLink }
+				onClick={ () => {
+					recordBoostEvent( 'clicked_cornerstone_pages_learn_more', {} );
+				} }
+			/>
+		),
+	} );
+};
+
+export const CornerstonePagesEditor = () => {
 	const cornerstonePagesProperties = useCornerstonePagesProperties();
 
 	return (
-		<div className={ styles.wrapper } data-testid="cornerstone-pages-meta">
-			<p>
-				{ createInterpolateElement(
-					__(
-						'List the most important pages of your site. These pages will receive specially tailored optimizations, including targeted critical CSS. The Page Speed scores are based on your homepage, which is automatically included. <b><link>Learn More</link></b>',
-						'jetpack-boost'
-					),
-					{
-						link: (
-							<Link
-								openInNewTab
-								href={ cornerstonePagesSupportLink }
-								onClick={ () => {
-									recordBoostEvent( 'clicked_cornerstone_pages_learn_more', {} );
-								} }
-							/>
-						),
-						b: <b />,
-					}
-				) }
-			</p>
-			<div className={ styles.body }>
-				{ cornerstonePagesProperties ? <CornerstonePagesContent /> : <MetaError /> }
-			</div>
+		<div className={ styles.body }>
+			{ cornerstonePagesProperties ? <CornerstonePagesContent /> : <MetaError /> }
 		</div>
 	);
 };
@@ -179,11 +176,11 @@ export const CornerstonePagesUpgradeCTA = () => {
 
 	return (
 		<div className={ styles.wrapper }>
-			<InterstitialModalCTA
+			<UpgradeNotice
 				identifier="cornerstone-10-pages"
 				description={ sprintf(
 					/* translators: %d is the number of cornerstone pages. */
-					__( 'Premium users can add up to %d cornerstone pages.', 'jetpack-boost' ),
+					__( 'Add up to %d Cornerstone Pages.', 'jetpack-boost' ),
 					cornerstonePagesProperties.max_pages_premium
 				) }
 			/>
@@ -256,7 +253,7 @@ const LoadDefaultsButton: FC< LoadDefaultsButtonProps > = ( {
 					__( 'Include %1$d of %2$d default pages (plan limit).', 'jetpack-boost' ),
 					pagesToLoad,
 					missingDefaults.length
-			  )
+				)
 			: sprintf(
 					/* translators: %d is the number of pages that will be included */
 					_n(
@@ -266,7 +263,7 @@ const LoadDefaultsButton: FC< LoadDefaultsButtonProps > = ( {
 						'jetpack-boost'
 					),
 					pagesToLoad
-			  );
+				);
 	};
 
 	const loadDefaultValue = () => {
@@ -347,20 +344,27 @@ const LoadDefaultsButton: FC< LoadDefaultsButtonProps > = ( {
 	};
 
 	const buttonState = getButtonState();
+	const descriptionId = useId();
 
 	return (
-		<Tooltip text={ buttonState.title } delay={ 0 }>
-			<div>
+		<Tooltip.Root>
+			<Tooltip.Trigger render={ <div /> }>
 				<Button
 					disabled={ buttonState.disabled }
 					onClick={ loadDefaultValue }
-					className={ className }
+					className={ clsx( styles[ 'load-defaults' ], className ) }
 					variant="link"
+					aria-describedby={ descriptionId }
 				>
 					{ __( 'Include default pages', 'jetpack-boost' ) }
 				</Button>
-			</div>
-		</Tooltip>
+				<VisuallyHidden id={ descriptionId } render={ <span /> }>
+					{ buttonState.title }
+				</VisuallyHidden>
+			</Tooltip.Trigger>
+			{ /* Base UI leaves the popup without a role; the e2e suite finds it by this one. */ }
+			<Tooltip.Popup role="tooltip">{ buttonState.title }</Tooltip.Popup>
+		</Tooltip.Root>
 	);
 };
 
@@ -374,7 +378,7 @@ const List: FC< ListProps > = ( {
 } ) => {
 	const [ inputValue, setInputValue ] = useState( items );
 	const [ validationError, setValidationError ] = useState< Error | null >( null );
-	const inputInvalid = useMemo( () => validationError, [ validationError ] );
+	const inputInvalid = validationError !== null;
 
 	useEffect( () => {
 		setInputValue( items );
@@ -415,8 +419,8 @@ const List: FC< ListProps > = ( {
 			const message = sprintf(
 				/* translators: %d is the maximum number of cornerstone page URLs. */
 				_n(
-					'You can add only %d cornerstone page URL.',
-					'You can add up to %d cornerstone page URLs.',
+					'You can add only %d Cornerstone Page URL.',
+					'You can add up to %d Cornerstone Page URLs.',
 					maxItems,
 					'jetpack-boost'
 				),
@@ -487,9 +491,7 @@ const List: FC< ListProps > = ( {
 			{ inputInvalid && <span className={ styles.error }>{ validationError?.message }</span> }
 			{ description && <div className={ styles.description }>{ description }</div> }
 			<div className={ styles.buttonGroup }>
-				<Button disabled={ items === inputValue || inputInvalid } onClick={ save }>
-					{ __( 'Save', 'jetpack-boost' ) }
-				</Button>
+				<SaveButton disabled={ items === inputValue || inputInvalid } onClick={ save } />
 				<LoadDefaultsButton
 					defaultValue={ defaultValue }
 					inputValue={ inputValue }
@@ -500,5 +502,3 @@ const List: FC< ListProps > = ( {
 		</div>
 	);
 };
-
-export default Meta;

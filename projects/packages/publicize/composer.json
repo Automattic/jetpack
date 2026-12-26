@@ -1,61 +1,30 @@
 {
 	"name": "automattic/jetpack-publicize",
 	"description": "Publicize makes it easy to share your site’s posts on several social media networks automatically when you publish a new post.",
-	"type": "jetpack-library",
 	"license": "GPL-2.0-or-later",
+	"type": "jetpack-library",
 	"require": {
 		"php": ">=7.4",
 		"automattic/jetpack-admin-ui": "@dev",
-		"automattic/jetpack-connection": "@dev",
+		"automattic/jetpack-assets": "@dev",
 		"automattic/jetpack-autoloader": "@dev",
 		"automattic/jetpack-config": "@dev",
-		"automattic/jetpack-assets": "@dev",
+		"automattic/jetpack-connection": "@dev",
 		"automattic/jetpack-image-cdn": "@dev",
-		"automattic/jetpack-redirect": "@dev",
 		"automattic/jetpack-plans": "@dev",
 		"automattic/jetpack-post-media": "@dev",
+		"automattic/jetpack-redirect": "@dev",
 		"automattic/jetpack-status": "@dev",
+		"automattic/jetpack-wp-abilities": "@dev",
 		"automattic/jetpack-wp-build-polyfills": "@dev"
 	},
 	"require-dev": {
-		"yoast/phpunit-polyfills": "^4.0.0",
 		"automattic/jetpack-test-environment": "@dev",
-		"automattic/phpunit-select-config": "@dev"
+		"automattic/phpunit-select-config": "@dev",
+		"yoast/phpunit-polyfills": "^4.0.0"
 	},
 	"suggest": {
 		"automattic/jetpack-autoloader": "Allow for better interoperability with other plugins that use this package."
-	},
-	"autoload": {
-		"classmap": [
-			"src/"
-		],
-		"files": [
-			"actions.php",
-			"src/social-image-generator/utilities.php"
-		]
-	},
-	"scripts": {
-		"phpunit": [
-			"phpunit-select-config phpunit.#.xml.dist --colors=always"
-		],
-		"test-js": "pnpm run test",
-		"test-js-coverage": "pnpm run test-coverage",
-		"test-php": "@composer phpunit",
-		"test-php-coverage": "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\"",
-		"build-development": [
-			"pnpm run build"
-		],
-		"watch": [
-			"Composer\\Config::disableProcessTimeout",
-			"pnpm run watch"
-		],
-		"watch-hot": [
-			"Composer\\Config::disableProcessTimeout",
-			"pnpm run watch:hot"
-		],
-		"build-production": [
-			"pnpm run build-production"
-		]
 	},
 	"repositories": [
 		{
@@ -68,22 +37,52 @@
 	],
 	"minimum-stability": "dev",
 	"prefer-stable": true,
-	"extra": {
-		"autotagger": true,
-		"mirror-repo": "Automattic/jetpack-publicize",
-		"textdomain": "jetpack-publicize-pkg",
-		"changelogger": {
-			"link-template": "https://github.com/Automattic/jetpack-publicize/compare/v${old}...v${new}"
-		},
-		"branch-alias": {
-			"dev-trunk": "0.85.x-dev"
-		}
+	"autoload": {
+		"classmap": [
+			"src/"
+		],
+		"files": [
+			"actions.php",
+			"src/social-image-generator/utilities.php"
+		]
 	},
 	"config": {
 		"allow-plugins": {
-			"roots/wordpress-core-installer": true,
 			"automattic/jetpack-autoloader": true,
 			"automattic/jetpack-composer-plugin": true
 		}
+	},
+	"extra": {
+		"branch-alias": {
+			"dev-trunk": "0.91.x-dev"
+		},
+		"changelogger": {
+			"link-template": "https://github.com/Automattic/jetpack-publicize/compare/v${old}...v${new}"
+		},
+		"mirror-repo": "Automattic/jetpack-publicize",
+		"textdomain": "jetpack-publicize-pkg"
+	},
+	"scripts": {
+		"build-development": [
+			"pnpm run build"
+		],
+		"build-production": [
+			"pnpm run build-production"
+		],
+		"phpunit": [
+			"phpunit-select-config phpunit.#.xml.dist --colors=always"
+		],
+		"test-js": "pnpm run test",
+		"test-js-coverage": "pnpm run test-coverage",
+		"test-php": "@composer phpunit",
+		"test-php-coverage": "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\"",
+		"watch": [
+			"Composer\\Config::disableProcessTimeout",
+			"pnpm run watch"
+		],
+		"watch-hot": [
+			"Composer\\Config::disableProcessTimeout",
+			"pnpm run watch:hot"
+		]
 	}
 }

@@ -1,9 +1,9 @@
 {
 	"name": "automattic/jetpack",
 	"description": "Jetpack supercharges your self‑hosted WordPress site with the awesome cloud power of WordPress.com",
-	"homepage": "https://jetpack.com/",
-	"type": "wordpress-plugin",
 	"license": "GPL-2.0-or-later",
+	"type": "wordpress-plugin",
+	"homepage": "https://jetpack.com/",
 	"support": {
 		"issues": "https://github.com/Automattic/jetpack/issues"
 	},
@@ -16,6 +16,7 @@
 		"automattic/jetpack-account-protection": "@dev",
 		"automattic/jetpack-activity-log": "@dev",
 		"automattic/jetpack-admin-ui": "@dev",
+		"automattic/jetpack-ads": "@dev",
 		"automattic/jetpack-agents-manager": "@dev",
 		"automattic/jetpack-assets": "@dev",
 		"automattic/jetpack-autoloader": "@dev",
@@ -40,10 +41,13 @@
 		"automattic/jetpack-import": "@dev",
 		"automattic/jetpack-ip": "@dev",
 		"automattic/jetpack-jitm": "@dev",
+		"automattic/jetpack-knowledge": "@dev",
 		"automattic/jetpack-licensing": "@dev",
 		"automattic/jetpack-logo": "@dev",
 		"automattic/jetpack-masterbar": "@dev",
 		"automattic/jetpack-menu-badges": "@dev",
+		"automattic/jetpack-monetize": "@dev",
+		"automattic/jetpack-monitor": "@dev",
 		"automattic/jetpack-my-jetpack": "@dev",
 		"automattic/jetpack-newsletter": "@dev",
 		"automattic/jetpack-paypal-payments": "@dev",
@@ -52,20 +56,24 @@
 		"automattic/jetpack-post-list": "@dev",
 		"automattic/jetpack-post-media": "@dev",
 		"automattic/jetpack-premium-analytics": "@dev",
+		"automattic/jetpack-protect": "@dev",
 		"automattic/jetpack-publicize": "@dev",
 		"automattic/jetpack-redirect": "@dev",
 		"automattic/jetpack-roles": "@dev",
-		"automattic/jetpack-scan-page": "@dev",
 		"automattic/jetpack-search": "@dev",
 		"automattic/jetpack-seo": "@dev",
+		"automattic/jetpack-sharing-likes": "@dev",
 		"automattic/jetpack-stats": "@dev",
 		"automattic/jetpack-stats-admin": "@dev",
 		"automattic/jetpack-status": "@dev",
 		"automattic/jetpack-sync": "@dev",
 		"automattic/jetpack-videopress": "@dev",
 		"automattic/jetpack-waf": "@dev",
+		"automattic/jetpack-woocommerce-stats": "@dev",
 		"automattic/jetpack-wp-abilities": "@dev",
-		"automattic/woocommerce-analytics": "^0.17"
+		"automattic/jetpack-wp-build-polyfills": "@dev",
+		"automattic/woocommerce-analytics": "^0.19",
+		"wp-php-toolkit/reprint-server": "0.11.2"
 	},
 	"require-dev": {
 		"antecedent/patchwork": "^2.2",
@@ -73,18 +81,72 @@
 		"automattic/phpunit-select-config": "@dev",
 		"yoast/phpunit-polyfills": "^4.0.0"
 	},
+	"repositories": [
+		{
+			"type": "path",
+			"url": "../../packages/*",
+			"options": {
+				"monorepo": true
+			}
+		}
+	],
+	"minimum-stability": "dev",
+	"prefer-stable": true,
+	"autoload": {
+		"classmap": [
+			"src"
+		]
+	},
+	"config": {
+		"allow-plugins": {
+			"automattic/jetpack-autoloader": true,
+			"automattic/jetpack-composer-plugin": true
+		},
+		"autoloader-suffix": "f11009ded9fc4592b6a05b61ce272b3c_jetpackⓥ16_6_a_1",
+		"platform": {
+			"ext-intl": "0.0.0"
+		},
+		"sort-packages": true
+	},
+	"extra": {
+		"autorelease": {
+			"titlefmt": "Jetpack %s"
+		},
+		"autotagger": {
+			"v": false
+		},
+		"changelogger": {
+			"versioning": "wordpress",
+			"types": {
+				"major": "Major Enhancements",
+				"enhancement": "Enhancements",
+				"compat": "Improved compatibility",
+				"bugfix": "Bug fixes",
+				"other": "Other changes <!-- Non-user-facing changes go here. This section will not be copied to readme.txt. -->"
+			}
+		},
+		"changelogger-default-type": "other",
+		"dev-releases": true,
+		"mirror-repo": "Automattic/jetpack-production",
+		"release-branch-prefix": "jetpack",
+		"version-constants": {
+			"JETPACK__VERSION": "jetpack.php"
+		},
+		"wp-plugin-slug": "jetpack",
+		"wp-svn-autopublish": true
+	},
 	"scripts": {
-		"build-production": [
-			"pnpm run build-production-concurrently"
-		],
 		"build-development": [
 			"pnpm run build-concurrently"
+		],
+		"build-production": [
+			"pnpm run build-production-concurrently"
 		],
 		"phpunit": [
 			"tests/action-phpunit.sh"
 		],
-		"test-js": "pnpm concurrently 'pnpm:test-adminpage' 'pnpm:test-extensions'",
-		"test-js-coverage": "tests/action-test-js-coverage.sh",
+		"test-js": "tests/action-test-js.sh",
+		"test-js-coverage": "tests/action-test-js.sh --coverage",
 		"test-php": [
 			"@php tools/build-module-headings-translations.php",
 			"tests/action-test-php.sh"
@@ -97,56 +159,5 @@
 			"Composer\\Config::disableProcessTimeout",
 			"pnpm run watch"
 		]
-	},
-	"repositories": [
-		{
-			"type": "path",
-			"url": "../../packages/*",
-			"options": {
-				"monorepo": true
-			}
-		}
-	],
-	"autoload": {
-		"classmap": [
-			"src"
-		]
-	},
-	"minimum-stability": "dev",
-	"prefer-stable": true,
-	"config": {
-		"sort-packages": true,
-		"platform": {
-			"ext-intl": "0.0.0"
-		},
-		"autoloader-suffix": "f11009ded9fc4592b6a05b61ce272b3c_jetpackⓥ16_2_a_3",
-		"allow-plugins": {
-			"automattic/jetpack-autoloader": true,
-			"automattic/jetpack-composer-plugin": true
-		}
-	},
-	"extra": {
-		"mirror-repo": "Automattic/jetpack-production",
-		"release-branch-prefix": [
-			"jetpack",
-			"weekly",
-			"monthly"
-		],
-		"version-constants": {
-			"JETPACK__VERSION": "jetpack.php"
-		},
-		"wp-plugin-slug": "jetpack",
-		"dev-releases": true,
-		"changelogger-default-type": "other",
-		"changelogger": {
-			"versioning": "wordpress",
-			"types": {
-				"major": "Major Enhancements",
-				"enhancement": "Enhancements",
-				"compat": "Improved compatibility",
-				"bugfix": "Bug fixes",
-				"other": "Other changes <!-- Non-user-facing changes go here. This section will not be copied to readme.txt. -->"
-			}
-		}
 	}
 }

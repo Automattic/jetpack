@@ -1,13 +1,8 @@
 {
 	"name": "automattic/i18n-check-webpack-plugin",
 	"description": "A Webpack plugin to check that WordPress i18n hasn't been mangled by Webpack optimizations.",
-	"type": "library",
 	"license": "GPL-2.0-or-later",
-	"require": {},
-	"scripts": {
-		"test-js": "pnpm run test",
-		"test-js-coverage": "pnpm run test-coverage"
-	},
+	"type": "library",
 	"repositories": [
 		{
 			"type": "path",
@@ -20,9 +15,6 @@
 	"minimum-stability": "dev",
 	"prefer-stable": true,
 	"extra": {
-		"autotagger": true,
-		"npmjs-autopublish": true,
-		"mirror-repo": "Automattic/i18n-check-webpack-plugin",
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/i18n-check-webpack-plugin/compare/v${old}...v${new}"
 		},
@@ -30,6 +22,12 @@
 			"test-only": [
 				"js-packages/webpack-config"
 			]
-		}
+		},
+		"mirror-repo": "Automattic/i18n-check-webpack-plugin",
+		"npmjs-autopublish": true
+	},
+	"scripts": {
+		"test-js": "pnpm run test",
+		"test-js-coverage": "pnpm run test-coverage"
 	}
 }

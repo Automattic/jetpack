@@ -1,5 +1,12 @@
 import {
+	hasWordAds,
 	siteHasFeature,
+	hasActiveProPurchase,
+	hasActiveCompletePurchase,
+	hasActiveSecurityPurchase,
+	hasActiveSearchPurchase,
+	hasActiveGrowthPurchase,
+	hasActiveBoostPurchase,
 	isDoneFetchingConnectedPlugins,
 	getConnectedPlugins,
 	getConnectedPluginsMap,
@@ -111,4 +118,40 @@ describe( 'site selectors', () => {
 			expect( activeFeature ).toBe( true );
 		} );
 	} );
+} );
+
+it.each( [ 'jetpack_pro_yearly', 'jetpack_pro_bi_yearly', 'jetpack_pro_monthly' ] )(
+	'keeps %s distinct from Complete while recognizing its included products',
+	product_slug => {
+		const state = { jetpack: { siteData: { data: { plan: { product_slug } } } } };
+		expect( hasActiveProPurchase( state ) ).toBe( true );
+		expect( hasActiveCompletePurchase( state ) ).toBe( false );
+		for ( const selector of [
+			hasActiveSecurityPurchase,
+			hasActiveSearchPurchase,
+			hasActiveGrowthPurchase,
+			hasActiveBoostPurchase,
+		] ) {
+			expect( selector( state ) ).toBe( true );
+		}
+	}
+);
+
+it.each( [
+	[ 'jetpack_pro_yearly', undefined, true ],
+	[ 'jetpack_complete', [], true ],
+	[ 'jetpack_growth_yearly', [], true ],
+	[ 'jetpack_free', [ 'wordads' ], true ],
+	[ 'jetpack_free', [], false ],
+] )( 'checks WordAds access for %s with features %j', ( product_slug, active, expected ) => {
+	const data = { plan: { product_slug }, site: { features: { active } } };
+	expect( hasWordAds( { jetpack: { siteData: { data } } } ) ).toBe( expected );
+} );
+
+it.each( [
+	[ 'active', true ],
+	[ 'expired', false ],
+] )( 'checks WordAds access with an %s Creator purchase', ( subscription_status, expected ) => {
+	const sitePurchases = [ { product_slug: 'jetpack_creator_yearly', subscription_status } ];
+	expect( hasWordAds( { jetpack: { siteData: { data: { sitePurchases } } } } ) ).toBe( expected );
 } );

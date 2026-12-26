@@ -1,3 +1,4 @@
+import { isSimpleSite } from '@automattic/jetpack-script-data';
 import apiFetch from '@wordpress/api-fetch';
 import { withNotices, Modal } from '@wordpress/components';
 import { createHigherOrderComponent } from '@wordpress/compose';
@@ -8,13 +9,11 @@ import { UP, DOWN, LEFT, RIGHT } from '@wordpress/keycodes';
 import clsx from 'clsx';
 import { uniqBy } from 'lodash';
 import { PATH_RECENT } from '../constants';
-import {
-	authenticateMediaSource,
-	getGooglePhotosPickerSession,
-	setGooglePhotosPickerSession,
-} from '../media-service';
+import { authenticateMediaSource } from '../media-service';
 import { MediaSource } from '../media-service/types';
 import './with-media.scss';
+
+const COPY_BATCH_SIZE = 10;
 
 /**
  * withMedia
@@ -45,6 +44,10 @@ export default function withMedia( mediaSource = MediaSource.Unknown, mediaOptio
 					path: { ID: PATH_RECENT },
 				};
 			}
+
+			copiedMedia = new Map();
+
+			copyInProgress = false;
 
 			contentRef = el => {
 				if ( el ) {
@@ -215,7 +218,11 @@ export default function withMedia( mediaSource = MediaSource.Unknown, mediaOptio
 					.catch( this.handleApiError );
 			};
 
-			copyMedia = ( items, apiUrl, source, shouldProxy = false ) => {
+			copyMedia = async ( items, apiUrl, source, shouldProxy = false ) => {
+				if ( this.copyInProgress ) {
+					return;
+				}
+				this.copyInProgress = true;
 				this.setState( { isCopying: items } );
 				this.props.noticeOperations.removeAllNotices();
 
@@ -225,25 +232,33 @@ export default function withMedia( mediaSource = MediaSource.Unknown, mediaOptio
 					this.modalElement.focus();
 				}
 
-				apiFetch( {
-					path: apiUrl,
-					method: 'POST',
-					data: {
-						external_ids: items.map( item => item.guid ), // WPCOM.
-						media: items.map( item => ( {
-							guid: item.guid,
-							caption: item.caption,
-							title: item.title,
-						} ) ),
-						service: source, // WPCOM.
-						post_id: this.props.postId,
-						should_proxy: shouldProxy,
-					},
-				} )
-					.then( result => {
-						// Convert response on Simple Sites.
-						if ( result.media ) {
-							result = result.media.map( image => ( {
+				const simpleSite = isSimpleSite();
+				// Simple sites return successes and errors separately, without a reliable per-item mapping.
+				const batchSize = simpleSite ? 1 : COPY_BATCH_SIZE;
+				const pending = items.filter( item => ! this.copiedMedia.has( item.ID ) );
+				try {
+					for ( let i = 0; i < pending.length; i += batchSize ) {
+						const batch = pending.slice( i, i + batchSize );
+						let result = await apiFetch( {
+							path: apiUrl,
+							method: 'POST',
+							data: {
+								external_ids: batch.map( item => item.guid ), // WPCOM.
+								media: batch.map( item => ( {
+									guid: item.guid,
+									caption: item.caption,
+									title: item.title,
+								} ) ),
+								service: source, // WPCOM.
+								post_id: this.props.postId,
+								should_proxy: shouldProxy,
+							},
+						} );
+
+						let simpleError;
+						if ( simpleSite ) {
+							simpleError = Object.values( result.errors ?? {} )[ 0 ];
+							result = ( result.media ?? [] ).map( image => ( {
 								alt: image.alt,
 								caption: image.caption,
 								id: image.ID,
@@ -252,69 +267,74 @@ export default function withMedia( mediaSource = MediaSource.Unknown, mediaOptio
 							} ) );
 						}
 
-						const itemWithErrors = result.find( item => item.errors );
+						if (
+							! Array.isArray( result ) ||
+							result.length > batch.length ||
+							( ! simpleError && result.length !== batch.length )
+						) {
+							throw { code: 'internal_server_error' };
+						}
+
+						// Keep confirmed uploads even when another item in the same batch fails.
+						result.forEach( ( media, index ) => {
+							if ( media?.id && ! media.errors ) {
+								this.copiedMedia.set( batch[ index ].ID, media );
+							}
+						} );
+
+						if ( simpleError ) {
+							throw { code: simpleError.error, message: simpleError.message };
+						}
+
+						const itemWithErrors = result.find( item => item?.errors );
 						if ( itemWithErrors ) {
 							const { errors } = itemWithErrors;
 							const firstErrorKey = Object.keys( errors )[ 0 ];
-							this.handleApiError( {
+							const message = errors[ firstErrorKey ];
+							throw {
 								code: firstErrorKey,
-								message: errors[ firstErrorKey ],
-							} );
-							return;
+								message: Array.isArray( message ) ? message[ 0 ] : message,
+							};
 						}
-
-						this.props.onClose();
-						this.props.onSelect( this.selectMediaForMode( result ) );
-					} )
-					.catch( this.handleApiError );
-			};
-
-			createPickerSession = () => {
-				return apiFetch( {
-					path: '/wpcom/v2/external-media/session/google_photos',
-					method: 'POST',
-				} )
-					.then( response => {
-						if ( 'code' in response ) {
-							throw response;
+						if ( result.some( media => ! media?.id ) ) {
+							throw { code: 'internal_server_error' };
 						}
-						return response;
-					} )
-					.then( session => {
-						setGooglePhotosPickerSession( session );
-						return session;
-					} );
-			};
+					}
+				} catch ( error ) {
+					this.handleApiError( error );
 
-			fetchPickerSession = sessionId => {
-				return apiFetch( {
-					path: `/wpcom/v2/external-media/session/google_photos/${ sessionId }`,
-					method: 'GET',
-				} )
-					.then( response => {
-						if ( 'code' in response ) {
-							throw response;
-						}
-						return response;
-					} )
-					.then( session => {
-						setGooglePhotosPickerSession( session );
-						return session;
-					} );
-			};
+					const copiedCount = items.filter( item => this.copiedMedia.has( item.ID ) ).length;
+					if ( copiedCount > 0 ) {
+						this.props.noticeOperations.createErrorNotice(
+							sprintf(
+								/* translators: 1: number of items imported, 2: number of items selected. */
+								__(
+									'%1$d of %2$d items were added to your media library before the import stopped.',
+									'jetpack-external-media'
+								),
+								copiedCount,
+								items.length
+							)
+						);
+					}
+					if ( [ 'fetch_error', 'invalid_json', 'internal_server_error' ].includes( error.code ) ) {
+						this.props.noticeOperations.createErrorNotice(
+							__(
+								'The last request may have added more items. Check your media library before retrying.',
+								'jetpack-external-media'
+							)
+						);
+					}
+					return;
+				} finally {
+					this.copyInProgress = false;
+					this.setState( { isCopying: false } );
+				}
 
-			deletePickerSession = ( sessionId, updateState = true ) => {
-				return apiFetch( {
-					path: `/wpcom/v2/external-media/session/google_photos/${ sessionId }`,
-					method: 'DELETE',
-				} ).then( () => updateState && setGooglePhotosPickerSession( null ) );
-			};
-
-			getPickerStatus = () => {
-				return apiFetch( {
-					path: '/wpcom/v2/external-media/connection/google_photos/picker_status',
-					method: 'GET',
-				} );
+				const copied = items.map( item => this.copiedMedia.get( item.ID ) );
+				this.copiedMedia.clear();
+				this.props.onClose();
+				this.props.onSelect( this.selectMediaForMode( copied ) );
 			};
 
 			mapImageToResult = image => ( {
@@ -395,7 +415,7 @@ export default function withMedia( mediaSource = MediaSource.Unknown, mediaOptio
 								/* translators: %s is the name of the external media */
 								__( 'Select media from %s', 'jetpack-external-media' ),
 								externalSource.label
-						  )
+							)
 						: '';
 				return {
 					title: isCopying ? __( 'Inserting media', 'jetpack-external-media' ) : defaultTitle,
@@ -403,12 +423,12 @@ export default function withMedia( mediaSource = MediaSource.Unknown, mediaOptio
 						? __(
 								'When the media is finished copying and inserting, you will be returned to the editor.',
 								'jetpack-external-media'
-						  )
+							)
 						: __(
 								'Select the media you would like to insert into the editor.',
 								'jetpack-external-media',
 								/* dummy arg to avoid bad minification */ 0
-						  ),
+							),
 				};
 			};
 
@@ -461,11 +481,7 @@ export default function withMedia( mediaSource = MediaSource.Unknown, mediaOptio
 								selectButtonText={ selectButtonText }
 								path={ path }
 								onChangePath={ this.onChangePath }
-								pickerSession={ this.props.pickerSession }
-								createPickerSession={ this.createPickerSession }
-								fetchPickerSession={ this.fetchPickerSession }
-								deletePickerSession={ this.deletePickerSession }
-								getPickerStatus={ this.getPickerStatus }
+								noticeOperations={ this.props.noticeOperations }
 							/>
 						</div>
 					</Modal>
@@ -497,7 +513,6 @@ export default function withMedia( mediaSource = MediaSource.Unknown, mediaOptio
 
 			return {
 				postId: currentPostId ?? 0,
-				pickerSession: getGooglePhotosPickerSession(),
 				existingMedia,
 			};
 		} )( withNotices( WithMediaComponent ) );

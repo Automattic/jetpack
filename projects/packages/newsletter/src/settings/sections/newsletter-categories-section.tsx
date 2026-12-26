@@ -8,7 +8,7 @@ import { DataForm, type Field, useFormValidity } from '@wordpress/dataviews';
 import {
 	createInterpolateElement,
 	useCallback,
-	useEffect,
+	useContext,
 	useMemo,
 	useState,
 } from '@wordpress/element';
@@ -17,14 +17,15 @@ import { Button, Card, Fieldset, Link, Notice, Stack, Text } from '@wordpress/ui
 /**
  * Internal dependencies
  */
-import { fetchCategories } from '../api';
+import { CategoriesContext } from '../categories-context';
 import { Toggle } from '../components/toggle';
 import {
 	CreatableCategoriesControl,
 	CreatableCategoryContext,
 } from './creatable-categories-control';
-import type { NewsletterSettings, WordPressCategory } from '../types';
+import type { NewsletterSettings } from '../types';
 import type { CreatableCategoryContextValue } from './creatable-categories-control';
+import type { JSX } from 'react';
 
 interface NewsletterCategoriesSectionProps {
 	data: NewsletterSettings;
@@ -53,9 +54,7 @@ export function NewsletterCategoriesSection( {
 	isNewsletterEnabled,
 }: NewsletterCategoriesSectionProps ): JSX.Element {
 	const siteType = getSiteType();
-	const [ categories, setCategories ] = useState< WordPressCategory[] >( [] );
-	const [ isFetchingCategories, setIsFetchingCategories ] = useState( true );
-	const [ categoriesError, setCategoriesError ] = useState< string | null >( null );
+	const { categories, error: categoriesError, appendCategory } = useContext( CategoriesContext );
 	// Error surfaced by the combined create/search control when a creation fails.
 	const [ createCategoryError, setCreateCategoryError ] = useState< string | null >( null );
 
@@ -70,14 +69,6 @@ export function NewsletterCategoriesSection( {
 		onSave();
 	}, [ changedKeys, onSave, siteType ] );
 
-	// Append a freshly created category to the list so it renders as a token
-	// without a page refresh (deduped in case it already slipped in).
-	const appendCategory = useCallback( ( category: WordPressCategory ) => {
-		setCategories( prev =>
-			prev.some( cat => cat.id === category.id ) ? prev : [ ...prev, category ]
-		);
-	}, [] );
-
 	// Fired by the control when a category is successfully created.
 	const handleCategoryCreated = useCallback( () => {
 		analytics.tracks.recordEvent( 'jetpack_newsletter_category_created', {
@@ -88,33 +79,12 @@ export function NewsletterCategoriesSection( {
 	// Stable wiring handed to the combined control via context.
 	const creatableContext = useMemo< CreatableCategoryContextValue >(
 		() => ( {
-			appendCategory,
+			appendCategory: ( { id, name } ) => appendCategory( { id: Number( id ), name } ),
 			onError: setCreateCategoryError,
 			onCreated: handleCategoryCreated,
 		} ),
 		[ appendCategory, handleCategoryCreated ]
 	);
-
-	// Fetch WordPress categories on mount
-	useEffect( () => {
-		fetchCategories()
-			.then( fetchedCategories => {
-				// Convert category IDs to strings
-				setCategories(
-					fetchedCategories.map( cat => ( {
-						id: String( cat.id ),
-						name: cat.name,
-					} ) )
-				);
-				setIsFetchingCategories( false );
-			} )
-			.catch( ( err: Error ) => {
-				setCategoriesError(
-					err.message || __( 'Failed to load categories', 'jetpack-newsletter' )
-				);
-				setIsFetchingCategories( false );
-			} );
-	}, [] );
 
 	// Define fields
 	const fields: Field< NewsletterSettings >[] = [
@@ -128,7 +98,7 @@ export function NewsletterCategoriesSection( {
 			id: 'wpcom_newsletter_categories',
 			label: __( 'Newsletter categories', 'jetpack-newsletter' ),
 			description: __(
-				'Search to add existing categories, or create a new one.',
+				'Search for a category or create a new one. Current subscribers are signed up for any you add.',
 				'jetpack-newsletter'
 			),
 			type: 'array' as const,
@@ -136,8 +106,9 @@ export function NewsletterCategoriesSection( {
 			// creates new ones (via a "Create ‘…’" suggestion row), replacing the
 			// separate "Add new category" link.
 			Edit: CreatableCategoriesControl as unknown as Field< NewsletterSettings >[ 'Edit' ],
-			elements: categories.map( cat => ( {
-				value: cat.id,
+			isDisabled: () => ! categories,
+			elements: ( categories ?? [] ).map( cat => ( {
+				value: String( cat.id ),
 				label: cat.name,
 			} ) ),
 			isValid: {
@@ -194,7 +165,7 @@ export function NewsletterCategoriesSection( {
 		? 'https://wordpress.com/support/wordpress-editor/blocks/subscribe-block/#subscribe-to-specific-categories'
 		: `https://jetpack.com/redirect/?source=jetpack-support-subscribe-block&anchor=subscribe-to-specific-categories&site=${
 				getSiteData()?.wpcom?.blog_id || ''
-		  }`;
+			}`;
 
 	const SubscribeBlockLink = isWpcom ? (
 		<WpcomSupportLink supportLink={ subscribeBlockUrl } supportPostId={ 170164 } />
@@ -212,7 +183,7 @@ export function NewsletterCategoriesSection( {
 					<Text variant="body-md" render={ <p /> }>
 						{ createInterpolateElement(
 							__(
-								"Newsletter categories let you select the content that's emailed to subscribers. When enabled, only posts in the selected categories will be sent as newsletters. By default, subscribers can choose from your selected categories, or you can pre-select categories using the <link>subscribe block</link>. When you add a new category, your existing subscribers will be automatically subscribed to it.",
+								'Subscribers can choose which categories to get by email, and you can pre-select some in the <link>Subscribe block</link>. Subscribers with no selection get posts from every category on your site.',
 								'jetpack-newsletter'
 							),
 							{
@@ -250,7 +221,7 @@ export function NewsletterCategoriesSection( {
 							! isNewsletterEnabled ||
 							isSaving ||
 							! hasChanges ||
-							isFetchingCategories ||
+							( ! categories && ! categoriesError ) ||
 							( data.wpcom_newsletter_categories_enabled && ! isValid )
 						}
 						loading={ isSaving }

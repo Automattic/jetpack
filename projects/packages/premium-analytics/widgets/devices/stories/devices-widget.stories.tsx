@@ -31,8 +31,7 @@ interface DevicesStoryControls {
 }
 
 interface DevicesDashboardStoryProps
-	extends WidgetDashboardWithWidgetControls,
-		DevicesStoryControls {}
+	extends WidgetDashboardWithWidgetControls, DevicesStoryControls {}
 
 function renderDevicesWidget( { withComparison }: DevicesStoryControls ) {
 	return <DevicesRender attributes={ { reportParams: getDefaultQueryParams( withComparison ) } } />;
@@ -96,6 +95,20 @@ export const WithComparison: StoryObj< DevicesStoryControls > = {
 };
 
 /**
+ * The bar view: views by screen size in each bucket of the range, stacked. Its legend can show the
+ * previous period's total beside each stack.
+ */
+export const BarChart: StoryObj< DevicesStoryControls > = {
+	render: ( { withComparison } ) => (
+		<DevicesRender
+			attributes={ { chartType: 'bar', reportParams: getDefaultQueryParams( withComparison ) } }
+		/>
+	),
+	args: { withComparison: true },
+	decorators: [ withWidgetCanvas ],
+};
+
+/**
  * First load: the fetch is in flight, so the widget shows its loading state. The
  * mock is forced to never resolve for the duration of this story.
  */
@@ -141,8 +154,7 @@ export const ErrorRetryable: StoryObj< DevicesStoryControls > = {
 };
 
 /**
- * Resolved with no rows: the widget shows its empty state (the neutral device
- * glyph and "No device data in this period.").
+ * Resolved with no rows: the widget shows the generic empty state.
  */
 export const Empty: StoryObj< DevicesStoryControls > = {
 	render: () => renderDevicesOnPreset( 'last-year' ),
@@ -155,6 +167,7 @@ export const Empty: StoryObj< DevicesStoryControls > = {
 };
 
 export const WidgetDashboardWithWidget: DashboardStory = {
+	tags: [ 'widget-dashboard' ],
 	render: args => <DevicesDashboardStory { ...args } />,
 	args: {
 		...DEFAULT_WIDGET_DASHBOARD_STORY_ARGS,
@@ -166,5 +179,44 @@ export const WidgetDashboardWithWidget: DashboardStory = {
 			control: 'boolean',
 			description: 'Include previous-period comparison report params.',
 		},
+	},
+};
+
+const renderBarOnPreset = ( preset: PresetType ) => (
+	<DevicesRender
+		attributes={ { chartType: 'bar', reportParams: getDefaultQueryParams( false, preset ) } }
+	/>
+);
+
+/** The bar view's first load. */
+export const BarChartLoading: StoryObj< DevicesStoryControls > = {
+	render: () => renderBarOnPreset( 'last-90-days' ),
+	tags: [ '!autodocs' ],
+	decorators: [ withWidgetCanvas ],
+	beforeEach: () => {
+		forceStatsMockState( 'stats/devices/screensize', 'loading' );
+		return () => forceStatsMockState( 'stats/devices/screensize', null );
+	},
+};
+
+/** The bar view's request failed: its error state offers a Retry. */
+export const BarChartError: StoryObj< DevicesStoryControls > = {
+	render: () => renderBarOnPreset( 'last-7-days' ),
+	tags: [ '!autodocs' ],
+	decorators: [ withWidgetCanvas ],
+	beforeEach: () => {
+		forceStatsMockState( 'stats/devices/screensize', 'error-retryable' );
+		return () => forceStatsMockState( 'stats/devices/screensize', null );
+	},
+};
+
+/** No device views in the range: the bar view's empty state. */
+export const BarChartEmpty: StoryObj< DevicesStoryControls > = {
+	render: () => renderBarOnPreset( 'last-30-days' ),
+	tags: [ '!autodocs' ],
+	decorators: [ withWidgetCanvas ],
+	beforeEach: () => {
+		forceStatsMockState( 'stats/devices/screensize', 'empty' );
+		return () => forceStatsMockState( 'stats/devices/screensize', null );
 	},
 };

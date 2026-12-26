@@ -1,5 +1,28 @@
+@use "../../styles/widget-container" as *;
+
 .container {
 	height: 100%;
+}
+
+// For the short-tile query; see widget-state.module.scss.
+.hasColumns {
+	container-type: size;
+
+	.chart {
+		flex: 1 1 0;
+		min-block-size: 0;
+	}
+}
+
+.alarmFigure {
+	color: var(--wpds-color-stroke-surface-error-strong);
+}
+
+@container (max-block-size: #{$widget-short-max-block-size}) {
+
+	.chart [data-leaderboard-headings] {
+		display: none;
+	}
 }
 
 .chart {
@@ -24,10 +47,6 @@
 			var(--wpds-border-width-focus) solid
 			var(--wpds-color-stroke-focus);
 		outline-offset: calc(-1 * var(--wpds-border-width-focus));
-	}
-
-	.legend {
-		flex-wrap: nowrap;
 	}
 
 	.legendItem {

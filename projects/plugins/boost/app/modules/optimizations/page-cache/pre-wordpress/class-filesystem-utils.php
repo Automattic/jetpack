@@ -239,9 +239,15 @@ class Filesystem_Utils {
 	/**
 	 * Given a request_uri and its parameters, return the filename to use for this cached data. Does not include the file path.
 	 *
-	 * @param array $parameters  - An associative array of all the things that make this request special/different. Includes GET parameters and COOKIEs normally.
+	 * @param string $request_uri - The URI of this request.
+	 * @param array  $parameters  - An associative array of all the things that make this request special/different. Includes GET parameters and COOKIEs normally.
+	 * @return string|false The cache filename, or false if the URI cannot be parsed or the key cannot be encoded.
 	 */
-	public static function get_request_filename( $parameters ) {
+	public static function get_request_filename( $request_uri, $parameters ) {
+		$request_uri = Boost_Cache_Utils::normalize_request_uri( $request_uri );
+		if ( false === $request_uri ) {
+			return false;
+		}
 
 		/**
 		 * Filters the components used to generate the cache key.
@@ -252,13 +258,20 @@ class Filesystem_Utils {
 		 * @deprecated 3.8.0
 		 */
 		$key_components = apply_filters_deprecated( 'boost_cache_key_components', array( $parameters ), '3.8.0', 'jetpack_boost_cache_parameters' );
+		if ( ! is_array( $key_components ) ) {
+			return false;
+		}
+		$key_components['uri'] = $request_uri;
 
-		return md5(
-			json_encode( // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode
-				$key_components,
-				0 // phpcs:ignore Jetpack.Functions.JsonEncodeFlags.ZeroFound -- No `json_encode()` flags because this needs to match whatever is calculating the hash on the other end.
-			)
-		) . '.html';
+		$encoded_key = json_encode( // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode
+			$key_components,
+			0 // phpcs:ignore Jetpack.Functions.JsonEncodeFlags.ZeroFound -- Do not replace invalid UTF-8; unencodable keys must bypass caching.
+		);
+		if ( false === $encoded_key ) {
+			return false;
+		}
+
+		return md5( $encoded_key ) . '.html';
 	}
 
 	/**
@@ -328,14 +341,15 @@ class Filesystem_Utils {
 	/**
 	 * Restore a file that was rebuilt so the cache file can be used for other visitors.
 	 *
-	 * @param string $file_path - The rebuilt file
-	 * @return bool - True if the file was restored, false otherwise.
+	 * @param string $file_path - The rebuilt file. Its path must end in the rebuild suffix.
+	 * @return bool - True if the file was restored, false otherwise, including when the path does not end in the rebuild suffix.
 	 */
 	public static function restore_file( $file_path ) {
+		// Strip only the trailing suffix, since a folder name can contain it too.
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable
-		if ( is_writable( $file_path ) ) {
+		if ( self::is_rebuild_file( $file_path ) && is_writable( $file_path ) ) {
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename, WordPress.PHP.NoSilencedErrors.Discouraged
-			return @rename( $file_path, str_replace( self::REBUILD_FILE_EXTENSION, '', $file_path ) );
+			return @rename( $file_path, substr( $file_path, 0, -strlen( self::REBUILD_FILE_EXTENSION ) ) );
 		}
 
 		return false;
@@ -403,11 +417,13 @@ class Filesystem_Utils {
 		$tmp_filename = $filename . uniqid( uniqid(), true ) . '.tmp';
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents, WordPress.PHP.NoSilencedErrors.Discouraged
 		if ( false === @file_put_contents( $tmp_filename, $data ) ) {
+			@unlink( $tmp_filename ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink, WordPress.PHP.NoSilencedErrors.Discouraged
 			return new Boost_Cache_Error( 'could-not-write', 'Could not write to tmp file: ' . $tmp_filename );
 		}
 
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename
 		if ( ! rename( $tmp_filename, $filename ) ) {
+			@unlink( $tmp_filename ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink, WordPress.PHP.NoSilencedErrors.Discouraged
 			return new Boost_Cache_Error( 'could-not-rename', 'Could not rename tmp file to final file: ' . $filename );
 		}
 		return true;

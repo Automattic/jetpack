@@ -4,18 +4,23 @@ import { getUpgradeURL, useConnection } from '$lib/stores/connection';
 import { recordBoostEvent } from '$lib/utils/analytics';
 import { BoostPricingTable } from '$features/boost-pricing-table/boost-pricing-table';
 import BoostAdminPage from '$layout/boost-admin-page/boost-admin-page';
+import PageFrame from '$layout/page-frame/page-frame';
 import styles from './getting-started.module.scss';
 import { useGettingStarted } from '$lib/stores/getting-started';
-import { useNavigate } from 'react-router';
+import { useBoostNavigation } from '$lib/navigation/navigation-context';
+import { onBoostPage } from '$lib/modern/routes';
 import { __ } from '@wordpress/i18n';
 import { usePremiumFeatures } from '$lib/stores/premium-features';
 import { useSingleModuleState } from '$features/module/lib/stores';
+import { upgradeHref } from '../../../../../../_inc/overview/lib/upgrade-bridge';
+import { canOfferUpgrade } from '../../../../../../_inc/overview/lib/use-modules-state';
+import { getSubpage } from '../../../../../../_inc/runtime-contract';
 import type { FC } from 'react';
 
 const GettingStarted: FC = () => {
 	const [ selectedPlan, setSelectedPlan ] = useState< 'free' | 'premium' | false >( false );
 	const [ snackbarMessage, setSnackbarMessage ] = useState< string >( '' );
-	const navigate = useNavigate();
+	const { returnToSettings } = useBoostNavigation();
 
 	const {
 		site: { domain },
@@ -33,22 +38,32 @@ const GettingStarted: FC = () => {
 		if ( ! shouldGetStarted && selectedPlan ) {
 			// Go to the purchase flow if the user doesn't have a premium plan.
 			if ( ! isPremium && selectedPlan === 'premium' ) {
-				window.location.href = getUpgradeURL(
-					domain,
-					userConnected,
-					wpcomBlogId ? wpcomBlogId.toString() : null
+				const offerUpgrade = canOfferUpgrade();
+				// Waits for Boost's page, so checkout never replaces another dashboard.
+				return onBoostPage(
+					() => {
+						// Read the URL only once Boost's page is showing, so checkout's Back returns to it.
+						window.location.href = offerUpgrade
+							? upgradeHref
+							: getUpgradeURL(
+									domain,
+									userConnected,
+									wpcomBlogId ? wpcomBlogId.toString() : null,
+									window.location.href
+								);
+					},
+					() => getSubpage( window.location.hash ) === 'getting-started'
 				);
-			} else {
-				if ( ! isPremium ) {
-					setCriticalCssState( true );
-				}
-				navigate( '/', { replace: true } );
 			}
+			if ( ! isPremium ) {
+				setCriticalCssState( true );
+			}
+			return returnToSettings( { replace: true, from: 'getting-started' } );
 		}
 	}, [
 		domain,
 		isPremium,
-		navigate,
+		returnToSettings,
 		selectedPlan,
 		setCriticalCssState,
 		shouldGetStarted,
@@ -81,7 +96,7 @@ const GettingStarted: FC = () => {
 
 	return (
 		<BoostAdminPage>
-			<div id="jb-dashboard" className="jb-dashboard jb-dashboard--main">
+			<PageFrame className={ styles.page } white>
 				<div className="jb-section jb-section--alt">
 					<div className="jb-container">
 						<div className={ styles[ 'pricing-table' ] }>
@@ -100,7 +115,7 @@ const GettingStarted: FC = () => {
 						</div>
 					</div>
 				</div>
-			</div>
+			</PageFrame>
 		</BoostAdminPage>
 	);
 };

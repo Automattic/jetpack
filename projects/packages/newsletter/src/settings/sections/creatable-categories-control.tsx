@@ -28,6 +28,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { error as errorIcon } from '@wordpress/icons';
 import { createCategory } from '../api';
 import type { NewsletterSettings, WordPressCategory } from '../types';
+import type { JSX } from 'react';
 
 /**
  * Sentinel prefixing the "create" suggestion's value. Lets us distinguish the
@@ -204,19 +205,16 @@ export function CreatableCategoriesControl( {
 			context.onError( null );
 			setIsCreating( true );
 
-			Promise.all( toCreate.map( name => createCategory( name ) ) )
-				.then( created => {
-					const createdIds = created.map( category => {
-						const id = String( category.id );
-						// Add to the section's list so it renders as a token without a
-						// page refresh, and record the creation.
-						context.appendCategory( { id, name: category.name } );
-						context.onCreated();
-						return id;
-					} );
-					// Select the new categories alongside the existing choices.
-					commit( [ ...keepIds, ...createdIds ] );
-				} )
+			const creations = toCreate.map( async name => {
+				const category = await createCategory( name );
+				const id = String( category.id );
+				context.appendCategory( { id, name: category.name } );
+				context.onCreated();
+				return id;
+			} );
+
+			Promise.all( creations )
+				.then( createdIds => commit( [ ...keepIds, ...createdIds ] ) )
 				.catch( ( err: unknown ) => {
 					context.onError( mapCreateCategoryError( err ) );
 				} )

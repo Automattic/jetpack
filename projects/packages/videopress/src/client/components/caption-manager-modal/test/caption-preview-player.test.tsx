@@ -1,5 +1,6 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createRef } from '@wordpress/element';
+import getMediaToken from '../../../lib/get-media-token';
 import CaptionPreviewPlayer from '../caption-preview-player';
 import type { CaptionPreviewPlayerHandle, CueRange } from '../caption-preview-player';
 
@@ -9,6 +10,12 @@ jest.mock( '../../../lib/get-media-token', () =>
 );
 jest.mock( '@wordpress/i18n', () => ( {
 	__: ( text: string ) => text,
+} ) );
+jest.mock( '@wordpress/ui', () => ( {
+	Notice: {
+		Root: ( { children }: { children: React.ReactNode } ) => <div role="alert">{ children }</div>,
+		Description: ( { children }: { children: React.ReactNode } ) => <>{ children }</>,
+	},
 } ) );
 jest.mock( '@wordpress/components', () => ( {
 	CheckboxControl: ( {
@@ -167,6 +174,52 @@ describe( 'CaptionPreviewPlayer', () => {
 			} );
 
 			expect( screen.queryByText( 'First cue' ) ).not.toBeInTheDocument();
+		} );
+	} );
+
+	describe( 'when the playback token request fails', () => {
+		const mockedGetMediaToken = getMediaToken as jest.Mock;
+
+		beforeEach( () => {
+			mockedGetMediaToken.mockClear();
+			mockedGetMediaToken.mockRejectedValue( new Error( 'token error' ) );
+		} );
+
+		afterEach( () => {
+			mockedGetMediaToken.mockResolvedValue( { token: 'playback-token' } );
+		} );
+
+		it( 'warns above the tokenless embed for a private video', async () => {
+			render( <CaptionPreviewPlayer guid="abc123" isPrivate /> );
+
+			const notice = await screen.findByRole( 'alert' );
+			expect( notice ).toHaveTextContent(
+				'This private video may not play because its access token could not be loaded.'
+			);
+			expect( screen.getByTitle( 'Video preview' ) ).toBeInTheDocument();
+		} );
+
+		it( 'reports the token warning to the parent and clears it when it goes away', async () => {
+			const onNoticeChange = jest.fn();
+			const { rerender } = render(
+				<CaptionPreviewPlayer guid="abc123" isPrivate onNoticeChange={ onNoticeChange } />
+			);
+
+			await expect( screen.findByRole( 'alert' ) ).resolves.toBeInTheDocument();
+			expect( onNoticeChange ).toHaveBeenLastCalledWith( true );
+
+			rerender( <CaptionPreviewPlayer guid="abc123" onNoticeChange={ onNoticeChange } /> );
+
+			await waitFor( () => expect( onNoticeChange ).toHaveBeenLastCalledWith( false ) );
+		} );
+
+		it( 'keeps the tokenless embed for a public video', async () => {
+			render( <CaptionPreviewPlayer guid="abc123" /> );
+
+			const iframe = await screen.findByTitle( 'Video preview' );
+			expect( iframe ).toBeInTheDocument();
+			expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
+			expect( mockedGetMediaToken ).not.toHaveBeenCalled();
 		} );
 	} );
 } );

@@ -31,16 +31,76 @@ const projects = [
 		buildGroup: 'jetpack-core',
 	},
 	{
+		project: 'Jetpack comments',
+		path: 'projects/plugins/jetpack/tests/e2e',
+		testArgs: [ 'specs/comments' ],
+		targets: [ 'plugins/jetpack', 'packages/comments' ],
+		buildGroup: 'jetpack-core',
+	},
+	{
+		project: 'Jetpack admin shell',
+		path: 'projects/plugins/jetpack/tests/e2e',
+		testScript: 'test:admin-shell:ci',
+		testArgs: [],
+		// It tests localhost with a stubbed connection, so a tunnel outage shouldn't fail it.
+		noTunnel: true,
+		targets: [ 'plugins/jetpack' ],
+		buildGroup: 'jetpack-core',
+		// One job per browser wherever `browsers` isn't set below: all three don't fit in one job's time limit.
+		browserJobs: [ 'chromium', 'firefox', 'webkit' ],
+		// On pull requests: WordPress latest only, and only the @smoke tests unless the PR itself changes one of these projects or files.
+		pullRequest: {
+			wpVersions: [ 'latest' ],
+			browsers: 'chromium',
+			fullSuiteFor: [
+				'packages/admin-ui',
+				'packages/my-jetpack',
+				'packages/jitm',
+				'packages/forms',
+				'packages/podcast',
+				'packages/protect',
+				'packages/search',
+				'packages/backup',
+				'packages/activity-log',
+				'packages/publicize',
+				'packages/newsletter',
+				'packages/seo',
+				'packages/videopress',
+				'packages/monetize',
+				'packages/premium-analytics',
+				// The shell imports its view transitions.
+				'packages/wp-build-polyfills',
+			],
+			// The suite itself, and its CI files (when the PR also reaches the plugin).
+			fullSuiteForFiles: new RegExp(
+				[
+					'^projects/plugins/jetpack/tests/e2e/(specs/admin-shell/|helpers/admin-shell|plugins/e2e-admin-shell|bin/admin-shell|playwright\\.admin-shell)',
+					'^\\.github/(workflows/e2e-tests\\.yml|files/e2e-tests/)',
+				].join( '|' )
+			),
+		},
+		// On pushes to the mirror's trunk. The scheduled run covers the other browsers and WordPress version.
+		mirrorTrunk: { wpVersions: [ 'latest' ], browsers: 'chromium' },
+		scheduled: true,
+	},
+	{
 		project: 'Jetpack sync',
 		path: 'projects/plugins/jetpack/tests/e2e',
 		testArgs: [ 'specs/sync' ],
 		targets: [ 'packages/sync' ],
-		buildGroup: 'jetpack-sync',
+		buildGroup: 'jetpack-core',
 	},
 	{
 		project: 'Jetpack Boost - Base',
 		path: 'projects/plugins/boost/tests/e2e',
 		testArgs: [ 'specs/base' ],
+		targets: [ 'plugins/boost' ],
+		buildGroup: 'jetpack-boost',
+	},
+	{
+		project: 'Jetpack Boost - Dashboard Modernization',
+		path: 'projects/plugins/boost/tests/e2e',
+		testArgs: [ 'specs/modernization' ],
 		targets: [ 'plugins/boost' ],
 		buildGroup: 'jetpack-boost',
 	},
@@ -128,6 +188,20 @@ const projects = [
 		targets: [ 'plugins/protect' ],
 		buildGroup: 'jetpack-protect',
 	},
+	{
+		project: 'Backup',
+		path: 'projects/plugins/backup/tests/e2e',
+		testArgs: [ 'specs' ],
+		targets: [ 'plugins/backup' ],
+		buildGroup: 'jetpack-backup',
+	},
+	{
+		project: 'Premium Analytics',
+		path: 'projects/plugins/premium-analytics/tests/e2e',
+		testArgs: [ 'specs' ],
+		targets: [ 'plugins/premium-analytics', 'packages/ads' ],
+		buildGroup: 'jetpack-premium-analytics',
+	},
 ];
 
 /**
@@ -147,15 +221,74 @@ function minWpVersion() {
 const matrix = [];
 
 /**
+ * The pull request's diff range, for `git diff`.
+ *
+ * @return {string} `base...head`.
+ */
+function pullRequestDiff() {
+	const event = JSON.parse( fs.readFileSync( process.env.GITHUB_EVENT_PATH, 'utf8' ) );
+	return `${ event.pull_request.base.sha }...${ event.pull_request.head.sha }`;
+}
+
+/**
+ * Files the pull request changes.
+ *
+ * @return {string[]} Paths from the repository root.
+ */
+function changedFiles() {
+	return execSync( `git diff --name-only ${ pullRequestDiff() }` )
+		.toString()
+		.split( '\n' )
+		.filter( Boolean );
+}
+
+/**
+ * Projects the pull request changes itself, without the projects that only depend on them.
+ *
+ * @return {Set<string>} Project slugs, e.g. 'packages/admin-ui'.
+ */
+function directlyChangedProjects() {
+	const diff = pullRequestDiff();
+	return new Set(
+		// `--extra=e2e`: a change to the e2e environment counts as a change to every project.
+		execSync( `pnpm jetpack dependencies list --extra=e2e --git-changed=${ diff }` )
+			.toString()
+			.split( '\n' )
+			.filter( Boolean )
+	);
+}
+
+/**
+ * Queue a project against one WordPress version, once per browser if it lists `browserJobs`.
+ *
+ * @param {object} project   - The project entry to queue.
+ * @param {string} wpVersion - WordPress version to run against.
+ */
+function pushEntries( project, wpVersion ) {
+	if ( ! project.browserJobs ) {
+		matrix.push( { ...project, wpVersion } );
+		return;
+	}
+	for ( const browser of project.browserJobs ) {
+		// Artifacts are named after the project, so each browser needs its own name.
+		matrix.push( {
+			...project,
+			project: `${ project.project } ${ browser }`,
+			wpVersion,
+			browsers: browser,
+		} );
+	}
+}
+
+/**
  * Queue a project against both the latest WordPress release and the oldest one we still support,
  * so a change that only breaks the minimum version is caught while it's still in review.
  *
  * @param {object} project - The project entry to expand.
- * @param {object} extra   - Additional properties to merge into each entry.
  */
-function pushBothVersions( project, extra = {} ) {
+function pushBothVersions( project ) {
 	for ( const wpVersion of [ 'latest', minWpVersion() ] ) {
-		matrix.push( { ...project, ...extra, wpVersion } );
+		pushEntries( project, wpVersion );
 	}
 }
 
@@ -168,6 +301,8 @@ switch ( process.env.GITHUB_EVENT_NAME ) {
 			} ).toString()
 		);
 
+		const dependencyCache = new Map();
+
 		for ( const project of projects ) {
 			if ( ! project.targets ) {
 				// If no targets are defined, run the tests
@@ -175,14 +310,26 @@ switch ( process.env.GITHUB_EVENT_NAME ) {
 				continue;
 			}
 
-			const targets = execSync(
-				`pnpm jetpack dependencies list --add-dependencies ${ project.targets.join( ' ' ) }`
-			)
-				.toString()
-				.split( '\n' );
+			const command = `pnpm jetpack dependencies list --add-dependencies ${ project.targets.join( ' ' ) }`;
+			if ( ! dependencyCache.has( command ) ) {
+				dependencyCache.set( command, execSync( command ).toString().split( '\n' ) );
+			}
+			const targets = dependencyCache.get( command );
 
-			if ( Object.keys( changedProjects ).some( target => targets.includes( target ) ) ) {
+			if ( ! Object.keys( changedProjects ).some( target => targets.includes( target ) ) ) {
+				continue;
+			}
+			if ( ! project.pullRequest || process.env.GITHUB_EVENT_NAME !== 'pull_request' ) {
 				pushBothVersions( project );
+				continue;
+			}
+			const { wpVersions, browsers, fullSuiteFor, fullSuiteForFiles } = project.pullRequest;
+			const direct = directlyChangedProjects();
+			const smoke =
+				! fullSuiteFor.some( slug => direct.has( slug ) ) &&
+				! changedFiles().some( file => fullSuiteForFiles.test( file ) );
+			for ( const wpVersion of wpVersions ) {
+				matrix.push( { ...project, wpVersion, browsers, smoke } );
 			}
 		}
 		break;
@@ -206,30 +353,36 @@ switch ( process.env.GITHUB_EVENT_NAME ) {
 		}
 
 		for ( const project of projects ) {
-			matrix.push( { ...project, wpVersion, suite: `wp-${ wpVersion }` } );
+			pushEntries( project, wpVersion );
 		}
 		break;
 	}
+	case 'schedule':
+		for ( const project of projects.filter( ( { scheduled } ) => scheduled ) ) {
+			pushBothVersions( project );
+		}
+		break;
 	case 'repository_dispatch':
 		if ( process.env.DISPATCH_REPO ) {
 			const repoName = process.env.DISPATCH_REPO.split( '/' )[ 1 ];
-			const refName = process.env.REF_NAME;
-			const refType = process.env.REF_TYPE;
+			const isTrunk =
+				process.env.DISPATCH_REF_TYPE === 'branch' && process.env.DISPATCH_REF_NAME === 'trunk';
 
 			for ( const project of projects ) {
 				const packageJson = JSON.parse(
 					fs.readFileSync( `${ project.path }/package.json`, 'utf8' )
 				);
 
-				let suiteName = repoName;
-				if ( refType === 'tag' ) {
-					suiteName = `${ suiteName }-${ refName }`;
-				} else if ( refType === 'branch' && refName !== 'trunk' ) {
-					suiteName = `${ suiteName }-rc`;
+				if ( packageJson?.ci?.mirrorName !== repoName ) {
+					continue;
 				}
-
-				if ( packageJson?.ci?.mirrorName === repoName ) {
-					pushBothVersions( project, { suite: suiteName } );
+				if ( ! isTrunk || ! project.mirrorTrunk ) {
+					pushBothVersions( project );
+					continue;
+				}
+				const { wpVersions, browsers } = project.mirrorTrunk;
+				for ( const wpVersion of wpVersions ) {
+					matrix.push( { ...project, wpVersion, browsers } );
 				}
 			}
 		} else {
@@ -240,4 +393,9 @@ switch ( process.env.GITHUB_EVENT_NAME ) {
 		console.error( `Unsupported GITHUB_EVENT_NAME ${ process.env.GITHUB_EVENT_NAME }.` );
 }
 
-console.log( JSON.stringify( matrix ) );
+// These are input for this script, not for the workflow.
+console.log(
+	JSON.stringify(
+		matrix.map( ( { pullRequest, mirrorTrunk, scheduled, browserJobs, ...entry } ) => entry )
+	)
+);

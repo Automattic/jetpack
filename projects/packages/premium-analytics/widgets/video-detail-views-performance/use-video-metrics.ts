@@ -8,30 +8,31 @@ import {
 	type StatsSingleVideoDataPoint,
 } from '@jetpack-premium-analytics/data';
 import {
-	toChartDate,
-	toDay,
+	getRangeBuckets,
+	resolveBucketStamp,
+	type RangeBucket,
+} from '@jetpack-premium-analytics/datetime';
+import {
+	HEADLINE_COUNT_FORMAT,
+	HOURS_DATA_FORMAT,
+	toDayRange,
+	type CountLabel,
 	type DataFormat,
 	type MetricTab,
 } from '@jetpack-premium-analytics/widgets-toolkit';
 import { useMemo } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
-import {
-	addDays,
-	eachDayOfInterval,
-	eachMonthOfInterval,
-	eachWeekOfInterval,
-	format,
-	parseISO,
-} from 'date-fns';
+import { __, _n } from '@wordpress/i18n';
 /**
  * Internal dependencies
  */
 
 /**
- * One chart point: a bucket-start date and the metric's value for the bucket.
+ * One chart point: the first and last day of the bucket that fall in the range,
+ * and the metric's value for it.
  */
 export type VideoMetricPoint = {
 	date: Date;
+	endDate?: Date;
 	value: number;
 };
 
@@ -45,99 +46,19 @@ export interface VideoMetricsState {
 	isLoading: boolean;
 	isFetching: boolean;
 	isError: boolean;
+	isPlaceholderData: boolean;
 	/** The raw request error, for `describeError()` to classify. */
 	error: unknown;
+	/** The zone the bucket dates are in. */
+	timezone: string;
 	hasData: boolean;
 	refetch: () => void;
 }
-
-/**
- * Whole-number count format, shared with the chart's required fallback format.
- */
-export const COUNT_FORMAT: DataFormat = {
-	type: 'number',
-	options: { useMultipliers: true, decimals: 0 },
-};
-
-const HOURS_FORMAT: DataFormat = {
-	type: 'number',
-	options: { decimals: 1 },
-};
 
 const RATE_FORMAT: DataFormat = {
 	type: 'percentage',
 	options: { decimals: 1, signDisplay: 'never' },
 };
-
-/**
- * A date-only window sliced from the dashboard report params.
- */
-type DayWindow = {
-	from: string;
-	to: string;
-};
-
-/**
- * One calendar bucket, including its visible label and the portion that falls
- * inside the selected date window.
- */
-type BucketWindow = {
-	date: string;
-	from: string;
-	to: string;
-};
-
-/**
- * Extracts a `YYYY-MM-DD` window from ISO report params, or undefined when a
- * bound is missing/malformed — `toDay` rejects invalid days before they'd
- * reach `parseISO()`/`each*OfInterval()`, which throw on them.
- */
-function toDayWindow( from?: string, to?: string ): DayWindow | undefined {
-	const fromDay = toDay( from );
-	const toDayBound = toDay( to );
-
-	if ( ! fromDay || ! toDayBound ) {
-		return undefined;
-	}
-
-	return { from: fromDay, to: toDayBound };
-}
-
-/**
- * Build a range's calendar buckets. Each bucket keeps the calendar label used
- * by the chart while clipping its data bounds to the selected range. Same
- * approach as the Post views widget's bucketing.
- */
-function calendarBucketWindows(
-	dayWindow: DayWindow,
-	period: StatsChartBucketPeriod
-): BucketWindow[] {
-	// The URL is user-editable, so an inverted range must not reach
-	// `eachDayOfInterval()` (it throws).
-	if ( dayWindow.from > dayWindow.to ) {
-		return [];
-	}
-
-	const interval = { start: parseISO( dayWindow.from ), end: parseISO( dayWindow.to ) };
-	let bucketStarts = eachDayOfInterval( interval );
-	if ( period === 'week' ) {
-		bucketStarts = eachWeekOfInterval( interval, { weekStartsOn: 1 } );
-	} else if ( period === 'month' ) {
-		bucketStarts = eachMonthOfInterval( interval );
-	}
-
-	return bucketStarts.map( ( start, index ) => {
-		const date = format( start, 'yyyy-MM-dd' );
-		const nextDate = bucketStarts[ index + 1 ];
-		const end = nextDate ? format( addDays( nextDate, -1 ), 'yyyy-MM-dd' ) : dayWindow.to;
-
-		return {
-			date,
-			from: date < dayWindow.from ? dayWindow.from : date,
-			to: end > dayWindow.to ? dayWindow.to : end,
-		};
-	} );
-}
 
 /**
  * Sums a daily series into zero-filled bucket totals. The endpoint returns a
@@ -146,7 +67,7 @@ function calendarBucketWindows(
  */
 function bucketTotals(
 	points: StatsSingleVideoDataPoint[],
-	buckets: BucketWindow[]
+	buckets: RangeBucket[]
 ): Map< string, number > {
 	const totals = new Map< string, number >( buckets.map( bucket => [ bucket.date, 0 ] ) );
 
@@ -162,18 +83,21 @@ function bucketTotals(
 }
 
 /**
- * Turns bucket totals into chart points. Keys are wall clocks, not instants —
- * read via `toChartDate` with `pointsAreWallClocks` declared to the chart
- * (rationale in `chart-date.ts`); a real instant would shift labels by timezone.
+ * Turns bucket totals into chart points.
  */
 function toBucketPoints(
-	buckets: BucketWindow[],
-	totals: Map< string, number >
+	buckets: RangeBucket[],
+	totals: Map< string, number >,
+	zone: string
 ): VideoMetricPoint[] {
-	return buckets.map( bucket => ( {
-		date: toChartDate( bucket.date ),
-		value: totals.get( bucket.date ) ?? 0,
-	} ) );
+	return buckets.flatMap( bucket => {
+		// The clipped bounds, so the tooltip names a month the range cuts by its days.
+		const date = resolveBucketStamp( bucket.from, zone );
+		const endDate = resolveBucketStamp( bucket.to, zone );
+		const value = totals.get( bucket.date ) ?? 0;
+
+		return date ? [ endDate ? { date, endDate, value } : { date, value } ] : [];
+	} );
 }
 
 /**
@@ -184,7 +108,7 @@ function toBucketPoints(
 function playWeightedRetention(
 	rates: StatsSingleVideoDataPoint[],
 	plays: StatsSingleVideoDataPoint[],
-	buckets: BucketWindow[]
+	buckets: RangeBucket[]
 ): Map< string, number > {
 	const playsByDay = new Map< string, number >(
 		plays.map( point => [ point.period.slice( 0, 10 ), point.value ] )
@@ -209,7 +133,7 @@ function playWeightedRetention(
 /**
  * Fetches metric tabs via one `stats/video/{id}` `statType=all` report,
  * headlined by the response's canonical totals (falling back to bucketed
- * sums). Comparison params are ignored but left in the URL for round-trip state.
+ * sums). Comparison params are ignored: the video page has no period-over-period view.
  */
 export default function useVideoMetrics(
 	videoId: number,
@@ -217,17 +141,18 @@ export default function useVideoMetrics(
 	period: StatsChartBucketPeriod
 ): VideoMetricsState {
 	const primaryWindow = useMemo(
-		() => toDayWindow( reportParams.from, reportParams.to ),
+		() => toDayRange( reportParams.from, reportParams.to ),
 		[ reportParams.from, reportParams.to ]
 	);
-	const { data, isLoading, isFetching, isError, error, refetch } = useStatsSingleVideo(
-		videoId,
-		{ from: reportParams.from, to: reportParams.to, period: 'day', statType: 'all' },
-		{ enabled: !! primaryWindow }
-	);
+	const { data, timezone, isLoading, isFetching, isError, isPlaceholderData, error, refetch } =
+		useStatsSingleVideo(
+			videoId,
+			{ from: reportParams.from, to: reportParams.to, period: 'day', statType: 'all' },
+			{ enabled: !! primaryWindow }
+		);
 
 	const metrics = useMemo< MetricTab[] >( () => {
-		const buckets = primaryWindow ? calendarBucketWindows( primaryWindow, period ) : [];
+		const buckets = primaryWindow ? getRangeBuckets( primaryWindow, period ) : [];
 		// The leading tuple column doubles as the plays series, so Views renders
 		// even from a response without named `fields`.
 		const playsSeries = data?.series?.plays ?? data?.data ?? [];
@@ -238,15 +163,17 @@ export default function useVideoMetrics(
 			label: string,
 			points: StatsSingleVideoDataPoint[],
 			serverTotal: number | undefined,
-			dataFormat: DataFormat
+			dataFormat: DataFormat,
+			countLabel?: CountLabel
 		): MetricTab => {
-			const current = toBucketPoints( buckets, bucketTotals( points, buckets ) );
+			const current = toBucketPoints( buckets, bucketTotals( points, buckets ), timezone );
 			return {
 				key,
 				label,
 				value: serverTotal ?? current.reduce( ( sum, point ) => sum + point.value, 0 ),
 				current,
 				dataFormat,
+				countLabel,
 			};
 		};
 
@@ -256,7 +183,10 @@ export default function useVideoMetrics(
 				__( 'Views', 'jetpack-premium-analytics-pkg' ),
 				playsSeries,
 				total?.plays,
-				COUNT_FORMAT
+				HEADLINE_COUNT_FORMAT,
+				count =>
+					/* translators: %s: number of views. */
+					_n( '%s View', '%s Views', count, 'jetpack-premium-analytics-pkg' )
 			),
 		];
 
@@ -269,7 +199,10 @@ export default function useVideoMetrics(
 					__( 'Impressions', 'jetpack-premium-analytics-pkg' ),
 					data.series.impressions,
 					total?.impressions,
-					COUNT_FORMAT
+					HEADLINE_COUNT_FORMAT,
+					count =>
+						/* translators: %s: number of impressions. */
+						_n( '%s Impression', '%s Impressions', count, 'jetpack-premium-analytics-pkg' )
 				)
 			);
 		}
@@ -280,7 +213,7 @@ export default function useVideoMetrics(
 					__( 'Hours watched', 'jetpack-premium-analytics-pkg' ),
 					data.series.watch_time,
 					total?.watch_time,
-					HOURS_FORMAT
+					HOURS_DATA_FORMAT
 				)
 			);
 		}
@@ -288,14 +221,16 @@ export default function useVideoMetrics(
 			const rates = data.series.retention_rate;
 			const current = toBucketPoints(
 				buckets,
-				playWeightedRetention( rates, playsSeries, buckets )
+				playWeightedRetention( rates, playsSeries, buckets ),
+				timezone
 			);
 			// Headline fallback: the same play-weighting over the whole window as
 			// one bucket. The server total is canonical when present.
 			const windowBucket = primaryWindow ? { date: primaryWindow.from, ...primaryWindow } : null;
 			const windowRate = windowBucket
-				? playWeightedRetention( rates, playsSeries, [ windowBucket ] ).get( windowBucket.date ) ??
-				  0
+				? ( playWeightedRetention( rates, playsSeries, [ windowBucket ] ).get(
+						windowBucket.date
+					) ?? 0 )
 				: 0;
 			tabs.push( {
 				key: 'retention-rate',
@@ -307,14 +242,16 @@ export default function useVideoMetrics(
 		}
 
 		return tabs;
-	}, [ data, period, primaryWindow ] );
+	}, [ data, period, primaryWindow, timezone ] );
 
 	return {
 		metrics,
 		isLoading,
 		isFetching,
 		isError,
+		isPlaceholderData,
 		error,
+		timezone,
 		hasData: !! data,
 		refetch: () => void refetch(),
 	};

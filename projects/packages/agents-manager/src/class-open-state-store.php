@@ -42,8 +42,6 @@ class Open_State_Store {
 		'agents_manager_docked'            => false,
 		'agents_manager_minimized'         => false,
 		'agents_manager_floating_position' => 'right',
-		'agents_manager_router_history'    => null,
-		'agents_manager_last_activity'     => null,
 	);
 
 	/**
@@ -58,12 +56,13 @@ class Open_State_Store {
 			array( 'method' => 'GET' )
 		);
 
-		if ( is_wp_error( $body ) ) {
-			return $body;
+		$response = self::decode_response( $body );
+
+		if ( is_wp_error( $response ) ) {
+			return $response;
 		}
 
-		$response = json_decode( wp_remote_retrieve_body( $body ), true );
-		$state    = self::normalize( is_array( $response ) ? $response : array() );
+		$state = self::normalize( $response );
 
 		self::cache( $state );
 
@@ -84,18 +83,10 @@ class Open_State_Store {
 			array( 'state' => $state )
 		);
 
-		if ( is_wp_error( $body ) ) {
-			return $body;
-		}
+		$response = self::decode_response( $body );
 
-		$response = json_decode( wp_remote_retrieve_body( $body ), true );
-
-		if ( ! is_array( $response ) ) {
-			return new \WP_Error(
-				'invalid_response',
-				'Invalid response from WPCOM endpoint',
-				array( 'status' => 500 )
-			);
+		if ( is_wp_error( $response ) ) {
+			return $response;
 		}
 
 		$normalized = self::normalize( $response );
@@ -113,7 +104,7 @@ class Open_State_Store {
 	 * transient (see the class docblock). Returns null when nothing is known yet,
 	 * so callers can skip pre-rendering until the frontend sets the real state.
 	 *
-	 * @return array|null `{ agents_manager_open, agents_manager_docked }` or null.
+	 * @return array|null `{ agents_manager_open, agents_manager_docked, agents_manager_minimized }` or null.
 	 */
 	public static function get_cached() {
 		$user_id = get_current_user_id();
@@ -130,8 +121,9 @@ class Open_State_Store {
 			}
 
 			return array(
-				'agents_manager_open'   => (bool) ( $calypso_prefs['agents_manager_open'] ?? false ),
-				'agents_manager_docked' => (bool) ( $calypso_prefs['agents_manager_docked'] ?? false ),
+				'agents_manager_open'      => (bool) ( $calypso_prefs['agents_manager_open'] ?? false ),
+				'agents_manager_docked'    => (bool) ( $calypso_prefs['agents_manager_docked'] ?? false ),
+				'agents_manager_minimized' => (bool) ( $calypso_prefs['agents_manager_minimized'] ?? false ),
 			);
 		}
 
@@ -149,6 +141,31 @@ class Open_State_Store {
 	}
 
 	/**
+	 * Decode a wpcom response, or return an error when the request failed or returned no state, so an
+	 * error never reads as the default state.
+	 *
+	 * @param array|\WP_Error $body The wpcom response.
+	 * @return array|\WP_Error The decoded state, or WP_Error.
+	 */
+	private static function decode_response( $body ) {
+		if ( is_wp_error( $body ) ) {
+			return $body;
+		}
+
+		$response = json_decode( wp_remote_retrieve_body( $body ), true );
+
+		if ( 200 !== wp_remote_retrieve_response_code( $body ) || ! is_array( $response ) ) {
+			return new \WP_Error(
+				'invalid_response',
+				'Invalid response from WPCOM endpoint',
+				array( 'status' => 500 )
+			);
+		}
+
+		return $response;
+	}
+
+	/**
 	 * Normalize a raw endpoint response into the full state shape.
 	 *
 	 * @param array $response Raw decoded response.
@@ -160,13 +177,13 @@ class Open_State_Store {
 			'agents_manager_docked'            => (bool) ( $response['agents_manager_docked'] ?? self::DEFAULTS['agents_manager_docked'] ),
 			'agents_manager_minimized'         => (bool) ( $response['agents_manager_minimized'] ?? self::DEFAULTS['agents_manager_minimized'] ),
 			'agents_manager_floating_position' => $response['agents_manager_floating_position'] ?? self::DEFAULTS['agents_manager_floating_position'],
-			'agents_manager_router_history'    => $response['agents_manager_router_history'] ?? self::DEFAULTS['agents_manager_router_history'],
-			'agents_manager_last_activity'     => $response['agents_manager_last_activity'] ?? self::DEFAULTS['agents_manager_last_activity'],
+			// Kebab case, like most user preferences. Kept out of DEFAULTS, so a site can't write it.
+			'agents-manager-webmcp-disabled'   => (bool) ( $response['agents-manager-webmcp-disabled'] ?? false ),
 		);
 	}
 
 	/**
-	 * Cache the open/docked bits in a per-user transient.
+	 * Cache the open, docked and minimized bits in a per-user transient.
 	 *
 	 * Only used on the remote (WoA / self-hosted) path — it's what get_cached()
 	 * reads there. Simple sites read `calypso_preferences` directly and skip this.
@@ -194,8 +211,9 @@ class Open_State_Store {
 		set_transient(
 			self::cache_key( $user_id ),
 			array(
-				'agents_manager_open'   => (bool) ( $state['agents_manager_open'] ?? false ),
-				'agents_manager_docked' => (bool) ( $state['agents_manager_docked'] ?? false ),
+				'agents_manager_open'      => (bool) ( $state['agents_manager_open'] ?? false ),
+				'agents_manager_docked'    => (bool) ( $state['agents_manager_docked'] ?? false ),
+				'agents_manager_minimized' => (bool) ( $state['agents_manager_minimized'] ?? false ),
 			),
 			$ttl
 		);

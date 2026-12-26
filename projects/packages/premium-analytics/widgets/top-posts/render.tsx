@@ -4,34 +4,32 @@
 import {
 	useStatsArchives,
 	useStatsTopPosts,
+	type ReportParams,
 	type StatsArchivesComparisonItem,
 	type StatsTopPostsComparisonItem,
 } from '@jetpack-premium-analytics/data';
-import { reports } from '@jetpack-premium-analytics/icons';
 import {
 	LeaderboardChart,
 	LeaderboardSkeleton,
-	ReportLink,
-	RowsCsvDownloadButton,
 	WIDGET_ROW_LIMIT,
 	WidgetBackLink,
-	WidgetFooter,
 	WidgetRoot,
 	WidgetState,
+	archivesCsvExporter,
 	buildLeaderboardRow,
-	calculateDelta,
-	getCombinedPeriodMax,
+	describeError,
+	getArchiveGroupLabel,
+	getArchiveTypeLabel,
+	postsPagesCsvExporter,
 	safeHttpUrl,
-	sharePercentage,
-	useReportCsvExport,
+	toDay,
 	useWidgetDrillDown,
 	useWidgetNavigationSearch,
 	useWidgetRootContext,
-	withComparisonColumns,
-	type CsvColumn,
 	type LeaderboardChartData,
-	type LeaderboardRowAction,
+	type LeaderboardRowActionWithTrailing,
 	type ReportParamsFieldAttributes,
+	useReportActions,
 } from '@jetpack-premium-analytics/widgets-toolkit';
 import { __, sprintf } from '@wordpress/i18n';
 import { useCallback, useEffect, useMemo } from 'react';
@@ -75,6 +73,11 @@ export type TopPostRow = {
 	 */
 	type: string;
 	/**
+	 * Whether the post went live inside the selected period. Such rows carry a
+	 * mark, as classic Stats drew them.
+	 */
+	publishedInPeriod?: boolean;
+	/**
 	 * Child rows to drill into (the Archives view's grouped items). Rows with
 	 * children render as drill-down rows instead of links.
 	 */
@@ -93,9 +96,15 @@ function resolveRowAction(
 	row: TopPostRow,
 	detailSearch: Record< string, unknown >,
 	onDrillDown?: ( row: TopPostRow ) => void
-): LeaderboardRowAction {
+): LeaderboardRowActionWithTrailing {
 	if ( ! row.children?.length ) {
-		return { kind: 'postLink', id: row.postId, href: row.href, search: detailSearch };
+		return {
+			kind: 'postLink',
+			id: row.postId,
+			href: row.href,
+			postType: row.type,
+			search: detailSearch,
+		};
 	}
 
 	if ( ! onDrillDown ) {
@@ -115,43 +124,30 @@ function resolveRowAction(
 
 /**
  * Maps normalized top-posts rows onto the shape `LeaderboardChart` expects.
- * Shares use the largest value across both periods as one denominator, so
- * equal-width bars represent equal values.
  */
 function buildLeaderboardData(
 	rows: TopPostRow[],
-	withComparison: boolean,
 	detailSearch: Record< string, unknown >,
 	onDrillDown?: ( row: TopPostRow ) => void
 ): LeaderboardChartData {
-	const maxViews = getCombinedPeriodMax(
-		rows.map( row => row.value ),
-		withComparison ? rows.map( row => row.previousValue ) : []
-	);
-
 	return rows.map( ( row, index ) => {
-		const previousValue = row.previousValue;
+		const base = { label: row.label, media: { kind: 'none' as const } };
+		const action = resolveRowAction( row, detailSearch, onDrillDown );
 
 		return {
 			id: `${ index }-${ row.href ?? row.label }`,
-			...buildLeaderboardRow( {
-				label: row.label,
-				media: { kind: 'none' },
-				action: resolveRowAction( row, detailSearch, onDrillDown ),
-			} ),
+			// The mark needs a title link beside it, which only a post's own row has.
+			...buildLeaderboardRow(
+				action.kind === 'postLink' && row.publishedInPeriod
+					? {
+							...base,
+							action,
+							indicator: __( 'Published in this period', 'jetpack-premium-analytics-pkg' ),
+						}
+					: { ...base, action }
+			),
 			currentValue: row.value,
-			currentShare: sharePercentage( row.value, maxViews ),
-			// Rows without a comparison-period match keep `undefined` so the chart
-			// renders a placeholder instead of a fabricated delta (see AGENTS.md).
-			previousValue,
-			previousShare:
-				withComparison && previousValue !== undefined
-					? sharePercentage( previousValue, maxViews )
-					: undefined,
-			delta:
-				withComparison && previousValue !== undefined
-					? calculateDelta( row.value, previousValue )
-					: undefined,
+			previousValue: row.previousValue,
 		};
 	} );
 }
@@ -174,9 +170,13 @@ type TopPostsLeaderboardProps = {
 	onDrillDown?: ( row: TopPostRow ) => void;
 	/**
 	 * Shared report-window parameters carried into the post-detail route, so
-	 * the detail page opens on the date range the widget is showing.
+	 * its breadcrumbs return to the date range the widget is showing.
 	 */
 	detailSearch?: Record< string, unknown >;
+	/**
+	 * What the rows are, named in the column header.
+	 */
+	rowsLabel: string;
 };
 
 /**
@@ -189,23 +189,41 @@ export const TopPostsLeaderboard = ( {
 	withComparison = false,
 	onDrillDown,
 	detailSearch = {},
+	rowsLabel,
 }: TopPostsLeaderboardProps ) => {
 	return (
 		<LeaderboardChart
-			data={ buildLeaderboardData( rows, withComparison, detailSearch, onDrillDown ) }
+			data={ buildLeaderboardData( rows, detailSearch, onDrillDown ) }
 			withComparison={ withComparison }
 			withOverlayLabel
 			showLegend={ false }
 			dataFormat={ DATA_FORMAT }
+			columns={ { label: rowsLabel, metric: 'views' } }
 		/>
 	);
 };
 
 /**
+ * Whether a post date, as the API sends it (`YYYY-MM-DD HH:MM:SS`, site time), falls on
+ * a day of the window, both ends included. The window's ends arrive as ISO timestamps,
+ * so all three are cut to their day first. The homepage and archive rows have no date.
+ */
+function isPublishedWithin( date: unknown, { from, to }: Pick< ReportParams, 'from' | 'to' > ) {
+	const day = typeof date === 'string' ? toDay( date ) : undefined;
+	const firstDay = toDay( from );
+	const lastDay = toDay( to );
+
+	return !! day && !! firstDay && !! lastDay && day >= firstDay && day <= lastDay;
+}
+
+/**
  * Maps merged top-posts rows to leaderboard shape. With `skip_archives=1` the
  * API still returns a link-less "Homepage (Latest posts)" entry, kept unlinked.
  */
-function toTopPostRows( items: StatsTopPostsComparisonItem[] ): TopPostRow[] {
+function toTopPostRows(
+	items: StatsTopPostsComparisonItem[],
+	window: Pick< ReportParams, 'from' | 'to' >
+): TopPostRow[] {
 	return items.map( item => {
 		const postId = Number( item.id );
 		const href = safeHttpUrl( item.link );
@@ -219,6 +237,7 @@ function toTopPostRows( items: StatsTopPostsComparisonItem[] ): TopPostRow[] {
 			// The homepage entry (id 0) has no post-detail page.
 			...( Number.isFinite( postId ) && postId > 0 ? { postId } : {} ),
 			type: String( item.type ?? '' ),
+			...( isPublishedWithin( item.date, window ) ? { publishedInPeriod: true } : {} ),
 		};
 	} );
 }
@@ -237,133 +256,55 @@ function TopPostsReport() {
 
 	// Row matching, capping, and comparison-overlap gating live in the data
 	// layer's merge helper (see AGENTS.md), which appends the homepage entry on top of `max`.
-	const { comparisonRows, hasComparison, isLoading, isFetching, isError, refetch } =
+	const { primary, comparisonRows, hasComparison, isLoading, isFetching, isError, error, refetch } =
 		useStatsTopPosts( statsParams, { maxRows: WIDGET_ROW_LIMIT } );
 
-	const rows = useMemo( () => toTopPostRows( comparisonRows?.rows ?? [] ), [ comparisonRows ] );
-	const detailSearch = useWidgetNavigationSearch();
+	const rows = useMemo(
+		() => toTopPostRows( comparisonRows?.rows ?? [], reportParams ),
+		[ comparisonRows, reportParams ]
+	);
+	const detailSearch = useWidgetNavigationSearch( {
+		origin: { report: 'posts', section: 'posts-pages' },
+	} );
 	const withComparison = hasComparison;
 
-	// Serialize whatever the leaderboard has loaded, mirroring the Jetpack Stats
-	// client-side "Download CSV" (bounded to the rows already in the browser).
-	const csvColumns = useMemo< CsvColumn< TopPostRow >[] >(
-		() =>
-			withComparisonColumns(
-				[
-					{ label: __( 'Title', 'jetpack-premium-analytics-pkg' ), getValue: row => row.label },
-					{
-						label: __( 'Views', 'jetpack-premium-analytics-pkg' ),
-						getValue: row => row.value,
-						getPreviousValue: row => row.previousValue,
-					},
-					{ label: __( 'Type', 'jetpack-premium-analytics-pkg' ), getValue: row => row.type },
-					{ label: __( 'URL', 'jetpack-premium-analytics-pkg' ), getValue: row => row.href },
-				],
-				withComparison
-			),
-		[ withComparison ]
-	);
-
-	// Stats queries keep placeholder rows during a refetch; the shared hook hides
-	// export until rows belong to the active date range.
-	const {
-		canExport,
-		rows: csvRows,
-		filename: csvFilename,
-	} = useReportCsvExport( {
-		rows,
-		filenamePrefix: 'top-posts',
-		range: reportParams,
-		status: { isLoading, isFetching, isError },
+	useReportActions( {
+		report: 'posts',
+		section: 'posts-pages',
+		csv: {
+			exporter: postsPagesCsvExporter,
+			status: { isLoading, isError: primary.isError },
+			rowCount: rows.length,
+		},
 	} );
 
 	return (
-		<>
-			<div className={ styles.content }>
-				<WidgetState
-					isLoading={ isLoading }
-					isFetching={ isFetching }
-					// `placeholderData` keeps stale rows visible after a failed range change;
-					// only surface the error when nothing is on screen.
-					isError={ rows.length === 0 && isError }
-					isEmpty={ rows.length === 0 }
-					error={ {
-						description: __(
-							"We couldn't load posts and pages. Please try again in a moment.",
-							'jetpack-premium-analytics-pkg'
-						),
-						actions: [
-							{ label: __( 'Retry', 'jetpack-premium-analytics-pkg' ), onClick: refetch },
-						],
-					} }
-					empty={ {
-						icon: reports,
-						description: __( 'No views in this period.', 'jetpack-premium-analytics-pkg' ),
-					} }
-					renderLoading={ <LeaderboardSkeleton rows={ WIDGET_ROW_LIMIT } /> }
-				>
-					<TopPostsLeaderboard
-						rows={ rows }
-						withComparison={ withComparison }
-						detailSearch={ detailSearch }
-					/>
-				</WidgetState>
-			</div>
-			<WidgetFooter>
-				<ReportLink report="posts" section="posts-pages" />
-				{ canExport && (
-					<RowsCsvDownloadButton columns={ csvColumns } rows={ csvRows } filename={ csvFilename } />
-				) }
-			</WidgetFooter>
-		</>
+		<div className={ styles.content }>
+			<WidgetState
+				isLoading={ isLoading }
+				isFetching={ isFetching }
+				// `placeholderData` keeps stale rows visible after a failed range change;
+				// only surface the error when nothing is on screen.
+				isError={ rows.length === 0 && isError }
+				isEmpty={ rows.length === 0 }
+				error={ describeError( error, {
+					retryDescription: __(
+						"We couldn't load posts and pages. Please try again in a moment.",
+						'jetpack-premium-analytics-pkg'
+					),
+					onRetry: refetch,
+				} ) }
+				renderLoading={ <LeaderboardSkeleton rows={ WIDGET_ROW_LIMIT } /> }
+			>
+				<TopPostsLeaderboard
+					rows={ rows }
+					withComparison={ withComparison }
+					detailSearch={ detailSearch }
+					rowsLabel={ __( 'Pages', 'jetpack-premium-analytics-pkg' ) }
+				/>
+			</WidgetState>
+		</div>
 	);
-}
-
-/**
- * Human-readable labels for the archive-type keys the WPCOM `stats/archives`
- * report groups by. Types the API may add later fall back to the raw key.
- */
-function archiveTypeLabel( archiveType: string ): string {
-	// Mirrors Calypso's `getArchiveKeyLabel` (state/stats/lists/utils.js); `post_type`
-	// is PA-only — Calypso capitalizes it instead.
-	switch ( archiveType ) {
-		case 'author':
-			return __( 'Authors', 'jetpack-premium-analytics-pkg' );
-		case 'cat':
-			return __( 'Categories', 'jetpack-premium-analytics-pkg' );
-		case 'err':
-			return __( 'Error', 'jetpack-premium-analytics-pkg' );
-		case 'home':
-			// Defensive: `skip_archives=1` normally keeps `home` out of this report (it's
-			// filtered in the Archives view); matches the server title if one slips through.
-			return __( 'Homepage (Latest posts)', 'jetpack-premium-analytics-pkg' );
-		case 'search':
-			return __( 'Searches', 'jetpack-premium-analytics-pkg' );
-		case 'tag':
-			return __( 'Tags', 'jetpack-premium-analytics-pkg' );
-		case 'tax':
-			return __( 'Taxonomies', 'jetpack-premium-analytics-pkg' );
-		case 'date':
-			return __( 'Dates', 'jetpack-premium-analytics-pkg' );
-		case 'multiple':
-			return __( 'Aggregated', 'jetpack-premium-analytics-pkg' );
-		case 'other':
-			return __( 'Others', 'jetpack-premium-analytics-pkg' );
-		case 'post_type':
-			return __( 'Post types', 'jetpack-premium-analytics-pkg' );
-		default:
-			return archiveType.charAt( 0 ).toUpperCase() + archiveType.slice( 1 ).toLowerCase();
-	}
-}
-
-/**
- * Humanize an intermediate group label from the API (e.g. the taxonomy key
- * `post_tag` → "Post tag", `topics` → "Topics"). Leaf labels — search
- * phrases, term names — are never passed through this.
- */
-function humanizeArchiveGroupLabel( label: string ): string {
-	const spaced = label.replace( /_/g, ' ' );
-	return spaced.charAt( 0 ).toUpperCase() + spaced.slice( 1 );
 }
 
 /**
@@ -379,9 +320,9 @@ function toArchiveRows( items: StatsArchivesComparisonItem[], isTopLevel = true 
 
 		let label = rawLabel;
 		if ( isTopLevel ) {
-			label = archiveTypeLabel( rawLabel );
+			label = getArchiveTypeLabel( rawLabel );
 		} else if ( children ) {
-			label = humanizeArchiveGroupLabel( rawLabel );
+			label = getArchiveGroupLabel( rawLabel );
 		}
 
 		return {
@@ -406,7 +347,7 @@ function ArchivesReport() {
 
 	// Row matching (per level, so same-named terms under different parents can't
 	// cross-match), capping, and comparison gating live in the merge helper (see AGENTS.md).
-	const { comparisonRows, hasComparison, isLoading, isFetching, isError, refetch } =
+	const { primary, comparisonRows, hasComparison, isLoading, isFetching, isError, error, refetch } =
 		useStatsArchives( reportParams, { maxRows: WIDGET_ROW_LIMIT } );
 
 	const rows = useMemo(
@@ -475,6 +416,16 @@ function ArchivesReport() {
 			/>
 		);
 
+	useReportActions( {
+		report: 'posts',
+		section: 'archives',
+		csv: {
+			exporter: archivesCsvExporter,
+			status: { isLoading, isError: primary.isError },
+			rowCount: rows.length,
+		},
+	} );
+
 	return (
 		<div className={ styles.content }>
 			{ backLink }
@@ -485,23 +436,20 @@ function ArchivesReport() {
 				// failure and only surface the error when there is nothing to show.
 				isError={ rows.length === 0 && isError }
 				isEmpty={ activeRows.length === 0 }
-				error={ {
-					description: __(
+				error={ describeError( error, {
+					retryDescription: __(
 						"We couldn't load archives. Please try again in a moment.",
 						'jetpack-premium-analytics-pkg'
 					),
-					actions: [ { label: __( 'Retry', 'jetpack-premium-analytics-pkg' ), onClick: refetch } ],
-				} }
-				empty={ {
-					icon: reports,
-					description: __( 'No views in this period.', 'jetpack-premium-analytics-pkg' ),
-				} }
+					onRetry: refetch,
+				} ) }
 				renderLoading={ <LeaderboardSkeleton rows={ WIDGET_ROW_LIMIT } /> }
 			>
 				<TopPostsLeaderboard
 					rows={ activeRows }
 					withComparison={ withComparison }
 					onDrillDown={ handleDrillDown }
+					rowsLabel={ __( 'Archives', 'jetpack-premium-analytics-pkg' ) }
 				/>
 			</WidgetState>
 		</div>
@@ -518,16 +466,7 @@ export default function TopPosts( { attributes = {} }: TopPostsWidgetProps ) {
 	return (
 		<WidgetRoot attributes={ attributes }>
 			<div className={ styles.root }>
-				{ contentView === 'archives' ? (
-					<>
-						<ArchivesReport />
-						<WidgetFooter>
-							<ReportLink report="posts" section="archives" />
-						</WidgetFooter>
-					</>
-				) : (
-					<TopPostsReport />
-				) }
+				{ contentView === 'archives' ? <ArchivesReport /> : <TopPostsReport /> }
 			</div>
 		</WidgetRoot>
 	);

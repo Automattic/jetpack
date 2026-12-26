@@ -10,11 +10,12 @@
 // order to ensure that the specific version of this file always get loaded. Otherwise, Jetpack autoloader might decide
 // to load an older/newer version of the class (if, for example, both the standalone and bundled versions of the plugin
 // are installed, or in some other cases).
-namespace Automattic\Jetpack\Backup\V0005;
+namespace Automattic\Jetpack\Backup\V0006;
 
 use Automattic\Jetpack\Connection\Client;
 use Automattic\Jetpack\Connection\Rest_Authentication;
 use Automattic\Jetpack\Sync\Actions as Sync_Actions;
+use Automattic\Jetpack\Sync\Settings as Sync_Settings;
 use Automattic\WooCommerce\Internal\DataStores\Orders\OrdersTableDataStore;
 use Jetpack_Options;
 use WP_Error;
@@ -34,7 +35,9 @@ use function is_wp_error;
 use function register_rest_route;
 use function rest_authorization_required_code;
 use function rest_ensure_response;
+use function wp_cache_flush;
 use function wp_remote_retrieve_response_code;
+use function wp_using_ext_object_cache;
 
 /**
  * Registers the REST routes for Backup.
@@ -231,6 +234,17 @@ class REST_Controller {
 				'permission_callback' => __NAMESPACE__ . '\Jetpack_Backup::backups_permissions_callback',
 			)
 		);
+
+		// Flush the object cache, which a database restore leaves stale.
+		register_rest_route(
+			'jetpack/v4',
+			'/site/cache/flush',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => __CLASS__ . '::flush_object_cache',
+				'permission_callback' => __CLASS__ . '::backup_permissions_callback',
+			)
+		);
 	}
 
 	/**
@@ -402,7 +416,14 @@ class REST_Controller {
 		Sync_Actions::mark_sync_read_only();
 
 		$comment_id = $request['id'];
-		$comment    = get_comment( $comment_id );
+		// Flagged as a Sync read, so readers that hide comments from visitors return it.
+		$was_syncing = Sync_Settings::$is_syncing;
+		Sync_Settings::set_is_syncing( true );
+		try {
+			$comment = get_comment( $comment_id );
+		} finally {
+			Sync_Settings::set_is_syncing( $was_syncing );
+		}
 
 		if ( empty( $comment ) ) {
 			return new WP_Error( 'comment_not_found', __( 'Comment not found', 'jetpack-backup-pkg' ), array( 'status' => 404 ) );
@@ -759,6 +780,42 @@ class REST_Controller {
 
 		$body = json_decode( $response['body'], true );
 		return rest_ensure_response( $body );
+	}
+
+	/**
+	 * Flush the object cache.
+	 *
+	 * A database restore writes MySQL directly and never tells WordPress, so
+	 * a site with a persistent cache keeps serving pre-restore rows until
+	 * something busts it.
+	 *
+	 * @access public
+	 * @static
+	 *
+	 * @return \WP_REST_Response Whether the cache was flushed, carrying a `reason` whenever it was not.
+	 */
+	public static function flush_object_cache() {
+		if ( ! wp_using_ext_object_cache() ) {
+			return rest_ensure_response(
+				array(
+					'flushed' => false,
+					'reason'  => 'no_ext_object_cache',
+				)
+			);
+		}
+
+		// Core documents false as the only failure signal, so a drop-in whose
+		// flush() returns nothing must not be reported as a failed flush.
+		if ( false === wp_cache_flush() ) {
+			return rest_ensure_response(
+				array(
+					'flushed' => false,
+					'reason'  => 'flush_failed',
+				)
+			);
+		}
+
+		return rest_ensure_response( array( 'flushed' => true ) );
 	}
 
 	/**

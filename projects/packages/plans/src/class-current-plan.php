@@ -30,6 +30,15 @@ class Current_Plan {
 	private static $simple_site_specific_features = array();
 
 	/**
+	 * Atomic site-specific features available, cached for the request alongside the Simple ones.
+	 *
+	 * Not keyed on a blog ID: an Atomic site can only ever answer for itself.
+	 *
+	 * @var array|null Site-specific features.
+	 */
+	private static $atomic_site_specific_features = null;
+
+	/**
 	 * The name of the option that will store the site's plan.
 	 *
 	 * @var string
@@ -42,6 +51,24 @@ class Current_Plan {
 	 * @var string
 	 */
 	const SITE_PRODUCTS_OPTION = 'jetpack_site_products';
+
+	/**
+	 * Transient set while the site's plan was received from WordPress.com within the last day.
+	 *
+	 * @since 0.17.0
+	 *
+	 * @var string
+	 */
+	private const FRESH_PLAN_TRANSIENT = 'jetpack_active_plan_fresh';
+
+	/**
+	 * Transient throttling the refresh of a stale plan.
+	 *
+	 * @since 0.17.0
+	 *
+	 * @var string
+	 */
+	private const STALE_PLAN_REFRESH_TRANSIENT = 'jetpack_active_plan_stale_refresh';
 
 	const PLAN_DATA = array(
 		'free'     => array(
@@ -65,6 +92,7 @@ class Current_Plan {
 				'core/audio',
 				'multistep-form',
 				'form-webhooks',
+				'form-conditional-logic',
 			),
 		),
 		'personal' => array(
@@ -153,6 +181,10 @@ class Current_Plan {
 				'social-image-generator',
 			),
 		),
+		'pro'      => array(
+			'plans'    => array( 'jetpack_pro_yearly', 'jetpack_pro_bi_yearly', 'jetpack_pro_monthly' ),
+			'supports' => array(),
+		),
 	);
 
 	/**
@@ -196,6 +228,11 @@ class Current_Plan {
 
 		if ( ! isset( $record['plan'] ) ) {
 			return false;
+		}
+
+		// Cached site record reads land here too, and skipping the rewrite saves a database write on each.
+		if ( ! get_transient( self::FRESH_PLAN_TRANSIENT ) ) {
+			set_transient( self::FRESH_PLAN_TRANSIENT, 1, DAY_IN_SECONDS );
 		}
 
 		$current_plan = get_option( self::PLAN_OPTION, array() );
@@ -253,9 +290,19 @@ class Current_Plan {
 	 * @access public
 	 * @static
 	 *
+	 * @since 0.14.0 Accepts request arguments.
+	 *
+	 * @param array $args Request arguments, as accepted by `Client::wpcom_json_api_request_as_blog()`.
+	 *                    A caller refreshing in front of a page render can cap `timeout` here; the
+	 *                    `http_request_timeout` filter cannot, because the client always sends one.
 	 * @return bool True if plan is updated, false if no update
 	 */
-	public static function refresh_from_wpcom() {
+	public static function refresh_from_wpcom( $args = array() ) {
+		// Also registered as an action callback, and `do_action()` hands those an empty string.
+		if ( ! is_array( $args ) ) {
+			$args = array();
+		}
+
 		$site_id = Manager::get_site_id();
 		if ( is_wp_error( $site_id ) ) {
 			return false;
@@ -265,7 +312,8 @@ class Current_Plan {
 
 		$response = Client::wpcom_json_api_request_as_blog(
 			sprintf( '/sites/%d?force=wpcom', $site_id ),
-			'1.1'
+			'1.1',
+			$args
 		);
 
 		$updated = self::update_from_sites_response( $response );
@@ -278,6 +326,33 @@ class Current_Plan {
 		}
 
 		return $updated;
+	}
+
+	/**
+	 * Refresh the plan when it was last received from WordPress.com over a day ago, trying at most once a day.
+	 *
+	 * A cached plan lacks any feature WordPress.com added after it was received, so call this before limiting a site
+	 * on a missing feature.
+	 *
+	 * @since 0.17.0
+	 *
+	 * @param array $args Request arguments, as `refresh_from_wpcom()` accepts them.
+	 * @return bool Whether the plan was received from WordPress.com within the last day.
+	 */
+	public static function refresh_if_stale( $args = array() ) {
+		if ( get_transient( self::FRESH_PLAN_TRANSIENT ) ) {
+			return true;
+		}
+
+		// An unconnected site cannot fetch the plan, so it must not start the throttle that would skip the first call after connecting.
+		if ( ! ( new Manager() )->is_connected() || get_transient( self::STALE_PLAN_REFRESH_TRANSIENT ) ) {
+			return false;
+		}
+		set_transient( self::STALE_PLAN_REFRESH_TRANSIENT, 1, DAY_IN_SECONDS );
+
+		self::refresh_from_wpcom( $args );
+
+		return (bool) get_transient( self::FRESH_PLAN_TRANSIENT );
 	}
 
 	/**
@@ -310,6 +385,11 @@ class Current_Plan {
 			)
 		);
 
+		// The defaults only cover top-level keys, and a null active list is fatal in the callers' in_array() checks.
+		if ( ! is_array( $plan['features']['active'] ?? null ) ) {
+			$plan['features'] = array( 'active' => array() ) + (array) $plan['features'];
+		}
+
 		list( $plan['class'], $supports ) = self::get_class_and_features( $plan['product_slug'] );
 
 		$modules = new Modules();
@@ -318,7 +398,7 @@ class Current_Plan {
 			if ( ! isset( $module ) || ! is_array( $module ) ) {
 				continue;
 			}
-			if ( in_array( 'free', $module['plan_classes'], true ) || in_array( $plan['class'], $module['plan_classes'], true ) ) {
+			if ( in_array( 'free', $module['plan_classes'], true ) || in_array( $plan['class'], $module['plan_classes'], true ) || ( 'pro' === $plan['class'] && in_array( 'complete', $module['plan_classes'], true ) ) ) {
 				$supports[] = $module_slug;
 			}
 		}
@@ -437,10 +517,11 @@ class Current_Plan {
 	 *
 	 * See Jetpack_Gutenberg::get_site_specific_features()
 	 *
+	 * @param bool $include_available Whether to include upgradeable features, which requires a billing catalog lookup.
 	 * @return array
 	 */
-	public static function get_simple_site_specific_features() {
-		$is_simple_site = defined( 'IS_WPCOM' ) && constant( 'IS_WPCOM' );
+	public static function get_simple_site_specific_features( $include_available = true ) {
+		$is_simple_site = Constants::is_true( 'IS_WPCOM' );
 
 		if ( ! $is_simple_site ) {
 			return array(
@@ -450,20 +531,83 @@ class Current_Plan {
 		}
 
 		$current_blog_id = get_current_blog_id();
+		$cache_key       = $include_available ? 'full' : 'active_only';
 
-		// Return the cached value if it exists.
-		if ( isset( self::$simple_site_specific_features[ $current_blog_id ] ) ) {
-			return self::$simple_site_specific_features[ $current_blog_id ];
+		// Return the cached value if it exists. A full result answers an active-only
+		// request too, so that one is reused rather than recomputed.
+		if ( isset( self::$simple_site_specific_features[ $current_blog_id ][ $cache_key ] ) ) {
+			return self::$simple_site_specific_features[ $current_blog_id ][ $cache_key ];
+		}
+		if ( ! $include_available && isset( self::$simple_site_specific_features[ $current_blog_id ]['full'] ) ) {
+			return self::$simple_site_specific_features[ $current_blog_id ]['full'];
 		}
 
 		if ( ! class_exists( '\Store_Product_List' ) ) {
 			require WP_CONTENT_DIR . '/admin-plugins/wpcom-billing/store-product-list.php';
 		}
 
-		$simple_site_specific_features = \Store_Product_List::get_site_specific_features_data( $current_blog_id );
+		$simple_site_specific_features = \Store_Product_List::get_site_specific_features_data( $current_blog_id, $include_available );
 
-		self::$simple_site_specific_features[ $current_blog_id ] = $simple_site_specific_features;
+		self::$simple_site_specific_features[ $current_blog_id ][ $cache_key ] = $simple_site_specific_features;
 
 		return $simple_site_specific_features;
+	}
+
+	/**
+	 * Retrieve site-specific features from the WordPress.com registry the site itself carries.
+	 *
+	 * Simple sites read the store; Atomic sites read the purchases wpcomsh keeps in sync. Both
+	 * answer as of this request, where `self::PLAN_OPTION` is only as current as its last fetch.
+	 *
+	 * @since 0.14.0
+	 *
+	 * @return array|null Active and available features, or null where the site carries no registry.
+	 */
+	public static function get_wpcom_site_specific_features() {
+		if ( defined( 'IS_WPCOM' ) && constant( 'IS_WPCOM' ) ) {
+			return self::get_simple_site_specific_features();
+		}
+
+		if (
+			! Constants::is_true( 'IS_ATOMIC' )
+			|| ! class_exists( '\WPCOM_Features' )
+			|| ! function_exists( 'wpcom_get_site_purchases' )
+		) {
+			return null;
+		}
+
+		if ( null !== self::$atomic_site_specific_features ) {
+			return self::$atomic_site_specific_features;
+		}
+
+		// No blog ID anywhere below. wpcomsh resolves it from `jetpack_options`, where WordPress
+		// reports 1, and throws when the two disagree.
+		$purchases = \wpcom_get_site_purchases();
+
+		/*
+		 * A site whose Atomic persistent data has not synced reads exactly like one that bought
+		 * nothing, and answering would gate a paid site. Only WordPress.com can tell the two
+		 * apart, so report no answer and leave the caller its own fallback.
+		 */
+		if ( ! $purchases ) {
+			return null;
+		}
+
+		$active = array();
+
+		foreach ( \WPCOM_Features::get_feature_slugs() as $feature ) {
+			if ( \WPCOM_Features::has_feature( $feature, $purchases, 'wpcom' ) ) {
+				$active[] = $feature;
+			}
+		}
+
+		// `available` names the plans that would grant each feature the site lacks, which only the
+		// WordPress.com product catalogue can answer. Callers here read `active`.
+		self::$atomic_site_specific_features = array(
+			'active'    => $active,
+			'available' => array(),
+		);
+
+		return self::$atomic_site_specific_features;
 	}
 }

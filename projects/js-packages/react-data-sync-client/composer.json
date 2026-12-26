@@ -1,23 +1,8 @@
 {
 	"name": "automattic/jetpack-react-data-sync-client",
 	"description": "DataSync client for React",
-	"type": "library",
 	"license": "GPL-2.0-or-later",
-	"require": {},
-	"scripts": {
-		"build-development": [
-			"pnpm run build"
-		],
-		"build-production": [
-			"NODE_ENV=production pnpm run build"
-		],
-		"watch": [
-			"Composer\\Config::disableProcessTimeout",
-			"pnpm run watch"
-		],
-		"test-js": "pnpm run test",
-		"test-js-coverage": "pnpm run test-coverage"
-	},
+	"type": "library",
 	"repositories": [
 		{
 			"type": "path",
@@ -30,10 +15,23 @@
 	"minimum-stability": "dev",
 	"prefer-stable": true,
 	"extra": {
-		"mirror-repo": "Automattic/jetpack-react-data-sync-client",
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/jetpack-react-data-sync-client/compare/v${old}...v${new}"
 		},
-		"autotagger": true
+		"mirror-repo": "Automattic/jetpack-react-data-sync-client"
+	},
+	"scripts": {
+		"build-development": [
+			"pnpm run build"
+		],
+		"build-production": [
+			"NODE_ENV=production pnpm run build"
+		],
+		"test-js": "pnpm run test",
+		"test-js-coverage": "pnpm run test-coverage",
+		"watch": [
+			"Composer\\Config::disableProcessTimeout",
+			"pnpm run watch"
+		]
 	}
 }

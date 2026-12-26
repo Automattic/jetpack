@@ -1,23 +1,8 @@
 {
 	"name": "automattic/jetpack-boost-score-api",
 	"description": "A package to get the Jetpack Boost score of a site",
-	"type": "library",
 	"license": "GPL-2.0-or-later",
-	"require": {},
-	"scripts": {
-		"build-development": [
-			"pnpm run build"
-		],
-		"build-production": [
-			"NODE_ENV=production pnpm run build"
-		],
-		"watch": [
-			"Composer\\Config::disableProcessTimeout",
-			"pnpm run watch"
-		],
-		"test-js": "pnpm run test",
-		"test-js-coverage": "pnpm run test-coverage"
-	},
+	"type": "library",
 	"repositories": [
 		{
 			"type": "path",
@@ -30,12 +15,25 @@
 	"minimum-stability": "dev",
 	"prefer-stable": true,
 	"extra": {
-		"npmjs-autopublish": true,
-		"mirror-repo": "Automattic/jetpack-boost-score-api",
-		"textdomain": "boost-score-api",
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/jetpack-boost-score-api/compare/v${old}...v${new}"
 		},
-		"autotagger": true
+		"mirror-repo": "Automattic/jetpack-boost-score-api",
+		"npmjs-autopublish": true,
+		"textdomain": "boost-score-api"
+	},
+	"scripts": {
+		"build-development": [
+			"pnpm run build"
+		],
+		"build-production": [
+			"NODE_ENV=production pnpm run build"
+		],
+		"test-js": "pnpm run test",
+		"test-js-coverage": "pnpm run test-coverage",
+		"watch": [
+			"Composer\\Config::disableProcessTimeout",
+			"pnpm run watch"
+		]
 	}
 }

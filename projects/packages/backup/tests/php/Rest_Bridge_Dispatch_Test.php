@@ -5,9 +5,10 @@
  * @package automattic/jetpack-backup-plugin
  */
 
-namespace Automattic\Jetpack\Backup\V0005\REST;
+namespace Automattic\Jetpack\Backup\V0006\REST;
 
-use Automattic\Jetpack\Backup\V0005\Jetpack_Backup;
+use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Status\Cache as Status_Cache;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -16,10 +17,9 @@ use WorDBless\Users as WorDBless_Users;
 use WP_REST_Request;
 use WP_REST_Server;
 use function add_action;
-use function add_filter;
 use function do_action;
 use function home_url;
-use function remove_filter;
+use function remove_action;
 use function wp_insert_user;
 use function wp_json_encode;
 use function wp_set_current_user;
@@ -35,7 +35,7 @@ require_once __DIR__ . '/trait-wpcom-request-mock.php';
  * So this file dispatches through the REST server once per registered bridge route, and
  * asserts the route list against the server's own rather than keeping it by hand.
  *
- * @covers \Automattic\Jetpack\Backup\V0005\REST\Rest_Controller
+ * @covers \Automattic\Jetpack\Backup\V0006\REST\Rest_Controller
  */
 #[CoversClass( Rest_Controller::class )]
 class Rest_Bridge_Dispatch_Test extends TestCase {
@@ -56,6 +56,13 @@ class Rest_Bridge_Dispatch_Test extends TestCase {
 	private const SIGNED_URL_BODY = '@signed-url-body';
 
 	/**
+	 * Like the above, but `https`: the download route refuses any other scheme.
+	 *
+	 * @var string
+	 */
+	private const HTTPS_SIGNED_URL_BODY = '@https-signed-url-body';
+
+	/**
 	 * REST Server.
 	 *
 	 * @var WP_REST_Server
@@ -63,7 +70,7 @@ class Rest_Bridge_Dispatch_Test extends TestCase {
 	private $server;
 
 	/**
-	 * Enable modernization, register routes, and prepare a fresh REST server.
+	 * Register routes and prepare a fresh REST server.
 	 */
 	public function setUp(): void {
 		parent::setUp();
@@ -72,17 +79,24 @@ class Rest_Bridge_Dispatch_Test extends TestCase {
 		$wp_rest_server = new WP_REST_Server();
 		$this->server   = $wp_rest_server;
 
-		add_filter( Jetpack_Backup::MODERNIZATION_FILTER, '__return_true' );
 		add_action( 'rest_api_init', array( Rest_Controller::class, 'register_routes' ) );
 		do_action( 'rest_api_init' );
+
+		// A WoA site, so the known-threats route reaches WordPress.com.
+		Constants::set_constant( 'ATOMIC_SITE_ID', 1 );
+		Constants::set_constant( 'ATOMIC_CLIENT_ID', 2 );
+		Constants::set_constant( 'WPCOMSH__PLUGIN_FILE', '/wpcomsh/wpcomsh.php' );
+		Status_Cache::clear();
 	}
 
 	/**
 	 * Reset state.
 	 */
 	public function tearDown(): void {
-		remove_filter( Jetpack_Backup::MODERNIZATION_FILTER, '__return_true' );
+		remove_filter( 'jetpack_offline_mode', '__return_true' );
 		$this->reset_wpcom_request_mock();
+		Constants::clear_constants();
+		Status_Cache::clear();
 
 		WorDBless_Options::init()->clear_options();
 		WorDBless_Users::init()->clear_all_users();
@@ -102,11 +116,11 @@ class Rest_Bridge_Dispatch_Test extends TestCase {
 	 * minimal — a fixture carrying only the keys that survive cannot tell a forwarded
 	 * value from a default.
 	 *
-	 * @return array<string, array{0: string, 1: string, 2: array<string, mixed>, 3: array<int, array{body?: string, status?: int|string}>, 4: array<string, mixed>}>
+	 * @return array<string, array{0: string, 1: string, 2: array<string, mixed>, 3: array<int, array{body?: string, status?: int|string}>, 4: array<int|string, mixed>}>
 	 */
 	public static function provide_bridge_dispatches() {
 		return array(
-			'/jetpack/v4/site/capabilities'          => array(
+			'/jetpack/v4/site/capabilities'               => array(
 				'GET',
 				'/jetpack/v4/site/capabilities',
 				array(),
@@ -114,15 +128,9 @@ class Rest_Bridge_Dispatch_Test extends TestCase {
 				array(
 					'hasBackupPlan' => true,
 					'hasScan'       => true,
-					// Decided on the site, not upstream — hence its own branch —
-					// and false without the standalone plugin's constant, which
-					// nothing in a package test run defines.
-					'local'         => array(
-						'isStandalonePluginActive' => false,
-					),
 				),
 			),
-			'/jetpack/v4/site/rewindable-activity'   => array(
+			'/jetpack/v4/site/rewindable-activity'        => array(
 				'GET',
 				'/jetpack/v4/site/rewindable-activity',
 				array(
@@ -136,7 +144,30 @@ class Rest_Bridge_Dispatch_Test extends TestCase {
 					'totalPages' => 1,
 				),
 			),
-			'/jetpack/v4/rewind/backup/ls'           => array(
+			'/jetpack/v4/backups/sizes'                   => array(
+				'GET',
+				'/jetpack/v4/backups/sizes',
+				array( 'page' => 2 ),
+				array(
+					array(
+						'body' => '{"ok":true,"totalItems":"102","page":2,"totalPages":2,"itemsPerPage":100,"backups":[{"status":"success","object":{"type":"Backup","backup_type":"backup","backup_stats":"{\"size\":4456295019}","backup_period":"1791312007","backup_size":"4456295019"},"summary":"Backup complete","is_rewindable":true},{"status":"warning","object":{"type":"Backup","backup_period":"1791225607","backup_size":"0"}}]}',
+					),
+				),
+				array(
+					'totalPages' => 2,
+					'backups'    => array(
+						array(
+							'period' => 1791312007,
+							'size'   => 4456295019,
+						),
+						array(
+							'period' => 1791225607,
+							'size'   => 0,
+						),
+					),
+				),
+			),
+			'/jetpack/v4/rewind/backup/ls'                => array(
 				'POST',
 				'/jetpack/v4/rewind/backup/ls',
 				array(
@@ -154,7 +185,7 @@ class Rest_Bridge_Dispatch_Test extends TestCase {
 					),
 				),
 			),
-			'/jetpack/v4/rewind/backup/path-info'    => array(
+			'/jetpack/v4/rewind/backup/path-info'         => array(
 				'GET',
 				'/jetpack/v4/rewind/backup/path-info',
 				array(
@@ -168,7 +199,7 @@ class Rest_Bridge_Dispatch_Test extends TestCase {
 					'mtime' => 1748888135,
 				),
 			),
-			'/jetpack/v4/rewind/backup/file-content' => array(
+			'/jetpack/v4/rewind/backup/file-content'      => array(
 				'GET',
 				'/jetpack/v4/rewind/backup/file-content',
 				array(
@@ -179,7 +210,25 @@ class Rest_Bridge_Dispatch_Test extends TestCase {
 					array( 'body' => self::SIGNED_URL_BODY ),
 					array( 'body' => "<?php\ndefine( 'DB_NAME', 'wordpress' );\n" ),
 				),
-				array( 'content' => "<?php\ndefine( 'DB_NAME', 'wordpress' );\n" ),
+				array(
+					'content'   => "<?php\ndefine( 'DB_NAME', 'wordpress' );\n",
+					'is_text'   => true,
+					'truncated' => false,
+				),
+			),
+			'/jetpack/v4/rewind/backup/file-download-url' => array(
+				'GET',
+				'/jetpack/v4/rewind/backup/file-download-url',
+				array(
+					'file_period'           => '1748888135',
+					'encoded_manifest_path' => 'ZjU6L3dwLWNvbmZpZy5waHA=',
+				),
+				array(
+					array( 'body' => self::HTTPS_SIGNED_URL_BODY ),
+				),
+				array(
+					'url' => 'https://example.org/signed-stream',
+				),
 			),
 			'/jetpack/v4/backups/download/(?P<rewind_id>[A-Za-z0-9.\-]+)' => array(
 				'POST',
@@ -195,11 +244,29 @@ class Rest_Bridge_Dispatch_Test extends TestCase {
 				array( array( 'body' => '{"downloadId":42,"progress":55}' ) ),
 				array(
 					'id'          => 42,
+					'rewind_id'   => '',
 					'status'      => 'running',
 					'progress'    => 55,
 					'url'         => '',
 					'valid_until' => '',
 					'error'       => '',
+				),
+			),
+			'/jetpack/v4/backups/downloads'               => array(
+				'GET',
+				'/jetpack/v4/backups/downloads',
+				array(),
+				array( array( 'body' => '[{"downloadId":42,"rewindId":"1748888135.123","progress":55}]' ) ),
+				array(
+					array(
+						'id'          => 42,
+						'rewind_id'   => '1748888135.123',
+						'status'      => 'running',
+						'progress'    => 55,
+						'url'         => '',
+						'valid_until' => '',
+						'error'       => '',
+					),
 				),
 			),
 			'/jetpack/v4/rewind/to/(?P<rewind_id>[A-Za-z0-9.\-]+)' => array(
@@ -226,6 +293,75 @@ class Rest_Bridge_Dispatch_Test extends TestCase {
 					'message'    => 'Restoring uploads',
 				),
 			),
+			'/jetpack/v4/rewind/backups/known-threats'    => array(
+				'GET',
+				'/jetpack/v4/rewind/backups/known-threats',
+				array(),
+				array( array( 'body' => '{"latest_without_known_threats":1748880000,"backups":[{"object":{"backup_period":"1748888000","known_threats":{"malware":1,"database":0,"vulnerable":0,"ignored":0,"flagged":1,"fixed":0}}}]}' ) ),
+				array(
+					'backups'                      => array(
+						array(
+							'period'        => 1748888000,
+							'known_threats' => array(
+								'malware'    => 1,
+								'database'   => 0,
+								'vulnerable' => 0,
+								'ignored'    => 0,
+								'flagged'    => 1,
+								'fixed'      => 0,
+							),
+						),
+					),
+					'latest_without_known_threats' => 1748880000,
+					'latest_without_known_threats_rewind_id' => null,
+				),
+			),
+			'/jetpack/v4/rewind/backups/(?P<rewind_id>[0-9.]+)/threats' => array(
+				'GET',
+				'/jetpack/v4/rewind/backups/1748888135.123/threats',
+				array(),
+				array( array( 'body' => '{"backup_id":"1748888135.123","summary":{"malware":1,"database":0,"vulnerable":0,"ignored":0,"flagged":1,"fixed":0},"threats":[{"id":3,"state":"open","kind":"malware"}],"count":1,"truncated":false}' ) ),
+				array(
+					'backup_id' => '1748888135.123',
+					'summary'   => array(
+						'malware'    => 1,
+						'database'   => 0,
+						'vulnerable' => 0,
+						'ignored'    => 0,
+						'flagged'    => 1,
+						'fixed'      => 0,
+					),
+					'threats'   => array(
+						array(
+							'id'    => 3,
+							'state' => 'open',
+							'kind'  => 'malware',
+						),
+					),
+					'count'     => 1,
+					'truncated' => false,
+				),
+			),
+			'/jetpack/v4/site/backup/schedule'            => array(
+				'POST',
+				'/jetpack/v4/site/backup/schedule',
+				array( 'schedule_hour' => 3 ),
+				array( array( 'body' => '{"ok":true}' ) ),
+				array(
+					'ok'             => true,
+					'scheduled_hour' => 3,
+				),
+			),
+			'/jetpack/v4/site/backup/retention'           => array(
+				'POST',
+				'/jetpack/v4/site/backup/retention',
+				array( 'retention_days' => 30 ),
+				array( array( 'body' => '{"success":true}' ) ),
+				array(
+					'ok'             => true,
+					'retention_days' => 30,
+				),
+			),
 		);
 	}
 
@@ -238,7 +374,7 @@ class Rest_Bridge_Dispatch_Test extends TestCase {
 	 * @param string                                                $path     Route path to dispatch.
 	 * @param array<string, mixed>                                  $params   Request params.
 	 * @param array<int, array{body?: string, status?: int|string}> $answers WordPress.com's answers, in call order.
-	 * @param array<string, mixed>                                  $expected Payload the route should serve.
+	 * @param array<int|string, mixed>                              $expected Payload the route should serve.
 	 * @dataProvider provide_bridge_dispatches
 	 */
 	#[DataProvider( 'provide_bridge_dispatches' )]
@@ -263,13 +399,13 @@ class Rest_Bridge_Dispatch_Test extends TestCase {
 	}
 
 	/**
-	 * Every registered bridge route is dispatched by the provider above, so a tenth one
+	 * Every registered bridge route is dispatched by the provider above, so a new one
 	 * lands here as a failure naming itself.
 	 *
-	 * Bridge routes are identified by diffing the route table with the modernization
-	 * filter on against the same table with it off, as `Rest_Bridge_Gating_Test` does. A
-	 * `/jetpack/v4/` prefix match would not do — the legacy `REST_Controller` registers
-	 * ten routes under that same prefix.
+	 * Bridge routes are identified by diffing the route table with `register_routes()`
+	 * hooked against the same table without it, as `Rest_Bridge_Gating_Test` does. A
+	 * `/jetpack/v4/` prefix match would not do — `REST_Controller` registers ten routes
+	 * under that same prefix.
 	 */
 	public function test_every_bridge_route_is_covered_here() {
 		$bridge_routes = array_values(
@@ -284,25 +420,25 @@ class Rest_Bridge_Dispatch_Test extends TestCase {
 	}
 
 	/**
-	 * Route keys registered by a fresh `rest_api_init`, with the
-	 * modernization filter forced either on or off.
+	 * Route keys registered by a fresh `rest_api_init`, with the bridge
+	 * routes either hooked or not.
 	 *
-	 * @param bool $modernized Whether to leave the modernization filter enabled.
+	 * @param bool $with_bridges Whether to leave `Rest_Controller::register_routes()` hooked.
 	 * @return string[] Registered route keys.
 	 */
-	private function collect_routes( $modernized ) {
+	private function collect_routes( $with_bridges ) {
 		global $wp_rest_server;
 
-		if ( ! $modernized ) {
-			remove_filter( Jetpack_Backup::MODERNIZATION_FILTER, '__return_true' );
+		if ( ! $with_bridges ) {
+			remove_action( 'rest_api_init', array( Rest_Controller::class, 'register_routes' ) );
 		}
 
 		$wp_rest_server = new WP_REST_Server();
 		do_action( 'rest_api_init' );
 		$routes = array_keys( $wp_rest_server->get_routes() );
 
-		if ( ! $modernized ) {
-			add_filter( Jetpack_Backup::MODERNIZATION_FILTER, '__return_true' );
+		if ( ! $with_bridges ) {
+			add_action( 'rest_api_init', array( Rest_Controller::class, 'register_routes' ) );
 		}
 
 		// `setUp()` handed the tests a server; leave one in place.
@@ -338,6 +474,46 @@ class Rest_Bridge_Dispatch_Test extends TestCase {
 	}
 
 	/**
+	 * Offline mode refuses every bridge route before it reaches WordPress.com.
+	 *
+	 * @param string               $method Request method.
+	 * @param string               $path   Route path to dispatch.
+	 * @param array<string, mixed> $params Request params.
+	 * @dataProvider provide_bridge_requests
+	 */
+	#[DataProvider( 'provide_bridge_requests' )]
+	public function test_offline_mode_refuses_the_route( $method, $path, array $params ) {
+		$this->arrange_wpcom_answers( array() );
+		add_filter( 'jetpack_offline_mode', '__return_true' );
+		Status_Cache::clear();
+
+		$request = new WP_REST_Request( $method, $path );
+		foreach ( $params as $key => $value ) {
+			$request->set_param( $key, $value );
+		}
+
+		$response = $this->server->dispatch( $request );
+
+		$this->assertSame( 403, $response->get_status() );
+		$this->assertSame( 'offline_mode', $response->get_data()['code'] );
+		$this->assertSame( array(), $this->captured_urls );
+	}
+
+	/**
+	 * Each bridge dispatch above, reduced to its method, path and params.
+	 *
+	 * @return array<string, array{0: string, 1: string, 2: array<string, mixed>}>
+	 */
+	public static function provide_bridge_requests() {
+		return array_map(
+			static function ( array $dispatch ) {
+				return array_slice( $dispatch, 0, 3 );
+			},
+			self::provide_bridge_dispatches()
+		);
+	}
+
+	/**
 	 * Replace provider placeholders with values only a running test can produce.
 	 *
 	 * @param array<int, array{body?: string, status?: int|string}> $answers Answers as the provider wrote them.
@@ -348,6 +524,12 @@ class Rest_Bridge_Dispatch_Test extends TestCase {
 			if ( isset( $answer['body'] ) && self::SIGNED_URL_BODY === $answer['body'] ) {
 				$answers[ $index ]['body'] = wp_json_encode(
 					array( 'url' => home_url( '/signed-stream' ) ),
+					JSON_UNESCAPED_SLASHES
+				);
+			}
+			if ( isset( $answer['body'] ) && self::HTTPS_SIGNED_URL_BODY === $answer['body'] ) {
+				$answers[ $index ]['body'] = wp_json_encode(
+					array( 'url' => 'https://example.org/signed-stream' ),
 					JSON_UNESCAPED_SLASHES
 				);
 			}

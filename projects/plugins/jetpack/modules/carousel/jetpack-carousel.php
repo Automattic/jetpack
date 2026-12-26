@@ -378,24 +378,18 @@ class Jetpack_Carousel {
 	 * @since 11.3
 	 */
 	public function filter_gallery_block_render( $block_content, $block ) {
-		global $post;
-
 		if ( empty( $block['blockName'] ) || ! in_array( $block['blockName'], array( 'core/gallery', 'jetpack/tiled-gallery' ), true ) ) {
 			return $block_content;
 		}
 
 		$this->enqueue_assets();
 
-		if ( ! $post instanceof WP_Post ) {
-			return $block_content;
-		}
-
 		$blog_id = (int) get_current_blog_id();
 
 		$extra_data = array(
 			'data-carousel-extra' => array(
 				'blog_id'   => $blog_id,
-				'permalink' => get_permalink( $post->ID ),
+				'permalink' => $this->get_container_permalink(),
 			),
 		);
 
@@ -455,6 +449,7 @@ class Jetpack_Carousel {
 				'url' => plugins_url( '_inc/blocks/swiper.js', JETPACK__PLUGIN_FILE ),
 			);
 			wp_localize_script( 'jetpack-carousel', 'jetpackSwiperLibraryPath', $swiper_library_path );
+			add_action( 'wp_footer', array( $this, 'prefetch_swiper_library' ) );
 
 			// Note: using  home_url() instead of admin_url() for ajaxurl to be sure  to get same domain on wpcom when using mapped domains (also works on self-hosted).
 			// Also: not hardcoding path since there is no guarantee site is running on site root in self-hosted context.
@@ -475,7 +470,6 @@ class Jetpack_Carousel {
 				'comment'                         => __( 'Comment', 'jetpack' ),
 				'post_comment'                    => __( 'Post Comment', 'jetpack' ),
 				'write_comment'                   => __( 'Write a Comment...', 'jetpack' ),
-				'loading_comments'                => __( 'Loading Comments...', 'jetpack' ),
 				'image_label'                     => __( 'Open image in full-screen.', 'jetpack' ),
 				'download_original'               => sprintf(
 					/* translators: %1s is the full-size image width, and %2s is the height. */
@@ -501,6 +495,10 @@ class Jetpack_Carousel {
 				'blog_id'                         => (int) get_current_blog_id(),
 				'meta_data'                       => array( 'camera', 'aperture', 'shutter_speed', 'focal_length', 'copyright' ),
 			);
+
+			if ( $localize_strings['display_comments'] ) {
+				$localize_strings['loading_comments'] = __( 'Loading Comments...', 'jetpack' );
+			}
 
 			/**
 			 * Handle WP stats for images in full-screen.
@@ -572,6 +570,22 @@ class Jetpack_Carousel {
 	}
 
 	/**
+	 * Hint the browser to fetch the Swiper library while it is idle.
+	 *
+	 * Swiper is only requested when the lightbox is first opened, which puts a network
+	 * round trip in front of that first click. This is deliberately `prefetch` rather than
+	 * `preload`: most visitors never open the lightbox, so the fetch must stay at low
+	 * priority and out of the way of the page's own images. `loadSwiper()` still loads the
+	 * library on demand, since a prefetch is a hint the browser is free to ignore.
+	 */
+	public function prefetch_swiper_library() {
+		printf(
+			'<link rel="prefetch" href="%s" as="script" />' . "\n",
+			esc_url( plugins_url( '_inc/blocks/swiper.js', JETPACK__PLUGIN_FILE ) )
+		);
+	}
+
+	/**
 	 * Generate the HTML skeleton that will be picked up by the Carousel JS and used for showing the carousel.
 	 */
 	public function add_carousel_skeleton() {
@@ -600,7 +614,7 @@ class Jetpack_Carousel {
 				itemtype="https://schema.org/ImageGallery">
 				<div class="jp-carousel swiper-wrapper"></div>
 				<div class="jp-swiper-button-prev swiper-button-prev">
-					<svg width="25" height="24" viewBox="0 0 25 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+					<svg width="25" height="24" viewBox="0 0 25 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
 						<mask id="maskPrev" mask-type="alpha" maskUnits="userSpaceOnUse" x="8" y="6" width="9" height="12">
 							<path d="M16.2072 16.59L11.6496 12L16.2072 7.41L14.8041 6L8.8335 12L14.8041 18L16.2072 16.59Z" fill="white"/>
 						</mask>
@@ -610,7 +624,7 @@ class Jetpack_Carousel {
 					</svg>
 				</div>
 				<div class="jp-swiper-button-next swiper-button-next">
-					<svg width="25" height="24" viewBox="0 0 25 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+					<svg width="25" height="24" viewBox="0 0 25 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
 						<mask id="maskNext" mask-type="alpha" maskUnits="userSpaceOnUse" x="8" y="6" width="8" height="12">
 							<path d="M8.59814 16.59L13.1557 12L8.59814 7.41L10.0012 6L15.9718 12L10.0012 18L8.59814 16.59Z" fill="white"/>
 						</mask>
@@ -622,7 +636,7 @@ class Jetpack_Carousel {
 			</div>
 			<!-- The main close buton -->
 			<div class="jp-carousel-close-hint">
-				<svg width="25" height="24" viewBox="0 0 25 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+				<svg width="25" height="24" viewBox="0 0 25 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
 					<mask id="maskClose" mask-type="alpha" maskUnits="userSpaceOnUse" x="5" y="5" width="15" height="14">
 						<path d="M19.3166 6.41L17.9135 5L12.3509 10.59L6.78834 5L5.38525 6.41L10.9478 12L5.38525 17.59L6.78834 19L12.3509 13.41L17.9135 19L19.3166 17.59L13.754 12L19.3166 6.41Z" fill="white"/>
 					</mask>
@@ -644,7 +658,7 @@ class Jetpack_Carousel {
 					<div class="jp-carousel-photo-icons-container">
 						<a href="#" class="jp-carousel-icon-btn jp-carousel-icon-info" aria-label="<?php esc_attr_e( 'Toggle photo metadata visibility', 'jetpack' ); ?>">
 							<span class="jp-carousel-icon">
-								<svg width="25" height="24" viewBox="0 0 25 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+								<svg width="25" height="24" viewBox="0 0 25 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
 									<mask id="maskInfo" mask-type="alpha" maskUnits="userSpaceOnUse" x="2" y="2" width="21" height="20">
 										<path fill-rule="evenodd" clip-rule="evenodd" d="M12.7537 2C7.26076 2 2.80273 6.48 2.80273 12C2.80273 17.52 7.26076 22 12.7537 22C18.2466 22 22.7046 17.52 22.7046 12C22.7046 6.48 18.2466 2 12.7537 2ZM11.7586 7V9H13.7488V7H11.7586ZM11.7586 11V17H13.7488V11H11.7586ZM4.79292 12C4.79292 16.41 8.36531 20 12.7537 20C17.142 20 20.7144 16.41 20.7144 12C20.7144 7.59 17.142 4 12.7537 4C8.36531 4 4.79292 7.59 4.79292 12Z" fill="white"/>
 									</mask>
@@ -657,7 +671,7 @@ class Jetpack_Carousel {
 						<?php if ( $localize_strings['display_comments'] ) : ?>
 						<a href="#" class="jp-carousel-icon-btn jp-carousel-icon-comments" aria-label="<?php esc_attr_e( 'Toggle photo comments visibility', 'jetpack' ); ?>">
 							<span class="jp-carousel-icon">
-								<svg width="25" height="24" viewBox="0 0 25 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+								<svg width="25" height="24" viewBox="0 0 25 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
 									<mask id="maskComments" mask-type="alpha" maskUnits="userSpaceOnUse" x="2" y="2" width="21" height="20">
 										<path fill-rule="evenodd" clip-rule="evenodd" d="M4.3271 2H20.2486C21.3432 2 22.2388 2.9 22.2388 4V16C22.2388 17.1 21.3432 18 20.2486 18H6.31729L2.33691 22V4C2.33691 2.9 3.2325 2 4.3271 2ZM6.31729 16H20.2486V4H4.3271V18L6.31729 16Z" fill="white"/>
 									</mask>
@@ -680,7 +694,7 @@ class Jetpack_Carousel {
 						<div class="jp-carousel-comments-wrapper">
 							<?php if ( $localize_strings['display_comments'] ) : ?>
 								<div id="jp-carousel-comments-loading">
-									<span><?php echo esc_html( $localize_strings['loading_comments'] ); ?></span>
+									<span><?php echo esc_html( $localize_strings['loading_comments'] ?? __( 'Loading Comments...', 'jetpack' ) ); ?></span>
 								</div>
 								<div class="jp-carousel-comments"></div>
 								<div id="jp-carousel-comment-form-container">
@@ -761,7 +775,7 @@ class Jetpack_Carousel {
 								<div class="jp-carousel-photo-description"></div>
 							</div>
 							<a class="jp-carousel-image-download" href="#" aria-label="<?php esc_attr_e( 'Download image', 'jetpack' ); ?>" target="_blank" style="display: none;">
-								<svg width="25" height="24" viewBox="0 0 25 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+								<svg width="25" height="24" viewBox="0 0 25 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
 									<mask id="mask0" mask-type="alpha" maskUnits="userSpaceOnUse" x="3" y="3" width="19" height="18">
 										<path fill-rule="evenodd" clip-rule="evenodd" d="M5.84615 5V19H19.7775V12H21.7677V19C21.7677 20.1 20.8721 21 19.7775 21H5.84615C4.74159 21 3.85596 20.1 3.85596 19V5C3.85596 3.9 4.74159 3 5.84615 3H12.8118V5H5.84615ZM14.802 5V3H21.7677V10H19.7775V6.41L9.99569 16.24L8.59261 14.83L18.3744 5H14.802Z" fill="white"/>
 									</mask>
@@ -985,14 +999,40 @@ class Jetpack_Carousel {
 		$attr['data-orig-size']       = $size;
 		$attr['data-comments-opened'] = $comments_opened;
 
+		/*
+		Lets the Carousel show its "has comments" badge without fetching the comments
+		themselves. Omitted when there are none, which is the common case, so galleries
+		without comments pay nothing for it.
+		*/
+		$comments_count = (int) $attachment->comment_count;
+		if ( $comments_count > 0 ) {
+			$attr['data-comments-count'] = $comments_count;
+		}
+
 		if ( $display_exif ) {
 			// See https://github.com/Automattic/jetpack/issues/2765.
 			if ( isset( $img_meta['keywords'] ) ) {
 				unset( $img_meta['keywords'] );
 			}
 
-			$img_meta                = wp_json_encode( array_map( 'strval', array_filter( $img_meta, 'is_scalar' ) ), JSON_UNESCAPED_SLASHES | JSON_HEX_AMP );
-			$attr['data-image-meta'] = esc_attr( $img_meta );
+			/*
+			Filtering on `is_scalar` alone kept every "" and "0" in the metadata array, which
+			on a typical photo is most of it. The carousel skips those values when it renders
+			the EXIF panel anyway, so serialising them only inflates the page. Mirror that
+			check here: drop empties and numeric zeroes, but keep text that merely casts to
+			zero, such as a camera name.
+			*/
+			$img_meta = array_filter(
+				array_map( 'strval', array_filter( $img_meta, 'is_scalar' ) ),
+				function ( $value ) {
+					return '' !== $value && ! ( is_numeric( $value ) && 0.0 === (float) $value );
+				}
+			);
+
+			// With nothing left to show, the attribute itself is dead weight.
+			if ( ! empty( $img_meta ) ) {
+				$attr['data-image-meta'] = esc_attr( wp_json_encode( $img_meta, JSON_UNESCAPED_SLASHES | JSON_HEX_AMP ) );
+			}
 		}
 
 		// The lines below use `esc_attr( htmlspecialchars( ) )` because esc_attr tries to be too smart and won't double-encode, and we need that here.
@@ -1011,7 +1051,6 @@ class Jetpack_Carousel {
 	 * @return string
 	 */
 	public function add_data_to_container( $html ) {
-		global $post;
 		if (
 			class_exists( 'Jetpack_AMP_Support' )
 			&& Jetpack_AMP_Support::is_amp_request()
@@ -1019,35 +1058,50 @@ class Jetpack_Carousel {
 			return $html;
 		}
 
-		if ( isset( $post ) ) {
-			$blog_id = (int) get_current_blog_id();
+		$blog_id = (int) get_current_blog_id();
 
-			$extra_data = array(
-				'data-carousel-extra' => array(
-					'blog_id'   => $blog_id,
-					'permalink' => get_permalink( $post->ID ),
-				),
-			);
+		$extra_data = array(
+			'data-carousel-extra' => array(
+				'blog_id'   => $blog_id,
+				'permalink' => $this->get_container_permalink(),
+			),
+		);
 
-			/**
-			 * Filter the data added to the Gallery container.
-			 *
-			 * @module carousel
-			 *
-			 * @since 1.6.0
-			 *
-			 * @param array $extra_data Array of data about the site and the post.
-			 */
-			$extra_data = apply_filters( 'jp_carousel_add_data_to_container', $extra_data );
-			foreach ( (array) $extra_data as $data_key => $data_values ) {
-				$html = str_replace( '<div ', '<div ' . esc_attr( $data_key ) . "='" . esc_attr( wp_json_encode( $data_values, JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) ) . "' ", $html );
-				$html = str_replace( '<ul class="wp-block-gallery', '<ul ' . esc_attr( $data_key ) . "='" . esc_attr( wp_json_encode( $data_values, JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) ) . "' class=\"wp-block-gallery", $html );
-				$html = str_replace( '<ul class="blocks-gallery-grid', '<ul ' . esc_attr( $data_key ) . "='" . esc_attr( wp_json_encode( $data_values, JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) ) . "' class=\"blocks-gallery-grid", $html );
-				$html = preg_replace( '/\<figure([^>]*)class="(wp-block-gallery[^"]*?has-nested-images.*?)"/', '<figure ' . esc_attr( $data_key ) . "='" . esc_attr( wp_json_encode( $data_values, JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) ) . "' $1 class=\"$2\"", $html );
-			}
+		/**
+		 * Filter the data added to the Gallery container.
+		 *
+		 * @module carousel
+		 *
+		 * @since 1.6.0
+		 *
+		 * @param array $extra_data Array of data about the site and the post.
+		 */
+		$extra_data = apply_filters( 'jp_carousel_add_data_to_container', $extra_data );
+		foreach ( (array) $extra_data as $data_key => $data_values ) {
+			$html = str_replace( '<div ', '<div ' . esc_attr( $data_key ) . "='" . esc_attr( wp_json_encode( $data_values, JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) ) . "' ", $html );
+			$html = str_replace( '<ul class="wp-block-gallery', '<ul ' . esc_attr( $data_key ) . "='" . esc_attr( wp_json_encode( $data_values, JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) ) . "' class=\"wp-block-gallery", $html );
+			$html = str_replace( '<ul class="blocks-gallery-grid', '<ul ' . esc_attr( $data_key ) . "='" . esc_attr( wp_json_encode( $data_values, JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) ) . "' class=\"blocks-gallery-grid", $html );
+			$html = preg_replace( '/\<figure([^>]*)class="(wp-block-gallery[^"]*?has-nested-images.*?)"/', '<figure ' . esc_attr( $data_key ) . "='" . esc_attr( wp_json_encode( $data_values, JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) ) . "' $1 class=\"$2\"", $html );
 		}
 
 		return $html;
+	}
+
+	/**
+	 * Gets the URL of the post the gallery belongs to, or of the current page when there is no post.
+	 *
+	 * A Front Page template on a site with no published posts renders without a global post.
+	 *
+	 * @return string
+	 */
+	private function get_container_permalink() {
+		global $post;
+
+		if ( $post instanceof WP_Post ) {
+			return (string) get_permalink( $post->ID );
+		}
+
+		return get_pagenum_link( 1, false );
 	}
 
 	/**
@@ -1204,7 +1258,7 @@ class Jetpack_Carousel {
 			$out[] = array(
 				'id'              => $comment->comment_ID,
 				'parent_id'       => $comment->comment_parent,
-				'author_markup'   => get_comment_author_link( $comment->comment_ID ),
+				'author_markup'   => get_comment_author_link( $comment->comment_ID ), // @phan-suppress-current-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 				'gravatar_markup' => $avatar,
 				'date_gmt'        => $comment->comment_date_gmt,
 				'content'         => wpautop( $comment->comment_content ),

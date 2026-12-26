@@ -40,6 +40,16 @@ class Jetpack_Sync_WooCommerce_Test extends Jetpack_Sync_TestBase {
 		$this->assertTrue( (bool) Modules::get_module( 'woocommerce' ) );
 	}
 
+	public function test_generic_analytics_options_are_added_idempotently() {
+		$options = $this->get_woocommerce_module()->add_woocommerce_options_whitelist(
+			array( 'consumer_option' )
+		);
+
+		$this->assertContains( 'woocommerce_custom_orders_table_enabled', $options );
+		$this->assertContains( 'woocommerce_date_type', $options );
+		$this->assertSame( $options, $this->get_woocommerce_module()->add_woocommerce_options_whitelist( $options ) );
+	}
+
 	/** Incremental sync **/
 	public function test_orders_are_synced() {
 		$order = $this->createOrderWithItem();
@@ -507,6 +517,7 @@ class Jetpack_Sync_WooCommerce_Test extends Jetpack_Sync_TestBase {
 
 		// Test both sync actions we're expecting
 		$this->assertSame( 1, $this->server_replica_storage->comment_count( 'approve' ) );
+		// @phan-suppress-next-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		$remote_comment = $this->server_replica_storage->get_comment( $review->comment_ID );
 		$this->assertSame( '1', $remote_comment->comment_approved );
 		$comment_approved_event = $this->server_event_storage->get_most_recent_event( 'comment_approved_review' );
@@ -544,6 +555,7 @@ class Jetpack_Sync_WooCommerce_Test extends Jetpack_Sync_TestBase {
 
 		// Test both sync actions we're expecting
 		$this->assertSame( 0, $this->server_replica_storage->comment_count( 'approve' ) );
+		// @phan-suppress-next-line PhanTypeMismatchArgument @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
 		$remote_comment = $this->server_replica_storage->get_comment( $review->comment_ID );
 		$this->assertSame( '0', $remote_comment->comment_approved );
 		$comment_unapproved_event = $this->server_event_storage->get_most_recent_event( 'comment_unapproved_review' );

@@ -85,7 +85,8 @@ class WPCOM_Client {
 			// error carries no status, which the REST API renders as a 500. Say what actually
 			// happened so callers can tell an unconnected site from a broken one. Newer connection
 			// packages name the reason (`no_possible_tokens`); older ones return `missing_token`.
-			if ( in_array( $response->get_error_code(), array( 'missing_token', 'no_possible_tokens' ), true ) ) {
+			// `malformed_token` means the stored token has no secret half and cannot sign anything.
+			if ( in_array( $response->get_error_code(), array( 'missing_token', 'no_possible_tokens', 'malformed_token' ), true ) ) {
 				return new WP_Error(
 					'site_not_connected',
 					__( 'This site is not connected to WordPress.com.', 'jetpack-stats-admin' ),
@@ -102,6 +103,15 @@ class WPCOM_Client {
 
 		$error = static::get_wp_error( $response_body, (int) $response_code );
 		if ( is_wp_error( $error ) ) {
+			// Unknown token keys and incorrect secrets also mean the site cannot authenticate.
+			// Expose these rejections like a missing token so callers can identify the broken connection.
+			if ( in_array( $error->get_error_code(), array( 'invalid_token', 'unknown_token', 'signature_mismatch' ), true ) ) {
+				return new WP_Error(
+					'site_not_connected',
+					__( 'This site is not connected to WordPress.com.', 'jetpack-stats-admin' ),
+					array( 'status' => 400 )
+				);
+			}
 			return $error;
 		}
 
@@ -126,10 +136,12 @@ class WPCOM_Client {
 
 		// Sometimes the response code could be 200 but the response body still contains an error.
 		if ( $error_code !== null || $response_code !== 200 ) {
+			$error_data = is_array( $response_body['data'] ?? null ) ? $response_body['data'] : array();
 			return new WP_Error(
-				$error_code,
+				// A gateway error page has no code, and WP_Error drops the status when the code is empty.
+				$error_code ?? 'stats_error',
 				$response_body['message'] ?? 'unknown remote error',
-				array( 'status' => $response_code )
+				array_merge( $error_data, array( 'status' => $response_code ) )
 			);
 		}
 

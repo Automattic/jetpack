@@ -5,11 +5,17 @@
  * @package automattic/jetpack
  */
 
+use Automattic\Jetpack\Sharing_Likes\Settings\Sharing_Options;
 use Automattic\Jetpack\Waf\Brute_Force_Protection\Brute_Force_Protection_Shared_Functions;
+use Automattic\Jetpack\Waf\Waf_Multisite;
+use Automattic\Jetpack\Waf\Waf_Rules_Manager;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
+
+require_once dirname( __DIR__ ) . '/modules/verification-tools/verification-tools-utils.php';
+require_once dirname( __DIR__ ) . '/modules/subscriptions/class-subscribe-form-rules.php';
 
 new WPCOM_JSON_API_Site_Settings_Endpoint(
 	array(
@@ -50,7 +56,6 @@ new WPCOM_JSON_API_Site_Settings_Endpoint(
 
 		'request_format'      => array(
 			'migration_source_site_domain'              => '(string) The source site URL, from the migration flow',
-			'in_site_migration_flow'                    => '(string) The migration flow the site is in',
 			'blogname'                                  => '(string) Blog name',
 			'blogdescription'                           => '(string) Blog description',
 			'default_pingback_flag'                     => '(bool) Notify blogs linked from article?',
@@ -124,9 +129,13 @@ new WPCOM_JSON_API_Site_Settings_Endpoint(
 			'posts_per_rss'                             => '(int) Number of posts to show in the RSS feed',
 			'rss_use_excerpt'                           => '(bool) Whether the RSS feed will use post excerpts',
 			'launchpad_screen'                          => '(string) Whether or not launchpad is presented and what size it will be',
+			'wpcom_ai_launchpad_enabled'                => '(bool) Turn on the AI Launchpad (Site Setup). It can\'t be turned off here',
 			'sm_enabled'                                => '(bool) Whether the newsletter subscribe modal is enabled',
 			'jetpack_subscribe_overlay_enabled'         => '(bool) Whether the newsletter subscribe overlay is enabled',
 			'jetpack_subscribe_floating_button_enabled' => '(bool) Whether the newsletter floating subscribe button is enabled',
+			'jetpack_subscribe_floating_button_rules'   => '(array) Where the floating subscribe button shows: terms (a list of rules with taxonomy, mode and ids) and show_on_other_pages (whether to also show it on the homepage, posts index, pages and archives)',
+			'jetpack_subscribe_overlay_rules'           => '(array) When the newsletter subscribe overlay opens and how long it stays away once seen: delay (seconds, empty for off), scroll (percent, empty for off) and dismiss_wait (session, day, week, month or forever)',
+			'jetpack_subscribe_modal_rules'             => '(array) When the newsletter subscribe modal opens and how long it stays away once closed: delay (seconds, empty for off), scroll (percent, empty for off) and dismiss_wait (day, week, month or forever), and terms (a list of rules each with a taxonomy, a mode of include or exclude, and ids, the term IDs)',
 			'jetpack_subscriptions_subscribe_post_end_enabled' => '(bool) Whether the Subscribe block at the end of each post placement is enabled',
 			'jetpack_subscriptions_login_navigation_enabled' => '(bool) Whether the Subscriber Login block navigation placement is enabled',
 			'jetpack_subscriptions_subscribe_navigation_enabled' => '(Bool) Whether the Subscribe block navigation placement is enabled',
@@ -467,6 +476,7 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 						'site_icon'                        => $this->get_cast_option_value_or_null( 'site_icon', 'intval' ),
 						Jetpack_SEO_Utils::FRONT_PAGE_META_OPTION => get_option( Jetpack_SEO_Utils::FRONT_PAGE_META_OPTION, '' ),
 						Jetpack_SEO_Titles::TITLE_FORMATS_OPTION => get_option( Jetpack_SEO_Titles::TITLE_FORMATS_OPTION, array() ),
+						'verification_services_codes'      => get_option( 'verification_services_codes', null ),
 						'api_cache'                        => $api_cache,
 						'posts_per_page'                   => (int) get_option( 'posts_per_page' ),
 						'posts_per_rss'                    => (int) get_option( 'posts_per_rss' ),
@@ -491,6 +501,9 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 						'wpcom_newsletter_categories_enabled' => (bool) get_option( 'wpcom_newsletter_categories_enabled' ),
 						'sm_enabled'                       => (bool) get_option( 'sm_enabled' ),
 						'jetpack_subscribe_overlay_enabled' => (bool) get_option( 'jetpack_subscribe_overlay_enabled' ),
+						'jetpack_subscribe_overlay_rules'  => Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::get_saved( 'overlay' ),
+						'jetpack_subscribe_modal_rules'    => Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::get_saved( 'modal' ),
+						'jetpack_subscribe_floating_button_rules' => Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::get_saved( 'floating_button' ),
 						'jetpack_subscribe_floating_button_enabled' => (bool) get_option( 'jetpack_subscribe_floating_button_enabled' ),
 						'jetpack_subscriptions_subscribe_post_end_enabled' => (bool) get_option( 'jetpack_subscriptions_subscribe_post_end_enabled' ),
 						'jetpack_subscriptions_login_navigation_enabled' => (bool) get_option( 'jetpack_subscriptions_login_navigation_enabled' ),
@@ -498,6 +511,7 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 						'wpcom_gifting_subscription'       => (bool) get_option( 'wpcom_gifting_subscription', $this->get_wpcom_gifting_subscription_default() ),
 						'wpcom_reader_views_enabled'       => (bool) get_option( 'wpcom_reader_views_enabled', true ),
 						'wpcom_subscription_emails_use_excerpt' => (bool) get_option( 'wpcom_subscription_emails_use_excerpt' ),
+						'wpcom_subscription_emails_only_track_if_allowed' => (bool) get_option( 'wpcom_subscription_emails_only_track_if_allowed' ),
 						'jetpack_subscriptions_reply_to'   => (string) $this->get_subscriptions_reply_to_option(),
 						'jetpack_subscriptions_from_name'  => (string) get_option( 'jetpack_subscriptions_from_name' ),
 						'show_on_front'                    => (string) get_option( 'show_on_front' ),
@@ -510,7 +524,6 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 						'enable_blocks_comments'           => (bool) get_option( 'enable_blocks_comments', true ),
 						'highlander_comment_form_prompt'   => $this->get_highlander_comment_form_prompt_option(),
 						'jetpack_comment_form_color_scheme' => (string) get_option( 'jetpack_comment_form_color_scheme' ),
-						'in_site_migration_flow'           => (string) get_option( 'in_site_migration_flow', '' ),
 						'migration_source_site_domain'     => (string) get_option( 'migration_source_site_domain' ),
 						'jetpack_waf_automatic_rules'      => (bool) get_option( 'jetpack_waf_automatic_rules' ),
 						'jetpack_waf_ip_allow_list'        => (string) get_option( 'jetpack_waf_ip_allow_list' ),
@@ -645,7 +658,6 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 		if ( function_exists( 'wpcom_switch_to_user_locale' ) ) {
 			// Compare the locales before/after switch to decide if we should switch back
 			$locale_before = determine_locale();
-			// @phan-suppress-next-line PhanUndeclaredFunction -- Checked above. See also https://github.com/phan/phan/issues/1204.
 			wpcom_switch_to_user_locale();
 			$switched_locale = determine_locale() !== $locale_before;
 		}
@@ -826,6 +838,17 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 		 */
 		$input = apply_filters( 'rest_api_update_site_settings', $input, $unfiltered_input );
 
+		// Check every change before saving any. WordPress.com and older packages don't have this class.
+		$has_multisite_checks = class_exists( Waf_Multisite::class );
+		if ( $has_multisite_checks ) {
+			$changes = Waf_Multisite::filter_changes( $input );
+			if ( $changes instanceof WP_Error ) {
+				return new WP_Error( $changes->get_error_code(), $changes->get_error_message(), $changes->get_error_data()['status'] );
+			}
+			$input = $changes;
+			Waf_Rules_Manager::take_rebuild_error();
+		}
+
 		$blog_id = get_current_blog_id();
 
 		$jetpack_relatedposts_options = array();
@@ -863,14 +886,26 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 						}
 					}
 					break;
-				case 'jetpack_protect_whitelist':
-					if ( class_exists( 'Brute_Force_Protection_Shared_Functions' ) ) {
-						$result = Brute_Force_Protection_Shared_Functions::save_allow_list( $value );
-						if ( is_wp_error( $result ) ) {
-							return $result;
-						}
-						$updated[ $key ] = Brute_Force_Protection_Shared_Functions::format_allow_list();
+				case 'wpcom_ai_launchpad_enabled':
+					// Only turns it on. A site leaves Site Setup through `wpcom_ai_launchpad_dismissed`, never by unsetting this option.
+					if ( $value ) {
+						update_option( $key, 1 );
+						$updated[ $key ] = true;
 					}
+					break;
+				case 'jetpack_protect_whitelist':
+					// The GET response nests the site's list under `local`, so accept that shape back.
+					if ( isset( $value['local'] ) && is_array( $value['local'] ) ) {
+						$value = $value['local'];
+					}
+					if ( is_array( $value ) && array_filter( $value, 'is_array' ) ) {
+						return new WP_Error( 'invalid_input', __( 'Each allowed IP address must be a string.', 'jetpack' ), 400 );
+					}
+					$result = Brute_Force_Protection_Shared_Functions::save_allow_list( $value );
+					if ( is_wp_error( $result ) ) {
+						return $result;
+					}
+					$updated[ $key ] = Brute_Force_Protection_Shared_Functions::format_allow_list();
 					break;
 				case 'jetpack_sync_non_public_post_stati':
 					Jetpack_Options::update_option( 'sync_non_public_post_stati', $value );
@@ -952,7 +987,7 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 					$sharing_options[ preg_replace( '/^sharing_/', '', $key ) ] = $value;
 					break;
 				case 'sharing_label':
-					$sharing_options[ $key ] = $value;
+					$sharing_options[ $key ] = $raw_value;
 					break;
 
 				// Keyring token option.
@@ -1233,7 +1268,21 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 					break;
 
 				case 'verification_services_codes':
-					$verification_codes = jetpack_verification_validate( $value );
+					foreach ( $value as $raw_code ) {
+						if ( '' === $raw_code || null === $raw_code || false === $raw_code ) {
+							continue;
+						}
+
+						if ( false === jetpack_verification_validate_code( $raw_code ) ) {
+							return new WP_Error(
+								'invalid_input',
+								__( 'Invalid site verification code. Enter a verification code or verification tag.', 'jetpack' ),
+								400
+							);
+						}
+					}
+
+					$verification_codes = jetpack_verification_validate_codes( $value );
 
 					if ( update_option( 'verification_services_codes', $verification_codes ) ) {
 						$updated[ $key ] = $verification_codes;
@@ -1277,8 +1326,16 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 					$updated[ $key ] = (bool) $value;
 					break;
 
+				case 'wpcom_subscription_emails_only_track_if_allowed':
+					update_option( 'wpcom_subscription_emails_only_track_if_allowed', (bool) $value );
+					$updated[ $key ] = (bool) $value;
+					break;
+
 				case 'jetpack_subscriptions_reply_to':
 					require_once JETPACK__PLUGIN_DIR . 'modules/subscriptions/class-settings.php';
+					if ( 'custom' === $value && ! Automattic\Jetpack\Modules\Subscriptions\Settings::is_valid_reply_to( $value ) ) {
+						return new WP_Error( 'reply_to_email_not_confirmed', __( 'Confirm a reply-to email address before sending replies to it.', 'jetpack' ), 400 );
+					}
 					$to_set_value = Automattic\Jetpack\Modules\Subscriptions\Settings::is_valid_reply_to( $value )
 						? (string) $value
 						: Automattic\Jetpack\Modules\Subscriptions\Settings::$default_reply_to;
@@ -1345,6 +1402,19 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 					$updated[ $key ] = (int) (bool) $value;
 					break;
 
+				case 'jetpack_subscribe_overlay_rules':
+				case 'jetpack_subscribe_modal_rules':
+				case 'jetpack_subscribe_floating_button_rules':
+					$form  = Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::get_form_for_option( $key );
+					$rules = Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::sanitize( $form, $value );
+					if ( is_wp_error( $rules ) ) {
+						$rules->add_data( 400 );
+						return $rules;
+					}
+					update_option( $key, $rules );
+					$updated[ $key ] = $rules;
+					break;
+
 				case 'jetpack_subscribe_floating_button_enabled':
 					update_option( 'jetpack_subscribe_floating_button_enabled', (int) (bool) $value );
 					$updated[ $key ] = (int) (bool) $value;
@@ -1398,25 +1468,6 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 
 					break;
 
-				case 'in_site_migration_flow':
-					if ( empty( $value ) ) {
-						delete_option( 'in_site_migration_flow' );
-						break;
-					}
-
-					$migration_flow_whitelist = array(
-						'site-migration',
-						'migration-signup',
-					);
-
-					if ( ! in_array( $value, $migration_flow_whitelist, true ) ) {
-						break;
-					}
-
-					update_option( 'in_site_migration_flow', $value );
-					$updated[ $key ] = $value;
-					break;
-
 				case 'migration_source_site_domain':
 					// If we get an empty value, delete the option
 					if ( empty( $value ) ) {
@@ -1447,6 +1498,13 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 						return $result;
 					}
 					$updated[ $key ] = $this->get_site_mcp_abilities();
+					break;
+
+				case 'highlander_comment_form_prompt':
+					$value = wp_kses( $value, array() );
+					if ( update_option( $key, $value ) ) {
+						$updated[ $key ] = $value;
+					}
 					break;
 
 				default:
@@ -1483,7 +1541,7 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 
 		if ( $jetpack_relatedposts_options !== array() ) {
 			// track new jetpack_relatedposts options against old.
-			$old_relatedposts_options = Jetpack_Options::get_option( 'relatedposts' );
+			$old_relatedposts_options = Jetpack_Options::get_option( 'relatedposts', array() );
 
 			$jetpack_relatedposts_options_to_save = $old_relatedposts_options;
 			foreach ( $jetpack_relatedposts_options as $key => $value ) {
@@ -1507,20 +1565,29 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 		}
 
 		if ( ! empty( $sharing_options ) && class_exists( 'Sharing_Service' ) ) {
-			$ss = new Sharing_Service();
-
-			/*
-			 * Merge current values with updated, since Sharing_Service expects
-			 * all values to be included when updating
-			 */
-			$current_sharing_options = $ss->get_global_options();
-			foreach ( $current_sharing_options as $key => $val ) {
-				if ( ! isset( $sharing_options[ $key ] ) ) {
-					$sharing_options[ $key ] = $val;
+			if ( method_exists( Sharing_Options::class, 'update' ) ) {
+				$changes = $sharing_options;
+				if ( isset( $changes['sharing_label'] ) ) {
+					$changes['sharing_label'] = wp_slash( $changes['sharing_label'] );
 				}
-			}
 
-			$updated_social_options = $ss->set_global_options( $sharing_options );
+				$updated_social_options = Sharing_Options::update( $changes );
+			} else {
+				$ss = new Sharing_Service();
+
+				/*
+				 * Merge current values with updated, since Sharing_Service expects
+				 * all values to be included when updating
+				 */
+				$current_sharing_options = $ss->get_global_options();
+				foreach ( $current_sharing_options as $key => $val ) {
+					if ( ! isset( $sharing_options[ $key ] ) ) {
+						$sharing_options[ $key ] = $val;
+					}
+				}
+
+				$updated_social_options = $ss->set_global_options( $sharing_options );
+			}
 
 			if ( isset( $input['sharing_button_style'] ) ) {
 				$updated['sharing_button_style'] = (string) $updated_social_options['button_style'];
@@ -1530,11 +1597,16 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 				$updated['sharing_label'] = (string) $sharing_options['sharing_label'];
 			}
 			if ( isset( $input['sharing_show'] ) ) {
-				$updated['sharing_show'] = (array) $updated_social_options['show'];
+				$updated['sharing_show'] = (array) ( $updated_social_options['show'] ?? array() );
 			}
 			if ( isset( $input['sharing_open_links'] ) ) {
 				$updated['sharing_open_links'] = (string) $updated_social_options['open_links'];
 			}
+		}
+
+		$rebuild_error = $has_multisite_checks ? Waf_Rules_Manager::take_rebuild_error() : null;
+		if ( $rebuild_error ) {
+			return new WP_Error( $rebuild_error->get_error_code(), $rebuild_error->get_error_message(), 500 );
 		}
 
 		return array(

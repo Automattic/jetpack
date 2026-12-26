@@ -20,6 +20,19 @@ use WP_Error;
  */
 class Licensing_Test extends BaseTestCase {
 	/**
+	 * Drops the process-wide hooks configure() and initialize() register, so later tests
+	 * are unaffected.
+	 */
+	protected function tearDown(): void {
+		parent::tearDown();
+
+		remove_all_filters( 'jetpack_admin_js_script_data' );
+		remove_all_actions( 'add_option_' . Licensing::LICENSES_OPTION_NAME );
+		remove_all_actions( 'update_option_' . Licensing::LICENSES_OPTION_NAME );
+		remove_all_actions( 'jetpack_authorize_ending_authorized' );
+	}
+
+	/**
 	 * Test last_error().
 	 */
 	public function test_last_error() {
@@ -419,5 +432,121 @@ class Licensing_Test extends BaseTestCase {
 			->method( 'attach_stored_licenses' );
 
 		$licensing->attach_stored_licenses_on_connection();
+	}
+
+	/**
+	 * The activation screen's image base URL addresses the package's own images.
+	 */
+	public function test_add_script_data_exposes_the_package_image_base_url() {
+		$root     = dirname( __DIR__, 2 );
+		$root_url = plugins_url( '', $root . '/composer.json' );
+
+		$data = Licensing::add_script_data( array( 'site' => array( 'title' => 'Example' ) ) );
+		$url  = $data['licensing']['assetsUrl'];
+
+		$this->assertStringStartsWith( $root_url . '/', $url );
+		$this->assertFileExists( $root . substr( $url, strlen( $root_url ) ) . 'jetpack-license-activation-with-lock.png' );
+		$this->assertSame( array( 'title' => 'Example' ), $data['site'] );
+	}
+
+	/**
+	 * The activation screen's illustrations ship in the package.
+	 */
+	public function test_the_addressed_images_are_committed_to_the_package() {
+		$images = dirname( __DIR__, 2 ) . '/assets/images/';
+
+		$this->assertFileExists( $images . 'jetpack-license-activation-with-lock.png' );
+		$this->assertFileExists( $images . 'jetpack-license-activation-with-success.png' );
+	}
+
+	/**
+	 * Nothing else registers the filter, so without this wiring the illustrations never get a URL.
+	 */
+	public function test_configure_registers_the_script_data_filter() {
+		// actions.php already registered it for the process; start from nothing.
+		remove_all_filters( 'jetpack_admin_js_script_data' );
+
+		Licensing::configure();
+
+		$this->assertNotFalse(
+			has_filter( 'jetpack_admin_js_script_data', array( Licensing::class, 'add_script_data' ) )
+		);
+	}
+
+	/**
+	 * The Jetpack plugin renders the activation screen without calling initialize().
+	 */
+	public function test_the_script_data_filter_does_not_depend_on_initialize() {
+		remove_all_filters( 'jetpack_admin_js_script_data' );
+		remove_all_actions( 'rest_api_init' );
+
+		( new Licensing() )->initialize();
+
+		$this->assertFalse(
+			has_filter( 'jetpack_admin_js_script_data', array( Licensing::class, 'add_script_data' ) )
+		);
+		// Witness that initialize() ran at all, so the assertion above cannot pass vacuously.
+		$this->assertNotFalse( has_action( 'rest_api_init' ) );
+	}
+
+	/**
+	 * Runs handle_user_connected_redirect() for a user with one unattached license and returns
+	 * the plugin slug it hands to the `jetpack_connection_user_has_license` filter (null when the
+	 * filter is not called). The filter returns false, so the method never redirects or exits.
+	 *
+	 * @param string $dest_url Destination URL passed to the method.
+	 * @return string|null
+	 */
+	private function get_plugin_slug_for_dest_url( $dest_url ) {
+		$licensing = $this->createPartialMock( Licensing::class, array( 'get_user_licenses' ) );
+		$licensing->expects( $this->once() )->method( 'get_user_licenses' )->willReturn( array( (object) array( 'license_key' => 'foo' ) ) );
+
+		$plugin_slug = null;
+		$filter      = static function ( $has_license, $licenses, $slug ) use ( &$plugin_slug ) {
+			$plugin_slug = $slug;
+			return false;
+		};
+		add_filter( 'jetpack_connection_user_has_license', $filter, 10, 3 );
+
+		try {
+			$licensing->handle_user_connected_redirect( $dest_url );
+		} finally {
+			remove_filter( 'jetpack_connection_user_has_license', $filter, 10 );
+		}
+
+		return $plugin_slug;
+	}
+
+	/**
+	 * A checkout URL whose redirect_to names a Jetpack admin page yields that plugin's slug.
+	 */
+	public function test_handle_user_connected_redirect__finds_plugin_slug() {
+		$this->assertSame(
+			'jetpack-backup',
+			$this->get_plugin_slug_for_dest_url( 'https://wordpress.com/checkout/foo?redirect_to=admin.php%3Fpage%3Djetpack-backup' )
+		);
+	}
+
+	/**
+	 * A checkout URL with a query string but no redirect_to is ignored without a warning.
+	 */
+	public function test_handle_user_connected_redirect__query_without_redirect_to() {
+		$this->assertNull( $this->get_plugin_slug_for_dest_url( 'https://wordpress.com/checkout/foo?a=1' ) );
+	}
+
+	/**
+	 * A checkout URL whose redirect_to is not a string is ignored without a TypeError.
+	 */
+	public function test_handle_user_connected_redirect__redirect_to_not_a_string() {
+		$this->assertNull( $this->get_plugin_slug_for_dest_url( 'https://wordpress.com/checkout/foo?redirect_to%5B%5D=admin.php%3Fpage%3Djetpack-backup' ) );
+	}
+
+	/**
+	 * Values that worked before keep working: an empty or non-matching redirect_to finds no slug.
+	 */
+	public function test_handle_user_connected_redirect__redirect_to_without_jetpack_page() {
+		$this->assertNull( $this->get_plugin_slug_for_dest_url( 'https://wordpress.com/checkout/foo?redirect_to=' ) );
+		$this->assertNull( $this->get_plugin_slug_for_dest_url( 'https://wordpress.com/checkout/foo?redirect_to=0' ) );
+		$this->assertNull( $this->get_plugin_slug_for_dest_url( 'https://wordpress.com/checkout/foo?redirect_to=admin.php%3Fpage%3Dakismet' ) );
 	}
 }

@@ -8,6 +8,7 @@
 use Automattic\Jetpack\Help_Center\Help_Center;
 use Automattic\Jetpack\Help_Center\WP_REST_Help_Center_Support_Activity;
 use Automattic\Jetpack\Help_Center\Wpcom_Request_Client;
+use Automattic\Jetpack\Status\Cache as Status_Cache;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -24,6 +25,13 @@ class Help_Center_Data_Test extends \WorDBless\BaseTestCase {
 	 * @var Help_Center
 	 */
 	private $help_center;
+
+	/**
+	 * Filters added by a single test, removed in tear_down.
+	 *
+	 * @var array<array{0: string, 1: callable}>
+	 */
+	private $temporary_filters = array();
 
 	public function set_up() {
 		parent::set_up();
@@ -43,6 +51,12 @@ class Help_Center_Data_Test extends \WorDBless\BaseTestCase {
 	}
 
 	public function tear_down() {
+		foreach ( $this->temporary_filters as list( $hook, $callback ) ) {
+			remove_filter( $hook, $callback );
+		}
+		$this->temporary_filters = array();
+		Status_Cache::clear();
+
 		// The Help_Center constructor registers hooks against $this. Without this,
 		// each test would leak duplicate callbacks into later tests in the session.
 		self::remove_help_center_hooks( $this->help_center );
@@ -63,6 +77,15 @@ class Help_Center_Data_Test extends \WorDBless\BaseTestCase {
 		parent::tear_down();
 	}
 
+	/**
+	 * @param string   $hook     Filter name.
+	 * @param callable $callback Filter callback.
+	 */
+	private function add_temporary_filter( string $hook, $callback ): void {
+		add_filter( $hook, $callback );
+		$this->temporary_filters[] = array( $hook, $callback );
+	}
+
 	private static function remove_help_center_hooks( Help_Center $instance ): void {
 		remove_action( 'rest_api_init', array( $instance, 'register_rest_api' ) );
 		remove_filter( 'calypso_preferences_update', array( $instance, 'calypso_preferences_update' ) );
@@ -70,6 +93,7 @@ class Help_Center_Data_Test extends \WorDBless\BaseTestCase {
 		remove_action( 'wp_enqueue_scripts', array( $instance, 'enqueue_wp_admin_scripts' ), 100 );
 		remove_action( 'next_admin_init', array( $instance, 'enqueue_wp_admin_scripts' ), 1000 );
 		remove_filter( 'in_admin_header', array( $instance, 'jetpack_remove_core_help_tab' ) );
+		remove_action( 'admin_bar_menu', array( $instance, 'add_admin_bar_node' ), 12 );
 	}
 
 	public function test_payload_has_stable_top_level_keys() {
@@ -164,6 +188,123 @@ class Help_Center_Data_Test extends \WorDBless\BaseTestCase {
 
 		$this->assertSame( 'new-interactions-bot', $data['newInteractionsBotSlug'] );
 		$this->assertArrayNotHasKey( 'newLoggedOutInteractionsBotSlug', $data );
+	}
+
+	public function test_admin_bar_help_node_is_a_link_so_the_keyboard_can_reach_it() {
+		$node = $this->render_help_center_admin_bar_node();
+
+		// Without an href WordPress renders an `ab-empty-item` div, which is not focusable.
+		$this->assertNotEmpty( $node->href );
+	}
+
+	public function test_admin_bar_help_node_is_registered_without_a_script_enqueue() {
+		$node = $this->render_help_center_admin_bar_node();
+
+		$this->assertNotNull( $node );
+		$this->assertFalse( wp_script_is( 'help-center', 'enqueued' ) );
+		// The client contract Calypso renders the entry point from.
+		$this->assertArrayHasKey( 'menu_title', $node->meta );
+		$this->assertSame( 'help', $node->meta['icon'] );
+	}
+
+	public function test_admin_bar_help_node_is_absent_for_logged_out_users() {
+		wp_set_current_user( 0 );
+
+		$this->assertNull( $this->render_help_center_admin_bar_node() );
+	}
+
+	public function test_admin_bar_help_node_is_icon_only() {
+		$node = $this->render_help_center_admin_bar_node();
+
+		$this->assertNotNull( $node );
+		$this->assertStringNotContainsString( 'help-center-entry-label', $node->title );
+		$this->assertSame( '', $node->meta['menu_title'] );
+		$this->assertSame( 'Help Center', $node->meta['title'] );
+		$this->assertStringNotContainsString( 'has-help-entry-label', $node->meta['class'] );
+	}
+
+	/**
+	 * Runs the admin bar as a wp-admin request — no script enqueue — and returns the Help Center node.
+	 *
+	 * @return object|null
+	 */
+	private function render_help_center_admin_bar_node() {
+		require_once ABSPATH . 'wp-includes/class-wp-admin-bar.php';
+		require_once ABSPATH . 'wp-admin/includes/class-wp-screen.php';
+		require_once ABSPATH . 'wp-admin/includes/screen.php';
+
+		try {
+			set_current_screen( 'dashboard' );
+
+			// Not initialize()d: that looks up the user's blogs, which the node does not need.
+			$wp_admin_bar = new \WP_Admin_Bar();
+			do_action_ref_array( 'admin_bar_menu', array( &$wp_admin_bar ) );
+
+			return $wp_admin_bar->get_node( 'help-center' );
+		} finally {
+			$GLOBALS['current_screen'] = null;
+		}
+	}
+
+	public function test_admin_bar_help_node_links_to_the_help_page_off_woa_sites() {
+		$this->assertSame( 'https://wordpress.com/help?help-center=home', $this->render_help_center_admin_bar_node()->href );
+	}
+
+	public function test_admin_bar_help_node_links_to_the_help_center_window_on_woa_sites() {
+		Status_Cache::set( 'is_woa_site', true );
+
+		$this->assertSame(
+			'https://wordpress.com/widgets/help-center/?siteId=' . get_current_blog_id(),
+			$this->render_help_center_admin_bar_node()->href
+		);
+	}
+
+	public function test_admin_bar_help_node_links_to_the_help_page_for_unconnected_woa_users() {
+		Status_Cache::set( 'is_woa_site', true );
+		$this->add_temporary_filter( 'is_jetpack_site', '__return_true' );
+
+		$this->assertSame( 'https://wordpress.com/help?help-center=home', $this->render_help_center_admin_bar_node()->href );
+	}
+
+	public function test_woa_sites_load_the_light_bundle_with_its_config() {
+		Status_Cache::set( 'is_woa_site', true );
+		set_transient(
+			'help-center-asset-wp-admin-embed.asset.json',
+			array(
+				'dependencies' => array(),
+				'version'      => 'test-version',
+			),
+			HOUR_IN_SECONDS
+		);
+
+		try {
+			set_current_screen( 'dashboard' );
+			$this->help_center->enqueue_wp_admin_scripts();
+
+			// The in-place app must not load: WordPress.com runs the only Help Center.
+			$this->assertStringContainsString(
+				'help-center-wp-admin-embed.min.js',
+				wp_scripts()->registered['help-center']->src
+			);
+			$this->assertFalse( $this->help_center->opens_help_center_in_place() );
+
+			$inline  = implode( '', (array) wp_scripts()->get_data( 'help-center', 'before' ) );
+			$site_id = get_current_blog_id();
+			$this->assertStringContainsString(
+				'window.helpCenterEmbed = {"url":"' . Help_Center::EMBED_URL . '",'
+				. '"fallbackUrl":"' . Help_Center::EMBED_URL . '?siteId=' . $site_id . '",'
+				. '"siteId":' . $site_id . ',"sectionName":"wp-admin",',
+				$inline
+			);
+			$this->assertStringNotContainsString( 'helpCenterData', $inline );
+		} finally {
+			$GLOBALS['current_screen'] = null;
+			delete_transient( 'help-center-asset-wp-admin-embed.asset.json' );
+			wp_dequeue_script( 'help-center' );
+			wp_deregister_script( 'help-center' );
+			wp_dequeue_style( 'help-center-wp-admin-embed-style' );
+			wp_deregister_style( 'help-center-wp-admin-embed-style' );
+		}
 	}
 
 	public function test_consumer_can_load_logged_out_bundle_on_frontend() {

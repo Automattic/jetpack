@@ -1,4 +1,5 @@
 @use "@automattic/jetpack-base-styles/admin-page-layout" as *;
+@use "@wordpress/base-styles/mixins" as gb;
 @use "sass:meta";
 
 // This stylesheet feeds two bundles: the wp-build dashboard
@@ -17,7 +18,6 @@
 // The DataViews CSS is required, not decorative: the sections below render
 // `DataForm`, which needs it for layout and spacing on both pages.
 @include meta.load-css("@wordpress/dataviews/build-style/style.css");
-@include meta.load-css("./sections/placement-card");
 
 body.jetpack_page_jetpack-newsletter {
 
@@ -113,5 +113,45 @@ body.jetpack_page_jetpack-newsletter {
 			flex-shrink: 0;
 			fill: currentColor;
 		}
+	}
+}
+
+// Core snackbar placement (matches `@wordpress/boot`'s snackbar-container).
+// A section reached from a link (e.g. the Overview checklist). Programmatic
+// focus after a click doesn't match :focus-visible, so ring it on :focus.
+.newsletter-settings__linked-section:focus {
+	outline: var(--wpds-border-width-focus) solid var(--wpds-color-stroke-focus);
+	outline-offset: var(--wpds-border-width-focus);
+}
+
+.jetpack-newsletter-snackbar-notices {
+
+	@include gb.snackbar-container();
+}
+
+// Line the custom reply-to controls up with the radio labels.
+.newsletter-reply-to__custom {
+	margin-block-start: var(--wpds-dimension-gap-sm);
+	padding-inline-start: calc(16px + var(--wpds-dimension-gap-sm));
+}
+
+.newsletter-reply-to__email-input {
+	flex: 1;
+	min-inline-size: 0;
+}
+
+// Mirrors ValidityIndicator's valid state, which can't hold a link.
+.newsletter-reply-to__confirmed {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--wpds-dimension-gap-xs);
+	margin: 0;
+	font-size: var(--wpds-typography-font-size-sm);
+	line-height: var(--wpds-typography-line-height-xs);
+	color: var(--wpds-color-foreground-content-success-weak);
+
+	svg {
+		flex-shrink: 0;
+		fill: currentColor;
 	}
 }

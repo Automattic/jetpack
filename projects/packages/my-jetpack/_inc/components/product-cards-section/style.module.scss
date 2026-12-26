@@ -58,23 +58,6 @@
 	}
 }
 
-.valueSectionHeading {
-	font-size: var(--font-body-extra-small);
-	color: var(--jp-gray-100);
-	font-weight: 500;
-	margin-bottom: calc(var(--spacing-base) + 2px);
-	line-height: var(--font-title-small);
-}
-
-.my-jetpack-products-container {
-	padding-inline: 0;
-
-	:global(.dataviews-wrapper .dataviews__view-actions), /* :(*/
-	:global(.dataviews-view-list div[role="row"] .dataviews-view-list__item-wrapper) { // :'(
-		padding-inline: 0;
-	}
-}
-
 :global(.info-tooltip__content) {
 	width: calc(100vw - 64px);
 	max-width: 340px;

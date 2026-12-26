@@ -13,6 +13,8 @@ export type SubscriptionStatus =
 	| 'Blocked'
 	| string;
 
+export type SubscriptionStatusReason = 'emails_paused' | 'bounced' | 'blocked';
+
 export type SubscriptionPlan = {
 	subscription_id?: number;
 	is_comp: boolean;
@@ -36,17 +38,41 @@ export type Subscriber = {
 	email_address: string;
 	avatar?: string;
 	subscription_status: SubscriptionStatus;
+	subscription_status_reason?: SubscriptionStatusReason | null;
 
 	// WP.com-side subscription (null when subscriber is email-only).
 	wpcom_subscription_id?: number;
-	wpcom_date_subscribed?: string;
+	wpcom_date_subscribed?: string | null;
 
 	// Email-side subscription (always present for email subscribers).
 	email_subscription_id?: number;
-	email_date_subscribed?: string;
+	email_date_subscribed?: string | null;
+	is_imported?: boolean;
 
 	// Paid / comp subscriptions, only present when `use_new_helper=true`.
 	plans?: SubscriptionPlan[];
+
+	bounce_retry?: BounceRetry | null;
+};
+
+// Bounce retry state, present when `subscription_status_reason` is `bounced`. Dates are ISO 8601 UTC.
+export type BounceRetry = {
+	can_retry: boolean;
+	sent_on: string | null;
+};
+
+/**
+ * Wire shape of a subscriber row.
+ *
+ * WP.com's formatter casts every digit-only string in the response to an integer, so an all-digits
+ * display name arrives numeric. Fetchers normalize it before the rest of the app sees a subscriber.
+ */
+export type RawSubscriber< T extends Subscriber = Subscriber > = Omit< T, 'display_name' > & {
+	display_name?: string | number | null;
+};
+
+export type RawSubscribersResponse = Omit< SubscribersResponse, 'subscribers' > & {
+	subscribers?: RawSubscriber[];
 };
 
 export type SubscribersResponse = {
@@ -70,7 +96,8 @@ export type SubscribersFilter =
 	| 'email_subscriber'
 	| 'reader_subscriber'
 	| 'unconfirmed_subscriber'
-	| 'blocked_subscriber';
+	| 'blocked_subscriber'
+	| 'imported';
 
 export type SubscribersQueryParams = {
 	page: number;
@@ -79,6 +106,16 @@ export type SubscribersQueryParams = {
 	sortOrder: SubscribersSortOrder;
 	search?: string;
 	filters: SubscribersFilter[];
+};
+
+/**
+ * The table's filters, search and sort, which the CSV download sends so the file matches the table.
+ */
+export type SubscribersExportQuery = {
+	filters: SubscribersFilter[];
+	search: string;
+	sort: SubscribersSortField;
+	sortOrder: SubscribersSortOrder;
 };
 
 export type RemoveSubscriberPayload = {
@@ -98,6 +135,48 @@ export type RemoveSubscriberResponse = {
 	errors: RemoveSubscriberError[];
 };
 
+export type BulkRemoveJobStatus =
+	'queued' | 'backing_up' | 'removing' | 'finishing' | 'done' | 'failed' | 'stopped';
+
+/**
+ * A bulk removal job, as `/wpcom/v2/subscribers/bulk-remove` and its `status` route return it.
+ * `total` is the number of subscribers the job will remove, set once the backup is written.
+ */
+export type BulkRemoveJob = {
+	id: number;
+	status: BulkRemoveJobStatus;
+	stalled?: boolean;
+	filters: string[];
+	search: string;
+	updated_at: number;
+	finished_at?: number | null;
+	total: number;
+	processed: number;
+	removed: number;
+	failed: number;
+	counts_before?: { total: number } | null;
+	counts_after?: { total: number } | null;
+};
+
+export type BulkRemoveResponse = {
+	job: BulkRemoveJob | null;
+};
+
+/**
+ * The `status` route's body. `enabled` says whether the site can start a removal.
+ */
+export type BulkRemoveStatusResponse = BulkRemoveResponse & {
+	enabled?: boolean;
+};
+
+/**
+ * What the screen keeps for bulk removal: the latest job and whether the site can start one.
+ */
+export type BulkRemoveState = {
+	job: BulkRemoveJob | null;
+	enabled: boolean;
+};
+
 export type AddSubscribersResponse = {
 	// Async import job id returned by `/sites/{id}/subscribers/import`.
 	upload_id?: number;
@@ -105,12 +184,7 @@ export type AddSubscribersResponse = {
 };
 
 export type ImportJobStatus =
-	| 'pending'
-	| 'awaiting'
-	| 'importing'
-	| 'imported'
-	| 'failed'
-	| 'cancelled';
+	'pending' | 'awaiting' | 'importing' | 'imported' | 'failed' | 'cancelled';
 
 export type ImportJob = {
 	id: number;
@@ -138,9 +212,8 @@ export type SubscriberDetails = Subscriber & {
 	url?: string | null;
 	open_rate?: number;
 
-	// The individual endpoint names the subscription date differently from the list: one
-	// `date_subscribed`, already a full ISO string with an offset, rather than the `wpcom_`/`email_`
-	// pair of naive UTC timestamps.
+	// Date of whichever subscription the endpoint resolved. Unlike the list, the individual dates
+	// are full ISO strings with an offset, and the `wpcom_`/`email_` pair is null when absent.
 	date_subscribed?: string;
 };
 
@@ -179,10 +252,22 @@ export type NewsletterCategoriesData = {
 export type AddSubscribersPayload = {
 	emails: string[];
 	categories?: number[];
+	// Left out when the user didn't change the checkbox, so WP.com applies the site's default.
+	sendWelcomeEmail?: boolean;
+};
+
+export type WelcomeEmailDefault = {
+	send_welcome_email: boolean;
+	reason: 'live' | 'staging' | 'coming_soon' | 'private';
 };
 
 export type SubscriberStats = {
 	emails_sent: number;
 	unique_opens: number;
 	unique_clicks: number;
+};
+
+export type SendBounceConfirmationResponse = {
+	success: boolean;
+	bounce_retry?: BounceRetry | null;
 };

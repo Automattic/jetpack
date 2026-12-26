@@ -99,6 +99,7 @@ trait Assert_Rest_Xmlrpc_Parity {
 	 */
 	protected function assert_rest_parity( WPCOM_JSON_API_Endpoint $endpoint, array $query = array(), array $url_params = array(), $api_path = null ) {
 		$this->prepare_rest_parity_env();
+		$this->prime_plugin_update_transient();
 
 		if ( null === $api_path ) {
 			// The site is always the first placeholder; remaining placeholders (post id, slug) are
@@ -165,6 +166,31 @@ trait Assert_Rest_Xmlrpc_Parity {
 				Jetpack_Options::update_option( 'id', $this->rest_parity_prior_blog_option );
 			}
 		}
+	}
+
+	/**
+	 * Seeds the plugin-update transient so wp_update_plugins() returns before its request.
+	 *
+	 * Trunk warns when WordPress.org is unreachable, and that warning fails the suite.
+	 */
+	private function prime_plugin_update_transient() {
+		if ( ! function_exists( 'get_plugins' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+
+		$checked = array();
+		foreach ( get_plugins() as $file => $plugin ) {
+			$checked[ $file ] = $plugin['Version'];
+		}
+
+		set_site_transient(
+			'update_plugins',
+			(object) array(
+				'last_checked' => time(),
+				'checked'      => $checked,
+				'response'     => array(),
+			)
+		);
 	}
 
 	/**
@@ -303,34 +329,17 @@ trait Assert_Rest_Xmlrpc_Parity {
 		// Signature verification rebuilds the HMAC from these superglobals, not the WP_REST_Request
 		// route, so this fixed request line only has to match the signature computed below.
 		$_SERVER['HTTP_HOST']      = 'example.org';
-		$_SERVER['REQUEST_URI']    = '/jetpack/v4/test?qstest=yep';
 		$_SERVER['REQUEST_METHOD'] = 'GET';
 
 		$_GET['token']     = 'pretend_this_is_valid:1:' . $this->rest_parity_user_id;
 		$_GET['timestamp'] = (string) time();
 		$_GET['nonce']     = 'testing123';
 
-		$_GET['signature'] = base64_encode(
-			hash_hmac(
-				'sha1',
-				implode(
-					"\n",
-					array(
-						$_GET['token'],
-						$_GET['timestamp'],
-						$_GET['nonce'],
-						'',
-						'GET',
-						'example.org',
-						'80',
-						'/jetpack/v4/test',
-						'qstest=yep',
-					)
-				) . "\n",
-				'secret',
-				true
-			)
-		);
+		// The signed URL carries the auth parameters, as it does from WordPress.com.
+		$query                  = http_build_query( array( 'qstest' => 'yep' ) + array_intersect_key( $_GET, array_flip( array( 'token', 'timestamp', 'nonce' ) ) ) );
+		$signer                 = new \Jetpack_Signature( 'pretend_this_is_valid.secret', 0 );
+		$_GET['signature']      = $signer->sign_request( $_GET['token'], (int) $_GET['timestamp'], $_GET['nonce'], '', 'GET', 'http://example.org/jetpack/v4/test?' . $query, null, false );
+		$_SERVER['REQUEST_URI'] = '/jetpack/v4/test?' . $query . '&signature=' . rawurlencode( $_GET['signature'] );
 	}
 
 	/**

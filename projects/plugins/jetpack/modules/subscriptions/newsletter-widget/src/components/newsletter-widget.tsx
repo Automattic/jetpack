@@ -1,4 +1,5 @@
 import { getRedirectUrl } from '@automattic/jetpack-components';
+import { getScriptData } from '@automattic/jetpack-script-data';
 import { useAnalytics } from '@automattic/jetpack-shared-extension-utils';
 import '../style.scss';
 import { Icon } from '@wordpress/components';
@@ -28,6 +29,7 @@ export interface NewsletterWidgetProps {
 	showHeader?: boolean;
 	showChart?: boolean;
 	newsletterSettingsUrl?: string;
+	monetizeUrl?: string;
 }
 
 export const NewsletterWidget = ( {
@@ -42,6 +44,7 @@ export const NewsletterWidget = ( {
 	showHeader,
 	showChart,
 	newsletterSettingsUrl,
+	monetizeUrl,
 }: NewsletterWidgetProps ) => {
 	const { tracks } = useAnalytics();
 
@@ -50,8 +53,14 @@ export const NewsletterWidget = ( {
 	}, [ tracks ] );
 
 	// Null only where the dashboard is the analytics UI and this user cannot open
-	// it: the counts still render, just not as links.
+	// it: the View subscriber stats quick link is omitted in that case.
 	const subscriberStatsUrl = getSubscriberStatsUrl( site, adminUrl );
+
+	const wpAdminSubscribersUrl = getScriptData()?.newsletter?.subscribersUrl;
+	const subscribersUrl =
+		wpAdminSubscribersUrl ||
+		getRedirectUrl( buildJPRedirectSource( `subscribers/${ site }`, isWpcomSite ) );
+	const isSubscribersUrlInternal = isWpcomSite || Boolean( wpAdminSubscribersUrl );
 
 	const subscribersText = sprintf(
 		//translators: %1$s is the total number of subscribers, %2$s is the number of email subscribers
@@ -82,14 +91,14 @@ export const NewsletterWidget = ( {
 							</span>
 							<span className="newsletter-widget__stat-content">
 								<span className="newsletter-widget__stat-label">
-									{ subscriberStatsUrl
-										? DashboardLink(
-												true,
-												subscriberStatsUrl,
-												'all_subscribers_click',
-												subscribersText
-										  )
-										: subscribersText }
+									<DashboardLink
+										internal={ isSubscribersUrlInternal }
+										href={ subscribersUrl }
+										eventName="all_subscribers_click"
+										tracks={ tracks }
+									>
+										{ subscribersText }
+									</DashboardLink>
 								</span>
 							</span>
 						</span>
@@ -99,14 +108,14 @@ export const NewsletterWidget = ( {
 							</span>
 							<span className="newsletter-widget__stat-content">
 								<span className="newsletter-widget__stat-label">
-									{ subscriberStatsUrl
-										? DashboardLink(
-												true,
-												subscriberStatsUrl,
-												'paid_subscribers_click',
-												paidSubscribersText
-										  )
-										: paidSubscribersText }
+									<DashboardLink
+										internal={ isSubscribersUrlInternal }
+										href={ subscribersUrl }
+										eventName="paid_subscribers_click"
+										tracks={ tracks }
+									>
+										{ paidSubscribersText }
+									</DashboardLink>
 								</span>
 							</span>
 						</span>
@@ -127,12 +136,17 @@ export const NewsletterWidget = ( {
 							'jetpack'
 						),
 						{
-							link: DashboardLink(
-								isWpcomSite,
-								isWpcomSite
-									? 'https://wordpress.com/learn/courses/newsletters-101/wordpress-com-newsletter'
-									: 'https://jetpack.com/support/newsletter',
-								'learn_more_click'
+							link: (
+								<DashboardLink
+									internal={ isWpcomSite }
+									href={
+										isWpcomSite
+											? 'https://wordpress.com/learn/courses/newsletters-101/wordpress-com-newsletter'
+											: 'https://jetpack.com/support/newsletter'
+									}
+									eventName="learn_more_click"
+									tracks={ tracks }
+								/>
 							),
 						}
 					) }
@@ -150,53 +164,71 @@ export const NewsletterWidget = ( {
 						</li>
 						{ isStatsModuleActive && subscriberStatsUrl && (
 							<li>
-								{ DashboardLink(
-									true,
-									subscriberStatsUrl,
-									'view_stats_click',
-									__( 'View subscriber stats', 'jetpack' )
-								) }
+								<DashboardLink
+									internal
+									href={ subscriberStatsUrl }
+									eventName="view_stats_click"
+									tracks={ tracks }
+								>
+									{ __( 'View subscriber stats', 'jetpack' ) }
+								</DashboardLink>
 							</li>
 						) }
 						<li>
-							{ DashboardLink(
-								isWpcomSite,
-								getRedirectUrl( buildJPRedirectSource( `subscribers/${ site }`, isWpcomSite ), {
-									anchor: 'add-subscribers',
-								} ),
-								'import_subscribers_click',
-								__( 'Import subscribers', 'jetpack' )
-							) }
+							<DashboardLink
+								internal={ isWpcomSite }
+								href={ getRedirectUrl(
+									buildJPRedirectSource( `subscribers/${ site }`, isWpcomSite ),
+									{
+										anchor: 'add-subscribers',
+									}
+								) }
+								eventName="import_subscribers_click"
+								tracks={ tracks }
+							>
+								{ __( 'Import subscribers', 'jetpack' ) }
+							</DashboardLink>
 						</li>
 						<li>
-							{ DashboardLink(
-								isWpcomSite,
-								getRedirectUrl( buildJPRedirectSource( `subscribers/${ site }`, isWpcomSite ) ),
-								'manage_subscribers_click',
-								__( 'Manage subscribers', 'jetpack' )
-							) }
+							<DashboardLink
+								internal={ isWpcomSite }
+								href={ getRedirectUrl(
+									buildJPRedirectSource( `subscribers/${ site }`, isWpcomSite )
+								) }
+								eventName="manage_subscribers_click"
+								tracks={ tracks }
+							>
+								{ __( 'Manage subscribers', 'jetpack' ) }
+							</DashboardLink>
 						</li>
 						<li>
-							{ DashboardLink(
-								isWpcomSite,
-								getRedirectUrl(
-									buildJPRedirectSource(
-										`${ isWpcomSite ? 'earn' : 'monetize' }/${ site }`,
-										isWpcomSite
+							<DashboardLink
+								internal={ isWpcomSite || !! monetizeUrl }
+								href={
+									monetizeUrl ||
+									getRedirectUrl(
+										buildJPRedirectSource(
+											`${ isWpcomSite ? 'earn' : 'monetize' }/${ site }`,
+											isWpcomSite
+										)
 									)
-								),
-								'monetize_click',
-								__( 'Monetize', 'jetpack' )
-							) }
+								}
+								eventName="monetize_click"
+								tracks={ tracks }
+							>
+								{ __( 'Monetize', 'jetpack' ) }
+							</DashboardLink>
 						</li>
 						{ newsletterSettingsUrl && (
 							<li>
-								{ DashboardLink(
-									true,
-									newsletterSettingsUrl,
-									'newsletter_settings_click',
-									__( 'Newsletter settings', 'jetpack' )
-								) }
+								<DashboardLink
+									internal
+									href={ newsletterSettingsUrl }
+									eventName="newsletter_settings_click"
+									tracks={ tracks }
+								>
+									{ __( 'Newsletter settings', 'jetpack' ) }
+								</DashboardLink>
 							</li>
 						) }
 					</ul>

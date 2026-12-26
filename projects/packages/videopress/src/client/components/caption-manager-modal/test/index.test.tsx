@@ -1,11 +1,14 @@
 /* eslint-disable testing-library/prefer-user-event -- The mocked ComboboxControl is controlled by its value, so a single fireEvent.change is needed to replace the language instead of userEvent.type appending to it. */
+import analytics from '@automattic/jetpack-analytics';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import CaptionManagerModal from '..';
+import { fetchVideoItem } from '../../../lib/fetch-video-item';
 import getMediaToken from '../../../lib/get-media-token';
 import {
 	deleteTrackForGuid,
 	fetchTrackContentForGuid,
+	flattenVideoTracks,
 	uploadTrackForGuid,
 } from '../../../lib/video-tracks';
 import {
@@ -15,6 +18,11 @@ import {
 } from '../../../lib/video-tracks/caption-tracks';
 
 declare const global: typeof globalThis & { fetch: jest.MockedFunction< typeof fetch > };
+
+jest.mock( '@automattic/jetpack-analytics', () => ( {
+	__esModule: true,
+	default: { tracks: { recordEvent: jest.fn() } },
+} ) );
 
 let mockBlockEditorState: {
 	blocks: Array< { name: string; attributes: Record< string, string >; clientId: string } >;
@@ -114,6 +122,12 @@ jest.mock( '@wordpress/blocks', () => {
 	};
 } );
 
+jest.mock( '@wordpress/ui', () => ( {
+	Notice: {
+		Root: ( { children }: { children: React.ReactNode } ) => <div role="alert">{ children }</div>,
+		Description: ( { children }: { children: React.ReactNode } ) => <>{ children }</>,
+	},
+} ) );
 jest.mock( '@wordpress/components', () => ( {
 	Button: jest
 		.requireActual( '@wordpress/element' )
@@ -165,23 +179,14 @@ jest.mock( '@wordpress/components', () => ( {
 			{ renderProp( { openFileDialog: jest.fn() } ) }
 		</>
 	),
-	Modal: ( { children, title, onRequestClose } ) => (
-		<div role="dialog" aria-label={ title }>
+	Modal: ( { children, title, onRequestClose, className } ) => (
+		<div role="dialog" aria-label={ title } className={ className }>
 			<button aria-label="Close dialog" onClick={ onRequestClose }>
 				Close dialog
 			</button>
 			{ children }
 		</div>
 	),
-	__experimentalConfirmDialog: ( { children, isOpen, onCancel, onConfirm, confirmButtonText } ) =>
-		isOpen ? (
-			<div role="alertdialog">
-				<p>{ children }</p>
-				<button onClick={ onCancel }>Cancel</button>
-				<button onClick={ onConfirm }>{ confirmButtonText }</button>
-			</div>
-		) : null,
-	Notice: ( { children } ) => <div role="alert">{ children }</div>,
 	SnackbarList: ( { notices, onRemove } ) => (
 		<div data-testid="snackbar-list">
 			{ notices.map( ( notice: { id: string; content: string } ) => (
@@ -314,7 +319,7 @@ jest.mock( '../../../lib/video-tracks/caption-tracks', () => ( {
 					_videopress_source_track_kind: track.kind,
 					_videopress_source_track_src_lang: track.srcLang,
 					_videopress_source_track_src: track.src,
-			  }
+				}
 			: {},
 	saveCaptionTrack: jest.fn(),
 } ) );
@@ -501,6 +506,30 @@ describe( 'CaptionManagerModal', () => {
 		await waitFor( () =>
 			expect( screen.queryByText( /Loading subtitle tracks/ ) ).not.toBeInTheDocument()
 		);
+	} );
+
+	it( 'keeps Edit and Download off until the video lookup replaces the host’s tracks', async () => {
+		let resolveLookup: ( value: unknown ) => void = () => undefined;
+		( fetchVideoItem as jest.Mock ).mockReturnValueOnce(
+			new Promise( resolve => {
+				resolveLookup = resolve;
+			} )
+		);
+		render( <CaptionManagerModal { ...defaultProps } /> );
+
+		expect( screen.getByText( 'English' ) ).toBeInTheDocument();
+		expect( screen.getAllByRole( 'button', { name: 'Edit' } )[ 0 ] ).toBeDisabled();
+		expect( screen.getAllByRole( 'button', { name: 'Download' } )[ 0 ] ).toBeDisabled();
+
+		( flattenVideoTracks as jest.Mock ).mockReturnValueOnce( [
+			{ kind: 'captions', srcLang: 'fr', label: 'French', src: 'french.vtt' },
+		] );
+		await act( async () => resolveLookup( { tracks: {}, width: 1920, height: 1080 } ) );
+
+		await expect( screen.findByText( 'French' ) ).resolves.toBeInTheDocument();
+		expect( screen.queryByText( 'English' ) ).not.toBeInTheDocument();
+		expect( screen.getByRole( 'button', { name: 'Edit' } ) ).toBeEnabled();
+		expect( screen.getByRole( 'button', { name: 'Download' } ) ).toBeEnabled();
 	} );
 
 	it( 'makes Add track start the manual editor', async () => {
@@ -1331,6 +1360,29 @@ describe( 'CaptionManagerModal', () => {
 		expect( uploadTrackForGuid ).not.toHaveBeenCalled();
 	} );
 
+	it( 'disables Publish while a notice shows and re-enables it once the cue is fixed', async () => {
+		const user = userEvent.setup();
+		render( <CaptionManagerModal { ...defaultProps } tracks={ [] } /> );
+
+		await user.click( screen.getByText( 'Add track' ) );
+		fireEvent.change( screen.getByLabelText( 'Language' ), { target: { value: 'en' } } );
+		await user.type( screen.getByLabelText( 'Cue text' ), 'Trail closed.' );
+		await user.clear( screen.getByLabelText( 'Cue start' ) );
+		await user.type( screen.getByLabelText( 'Cue start' ), '00:00:03.000' );
+		await user.clear( screen.getByLabelText( 'Cue end' ) );
+		await user.type( screen.getByLabelText( 'Cue end' ), '00:00:02.000' );
+		await user.click( screen.getByRole( 'button', { name: 'Publish' } ) );
+
+		expect( screen.getByRole( 'alert' ) ).toBeInTheDocument();
+		expect( screen.getByRole( 'button', { name: 'Publish' } ) ).toBeDisabled();
+
+		await user.clear( screen.getByLabelText( 'Cue end' ) );
+		await user.type( screen.getByLabelText( 'Cue end' ), '00:00:05.000' );
+
+		expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
+		expect( screen.getByRole( 'button', { name: 'Publish' } ) ).toBeEnabled();
+	} );
+
 	it( 'blocks publishing when subtitle cues overlap', async () => {
 		const user = userEvent.setup();
 		render( <CaptionManagerModal { ...defaultProps } tracks={ [] } /> );
@@ -1435,6 +1487,11 @@ describe( 'CaptionManagerModal', () => {
 				srcLang: 'en',
 			} ),
 		] );
+		expect( analytics.tracks.recordEvent ).toHaveBeenCalledTimes( 1 );
+		expect( analytics.tracks.recordEvent ).toHaveBeenCalledWith(
+			'jetpack_videopress_captions_saved',
+			{ track_count: 1, is_auto: false, action: 'publish' }
+		);
 	} );
 
 	it( 'disables editing generated captions once their language has a manual track', async () => {
@@ -1442,7 +1499,7 @@ describe( 'CaptionManagerModal', () => {
 
 		// A manual English track exists, so English edits go through that track.
 		const editButtons = screen.getAllByRole( 'button', { name: 'Edit' } );
-		expect( editButtons[ 0 ] ).toBeEnabled();
+		await waitFor( () => expect( editButtons[ 0 ] ).toBeEnabled() );
 		expect( editButtons[ 1 ] ).toBeDisabled();
 		await waitFor( () =>
 			expect( screen.queryByText( /Loading subtitle tracks/ ) ).not.toBeInTheDocument()
@@ -1639,6 +1696,62 @@ describe( 'CaptionManagerModal', () => {
 
 		expect( screen.getByRole( 'alert' ) ).toHaveTextContent( /Accepted formats: \.vtt, \.srt/ );
 		expect( screen.queryByText( 'Upload track' ) ).not.toBeInTheDocument();
+	} );
+
+	describe( 'file drops outside the DropZone', () => {
+		const dispatchFileDrop = ( target: Element | Window, type: string, files: File[] ) => {
+			const event = new Event( type, { bubbles: true, cancelable: true } );
+			Object.defineProperty( event, 'dataTransfer', { value: { types: [ 'Files' ], files } } );
+			act( () => {
+				target.dispatchEvent( event );
+			} );
+			return event;
+		};
+		const subtitleFile = () => new File( [ 'WEBVTT' ], 'subs.vtt', { type: 'text/vtt' } );
+
+		it( 'accepts a subtitle file dropped on the modal frame', async () => {
+			render( <CaptionManagerModal { ...defaultProps } tracks={ [] } /> );
+			await waitFor( () =>
+				expect( screen.queryByText( /Loading subtitle tracks/ ) ).not.toBeInTheDocument()
+			);
+
+			dispatchFileDrop( screen.getByRole( 'dialog' ), 'drop', [ subtitleFile() ] );
+
+			expect( screen.getByText( 'Upload track' ) ).toBeInTheDocument();
+		} );
+
+		it( 'stops a file dropped outside the modal from opening the browser default', async () => {
+			render( <CaptionManagerModal { ...defaultProps } tracks={ [] } /> );
+
+			const event = dispatchFileDrop( document.body, 'drop', [ subtitleFile() ] );
+
+			expect( event.defaultPrevented ).toBe( true );
+			expect( screen.queryByText( 'Upload track' ) ).not.toBeInTheDocument();
+		} );
+
+		it( 'leaves a drop the DropZone already handled to the DropZone', async () => {
+			render( <CaptionManagerModal { ...defaultProps } tracks={ [] } /> );
+			const dialog = screen.getByRole( 'dialog' );
+			const handledInside = ( event: Event ) => event.preventDefault();
+			dialog.addEventListener( 'drop', handledInside );
+
+			dispatchFileDrop( dialog, 'drop', [ subtitleFile() ] );
+			dialog.removeEventListener( 'drop', handledInside );
+
+			expect( screen.queryByText( 'Upload track' ) ).not.toBeInTheDocument();
+		} );
+
+		it( 'does not intercept a drag that carries no files', async () => {
+			render( <CaptionManagerModal { ...defaultProps } tracks={ [] } /> );
+			const event = new Event( 'drop', { bubbles: true, cancelable: true } );
+			Object.defineProperty( event, 'dataTransfer', { value: { types: [ 'text/plain' ] } } );
+
+			act( () => {
+				document.body.dispatchEvent( event );
+			} );
+
+			expect( event.defaultPrevented ).toBe( false );
+		} );
 	} );
 
 	it( 'guards a file drop behind the discard prompt while cue edits are unsaved', async () => {
@@ -1898,7 +2011,7 @@ describe( 'CaptionManagerModal', () => {
 		expect( preview.src ).toContain( 'metadata_token=playback-token-123' );
 	} );
 
-	it( 'falls back to a tokenless embed when the playback token fetch fails', async () => {
+	it( 'falls back to a tokenless embed and warns when the playback token fetch fails', async () => {
 		const user = userEvent.setup();
 		( getMediaToken as jest.Mock ).mockRejectedValueOnce( new Error( 'no token' ) );
 		render(
@@ -1914,5 +2027,6 @@ describe( 'CaptionManagerModal', () => {
 		const preview = ( await screen.findByTitle( 'Video preview' ) ) as HTMLIFrameElement;
 		expect( preview.src ).toContain( 'https://video.wordpress.com/embed/abc123' );
 		expect( preview.src ).not.toContain( 'metadata_token' );
+		expect( screen.getByText( /may not play because its access token/ ) ).toBeInTheDocument();
 	} );
 } );

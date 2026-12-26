@@ -61,7 +61,7 @@ function grofiles_add_settings() {
 	}
 
 	add_settings_field( 'gravatar_disable_hovercards', __( 'Gravatar Hovercards', 'jetpack' ), 'grofiles_setting_callback', 'discussion', 'avatars' );
-	register_setting( 'discussion', 'gravatar_disable_hovercards', 'grofiles_hovercard_option_sanitize' );
+	register_setting( 'discussion', 'gravatar_disable_hovercards', array( 'sanitize_callback' => 'grofiles_hovercard_option_sanitize' ) );
 }
 
 /**
@@ -347,7 +347,7 @@ function grofiles_hovercards_data_html( $author ) {
 		}
 	} elseif ( is_email( $author ) ) {
 		$hash = md5( $author );
-	} elseif ( is_a( $author, 'WP_User' ) ) {
+	} elseif ( $author instanceof \WP_User ) {
 		$hash = md5( $author->user_email );
 	}
 

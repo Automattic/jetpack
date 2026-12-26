@@ -2,6 +2,8 @@ import { __, _x } from '@wordpress/i18n';
 
 export const GOODREADS_DEFAULT_TITLE = __( 'My Bookshelf', 'jetpack' );
 
+export const GOODREADS_ALLOWED_HOSTS = [ 'goodreads.com' ];
+
 export const GOODREADS_SHELF_OPTIONS = [
 	{
 		label: _x( 'Read', 'perfect participle - eg. I read a book yesterday.', 'jetpack' ),
@@ -99,4 +101,30 @@ export function createGoodreadsEmbedLink( { attributes } ) {
 	}
 
 	return link;
+}
+
+/**
+ * Get a link to the shelf represented by a validated widget URL.
+ *
+ * @param {string} widgetUrl - The Goodreads widget URL.
+ * @return {string} The Goodreads shelf link, or an empty string.
+ */
+export function getGoodreadsShelfLink( widgetUrl ) {
+	try {
+		const url = new URL( widgetUrl );
+		const match = decodeURIComponent( url.pathname ).match(
+			/^\/review\/(?:custom|grid)_widget\/(\d+)\./
+		);
+		if ( url.origin !== 'https://www.goodreads.com' || ! match ) {
+			return '';
+		}
+
+		const shelf = new URL( `https://www.goodreads.com/review/list/${ match[ 1 ] }` );
+		if ( url.searchParams.has( 'shelf' ) ) {
+			shelf.searchParams.set( 'shelf', url.searchParams.get( 'shelf' ) );
+		}
+		return shelf.href;
+	} catch {
+		return '';
+	}
 }

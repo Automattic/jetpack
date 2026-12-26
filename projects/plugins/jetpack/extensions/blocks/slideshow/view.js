@@ -11,12 +11,10 @@ import {
 import applyPaddingForStackBlock from './utils';
 
 if ( typeof window !== 'undefined' ) {
-	domReady( function () {
-		applyPaddingForStackBlock();
+	const initializeSlideshows = root => {
+		const slideshowBlocks = root.querySelectorAll( '.wp-block-jetpack-slideshow' );
 
-		const slideshowBlocks = document.getElementsByClassName( 'wp-block-jetpack-slideshow' );
-
-		Array.from( slideshowBlocks ).forEach( slideshowBlock => {
+		slideshowBlocks.forEach( slideshowBlock => {
 			if ( slideshowBlock.getAttribute( 'data-jetpack-block-initialized' ) === 'true' ) {
 				return;
 			}
@@ -35,7 +33,7 @@ if ( typeof window !== 'undefined' ) {
 						? {
 								delay: delay * 1000,
 								disableOnInteraction: false,
-						  }
+							}
 						: false,
 					effect,
 					init: true,
@@ -79,5 +77,28 @@ if ( typeof window !== 'undefined' ) {
 
 			slideshowBlock.setAttribute( 'data-jetpack-block-initialized', 'true' );
 		} );
+	};
+
+	domReady( function () {
+		applyPaddingForStackBlock();
+
+		initializeSlideshows( document );
+
+		// Blog Posts appends whole articles for both Load More and infinite scroll.
+		document
+			.querySelectorAll(
+				'.wp-block-newspack-blocks-homepage-articles.has-more-button > [data-posts]'
+			)
+			.forEach( posts => {
+				new MutationObserver( mutations => {
+					for ( const { addedNodes } of mutations ) {
+						addedNodes.forEach( node => {
+							if ( node.nodeType === Node.ELEMENT_NODE ) {
+								initializeSlideshows( node );
+							}
+						} );
+					}
+				} ).observe( posts, { childList: true } );
+			} );
 	} );
 }

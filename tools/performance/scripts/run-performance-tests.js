@@ -152,7 +152,7 @@ function discoverDynamicPorts() {
 			} );
 
 			if ( portOutput ) {
-				// Output is like "0.0.0.0:32789" - extract the port
+				// Output is like "127.0.0.1:32789" - extract the port
 				const port = portOutput.trim().split( ':' ).pop();
 				const url = `http://localhost:${ port }`;
 				process.env[ scenario.envVar ] = url;
@@ -209,9 +209,7 @@ function updateWordPressUrls() {
 			);
 			console.log( `  ✓ ${ scenario.name }: ${ url }` );
 		} catch ( err ) {
-			console.warn(
-				`  ⚠ Warning: Could not update URLs for ${ scenario.name }: ${ err.message }`
-			);
+			console.warn( `  ⚠ Warning: Could not update URLs for ${ scenario.name }: ${ err.message }` );
 		}
 	}
 
@@ -250,11 +248,15 @@ function getGitInfo( pluginDir = PLUGIN_DIR ) {
 	}
 
 	// Parse Upstream-Ref from commit message to get the original monorepo commit
-	// Format: "Upstream-Ref: Automattic/jetpack@<40-char-sha>"
+	// Format: "Upstream-Ref: Automattic/jetpack@<commit-hash>"
+	// Require the Upstream-Ref hash to end the line, as push-to-mirrors.sh does.
+	// This prevents reading a 40- or 64-character prefix of a longer hex value.
 	let upstreamHash = null;
 	try {
 		const commitBody = execFile( 'git', [ 'log', '-1', '--format=%b' ], gitOpts );
-		const match = commitBody?.match( /Upstream-Ref:\s*Automattic\/jetpack@([a-f0-9]{40})/i );
+		const match = commitBody?.match(
+			/Upstream-Ref:\s*Automattic\/jetpack@([a-f0-9]{40}|[a-f0-9]{64})[ \t]*$/im
+		);
 		upstreamHash = match?.[ 1 ];
 	} catch {
 		// Fall back to mirror hash
@@ -384,12 +386,12 @@ function checkPlugin() {
 }
 
 /** Check if WordPress instances are ready and installed. */
-async function checkWordPressInstances() {
+async function checkWordPressInstances( scenarios = SCENARIOS ) {
 	console.log( 'Checking WordPress instances...' );
 
 	let allReady = true;
 
-	for ( const scenario of SCENARIOS ) {
+	for ( const scenario of scenarios.filter( item => ! item.optional ) ) {
 		const url = getScenarioUrl( scenario );
 		const controller = new AbortController();
 		const timeout = setTimeout( () => controller.abort(), 5000 );
@@ -680,6 +682,7 @@ if ( isDirectInvocation( import.meta.filename, process.argv[ 1 ] ) ) {
 }
 
 export {
+	checkWordPressInstances,
 	shouldFailBuildOnPostError,
 	getGitInfo,
 	resolveCommitTimestampEnv,

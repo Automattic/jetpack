@@ -1,4 +1,4 @@
-import { hydratePlaylistMetadata, initPlaylistBlock } from '../view';
+import { hydratePlaylistMetadata, initAllPlaylistBlocks, initPlaylistBlock } from '../view';
 
 // Live metadata the mocked videos API returns, keyed by GUID.
 let mockLiveMetadata: Record< string, { title?: string; poster?: string } > = {};
@@ -99,9 +99,15 @@ function setUpPlaylist( autoplayNext = true, loop = false ): HTMLElement {
  *
  * @param origin - Message origin.
  * @param data   - Message payload.
+ * @param source - Sending window; defaults to the first playlist player's.
  */
-function postPlayerMessage( origin: string, data: Record< string, unknown > ) {
-	window.dispatchEvent( new MessageEvent( 'message', { origin, data } ) );
+function postPlayerMessage(
+	origin: string,
+	data: Record< string, unknown >,
+	source: Window = document.querySelector< HTMLIFrameElement >( '.videopress-playlist__iframe' )
+		?.contentWindow
+) {
+	window.dispatchEvent( new MessageEvent( 'message', { origin, data, source } ) );
 }
 
 describe( 'initPlaylistBlock', () => {
@@ -195,6 +201,102 @@ describe( 'initPlaylistBlock', () => {
 		expect( iframe.src ).toBe( initialSrc );
 	} );
 
+	it( 'initializes Latest Videos Playlist blocks too', () => {
+		document.body.innerHTML = `
+			<figure class="wp-block-videopress-latest-videos-playlist videopress-playlist" data-autoplay-next="0" data-loop="0">
+				<iframe class="videopress-playlist__iframe" src="about:blank" title="First"></iframe>
+				<ol class="videopress-playlist__entries">
+					<li><button type="button" class="videopress-playlist__select is-current" data-guid="aaaaaaaa" data-embed-url="${ EMBED_A }"></button></li>
+					<li><button type="button" class="videopress-playlist__select" data-guid="bbbbbbbb" data-embed-url="${ EMBED_B }"></button></li>
+				</ol>
+			</figure>
+		`;
+
+		initAllPlaylistBlocks();
+		document.querySelectorAll< HTMLButtonElement >( '.videopress-playlist__select' )[ 1 ].click();
+
+		expect(
+			document.querySelector< HTMLIFrameElement >( '.videopress-playlist__iframe' ).src
+		).toBe( EMBED_B );
+	} );
+
+	it( 'only hydrates a block without a player, leaving its link entries alone', async () => {
+		document.body.innerHTML = `
+			<figure class="wp-block-videopress-playlist videopress-playlist is-layout-side-rail hide-player" data-autoplay-next="0" data-loop="0">
+				<div class="videopress-playlist__list">
+					<ol class="videopress-playlist__entries">
+						<li><a class="videopress-playlist__select" href="https://videopress.com/v/aaaaaaaa" target="_blank" rel="noopener noreferrer" data-guid="aaaaaaaa" data-title="Video 1">
+							<span class="videopress-playlist__entry-thumb"></span>
+							<span class="videopress-playlist__entry-title">Video 1</span>
+						</a></li>
+						<li><a class="videopress-playlist__select" href="https://videopress.com/v/bbbbbbbb" target="_blank" rel="noopener noreferrer" data-guid="bbbbbbbb" data-title="Video 2">
+							<span class="videopress-playlist__entry-thumb"></span>
+							<span class="videopress-playlist__entry-title">Video 2</span>
+						</a></li>
+					</ol>
+				</div>
+			</figure>
+		`;
+		mockLiveMetadata = {
+			aaaaaaaa: { title: 'Live first', poster: 'https://example.com/first.jpg' },
+		};
+		const root = document.querySelector< HTMLElement >( '.wp-block-videopress-playlist' );
+
+		expect( () => initPlaylistBlock( root ) ).not.toThrow();
+		await hydratePlaylistMetadata( root );
+
+		const entries = root.querySelectorAll< HTMLAnchorElement >( '.videopress-playlist__select' );
+		expect( entries[ 0 ].querySelector( '.videopress-playlist__entry-title' ) ).toHaveTextContent(
+			'Live first'
+		);
+		expect( entries[ 0 ].querySelector( 'img' ) ).toHaveAttribute(
+			'src',
+			'https://example.com/first.jpg'
+		);
+		// Nothing is "playing": the links keep their targets and no entry is marked current.
+		expect( root.querySelector( '.is-current' ) ).toBeNull();
+		expect( entries[ 0 ] ).toHaveAttribute( 'href', 'https://videopress.com/v/aaaaaaaa' );
+		expect( entries[ 0 ] ).toHaveAttribute( 'target', '_blank' );
+	} );
+
+	it( 'reveals a hidden player on the first click and plays the clicked entry', () => {
+		document.body.innerHTML = `
+			<figure class="wp-block-videopress-playlist videopress-playlist is-layout-side-rail hide-player" data-autoplay-next="1" data-loop="0">
+				<div class="videopress-playlist__stage" hidden>
+					<div class="videopress-playlist__player"><iframe class="videopress-playlist__iframe" title="Video 1"></iframe></div>
+				</div>
+				<div class="videopress-playlist__list">
+					<ol class="videopress-playlist__entries">
+						<li><button type="button" class="videopress-playlist__select" data-guid="aaaaaaaa" data-embed-url="${ EMBED_A }"></button></li>
+						<li><button type="button" class="videopress-playlist__select" data-guid="bbbbbbbb" data-embed-url="${ EMBED_B }"></button></li>
+					</ol>
+				</div>
+			</figure>
+		`;
+		const root = document.querySelector< HTMLElement >( '.wp-block-videopress-playlist' );
+		const stage = root.querySelector< HTMLElement >( '.videopress-playlist__stage' );
+		const iframe = root.querySelector< HTMLIFrameElement >( '.videopress-playlist__iframe' );
+		initPlaylistBlock( root );
+
+		// Nothing loads until a visitor asks for a video.
+		expect( stage.hidden ).toBe( true );
+		expect( iframe ).not.toHaveAttribute( 'src' );
+
+		const entries = root.querySelectorAll< HTMLButtonElement >( '.videopress-playlist__select' );
+		entries[ 1 ].click();
+
+		expect( stage.hidden ).toBe( false );
+		expect( root ).not.toHaveClass( 'hide-player' );
+		expect( iframe.src ).toBe( EMBED_B );
+		expect( entries[ 1 ] ).toHaveClass( 'is-current' );
+		expect( entries[ 1 ] ).toHaveAttribute( 'aria-current', 'true' );
+
+		// Once revealed it is a normal playlist: clicking another entry switches videos.
+		entries[ 0 ].click();
+		expect( iframe.src ).toBe( EMBED_A );
+		expect( entries[ 0 ] ).toHaveClass( 'is-current' );
+	} );
+
 	it( 'does nothing on a block without playable entries', () => {
 		document.body.innerHTML = `
 			<figure class="wp-block-videopress-playlist" data-autoplay-next="1">
@@ -239,6 +341,25 @@ describe( 'initPlaylistBlock', () => {
 		// Unreachable video data keeps the server-rendered fallback.
 		expect( entries[ 2 ].querySelector( '.videopress-playlist__entry-title' ) ).toHaveTextContent(
 			'Third'
+		);
+	} );
+
+	it( 'decodes HTML entities in hydrated titles', async () => {
+		const root = setUpPlaylist();
+		mockLiveMetadata = {
+			aaaaaaaa: { title: 'Sylvie&#039;s Video' },
+			bbbbbbbb: { title: 'Cats &amp; Dogs &lt;3' },
+		};
+
+		await hydratePlaylistMetadata( root );
+
+		const entries = root.querySelectorAll< HTMLButtonElement >( '.videopress-playlist__select' );
+		expect( entries[ 0 ].querySelector( '.videopress-playlist__entry-title' ) ).toHaveTextContent(
+			/^Sylvie's Video$/
+		);
+		expect( entries[ 0 ].dataset.title ).toBe( "Sylvie's Video" );
+		expect( entries[ 1 ].querySelector( '.videopress-playlist__entry-title' ) ).toHaveTextContent(
+			/^Cats & Dogs <3$/
 		);
 	} );
 
@@ -311,6 +432,19 @@ describe( 'initPlaylistBlock', () => {
 		expect( root.querySelector( '.videopress-playlist__select' ) ).not.toHaveClass( 'is-locked' );
 	} );
 
+	it( 'requests no live data for an entry with an invalid GUID', async () => {
+		const root = setUpPlaylist();
+		root.querySelector< HTMLElement >( '.videopress-playlist__select' ).dataset.guid = '..';
+		jest.mocked( global.fetch ).mockClear();
+
+		await hydratePlaylistMetadata( root );
+
+		expect( jest.mocked( global.fetch ).mock.calls ).toEqual( [
+			[ 'https://public-api.wordpress.com/rest/v1.1/videos/bbbbbbbb' ],
+			[ 'https://public-api.wordpress.com/rest/v1.1/videos/cccccccc' ],
+		] );
+	} );
+
 	it( 'shows the more-videos fade only while entries hide below the scroll', () => {
 		const root = setUpPlaylist();
 		const list = root.querySelector< HTMLElement >( '.videopress-playlist__list' );
@@ -359,5 +493,66 @@ describe( 'initPlaylistBlock', () => {
 		expect( iframe.src ).toBe( initialSrc );
 		expect( entries[ 1 ] ).not.toHaveClass( 'is-current' );
 		expect( entries[ 0 ] ).toHaveClass( 'is-current' );
+	} );
+
+	it.each( [
+		[ 'a javascript: URL', 'javascript:void(0)', 'wrapper', 'click' ],
+		[ 'a data: URL', 'data:text/html,hello', 'wrapper', 'click' ],
+		[ 'a relative URL', '/embed/zzzzzzzz', 'wrapper', 'click' ],
+		[ 'another https origin', 'https://example.com/embed/zzzzzzzz', 'wrapper', 'click' ],
+		[
+			'a VideoPress page that is not an embed',
+			'https://videopress.com/v/zzzzzzzz',
+			'wrapper',
+			'click',
+		],
+		[
+			'a blob: URL on the VideoPress origin',
+			'blob:https://videopress.com/embed/zzzzzzzz',
+			'wrapper',
+			'click',
+		],
+		[ 'an entry inside the block heading', 'javascript:void(0)', 'heading', 'click' ],
+		[ 'an ended event from another embed', EMBED_C, 'wrapper', 'message' ],
+	] )( 'leaves the player alone for %s', ( _label, embedUrl, placement, trigger ) => {
+		const extraEntry = `<button type="button" class="videopress-playlist__select is-current" data-guid="zzzzzzzz" data-embed-url="${ embedUrl }"></button>`;
+		const block = `
+			<figure class="wp-block-videopress-playlist videopress-playlist hide-player" data-autoplay-next="0" data-loop="0">
+				${ placement === 'heading' ? `<div class="videopress-playlist__heading">${ extraEntry }</div>` : '' }
+				<div class="videopress-playlist__body">
+					<div class="videopress-playlist__stage" hidden>
+						<div class="videopress-playlist__player"><iframe class="videopress-playlist__iframe" title="Video 1"></iframe></div>
+					</div>
+					<ol class="videopress-playlist__entries">
+						<li><button type="button" class="videopress-playlist__select" data-guid="aaaaaaaa" data-embed-url="${ EMBED_A }"></button></li>
+						<li><button type="button" class="videopress-playlist__select" data-guid="bbbbbbbb" data-embed-url="${ EMBED_B }"></button></li>
+					</ol>
+				</div>
+			</figure>
+		`;
+		document.body.innerHTML = `
+			${
+				placement === 'wrapper'
+					? `<div class="wp-block-videopress-playlist" data-autoplay-next="1">${ extraEntry }${ block }</div>`
+					: block
+			}
+			<iframe class="other-embed" title="Another video"></iframe>
+		`;
+		initAllPlaylistBlocks();
+
+		if ( trigger === 'click' ) {
+			document.querySelector< HTMLButtonElement >( '[data-guid="zzzzzzzz"]' ).click();
+		} else {
+			postPlayerMessage(
+				'https://videopress.com',
+				{ event: 'videopress_ended', id: 'zzzzzzzz' },
+				document.querySelector< HTMLIFrameElement >( '.other-embed' ).contentWindow
+			);
+		}
+
+		expect( document.querySelector( '.videopress-playlist__iframe' ) ).not.toHaveAttribute( 'src' );
+		expect( document.querySelector< HTMLElement >( '.videopress-playlist__stage' ).hidden ).toBe(
+			true
+		);
 	} );
 } );

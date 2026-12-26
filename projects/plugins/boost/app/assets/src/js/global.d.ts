@@ -5,6 +5,10 @@
 // <reference types ="@types/jquery"/>
 
 declare global {
+	interface Window {
+		jetpackMenuBadges?: { setCount: ( menuSlug: string, count: number ) => void };
+	}
+
 	const wpApiSettings: {
 		root: string;
 		nonce: string;
@@ -26,6 +30,8 @@ declare global {
 			domain: string;
 			url: string;
 			online: boolean;
+			// A missing key means My Jetpack is unavailable.
+			myJetpack?: boolean;
 			host: string;
 			hasCache: boolean;
 		};

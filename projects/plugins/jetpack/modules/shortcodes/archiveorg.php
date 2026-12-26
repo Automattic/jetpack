@@ -72,7 +72,7 @@ function jetpack_archiveorg_shortcode( $atts ) {
 	$id = $atts['id'];
 
 	// Allow extra query parameters to be baked into the identifier, e.g. "myitem&playlist=1" or "myitem?playlist=1".
-	// In some environments a the_content filter encodes "&" to "&amp;" before do_shortcode runs, so the
+	// In some environments a the_content filter encodes "&" to "&amp;" before apply_shortcodes runs, so the
 	// parser receives "myitem&amp;playlist=1" — normalize that back before splitting. The sibling function
 	// jetpack_archiveorg_embed_to_shortcode() splits on "&amp;" for the same reason.
 	$id            = str_replace( '&amp;', '&', $id );
@@ -120,11 +120,11 @@ function jetpack_archiveorg_shortcode( $atts ) {
 	}
 
 	return sprintf(
-		'<div class="embed-archiveorg" style="text-align:center;"><iframe title="%s" src="%s" width="%s" height="%s" style="border:0;" webkitallowfullscreen="true" mozallowfullscreen="true" allowfullscreen></iframe></div>',
+		'<div class="embed-archiveorg" style="text-align:center;"><iframe title="%s" src="%s" width="%d" height="%d" style="border:0;" webkitallowfullscreen="true" mozallowfullscreen="true" allowfullscreen></iframe></div>',
 		esc_attr__( 'Archive.org', 'jetpack' ),
 		esc_url( $url ),
-		esc_attr( $width ),
-		esc_attr( $height )
+		$width,
+		$height
 	);
 }
 

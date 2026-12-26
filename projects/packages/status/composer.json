@@ -1,34 +1,22 @@
 {
 	"name": "automattic/jetpack-status",
 	"description": "Used to retrieve information about the current status of Jetpack and the site overall.",
-	"type": "jetpack-library",
 	"license": "GPL-2.0-or-later",
+	"type": "jetpack-library",
 	"require": {
 		"php": ">=7.4",
 		"automattic/jetpack-constants": "@dev",
 		"automattic/jetpack-ip": "@dev"
 	},
 	"require-dev": {
-		"brain/monkey": "^2.6.2",
-		"yoast/phpunit-polyfills": "^4.0.0",
 		"automattic/jetpack-connection": "@dev",
 		"automattic/jetpack-plans": "@dev",
-		"automattic/phpunit-select-config": "@dev"
+		"automattic/phpunit-select-config": "@dev",
+		"brain/monkey": "^2.6.2",
+		"yoast/phpunit-polyfills": "^4.0.0"
 	},
 	"suggest": {
 		"automattic/jetpack-autoloader": "Allow for better interoperability with other plugins that use this package."
-	},
-	"autoload": {
-		"classmap": [
-			"src/"
-		]
-	},
-	"scripts": {
-		"phpunit": [
-			"phpunit-select-config phpunit.#.xml.dist --colors=always"
-		],
-		"test-php": "@composer phpunit",
-		"test-php-coverage": "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\""
 	},
 	"repositories": [
 		{
@@ -41,20 +29,31 @@
 	],
 	"minimum-stability": "dev",
 	"prefer-stable": true,
+	"autoload": {
+		"classmap": [
+			"src/"
+		]
+	},
 	"extra": {
-		"autotagger": true,
-		"mirror-repo": "Automattic/jetpack-status",
+		"branch-alias": {
+			"dev-trunk": "7.1.x-dev"
+		},
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/jetpack-status/compare/v${old}...v${new}"
-		},
-		"branch-alias": {
-			"dev-trunk": "7.0.x-dev"
 		},
 		"dependencies": {
 			"test-only": [
 				"packages/connection",
 				"packages/plans"
 			]
-		}
+		},
+		"mirror-repo": "Automattic/jetpack-status"
+	},
+	"scripts": {
+		"phpunit": [
+			"phpunit-select-config phpunit.#.xml.dist --colors=always"
+		],
+		"test-php": "@composer phpunit",
+		"test-php-coverage": "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\""
 	}
 }

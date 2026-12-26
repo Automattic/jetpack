@@ -1,13 +1,8 @@
 {
 	"name": "automattic/jetpack-shared-extension-utils",
 	"description": "Utility functions used by the block editor extensions",
-	"type": "library",
 	"license": "GPL-2.0-or-later",
-	"require": {},
-	"scripts": {
-		"test-js": "pnpm run test",
-		"test-js-coverage": "pnpm run test-coverage"
-	},
+	"type": "library",
 	"repositories": [
 		{
 			"type": "path",
@@ -20,12 +15,15 @@
 	"minimum-stability": "dev",
 	"prefer-stable": true,
 	"extra": {
-		"autotagger": true,
-		"npmjs-autopublish": true,
-		"mirror-repo": "Automattic/jetpack-shared-extension-utils",
-		"textdomain": "jetpack-shared-extension-utils",
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/jetpack-shared-extension-utils/compare/${old}...${new}"
-		}
+		},
+		"mirror-repo": "Automattic/jetpack-shared-extension-utils",
+		"npmjs-autopublish": true,
+		"textdomain": "jetpack-shared-extension-utils"
+	},
+	"scripts": {
+		"test-js": "pnpm run test",
+		"test-js-coverage": "pnpm run test-coverage"
 	}
 }

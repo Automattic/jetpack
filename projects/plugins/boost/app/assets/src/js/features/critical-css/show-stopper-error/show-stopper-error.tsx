@@ -28,8 +28,12 @@ const ShowStopperError: FC< ShowStopperErrorTypes > = ( {
 	const primaryErrorSet = getPrimaryErrorSet( cssState );
 	const showLearnSection = primaryErrorSet && cssState.status === 'generated';
 
+	if ( cssState.status === 'error' && cssState.status_error === 'http_request_failed' ) {
+		return <UnconfirmedRequest />;
+	}
+
 	return (
-		<Notice.Root intent="error">
+		<Notice.Root intent="error" className={ styles.notice }>
 			<Notice.Title>{ __( 'Failed to generate Critical CSS', 'jetpack-boost' ) }</Notice.Title>
 			<Notice.Description>
 				{ showLearnSection ? (
@@ -55,6 +59,37 @@ const ShowStopperError: FC< ShowStopperErrorTypes > = ( {
 				) : (
 					<OtherErrors cssState={ cssState } supportLink={ supportLink } />
 				) }
+			</Notice.Description>
+		</Notice.Root>
+	);
+};
+
+// After a timeout, Boost Cloud may still have accepted the request, so don't say it failed.
+const UnconfirmedRequest = () => {
+	const [ , retry ] = useRetryRegenerate();
+
+	return (
+		<Notice.Root intent="warning" className={ styles.notice }>
+			<Notice.Title>{ __( 'Critical CSS may still be generating', 'jetpack-boost' ) }</Notice.Title>
+			<Notice.Description>
+				<p>
+					{ __(
+						"Boost couldn't confirm that the optimization started. Wait a few minutes, then try again if nothing has changed.",
+						'jetpack-boost'
+					) }
+				</p>
+				<button
+					className="secondary"
+					onClick={ () => {
+						recordBoostEvent( 'critical_css_retry', {
+							error_type: 'UnknownError',
+						} );
+
+						retry();
+					} }
+				>
+					{ __( 'Try again', 'jetpack-boost' ) }
+				</button>
 			</Notice.Description>
 		</Notice.Root>
 	);

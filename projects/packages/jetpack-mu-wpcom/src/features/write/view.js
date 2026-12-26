@@ -8,8 +8,15 @@
 /* eslint-disable @wordpress/no-global-get-selection -- Write serves a full page, not an iframe or shadow DOM. */
 
 // eslint-disable-next-line import/no-unresolved -- Provided by WordPress at runtime via wp_register_script_module.
-import { store, getElement } from '@wordpress/interactivity';
+import * as interactivity from '@wordpress/interactivity';
 /* eslint-disable import/no-unresolved -- wpcom-write/* modules are provided by WordPress at runtime via wp_register_script_module. */
+import {
+	BLOCK_TAGS,
+	cleanupAlignmentDivsIn,
+	convertToBlocks,
+	isAlignmentDiv,
+	wrapOrphanNodes,
+} from 'wpcom-write/block-serializer';
 import {
 	IMAGE_SIZE_SLUGS,
 	IMAGE_ALIGNS,
@@ -20,6 +27,16 @@ import {
 	libraryThumbUrl,
 } from 'wpcom-write/image-format';
 import {
+	createEmptyQuote,
+	insertLeadingParagraph,
+	isCaretAtQuoteStart,
+	isCaretAtStartOfFirstLine,
+	keepSelectionAcross,
+	liftFirstQuoteLine,
+	unwrapQuote,
+	wrapLooseQuoteContent,
+} from 'wpcom-write/quote-editing';
+import {
 	parsePostId,
 	escapeAttr,
 	rgbToHex,
@@ -28,9 +45,51 @@ import {
 	parseMarkdownListShortcut,
 	parseMarkdownQuoteShortcut,
 	describeSaveError,
+	isTrustedControlEvent,
 } from 'wpcom-write/text-helpers';
 import { createUndoHistory } from 'wpcom-write/undo-history';
 /* eslint-enable import/no-unresolved */
+
+const SERIALIZER_HELPERS = {
+	escapeAttr,
+	rgbToHex,
+	imageSizeSlugs: IMAGE_SIZE_SLUGS,
+	getMediaIdFromImg,
+};
+
+const { store, getElement } = interactivity;
+const withSyncEvent =
+	interactivity.withSyncEvent ||
+	( cb =>
+		( ...args ) =>
+			cb( ...args ) );
+
+// Module-private token for verified internal calls (autosave timer, trusted
+// keyboard shortcuts, and already-guarded action delegation). Unreachable from
+// Interactivity API directives or DOM events.
+const TRUSTED_INTERNAL = Symbol( 'wpcom-write-internal' );
+
+/**
+ * Wrap an Interactivity API action to require a trusted user event on its control.
+ *
+ * @param {string}   selector                - CSS selector matching the control outside `.bw-content`.
+ * @param {string}   eventType               - Required DOM event type (e.g. 'click', 'keydown').
+ * @param {Function} fn                      - Action handler to invoke once verified.
+ * @param {object}   [options]               - Guard options.
+ * @param {boolean}  [options.allowInternal] - Allow calls passing TRUSTED_INTERNAL.
+ * @return {Function} Wrapped Interactivity API action.
+ */
+function guardedAction( selector, eventType, fn, { allowInternal = false } = {} ) {
+	return withSyncEvent( event => {
+		if (
+			! ( allowInternal && event === TRUSTED_INTERNAL ) &&
+			! isTrustedControlEvent( event, selector, eventType )
+		) {
+			return;
+		}
+		return fn( event );
+	} );
+}
 
 // Translated strings passed from PHP via wp_print_inline_script_tag.
 const i18n = window.wpcomWriteStrings || {};
@@ -52,6 +111,19 @@ const AUTOSAVE_INTERVAL_MS = 30000; // 30 seconds.
 const AUTOSAVE_MESSAGE_DURATION_MS = 2000;
 const AUTOSAVE_STORAGE_KEY = 'wpcom-write-autosave-draft';
 const ANON_DRAFT_STORAGE_KEY = 'wpcom-write-anon-draft';
+
+// Marks the one-off "you're using Write" note as already shown in this browser.
+const EDITOR_NOTE_STORAGE_KEY = 'wpcom-write-editor-note-seen';
+
+// Marks this browser as having left Write for the Block editor. Written to a
+// cookie, the only store write.php can read, and to localStorage, the only one
+// that survives Safari's seven-day cap on script-set cookies (ITP 2.1).
+// Also read by projects/packages/newsletter/src/writing-prompt/prompt-panel.jsx,
+// from a package that does not depend on this one: the name is all they share.
+const BLOCK_EDITOR_PREFERRED_KEY = 'wpcom-write-block-editor-preferred';
+
+// Chromium and Firefox clamp cookie lifetime to 400 days; more is a no-op.
+const BLOCK_EDITOR_PREFERRED_MAX_AGE = 400 * 24 * 60 * 60;
 
 /**
  * Whether the editor is running on a logged-out page that opts into the
@@ -230,8 +302,10 @@ function readAnonDraft() {
  */
 function captureAnonSnapshot() {
 	const contentEl = getContent();
-	const html = contentEl ? contentEl.innerHTML : '';
-	saveDraftToLocalStorage( state.title, html ? convertToBlocks( html ) : '' );
+	saveDraftToLocalStorage(
+		state.title,
+		contentEl ? convertToBlocks( contentEl, SERIALIZER_HELPERS ) : ''
+	);
 }
 
 /**
@@ -242,6 +316,74 @@ function clearAnonDraft() {
 		window.localStorage.removeItem( ANON_DRAFT_STORAGE_KEY );
 	} catch {
 		// No-op: if we can't clear it, the worst case is a stale recovery banner next visit.
+	}
+}
+
+/**
+ * Whether this browser has already been shown the one-off editor note.
+ *
+ * Reports "seen" when storage is unreadable: a visitor whose dismissal can
+ * never be recorded is better off never being shown the note.
+ *
+ * @return {boolean} True if the note has been shown, or cannot be tracked.
+ */
+function hasSeenEditorNote() {
+	try {
+		return window.localStorage.getItem( EDITOR_NOTE_STORAGE_KEY ) !== null;
+	} catch {
+		return true;
+	}
+}
+
+/**
+ * Record that this browser has been shown the editor note.
+ */
+function markEditorNoteSeen() {
+	try {
+		window.localStorage.setItem( EDITOR_NOTE_STORAGE_KEY, '1' );
+	} catch {
+		// No-op: worst case the note shows again on the next visit.
+	}
+}
+
+/**
+ * Record that this browser chose the Block editor over Write.
+ *
+ * `Secure` is conditional, the JS counterpart of the `is_ssl()` our setcookie()
+ * calls pass: unconditional, it would drop the cookie on an http:// sandbox.
+ */
+function markBlockEditorPreferred() {
+	try {
+		window.localStorage.setItem( BLOCK_EDITOR_PREFERRED_KEY, '1' );
+	} catch {
+		// No-op: the cookie below is the fallback, where it is available.
+	}
+	try {
+		document.cookie =
+			BLOCK_EDITOR_PREFERRED_KEY +
+			'=1; path=/; max-age=' +
+			BLOCK_EDITOR_PREFERRED_MAX_AGE +
+			'; SameSite=Lax' +
+			( window.location.protocol === 'https:' ? '; Secure' : '' );
+	} catch {
+		// No-op: worst case the prompt widget keeps offering Write.
+	}
+}
+
+// Click-away listener for the first-visit note, mirroring the topbar popovers.
+let editorNoteCloseHandler = null;
+
+/**
+ * Hide the first-visit note and detach its click-away listener.
+ *
+ * Callers record their own Tracks reason, so the funnel can tell "Got it" from
+ * the block-editor switch from a click elsewhere.
+ */
+function hideEditorNote() {
+	state.showEditorNote = false;
+	if ( editorNoteCloseHandler ) {
+		document.removeEventListener( 'click', editorNoteCloseHandler );
+		editorNoteCloseHandler = null;
 	}
 }
 
@@ -991,98 +1133,6 @@ function focusModalInput() {
 	} );
 }
 
-/**
- * Normalize color markup from contentEditable before block serialization.
- *
- * Write edits colors as spans (via foreColor), saves colors as Gutenberg marks.
- * Three passes: font→span, mark→span, span→mark.
- *
- * @param {HTMLElement} container - The container to normalize in place.
- */
-function normalizeColorMarkup( container ) {
-	// Pass 1: <font color> → <span style="color:"> for uniform handling.
-	container.querySelectorAll( 'font[color]' ).forEach( font => {
-		const color = font.getAttribute( 'color' );
-		const span = document.createElement( 'span' );
-		if ( color && color.toLowerCase() !== '#1a1a1a' ) {
-			span.style.color = color;
-		}
-		span.innerHTML = font.innerHTML;
-		font.replaceWith( span );
-	} );
-
-	// Pass 2: existing <mark class="has-inline-color"> → <span> so the
-	// span pass handles all colored elements uniformly.
-	container.querySelectorAll( 'mark.has-inline-color' ).forEach( mark => {
-		const span = document.createElement( 'span' );
-		if ( mark.style.color ) {
-			span.style.color = mark.style.color;
-		}
-		span.innerHTML = mark.innerHTML;
-		mark.replaceWith( span );
-	} );
-
-	// Pass 3: colored spans → Gutenberg <mark> format. Default color stripped.
-	container.querySelectorAll( 'span' ).forEach( span => {
-		const color = span.style.color;
-		if ( ! color ) return;
-		const isDefault = color === '#1a1a1a' || color === 'rgb(26, 26, 26)';
-		if ( isDefault ) {
-			span.replaceWith( ...span.childNodes );
-			return;
-		}
-		const hexColor = rgbToHex( color );
-		const mark = document.createElement( 'mark' );
-		mark.className = 'has-inline-color';
-		// Raw string avoids CSS OM normalizing hex back to rgb().
-		// rgba(0, 0, 0, 0) is Gutenberg's exact transparent sentinel.
-		mark.setAttribute( 'style', 'background-color:rgba(0, 0, 0, 0);color:' + hexColor );
-		mark.innerHTML = span.innerHTML;
-		// Preserve other styles (e.g. text-decoration) by nesting the mark.
-		span.style.color = '';
-		if ( span.getAttribute( 'style' )?.trim() ) {
-			span.innerHTML = '';
-			span.appendChild( mark );
-		} else {
-			span.replaceWith( mark );
-		}
-	} );
-}
-
-/**
- * Normalize inline formatting tags before block serialization.
- *
- * document.execCommand produces legacy tags (<b>, <i>, <u>, <strike>) that
- * Gutenberg's rich text system flags as unknown formatting. Convert them to
- * the tags Gutenberg's default formats use: <strong>, <em>, <s>, and a span
- * with text-decoration:underline for <u>.
- *
- * @param {HTMLElement} container - The container to normalize in place.
- */
-function normalizeFormattingTags( container ) {
-	const replacements = [
-		[ 'b', 'strong' ],
-		[ 'i', 'em' ],
-		[ 'strike', 's' ],
-	];
-	for ( const [ from, to ] of replacements ) {
-		container.querySelectorAll( from ).forEach( oldEl => {
-			const newEl = document.createElement( to );
-			newEl.innerHTML = oldEl.innerHTML;
-			oldEl.replaceWith( newEl );
-		} );
-	}
-
-	// <u> has no dedicated tag in Gutenberg's core formats; the core/underline
-	// format uses <span style="text-decoration:underline"> instead.
-	container.querySelectorAll( 'u' ).forEach( u => {
-		const span = document.createElement( 'span' );
-		span.style.textDecoration = 'underline';
-		span.innerHTML = u.innerHTML;
-		u.replaceWith( span );
-	} );
-}
-
 // Tags whose subtree is preserved on paste. Anything not listed here and not
 // in PASTE_DROP_TAGS is unwrapped — its children stay, but the element itself
 // is removed along with every attribute it carried.
@@ -1234,297 +1284,6 @@ function sanitizePasteNode( el ) {
 		if ( tag === 'A' && attr.name === 'href' && isSafePasteHref( attr.value ) ) continue;
 		el.removeAttribute( attr.name );
 	}
-}
-
-/**
- * Serialize a <ul>/<ol> as core/list block markup, recursing into sublists.
- *
- * contentEditable produces two shapes for the same indented item, and both have
- * to round-trip. Nested, where the sublist sits inside its parent <li>:
- * `<ul><li>Parent<ul><li>Child</li></ul></li></ul>`. Sibling, where it follows
- * the <li>: `<ul><li>Parent</li><ul><li>Child</li></ul></ul>`. The sibling shape
- * is what document.execCommand( 'indent' ) and most pasted HTML produce; it
- * renders identically, so a serializer that only walks direct-child <li>
- * elements drops those items with nothing to show the writer.
- *
- * Sublists are emitted as nested core/list inner blocks, matching what
- * `@wordpress/blocks` serialize() produces for the equivalent block tree, so the
- * block editor reopens the list without an invalid-content warning.
- *
- * @param {Element} listEl - A <ul> or <ol> element.
- * @return {string} Serialized core/list block markup.
- */
-function serializeList( listEl ) {
-	// Group children into items, attaching each sibling-shaped sublist to the
-	// <li> it follows. A sublist with no <li> before it has no owner, and
-	// core/list cannot express an inner list without a parent core/list-item,
-	// so its items are pulled up to this level rather than inventing an empty
-	// bullet the writer never typed: one level of indent is lost, no content is.
-	const items = [];
-	const collect = el => {
-		for ( const child of el.children ) {
-			const childTag = child.tagName.toLowerCase();
-			if ( childTag === 'li' ) {
-				items.push( { li: child, sublists: [] } );
-			} else if ( childTag === 'ul' || childTag === 'ol' ) {
-				if ( items.length ) items[ items.length - 1 ].sublists.push( child );
-				else collect( child );
-			}
-		}
-	};
-	collect( listEl );
-
-	const listItems = items.length
-		? items
-				.map( ( { li, sublists } ) => {
-					// Clone so lifting nested lists out doesn't disturb the editor DOM.
-					const clone = li.cloneNode( true );
-					const nested = [];
-					for ( const child of Array.from( clone.children ) ) {
-						const childTag = child.tagName.toLowerCase();
-						if ( childTag === 'ul' || childTag === 'ol' ) {
-							nested.push( child );
-							child.remove();
-						}
-					}
-					// Strip the lone <br> placeholder contentEditable leaves in an
-					// otherwise empty item, matching what the paragraph, heading
-					// and quote branches below already do.  Needed here because
-					// indenting an empty item leaves the <li> holding just a <br>
-					// plus its sublist, which would otherwise serialize a stray
-					// line break ahead of the nested list.
-					const text = clone.innerHTML.trim().replace( /^<br\s*\/?>$/, '' );
-					// Nested sublists sit inside the <li> so they come first in
-					// document order; sibling ones follow the <li> entirely.
-					const inner = [ ...nested, ...sublists ].map( serializeList ).join( '' );
-					return `<!-- wp:list-item -->\n<li>${ text }${ inner }</li>\n<!-- /wp:list-item -->`;
-				} )
-				.join( '\n\n' )
-		: '<!-- wp:list-item -->\n<li></li>\n<!-- /wp:list-item -->';
-
-	const ordered = listEl.tagName.toLowerCase() === 'ol';
-	const listTag = ordered ? 'ol' : 'ul';
-	const attrs = ordered ? ' {"ordered":true}' : '';
-	return `<!-- wp:list${ attrs } -->\n<${ listTag } class="wp-block-list">${ listItems }</${ listTag }>\n<!-- /wp:list -->`;
-}
-
-/**
- * Convert contentEditable HTML into WordPress block markup.
- *
- * @param {string} html - The innerHTML from the contenteditable area.
- * @return {string} Serialized Gutenberg block markup.
- */
-function convertToBlocks( html ) {
-	const tmp = document.createElement( 'div' );
-	tmp.innerHTML = html;
-
-	// Normalize color markup before serialization.
-	normalizeColorMarkup( tmp );
-
-	// Normalize inline formatting tags (<b>/<i>/<u>/<strike>) to the tags
-	// Gutenberg's rich text system expects.
-	normalizeFormattingTags( tmp );
-
-	const blocks = [];
-
-	for ( const node of tmp.childNodes ) {
-		if ( node.nodeType === Node.TEXT_NODE ) {
-			const text = node.textContent.trim();
-			if ( text ) {
-				blocks.push( `<!-- wp:paragraph -->\n<p>${ text }</p>\n<!-- /wp:paragraph -->` );
-			}
-			continue;
-		}
-
-		if ( node.nodeType !== Node.ELEMENT_NODE ) continue;
-
-		const tag = node.tagName.toLowerCase();
-		// Strip lone <br> placeholders left by contentEditable so empty
-		// blocks are not serialized with stale markup.
-		const inner = node.innerHTML.trim().replace( /^<br\s*\/?>$/, '' );
-
-		if (
-			! inner &&
-			! [ 'figure', 'img', 'hr', 'blockquote', 'ul', 'ol' ].includes( tag ) &&
-			! /^h[1-6]$/.test( tag )
-		)
-			continue;
-
-		// Check for text alignment. Justify is paragraph-only — headings and
-		// quotes stay L/C/R because browser justification on display type and
-		// narrow quote columns produces large word-spacing gaps.
-		// Justify uses the canonical wpcom form (className + style.typography.textAlign);
-		// L/C/R uses the legacy `align` attribute + inline style.
-		const align = node.style && node.style.textAlign;
-		const isLcrAlign = align && [ 'left', 'center', 'right' ].includes( align );
-		const isJustify = align === 'justify';
-		const isHeadingAlign = isLcrAlign;
-		let paragraphAlignJson = '';
-		let paragraphStyleAttr = '';
-		let paragraphClassAttr = '';
-		if ( isLcrAlign ) {
-			paragraphAlignJson = `,"align":"${ align }"`;
-			paragraphStyleAttr = ` style="text-align:${ align }"`;
-		} else if ( isJustify ) {
-			paragraphAlignJson =
-				',"align":"justify","className":"has-text-align-justify","style":{"typography":{"textAlign":"justify"}}';
-			paragraphClassAttr = ' class="has-text-align-justify"';
-			// Inline style fallback for consumers that don't ship the
-			// .has-text-align-justify rule (theme exports, RSS, etc.).
-			paragraphStyleAttr = ' style="text-align:justify"';
-		}
-		const headingAlignAttr = isHeadingAlign ? ` style="text-align:${ align }"` : '';
-		const headingAlignJson = isHeadingAlign ? `,"align":"${ align }"` : '';
-
-		if ( tag === 'p' || tag === 'div' ) {
-			blocks.push(
-				`<!-- wp:paragraph${
-					paragraphAlignJson ? ` {${ paragraphAlignJson.slice( 1 ) }}` : ''
-				} -->\n<p${ paragraphClassAttr }${ paragraphStyleAttr }>${ inner }</p>\n<!-- /wp:paragraph -->`
-			);
-		} else if ( /^h[1-6]$/.test( tag ) ) {
-			const level = parseInt( tag.charAt( 1 ), 10 );
-			blocks.push(
-				`<!-- wp:heading {"level":${ level }${ headingAlignJson }} -->\n<${ tag } class="wp-block-heading"${ headingAlignAttr }>${ inner }</${ tag }>\n<!-- /wp:heading -->`
-			);
-		} else if ( tag === 'figure' && node.querySelector( 'iframe' ) ) {
-			const iframe = node.querySelector( 'iframe' );
-			const src = iframe.getAttribute( 'src' ) || '';
-			// Convert embed URL back to watch URL for wp:embed.
-			let originalUrl = src;
-			let provider = 'youtube';
-			const ytMatch = src.match( /youtube\.com\/embed\/([a-zA-Z0-9_-]+)/ );
-			if ( ytMatch ) originalUrl = 'https://www.youtube.com/watch?v=' + ytMatch[ 1 ];
-			const vimeoMatch = src.match( /player\.vimeo\.com\/video\/(\d+)/ );
-			if ( vimeoMatch ) {
-				originalUrl = 'https://vimeo.com/' + vimeoMatch[ 1 ];
-				provider = 'vimeo';
-			}
-			blocks.push(
-				`<!-- wp:embed {"url":"${ originalUrl }","type":"video","providerNameSlug":"${ provider }","responsive":true} -->\n<figure class="wp-block-embed is-type-video is-provider-${ provider } wp-block-embed-${ provider }"><div class="wp-block-embed__wrapper">\n${ originalUrl }\n</div></figure>\n<!-- /wp:embed -->`
-			);
-		} else if ( tag === 'figure' && node.querySelector( 'img' ) ) {
-			const img = node.querySelector( 'img' );
-			const src = img.getAttribute( 'src' ) || '';
-			const alt = img.getAttribute( 'alt' ) || '';
-			const figcaption = node.querySelector( 'figcaption' );
-			const captionHtml = figcaption
-				? `<figcaption class="wp-element-caption">${ figcaption.innerHTML }</figcaption>`
-				: '';
-
-			// Read figure size + alignment classes plus the `wp-image-<id>`
-			// class for the media-library attachment ID.  These map to core
-			// wp:image attributes so the published markup matches what the
-			// block editor would emit, and the block editor can re-open
-			// these images without surprises.
-			const imageSizeSlug = IMAGE_SIZE_SLUGS.find( s => node.classList.contains( 'size-' + s ) );
-			// Always emit an explicit align attr + class.  Without aligncenter
-			// many themes don't center the figure in the published view, and
-			// the block editor reads "no align" as "default" (which renders
-			// differently from explicit center).  Match the block editor's
-			// convention so the published post centers reliably.
-			let imageAlign = 'center';
-			if ( node.classList.contains( 'alignleft' ) ) {
-				imageAlign = 'left';
-			} else if ( node.classList.contains( 'alignright' ) ) {
-				imageAlign = 'right';
-			}
-			const mediaId = getMediaIdFromImg( img );
-
-			const imageAttrs = [];
-			if ( mediaId ) imageAttrs.push( `"id":${ mediaId }` );
-			if ( imageSizeSlug ) imageAttrs.push( `"sizeSlug":"${ imageSizeSlug }"` );
-			imageAttrs.push( `"align":"${ imageAlign }"` );
-			const imageAttrsJson = imageAttrs.length ? ` {${ imageAttrs.join( ',' ) }}` : '';
-
-			const figureClasses = [ 'wp-block-image' ];
-			if ( imageSizeSlug ) figureClasses.push( 'size-' + imageSizeSlug );
-			figureClasses.push( 'align' + imageAlign );
-
-			const imgClassAttr = mediaId ? ` class="wp-image-${ mediaId }"` : '';
-
-			// Preserve the img's width/height attrs so the browser knows the
-			// intrinsic size in the published view.  Without them, themes
-			// that don't constrain `.size-thumbnail` etc. let the img stretch
-			// to fill its container — even when the URL points at a
-			// 150x150 resized file.  applyMediaSizeToFigure sets these on
-			// every media-library size swap; we just need to keep them.
-			const imgWidth = img.getAttribute( 'width' );
-			const imgHeight = img.getAttribute( 'height' );
-			const imgWidthAttr = imgWidth ? ` width="${ escapeAttr( imgWidth ) }"` : '';
-			const imgHeightAttr = imgHeight ? ` height="${ escapeAttr( imgHeight ) }"` : '';
-
-			blocks.push(
-				`<!-- wp:image${ imageAttrsJson } -->\n<figure class="${ figureClasses.join(
-					' '
-				) }"><img src="${ escapeAttr( src ) }" alt="${ escapeAttr(
-					alt
-				) }"${ imgClassAttr }${ imgWidthAttr }${ imgHeightAttr }/>${ captionHtml }</figure>\n<!-- /wp:image -->`
-			);
-		} else if ( tag === 'blockquote' ) {
-			// Extract citation from <cite> if present.
-			// Strip lone <br> tags that contentEditable inserts into empty elements.
-			const citeEl = node.querySelector( 'cite' );
-			const citationHtml = citeEl ? citeEl.innerHTML.trim().replace( /^<br\s*\/?>$/, '' ) : '';
-
-			// Remove <cite> and any trailing <br> from the DOM so they don't
-			// end up inside the serialized <p> tags.
-			if ( citeEl ) {
-				citeEl.remove();
-			}
-			// Strip trailing <br> elements left between quote text and removed <cite>.
-			while (
-				node.lastChild &&
-				node.lastChild.nodeType === Node.ELEMENT_NODE &&
-				node.lastChild.tagName === 'BR'
-			) {
-				node.lastChild.remove();
-			}
-			const bodyInner = node.innerHTML.trim().replace( /^<br\s*\/?>$/, '' );
-			const quoteInner = bodyInner.startsWith( '<p' ) ? bodyInner : `<p>${ bodyInner }</p>`;
-
-			const hasQuoteAlign = align && [ 'center', 'right' ].includes( align );
-			const quoteAlignAttr = hasQuoteAlign ? ` style="text-align:${ align }"` : '';
-
-			// Build JSON attrs.
-			const attrs = {};
-			if ( hasQuoteAlign ) {
-				attrs.align = align;
-			}
-			if ( citationHtml ) {
-				attrs.citation = citationHtml;
-			}
-			// Escape characters that WordPress core escapes inside block
-			// comment attributes (see serializeAttributes in @wordpress/blocks).
-			const jsonAttr = Object.keys( attrs ).length
-				? ' ' +
-				  JSON.stringify( attrs )
-						.replaceAll( '\\\\', '\\u005c' )
-						.replaceAll( '--', '\\u002d\\u002d' )
-						.replaceAll( '<', '\\u003c' )
-						.replaceAll( '>', '\\u003e' )
-						.replaceAll( '&', '\\u0026' )
-						.replaceAll( '\\"', '\\u0022' )
-				: '';
-
-			const citeHtml = citationHtml ? `<cite>${ citationHtml }</cite>` : '';
-
-			blocks.push(
-				`<!-- wp:quote${ jsonAttr } -->\n<blockquote class="wp-block-quote"${ quoteAlignAttr }>${ quoteInner }${ citeHtml }</blockquote>\n<!-- /wp:quote -->`
-			);
-		} else if ( tag === 'ul' || tag === 'ol' ) {
-			blocks.push( serializeList( node ) );
-		} else if ( tag === 'hr' ) {
-			blocks.push(
-				'<!-- wp:separator -->\n<hr class="wp-block-separator has-alpha-channel-opacity"/>\n<!-- /wp:separator -->'
-			);
-		} else {
-			// Fallback: wrap in paragraph.
-			blocks.push( `<!-- wp:paragraph -->\n<p>${ inner }</p>\n<!-- /wp:paragraph -->` );
-		}
-	}
-
-	return blocks.join( '\n\n' );
 }
 
 /**
@@ -2415,8 +2174,13 @@ function insertNewBlock( tag ) {
 	const content = getContent();
 	if ( ! content ) return;
 
-	const newEl = document.createElement( tag );
-	newEl.innerHTML = '<br>';
+	let newEl;
+	if ( tag === 'blockquote' ) {
+		newEl = createEmptyQuote( document );
+	} else {
+		newEl = document.createElement( tag );
+		newEl.innerHTML = '<br>';
+	}
 
 	// Find the block containing the slash command by scanning direct children.
 	// Include headings and blockquotes so slash commands work inside them.
@@ -2439,7 +2203,7 @@ function insertNewBlock( tag ) {
 	}
 
 	// Place cursor inside the new element.
-	placeCursorAt( newEl );
+	placeCursorAt( newEl.querySelector( 'p' ) || newEl );
 
 	clearSlashActive();
 	state.showSlashMenu = false;
@@ -2518,11 +2282,10 @@ function applyMarkdownListShortcut( paragraph, listTag ) {
  * @param {HTMLElement} paragraph - The paragraph to convert.
  */
 function applyMarkdownQuoteShortcut( paragraph ) {
-	const blockquote = document.createElement( 'blockquote' );
-	blockquote.innerHTML = '<br>';
+	const blockquote = createEmptyQuote( document );
 	paragraph.after( blockquote );
 	paragraph.remove();
-	placeCursorAt( blockquote );
+	placeCursorAt( blockquote.firstChild );
 	state.formatQuote = true;
 }
 
@@ -2701,25 +2464,8 @@ function positionDropdownOnMobile( selector ) {
  * divs with <p> elements carrying the same text-align style.
  */
 function cleanupAlignmentDivs() {
-	const content = getContent();
-	if ( ! content ) return;
-
-	content.querySelectorAll( ':scope > div' ).forEach( div => {
-		// Skip intentional divs (image controls, etc.).
-		if ( div.classList.length > 0 ) return;
-
-		const p = document.createElement( 'p' );
-		if ( div.style.textAlign ) {
-			p.style.textAlign = div.style.textAlign;
-		}
-		p.innerHTML = div.innerHTML;
-		div.replaceWith( p );
-	} );
+	cleanupAlignmentDivsIn( getContent() );
 }
-
-// Block-level tags recognised by ensureBlockStructure (hoisted to avoid
-// re-creating the RegExp on every input event).
-const BLOCK_TAGS = /^(P|H[1-6]|BLOCKQUOTE|UL|OL|FIGURE|HR)$/;
 
 // Editable block tags — blocks that can receive the cursor (excludes
 // non-editable blocks like FIGURE and HR).
@@ -2870,7 +2616,9 @@ function ensureBlockStructure() {
 			if (
 				node.nodeType === Node.TEXT_NODE
 					? node.textContent.trim()
-					: node.nodeType !== Node.ELEMENT_NODE || ! BLOCK_TAGS.test( node.tagName )
+					: node.nodeType !== Node.ELEMENT_NODE ||
+						! BLOCK_TAGS.test( node.tagName ) ||
+						isAlignmentDiv( node )
 			) {
 				needsRepair = true;
 				break;
@@ -2945,34 +2693,7 @@ function ensureBlockStructure() {
 	const rangeBackup = sel.rangeCount ? sel.getRangeAt( 0 ).cloneRange() : null;
 
 	// Wrap runs of consecutive non-block nodes in <p> elements.
-	let run = [];
-	const flush = before => {
-		if ( ! run.length ) return;
-		// Skip runs that are only whitespace text nodes.
-		const hasContent = run.some(
-			n => n.nodeType === Node.ELEMENT_NODE || ( n.textContent && n.textContent.trim() )
-		);
-		if ( hasContent ) {
-			const p = document.createElement( 'p' );
-			content.insertBefore( p, before );
-			run.forEach( n => p.appendChild( n ) );
-		} else {
-			// Remove whitespace-only orphans so they don't persist in
-			// saved markup or trigger needsRepair on the next scan.
-			run.forEach( n => n.remove() );
-		}
-		run = [];
-	};
-
-	// Snapshot childNodes because we'll mutate the DOM as we go.
-	[ ...content.childNodes ].forEach( node => {
-		if ( node.nodeType === Node.ELEMENT_NODE && BLOCK_TAGS.test( node.tagName ) ) {
-			flush( node );
-		} else {
-			run.push( node );
-		}
-	} );
-	flush( null );
+	wrapOrphanNodes( content );
 
 	// Re-seed if cleanup left the editor empty.
 	if ( ! content.firstChild ) {
@@ -3564,8 +3285,13 @@ const { state } = store( 'wpcom-write', {
 				const content = getContent();
 				if ( content ) {
 					content.focus();
-					// Ensure the cursor starts inside a paragraph.
-					if ( ! content.querySelector( 'p' ) ) {
+					// Give a post that opens with a quote or heading a line to write above it.
+					const leading = insertLeadingParagraph( content );
+					if ( leading ) {
+						placeCursorAt( leading );
+						pushToUndoHistory();
+					} else if ( ! content.querySelector( 'p' ) ) {
+						// Ensure the cursor starts inside a paragraph.
 						document.execCommand( 'formatBlock', false, 'p' );
 					}
 				}
@@ -3629,7 +3355,7 @@ const { state } = store( 'wpcom-write', {
 			}
 		},
 
-		confirmLeave() {
+		confirmLeave: guardedAction( 'button.bw-leave-confirm', 'click', () => {
 			if ( state.pendingOpenPost ) {
 				state.pendingOpenPost = false;
 				state.showLeaveConfirm = false;
@@ -3638,9 +3364,9 @@ const { state } = store( 'wpcom-write', {
 			}
 			allowLeave = true;
 			window.location.href = state.backUrl;
-		},
+		} ),
 
-		async saveAndLeave() {
+		saveAndLeave: guardedAction( 'button.bw-leave-save', 'click', async () => {
 			state.showLeaveConfirm = false;
 			const status = state.postStatus === 'publish' ? 'publish' : 'draft';
 			await savePost( status, true );
@@ -3664,7 +3390,7 @@ const { state } = store( 'wpcom-write', {
 			}
 			allowLeave = true;
 			window.location.href = state.backUrl;
-		},
+		} ),
 
 		checkFormatting() {
 			// Keep savedRange current so toolbar keyboard activation always has a
@@ -3976,34 +3702,22 @@ const { state } = store( 'wpcom-write', {
 				}
 			}
 
-			// Backspace in an empty blockquote: convert it back to a paragraph.
-			// Must run before the first-block Backspace guard below, otherwise the
-			// guard swallows Backspace when the quote is the editor's first block
-			// (e.g. just after the `>` markdown shortcut on a fresh post), leaving
-			// the user with no way to remove the quote.
+			// Backspace at the start of a quote's first line: move that line out,
+			// above the quote, as the block editor does. Writers use this to add text
+			// above a quote that opens the post (e.g. a writing prompt), so it must
+			// run before the first-block Backspace guard below.
 			if ( event.key === 'Backspace' ) {
 				const sel = window.getSelection();
-				if ( sel.rangeCount && sel.isCollapsed && ! getActiveCite() ) {
-					const bq = getActiveBlockquote();
-					if ( bq ) {
-						// Ignore the <cite> placeholder when checking for empty body.
-						const probe = bq.cloneNode( true );
-						const probeCite = probe.querySelector( 'cite' );
-						if ( probeCite ) {
-							probeCite.remove();
-						}
-						if ( probe.textContent.trim() === '' ) {
-							event.preventDefault();
-							flushUndoDebounce();
-							const p = document.createElement( 'p' );
-							p.innerHTML = '<br>';
-							bq.after( p );
-							bq.remove();
-							placeCursorAt( p );
-							state.formatQuote = false;
-							pushToUndoHistory();
-							return;
-						}
+				const bq = sel.rangeCount ? getActiveBlockquote() : null;
+				if ( bq && isCaretAtQuoteStart( bq, sel.getRangeAt( 0 ) ) ) {
+					flushUndoDebounce();
+					const line = liftFirstQuoteLine( bq );
+					if ( line ) {
+						event.preventDefault();
+						placeCursorAt( line );
+						state.formatQuote = false;
+						pushToUndoHistory();
+						return;
 					}
 				}
 			}
@@ -4024,14 +3738,13 @@ const { state } = store( 'wpcom-write', {
 						while ( block && block.parentNode !== content ) {
 							block = block.parentNode;
 						}
-						if ( block && block === content.firstElementChild ) {
-							const beforeRange = document.createRange();
-							beforeRange.setStart( block, 0 );
-							beforeRange.setEnd( range.startContainer, range.startOffset );
-							if ( beforeRange.toString() === '' ) {
-								event.preventDefault();
-								return;
-							}
+						if (
+							block &&
+							block === content.firstElementChild &&
+							isCaretAtStartOfFirstLine( block, range )
+						) {
+							event.preventDefault();
+							return;
 						}
 					}
 				}
@@ -4608,20 +4321,36 @@ const { state } = store( 'wpcom-write', {
 		// --- Block formatting ---
 
 		formatQuote() {
+			flushUndoDebounce();
 			if ( state.formatQuote ) {
 				if ( ! exitListAndApplyBlock( 'p' ) ) {
-					document.execCommand( 'formatBlock', false, 'p' );
+					const bq = getActiveBlockquote();
+					if ( bq ) {
+						keepSelectionAcross( window.getSelection(), () => unwrapQuote( bq ) );
+					} else {
+						document.execCommand( 'formatBlock', false, 'p' );
+					}
 				}
 				state.formatQuote = false;
 			} else {
 				if ( ! exitListAndApplyBlock( 'blockquote' ) ) {
 					document.execCommand( 'formatBlock', false, 'blockquote' );
 				}
+				const bq = getActiveBlockquote();
+				if ( bq ) {
+					keepSelectionAcross( window.getSelection(), () => {
+						wrapLooseQuoteContent( bq );
+						return bq.querySelector( 'p' ) || bq;
+					} );
+				}
 				state.formatQuote = true;
 				state.formatHeading = false;
 			}
 			state.formatUList = false;
 			state.formatOList = false;
+			// unwrapQuote fires no input event, and formatBlock's is still debounced.
+			flushUndoDebounce();
+			pushToUndoHistory();
 		},
 
 		// --- Link ---
@@ -5536,50 +5265,55 @@ const { state } = store( 'wpcom-write', {
 			}
 		},
 
-		async openInBlockEditor() {
-			state.showMoreMenu = false;
-			if ( isAnon() ) {
-				return;
-			}
+		openInBlockEditor: guardedAction(
+			'button.bw-more-open-block-editor',
+			'click',
+			async () => {
+				state.showMoreMenu = false;
+				if ( isAnon() ) {
+					return;
+				}
 
-			// New posts need a save to create the underlying post before we
-			// have a URL to navigate to. Surface the same "Please write
-			// something" hint the publish flow shows so the menu doesn't
-			// appear unresponsive on an empty page.
-			if ( ! state.editPostId && ! hasWritableContent() ) {
-				state.message = i18n.pleaseWriteSomething || 'Please write something';
-				setTimeout( () => {
-					state.message = '';
-				}, 2500 );
-				return;
-			}
+				// New posts need a save to create the underlying post before we
+				// have a URL to navigate to. Surface the same "Please write
+				// something" hint the publish flow shows so the menu doesn't
+				// appear unresponsive on an empty page.
+				if ( ! state.editPostId && ! hasWritableContent() ) {
+					state.message = i18n.pleaseWriteSomething || 'Please write something';
+					setTimeout( () => {
+						state.message = '';
+					}, 2500 );
+					return;
+				}
 
-			// For unpublished posts, silently save the draft first so the
-			// block editor opens with current edits (and to create the post
-			// if it's new). For published posts, hand off to the block
-			// editor without auto-saving — we don't want to silently push
-			// unsaved Write edits live.
-			if ( state.postStatus !== 'publish' && ( isDirty() || ! state.editPostId ) ) {
-				await savePost( 'draft', true );
-			}
-			if ( ! state.editPostId ) {
-				// Save failed for some other reason — abort.
-				return;
-			}
+				// For unpublished posts, silently save the draft first so the
+				// block editor opens with current edits (and to create the post
+				// if it's new). For published posts, hand off to the block
+				// editor without auto-saving — we don't want to silently push
+				// unsaved Write edits live.
+				if ( state.postStatus !== 'publish' && ( isDirty() || ! state.editPostId ) ) {
+					await savePost( 'draft', true );
+				}
+				if ( ! state.editPostId ) {
+					// Save failed for some other reason — abort.
+					return;
+				}
 
-			// Prefer the SSR-seeded URL; fall back to building it for posts
-			// created in this session (no SSR-seeded URL yet).
-			const url =
-				state.blockEditorUrl ||
-				state.adminUrl +
-					'post.php?post=' +
-					state.editPostId +
-					'&action=edit&classic-editor__forget';
-			allowLeave = true;
-			window.location.href = url;
-		},
+				// Prefer the SSR-seeded URL; fall back to building it for posts
+				// created in this session (no SSR-seeded URL yet).
+				const url =
+					state.blockEditorUrl ||
+					state.adminUrl +
+						'post.php?post=' +
+						state.editPostId +
+						'&action=edit&classic-editor__forget';
+				allowLeave = true;
+				window.location.href = url;
+			},
+			{ allowInternal: true }
+		),
 
-		async previewPost() {
+		previewPost: guardedAction( 'button.bw-more-preview', 'click', async () => {
 			state.showMoreMenu = false;
 			if ( isAnon() ) {
 				return;
@@ -5609,7 +5343,7 @@ const { state } = store( 'wpcom-write', {
 			// this session, build the draft preview URL from state.homeUrl.
 			const url = state.previewUrl || state.homeUrl + '?p=' + state.editPostId + '&preview=true';
 			window.open( url, '_blank', 'noopener,noreferrer' );
-		},
+		} ),
 
 		// --- Post picker ---
 
@@ -5644,8 +5378,8 @@ const { state } = store( 'wpcom-write', {
 			if ( toggle ) toggle.focus();
 		},
 
-		openPickedPost( event ) {
-			const postId = event.target.closest( '[data-post-id]' )?.dataset?.postId;
+		openPickedPost: guardedAction( 'button.bw-postpicker-item', 'click', event => {
+			const postId = event.currentTarget.dataset?.postId;
 			if ( postId ) {
 				if ( window.wpcomTracksRecordEvent ) {
 					window.wpcomTracksRecordEvent( 'wpcom_write_post_picker_select', {
@@ -5656,92 +5390,101 @@ const { state } = store( 'wpcom-write', {
 				allowLeave = true;
 				window.location.href = state.writeUrl + '&post=' + postId;
 			}
-		},
+		} ),
 
 		updatePostPickerUrl( event ) {
 			state.postPickerUrl = event.target.value;
 		},
 
-		async submitPostPickerUrl() {
-			const input = state.postPickerUrl.trim();
-			if ( ! input ) return;
+		submitPostPickerUrl: guardedAction(
+			'button.bw-postpicker-go',
+			'click',
+			async () => {
+				const input = state.postPickerUrl.trim();
+				if ( ! input ) return;
 
-			const numericId = parsePostId( input );
-			if ( window.wpcomTracksRecordEvent ) {
-				window.wpcomTracksRecordEvent( 'wpcom_write_post_picker_go', {
-					input_type: numericId ? 'numeric_id' : 'url',
-					source: 'url_input',
-				} );
-			}
-
-			if ( numericId ) {
-				// Validate the post exists and is editable before navigating.
-				try {
-					await window.wp.apiFetch( {
-						path: state.postsPath + '/' + numericId + '?context=edit&_fields=id',
-						method: 'GET',
+				const numericId = parsePostId( input );
+				if ( window.wpcomTracksRecordEvent ) {
+					window.wpcomTracksRecordEvent( 'wpcom_write_post_picker_go', {
+						input_type: numericId ? 'numeric_id' : 'url',
+						source: 'url_input',
 					} );
-				} catch ( err ) {
-					const status = err?.data?.status;
-					if ( status === 403 ) {
-						state.openPostError =
-							i18n.postNoPermission || "You don't have permission to edit this post.";
-					} else {
-						state.openPostError =
-							i18n.postNotFound || 'Post not found. Check the URL or ID and try again.';
-					}
-					return;
-				}
-				allowLeave = true;
-				window.location.href = state.writeUrl + '&post=' + numericId;
-			} else {
-				// Reject input that isn't URL-shaped before hitting the server.
-				const normalized = /^https?:\/\//i.test( input ) ? input : 'https://' + input;
-				let parsed;
-				try {
-					parsed = new URL( normalized );
-				} catch {
-					state.openPostError =
-						i18n.postNotFound || 'Post not found. Check the URL or ID and try again.';
-					return;
-				}
-				if ( ! parsed.hostname.includes( '.' ) ) {
-					state.openPostError =
-						i18n.postNotFound || 'Post not found. Check the URL or ID and try again.';
-					return;
 				}
 
-				// If the pasted URL is same-site and contains a numeric ?p= or
-				// ?post= param, navigate directly with &post=<id> instead of
-				// passing the full URL through &url=. This avoids carrying
-				// unrelated params (preview nonces, tracking params, etc.) into
-				// the address bar and server logs.
-				const homeHost = new URL( state.homeUrl ).hostname;
-				if ( parsed.hostname === homeHost ) {
-					const qp = parsed.searchParams.get( 'p' ) || parsed.searchParams.get( 'post' );
-					const extractedId = qp ? parseInt( qp, 10 ) : 0;
-					if ( extractedId > 0 ) {
-						allowLeave = true;
-						window.location.href = state.writeUrl + '&post=' + extractedId;
+				if ( numericId ) {
+					// Validate the post exists and is editable before navigating.
+					try {
+						await window.wp.apiFetch( {
+							path: state.postsPath + '/' + numericId + '?context=edit&_fields=id',
+							method: 'GET',
+						} );
+					} catch ( err ) {
+						const status = err?.data?.status;
+						if ( status === 403 ) {
+							state.openPostError =
+								i18n.postNoPermission || "You don't have permission to edit this post.";
+						} else {
+							state.openPostError =
+								i18n.postNotFound || 'Post not found. Check the URL or ID and try again.';
+						}
 						return;
 					}
+					allowLeave = true;
+					window.location.href = state.writeUrl + '&post=' + numericId;
+				} else {
+					// Reject input that isn't URL-shaped before hitting the server.
+					const normalized = /^https?:\/\//i.test( input ) ? input : 'https://' + input;
+					let parsed;
+					try {
+						parsed = new URL( normalized );
+					} catch {
+						state.openPostError =
+							i18n.postNotFound || 'Post not found. Check the URL or ID and try again.';
+						return;
+					}
+					if ( ! parsed.hostname.includes( '.' ) ) {
+						state.openPostError =
+							i18n.postNotFound || 'Post not found. Check the URL or ID and try again.';
+						return;
+					}
+
+					// If the pasted URL is same-site and contains a numeric ?p= or
+					// ?post= param, navigate directly with &post=<id> instead of
+					// passing the full URL through &url=. This avoids carrying
+					// unrelated params (preview nonces, tracking params, etc.) into
+					// the address bar and server logs.
+					const homeHost = new URL( state.homeUrl ).hostname;
+					if ( parsed.hostname === homeHost ) {
+						const qp = parsed.searchParams.get( 'p' ) || parsed.searchParams.get( 'post' );
+						const extractedId = qp ? parseInt( qp, 10 ) : 0;
+						if ( extractedId > 0 ) {
+							allowLeave = true;
+							window.location.href = state.writeUrl + '&post=' + extractedId;
+							return;
+						}
+					}
+
+					// Pretty permalinks and other URL shapes: delegate resolution
+					// to PHP's url_to_postid(). Server-side checks the host against
+					// home_url() and enforces edit_post capability.
+					allowLeave = true;
+					window.location.href = state.writeUrl + '&url=' + encodeURIComponent( normalized );
 				}
+			},
+			{ allowInternal: true }
+		),
 
-				// Pretty permalinks and other URL shapes: delegate resolution
-				// to PHP's url_to_postid(). Server-side checks the host against
-				// home_url() and enforces edit_post capability.
-				allowLeave = true;
-				window.location.href = state.writeUrl + '&url=' + encodeURIComponent( normalized );
+		handlePostPickerInputKeyDown: guardedAction(
+			'input#bw-postpicker-url-input',
+			'keydown',
+			event => {
+				if ( event.key === 'Enter' ) {
+					event.preventDefault();
+					const { actions: a } = store( 'wpcom-write' );
+					a.submitPostPickerUrl( TRUSTED_INTERNAL );
+				}
 			}
-		},
-
-		handlePostPickerInputKeyDown( event ) {
-			if ( event.key === 'Enter' ) {
-				event.preventDefault();
-				const { actions: a } = store( 'wpcom-write' );
-				a.submitPostPickerUrl();
-			}
-		},
+		),
 
 		handlePostPickerOverlayClick( event ) {
 			if ( event.button !== 0 || event.target !== event.currentTarget ) return;
@@ -5860,78 +5603,87 @@ const { state } = store( 'wpcom-write', {
 			}
 		},
 
-		async publish() {
-			if ( isAnon() ) {
-				// Nothing to hand off to signup yet — block the empty publish the
-				// same way the authenticated path does in performSave(), so an anon
-				// visitor can't wall themselves into signup with a blank draft.
-				if ( ! hasWritableContent() ) {
-					state.message = i18n.pleaseWriteSomething || 'Please write something';
-					setTimeout( () => {
-						state.message = '';
-					}, 2500 );
+		publish: guardedAction(
+			'button.bw-topbar-publish',
+			'click',
+			async () => {
+				if ( isAnon() ) {
+					// Nothing to hand off to signup yet — block the empty publish the
+					// same way the authenticated path does in performSave(), so an anon
+					// visitor can't wall themselves into signup with a blank draft.
+					if ( ! hasWritableContent() ) {
+						state.message = i18n.pleaseWriteSomething || 'Please write something';
+						setTimeout( () => {
+							state.message = '';
+						}, 2500 );
+						return;
+					}
+
+					// The publish-intent event — the moment an anon visitor hits the
+					// signup wall. Captured before navigating away so it isn't lost to
+					// the handoff. word_count / draft_size_bytes size the draft; the
+					// server open event and this share the tk_ai identity for stitching.
+					const contentEl = getContent();
+					const plainText = contentEl ? contentEl.textContent || '' : '';
+					const words = plainText.trim() ? plainText.trim().split( /\s+/ ).length : 0;
+					const draftContent = contentEl ? convertToBlocks( contentEl, SERIALIZER_HELPERS ) : '';
+
+					// Flush the latest draft snapshot before navigating — autosave is
+					// on a 30s tick, and a fast typer-then-clicker would otherwise
+					// hand off stale (or no) content to the signup flow.
+					captureAnonSnapshot();
+
+					// Suppress the dirty-state leave prompt the way every other
+					// internal navigation in this file does (cf. openInBlockEditor).
+					allowLeave = true;
+
+					// Record publish-intent and let the pixel dispatch before the
+					// redirect. wpcom Tracks beacons via `new Image()`, whose in-flight
+					// GET the browser cancels on unload — so a synchronous navigate
+					// would drop this event. The wait is bounded (and skipped entirely
+					// when Tracks isn't loaded) so the handoff is never stalled.
+					const anonSource = getAnonSource();
+					await recordTracksEventBeforeUnload( 'wpcom_write_editor_anon_publish_click', {
+						word_count: words,
+						time_to_publish_ms: Date.now() - ANON_EDITOR_OPENED_AT,
+						draft_size_bytes:
+							typeof Blob !== 'undefined' ? new Blob( [ draftContent ] ).size : draftContent.length,
+						...( anonSource ? { source: anonSource } : {} ),
+					} );
+
+					// Anon visitors hand off to the signup flow, which reads the draft
+					// from localStorage and publishes after signup completes. Forward
+					// `source` so the funnel stays attributable across the signup hop
+					// (the flow itself must read it for this to reach its Tracks events).
+					window.location.assign(
+						anonSource
+							? `https://wordpress.com/setup/write-on?source=${ encodeURIComponent( anonSource ) }`
+							: 'https://wordpress.com/setup/write-on'
+					);
 					return;
 				}
+				await savePost( 'publish' );
+			},
+			{ allowInternal: true }
+		),
 
-				// The publish-intent event — the moment an anon visitor hits the
-				// signup wall. Captured before navigating away so it isn't lost to
-				// the handoff. word_count / draft_size_bytes size the draft; the
-				// server open event and this share the tk_ai identity for stitching.
-				const contentEl = getContent();
-				const rawHtml = contentEl ? contentEl.innerHTML : '';
-				const plainText = contentEl ? contentEl.textContent || '' : '';
-				const words = plainText.trim() ? plainText.trim().split( /\s+/ ).length : 0;
-				const draftContent = rawHtml ? convertToBlocks( rawHtml ) : '';
+		saveDraft: guardedAction(
+			'button.bw-btn-draft',
+			'click',
+			async () => {
+				if ( isAnon() ) {
+					// Anon persists to localStorage on every autosave tick; an
+					// explicit "save draft" maps to the same operation.
+					captureAnonSnapshot();
+					lastSavedSnapshot = getContentSnapshot();
+					return;
+				}
+				await savePost( 'draft' );
+			},
+			{ allowInternal: true }
+		),
 
-				// Flush the latest draft snapshot before navigating — autosave is
-				// on a 30s tick, and a fast typer-then-clicker would otherwise
-				// hand off stale (or no) content to the signup flow.
-				captureAnonSnapshot();
-
-				// Suppress the dirty-state leave prompt the way every other
-				// internal navigation in this file does (cf. openInBlockEditor).
-				allowLeave = true;
-
-				// Record publish-intent and let the pixel dispatch before the
-				// redirect. wpcom Tracks beacons via `new Image()`, whose in-flight
-				// GET the browser cancels on unload — so a synchronous navigate
-				// would drop this event. The wait is bounded (and skipped entirely
-				// when Tracks isn't loaded) so the handoff is never stalled.
-				const anonSource = getAnonSource();
-				await recordTracksEventBeforeUnload( 'wpcom_write_editor_anon_publish_click', {
-					word_count: words,
-					time_to_publish_ms: Date.now() - ANON_EDITOR_OPENED_AT,
-					draft_size_bytes:
-						typeof Blob !== 'undefined' ? new Blob( [ draftContent ] ).size : draftContent.length,
-					...( anonSource ? { source: anonSource } : {} ),
-				} );
-
-				// Anon visitors hand off to the signup flow, which reads the draft
-				// from localStorage and publishes after signup completes. Forward
-				// `source` so the funnel stays attributable across the signup hop
-				// (the flow itself must read it for this to reach its Tracks events).
-				window.location.assign(
-					anonSource
-						? `https://wordpress.com/setup/write-on?source=${ encodeURIComponent( anonSource ) }`
-						: 'https://wordpress.com/setup/write-on'
-				);
-				return;
-			}
-			await savePost( 'publish' );
-		},
-
-		async saveDraft() {
-			if ( isAnon() ) {
-				// Anon persists to localStorage on every autosave tick; an
-				// explicit "save draft" maps to the same operation.
-				captureAnonSnapshot();
-				lastSavedSnapshot = getContentSnapshot();
-				return;
-			}
-			await savePost( 'draft' );
-		},
-
-		async saveDraftFromMenu() {
+		saveDraftFromMenu: guardedAction( 'button.bw-more-save-draft', 'click', async () => {
 			state.showMoreMenu = false;
 			if ( isAnon() ) {
 				captureAnonSnapshot();
@@ -5939,12 +5691,17 @@ const { state } = store( 'wpcom-write', {
 				return;
 			}
 			await savePost( 'draft' );
-		},
+		} ),
 
 		/**
 		 * Perform a periodic autosave if the editor is dirty.
+		 *
+		 * @param {symbol} callerToken - Internal token passed by the autosave timer.
 		 */
-		async autosave() {
+		async autosave( callerToken ) {
+			if ( callerToken !== TRUSTED_INTERNAL ) {
+				return;
+			}
 			// Skip autosave for published posts — partial edits should not go live silently.
 			// Users can still save manually via the unsaved-changes modal.
 			if (
@@ -5978,7 +5735,7 @@ const { state } = store( 'wpcom-write', {
 		/**
 		 * Resume editing an autosaved draft.
 		 */
-		resumeDraft() {
+		resumeDraft: guardedAction( 'button.bw-recovery-btn', 'click', () => {
 			if ( isAnon() ) {
 				// Anon snapshot is a JSON blob, not a server post id — hydrate the
 				// editor in place rather than navigating.
@@ -6014,7 +5771,7 @@ const { state } = store( 'wpcom-write', {
 				localStorage.removeItem( AUTOSAVE_STORAGE_KEY );
 				window.location.href = state.writeUrl + '&post=' + draftId;
 			}
-		},
+		} ),
 
 		/**
 		 * Dismiss the recovery banner and discard the autosaved draft reference.
@@ -6028,28 +5785,122 @@ const { state } = store( 'wpcom-write', {
 			state.showRecoveryBanner = false;
 		},
 
-		// --- Unsupported content warning ---
-		goBack() {
-			const sameOrigin =
-				document.referrer && new URL( document.referrer ).origin === window.location.origin;
-			if ( sameOrigin && window.history.length > 1 ) {
-				window.history.back();
-			} else {
-				window.location.href = state.adminUrl + 'edit.php';
+		// --- First-visit editor note ---
+
+		/**
+		 * Dismiss the first-visit note and hand focus to the writing area.
+		 */
+		dismissEditorNote() {
+			hideEditorNote();
+			recordTracksEvent( 'wpcom_write_editor_note_dismissed', {
+				action: 'got_it',
+				source: state.source || '',
+			} );
+			const content = getContent();
+			if ( content ) {
+				content.focus();
+				// Park the caret after anything the server seeded — a bare focus()
+				// collapses to the start, i.e. inside a blogging prompt's quote.
+				placeCursorAtEnd( content );
 			}
 		},
 
-		openEditor() {
+		/**
+		 * Leave for the block editor from the note or the Tips panel.
+		 *
+		 * Both offer the switch before anyone has typed, where openInBlockEditor()
+		 * would answer "Please write something" instead. A new post with nothing
+		 * in it has nothing worth saving, so hand it straight to a blank
+		 * post-new.php, forwarding the prompt so the block editor seeds it as it
+		 * always has. Anything already on screen — including a seeded prompt the
+		 * visitor has not touched — goes through the save, so the block editor
+		 * opens on the same words rather than on a fresh post.
+		 *
+		 * Taking either of those two ways out stops prompt answers coming back
+		 * here: the widget stops offering Write, and write.php diverts a prompt
+		 * answer that arrives anyway. The kebab's openInBlockEditor() is exempt
+		 * — a per-post escape hatch, not a choice of editor.
+		 */
+		switchToBlockEditor: guardedAction(
+			'button.bw-help-note-button',
+			'click',
+			() => {
+				if ( isAnon() ) {
+					return;
+				}
+				markBlockEditorPreferred();
+				state.showHelp = false;
+				if ( ! state.editPostId && ! hasWritableContent() ) {
+					allowLeave = true;
+					window.location.href =
+						state.adminUrl +
+						'post-new.php' +
+						( state.answerPromptId
+							? '?answer_prompt=' + encodeURIComponent( state.answerPromptId )
+							: '' );
+					return;
+				}
+				const { actions: a } = store( 'wpcom-write' );
+				a.openInBlockEditor( TRUSTED_INTERNAL );
+			},
+			{ allowInternal: true }
+		),
+
+		/**
+		 * Dismiss the note by leaving for the block editor.
+		 *
+		 * Lets the pixel dispatch first: switchToBlockEditor() navigates
+		 * synchronously on an untouched new post, which is the common case here.
+		 */
+		openInBlockEditorFromNote: guardedAction(
+			'button.bw-editor-note-secondary',
+			'click',
+			async () => {
+				hideEditorNote();
+				await recordTracksEventBeforeUnload( 'wpcom_write_editor_note_dismissed', {
+					action: 'block_editor',
+					source: state.source || '',
+				} );
+				const { actions: a } = store( 'wpcom-write' );
+				a.switchToBlockEditor( TRUSTED_INTERNAL );
+			}
+		),
+
+		handleEditorNoteKeyDown( event ) {
+			if ( event.key === 'Escape' ) {
+				event.preventDefault();
+				const { actions: a } = store( 'wpcom-write' );
+				a.dismissEditorNote();
+			}
+		},
+
+		// --- Unsupported content warning ---
+		goBack: guardedAction(
+			'button.bw-unsupported-back',
+			'click',
+			() => {
+				const sameOrigin =
+					document.referrer && new URL( document.referrer ).origin === window.location.origin;
+				if ( sameOrigin && window.history.length > 1 ) {
+					window.history.back();
+				} else {
+					window.location.href = state.adminUrl + 'edit.php';
+				}
+			},
+			{ allowInternal: true }
+		),
+
+		openEditor: guardedAction( 'button.bw-unsupported-open-editor', 'click', () => {
 			if ( state.editorUrl ) {
 				window.location.href = state.editorUrl;
 			}
-		},
+		} ),
 
-		handleUnsupportedKeyDown( event ) {
+		handleUnsupportedKeyDown: guardedAction( '.bw-unsupported-overlay', 'keydown', event => {
 			if ( event.key === 'Escape' ) {
 				event.preventDefault();
 				const { actions } = store( 'wpcom-write' );
-				actions.goBack();
+				actions.goBack( TRUSTED_INTERNAL );
 				return;
 			}
 
@@ -6070,7 +5921,7 @@ const { state } = store( 'wpcom-write', {
 					first.focus();
 				}
 			}
-		},
+		} ),
 	},
 } );
 
@@ -6385,7 +6236,7 @@ async function performSave( postStatus, isAutosave = false, saveCtx = {} ) {
 		}
 	} );
 
-	const blockMarkup = convertToBlocks( clone.innerHTML );
+	const blockMarkup = convertToBlocks( clone, SERIALIZER_HELPERS );
 
 	// Collect selected category IDs.
 	const selectedCats = state.categories.filter( c => c.selected ).map( c => c.id );
@@ -6411,8 +6262,14 @@ async function performSave( postStatus, isAutosave = false, saveCtx = {} ) {
 		tagData.tags = [ ...new Set( [ ...( state.existingTagIds || [] ), ...newTagIds ] ) ];
 	}
 
-	// If editing, PUT to the existing post. If new, POST to create.
-	const path = isEditing ? state.postsPath + '/' + state.editPostId : state.postsPath;
+	// If editing, PUT to the existing post. If new, POST to create. On a new
+	// prompt answer, forward answer_prompt so the server-side
+	// jetpack_setup_blogging_prompt_response hook (rest_after_insert_post) tags
+	// the post as a prompt answer and stamps the roundup meta.
+	let path = isEditing ? state.postsPath + '/' + state.editPostId : state.postsPath;
+	if ( ! isEditing && state.answerPromptId ) {
+		path += '?answer_prompt=' + encodeURIComponent( state.answerPromptId );
+	}
 
 	// Prep is done; a stall from here on is the main save request itself.
 	stallPhase = 'save_request';
@@ -6441,8 +6298,14 @@ async function performSave( postStatus, isAutosave = false, saveCtx = {} ) {
 			state.editPostId = post.id;
 		}
 
-		// Keep existingTagIds in sync so the next save in this session merges correctly.
-		if ( tagData.tags ) {
+		// Keep existingTagIds in sync so the next save in this session merges
+		// correctly. Prefer the response's list over what we sent: the server can
+		// attach terms of its own after the insert — the dailyprompt tags stamped
+		// on a prompt answer by rest_after_insert_post — and the next save would
+		// drop them if we only tracked the client's view.
+		if ( Array.isArray( post.tags ) ) {
+			state.existingTagIds = post.tags;
+		} else if ( tagData.tags ) {
 			state.existingTagIds = tagData.tags;
 		}
 
@@ -6478,19 +6341,22 @@ async function performSave( postStatus, isAutosave = false, saveCtx = {} ) {
 				// the user later presses Back.
 				document.documentElement.style.visibility = 'hidden';
 
-				// On a Coming Soon site the published post is still private. Tag
-				// the redirect so the post-publish next-steps checklist (launch +
-				// share) surfaces on the post the author lands on. Public sites
-				// redirect to the bare permalink, unchanged.
+				// Tag the redirect so the post-publish surfaces know the author has
+				// just published from Write: the next-steps checklist (launch +
+				// share) on a Coming Soon site, and the one-question survey on any
+				// site. Both gate themselves server-side on top of this marker.
+				// `source` rides along so survey responses can be segmented by the
+				// same entry point the funnel records at editor open.
 				let destination = post.link;
-				if ( state.isComingSoon ) {
-					try {
-						const url = new URL( post.link );
-						url.searchParams.set( state.publishedMarker || 'wpcom_write_published', '1' );
-						destination = url.href;
-					} catch {
-						// Fall back to the bare permalink if it can't be parsed.
+				try {
+					const url = new URL( post.link );
+					url.searchParams.set( state.publishedMarker || 'wpcom_write_published', '1' );
+					if ( state.source ) {
+						url.searchParams.set( 'source', state.source );
 					}
+					destination = url.href;
+				} catch {
+					// Fall back to the bare permalink if it can't be parsed.
 				}
 				window.location.href = destination;
 			}, 800 );
@@ -6568,7 +6434,7 @@ const autosaveReady = setInterval( () => {
 	// Start the periodic autosave timer.
 	const { actions } = store( 'wpcom-write' );
 	autosaveTimer = setInterval( () => {
-		actions.autosave();
+		actions.autosave( TRUSTED_INTERNAL );
 	}, AUTOSAVE_INTERVAL_MS );
 
 	// Check for a recoverable autosaved draft (only for new posts).
@@ -6591,6 +6457,48 @@ const autosaveReady = setInterval( () => {
 		if ( savedDraftId && String( state.editPostId ) === savedDraftId ) {
 			localStorage.removeItem( AUTOSAVE_STORAGE_KEY );
 		}
+	}
+
+	// Introduce the editor once per browser, unless a modal already owns the
+	// screen (the unsupported-content warning, or a post picker opened by a
+	// server-side error) — those are blocking and would fight for focus.
+	if (
+		! isAnon() &&
+		! state.unsupportedWarning &&
+		! state.openPostError &&
+		! hasSeenEditorNote()
+	) {
+		markEditorNoteSeen();
+		state.showEditorNote = true;
+		recordTracksEvent( 'wpcom_write_editor_note_shown', { source: state.source || '' } );
+		// Focus the dialog itself, not a control inside it: screen readers then
+		// read the label and the message, and Tab still reaches every action.
+		// The note arrives a beat after the page does, so leave the caret where it
+		// is if the visitor has already started typing.
+		requestAnimationFrame( () => {
+			const note = document.querySelector( '.bw-editor-note' );
+			if ( ! note || note.ownerDocument.activeElement?.closest( '.bw-title, .bw-content' ) ) {
+				return;
+			}
+			note.focus();
+		} );
+
+		// The note overlaps the topbar menus it points at, so a click anywhere
+		// else has to clear it the way the other popovers do.
+		editorNoteCloseHandler = e => {
+			if ( e.target.closest( '.bw-editor-note' ) ) return;
+			hideEditorNote();
+			recordTracksEvent( 'wpcom_write_editor_note_dismissed', {
+				action: 'clicked_away',
+				source: state.source || '',
+			} );
+		};
+		setTimeout( () => {
+			// Escape could already have closed the note in the meantime.
+			if ( editorNoteCloseHandler ) {
+				document.addEventListener( 'click', editorNoteCloseHandler );
+			}
+		}, 0 );
 	}
 
 	// Populate relative dates in the post picker draft list.
@@ -6650,6 +6558,7 @@ window.addEventListener( 'pagehide', () => {
 // published post). Attached at the document level so the shortcut works
 // regardless of which field has focus.
 document.addEventListener( 'keydown', event => {
+	if ( ! event.isTrusted ) return;
 	if ( event.key?.toLowerCase() !== 's' ) return;
 	if ( ! ( event.ctrlKey || event.metaKey ) ) return;
 	if ( event.shiftKey || event.altKey ) return;
@@ -6660,9 +6569,9 @@ document.addEventListener( 'keydown', event => {
 	event.preventDefault();
 	const { actions } = store( 'wpcom-write' );
 	if ( state.isPublishedPost ) {
-		actions.publish();
+		actions.publish( TRUSTED_INTERNAL );
 	} else {
-		actions.saveDraft();
+		actions.saveDraft( TRUSTED_INTERNAL );
 	}
 } );
 

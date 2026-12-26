@@ -1,21 +1,29 @@
 /**
  * External dependencies
  */
-import { useSiteHomeUrl, type StatsTopPostsComparisonItem } from '@jetpack-premium-analytics/data';
+import {
+	useSiteHomeUrl,
+	type PostThumbnailUrls,
+	type StatsTopPostsComparisonItem,
+} from '@jetpack-premium-analytics/data';
 import { render, screen } from '@testing-library/react';
+import { page as pageIcon, post as postIcon } from '@wordpress/icons';
+import { useMemo } from 'react';
 /**
  * Internal dependencies
  */
 import { setMockRouteSearch } from '../../../../tests/js/route-test-utils';
 import {
-	buildArchiveCsvRows,
-	buildArchiveRows,
 	getArchivesFields,
 	getPostsFields,
-	type ArchiveRow,
+	PostThumbnailUrlsContext,
+	usePostTitleLinks,
 } from './fields';
+import type { ArchiveRow } from '@jetpack-premium-analytics/widgets-toolkit';
 
 jest.mock( '@jetpack-premium-analytics/data', () => ( {
+	getPostReportKind: () => 'post',
+	isPostDetailAvailable: () => true,
 	useSiteHomeUrl: jest.fn(),
 } ) );
 
@@ -29,9 +37,19 @@ jest.mock( '@wordpress/route', () => {
 	return mockWordPressRoute;
 } );
 
-setMockRouteSearch( { from: '2026-03-01', to: '2026-03-10', interval: 'day' } );
+/**
+ * Read an icon's SVG path, since `@wordpress/icons` exports elements with no name to compare.
+ *
+ * @param root - The element holding the icon.
+ * @return The first path's `d` attribute.
+ */
+function glyphPath( root: Element ) {
+	return root.querySelector( 'path' )?.getAttribute( 'd' );
+}
 
 const mockUseSiteHomeUrl = useSiteHomeUrl as jest.MockedFunction< typeof useSiteHomeUrl >;
+
+const NO_TITLE_LINKS = { detailSearch: {} };
 
 const homepage: StatsTopPostsComparisonItem = {
 	id: 0,
@@ -42,23 +60,59 @@ const homepage: StatsTopPostsComparisonItem = {
 };
 
 /**
- * Mount the posts title field's render component for a table row.
+ * Mount one posts field's render component for a table row.
  *
- * @param item - The top-posts row to render the title cell for.
+ * @param fieldId       - The posts field to render.
+ * @param item          - The top-posts row to render the cell for.
+ * @param thumbnailUrls - Thumbnail URLs keyed by post ID.
  * @return The Testing Library render result.
  */
-function renderTitleField( item: StatsTopPostsComparisonItem ) {
-	const field = getPostsFields( false, 'posts-pages' ).find(
-		candidate => candidate.id === 'title'
-	);
-	// eslint-disable-next-line testing-library/render-result-naming-convention -- `render` here is the DataViews field render component, not RTL's render result.
-	const TitleField = field?.render;
+type PostsFieldCellProps = {
+	fieldId: 'title' | 'thumbnail';
+	item: StatsTopPostsComparisonItem;
+};
 
-	if ( ! field || ! TitleField ) {
-		throw new Error( 'Posts title field render callback is unavailable' );
+/**
+ * Resolve the title links the way the report page does, then render one posts field's cell.
+ *
+ * @param props         - The cell props.
+ * @param props.fieldId - The posts field to render.
+ * @param props.item    - The top-posts row to render the cell for.
+ * @return The field cell.
+ */
+function PostsFieldCell( { fieldId, item }: PostsFieldCellProps ) {
+	// Memoized as the report page does, so a re-render reaches the same cell renderers.
+	const titleLinks = usePostTitleLinks( 'posts-pages' );
+	const fields = useMemo( () => getPostsFields( false, titleLinks ), [ titleLinks ] );
+	const field = fields.find( candidate => candidate.id === fieldId );
+	// eslint-disable-next-line testing-library/render-result-naming-convention -- `render` here is the DataViews field render component, not RTL's render result.
+	const FieldRender = field?.render;
+
+	if ( ! field || ! FieldRender ) {
+		throw new Error( `Posts ${ fieldId } field render callback is unavailable` );
 	}
 
-	return render( <TitleField item={ item } field={ field as never } /> );
+	return <FieldRender item={ item } field={ field as never } />;
+}
+
+/**
+ * Mount one posts field's render component for a table row.
+ *
+ * @param fieldId       - The posts field to render.
+ * @param item          - The top-posts row to render the cell for.
+ * @param thumbnailUrls - Thumbnail URLs keyed by post ID.
+ * @return The Testing Library render result.
+ */
+function renderPostsField(
+	fieldId: 'title' | 'thumbnail',
+	item: StatsTopPostsComparisonItem,
+	thumbnailUrls: PostThumbnailUrls = {}
+) {
+	return render(
+		<PostThumbnailUrlsContext.Provider value={ thumbnailUrls }>
+			<PostsFieldCell fieldId={ fieldId } item={ item } />
+		</PostThumbnailUrlsContext.Provider>
+	);
 }
 
 /**
@@ -87,7 +141,7 @@ function renderArchiveTitleField( item: ArchiveRow ) {
  * @return The Testing Library render result.
  */
 function renderPostViewsField( item: StatsTopPostsComparisonItem, withComparison = false ) {
-	const field = getPostsFields( withComparison, 'posts-pages' ).find(
+	const field = getPostsFields( withComparison, NO_TITLE_LINKS ).find(
 		candidate => candidate.id === 'views'
 	);
 	// eslint-disable-next-line testing-library/render-result-naming-convention -- `render` here is the DataViews field render component, not RTL's render result.
@@ -122,12 +176,44 @@ function renderArchiveViewsField( item: ArchiveRow, withComparison = false ) {
 describe( 'posts title field', () => {
 	beforeEach( () => {
 		mockUseSiteHomeUrl.mockReset();
+		setMockRouteSearch( { from: '2026-03-01', to: '2026-03-10', interval: 'day' } );
+	} );
+
+	it( 'renders the post thumbnail', () => {
+		renderPostsField(
+			'thumbnail',
+			{
+				id: 42,
+				label: 'Hello world',
+				views: 12,
+				link: 'https://example.com/hello-world/',
+				type: 'post',
+			},
+			{ 42: 'https://example.com/thumb.jpg' }
+		);
+
+		expect( screen.getByRole( 'presentation' ) ).toHaveAttribute(
+			'src',
+			'https://example.com/thumb.jpg'
+		);
+	} );
+
+	it.each( [
+		[ 'page', pageIcon ],
+		[ 'post', postIcon ],
+		[ 'homepage', postIcon ],
+	] )( 'renders the matching icon for a %s row without a thumbnail', ( type, icon ) => {
+		renderPostsField( 'thumbnail', { ...homepage, type } );
+
+		expect( glyphPath( screen.getByTestId( 'report-thumbnail-placeholder' ) ) ).toBe(
+			glyphPath( render( icon ).container )
+		);
 	} );
 
 	it( 'links the homepage row to the site home URL', () => {
 		mockUseSiteHomeUrl.mockReturnValue( 'https://example.com/' );
 
-		renderTitleField( homepage );
+		renderPostsField( 'title', homepage );
 
 		// The homepage has no post-detail page, so its title is the outbound link
 		// and carries the external-link marker.
@@ -136,13 +222,12 @@ describe( 'posts title field', () => {
 		} );
 		expect( link ).toHaveAttribute( 'href', 'https://example.com/' );
 		expect( link ).toHaveAttribute( 'target', '_blank' );
-		expect( link ).toHaveAttribute( 'rel', 'noopener noreferrer' );
 	} );
 
 	it( 'renders plain text when the site home URL is unavailable', () => {
 		mockUseSiteHomeUrl.mockReturnValue( undefined );
 
-		renderTitleField( homepage );
+		renderPostsField( 'title', homepage );
 
 		expect( screen.getByText( 'Homepage (Latest posts)' ) ).toBeInTheDocument();
 		expect( screen.queryByRole( 'link' ) ).not.toBeInTheDocument();
@@ -162,7 +247,7 @@ describe( 'posts title field', () => {
 	} );
 
 	it( 'drills a row with a post ID into the post detail page, carrying the date range', () => {
-		renderTitleField( {
+		renderPostsField( 'title', {
 			id: 42,
 			label: 'Hello world',
 			views: 12,
@@ -174,7 +259,7 @@ describe( 'posts title field', () => {
 		const href = link.getAttribute( 'href' ) ?? '';
 		const search = new URL( href, 'https://example.com' ).searchParams;
 
-		expect( href ).toContain( '/post/42' );
+		expect( href ).toContain( '/report/post/42' );
 		// The detail page must open on the range the report is showing, not
 		// reseed its own defaults.
 		expect( search.get( 'from' ) ).toBe( '2026-03-01' );
@@ -188,27 +273,19 @@ describe( 'posts title field', () => {
 		expect( search.get( 'ref_section' ) ).toBe( 'posts-pages' );
 	} );
 
-	// Guards against a malformed row linking to `/post/undefined`.
-	it( 'renders a row with no post ID and no URL as plain text rather than a broken link', () => {
-		renderTitleField( { label: 'Uncategorized', views: 3, link: null, type: 'post' } );
-
-		expect( screen.getByText( 'Uncategorized' ) ).toBeInTheDocument();
-		expect( screen.queryByRole( 'link' ) ).not.toBeInTheDocument();
-	} );
-
-	it( 'falls back to the public URL when a row has no post ID', () => {
-		renderTitleField( {
-			label: 'Uncategorized',
-			views: 3,
-			link: 'https://example.com/uncategorized/',
+	it( 'shows a post title that changes while its row stays mounted', () => {
+		const post: StatsTopPostsComparisonItem = {
+			id: 42,
+			label: 'Hello world',
+			views: 12,
+			link: 'https://example.com/hello-world/',
 			type: 'post',
-		} );
+		};
+		const { rerender } = render( <PostsFieldCell fieldId="title" item={ post } /> );
 
-		const link = screen.getByRole( 'link', {
-			name: 'Uncategorized(opens in a new tab)',
-		} );
-		expect( link ).toHaveAttribute( 'href', 'https://example.com/uncategorized/' );
-		expect( link ).toHaveAttribute( 'target', '_blank' );
+		rerender( <PostsFieldCell fieldId="title" item={ { ...post, label: 'Hello again' } } /> );
+
+		expect( screen.getByRole( 'link', { name: 'Hello again' } ) ).toBeInTheDocument();
 	} );
 
 	it( 'shows the archives views delta when comparison is enabled', () => {
@@ -229,6 +306,18 @@ describe( 'posts title field', () => {
 } );
 
 describe( 'archive rows', () => {
+	it( 'renders a group row at the same weight as its children', () => {
+		renderArchiveTitleField( {
+			id: 'tags-0',
+			label: 'Tags',
+			views: 42,
+			isGroup: true,
+		} );
+
+		expect( screen.getByText( 'Tags' ) ).toBeInTheDocument();
+		expect( screen.queryByRole( 'strong' ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'renders an archive with an unsafe URL as plain text', () => {
 		renderArchiveTitleField( {
 			id: 'search-0',
@@ -242,7 +331,7 @@ describe( 'archive rows', () => {
 		expect( screen.queryByRole( 'link' ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'shows an external-link icon for linked archive rows', () => {
+	it( 'links an archive row out to its URL with an external-link icon', () => {
 		renderArchiveTitleField( {
 			id: 'tag-analytics',
 			label: 'analytics',
@@ -252,128 +341,8 @@ describe( 'archive rows', () => {
 		} );
 
 		const link = screen.getByRole( 'link', { name: /analytics.*opens in a new tab/i } );
+		expect( link ).toHaveAttribute( 'href', 'https://example.com/tag/analytics/' );
 		expect( link ).toHaveAttribute( 'target', '_blank' );
-		expect( link ).toHaveAttribute( 'rel', 'noopener noreferrer' );
 		expect( screen.getByRole( 'img', { name: '(opens in a new tab)' } ) ).toBeInTheDocument();
-	} );
-
-	it( 'falls back to Untitled for an archive row with an empty label', () => {
-		expect( buildArchiveRows( [ { label: '', value: 5, children: null } ] )[ 0 ].label ).toBe(
-			'Untitled'
-		);
-	} );
-
-	it( 'gives every archive type the API returns a human-readable group label', () => {
-		const archiveTypes = [
-			'author',
-			'cat',
-			'date',
-			'err',
-			'home',
-			'multiple',
-			'other',
-			'post_type',
-			'search',
-			'tag',
-			'tax',
-			// An archive type added after this ships falls back to its key,
-			// capitalized — the API sends some of these shouty.
-			'FEED',
-		];
-
-		expect(
-			buildArchiveRows(
-				archiveTypes.map( archiveType => ( { label: archiveType, value: 5, children: null } ) )
-			).map( row => row.label )
-		).toEqual( [
-			'Authors',
-			'Categories',
-			'Dates',
-			'Error',
-			'Homepage (Latest posts)',
-			'Aggregated',
-			'Others',
-			'Post types',
-			'Searches',
-			'Tags',
-			'Taxonomies',
-			'Feed',
-		] );
-	} );
-
-	it( 'qualifies a nested archive row with its full ancestor path for export', () => {
-		const rows = buildArchiveRows( [
-			{
-				label: 'tax',
-				value: 30,
-				children: [
-					{
-						label: 'post_tag',
-						value: 30,
-						children: [
-							{
-								label: 'Analytics',
-								value: 30,
-								link: 'https://example.com/tag/analytics/',
-								children: null,
-							},
-						],
-					},
-				],
-			},
-		] );
-
-		expect( buildArchiveCsvRows( rows ).map( row => row.label ) ).toEqual( [
-			'Taxonomies',
-			'Taxonomies > Post tag',
-			'Taxonomies > Post tag > Analytics',
-		] );
-	} );
-
-	it( 'preserves the archive hierarchy and uses standard archive labels', () => {
-		expect(
-			buildArchiveRows( [
-				{
-					label: 'tax',
-					value: 30,
-					children: [
-						{
-							label: 'post_tag',
-							value: 30,
-							children: [
-								{
-									label: 'Analytics',
-									value: 30,
-									link: 'https://example.com/tag/analytics/',
-									children: null,
-								},
-							],
-						},
-					],
-				},
-			] )
-		).toEqual( [
-			{
-				id: 'tax-0',
-				label: 'Taxonomies',
-				views: 30,
-				isGroup: true,
-			},
-			{
-				id: 'tax-0-0',
-				parentId: 'tax-0',
-				label: 'Post tag',
-				views: 30,
-				isGroup: true,
-			},
-			{
-				id: 'tax-0-0-0',
-				parentId: 'tax-0-0',
-				label: 'Analytics',
-				views: 30,
-				link: 'https://example.com/tag/analytics/',
-				isGroup: false,
-			},
-		] );
 	} );
 } );

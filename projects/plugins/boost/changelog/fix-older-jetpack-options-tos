@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Fix a fatal error when activating Boost with WP-CLI on sites where another plugin, such as an older WooCommerce, loads an older version of the Jetpack connection.

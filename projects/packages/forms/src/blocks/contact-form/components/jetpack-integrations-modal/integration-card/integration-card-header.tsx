@@ -6,7 +6,6 @@ import jetpackAnalytics from '@automattic/jetpack-analytics';
  * Internal dependencies
  */
 import {
-	Animate,
 	CardHeader,
 	Icon,
 	ToggleControl,
@@ -139,16 +138,12 @@ const IntegrationCardHeader = ( {
 						) }
 						{ /* Show skeleton badge while loading status */ }
 						{ __isPartial && (
-							<Animate type="loading">
-								{ ( { className } ) => (
-									<Badge
-										intent="draft"
-										className={ clsx( 'integration-card__plugin-badge', className ) }
-									>
-										{ ' ' /* intentionally left blank */ }
-									</Badge>
-								) }
-							</Animate>
+							<Badge
+								intent="draft"
+								className="integration-card__plugin-badge integration-card__plugin-badge--loading"
+							>
+								{ ' ' /* intentionally left blank */ }
+							</Badge>
 						) }
 						{ showPluginAction && (
 							<Badge

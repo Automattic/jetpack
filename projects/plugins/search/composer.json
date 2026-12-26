@@ -1,8 +1,8 @@
 {
 	"name": "automattic/jetpack-search-plugin",
 	"description": "A cloud-powered replacement for WordPress' search.",
-	"type": "wordpress-plugin",
 	"license": "GPL-2.0-or-later",
+	"type": "wordpress-plugin",
 	"require": {
 		"automattic/jetpack-activity-log": "@dev",
 		"automattic/jetpack-autoloader": "@dev",
@@ -19,20 +19,6 @@
 		"automattic/phpunit-select-config": "@dev",
 		"yoast/phpunit-polyfills": "^4.0.0"
 	},
-	"autoload": {
-		"classmap": [
-			"src/"
-		]
-	},
-	"scripts": {
-		"phpunit": [
-			"phpunit-select-config phpunit.#.xml.dist --colors=always"
-		],
-		"test-php": "@composer phpunit",
-		"test-php-coverage": "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\"",
-		"build-production": "pnpm run build-production",
-		"build-development": "pnpm run build"
-	},
 	"repositories": [
 		{
 			"type": "path",
@@ -44,29 +30,42 @@
 	],
 	"minimum-stability": "dev",
 	"prefer-stable": true,
+	"autoload": {
+		"classmap": [
+			"src/"
+		]
+	},
+	"config": {
+		"allow-plugins": {
+			"automattic/jetpack-autoloader": true,
+			"automattic/jetpack-composer-plugin": true
+		},
+		"autoloader-suffix": "b462338fb66be23595d68a93345c9e3d_jetpack_searchⓥ9_1_0",
+		"sort-packages": true
+	},
 	"extra": {
-		"mirror-repo": "Automattic/jetpack-search-plugin",
 		"autorelease": true,
 		"autotagger": {
 			"v": false
 		},
-		"release-branch-prefix": "search",
-		"wp-plugin-slug": "jetpack-search",
-		"wp-svn-autopublish": true,
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/jetpack-search-plugin/compare/${old}...${new}"
 		},
+		"mirror-repo": "Automattic/jetpack-search-plugin",
+		"release-branch-prefix": "search",
 		"version-constants": {
 			"JETPACK_SEARCH_PLUGIN__VERSION": "jetpack-search.php"
-		}
+		},
+		"wp-plugin-slug": "jetpack-search",
+		"wp-svn-autopublish": true
 	},
-	"config": {
-		"sort-packages": true,
-		"autoloader-suffix": "b462338fb66be23595d68a93345c9e3d_jetpack_searchⓥ7_1_0",
-		"allow-plugins": {
-			"automattic/jetpack-autoloader": true,
-			"automattic/jetpack-composer-plugin": true,
-			"roots/wordpress-core-installer": true
-		}
+	"scripts": {
+		"build-development": "pnpm run build",
+		"build-production": "pnpm run build-production",
+		"phpunit": [
+			"phpunit-select-config phpunit.#.xml.dist --colors=always"
+		],
+		"test-php": "@composer phpunit",
+		"test-php-coverage": "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\""
 	}
 }

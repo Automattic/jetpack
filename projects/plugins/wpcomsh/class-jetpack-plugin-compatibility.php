@@ -45,7 +45,6 @@ class Jetpack_Plugin_Compatibility {
 		// Backup.
 		'backwpup/backwpup.php'                           => '"backwpup" has been deactivated, WordPress.com handles managing your site backups for you.',
 		'backwpup-pro/backwpup.php'                       => '"backwpup-pro" has been deactivated, WordPress.com handles managing your site backups for you.',
-		'duplicator/duplicator.php'                       => '"duplicator" has been deactivated, it deletes data necessary to manage your site and is not supported on WordPress.com.',
 		'jetpack-backup/jetpack-backup.php'               => '"jetpack-backup" has been deactivated, WordPress.com handles managing your site backups for you.',
 		'siteground-migrator/siteground-migrator.php'     => '"siteground-migrator" has been deactivated, WordPress.com handles managing your site backups for you.',
 		'wp-backitup/wp-backitup.php'                     => '"wp-backitup" has been deactivated, WordPress.com handles managing your site backups for you.',
@@ -79,7 +78,6 @@ class Jetpack_Plugin_Compatibility {
 		'wp-rss-feed-to-post/wp-rss-feed-to-post.php'     => '"wp-rss-feed-to-post" has been deactivated, it is known to cause severe database performance issues and is not supported.',
 		'wp-rss-wordai/wp-rss-wordai.php'                 => '"wp-rss-wordai" has been deactivated, it is known to cause severe database performance issues and is not supported.',
 		'wp-session-manager/wp-session-manager.php'       => '"wp-session-manager" has been deactivated, it is known to cause severe database performance issues and is not supported.',
-		'wp-slimstat/wp-slimstat.php'                     => '"wp-slimstat" has been deactivated, plugins that insert or update the database on page load can cause severe performance issues for your site and are not supported.',
 		'WPRobot5/wprobot.php'                            => '"WPRobot5" has been deactivated, plugins that insert or update the database on page load can cause severe performance issues for your site and are not supported.',
 
 		// Security.
@@ -144,24 +142,6 @@ class Jetpack_Plugin_Compatibility {
 		add_filter( 'plugin_install_action_links', array( $this, 'disable_plugin_install_link' ), 10, 2 );
 		// Print any notices about plugin deactivation.
 		add_action( 'admin_notices', array( $this, 'incompatible_plugin_notices' ) );
-		// Disable My Jetpack page.
-		add_filter(
-			'jetpack_my_jetpack_should_initialize',
-			function () {
-				$has_override = has_filter( 'pre_option_wpcom_admin_interface', 'wpcom_admin_interface_pre_get_option' );
-				remove_filter( 'pre_option_wpcom_admin_interface', 'wpcom_admin_interface_pre_get_option' );
-				$should_init = get_option( 'wpcom_admin_interface' ) === 'wp-admin';
-				if ( $has_override ) {
-					add_filter( 'pre_option_wpcom_admin_interface', 'wpcom_admin_interface_pre_get_option' );
-				}
-
-				if ( ! $should_init && class_exists( '\Automattic\Jetpack\My_Jetpack\Initializer' ) ) {
-					// My Jetpack REST API endpoints are used for more than just My Jetpack UI.
-					add_action( 'rest_api_init', array( '\Automattic\Jetpack\My_Jetpack\Initializer', 'register_rest_endpoints' ) ); // @phan-suppress-current-line PhanUndeclaredClassInCallable
-				}
-				return $should_init;
-			}
-		);
 	}
 
 	/**

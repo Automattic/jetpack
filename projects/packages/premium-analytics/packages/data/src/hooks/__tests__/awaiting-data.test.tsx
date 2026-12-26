@@ -1,7 +1,7 @@
 /**
  * External dependencies
  */
-import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 /**
@@ -80,20 +80,36 @@ describe( 'isAwaitingData', () => {
 	}
 
 	beforeEach( () => {
+		jest.useFakeTimers();
 		renders.length = 0;
 		client = new QueryClient( {
 			defaultOptions: { queries: { staleTime: STALE_TIME, retry: false } },
 		} );
 	} );
 
-	it( 'is true on a first load, when there is nothing on screen at all', async () => {
-		render( wrap( <Host /> ) );
-
-		expect( read( 'shown' ) ).toBe( '—' );
-		expect( read( 'awaiting' ) ).toBe( 'true' );
-
-		await settleOn( 'january' );
+	afterEach( () => {
+		jest.useRealTimers();
 	} );
+
+	it.each( [
+		[ 'online', true ],
+		[ 'offline', false ],
+	] )(
+		'is true on a first load %s, when there is nothing on screen at all',
+		async ( _, online ) => {
+			try {
+				onlineManager.setOnline( online );
+				render( wrap( <Host /> ) );
+
+				expect( read( 'shown' ) ).toBe( '—' );
+				expect( read( 'awaiting' ) ).toBe( 'true' );
+			} finally {
+				onlineManager.setOnline( true );
+			}
+
+			await settleOn( 'january' );
+		}
+	);
 
 	it( 'is true through a range change, while the previous range is still on screen', async () => {
 		render( wrap( <Host /> ) );
@@ -168,6 +184,26 @@ describe( 'isAwaitingData', () => {
 		expect( renders.filter( frame => frame.isPlaceholderData && ! frame.awaiting ) ).toEqual( [] );
 	} );
 
+	it( 'is true while a range change is paused offline (WOOA7S-2543)', async () => {
+		render( wrap( <Host /> ) );
+		await settleOn( 'january' );
+
+		try {
+			onlineManager.setOnline( false );
+			await act( async () => {
+				setRange( 'february' );
+			} );
+
+			expect( read( 'shown' ) ).toBe( 'january' );
+			expect( read( 'fetching' ) ).toBe( 'false' );
+			expect( read( 'awaiting' ) ).toBe( 'true' );
+		} finally {
+			onlineManager.setOnline( true );
+		}
+
+		await settleOn( 'february' );
+	} );
+
 	// The stuck-skeleton bug: switching a query off changes its params in the same
 	// render, leaving placeholder data no fetch will ever replace.
 	it( 'stays false for a disabled query left holding placeholder data', async () => {
@@ -185,6 +221,8 @@ describe( 'isAwaitingData', () => {
 	// `refetch()` deliberately ignores `enabled`, so a switched-off query can still
 	// have a real request in flight.
 	it( 'is true while a switched-off query is refetching by hand', async () => {
+		// Real timers: nothing advances the fake clock while the test awaits the fetch.
+		jest.useRealTimers();
 		render( wrap( <Probe range="january" enabled={ false } /> ) );
 
 		expect( read( 'awaiting' ) ).toBe( 'false' );

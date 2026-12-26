@@ -1,4 +1,7 @@
+import { Stack } from '@jetpack-premium-analytics/externals';
+import { search } from '@jetpack-premium-analytics/icons';
 import { withChartTheme } from '../../../stories/with-chart-theme';
+import { ChartEmptyState } from '../../chart-empty-state';
 import { MetricTabsChart, type MetricTab } from '../metric-tabs-chart';
 import { MetricTabsChartSkeleton } from '../metric-tabs-chart-skeleton';
 import type { Decorator, Meta, StoryObj } from '@storybook/react';
@@ -26,7 +29,9 @@ const PREVIOUS_DATES = [
 	new Date( '2026-05-31' ),
 ];
 
-/** Pair a value series with a set of dates. */
+/**
+ * Pair a value series with a set of dates.
+ */
 const points = ( dates: Date[], values: number[] ) =>
 	dates.map( ( date, index ) => ( { date, value: values[ index ] } ) );
 
@@ -61,29 +66,26 @@ const withCanvas: Decorator = Story => (
 	</div>
 );
 
-const WidgetCard = ( {
-	width,
-	height,
-	children,
-}: {
+type WidgetCardProps = {
 	width: string;
 	height: string;
 	children: React.ReactNode;
-} ) => (
-	<div
+};
+
+const WidgetCard = ( { width, height, children }: WidgetCardProps ) => (
+	<Stack
+		direction="column"
 		style={ {
 			width,
 			height,
 			border: '1px solid var(--wpds-color-stroke-surface-neutral-weak)',
 			borderRadius: 'var(--wpds-border-radius-md)',
 			background: 'var(--wpds-color-background-surface-neutral)',
-			display: 'flex',
-			flexDirection: 'column',
 			overflow: 'hidden',
 		} }
 	>
 		<div style={ { position: 'relative', flex: 1, minHeight: 0 } }>{ children }</div>
-	</div>
+	</Stack>
 );
 
 const meta = {
@@ -95,7 +97,7 @@ const meta = {
 		docs: {
 			description: {
 				component:
-					'A metric switcher over a comparative chart: selectable cards (value + period-over-period delta), and the selected metric drawn with its previous-period overlay. `chartType` picks the mark — a current line with a dashed previous-period overlay, or bars with a translucent previous-period shadow. A metric naming another through `counterpartKey` draws it alongside, hidden until the reader reveals it from the legend. Shared by the subscribers and traffic charts.',
+					"A metric switcher over a comparative chart: selectable cards (value + period-over-period delta), and the selected metric drawn with its previous-period overlay. `chartType` picks the mark: a current line with a dashed previous-period overlay, or bars with the previous period in gray in a slot beside the current one. A metric naming another through `counterpartKey` draws it alongside, visible from the start unless `counterpartHidden` is set. As bars, the smaller metric of the pair is drawn inside the larger one's bar. Shared by the subscribers and traffic charts.",
 			},
 		},
 	},
@@ -126,6 +128,18 @@ export const SingleMetric: Story = {
 };
 
 /**
+ * A host title that already names the metric can hide the repeated visual
+ * label while the chart and accessible headline keep the metric's name.
+ */
+export const SingleMetricWithoutLabel: Story = {
+	args: {
+		metrics: [ { ...METRICS[ 0 ], previousValue: undefined, previous: undefined } ],
+		dataFormat: DATA_FORMAT,
+		hideSingleMetricLabel: true,
+	},
+};
+
+/**
  * The same metrics drawn as bars, with the previous period as the translucent
  * shadow bar behind each current-period bar.
  */
@@ -135,9 +149,9 @@ export const Bars: Story = {
 
 /**
  * Metrics that name each other as `counterpartKey` are drawn together: the
- * selected one solid, the other struck through in the legend and hidden until
- * clicked. Selecting the other card swaps the roles, and revealing a metric
- * brings its previous-period overlay with it.
+ * selected one solid and the other beside it, both toggled from the legend.
+ * Selecting the other card swaps the roles, and hiding a metric takes its
+ * previous-period overlay with it.
  */
 export const PairedMetrics: Story = {
 	args: { metrics: PAIRED_METRICS, dataFormat: DATA_FORMAT },
@@ -148,6 +162,60 @@ export const PairedMetrics: Story = {
  */
 export const PairedMetricsAsBars: Story = {
 	args: { metrics: PAIRED_METRICS, dataFormat: DATA_FORMAT, chartType: 'bar' },
+};
+
+/**
+ * `tooltipMetrics="all"`: hovering reads out every metric at that date, not only
+ * the drawn one, as the WordAds chart does with ads served, CPM and revenue.
+ */
+export const AllMetricsInTooltip: Story = {
+	args: { metrics: METRICS, dataFormat: DATA_FORMAT, tooltipMetrics: 'all' },
+};
+
+/**
+ * A window with no readings: the cards keep their zeros and the plot shows the `empty` content instead of a flat zero line.
+ */
+export const Empty: Story = {
+	args: {
+		metrics: METRICS.map( metric => ( {
+			...metric,
+			value: 0,
+			previousValue: undefined,
+			current: metric.current.map( point => ( { ...point, value: 0 } ) ),
+			previous: undefined,
+		} ) ),
+		dataFormat: DATA_FORMAT,
+		empty: (
+			<ChartEmptyState icon={ search } text="We couldn’t find results for this time period." />
+		),
+	},
+};
+
+/**
+ * A metric that carries a message: its card shows the icon, the title and the badge where the value would be, and its chart area the description over the action in place of the chart.
+ */
+export const MetricWithMessage: Story = {
+	args: {
+		metrics: [
+			METRICS[ 0 ],
+			{
+				...METRICS[ 1 ],
+				value: null,
+				previousValue: undefined,
+				current: [],
+				previous: undefined,
+				message: {
+					icon: 'jpa/lock',
+					title: 'Unavailable',
+					badge: 'Preview',
+					description: 'This metric is not available for the selected period.',
+					action: { label: 'Learn more', href: 'https://example.com/learn-more' },
+				},
+			},
+		],
+		dataFormat: DATA_FORMAT,
+		defaultMetricKey: 'paid',
+	},
 };
 
 type SkeletonStory = StoryObj< typeof MetricTabsChartSkeleton >;
@@ -169,7 +237,7 @@ export const SkeletonShortTile: SkeletonStory = {
 };
 
 /**
- * On a short tile the chart degrades to a sparkline — dropping its axis, grid,
+ * On a short tile the chart degrades to a sparkline — dropping its axes, grid,
  * and legend — instead of squashing its labels, while the metric cards stay.
  */
 export const Compact: Story = {

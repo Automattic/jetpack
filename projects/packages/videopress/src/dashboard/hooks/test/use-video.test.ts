@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { getApiFetchMock, mockApiFetch } from '../../test-utils/mock-api-fetch';
 import { createTestQueryClient, createTestWrapper } from '../../test-utils/query-client-wrapper';
 import { useInvalidateVideo, useVideo } from '../use-video';
@@ -122,14 +122,57 @@ describe( 'useVideo', () => {
 		expect( ( result.current.error as Error ).message ).toBe( 'not found' );
 	} );
 
-	it( 'does not fetch when the id is empty', async () => {
-		const fetchMock = mockApiFetch( async () => ( { id: 1 } ) );
+	it.each( [
+		[ 42, [ '/wp/v2/media/42', '/wp/v2/media/42' ], false ],
+		[ '42', [ '/wp/v2/media/42', '/wp/v2/media/42' ], false ],
+		[ '', [], false ],
+		[ 0, [], false ],
+		[ -42, [], true ],
+		[ 4.2, [], true ],
+		[ 'abc', [], true ],
+		[ '42/..', [], true ],
+		[ '../42', [], true ],
+		[ '..', [], true ],
+		[ '42%2F..', [], true ],
+		[ '42?a=b', [], true ],
+		[ '42#a', [], true ],
+	] )( 'loads and refetches ID %p from %j', async ( id, paths, isError ) => {
+		const fetchMock = mockApiFetch( async () => ( { id: 42 } ) );
 
-		const { result } = renderHook( () => useVideo( '' ), { wrapper: createTestWrapper() } );
+		const { result } = renderHook( () => useVideo( id ), { wrapper: createTestWrapper() } );
 
 		await waitFor( () => expect( result.current.isLoading ).toBe( false ) );
-		expect( result.current.video ).toBeUndefined();
-		expect( fetchMock ).not.toHaveBeenCalled();
+		expect( result.current.isError ).toBe( isError );
+		await act( () => result.current.refetch() );
+		expect( fetchMock.mock.calls.map( ( [ options ] ) => options.path ) ).toEqual( paths );
+	} );
+
+	it( 'polls a new attachment through registration and stops when it is playable', async () => {
+		jest.useFakeTimers();
+		try {
+			const fetchMock = mockApiFetch( async () => ( { id: 42 } ) );
+			const { result, unmount } = renderHook( () => useVideo( 42, { pollForRegistration: true } ), {
+				wrapper: createTestWrapper(),
+			} );
+			await waitFor( () => expect( result.current.video?.type ).toBe( 'local' ) );
+			fetchMock.mockResolvedValue( {
+				id: 42,
+				jetpack_videopress: { guid: 'g' },
+				media_details: { videopress: { finished: true, poster: 'https://example.com/poster.jpg' } },
+			} );
+			await act( async () => {
+				await jest.advanceTimersByTimeAsync( 5_001 );
+			} );
+			await waitFor( () => expect( result.current.video?.type ).toBe( 'videopress' ) );
+			const calls = fetchMock.mock.calls.length;
+			await act( async () => {
+				await jest.advanceTimersByTimeAsync( 10_000 );
+			} );
+			expect( fetchMock ).toHaveBeenCalledTimes( calls );
+			unmount();
+		} finally {
+			jest.useRealTimers();
+		}
 	} );
 } );
 

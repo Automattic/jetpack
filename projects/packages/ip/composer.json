@@ -1,30 +1,18 @@
 {
 	"name": "automattic/jetpack-ip",
 	"description": "Utilities for working with IP addresses.",
-	"type": "jetpack-library",
 	"license": "GPL-2.0-or-later",
+	"type": "jetpack-library",
 	"require": {
 		"php": ">=7.4"
 	},
 	"require-dev": {
+		"automattic/phpunit-select-config": "@dev",
 		"brain/monkey": "^2.6.2",
-		"yoast/phpunit-polyfills": "^4.0.0",
-		"automattic/phpunit-select-config": "@dev"
+		"yoast/phpunit-polyfills": "^4.0.0"
 	},
 	"suggest": {
 		"automattic/jetpack-autoloader": "Allow for better interoperability with other plugins that use this package."
-	},
-	"autoload": {
-		"classmap": [
-			"src/"
-		]
-	},
-	"scripts": {
-		"phpunit": [
-			"phpunit-select-config phpunit.#.xml.dist --colors=always"
-		],
-		"test-php": "@composer phpunit",
-		"test-php-coverage": "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\""
 	},
 	"repositories": [
 		{
@@ -37,18 +25,29 @@
 	],
 	"minimum-stability": "dev",
 	"prefer-stable": true,
+	"autoload": {
+		"classmap": [
+			"src/"
+		]
+	},
 	"extra": {
-		"autotagger": true,
-		"mirror-repo": "Automattic/jetpack-ip",
+		"branch-alias": {
+			"dev-trunk": "0.8.x-dev"
+		},
 		"changelogger": {
 			"link-template": "https://github.com/automattic/jetpack-ip/compare/v${old}...v${new}"
 		},
-		"branch-alias": {
-			"dev-trunk": "0.6.x-dev"
-		},
+		"mirror-repo": "Automattic/jetpack-ip",
 		"textdomain": "jetpack-ip",
 		"version-constants": {
 			"::PACKAGE_VERSION": "src/class-utils.php"
 		}
+	},
+	"scripts": {
+		"phpunit": [
+			"phpunit-select-config phpunit.#.xml.dist --colors=always"
+		],
+		"test-php": "@composer phpunit",
+		"test-php-coverage": "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\""
 	}
 }

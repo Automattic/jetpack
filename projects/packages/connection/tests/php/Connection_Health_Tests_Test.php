@@ -7,9 +7,11 @@
 
 namespace Automattic\Jetpack\Connection;
 
+use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Status\Cache as StatusCache;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use WorDBless\Options as WorDBless_Options;
 use WorDBless\Users as WorDBless_Users;
@@ -48,9 +50,11 @@ class Connection_Health_Tests_Test extends TestCase {
 		WorDBless_Options::init()->clear_options();
 		( new Manager() )->reset_connection_status();
 		StatusCache::clear();
+		Constants::clear_constants();
 		unset( $_SERVER['SERVER_PORT'], $_SERVER['HTTP_X_FORWARDED_PORT'], $_SERVER['HTTPS'] );
 		remove_all_filters( 'pre_http_request' );
 		remove_all_filters( 'jetpack_offline_mode' );
+		remove_all_filters( 'jetpack_is_in_safe_mode' );
 		remove_all_filters( 'jetpack_debugger_run_self_test' );
 		remove_all_filters( 'jetpack_connection_reconnect_url' );
 		remove_all_filters( 'jetpack_connection_support_url' );
@@ -89,8 +93,6 @@ class Connection_Health_Tests_Test extends TestCase {
 		$this->assertArrayHasKey( 'test__check_if_connected', $tests );
 		$this->assertArrayHasKey( 'test__master_user_exists_on_site', $tests );
 		$this->assertArrayHasKey( 'test__master_user_can_manage_options', $tests );
-		$this->assertArrayHasKey( 'test__outbound_http', $tests );
-		$this->assertArrayHasKey( 'test__outbound_https', $tests );
 		$this->assertArrayHasKey( 'test__identity_crisis', $tests );
 		$this->assertArrayHasKey( 'test__connection_token_health', $tests );
 		$this->assertArrayHasKey( 'test__wpcom_connection_test', $tests );
@@ -352,99 +354,297 @@ class Connection_Health_Tests_Test extends TestCase {
 		$this->assertFalse( $result['pass'] );
 	}
 
-	// -------------------------------------------------------------------------
-	// test__outbound_http
-	// -------------------------------------------------------------------------
-
 	/**
-	 * Test outbound_http passes with mocked successful response.
+	 * Test an SSL-verification result reports a verified local_state error to the Error_Handler.
 	 */
-	public function test_outbound_http_passes_on_success() {
-		add_filter(
-			'pre_http_request',
-			function () {
-				return array(
-					'response' => array( 'code' => 200 ),
-					'body'     => 'OK',
-				);
-			}
+	public function test_wpcom_connection_test_ssl_failure_reports_connection_error() {
+		add_filter( 'jetpack_connection_bypass_error_reporting_gate', '__return_true' );
+
+		$result = $this->evaluate_response(
+			array(
+				'connected'  => false,
+				'message'    => 'Example Site is not connected.',
+				'error_code' => 'wpcom_ssl_verification_failed',
+			)
 		);
 
-		$result = $this->tests->run_test( 'test__outbound_http' );
-		$this->assertTrue( $result['pass'] );
-	}
-
-	/**
-	 * Test outbound_http fails when request returns an error code.
-	 */
-	public function test_outbound_http_fails_on_error() {
-		add_filter(
-			'pre_http_request',
-			function () {
-				return array(
-					'response' => array( 'code' => 500 ),
-					'body'     => 'Error',
-				);
-			}
-		);
-
-		$result = $this->tests->run_test( 'test__outbound_http' );
 		$this->assertFalse( $result['pass'] );
+		// The dedicated result names the real cause and offers no reconnect.
+		$this->assertStringContainsString( 'SSL certificate', $result['short_description'] );
+
+		$verified_errors = Error_Handler::get_instance()->get_verified_errors();
+		$this->assertArrayHasKey( 'wpcom_ssl_verification_failed', $verified_errors );
+
+		// Attributed to the site (blog token), not a user.
+		$this->assertArrayHasKey( '0', $verified_errors['wpcom_ssl_verification_failed'] );
+
+		$error = $verified_errors['wpcom_ssl_verification_failed']['0'];
+		$this->assertSame( Error_Handler::ERROR_TYPE_LOCAL_STATE, $error['error_type'] );
+		$this->assertSame( '', $error['error_direction'] );
+		// The reporter declares the remedy with the error: no reconnect CTA.
+		$this->assertSame( 'none', $error['error_data']['action'] );
 	}
 
 	/**
-	 * Test outbound_http fails when request returns a WP_Error.
+	 * Test a connected result clears a previously reported SSL-verification error.
 	 */
-	public function test_outbound_http_fails_on_wp_error() {
-		add_filter(
-			'pre_http_request',
-			function () {
-				return new \WP_Error( 'http_request_failed', 'Connection refused' );
-			}
+	public function test_wpcom_connection_test_pass_clears_ssl_error() {
+		add_filter( 'jetpack_connection_bypass_error_reporting_gate', '__return_true' );
+
+		$this->evaluate_response(
+			array(
+				'connected'  => false,
+				'error_code' => 'wpcom_ssl_verification_failed',
+			)
+		);
+		$this->assertArrayHasKey( 'wpcom_ssl_verification_failed', Error_Handler::get_instance()->get_verified_errors() );
+
+		$this->evaluate_response( array( 'connected' => true ) );
+
+		$this->assertArrayNotHasKey( 'wpcom_ssl_verification_failed', Error_Handler::get_instance()->get_verified_errors() );
+		$this->assertArrayNotHasKey( 'wpcom_ssl_verification_failed', Error_Handler::get_instance()->get_stored_errors() );
+	}
+
+	/**
+	 * Test a blocked result clears a previously reported SSL-verification error.
+	 *
+	 * A 4xx/5xx from the site means WP.com completed the TLS handshake to get it,
+	 * so a lingering SSL error is provably stale.
+	 */
+	public function test_wpcom_connection_test_blocked_result_clears_ssl_error() {
+		add_filter( 'jetpack_connection_bypass_error_reporting_gate', '__return_true' );
+
+		$this->evaluate_response(
+			array(
+				'connected'  => false,
+				'error_code' => 'wpcom_ssl_verification_failed',
+			)
+		);
+		$this->assertArrayHasKey( 'wpcom_ssl_verification_failed', Error_Handler::get_instance()->get_verified_errors() );
+
+		$this->evaluate_response(
+			array(
+				'connected'        => false,
+				'error_code'       => 'xmlrpc_request_blocked',
+				'site_http_status' => 403,
+			)
 		);
 
-		$result = $this->tests->run_test( 'test__outbound_http' );
+		$this->assertArrayNotHasKey( 'wpcom_ssl_verification_failed', Error_Handler::get_instance()->get_verified_errors() );
+		$this->assertArrayHasKey( 'xmlrpc_request_blocked', Error_Handler::get_instance()->get_verified_errors() );
+	}
+
+	/**
+	 * Test an SSL-verification result preserves a previously reported blocked error.
+	 *
+	 * A failed TLS handshake proves nothing about a blockage, so the blocked error
+	 * is inconclusive-preserved (bounded by ERROR_LIFE_TIME).
+	 */
+	public function test_wpcom_connection_test_ssl_result_preserves_blocked_error() {
+		add_filter( 'jetpack_connection_bypass_error_reporting_gate', '__return_true' );
+
+		$this->evaluate_response(
+			array(
+				'connected'        => false,
+				'error_code'       => 'xmlrpc_request_blocked',
+				'site_http_status' => 403,
+			)
+		);
+		$this->assertArrayHasKey( 'xmlrpc_request_blocked', Error_Handler::get_instance()->get_verified_errors() );
+
+		$this->evaluate_response(
+			array(
+				'connected'  => false,
+				'error_code' => 'wpcom_ssl_verification_failed',
+			)
+		);
+
+		$this->assertArrayHasKey( 'xmlrpc_request_blocked', Error_Handler::get_instance()->get_verified_errors() );
+		$this->assertArrayHasKey( 'wpcom_ssl_verification_failed', Error_Handler::get_instance()->get_verified_errors() );
+	}
+
+	/**
+	 * Test a definitive non-SSL failure clears a previously reported SSL error.
+	 */
+	public function test_wpcom_connection_test_other_failure_clears_ssl_error() {
+		add_filter( 'jetpack_connection_bypass_error_reporting_gate', '__return_true' );
+
+		$this->evaluate_response(
+			array(
+				'connected'  => false,
+				'error_code' => 'wpcom_ssl_verification_failed',
+			)
+		);
+		$this->assertArrayHasKey( 'wpcom_ssl_verification_failed', Error_Handler::get_instance()->get_verified_errors() );
+
+		$this->evaluate_response(
+			array(
+				'connected' => false,
+				'message'   => 'Invalid token.',
+			)
+		);
+
+		$this->assertArrayNotHasKey( 'wpcom_ssl_verification_failed', Error_Handler::get_instance()->get_verified_errors() );
+	}
+
+	/**
+	 * Test an inconclusive result preserves previously reported local_state errors.
+	 */
+	public function test_wpcom_connection_test_inconclusive_result_preserves_errors() {
+		add_filter( 'jetpack_connection_bypass_error_reporting_gate', '__return_true' );
+
+		$this->evaluate_response(
+			array(
+				'connected'  => false,
+				'error_code' => 'wpcom_ssl_verification_failed',
+			)
+		);
+		$this->assertArrayHasKey( 'wpcom_ssl_verification_failed', Error_Handler::get_instance()->get_verified_errors() );
+
+		$this->evaluate_response(
+			array(
+				'connected'    => false,
+				'message'      => 'Example Site is not connected.',
+				'inconclusive' => true,
+			)
+		);
+
+		$this->assertArrayHasKey( 'wpcom_ssl_verification_failed', Error_Handler::get_instance()->get_verified_errors() );
+	}
+
+	/**
+	 * Test an inconclusive result is skipped rather than presented as a reconnect-worthy failure.
+	 */
+	public function test_wpcom_connection_test_inconclusive_result_is_skipped() {
+		$result = $this->evaluate_response(
+			array(
+				'connected'    => false,
+				'message'      => 'Example Site is not connected.',
+				'inconclusive' => true,
+			)
+		);
+
+		$this->assertEquals( 'skipped', $result['pass'] );
+	}
+
+	/**
+	 * Test an invalid-response result reports a verified local_state error and offers no reconnect.
+	 */
+	public function test_wpcom_connection_test_invalid_response_reports_connection_error() {
+		add_filter( 'jetpack_connection_bypass_error_reporting_gate', '__return_true' );
+
+		$result = $this->evaluate_response(
+			array(
+				'connected'  => false,
+				'message'    => 'Example Site is not connected.',
+				'error_code' => 'xmlrpc_response_invalid',
+			)
+		);
+
 		$this->assertFalse( $result['pass'] );
-	}
+		$this->assertStringContainsString( 'unexpected response', $result['label'] );
+		$this->assertStringContainsString( 'maintenance', $result['short_description'] );
 
-	// -------------------------------------------------------------------------
-	// test__outbound_https
-	// -------------------------------------------------------------------------
-
-	/**
-	 * Test outbound_https passes with mocked successful response.
-	 */
-	public function test_outbound_https_passes_on_success() {
-		add_filter(
-			'pre_http_request',
-			function () {
-				return array(
-					'response' => array( 'code' => 200 ),
-					'body'     => 'OK',
-				);
-			}
-		);
-
-		$result = $this->tests->run_test( 'test__outbound_https' );
-		$this->assertTrue( $result['pass'] );
+		$error = Error_Handler::get_instance()->get_verified_errors()['xmlrpc_response_invalid']['0'];
+		$this->assertSame( Error_Handler::ERROR_TYPE_LOCAL_STATE, $error['error_type'] );
+		$this->assertSame( 'none', $error['error_data']['action'] );
 	}
 
 	/**
-	 * Test outbound_https fails when request returns an error code.
+	 * Test an invalid-response result clears stored blocked and SSL errors.
 	 */
-	public function test_outbound_https_fails_on_error() {
-		add_filter(
-			'pre_http_request',
-			function () {
-				return array(
-					'response' => array( 'code' => 500 ),
-					'body'     => 'Error',
-				);
-			}
+	public function test_wpcom_connection_test_invalid_response_clears_blocked_and_ssl_errors() {
+		add_filter( 'jetpack_connection_bypass_error_reporting_gate', '__return_true' );
+
+		$this->evaluate_response(
+			array(
+				'connected'        => false,
+				'error_code'       => 'xmlrpc_request_blocked',
+				'site_http_status' => 403,
+			)
+		);
+		$this->evaluate_response(
+			array(
+				'connected'  => false,
+				'error_code' => 'wpcom_ssl_verification_failed',
+			)
 		);
 
-		$result = $this->tests->run_test( 'test__outbound_https' );
-		$this->assertFalse( $result['pass'] );
+		$this->evaluate_response(
+			array(
+				'connected'  => false,
+				'error_code' => 'xmlrpc_response_invalid',
+			)
+		);
+
+		$verified_errors = Error_Handler::get_instance()->get_verified_errors();
+		$this->assertArrayNotHasKey( 'xmlrpc_request_blocked', $verified_errors );
+		$this->assertArrayNotHasKey( 'wpcom_ssl_verification_failed', $verified_errors );
+		$this->assertArrayHasKey( 'xmlrpc_response_invalid', $verified_errors );
+	}
+
+	/**
+	 * Test how a later result affects a stored invalid-response error.
+	 *
+	 * @param array $later_response The next test-connection response body.
+	 * @param bool  $is_kept        Whether the invalid-response error survives it.
+	 * @dataProvider provide_results_after_invalid_response
+	 */
+	#[DataProvider( 'provide_results_after_invalid_response' )]
+	public function test_wpcom_connection_test_result_after_invalid_response( array $later_response, $is_kept ) {
+		add_filter( 'jetpack_connection_bypass_error_reporting_gate', '__return_true' );
+
+		$this->evaluate_response(
+			array(
+				'connected'  => false,
+				'error_code' => 'xmlrpc_response_invalid',
+			)
+		);
+		$this->assertArrayHasKey( 'xmlrpc_response_invalid', Error_Handler::get_instance()->get_verified_errors() );
+
+		$this->evaluate_response( $later_response );
+
+		$this->assertSame( $is_kept, array_key_exists( 'xmlrpc_response_invalid', Error_Handler::get_instance()->get_verified_errors() ) );
+	}
+
+	/**
+	 * Data provider for test_wpcom_connection_test_result_after_invalid_response.
+	 *
+	 * @return array
+	 */
+	public static function provide_results_after_invalid_response() {
+		return array(
+			'connected'     => array( array( 'connected' => true ), false ),
+			'blocked'       => array(
+				array(
+					'connected'        => false,
+					'error_code'       => 'xmlrpc_request_blocked',
+					'site_http_status' => 403,
+				),
+				false,
+			),
+			'other failure' => array(
+				array(
+					'connected' => false,
+					'message'   => 'Invalid token.',
+				),
+				false,
+			),
+			'ssl failure'   => array(
+				array(
+					'connected'  => false,
+					'error_code' => 'wpcom_ssl_verification_failed',
+				),
+				true,
+			),
+			'inconclusive'  => array(
+				array(
+					'connected'    => false,
+					'inconclusive' => true,
+				),
+				true,
+			),
+		);
 	}
 
 	// -------------------------------------------------------------------------
@@ -500,6 +700,7 @@ class Connection_Health_Tests_Test extends TestCase {
 	 * Test connection_token_health passes via blog token validation.
 	 */
 	public function test_connection_token_health_passes_with_valid_blog_token() {
+		\Jetpack_Options::update_option( 'id', 1234 );
 		$mock = $this->create_mock_with_helpers(
 			array(
 				'check_blog_token_health' => Connection_Health_Test_Base::passing_test( array( 'name' => 'test__connection_token_health' ) ),
@@ -514,6 +715,7 @@ class Connection_Health_Tests_Test extends TestCase {
 	 * Test connection_token_health fails when blog token validation fails.
 	 */
 	public function test_connection_token_health_fails_with_invalid_blog_token() {
+		\Jetpack_Options::update_option( 'id', 1234 );
 		$mock = $this->create_mock_with_helpers(
 			array(
 				'check_blog_token_health' => Connection_Health_Test_Base::connection_failing_test( 'test__connection_token_health', 'Invalid token' ),
@@ -522,6 +724,27 @@ class Connection_Health_Tests_Test extends TestCase {
 
 		$result = $mock->run_test( 'test__connection_token_health' );
 		$this->assertFalse( $result['pass'] );
+	}
+
+	/**
+	 * Test the blog token check is skipped, not failed with a reconnect, when its request fails.
+	 */
+	public function test_connection_token_health_skipped_when_blog_token_check_cannot_run() {
+		$this->connect_site_with_http_response( new \WP_Error( 'http_request_failed', 'cURL error 7: Failed to connect' ) );
+
+		$result = $this->tests->run_test( 'test__connection_token_health' );
+
+		$this->assertSame( 'skipped', $result['pass'] );
+	}
+
+	/**
+	 * Test connection_token_health is skipped, not failed with a reconnect, on a site that was never registered.
+	 */
+	public function test_connection_token_health_skipped_when_site_not_registered() {
+		$result = $this->tests->run_test( 'test__connection_token_health' );
+
+		$this->assertSame( 'skipped', $result['pass'] );
+		$this->assertSame( 'Your site is not connected to WordPress.com.', $result['short_description'] );
 	}
 
 	// -------------------------------------------------------------------------
@@ -533,7 +756,96 @@ class Connection_Health_Tests_Test extends TestCase {
 	 */
 	public function test_wpcom_connection_test_skipped_when_not_connected() {
 		$result = $this->tests->run_test( 'test__wpcom_connection_test' );
-		$this->assertEquals( 'skipped', $result['pass'] );
+		$this->assertSame( 'skipped', $result['pass'] );
+	}
+
+	/**
+	 * Force the two deliberate-state checks off so a skip can only come from the
+	 * connection itself.
+	 *
+	 * Both are checked before the connection, and Status caches each result, so a test
+	 * that does not pin them can pass through a branch it did not mean to exercise.
+	 */
+	private function disable_offline_and_safe_mode() {
+		add_filter( 'jetpack_offline_mode', '__return_false' );
+		add_filter( 'jetpack_is_in_safe_mode', '__return_false' );
+	}
+
+	/**
+	 * Test the skip explains that the site is not talking to WordPress.com, rather
+	 * than blaming a deliberate state such as offline mode.
+	 */
+	public function test_wpcom_connection_test_skip_reports_missing_connection() {
+		$this->disable_offline_and_safe_mode();
+
+		$result = $this->tests->run_test( 'test__wpcom_connection_test' );
+
+		$this->assertSame( 'skipped', $result['pass'] );
+		$this->assertSame(
+			'Your site is not communicating with WordPress.com, so this test was skipped.',
+			$result['short_description']
+		);
+	}
+
+	/**
+	 * Test the skip names offline mode, which is a deliberate state rather than a
+	 * communication failure.
+	 */
+	public function test_wpcom_connection_test_skip_reports_offline_mode() {
+		add_filter( 'jetpack_offline_mode', '__return_true' );
+
+		$result = $this->tests->run_test( 'test__wpcom_connection_test' );
+
+		$this->assertSame( 'skipped', $result['pass'] );
+		$this->assertSame(
+			'Your site is in Offline Mode, so this test was skipped.',
+			$result['short_description']
+		);
+	}
+
+	/**
+	 * Test the skip names safe mode. Offline mode is checked first, so it has to be
+	 * ruled out for this branch to be reached.
+	 */
+	public function test_wpcom_connection_test_skip_reports_safe_mode() {
+		add_filter( 'jetpack_offline_mode', '__return_false' );
+		add_filter( 'jetpack_is_in_safe_mode', '__return_true' );
+
+		$result = $this->tests->run_test( 'test__wpcom_connection_test' );
+
+		$this->assertSame( 'skipped', $result['pass'] );
+		$this->assertSame(
+			'Your site is in Safe Mode, so this test was skipped.',
+			$result['short_description']
+		);
+	}
+
+	/**
+	 * Test the skip names the earlier failure. Offline mode, safe mode, and the
+	 * connection are all checked first, so each has to be ruled out to reach it.
+	 */
+	public function test_wpcom_connection_test_skip_reports_earlier_failure() {
+		$this->disable_offline_and_safe_mode();
+		\Jetpack_Options::update_option( 'id', 1234 );
+		\Jetpack_Options::update_option( 'blog_token', 'asdasd.123123' );
+		( new Manager() )->reset_connection_status();
+
+		// Only run_tests() sets this, and it would need an earlier test to fail first.
+		$reflection = new \ReflectionClass( Connection_Health_Tests::class );
+		$property   = $reflection->getProperty( 'pass' );
+		// @todo Remove this call once we no longer need to support PHP <8.1.
+		if ( PHP_VERSION_ID < 80100 ) {
+			$property->setAccessible( true );
+		}
+		$property->setValue( $this->tests, false );
+
+		$result = $this->tests->run_test( 'test__wpcom_connection_test' );
+
+		$this->assertSame( 'skipped', $result['pass'] );
+		$this->assertSame(
+			'A previous connection health test failed, so this test was skipped.',
+			$result['short_description']
+		);
 	}
 
 	/**
@@ -731,6 +1043,28 @@ class Connection_Health_Tests_Test extends TestCase {
 
 		$this->assertFalse( $result['pass'] );
 		$this->assertStringContainsString( 'blocked', $result['short_description'] );
+		$this->assertStringNotContainsString( 'HTTP', $result['short_description'] );
+		// The explanation is shared with the status-code variant, so it must still be present.
+		$this->assertStringContainsString( 'security plugin, firewall, or server rule', $result['short_description'] );
+	}
+
+	/**
+	 * Test the blocked-request result carries its own heading rather than relying on
+	 * the generic fallback.
+	 */
+	public function test_wpcom_connection_test_blocked_has_specific_label() {
+		$result = $this->evaluate_response(
+			array(
+				'connected'        => false,
+				'error_code'       => 'xmlrpc_request_blocked',
+				'site_http_status' => 403,
+			)
+		);
+
+		$this->assertSame( 'Your site is blocking requests from WordPress.com', $result['label'] );
+		// Both variants share one explanation sentence.
+		$this->assertStringContainsString( '(HTTP 403).', $result['short_description'] );
+		$this->assertStringContainsString( 'security plugin, firewall, or server rule', $result['short_description'] );
 	}
 
 	/**
@@ -754,9 +1088,9 @@ class Connection_Health_Tests_Test extends TestCase {
 
 		$this->assertFalse( $result['pass'] );
 		$this->assertSame( 'https://example.com/reconnect', $result['action'] );
-		// WP.com's message is preserved and the status code is appended in a labeled form.
+		// WP.com's message is preserved, and a 200 status code is not appended (it adds no signal).
 		$this->assertStringContainsString( 'Invalid token.', $result['short_description'] );
-		$this->assertStringContainsString( '(status code: 200)', $result['short_description'] );
+		$this->assertStringNotContainsString( 'status code', $result['short_description'] );
 	}
 
 	/**
@@ -770,6 +1104,122 @@ class Connection_Health_Tests_Test extends TestCase {
 		// The message should not start with a stray colon when no message is present.
 		$this->assertStringStartsNotWith( ':', $result['short_description'] );
 		$this->assertStringContainsString( '(status code: 500)', $result['short_description'] );
+	}
+
+	/**
+	 * Connect the site and answer every HTTP request with the given response.
+	 *
+	 * @param array|\WP_Error $response The response, or the transport error.
+	 */
+	private function connect_site_with_http_response( $response ) {
+		$this->disable_offline_and_safe_mode();
+		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
+		\Jetpack_Options::update_option( 'id', 1234 );
+		\Jetpack_Options::update_option( 'blog_token', 'asdasd.123123' );
+		( new Manager() )->reset_connection_status();
+
+		add_filter(
+			'pre_http_request',
+			static function () use ( $response ) {
+				return $response;
+			}
+		);
+		add_filter(
+			'jetpack_connection_reconnect_url',
+			static function () {
+				return 'https://example.com/reconnect';
+			}
+		);
+	}
+
+	/**
+	 * Transport errors for a site that cannot verify WordPress.com's certificate.
+	 *
+	 * @return array
+	 */
+	public static function certificate_error_messages() {
+		return array(
+			'untrusted issuer'     => array( 'cURL error 60: SSL certificate problem: unable to get local issuer certificate' ),
+			'unreadable CA bundle' => array( 'cURL error 77: error setting certificate verify locations: CAfile: /tmp/ca.crt' ),
+			'wrong clock, no code' => array( 'SSL certificate problem: certificate is not yet valid' ),
+			'non-cURL transport'   => array( 'SSL operation failed with code 1. OpenSSL Error messages: error:0A000086:SSL routines::certificate verify failed' ),
+		);
+	}
+
+	/**
+	 * Test a certificate failure names the cause, reports a connection error, and offers no reconnect.
+	 *
+	 * @dataProvider certificate_error_messages
+	 *
+	 * @param string $message The transport error message.
+	 */
+	#[DataProvider( 'certificate_error_messages' )]
+	public function test_wpcom_connection_test_certificate_failure_reports_error_without_reconnect( $message ) {
+		add_filter( 'jetpack_connection_bypass_error_reporting_gate', '__return_true' );
+		$this->connect_site_with_http_response( new \WP_Error( 'http_request_failed', $message ) );
+
+		$result = $this->tests->run_test( 'test__wpcom_connection_test' );
+
+		$this->assertFalse( $result['pass'] );
+		$this->assertSame( 'Your site cannot verify WordPress.com\'s SSL certificate', $result['label'] );
+		$this->assertNotSame( 'https://example.com/reconnect', $result['action'] );
+
+		$verified_errors = Error_Handler::get_instance()->get_verified_errors();
+		$this->assertSame( 'none', $verified_errors['outbound_wpcom_ssl_verification_failed']['0']['error_data']['action'] );
+	}
+
+	/**
+	 * Test a request that never reached WordPress.com offers no reconnect, and isn't reported as a certificate failure.
+	 */
+	public function test_wpcom_connection_test_transport_failure_does_not_offer_reconnect() {
+		add_filter( 'jetpack_connection_bypass_error_reporting_gate', '__return_true' );
+		$this->connect_site_with_http_response( new \WP_Error( 'http_request_failed', 'cURL error 7: Failed to connect to public-api.wordpress.com' ) );
+
+		$result = $this->tests->run_test( 'test__wpcom_connection_test' );
+
+		$this->assertFalse( $result['pass'] );
+		$this->assertNotSame( 'https://example.com/reconnect', $result['action'] );
+		$this->assertArrayNotHasKey( 'outbound_wpcom_ssl_verification_failed', Error_Handler::get_instance()->get_verified_errors() );
+	}
+
+	/**
+	 * Test a request that could not be signed still offers a reconnect, which replaces the token.
+	 */
+	public function test_wpcom_connection_test_signing_failure_offers_reconnect() {
+		$this->connect_site_with_http_response( new \WP_Error( 'http_request_failed', 'Unreachable' ) );
+		\Jetpack_Options::update_option( 'blog_token', 'malformed' );
+
+		$result = $this->tests->run_test( 'test__wpcom_connection_test' );
+
+		$this->assertFalse( $result['pass'] );
+		$this->assertSame( 'https://example.com/reconnect', $result['action'] );
+	}
+
+	/**
+	 * Test any reply from WordPress.com clears a stored certificate failure, even one the test then skips.
+	 */
+	public function test_wpcom_connection_test_any_reply_clears_outbound_ssl_error() {
+		add_filter( 'jetpack_connection_bypass_error_reporting_gate', '__return_true' );
+		$this->connect_site_with_http_response( new \WP_Error( 'http_request_failed', 'cURL error 60: SSL certificate problem' ) );
+		$this->tests->run_test( 'test__wpcom_connection_test' );
+		$this->assertArrayHasKey( 'outbound_wpcom_ssl_verification_failed', Error_Handler::get_instance()->get_verified_errors() );
+
+		remove_all_filters( 'pre_http_request' );
+		$this->connect_site_with_http_response(
+			array(
+				'headers'  => array(),
+				'response' => array(
+					'code'    => 404,
+					'message' => 'Not Found',
+				),
+				'body'     => '{}',
+				'cookies'  => array(),
+				'filename' => null,
+			)
+		);
+		$this->tests->run_test( 'test__wpcom_connection_test' );
+
+		$this->assertArrayNotHasKey( 'outbound_wpcom_ssl_verification_failed', Error_Handler::get_instance()->get_verified_errors() );
 	}
 
 	// -------------------------------------------------------------------------

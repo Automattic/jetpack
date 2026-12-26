@@ -1,9 +1,8 @@
 {
 	"name": "automattic/jetpack-cli",
 	"description": "Development tools for the Jetpack monorepo",
-	"type": "library",
 	"license": "GPL-2.0-or-later",
-	"require": {},
+	"type": "library",
 	"repositories": [
 		{
 			"type": "path",
@@ -17,7 +16,6 @@
 	"prefer-stable": true,
 	"extra": {
 		"mirror-repo": "Automattic/jetpack-cli",
-		"npmjs-autopublish": true,
-		"autotagger": true
+		"npmjs-autopublish": true
 	}
 }

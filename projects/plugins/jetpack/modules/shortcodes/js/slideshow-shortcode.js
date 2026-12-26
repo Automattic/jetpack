@@ -1,5 +1,33 @@
 /* global jetpackSlideshowSettings */
 
+/**
+ * Turn a caption, title or alt, which PHP can send with HTML entities, into plain text.
+ *
+ * @param {*} caption - Caption, title or alt value from the gallery data.
+ * @return {string} The decoded text.
+ */
+function jetpackSlideshowCaptionText( caption ) {
+	if ( typeof caption !== 'string' || '' === caption ) {
+		return '';
+	}
+
+	var parsed = new DOMParser().parseFromString( caption, 'text/html' );
+
+	// These land in the body when they appear mid-caption, and their source is not caption text.
+	parsed.body
+		.querySelectorAll( 'script, style, noscript, template' )
+		.forEach( function ( element ) {
+			element.remove();
+		} );
+
+	// Without a space in its place, a caption broken over two lines reads as "Ada LovelaceLondon".
+	parsed.body.querySelectorAll( 'br' ).forEach( function ( element ) {
+		element.replaceWith( ' ' );
+	} );
+
+	return parsed.body.textContent;
+}
+
 function JetpackSlideshow( element, transition, autostart ) {
 	this.element = element;
 	this.images = [];
@@ -32,14 +60,14 @@ JetpackSlideshow.prototype.init = function () {
 		var imageInfo = this.images[ i ];
 		var img = document.createElement( 'img' );
 		img.src = imageInfo.src;
-		img.title = typeof imageInfo.title !== 'undefined' ? imageInfo.title : '';
-		img.alt = typeof imageInfo.alt !== 'undefined' ? imageInfo.alt : '';
+		img.title = jetpackSlideshowCaptionText( imageInfo.title );
+		img.alt = jetpackSlideshowCaptionText( imageInfo.alt );
 		img.setAttribute( 'itemprop', 'image' );
 		img.nopin = 'nopin';
 		var caption = document.createElement( 'div' );
 		caption.className = 'jetpack-slideshow-slide-caption';
 		caption.setAttribute( 'itemprop', 'caption description' );
-		caption.innerHTML = imageInfo.caption;
+		caption.textContent = jetpackSlideshowCaptionText( imageInfo.caption );
 		var container = document.createElement( 'div' );
 		container.className = 'jetpack-slideshow-slide';
 		container.setAttribute( 'itemprop', 'associatedMedia' );

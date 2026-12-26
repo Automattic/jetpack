@@ -1,13 +1,8 @@
 {
 	"name": "automattic/social-logos",
 	"description": "A repository of all the social logos used on WordPress.com.",
-	"type": "library",
 	"license": "GPL-2.0-or-later",
-	"require": {},
-	"scripts": {
-		"build-development": "./tools/build",
-		"build-production": "./tools/build && ./tests/tests.js"
-	},
+	"type": "library",
 	"repositories": [
 		{
 			"type": "path",
@@ -21,11 +16,14 @@
 	"prefer-stable": true,
 	"extra": {
 		"autorelease": true,
-		"autotagger": true,
-		"npmjs-autopublish": true,
-		"mirror-repo": "Automattic/social-logos",
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/social-logos/compare/v${old}...v${new}"
-		}
+		},
+		"mirror-repo": "Automattic/social-logos",
+		"npmjs-autopublish": true
+	},
+	"scripts": {
+		"build-development": "./tools/build",
+		"build-production": "./tools/build && ./tests/tests.js"
 	}
 }

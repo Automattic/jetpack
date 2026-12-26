@@ -1,10 +1,10 @@
 === Jetpack Stats ===
 Contributors: automattic
-Tags: stats, analytics, site stats, traffic, visitors
-Requires at least: 7.0
+Tags: stats, jetpack stats, analytics, site stats, traffic, visitors
+Requires at least: 7.1
 Requires PHP: 7.4
-Tested up to: 7.1
-Stable tag: 0.1.0-alpha
+Tested up to: 7.2
+Stable tag: 2.1.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -83,14 +83,7 @@ No. Any piece of data explicitly identifying a specific user (IP address, WordPr
 
 You can click the title of each feature on your stats page, and scroll to the bottom of that feature to download your stats. Simply click on the "Download data as CSV" link, and download the file to your computer.
 
-== Screenshots ==
-
-1. The Stats dashboard — traffic at a glance with visitors, views, and trends.
-2. Top posts & pages, and the referrers driving your traffic.
-3. A world heatmap showing where your visitors come from.
-4. 7-day Highlights and Year in Review trends.
-
-== External services ==
+= What external services does Jetpack Stats use? =
 
 This plugin relies on WordPress.com, a service operated by Automattic, to record visits and generate the reports shown in the Stats dashboard. The plugin does not work without it.
 
@@ -140,10 +133,10 @@ It connects to the following external services:
 
 This plugin requires a connection to a WordPress.com account. Until that connection is complete, no data is collected and no reports are available.
 
-Service terms: [Terms of Service](https://wordpress.com/tos/)
+Service terms: [Terms of Service](https://automattic.com/tos/)
 Service privacy policy: [Privacy Policy](https://automattic.com/privacy/)
 
-== Source code ==
+= Where can I find the source code? =
 
 Jetpack Stats is developed in the open. The plugin, every bundled `automattic/jetpack-*` package, and the build tools that produce the released package are all in the Jetpack monorepo:
 
@@ -160,12 +153,32 @@ The dashboard interface itself is a React application called Odyssey Stats. It i
 
 To build the plugin from source, follow the instructions in the monorepo [development guide](https://github.com/Automattic/jetpack/blob/trunk/docs/development-environment.md).
 
+== Screenshots ==
+
+1. The Traffic dashboard — views and visitors over time, with your most viewed posts & pages and top referrers.
+2. A world heatmap showing where your visitors come from, plus top platforms and UTM campaigns.
+3. Insights — your year in review, all-time stats, and your most popular day and hour.
+4. Stats for a single post — views, likes, and comments, with daily trends.
+
 == Changelog ==
+### 2.1.0 - 2026-12-18
+#### Changed
+- Admin bar: Show a 7-day views chart, with views and visitors on hover, instead of the 48-hour chart.
+- Admin menu: Draw a smaller Jetpack menu icon on WordPress 7.2 and later, so it sits better beside the new line icons, and center it vertically in the folded and mobile menus.
+- Connection: Let any connected administrator transfer connection ownership, not only the current owner.
+- Limit Stats abilities for AI agents to the last 30 days on sites without full Stats history.
+- My Jetpack: Compare free and paid Social features alongside Jetpack Pro when available.
+- Premium Analytics: Point the Visitor consent notice's Learn more link at the visitor consent setup guide.
+- Premium Analytics: Unlock UTM, device, and region and city stats for free sites connected after the new Stats pricing launches.
 
-= 0.1.0-alpha =
-* Initial release.
+#### Fixed
+- Connection: Improve the security of requests to WordPress.com.
+- Hide private and draft posts from Stats lists for users who cannot open them, and let editors see the stats of a post whose type is no longer registered.
+- Leave pages the user cannot open out of the pages a video was played on.
+- My Jetpack: Fix the Stats card's chart and metric cards for screen readers and keyboard users.
+- My Jetpack: Keep the "Popular upgrade" label white when other styles change paragraph colors.
+- My Jetpack: Show a banner about turning features on when no feature has an Overview card yet, for example to users who cannot view Stats. Show an error with a Reload button when features can't be loaded.
+- My Jetpack: Show consistent discount percentages and billing periods when comparing upgrade offers.
+- Premium Analytics: Open the report of a page from its Stats links, as the dashboard does.
+- Premium Analytics: Use DataViews' native title ellipsis and hide dual-CSS row fade gutters.
 
-== Upgrade Notice ==
-
-= 0.1.0-alpha =
-Initial release — install Jetpack Stats to see simple, privacy-friendly traffic insights right inside your WordPress dashboard.

@@ -1,19 +1,8 @@
 {
 	"name": "automattic/charts",
 	"description": "Display charts within Automattic products.",
-	"type": "library",
 	"license": "GPL-2.0-or-later",
-	"require": {},
-	"scripts": {
-		"build-development": [
-			"pnpm run build"
-		],
-		"build-production": [
-			"NODE_ENV=production pnpm run build:prod"
-		],
-		"test-js": "pnpm run test",
-		"test-js-coverage": "pnpm run test-coverage"
-	},
+	"type": "library",
 	"repositories": [
 		{
 			"type": "path",
@@ -26,12 +15,21 @@
 	"minimum-stability": "dev",
 	"prefer-stable": true,
 	"extra": {
-		"autotagger": true,
-		"npmjs-autopublish": true,
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/charts/compare/v${old}...v${new}"
 		},
 		"mirror-repo": "Automattic/charts",
+		"npmjs-autopublish": true,
 		"textdomain": "jetpack-charts"
+	},
+	"scripts": {
+		"build-development": [
+			"pnpm run build"
+		],
+		"build-production": [
+			"NODE_ENV=production pnpm run build:prod"
+		],
+		"test-js": "pnpm run test",
+		"test-js-coverage": "pnpm run test-coverage"
 	}
 }

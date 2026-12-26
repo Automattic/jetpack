@@ -34,6 +34,31 @@ describe( 'describeError', () => {
 		expect( descriptor ).not.toHaveProperty( 'actions' );
 	} );
 
+	it.each( [
+		[
+			'names the first day the plan covers',
+			{ feature: 'history', earliest_date: '2026-11-22' },
+			'Your plan includes this data from November 22, 2026. Upgrade to access your full history.',
+		],
+		[
+			'falls back when the refusal names no day',
+			{ feature: 'utm' },
+			"Your plan doesn't include this data. Upgrade to access it.",
+		],
+		[
+			'falls back when the refusal carries no data',
+			undefined,
+			"Your plan doesn't include this data. Upgrade to access it.",
+		],
+	] )( 'tells a plan refusal apart from a 403: %s', ( _, data, description ) => {
+		expect(
+			describeError(
+				{ error: 'jetpack_stats_requires_plan', data, status: 403 },
+				{ retryDescription: RETRY_DESCRIPTION, onRetry: jest.fn() }
+			)
+		).toEqual( { description } );
+	} );
+
 	it( 'keeps a no_connection 403 retryable — a broken connection can heal', () => {
 		const onRetry = jest.fn();
 		const descriptor = describeError(
@@ -64,6 +89,30 @@ describe( 'describeError', () => {
 		);
 
 		expect( descriptor.actions ).toEqual( [ { label: 'Retry', onClick: onRetry } ] );
+	} );
+
+	it( 'tells a store waiting for its analytics tables that its data is being prepared, with a retry', () => {
+		const onRetry = jest.fn();
+		const descriptor = describeError(
+			{ code: 'woocommerce_analytics_tables_not_ready', data: { status: 503 }, status: 503 },
+			{ retryDescription: RETRY_DESCRIPTION, onRetry }
+		);
+
+		expect( descriptor.description ).toBe(
+			'Your store data is still being prepared. Please try again in a minute.'
+		);
+		expect( descriptor.actions ).toEqual( [ { label: 'Retry', onClick: onRetry } ] );
+	} );
+
+	it( 'explains an outdated analytics schema without a retry, which cannot help', () => {
+		const descriptor = describeError(
+			{ code: 'woocommerce_analytics_schema_outdated', data: { status: 400 }, status: 400 },
+			{ retryDescription: RETRY_DESCRIPTION, onRetry: jest.fn() }
+		);
+
+		expect( descriptor ).toEqual( {
+			description: "This report will be available after your store's next order or product update.",
+		} );
 	} );
 
 	it( 'returns the retryable descriptor when there is no error — widgets call it on every render', () => {

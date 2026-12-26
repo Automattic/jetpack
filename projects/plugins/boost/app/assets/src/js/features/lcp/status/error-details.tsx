@@ -31,6 +31,13 @@ const PageError = ( { url, error }: PageErrorProps ) => {
 			);
 		}
 
+		if ( type === 'load-failed' ) {
+			return __(
+				'Boost could not load this page. Please make sure it loads correctly in incognito mode, and try again.',
+				'jetpack-boost'
+			);
+		}
+
 		if ( type === 'lcp-timeout' ) {
 			return __(
 				'The page took too long to load during analysis. Please make sure the page loads correctly in incognito mode, and try again.',
@@ -82,11 +89,11 @@ const PageError = ( { url, error }: PageErrorProps ) => {
 						// so a redirect target containing `<`/`>` renders as inert text instead of
 						// corrupting the createInterpolateElement token structure.
 						{ url: <strong>{ meta.finalUrl }</strong> }
-				  )
+					)
 				: __(
 						'This page redirected during analysis, so Boost could not measure its LCP. Remove it from your Cornerstone Pages, or make sure it loads without redirecting.',
 						'jetpack-boost'
-				  );
+					);
 		}
 
 		return sprintf(
@@ -105,11 +112,11 @@ const PageError = ( { url, error }: PageErrorProps ) => {
 			<Link
 				openInNewTab
 				href={ getRedirectUrl( 'jetpack-boost-lcp-errors', {
-					anchor: error?.type,
+					anchor: error.type === 'load-failed' ? 'check-page-availability' : error.type,
 				} ) }
 				onClick={ () => {
 					recordBoostEvent( 'lcp_learn_more', {
-						error_type: error?.type,
+						error_type: error.type,
 					} );
 				} }
 			>
@@ -142,7 +149,7 @@ export const ErrorDetails = () => {
 	);
 
 	return (
-		<Notice.Root intent="warning">
+		<Notice.Root intent="warning" className={ styles.notice }>
 			<Notice.Title>{ __( 'LCP Optimization issues', 'jetpack-boost' ) }</Notice.Title>
 			<Notice.Description>
 				<div className={ styles.summary }>

@@ -9,9 +9,9 @@
 // order to ensure that the specific version of this file always get loaded. Otherwise, Jetpack autoloader might decide
 // to load an older/newer version of the class (if, for example, both the standalone and bundled versions of the plugin
 // are installed, or in some other cases).
-namespace Automattic\Jetpack\Backup\V0005;
+namespace Automattic\Jetpack\Backup\V0006;
 
-use Automattic\Jetpack\Backup\V0005\REST\Wpcom_Request_Mock;
+use Automattic\Jetpack\Backup\V0006\REST\Wpcom_Request_Mock;
 use Automattic\Jetpack\Connection\Rest_Authentication as Connection_Rest_Authentication;
 use Automattic\Jetpack\Connection\Utils as Connection_Utils;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -27,11 +27,14 @@ use function add_action;
 use function add_filter;
 use function do_action;
 use function remove_filter;
+use function wp_cache_get;
+use function wp_cache_set;
 use function wp_delete_file;
 use function wp_insert_post;
 use function wp_insert_user;
 use function wp_json_encode;
 use function wp_set_current_user;
+use function wp_using_ext_object_cache;
 
 require_once __DIR__ . '/trait-wpcom-request-mock.php';
 
@@ -54,6 +57,20 @@ class REST_Controller_Test extends TestCase {
 	private $admin_id;
 
 	/**
+	 * The object cache in place before a test swapped in a stub drop-in.
+	 *
+	 * @var \WP_Object_Cache
+	 */
+	private $real_object_cache;
+
+	/**
+	 * Whether the site reported a persistent object cache before a test flipped it.
+	 *
+	 * @var bool|null
+	 */
+	private $was_using_ext_object_cache;
+
+	/**
 	 * Setting up the test.
 	 */
 	public function setUp(): void {
@@ -71,8 +88,11 @@ class REST_Controller_Test extends TestCase {
 		);
 		wp_set_current_user( 0 );
 
+		$this->real_object_cache          = $GLOBALS['wp_object_cache'];
+		$this->was_using_ext_object_cache = wp_using_ext_object_cache();
+
 		// Register REST routes.
-		add_action( 'rest_api_init', array( 'Automattic\\Jetpack\\Backup\\V0005\\REST_Controller', 'register_rest_routes' ) );
+		add_action( 'rest_api_init', array( 'Automattic\\Jetpack\\Backup\\V0006\\REST_Controller', 'register_rest_routes' ) );
 
 		do_action( 'rest_api_init' );
 	}
@@ -94,6 +114,11 @@ class REST_Controller_Test extends TestCase {
 			$_GET['signature'],
 			$_SERVER['REQUEST_METHOD']
 		);
+
+		$GLOBALS['wp_object_cache'] = $this->real_object_cache;
+
+		// Cast: passing null would read the flag rather than restore it.
+		wp_using_ext_object_cache( (bool) $this->was_using_ext_object_cache );
 
 		WorDBless_Options::init()->clear_options();
 		WorDBless_Posts::init()->clear_all_posts();
@@ -476,31 +501,15 @@ class REST_Controller_Test extends TestCase {
 
 		$_SERVER['REQUEST_METHOD'] = 'POST';
 
-		$_GET['_for']      = 'jetpack';
-		$_GET['token']     = $token;
-		$_GET['timestamp'] = $timestamp;
-		$_GET['nonce']     = $nonce;
-		$_GET['body-hash'] = $body_hash;
-		$_GET['signature'] = base64_encode(
-			hash_hmac(
-				'sha1',
-				implode(
-					"\n",
-					array(
-						$token,
-						$timestamp,
-						$nonce,
-						$body_hash,
-						'POST',
-						'anything.example',
-						'80',
-						'',
-					)
-				) . "\n",
-				'blogtoken',
-				true
-			)
-		);
+		$_GET['_for']            = 'jetpack';
+		$_GET['token']           = $token;
+		$_GET['timestamp']       = $timestamp;
+		$_GET['nonce']           = $nonce;
+		$_GET['body-hash']       = $body_hash;
+		$_SERVER['HTTP_HOST']    = 'anything.example';
+		$_SERVER['REQUEST_URI']  = '/?' . http_build_query( array_diff_key( $_GET, array( 'signature' => true ) ) );
+		$_GET['signature']       = ( new \Jetpack_Signature( strtok( $_GET['token'], ':' ) . '.blogtoken', 0 ) )->sign_request( $_GET['token'], (int) $_GET['timestamp'], $_GET['nonce'], $_GET['body-hash'], 'POST', 'http://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'], null, false );
+		$_SERVER['REQUEST_URI'] .= '&signature=' . rawurlencode( $_GET['signature'] );
 
 		$jp_connection_auth = Connection_Rest_Authentication::init();
 		$jp_connection_auth->wp_rest_authenticate( false );
@@ -671,5 +680,138 @@ class REST_Controller_Test extends TestCase {
 		$data = $response->get_data();
 		$this->assertSame( 'plugin__updated', $data['last_rewindable_event']['name'] );
 		$this->assertSame( '1786600000.11', $data['undo_backup_id'] );
+	}
+
+	/**
+	 * The flush route is site-level only, like the rest of this controller.
+	 *
+	 * An administrator's own session is not a blog token, so widening the
+	 * callback to reach it would hand every admin a site-wide cache flush.
+	 */
+	public function test_flush_object_cache_rejects_an_administrator() {
+		wp_set_current_user( $this->admin_id );
+
+		$response = $this->server->dispatch( new WP_REST_Request( 'POST', '/jetpack/v4/site/cache/flush' ) );
+
+		$this->assertEquals( 403, $response->get_status() );
+		$this->assertEquals( 'You are not allowed to perform this action.', $response->get_data()['message'] );
+	}
+
+	/**
+	 * Without a persistent cache there is nothing stale to bust, so the route
+	 * skips the flush and says why.
+	 */
+	public function test_flush_object_cache_skips_a_site_without_a_persistent_cache() {
+		wp_using_ext_object_cache( false );
+		wp_cache_set( 'jetpack_2546', 'survives' );
+
+		$response = $this->dispatch_flush();
+
+		$this->assertEquals( 200, $response->get_status() );
+		$this->assertSame(
+			array(
+				'flushed' => false,
+				'reason'  => 'no_ext_object_cache',
+			),
+			$response->get_data()
+		);
+		$this->assertSame( 'survives', wp_cache_get( 'jetpack_2546' ), 'The cache should have been left alone.' );
+	}
+
+	/**
+	 * With a persistent cache the route empties it, rather than merely saying so.
+	 *
+	 * The witness key is the point: without it this passes just as happily
+	 * against a route that reports success and flushes nothing.
+	 */
+	public function test_flush_object_cache_empties_a_persistent_cache() {
+		wp_using_ext_object_cache( true );
+		wp_cache_set( 'jetpack_2546', 'stale' );
+
+		$response = $this->dispatch_flush();
+
+		$this->assertEquals( 200, $response->get_status() );
+		$this->assertSame( array( 'flushed' => true ), $response->get_data() );
+		$this->assertFalse( wp_cache_get( 'jetpack_2546' ), 'The cache should have been emptied.' );
+	}
+
+	/**
+	 * A drop-in that declines to flush is reported as a failure, with a reason.
+	 *
+	 * Shared Memcached setups sometimes disable flushing so one site cannot
+	 * empty its neighbours', and that refusal is invisible to WordPress.com
+	 * unless the route forwards it.
+	 */
+	public function test_flush_object_cache_reports_a_drop_in_that_declines() {
+		wp_using_ext_object_cache( true );
+		$this->arrange_object_cache_drop_in( false );
+
+		$response = $this->dispatch_flush();
+
+		$this->assertEquals( 200, $response->get_status() );
+		$this->assertSame(
+			array(
+				'flushed' => false,
+				'reason'  => 'flush_failed',
+			),
+			$response->get_data()
+		);
+	}
+
+	/**
+	 * A drop-in whose flush() returns nothing counts as a success.
+	 *
+	 * Core documents false as the only failure signal, so casting the return
+	 * to bool would report a working flush as a failed one.
+	 */
+	public function test_flush_object_cache_treats_a_void_drop_in_return_as_success() {
+		wp_using_ext_object_cache( true );
+		$this->arrange_object_cache_drop_in( null );
+
+		$response = $this->dispatch_flush();
+
+		$this->assertEquals( 200, $response->get_status() );
+		$this->assertSame( array( 'flushed' => true ), $response->get_data() );
+	}
+
+	/**
+	 * Dispatch a flush request signed with the blog token.
+	 *
+	 * @return \WP_REST_Response
+	 */
+	private function dispatch_flush() {
+		return $this->dispatch_request_signed_with_blog_token( new WP_REST_Request( 'POST', '/jetpack/v4/site/cache/flush' ) );
+	}
+
+	/**
+	 * Stand a drop-in in for the object cache, so its flush() answer can be chosen.
+	 *
+	 * Subclassed rather than faked outright: the signed dispatch reads and
+	 * writes the cache on its way to the callback.
+	 *
+	 * @param mixed $result What the drop-in's flush() hands back.
+	 */
+	private function arrange_object_cache_drop_in( $result ) {
+		$cache = new class() extends \WP_Object_Cache {
+			/**
+			 * What flush() hands back.
+			 *
+			 * @var mixed
+			 */
+			public $flush_result;
+
+			/**
+			 * Stand in for a drop-in's flush().
+			 *
+			 * @return mixed
+			 */
+			public function flush() {
+				return $this->flush_result;
+			}
+		};
+
+		$cache->flush_result = $result;
+
+		$GLOBALS['wp_object_cache'] = $cache;
 	}
 }

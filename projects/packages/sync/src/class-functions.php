@@ -11,6 +11,7 @@ use Automattic\Jetpack\Connection\Manager;
 use Automattic\Jetpack\Connection\Urls;
 use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Modules as Jetpack_Modules;
+use Automattic\Jetpack\Status;
 
 /**
  * Utility functions to generate data synced to wpcom
@@ -542,6 +543,31 @@ class Functions {
 	}
 
 	/**
+	 * Return the site's configured locale.
+	 *
+	 * Computes the locale the way core's get_locale() does, but without the `locale` filter:
+	 * multilingual plugins filter it per request, so the synced value would follow the
+	 * language of whichever page triggered the sync.
+	 *
+	 * @return string Locale, e.g. `en_US`.
+	 */
+	public static function get_site_locale() {
+		global $wp_local_package;
+
+		// Like core: the site's WPLANG option, then the network's, then the WPLANG constant or the localized package.
+		$locale = $wp_local_package ?? '';
+		if ( Constants::is_defined( 'WPLANG' ) ) {
+			$locale = Constants::get_constant( 'WPLANG' );
+		}
+		if ( is_multisite() ) {
+			$locale = get_site_option( 'WPLANG', $locale );
+		}
+		$locale = get_option( 'WPLANG', $locale );
+
+		return ! empty( $locale ) && is_string( $locale ) ? $locale : 'en_US';
+	}
+
+	/**
 	 * Return list of paused themes.
 	 *
 	 * @return array|bool Array of paused themes or false if unsupported.
@@ -590,6 +616,24 @@ class Functions {
 	 */
 	public static function get_is_fse_theme() {
 		return wp_is_block_theme();
+	}
+
+	/**
+	 * Returns the site's visibility as a `blog_public` value, or -1 when Jetpack considers the site private.
+	 *
+	 * Lets `jetpack_is_private_site` report the site as private to WordPress.com without changing
+	 * the `blog_public` option itself, since core and other plugins do not expect a -1 there.
+	 *
+	 * @since 5.2.0
+	 *
+	 * @return int -1 when private, otherwise the stored `blog_public` value.
+	 */
+	public static function get_site_visibility() {
+		if ( ( new Status() )->is_private_site() ) {
+			return -1;
+		}
+
+		return (int) get_option( 'blog_public', 1 );
 	}
 
 	/**

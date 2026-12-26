@@ -61,7 +61,7 @@ class Jetpack_Provision {
 			// This code mostly copied from Jetpack::admin_page_load.
 			Jetpack::maybe_set_version_option();
 			Jetpack::connection()->add_register_request_param( 'from', 'jetpack-start' );
-			$registered = Jetpack::connection()->try_registration();
+			$registered = Jetpack::connection()->try_registration( true, true );
 			if ( is_wp_error( $registered ) ) {
 				return $registered;
 			} elseif ( ! $registered ) {
@@ -144,6 +144,8 @@ class Jetpack_Provision {
 
 	/**
 	 * Given an access token and an array of arguments, will provision a plan for this site.
+	 *
+	 * @deprecated 16.6 The partner token should not reach the site. Use tools/partner-provision.sh from the Jetpack repository.
 	 *
 	 * @param string $access_token The access token from the partner.
 	 * @param array  $named_args   The arguments used for registering the site and then provisioning a plan.

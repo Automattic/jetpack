@@ -81,6 +81,10 @@ class Goodreads_Test extends \WP_UnitTestCase {
 				'www.goodreads.com/review/custom_widget/1176283.My%20Bookshelf?widget_id=4529663',
 				true,
 			),
+			'encoded ampersand query'    => array(
+				'https://www.goodreads.com/review/custom_widget/1176283.My%20Bookshelf?num_books=5&amp;shelf=read&amp;widget_id=4529663',
+				true,
+			),
 			'external host'              => array(
 				'https://attacker.example/review/custom_widget/1176283.My%20Bookshelf?widget_id=4529663',
 				false,
@@ -173,34 +177,62 @@ class Goodreads_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * Test that the expected Goodreads endpoint is enqueued.
+	 * Test that the expected Goodreads endpoint is enqueued and the shelf link is rendered.
+	 *
+	 * @dataProvider provide_render_urls
+	 * @param string $url           Saved widget link.
+	 * @param string $expected_url  Script URL.
+	 * @param string $expected_link Shelf fallback URL.
 	 */
-	public function test_render_enqueues_allowed_script() {
-		$url          = 'https://www.goodreads.com/review/custom_widget/1176283.Sci-Fi / Fantasy?num_books=5&widget_id=4529663';
-		$expected_url = 'https://www.goodreads.com/review/custom_widget/1176283.Sci-Fi%20/%20Fantasy?num_books=5&widget_id=4529663';
-
-		Goodreads\render_implementation(
+	#[DataProvider( 'provide_render_urls' )]
+	public function test_render_enqueues_allowed_script( $url, $expected_url, $expected_link ) {
+		$html = Goodreads\render_implementation(
 			array(
 				'id'   => 'gr_custom_widget_1234567',
 				'link' => $url,
 			)
 		);
 
+		$this->assertStringContainsString( 'href="' . $expected_link . '"', $html );
 		$this->assertTrue( wp_script_is( self::SCRIPT_HANDLE, 'enqueued' ) );
 		$this->assertSame( $expected_url, wp_scripts()->registered[ self::SCRIPT_HANDLE ]->src );
+	}
+
+	/**
+	 * Provide saved widget links and their script and fallback URLs.
+	 */
+	public static function provide_render_urls() {
+		return array(
+			'custom widget'             => array(
+				'https://www.goodreads.com/review/custom_widget/1176283.Sci-Fi / Fantasy?num_books=5&shelf=currently-reading&widget_id=4529663',
+				'https://www.goodreads.com/review/custom_widget/1176283.Sci-Fi%20/%20Fantasy?num_books=5&shelf=currently-reading&widget_id=4529663',
+				'https://www.goodreads.com/review/list/1176283?shelf=currently-reading',
+			),
+			'encoded query separators'  => array(
+				'https://www.goodreads.com/review/custom_widget/1176283.My%20Bookshelf?num_books=5&amp;shelf=read&amp;widget_id=4529663',
+				'https://www.goodreads.com/review/custom_widget/1176283.My%20Bookshelf?num_books=5&shelf=read&widget_id=4529663',
+				'https://www.goodreads.com/review/list/1176283?shelf=read',
+			),
+			'grid widget without shelf' => array(
+				'https://www.goodreads.com/review/grid_widget/1176283.My%20Bookshelf?widget_id=4529663',
+				'https://www.goodreads.com/review/grid_widget/1176283.My%20Bookshelf?widget_id=4529663',
+				'https://www.goodreads.com/review/list/1176283',
+			),
+		);
 	}
 
 	/**
 	 * Test that an author-controlled remote script is not enqueued.
 	 */
 	public function test_render_does_not_enqueue_untrusted_script() {
-		Goodreads\render_implementation(
+		$html = Goodreads\render_implementation(
 			array(
 				'id'   => 'gr_custom_widget_1234567',
 				'link' => 'https://attacker.example/gandalf.js',
 			)
 		);
 
+		$this->assertStringNotContainsString( '<a ', $html );
 		$this->assertFalse( wp_script_is( self::SCRIPT_HANDLE, 'registered' ) );
 		$this->assertFalse( wp_script_is( self::SCRIPT_HANDLE, 'enqueued' ) );
 	}

@@ -2,17 +2,6 @@
 	"name": "automattic/js-number-formatters",
 	"description": "Number formatting utilities.",
 	"license": "GPL-2.0-or-later",
-	"require": {},
-	"scripts": {
-		"build-production": [
-			"pnpm run build"
-		],
-		"build-development": [
-			"pnpm run build"
-		],
-		"test-js": "pnpm run test",
-		"test-js-coverage": "pnpm run test-coverage"
-	},
 	"repositories": [
 		{
 			"type": "path",
@@ -23,12 +12,21 @@
 		}
 	],
 	"extra": {
-		"autotagger": true,
-		"npmjs-autopublish": true,
-		"mirror-repo": "Automattic/number-formatters",
-		"textdomain": "number-formatters",
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/number-formatters/compare/${old}...${new}"
-		}
+		},
+		"mirror-repo": "Automattic/number-formatters",
+		"npmjs-autopublish": true,
+		"textdomain": "number-formatters"
+	},
+	"scripts": {
+		"build-development": [
+			"pnpm run build"
+		],
+		"build-production": [
+			"pnpm run build"
+		],
+		"test-js": "pnpm run test",
+		"test-js-coverage": "pnpm run test-coverage"
 	}
 }

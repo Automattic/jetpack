@@ -1,10 +1,11 @@
 {
 	"name": "automattic/jetpack-waf",
 	"description": "Tools to assist with the Jetpack Web Application Firewall",
-	"type": "jetpack-library",
 	"license": "GPL-2.0-or-later",
+	"type": "jetpack-library",
 	"require": {
 		"php": ">=7.4",
+		"ext-tokenizer": "*",
 		"automattic/jetpack-connection": "@dev",
 		"automattic/jetpack-constants": "@dev",
 		"automattic/jetpack-ip": "@dev",
@@ -12,20 +13,41 @@
 		"wikimedia/aho-corasick": "^1.0"
 	},
 	"require-dev": {
-		"yoast/phpunit-polyfills": "^4.0.0",
 		"automattic/jetpack-test-environment": "@dev",
-		"automattic/phpunit-select-config": "@dev"
+		"automattic/phpunit-select-config": "@dev",
+		"yoast/phpunit-polyfills": "^4.0.0"
 	},
 	"suggest": {
 		"automattic/jetpack-autoloader": "Allow for better interoperability with other plugins that use this package."
 	},
+	"repositories": [
+		{
+			"type": "path",
+			"url": "../../packages/*",
+			"options": {
+				"monorepo": true
+			}
+		}
+	],
+	"minimum-stability": "dev",
+	"prefer-stable": true,
 	"autoload": {
-		"files": [
-			"cli.php"
-		],
 		"classmap": [
 			"src/"
+		],
+		"files": [
+			"cli.php"
 		]
+	},
+	"extra": {
+		"branch-alias": {
+			"dev-trunk": "0.33.x-dev"
+		},
+		"changelogger": {
+			"link-template": "https://github.com/Automattic/jetpack-waf/compare/v${old}...v${new}"
+		},
+		"mirror-repo": "Automattic/jetpack-waf",
+		"textdomain": "jetpack-waf"
 	},
 	"scripts": {
 		"phpunit": [
@@ -43,32 +65,5 @@
 		"test-php-coverage": "tests/action-test-coverage.sh",
 		"test-php-integration": "phpunit-select-config tests/php/integration/phpunit.#.xml.dist --colors=always",
 		"test-php-unit": "phpunit-select-config tests/php/unit/phpunit.#.xml.dist --colors=always"
-	},
-	"repositories": [
-		{
-			"type": "path",
-			"url": "../../packages/*",
-			"options": {
-				"monorepo": true
-			}
-		}
-	],
-	"minimum-stability": "dev",
-	"prefer-stable": true,
-	"extra": {
-		"autotagger": true,
-		"mirror-repo": "Automattic/jetpack-waf",
-		"textdomain": "jetpack-waf",
-		"changelogger": {
-			"link-template": "https://github.com/Automattic/jetpack-waf/compare/v${old}...v${new}"
-		},
-		"branch-alias": {
-			"dev-trunk": "0.28.x-dev"
-		}
-	},
-	"config": {
-		"allow-plugins": {
-			"roots/wordpress-core-installer": true
-		}
 	}
 }
