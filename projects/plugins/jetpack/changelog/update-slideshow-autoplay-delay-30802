@@ -1,0 +1,4 @@
+Significance: minor
+Type: enhancement
+
+Slideshow block: increase the maximum autoplay transition delay from 5 to 60 seconds.
