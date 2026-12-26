@@ -19,6 +19,16 @@ const wpcomResponse = {
 	},
 };
 
+test( 'only normalizes an explicit negative plan verdict as plan denial', () => {
+	expect( normalizeWpcomMcpSettings( { abilities: [] }, 123 ) ).toEqual( {
+		mcp_abilities: {},
+	} );
+	expect( normalizeWpcomMcpSettings( { has_mcp_plan: false }, 123 ) ).toEqual( {
+		has_mcp_access: false,
+		mcp_abilities: {},
+	} );
+} );
+
 describe( 'useMcpSettings with the native WordPress.com API', () => {
 	beforeEach( () => {
 		window.jetpackAiSettings = {
