@@ -331,7 +331,7 @@ class Agents_Manager {
 	 *
 	 * @return bool
 	 */
-	private static function passes_admin_checks() {
+	public static function passes_admin_checks() {
 		// Don't load in customizer preview iframe.
 		if ( is_customize_preview() ) {
 			return false;
@@ -598,7 +598,7 @@ class Agents_Manager {
 	 *
 	 * @return bool True if the current screen is the block editor.
 	 */
-	private static function is_block_editor() {
+	public static function is_block_editor() {
 		if ( ! function_exists( 'get_current_screen' ) ) {
 			return false;
 		}

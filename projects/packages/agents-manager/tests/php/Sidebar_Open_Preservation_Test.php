@@ -84,6 +84,7 @@ class Sidebar_Open_Preservation_Test extends \WorDBless\BaseTestCase {
 		// Clean up filters tests may add.
 		remove_all_filters( 'agents_manager_should_load' );
 		remove_all_filters( 'agents_manager_variant' );
+		remove_all_filters( 'agents_manager_should_pre_render_sidebar' );
 
 		// Restore any filesystem global a test stubbed out.
 		if ( $this->stubbed_filesystem ) {
@@ -349,6 +350,25 @@ class Sidebar_Open_Preservation_Test extends \WorDBless\BaseTestCase {
 		$result = $this->preservation->add_preopen_body_classes( 'foo bar' );
 
 		$this->assertStringContainsString( self::SIDEBAR_OPEN_CLASS, $result );
+	}
+
+	/**
+	 * Tests that an integration whose variant mounts no app can turn the pre-render off: no
+	 * body classes and no docking-gate script.
+	 */
+	public function test_pre_render_can_be_turned_off() {
+		$this->enable_preservation();
+		$this->cache_open_state( true );
+
+		$this->stub_filesystem( '/* gate */', dirname( __DIR__, 2 ) . '/src/../build/sidebar-docking-gate.js' );
+
+		add_filter( 'agents_manager_should_pre_render_sidebar', '__return_false' );
+
+		$this->assertSame( 'foo bar', $this->preservation->add_preopen_body_classes( 'foo bar' ) );
+
+		ob_start();
+		$this->preservation->print_sidebar_docking_gate_script();
+		$this->assertSame( '', ob_get_clean() );
 	}
 
 	/**
