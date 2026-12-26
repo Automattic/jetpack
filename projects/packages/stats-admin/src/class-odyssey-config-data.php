@@ -386,6 +386,7 @@ class Odyssey_Config_Data {
 			'own_site'            => current_user_can( 'manage_options' ), // Administrators are considered owners on site.
 			'view_stats'          => current_user_can( 'view_stats' ),
 			'activate_plugins'    => current_user_can( 'activate_plugins' ),
+			'install_plugins'     => current_user_can( 'install_plugins' ),
 		);
 	}
 }
