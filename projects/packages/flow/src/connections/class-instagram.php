@@ -82,6 +82,7 @@ class Instagram extends Meta_Integration {
 						'label'    => __( 'Instagram ID of the person', 'jetpack-flow-pkg' ),
 						'type'     => 'text',
 						'required' => true,
+						'suggest'  => 'recipients',
 					),
 					array(
 						'name'     => 'message',
@@ -119,7 +120,7 @@ class Instagram extends Meta_Integration {
 			),
 			array(
 				'label' => __( 'Instagram ID', 'jetpack-flow-pkg' ),
-				'text'  => __( 'Press Test to see the ID of everyone who has messaged you. A username does not work.', 'jetpack-flow-pkg' ),
+				'text'  => __( 'Type their username in the step to find it, or press Test.', 'jetpack-flow-pkg' ),
 			),
 		);
 	}
@@ -139,9 +140,10 @@ class Instagram extends Meta_Integration {
 	 * People who messaged the account. Their IDs are only valid for this account.
 	 *
 	 * @param array $credentials Settings and secrets.
+	 * @param array $known       Unused: the service lists everyone.
 	 * @return array<int,array{value:string,label:string}>|\WP_Error
 	 */
-	public function recipients( $credentials ) {
+	public function recipients( $credentials, $known = array() ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
 		$account = $this->account( $credentials );
 		if ( is_wp_error( $account ) ) {
 			return $account;

@@ -9,6 +9,8 @@ export type FieldDef = {
 	options?: Option[];
 	help?: string;
 	showIf?: Record< string, string >;
+	/** Offer who the step's connection can send to. */
+	suggest?: 'recipients';
 };
 
 export type Product =

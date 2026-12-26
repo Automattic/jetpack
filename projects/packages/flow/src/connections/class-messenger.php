@@ -76,6 +76,7 @@ class Messenger extends Meta_Integration {
 						'label'    => __( 'Messenger ID of the person', 'jetpack-flow-pkg' ),
 						'type'     => 'text',
 						'required' => true,
+						'suggest'  => 'recipients',
 					),
 					array(
 						'name'     => 'message',
@@ -119,7 +120,7 @@ class Messenger extends Meta_Integration {
 			),
 			array(
 				'label' => __( 'Messenger ID', 'jetpack-flow-pkg' ),
-				'text'  => __( 'Press Test to see the ID of everyone who has messaged your Page.', 'jetpack-flow-pkg' ),
+				'text'  => __( 'Type their name in the step to find it, or press Test.', 'jetpack-flow-pkg' ),
 			),
 		);
 	}
@@ -139,9 +140,10 @@ class Messenger extends Meta_Integration {
 	 * People who messaged the Page. Their IDs are only valid for this Page.
 	 *
 	 * @param array $credentials Settings and secrets.
+	 * @param array $known       Unused: the service lists everyone.
 	 * @return array<int,array{value:string,label:string}>|\WP_Error
 	 */
-	public function recipients( $credentials ) {
+	public function recipients( $credentials, $known = array() ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
 		$page = $this->page( $credentials );
 		if ( is_wp_error( $page ) ) {
 			return $page;

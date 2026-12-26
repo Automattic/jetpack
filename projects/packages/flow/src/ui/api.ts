@@ -70,6 +70,10 @@ export const testConnection = ( id: number ) =>
 		method: 'POST',
 	} );
 
+/** People and places a connection can send to. */
+export const fetchRecipients = ( id: string ) =>
+	apiFetch< Option[] >( { path: `${ BASE }/connections/${ id }/recipients` } );
+
 /** Add a service from its definition, or let the site's AI write one from a description. */
 export const addService = ( service: { description: string } | { definition: object } ) =>
 	apiFetch< { id: string } >( {

@@ -114,6 +114,16 @@ class Connections_Controller {
 
 		register_rest_route(
 			REST_Controller::API_NAMESPACE,
+			'/connections/(?P<id>\d+)/recipients',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => static fn( $request ) => rest_ensure_response( Connection_Store::recipients( (int) $request['id'] ) ),
+				'permission_callback' => $can,
+			)
+		);
+
+		register_rest_route(
+			REST_Controller::API_NAMESPACE,
 			'/connections/(?P<id>\d+)/test',
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,

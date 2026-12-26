@@ -3,6 +3,7 @@ import { useNavigate } from '@wordpress/route';
 import { Button, Field, Input, Text, Textarea } from '@wordpress/ui';
 import { noAutofill } from '../no-autofill';
 import { QuestionsField } from './questions-field';
+import { RecipientInput } from './recipient-input';
 import type { Catalog, CatalogItem, FieldDef } from '../types';
 
 type Props = {
@@ -71,6 +72,16 @@ export function StepFields( { item, config, catalog, tokens, onChange }: Props )
 					rows={ 4 }
 					value={ value( field.name, field.default ) }
 					onValueChange={ next => set( field.name, next ) }
+				/>
+			);
+		}
+		if ( field.suggest === 'recipients' ) {
+			const account = item.fields.find( f => f.name === 'connection_id' );
+			return (
+				<RecipientInput
+					connection={ value( 'connection_id', account?.default ) }
+					value={ value( field.name, field.default ) }
+					onChange={ next => set( field.name, next ) }
 				/>
 			);
 		}

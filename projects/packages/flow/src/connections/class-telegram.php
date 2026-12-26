@@ -77,6 +77,7 @@ class Telegram extends Integration {
 						'label'    => __( 'Chat ID or @channel', 'jetpack-flow-pkg' ),
 						'type'     => 'text',
 						'required' => true,
+						'suggest'  => 'recipients',
 					),
 					array(
 						'name'     => 'message',
@@ -141,7 +142,7 @@ class Telegram extends Integration {
 			),
 			array(
 				'label' => __( 'Chat ID', 'jetpack-flow-pkg' ),
-				'text'  => __( 'Press Test to see the ID of each chat. Telegram only lists chats from the last 24 hours.', 'jetpack-flow-pkg' ),
+				'text'  => __( 'Type the name of the person, group or channel in the step to find it, or press Test.', 'jetpack-flow-pkg' ),
 			),
 		);
 	}
@@ -158,26 +159,42 @@ class Telegram extends Integration {
 	}
 
 	/**
-	 * Chats that recently messaged the bot or added it, which is the only way Telegram reveals their IDs.
+	 * Telegram only reveals chats from the last day.
+	 *
+	 * @return bool
+	 */
+	public function remembers_recipients() {
+		return true;
+	}
+
+	/**
+	 * Chats that messaged the bot or added it, which is the only way Telegram reveals their IDs.
 	 *
 	 * @param array $credentials Settings and secrets.
+	 * @param array $known       Chats found before.
 	 * @return array<int,array{value:string,label:string}>|\WP_Error
 	 */
-	public function recipients( $credentials ) {
+	public function recipients( $credentials, $known = array() ) {
 		$updates = $this->request( 'getUpdates', $credentials );
 		if ( $updates instanceof \WP_Error ) {
 			return $updates;
 		}
-		$chats = array();
+		$chats = array_column( $known, null, 'value' );
 		foreach ( $updates as $update ) {
 			$chat = $update['message']['chat'] ?? $update['channel_post']['chat'] ?? $update['my_chat_member']['chat'] ?? null;
-			if ( isset( $chat['id'] ) ) {
-				$name                 = $chat['title'] ?? trim( ( $chat['first_name'] ?? '' ) . ' ' . ( $chat['last_name'] ?? '' ) );
-				$chats[ $chat['id'] ] = array(
-					'value' => (string) $chat['id'],
-					'label' => sanitize_text_field( $name ),
-				);
+			if ( ! isset( $chat['id'] ) ) {
+				continue;
 			}
+			if ( in_array( $update['my_chat_member']['new_chat_member']['status'] ?? '', array( 'left', 'kicked' ), true ) ) {
+				// Blocked or removed, so it can no longer write there.
+				unset( $chats[ $chat['id'] ] );
+				continue;
+			}
+			$name                 = $chat['title'] ?? trim( ( $chat['first_name'] ?? '' ) . ' ' . ( $chat['last_name'] ?? '' ) );
+			$chats[ $chat['id'] ] = array(
+				'value' => (string) $chat['id'],
+				'label' => sanitize_text_field( $name ),
+			);
 		}
 		return array_values( $chats );
 	}

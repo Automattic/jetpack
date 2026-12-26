@@ -27,7 +27,13 @@ class Connection_Store {
 	const META_SECRETS     = '_jetpack_flow_secrets';
 	const META_REFRESHED   = '_jetpack_flow_refreshed';
 
+	const META_RECIPIENTS = '_jetpack_flow_recipients';
+
 	const REFRESH_AFTER = WEEK_IN_SECONDS;
+
+	// Telegram forgets after a day, so looking twice a day misses nobody.
+	const RECIPIENTS_AFTER = 12 * HOUR_IN_SECONDS;
+	const MAX_RECIPIENTS   = 500;
 
 	/**
 	 * Hook registration.
@@ -233,6 +239,7 @@ class Connection_Store {
 	 */
 	public static function refresh() {
 		foreach ( self::all() as $connection ) {
+			self::remember_recipients( $connection );
 			$last = (int) get_post_meta( $connection['id'], self::META_REFRESHED, true );
 			$last = $last ? $last : (int) strtotime( $connection['modified'] );
 			if ( time() - $last < self::REFRESH_AFTER ) {
@@ -309,12 +316,45 @@ class Connection_Store {
 			return $credentials;
 		}
 		$integration = Integrations::get( self::get( $id )['integration'] ?? '' );
-		$recipients  = $integration ? $integration->recipients( $credentials ) : array();
+		if ( ! $integration ) {
+			return array();
+		}
+		$remembers  = $integration->remembers_recipients();
+		$known      = $remembers ? ( get_post_meta( $id, self::META_RECIPIENTS, true )['list'] ?? array() ) : array();
+		$recipients = $integration->recipients( $credentials, $known );
 		if ( is_wp_error( $recipients ) ) {
-			return $recipients;
+			return $known ? $known : $recipients;
 		}
 		// Strangers choose these names, and AI apps read them: too short to hold a message, they stay names.
-		return array_map( static fn( $recipient ) => array_merge( $recipient, array( 'label' => mb_substr( $recipient['label'], 0, 40 ) ) ), $recipients );
+		$recipients = array_map( static fn( $recipient ) => array_merge( $recipient, array( 'label' => mb_substr( $recipient['label'], 0, 40 ) ) ), $recipients );
+		if ( $remembers ) {
+			$recipients = array_slice( $recipients, -self::MAX_RECIPIENTS );
+			update_post_meta(
+				$id,
+				self::META_RECIPIENTS,
+				wp_slash(
+					array(
+						'time' => time(),
+						'list' => $recipients,
+					)
+				)
+			);
+		}
+		return $recipients;
+	}
+
+	/**
+	 * Look for new recipients before the service forgets them.
+	 *
+	 * @param array $connection Connection.
+	 * @return void
+	 */
+	private static function remember_recipients( $connection ) {
+		$integration = Integrations::get( $connection['integration'] );
+		$last        = (int) ( get_post_meta( $connection['id'], self::META_RECIPIENTS, true )['time'] ?? 0 );
+		if ( $integration && $integration->remembers_recipients() && time() - $last >= self::RECIPIENTS_AFTER ) {
+			self::recipients( $connection['id'] );
+		}
 	}
 
 	/**
@@ -412,6 +452,10 @@ class Connection_Store {
 			'post_title'  => self::name( $integration, $id, $settings + $secrets ),
 		);
 		if ( $id ) {
+			if ( ( self::get( $id )['label'] ?? '' ) !== $post['post_title'] ) {
+				// Another account cannot write to the same people.
+				delete_post_meta( $id, self::META_RECIPIENTS );
+			}
 			$post['ID'] = $id;
 			$saved      = wp_update_post( wp_slash( $post ), true );
 		} else {

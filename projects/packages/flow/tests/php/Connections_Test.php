@@ -365,6 +365,50 @@ class Connections_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Telegram forgets chats after a day, and lists one that blocked the bot as if it could still be written to.
+	 */
+	public function test_telegram_chats_are_remembered_until_they_leave() {
+		$chat   = static fn( $id, $name ) => array(
+			'id'         => $id,
+			'first_name' => $name,
+		);
+		$answer = function ( $updates ) {
+			remove_all_filters( 'pre_http_request' );
+			$this->mock_http(
+				200,
+				array(
+					'ok'     => true,
+					'result' => $updates,
+				)
+			);
+		};
+		$answer( array() );
+		$id    = Connection_Store::create( 'telegram', array( 'bot_token' => '123:abc' ) )['id'];
+		$names = static fn() => array_column( Connection_Store::recipients( $id ), 'label' );
+
+		$answer( array( array( 'message' => array( 'chat' => $chat( 1, 'Ann' ) ) ), array( 'message' => array( 'chat' => $chat( 2, 'Bo' ) ) ) ) );
+		Connection_Store::refresh();
+		$answer( array() );
+		$this->assertSame( array( 'Ann', 'Bo' ), $names() );
+
+		$answer(
+			array(
+				array(
+					'my_chat_member' => array(
+						'chat'            => $chat( 1, 'Ann' ),
+						'new_chat_member' => array( 'status' => 'kicked' ),
+					),
+				),
+			)
+		);
+		$this->assertSame( array( 'Bo' ), $names() );
+
+		remove_all_filters( 'pre_http_request' );
+		$this->mock_http( 500 );
+		$this->assertSame( array( 'Bo' ), $names() );
+	}
+
+	/**
 	 * People are found through the Page's conversations, which also list the Page itself.
 	 */
 	public function test_messenger_lists_people_and_messages_them() {

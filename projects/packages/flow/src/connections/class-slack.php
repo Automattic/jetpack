@@ -94,6 +94,7 @@ class Slack extends Integration {
 						'label'    => __( 'Channel name or ID', 'jetpack-flow-pkg' ),
 						'type'     => 'text',
 						'required' => true,
+						'suggest'  => 'recipients',
 					),
 					array(
 						'name'     => 'message',
@@ -143,7 +144,7 @@ class Slack extends Integration {
 			),
 			array(
 				'label' => __( 'Channel ID', 'jetpack-flow-pkg' ),
-				'text'  => __( 'Press Test to see the channels it can find and their IDs.', 'jetpack-flow-pkg' ),
+				'text'  => __( 'Type the name of the channel in the step to find it, or press Test.', 'jetpack-flow-pkg' ),
 			),
 		);
 	}
@@ -163,9 +164,10 @@ class Slack extends Integration {
 	 * Channels the bot can post in, the ones it was added to first.
 	 *
 	 * @param array $credentials Settings and secrets.
+	 * @param array $known       Unused: the service lists everyone.
 	 * @return array<int,array{value:string,label:string}>|\WP_Error
 	 */
-	public function recipients( $credentials ) {
+	public function recipients( $credentials, $known = array() ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
 		$joined = array();
 		$others = array();
 		$cursor = '';

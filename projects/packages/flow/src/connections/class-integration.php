@@ -187,12 +187,22 @@ abstract class Integration {
 	}
 
 	/**
+	 * Whether the service only tells about recent recipients, so the site must remember the others.
+	 *
+	 * @return bool
+	 */
+	public function remembers_recipients() {
+		return false;
+	}
+
+	/**
 	 * People or places a connection can send to, for services whose IDs are hard to find by hand.
 	 *
 	 * @param array $credentials Settings and secrets.
+	 * @param array $known       What this returned before, when remembers_recipients().
 	 * @return array<int,array{value:string,label:string}>|\WP_Error
 	 */
-	public function recipients( $credentials ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+	public function recipients( $credentials, $known = array() ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
 		return array();
 	}
 }
