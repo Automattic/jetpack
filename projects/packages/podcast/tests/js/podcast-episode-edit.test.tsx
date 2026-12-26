@@ -1,14 +1,27 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import apiFetch from '@wordpress/api-fetch';
 import PodcastEpisodeEdit from '../../src/blocks/podcast-episode/edit';
+
+jest.mock( '@wordpress/api-fetch', () => jest.fn() );
+const mockedApiFetch = apiFetch as unknown as jest.Mock;
 
 let mockEntityProps: Record< string, unknown > = {};
 let mockUserRecord: { name?: string; url?: string } | null = null;
+let mockOnReplaceMedia: ( ( media: Record< string, unknown > ) => Promise< void > | void ) | null =
+	null;
 
 jest.mock( '@wordpress/block-editor', () => ( {
-	BlockControls: () => null,
+	BlockControls: ( { children }: { children?: unknown } ) => children ?? null,
 	InspectorControls: () => null,
 	MediaPlaceholder: () => <div data-testid="media-placeholder" />,
-	MediaReplaceFlow: () => null,
+	MediaReplaceFlow: ( {
+		onSelect,
+	}: {
+		onSelect?: ( media: Record< string, unknown > ) => Promise< void > | void;
+	} ) => {
+		mockOnReplaceMedia = onSelect ?? null;
+		return null;
+	},
 	MediaUpload: () => null,
 	MediaUploadCheck: ( { children }: { children?: unknown } ) => children ?? null,
 	useBlockProps: () => ( { className: 'wp-block-jetpack-podcast-episode' } ),
@@ -35,7 +48,10 @@ jest.mock( '../../src/dashboard/hooks/use-podcast-settings', () => ( {
 	usePodcastSettings: () => ( { data: undefined } ),
 } ) );
 
-const renderEdit = ( attributes: Record< string, unknown > = {} ) =>
+const renderEdit = (
+	attributes: Record< string, unknown > = {},
+	setAttributes: jest.Mock = jest.fn()
+) =>
 	render(
 		<PodcastEpisodeEdit
 			attributes={ {
@@ -44,12 +60,14 @@ const renderEdit = ( attributes: Record< string, unknown > = {} ) =>
 				mediaMimeType: 'audio/mpeg',
 				...attributes,
 			} }
-			setAttributes={ jest.fn() }
+			setAttributes={ setAttributes }
 			context={ { postId: 42, postType: 'post' } }
 		/>
 	);
 
 beforeEach( () => {
+	mockedApiFetch.mockReset();
+	mockOnReplaceMedia = null;
 	mockEntityProps = {
 		title: 'Episode 1: Launch Day',
 		link: 'https://example.com/episodes/launch-day/',
@@ -247,4 +265,84 @@ describe( 'PodcastEpisodeEdit preview parity', () => {
 		expect( screen.queryByRole( 'link', { name: 'License: CC-BY-4.0' } ) ).not.toBeInTheDocument();
 		expect( screen.getByText( 'License: CC-BY-4.0' ) ).toBeInTheDocument();
 	} );
+} );
+
+describe( 'PodcastEpisodeEdit media replacement', () => {
+	it.each( [
+		[
+			'from media library fileLength',
+			{
+				id: 2,
+				url: 'https://example.com/episode-2.mp3',
+				type: 'audio',
+				mime: 'audio/mpeg',
+				fileLength: '05:30',
+			},
+			{ media_details: { length_formatted: '09:15' }, mime_type: 'audio/mpeg' },
+			[
+				{
+					mediaId: 2,
+					mediaUrl: 'https://example.com/episode-2.mp3',
+					mediaType: 'audio',
+					mediaMimeType: 'audio/mpeg',
+					duration: '05:30',
+				},
+			],
+		],
+		[
+			'from attachment REST backfill after upload',
+			{
+				id: 2,
+				url: 'https://example.com/episode-2.mp3',
+				type: 'audio',
+				mime: 'audio/mpeg',
+			},
+			{ media_details: { length_formatted: '07:45' }, mime_type: 'audio/mpeg' },
+			[
+				{
+					mediaId: 2,
+					mediaUrl: 'https://example.com/episode-2.mp3',
+					mediaType: 'audio',
+					mediaMimeType: 'audio/mpeg',
+					duration: '',
+				},
+				{ duration: '07:45' },
+			],
+		],
+		[
+			'to empty when the replacement has no duration metadata',
+			{
+				id: 2,
+				url: 'https://example.com/episode-2.mp3',
+				type: 'audio',
+				mime: 'audio/mpeg',
+			},
+			{ media_details: {}, mime_type: 'audio/mpeg' },
+			[
+				{
+					mediaId: 2,
+					mediaUrl: 'https://example.com/episode-2.mp3',
+					mediaType: 'audio',
+					mediaMimeType: 'audio/mpeg',
+					duration: '',
+				},
+			],
+		],
+	] )(
+		'replaces the stored duration when new media is selected (%s)',
+		async ( _label, selectedMedia, apiResponse, expectedCalls ) => {
+			const setAttributes = jest.fn();
+			mockedApiFetch.mockResolvedValueOnce( apiResponse );
+
+			renderEdit( { duration: '12:00' }, setAttributes );
+			expect( mockOnReplaceMedia ).toEqual( expect.any( Function ) );
+
+			await act( async () => {
+				await mockOnReplaceMedia?.( selectedMedia );
+			} );
+
+			expect( mockedApiFetch ).toHaveBeenCalledWith( { path: '/wp/v2/media/2' } );
+			expect( setAttributes.mock.calls.map( ( [ patch ] ) => patch ) ).toEqual( expectedCalls );
+		}
+	);
 } );

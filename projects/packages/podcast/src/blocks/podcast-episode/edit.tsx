@@ -463,7 +463,6 @@ export default function PodcastEpisodeEdit( { attributes, setAttributes, context
 		// (e.g. "12:00"); fall back to computing from seconds if only a number is
 		// available.
 		const nextDuration =
-			duration ||
 			( typeof media.fileLength === 'string' && media.fileLength ) ||
 			( media.duration ? convertSecondsToTimeCode( media.duration ) : '' );
 
