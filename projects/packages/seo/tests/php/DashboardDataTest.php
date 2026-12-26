@@ -381,7 +381,7 @@ class DashboardDataTest extends SeoTestCase {
 	}
 
 	/**
-	 * Every tab reads one output state, so the per-tab payloads no longer carry their own copy.
+	 * Every tab and the settings payload report the same output state.
 	 *
 	 * @dataProvider provide_conflicting_seo_plugin_states
 	 * @param bool        $disabled Whether `jetpack_disable_seo_tools` is on.
@@ -403,13 +403,12 @@ class DashboardDataTest extends SeoTestCase {
 			);
 		}
 
-		$this->assertSame(
-			array(
-				'paused'             => $paused,
-				'conflicting_plugin' => $expected,
-			),
-			Dashboard_Data::get_output_data()
+		$output = array(
+			'paused'             => $paused,
+			'conflicting_plugin' => $expected,
 		);
+		$this->assertSame( $output, Dashboard_Data::get_output_data() );
+		$this->assertSame( $output, Dashboard_Data::get_settings_data()['output'] );
 		$this->assertArrayNotHasKey( 'conflicting_seo_plugin', Dashboard_Data::get_overview_data() );
 		$this->assertArrayNotHasKey( 'conflicting_seo_plugin', Dashboard_Data::get_settings_data() );
 		$llms_txt = Dashboard_Data::get_geo_data()['llmsTxt'];
