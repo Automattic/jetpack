@@ -8,6 +8,7 @@
 namespace Automattic\Jetpack\PremiumAnalytics;
 
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
+use Automattic\Jetpack\Connection\Plugin_Storage;
 use Automattic\Jetpack\Constants;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversFunction;
@@ -172,6 +173,20 @@ class Analytics_Test extends TestCase {
 		Analytics::init();
 
 		$this->assertNotFalse( has_filter( 'jetpack_stats_transient_cleanup_prefixes' ) );
+	}
+
+	/**
+	 * A copy bundled in Jetpack or Jetpack Stats must not count as another connected plugin,
+	 * or the host can no longer disconnect the site.
+	 */
+	public function test_init_leaves_the_connection_to_the_host_plugin() {
+		$this->reset_analytics_init_state();
+		Plugin_Storage::configure();
+		Plugin_Storage::delete( 'jetpack-premium-analytics' );
+
+		Analytics::init();
+
+		$this->assertArrayNotHasKey( 'jetpack-premium-analytics', (array) Plugin_Storage::get_all() );
 	}
 
 	/**

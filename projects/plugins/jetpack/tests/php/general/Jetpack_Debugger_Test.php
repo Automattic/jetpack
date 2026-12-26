@@ -5,6 +5,8 @@
  * @package automattic/jetpack
  */
 
+use Automattic\Jetpack\Connection\Plugin as Connection_Plugin;
+use Automattic\Jetpack\Connection\Plugin_Storage;
 use PHPUnit\Framework\Attributes\CoversClass;
 
 /**
@@ -22,6 +24,13 @@ class Jetpack_Debugger_Test extends WP_UnitTestCase {
 	 * @var bool
 	 */
 	private $disconnected = false;
+
+	/**
+	 * Where a followed link redirected to, if it redirected.
+	 *
+	 * @var string|null
+	 */
+	private $redirected_to = null;
 
 	/**
 	 * Set up.
@@ -43,7 +52,8 @@ class Jetpack_Debugger_Test extends WP_UnitTestCase {
 	 * Tear down.
 	 */
 	public function tear_down() {
-		unset( $_GET['nonce'], $_GET['disconnect'] );
+		unset( $_GET['nonce'], $_GET['disconnect'], $_GET['connection_kept'] );
+		Plugin_Storage::delete( 'jetpack-boost' );
 		$this->remove_mock_connection();
 		parent::tear_down();
 	}
@@ -125,9 +135,12 @@ class Jetpack_Debugger_Test extends WP_UnitTestCase {
 	 * @throws RuntimeException When something other than the disconnect threw.
 	 */
 	private function follow_disconnect_link( $nonces ) {
-		$this->disconnected = false;
-		$stop               = array( $this, 'stop_disconnect' );
+		$this->disconnected  = false;
+		$this->redirected_to = null;
+		$stop                = array( $this, 'stop_disconnect' );
+		$stop_redirect       = array( $this, 'stop_redirect' );
 		add_action( 'jetpack_site_before_disconnected', $stop );
+		add_filter( 'wp_redirect', $stop_redirect );
 
 		$_GET['disconnect'] = '1';
 		foreach ( $nonces as $nonce ) {
@@ -138,14 +151,27 @@ class Jetpack_Debugger_Test extends WP_UnitTestCase {
 			try {
 				Jetpack_Debugger::disconnect_and_redirect();
 			} catch ( RuntimeException $e ) {
-				if ( 'disconnecting' !== $e->getMessage() ) {
+				if ( ! in_array( $e->getMessage(), array( 'disconnecting', 'redirecting' ), true ) ) {
 					throw $e;
 				}
 			}
 		}
 
 		remove_action( 'jetpack_site_before_disconnected', $stop );
+		remove_filter( 'wp_redirect', $stop_redirect );
 		return $this->disconnected;
+	}
+
+	/**
+	 * Note where the handler redirects, and stop before its exit.
+	 *
+	 * @param string $location Redirect target.
+	 * @throws RuntimeException Always.
+	 * @return never
+	 */
+	public function stop_redirect( $location ) {
+		$this->redirected_to = $location;
+		throw new RuntimeException( 'redirecting' );
 	}
 
 	/**
@@ -169,6 +195,25 @@ class Jetpack_Debugger_Test extends WP_UnitTestCase {
 
 		$this->assertCount( 1, $nonces );
 		$this->assertTrue( $this->follow_disconnect_link( $nonces ) );
+	}
+
+	/**
+	 * When another plugin keeps the connection, the link returns to the page, which names that plugin.
+	 */
+	public function test_link_kept_by_another_plugin_returns_to_page_naming_it() {
+		$this->log_in_as( 'administrator' );
+		$nonces = $this->nonces_from_debugger_page();
+		( new Connection_Plugin( 'jetpack-boost' ) )->add( 'Jetpack Boost' );
+
+		$this->assertFalse( $this->follow_disconnect_link( $nonces ) );
+		$this->assertTrue( Jetpack::is_connection_ready() );
+		$this->assertStringContainsString( 'page=jetpack-debugger', (string) $this->redirected_to );
+		$this->assertStringContainsString( 'connection_kept=1', (string) $this->redirected_to );
+
+		$_GET['connection_kept'] = '1';
+		ob_start();
+		Jetpack_Debugger::jetpack_debug_display_handler();
+		$this->assertStringContainsString( 'Jetpack Boost also uses the connection', ob_get_clean() );
 	}
 
 	/**

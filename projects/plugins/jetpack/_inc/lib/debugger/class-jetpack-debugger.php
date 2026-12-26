@@ -33,10 +33,71 @@ class Jetpack_Debugger {
 		if ( ! empty( $_GET['disconnect'] ) ) {
 			if ( Jetpack::is_connection_ready() ) {
 				Jetpack::disconnect();
-				wp_safe_redirect( Jetpack::admin_url() );
+				// Jetpack keeps the connection while another plugin uses it, without saying so.
+				$redirect = Jetpack::is_connection_ready()
+					? Jetpack::admin_url(
+						array(
+							'page'            => 'jetpack-debugger',
+							'connection_kept' => 1,
+						)
+					)
+					: Jetpack::admin_url();
+				wp_safe_redirect( $redirect );
 				exit( 0 );
 			}
 		}
+	}
+
+	/**
+	 * Names of the other plugins that use the connection.
+	 *
+	 * @return string[]
+	 */
+	private static function other_connected_plugin_names() {
+		$plugins = Jetpack::connection()->get_connected_plugins();
+		if ( is_wp_error( $plugins ) ) {
+			return array();
+		}
+
+		unset( $plugins['jetpack'] );
+		return array_values( wp_list_pluck( $plugins, 'name' ) );
+	}
+
+	/**
+	 * Tell the user the disconnect link left the site connected, and which plugins kept it.
+	 */
+	private static function render_connection_kept_notice() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks a notice to show.
+		if ( empty( $_GET['connection_kept'] ) || ! Jetpack::is_connection_ready() ) {
+			return;
+		}
+
+		$names = self::other_connected_plugin_names();
+		?>
+		<div class="notice notice-warning inline">
+			<div class="notice-main-content">
+				<div class="notice-title"><?php esc_html_e( 'Your site is still connected to WordPress.com.', 'jetpack' ); ?></div>
+				<?php if ( $names ) : ?>
+					<p>
+						<?php
+						echo esc_html(
+							sprintf(
+								/* translators: %s is a list of plugin names, such as "Jetpack Boost and Jetpack Social". */
+								_n(
+									'%s also uses the connection, so Jetpack kept the site connected. Deactivate it, then disconnect again.',
+									'%s also use the connection, so Jetpack kept the site connected. Deactivate them, then disconnect again.',
+									count( $names ),
+									'jetpack'
+								),
+								wp_sprintf_l( '%l', $names )
+							)
+						);
+						?>
+					</p>
+				<?php endif; ?>
+			</div>
+		</div>
+		<?php
 	}
 
 	/**
@@ -67,6 +128,7 @@ class Jetpack_Debugger {
 				<h2><?php esc_html_e( 'Debugging Center', 'jetpack' ); ?></h2>
 
 				<div class="jp-static-block-body">
+					<?php self::render_connection_kept_notice(); ?>
 					<h3><?php esc_html_e( "Testing your site's compatibility with Jetpack...", 'jetpack' ); ?></h3>
 					<div class="jetpack-debug-test-container">
 						<?php

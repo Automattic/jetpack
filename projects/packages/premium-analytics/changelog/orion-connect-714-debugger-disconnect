@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Connection: Stop the copy bundled in Jetpack and Jetpack Stats from counting as another plugin using the connection, which kept Jetpack from disconnecting the site.

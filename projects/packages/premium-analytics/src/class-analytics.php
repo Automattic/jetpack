@@ -336,9 +336,6 @@ class Analytics {
 	 * @return void
 	 */
 	private static function register_sync_bootstrap() {
-		// Keep the shared connection available when another connection-owning plugin is deactivated.
-		Connection_Configuration::configure();
-
 		Sync_Status_Tracker::configure();
 	}
 
