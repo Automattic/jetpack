@@ -854,6 +854,12 @@
 					return;
 				}
 
+				// Skip if image is in a gallery block that has Carousel turned off.
+				var galleryBlock = domUtil.closest( container, 'figure.wp-block-gallery' );
+				if ( galleryBlock && ! testForData( galleryBlock ) ) {
+					return;
+				}
+
 				// Skip if the parent is not actually a link.
 				if ( ! link.hasAttribute( 'href' ) ) {
 					return;
