@@ -2,9 +2,18 @@
 window.wp = window.wp || {};
 
 ( function ( wp ) {
-	var VideoPress = {
-		originalOptions: {},
+	/**
+	 * The stock settings of each uploader that is currently pointed at VideoPress.
+	 * Kept per uploader, since a page can hold more than one.
+	 */
+	var originalOptions = new WeakMap();
 
+	/**
+	 * The uploader settings a VideoPress upload replaces.
+	 */
+	var replacedOptions = [ 'url', 'multipart_params', 'file_data_name', 'headers' ];
+
+	var VideoPress = {
 		/**
 		 * Handle response from the WPCOM Rest API.
 		 */
@@ -58,26 +67,42 @@ window.wp = window.wp || {};
 		},
 
 		/**
+		 * Save the uploader's stock settings before pointing it at VideoPress.
+		 *
+		 * Does nothing when they are already saved: from the second video in a row
+		 * on, the current settings are the previous video's.
+		 *
+		 * @param {plupload.Uploader} up Uploader instance.
+		 */
+		saveOriginalOptions: function ( up ) {
+			if ( originalOptions.has( up ) ) {
+				return;
+			}
+
+			var options = {};
+			replacedOptions.forEach( function ( option ) {
+				options[ option ] = up.getOption( option );
+			} );
+			originalOptions.set( up, options );
+		},
+
+		/**
 		 * Make sure that all of the original variables have been reset, so the uploader
 		 * doesn't try to go to VideoPress again next time.
 		 *
-		 * @param up
+		 * @param {plupload.Uploader} up Uploader instance.
 		 */
 		resetToOriginalOptions: function ( up ) {
-			if ( typeof VideoPress.originalOptions.url !== 'undefined' ) {
-				up.setOption( 'url', VideoPress.originalOptions.url );
-				delete VideoPress.originalOptions.url;
+			var options = originalOptions.get( up );
+
+			if ( ! options ) {
+				return;
 			}
 
-			if ( typeof VideoPress.originalOptions.multipart_params !== 'undefined' ) {
-				up.setOption( 'multipart_params', VideoPress.originalOptions.multipart_params );
-				delete VideoPress.originalOptions.multipart_params;
-			}
-
-			if ( typeof VideoPress.originalOptions.file_data_name !== 'undefined' ) {
-				up.setOption( 'file_data_name', VideoPress.originalOptions.file_data_name );
-				delete VideoPress.originalOptions.file_data_name;
-			}
+			replacedOptions.forEach( function ( option ) {
+				up.setOption( option, options[ option ] );
+			} );
+			originalOptions.delete( up );
 		},
 	};
 
