@@ -1,12 +1,13 @@
 import {
-	ConnectionManagement,
 	ErrorBoundary,
+	ServicesManagement,
 } from '@automattic/jetpack-publicize/connection-management';
 import requestExternalAccess from '@automattic/request-external-access';
 import { Suspense, useCallback, useEffect, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { AlertDialog, Button, Card, Link, Notice, Spinner, Stack, Text } from '@wordpress/ui';
-import { disconnectIntegration, fetchIntegrationStatus } from '../api';
+import { SocialLogo } from 'social-logos';
+import { disconnectIntegration, fetchIntegrationStatus, installAndActivate } from '../api';
 import { ProductIcon } from './product-icon';
 import type { Integration, IntegrationStatus, Product } from '../types';
 
@@ -113,7 +114,7 @@ function SingleAccount( { integration }: { integration: Integration } ) {
 	);
 }
 
-/** Jetpack Social's own list of accounts. */
+/** Jetpack Social's own list of networks and accounts. */
 function SocialAccounts() {
 	return (
 		<ErrorBoundary
@@ -124,9 +125,79 @@ function SocialAccounts() {
 			}
 		>
 			<Suspense fallback={ <Spinner /> }>
-				<ConnectionManagement hideHeading />
+				<ServicesManagement />
 			</Suspense>
 		</ErrorBoundary>
+	);
+}
+
+/** Networks Jetpack Social can connect, shown until its own list is available. */
+const NETWORKS = [
+	[ 'facebook', 'Facebook' ],
+	[ 'instagram', 'Instagram' ],
+	[ 'threads', 'Threads' ],
+	[ 'linkedin', 'LinkedIn' ],
+	[ 'bluesky', 'Bluesky' ],
+	[ 'mastodon', 'Mastodon' ],
+	[ 'tumblr', 'Tumblr' ],
+	[ 'nextdoor', 'Nextdoor' ],
+] as const;
+
+const NetworkIcons = () => (
+	<Stack gap="md" wrap="wrap">
+		{ NETWORKS.map( ( [ icon, name ] ) => (
+			<SocialLogo
+				key={ icon }
+				icon={ icon }
+				size={ 32 }
+				role="img"
+				aria-label={ name }
+				style={ { color: `var(--jetpack-social-logo-color-${ icon })`, fill: 'currentColor' } }
+			/>
+		) ) }
+	</Stack>
+);
+
+/** What to do before accounts can be connected, with a button when a plugin takes care of it. */
+function Setup( { setup }: { setup: NonNullable< Integration[ 'setup' ] > } ) {
+	const [ busy, setBusy ] = useState( false );
+	const [ error, setError ] = useState( '' );
+	const { plugin } = setup;
+
+	if ( ! plugin ) {
+		return (
+			<Text>
+				{ setup.message } <Link href={ setup.url }>{ setup.label }</Link>
+			</Text>
+		);
+	}
+
+	const activate = async () => {
+		setBusy( true );
+		setError( '' );
+		try {
+			await installAndActivate( plugin.file, plugin.status );
+			// The plugin's own data only loads with the page.
+			window.location.reload();
+		} catch ( e ) {
+			setError( errorText( e ) );
+			setBusy( false );
+		}
+	};
+
+	const installLabel = __( 'Install Jetpack Social', 'jetpack-flow-pkg' );
+	const activateLabel = __( 'Activate Jetpack Social', 'jetpack-flow-pkg' );
+
+	return (
+		<Stack direction="column" gap="md">
+			<Text>{ setup.message }</Text>
+			<Stack>
+				<Button loading={ busy } disabled={ busy } onClick={ activate }>
+					{ plugin.status === 'missing' ? installLabel : activateLabel }
+				</Button>
+			</Stack>
+			{ error && <ErrorNotice>{ error }</ErrorNotice> }
+		</Stack>
 	);
 }
 
@@ -150,9 +221,10 @@ export function WpcomService( { integration }: { integration: Integration } ) {
 			</Card.Header>
 			<Card.Content>
 				{ setup ? (
-					<Text>
-						{ setup.message } <Link href={ setup.url }>{ setup.label }</Link>
-					</Text>
+					<Stack direction="column" gap="md">
+						{ integration.id === 'social' && <NetworkIcons /> }
+						<Setup setup={ setup } />
+					</Stack>
 				) : (
 					accounts
 				) }

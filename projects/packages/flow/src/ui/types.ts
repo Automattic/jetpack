@@ -135,7 +135,13 @@ export type Integration = {
 	/** Where the service sends its events; empty when it sends none. */
 	webhook_url?: string;
 	/** What must be done elsewhere before an account can be connected. */
-	setup?: { message: string; label: string; url: string } | null;
+	setup?: {
+		message: string;
+		label: string;
+		url: string;
+		/** Plugin that takes care of it. */
+		plugin?: { file: string; status: 'inactive' | 'missing' };
+	} | null;
 };
 
 /** Accounts of a service that WordPress.com connects. */
@@ -152,6 +158,8 @@ export type Connection = {
 	id: number;
 	integration: string;
 	label: string;
+	/** Public page of the account, when it has one. */
+	url?: string;
 	settings: Record< string, string >;
 	/** Names of the flows that use it. */
 	used_by: string[];

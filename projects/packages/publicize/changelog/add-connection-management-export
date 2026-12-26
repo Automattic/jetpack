@@ -1,5 +1,5 @@
 Significance: patch
 Type: added
-Comment: Let other packages render the connected accounts list. Nothing changes for site owners.
+Comment: Let other packages render the list of social networks and their accounts. Nothing changes for site owners.
 
 

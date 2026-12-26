@@ -68,6 +68,28 @@ class Social extends WPCOM_Integration {
 	}
 
 	/**
+	 * The plugin to install, or to activate when it is already there.
+	 *
+	 * @return array{file:string,status:string}
+	 */
+	private static function plugin() {
+		$file = 'jetpack-social/jetpack-social.php';
+		// A development checkout keeps it in another folder.
+		foreach ( array( $file, 'social/jetpack-social.php' ) as $candidate ) {
+			if ( file_exists( WP_PLUGIN_DIR . '/' . $candidate ) ) {
+				return array(
+					'file'   => $candidate,
+					'status' => 'inactive',
+				);
+			}
+		}
+		return array(
+			'file'   => $file,
+			'status' => 'missing',
+		);
+	}
+
+	/**
 	 * One account as a select option.
 	 *
 	 * @param array $connection Connection from Jetpack Social.
@@ -166,14 +188,15 @@ class Social extends WPCOM_Integration {
 	/**
 	 * Accounts are managed by the Social package, so it must be there and switched on.
 	 *
-	 * @return array{message:string,label:string,url:string}|null
+	 * @return array{message:string,label:string,url:string,plugin?:array{file:string,status:string}}|null
 	 */
 	public function setup() {
 		if ( ! class_exists( Publicize_Utils::class ) ) {
 			return array(
-				'message' => __( 'Social networks need the Jetpack or Jetpack Social plugin.', 'jetpack-flow-pkg' ),
+				'message' => __( 'Jetpack Social connects these networks to your site.', 'jetpack-flow-pkg' ),
 				'label'   => __( 'Find the plugin', 'jetpack-flow-pkg' ),
 				'url'     => admin_url( 'plugin-install.php?tab=search&s=jetpack+social' ),
+				'plugin'  => self::plugin(),
 			);
 		}
 		$setup = parent::setup();

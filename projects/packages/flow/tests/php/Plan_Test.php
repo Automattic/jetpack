@@ -131,6 +131,7 @@ class Plan_Test extends BaseTestCase {
 
 		$this->assertStringContainsString( 'my-jetpack', $services['google_drive']['setup']['url'] );
 		$this->assertStringContainsString( 'plugin-install.php', $services['social']['setup']['url'] );
+		$this->assertSame( 'missing', $services['social']['setup']['plugin']['status'] );
 		$this->assertArrayNotHasKey( 'setup', $services['telegram'] );
 	}
 
