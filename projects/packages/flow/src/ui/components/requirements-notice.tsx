@@ -2,6 +2,7 @@ import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { Button, Stack, Text } from '@wordpress/ui';
 import { installAndActivate } from '../api';
+import { actionOf } from '../shortcuts';
 import type { Catalog, Flow } from '../types';
 
 type Props = { flow: Flow; catalog: Catalog; onInstalled: ( pluginName: string ) => void };
@@ -14,7 +15,7 @@ export function RequirementsNotice( { flow, catalog, onInstalled }: Props ) {
 
 	const used = [
 		...flow.triggers.map( id => catalog.triggers.find( t => t.id === id ) ),
-		...flow.steps.map( step => catalog.actions.find( a => a.id === step.type ) ),
+		...flow.steps.map( step => actionOf( step, catalog ) ),
 	];
 
 	const needs = new Map< string, string[] >();

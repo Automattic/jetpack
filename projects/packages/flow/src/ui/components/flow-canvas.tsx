@@ -12,6 +12,7 @@ import {
 	Text,
 } from '@wordpress/ui';
 import { noAutofill } from '../no-autofill';
+import { actionOf, pickableActions } from '../shortcuts';
 import { ConditionsField, describeConditions } from './conditions-field';
 import { Palette } from './palette';
 import { ProductIcon } from './product-icon';
@@ -252,8 +253,11 @@ export function FlowCanvas( { flow, catalog, busy, onChange }: Props ) {
 				null
 			) ?? [];
 
-	const insert = ( index: number, type: string ) => {
+	const insert = ( index: number, picked: string ) => {
+		const shortcut = catalog.shortcuts.find( item => item.id === picked );
+		const type = shortcut?.action ?? picked;
 		const step = newStep( type, catalog );
+		Object.assign( step.config, shortcut?.config );
 		if ( type === 'decide' ) {
 			let name = 'decision';
 			for ( let i = 2; flow.steps.some( other => other.name === name ); i++ ) {
@@ -302,7 +306,7 @@ export function FlowCanvas( { flow, catalog, busy, onChange }: Props ) {
 						<Card.Content>
 							<Palette
 								kind="action"
-								items={ catalog.actions }
+								items={ pickableActions( catalog ) }
 								onPick={ item => insert( index, item.id ) }
 							/>
 						</Card.Content>
@@ -319,7 +323,7 @@ export function FlowCanvas( { flow, catalog, busy, onChange }: Props ) {
 			{ flow.triggers.length > 0 && (
 				<div className="jetpack-flow-canvas__then">
 					{ flow.steps.map( ( step, index ) => {
-						const action = catalog.actions.find( a => a.id === step.type );
+						const action = actionOf( step, catalog );
 						const earlier = flow.steps.slice( 0, index );
 						const tokens = [
 							...new Set( [

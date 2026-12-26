@@ -1165,6 +1165,106 @@ class Catalog {
 	}
 
 	/**
+	 * Actions with some settings already chosen, keyed by ID. A step only stores the action and its settings.
+	 *
+	 * @return array<string,array>
+	 */
+	public static function shortcuts() {
+		$forms   = class_exists( '\Automattic\Jetpack\Forms\ContactForm\Feedback' );
+		$woo     = class_exists( 'WooCommerce' );
+		$collect = static function ( $source, $label, $description, $product, $keywords, $needs = array() ) {
+			return array_merge(
+				array(
+					'action'      => 'collect_items',
+					'config'      => array( 'source' => $source ),
+					'label'       => $label,
+					'description' => $description,
+					'product'     => $product,
+					'keywords'    => $keywords,
+					'available'   => true,
+				),
+				$needs
+			);
+		};
+		$in_woo  = array(
+			'available' => $woo,
+			'requires'  => 'woocommerce',
+		);
+
+		$shortcuts = array(
+			'collect_form_responses' => $collect(
+				'form_responses',
+				__( 'Collect form responses', 'jetpack-flow-pkg' ),
+				__( 'Collect the responses to your Jetpack forms from a period.', 'jetpack-flow-pkg' ),
+				'jetpack',
+				__( 'form submissions, contact, entries, leads, feedback, survey', 'jetpack-flow-pkg' ),
+				array(
+					'available' => $forms,
+					'requires'  => 'jetpack',
+				)
+			),
+			'collect_subscribers'    => $collect(
+				'subscribers',
+				__( 'Collect newsletter subscribers', 'jetpack-flow-pkg' ),
+				__( 'Collect new subscribers to your Jetpack newsletter from a period, without names or addresses.', 'jetpack-flow-pkg' ),
+				'jetpack',
+				__( 'email, mailing list, followers, signups, growth', 'jetpack-flow-pkg' )
+			),
+			'collect_comments'       => $collect(
+				'comments',
+				__( 'Collect comments', 'jetpack-flow-pkg' ),
+				__( 'Collect approved comments from a period.', 'jetpack-flow-pkg' ),
+				'wordpress',
+				__( 'replies, discussion, feedback', 'jetpack-flow-pkg' )
+			),
+			'collect_posts'          => $collect(
+				'posts',
+				__( 'Collect posts', 'jetpack-flow-pkg' ),
+				__( 'Collect posts published in a period.', 'jetpack-flow-pkg' ),
+				'wordpress',
+				__( 'blog, articles, content, digest', 'jetpack-flow-pkg' )
+			),
+			'collect_pages'          => $collect(
+				'pages',
+				__( 'Collect pages', 'jetpack-flow-pkg' ),
+				__( 'Collect pages published in a period.', 'jetpack-flow-pkg' ),
+				'wordpress',
+				__( 'content, landing pages', 'jetpack-flow-pkg' )
+			),
+			'collect_orders'         => $collect(
+				'orders',
+				__( 'Collect orders', 'jetpack-flow-pkg' ),
+				__( 'Collect WooCommerce orders from a period, without contact details of customers.', 'jetpack-flow-pkg' ),
+				'woocommerce',
+				__( 'sales, purchases, shop, store, revenue', 'jetpack-flow-pkg' ),
+				$in_woo
+			),
+			'collect_products'       => $collect(
+				'products',
+				__( 'Collect products', 'jetpack-flow-pkg' ),
+				__( 'Collect WooCommerce products published in a period.', 'jetpack-flow-pkg' ),
+				'woocommerce',
+				__( 'shop, store, catalog, new products', 'jetpack-flow-pkg' ),
+				$in_woo
+			),
+			'collect_reviews'        => $collect(
+				'reviews',
+				__( 'Collect product reviews', 'jetpack-flow-pkg' ),
+				__( 'Collect approved WooCommerce product reviews from a period.', 'jetpack-flow-pkg' ),
+				'woocommerce',
+				__( 'ratings, stars, feedback, shop, store', 'jetpack-flow-pkg' ),
+				$in_woo
+			),
+		);
+
+		// Subscribers need a connection, which installing a plugin does not give.
+		if ( ! isset( Items::sources()['subscribers'] ) ) {
+			unset( $shortcuts['collect_subscribers'] );
+		}
+		return $shortcuts;
+	}
+
+	/**
 	 * Install and activation state of one dependency.
 	 *
 	 * @param string $slug Key from plugins().
@@ -1218,9 +1318,10 @@ class Catalog {
 		}
 
 		return array(
-			'triggers' => $shape( self::triggers() ),
-			'actions'  => $shape( self::actions() ),
-			'plugins'  => $plugins,
+			'triggers'  => $shape( self::triggers() ),
+			'actions'   => $shape( self::actions() ),
+			'shortcuts' => $shape( self::shortcuts() ),
+			'plugins'   => $plugins,
 		);
 	}
 }

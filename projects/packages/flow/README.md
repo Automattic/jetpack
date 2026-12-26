@@ -29,6 +29,7 @@ Actions report a temporary failure by returning a `WP_Error` whose data has the 
 
 A "Collect items" step (`Items::collect()`) selects posts, comments, form responses, subscribers or any post type with chosen meta fields, and gives `{{collected_items}}` and `{{count}}`. Summarize, sentiment and count read such a selection, or any text; other steps get the items as a list.
 
+- `Catalog::shortcuts()` lists the same step with its source already chosen, such as "Collect form responses". Picking one adds a plain `collect_items` step, and the dashboard names any such step after the shortcut it matches.
 - A run stores the selection, not the items, which may be personal. They are read again when a step uses them.
 - "Since the last run" starts where the last run that worked ended, per step (`Flow_Post_Type::META_COLLECTED`). A first run looks back one hour, day or week, like its schedule, or a week.
 - An AI gets the newest 100 items at most.

@@ -289,4 +289,16 @@ class Analysis_Test extends BaseTestCase {
 		$this->assertSame( array( 'counted' => 1 ), $this->run_step( 'count', array(), $plugin ) );
 		delete_option( 'active_plugins' );
 	}
+
+	/**
+	 * A shortcut chooses a source that exists here, or else the step says which plugin it needs.
+	 */
+	public function test_shortcuts_choose_a_known_source() {
+		$sources = Items::sources();
+		foreach ( Catalog::shortcuts() as $id => $shortcut ) {
+			$this->assertArrayHasKey( $shortcut['action'], Catalog::actions(), $id );
+			$this->assertSame( $shortcut['available'], isset( $sources[ $shortcut['config']['source'] ] ), $id );
+			$this->assertSame( $shortcut['available'], '' === Items::problem( $shortcut['config'] ), $id );
+		}
+	}
 }

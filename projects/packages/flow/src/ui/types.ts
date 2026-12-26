@@ -68,6 +68,13 @@ export type CatalogItem = {
 	keywords: string;
 };
 
+/** An action with some settings already chosen. */
+export type Shortcut = CatalogItem & {
+	/** ID of the action it adds. */
+	action: string;
+	config: Record< string, string >;
+};
+
 export type PluginInfo = {
 	slug: string;
 	name: string;
@@ -78,6 +85,7 @@ export type PluginInfo = {
 export type Catalog = {
 	triggers: CatalogItem[];
 	actions: CatalogItem[];
+	shortcuts: Shortcut[];
 	plugins: Record< string, PluginInfo >;
 	users: Option[];
 	roles: Option[];

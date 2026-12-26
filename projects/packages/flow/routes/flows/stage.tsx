@@ -6,6 +6,7 @@ import { Badge, Button, EmptyState, Notice, Stack, Text } from '@wordpress/ui';
 import { deleteFlow, fetchCatalog, fetchFlows, setFlowEnabled } from '../../src/ui/api';
 import { FlowPage } from '../../src/ui/components/flow-page';
 import { ProductIcon } from '../../src/ui/components/product-icon';
+import { actionOf } from '../../src/ui/shortcuts';
 import type { Catalog, Flow } from '../../src/ui/types';
 import type { Action, Field, View } from '@wordpress/dataviews';
 import '../../src/ui/style.scss';
@@ -36,7 +37,7 @@ function FlowSummary( { flow, catalog }: { flow: Flow; catalog: Catalog } ) {
 				);
 			} ) }
 			{ flow.steps.map( ( step, index ) => {
-				const action = catalog.actions.find( a => a.id === step.type );
+				const action = actionOf( step, catalog );
 				return (
 					<Stack key={ step.id } align="center" gap="sm">
 						{ action && <ProductIcon product={ action.product } size={ 24 } /> }
@@ -61,7 +62,7 @@ function StepsList( { flow, catalog }: { flow: Flow; catalog: Catalog | null } )
 	return (
 		<Stack direction="column" gap="xs" align="flex-start">
 			{ steps.map( step => {
-				const action = catalog?.actions.find( a => a.id === step.type );
+				const action = catalog ? actionOf( step, catalog ) : undefined;
 				return (
 					<Stack key={ step.id } align="center" gap="xs">
 						{ action && <ProductIcon product={ action.product } /> }

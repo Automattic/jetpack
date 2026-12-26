@@ -3,6 +3,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { useNavigate } from '@wordpress/route';
 import { Button, Spinner, Stack, Text } from '@wordpress/ui';
 import { fetchCatalog, fetchFlow, planFlow, saveFlow, suggestName } from '../api';
+import { actionOf } from '../shortcuts';
 import { Chat } from './chat';
 import { FlowCanvas } from './flow-canvas';
 import { FlowPage } from './flow-page';
@@ -24,7 +25,9 @@ function describeFlow( flow: Flow, catalog: Catalog ) {
 	const label = ( list: { id: string; label: string }[], id: string ) =>
 		list.find( item => item.id === id )?.label ?? id;
 	const when = flow.triggers.map( id => label( catalog.triggers, id ) ).join( ' or ' );
-	const then = flow.steps.map( step => label( catalog.actions, step.type ) ).join( ', then ' );
+	const then = flow.steps
+		.map( step => actionOf( step, catalog )?.label ?? step.type )
+		.join( ', then ' );
 	return sprintf(
 		/* translators: 1: trigger names, 2: action names. */ __(
 			'Done. When %1$s, then %2$s.',
