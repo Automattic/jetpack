@@ -5,6 +5,7 @@
  * @package automattic/jetpack
  */
 
+use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Stats\WPCOM_Stats;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -78,7 +79,6 @@ class Jetpack_Top_Posts_Helper_Test extends WP_UnitTestCase {
 	 */
 	private function fake_stats_response( array $spec ) {
 		Jetpack_Options::update_option( 'id', self::BLOG_ID );
-		update_option( 'site_created_date', '2020-01-01 00:00:00' ); // Read unconditionally by get_top_posts().
 
 		$views     = array_sum( $spec ) * 10;
 		$postviews = array();
@@ -160,11 +160,9 @@ class Jetpack_Top_Posts_Helper_Test extends WP_UnitTestCase {
 
 	/**
 	 * The Stats API can return more posts than the `max` we ask for; get_top_posts() must
-	 * not do per-post work for any of the surplus. Thumbnail lookups are done only for
-	 * the posts actually returned (bounded by the requested item count), not for every
-	 * candidate considered while filtering by type.
+	 * only do per-post work for the ones the block shows.
 	 */
-	public function test_get_top_posts_caps_work_at_requested_max() {
+	public function test_get_top_posts_caps_work_at_items_count() {
 		$this->fake_stats_response( array( 'post' => 100 ) );
 
 		$top_posts = Jetpack_Top_Posts_Helper::get_top_posts( '7', 3, 'post' );
@@ -186,10 +184,9 @@ class Jetpack_Top_Posts_Helper_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A response smaller than the requested max must be left alone, and thumbnail work
-	 * is still bounded by the requested item count rather than the full response.
+	 * A response smaller than the requested max must not be padded or do extra work.
 	 */
-	public function test_get_top_posts_processes_short_response_in_full() {
+	public function test_get_top_posts_caps_work_for_short_response() {
 		$this->fake_stats_response( array( 'post' => 10 ) );
 
 		$top_posts = Jetpack_Top_Posts_Helper::get_top_posts( '7', 3, 'post' );
@@ -216,10 +213,9 @@ class Jetpack_Top_Posts_Helper_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Looking past the cap must not do per-post work for the whole response when the
-	 * type filter can never be satisfied.
+	 * Entries the block cannot render must not cost any per-post work.
 	 */
-	public function test_get_top_posts_bounds_work_when_nothing_is_renderable() {
+	public function test_get_top_posts_does_no_work_when_nothing_is_renderable() {
 		$this->fake_stats_response( array( 'page' => 100 ) );
 
 		$this->assertSame( array(), Jetpack_Top_Posts_Helper::get_top_posts( '7', 3, 'post' ) );
@@ -336,5 +332,61 @@ class Jetpack_Top_Posts_Helper_Test extends WP_UnitTestCase {
 
 		$this->assertStringEndsWith( "attached-$public_id.jpg", $thumbnails[ $public_id ] );
 		$this->assertFalse( $thumbnails[ $gated_id ] );
+	}
+
+	/**
+	 * Data provider for test_get_top_posts_all_time_asks_for_days_since_creation.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_all_time_sites() {
+		return array(
+			'full history'             => array( true, array( 'stats-full-history' ), 400 ),
+			'plan limited to 30 days'  => array( true, array( 'stats-free' ), 30 ),
+			'no creation date on file' => array( false, array( 'stats-full-history' ), 400 ),
+		);
+	}
+
+	/**
+	 * The all-time period must ask Stats for the site's age in days, within what its plan covers.
+	 *
+	 * @dataProvider provide_all_time_sites
+	 *
+	 * @param bool     $has_option Whether the `site_created_date` option is set.
+	 * @param string[] $features   Active plan features.
+	 * @param int      $expected   Expected number of days.
+	 */
+	#[DataProvider( 'provide_all_time_sites' )]
+	public function test_get_top_posts_all_time_asks_for_days_since_creation( $has_option, $features, $expected ) {
+		// Half a day short of 400, so a slow test run cannot change the rounded number.
+		$created = gmdate( 'Y-m-d H:i:s', time() - 400 * DAY_IN_SECONDS + 12 * HOUR_IN_SECONDS );
+
+		Jetpack_Options::update_option( 'id', self::BLOG_ID );
+		Jetpack_Options::update_option( 'blog_token', 'blog_token.secret' );
+		delete_option( 'site_created_date' );
+		if ( $has_option ) {
+			update_option( 'site_created_date', $created );
+		}
+		set_transient( 'jetpack_assumed_site_creation_date', $created );
+		set_transient( 'jetpack_active_plan_fresh', 1 );
+		update_option( Current_Plan::PLAN_OPTION, array( 'features' => array( 'active' => $features ) ) );
+
+		$requested = null;
+		add_filter(
+			'pre_http_request',
+			function ( $response, $args, $url ) use ( &$requested ) {
+				if ( strpos( $url, '/stats/top-posts' ) !== false ) {
+					wp_parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $query );
+					$requested = (int) $query['num'];
+				}
+				return new WP_Error( 'offline' );
+			},
+			10,
+			3
+		);
+
+		Jetpack_Top_Posts_Helper::get_top_posts( 'all-time', 3, 'post' );
+
+		$this->assertSame( $expected, $requested );
 	}
 }
