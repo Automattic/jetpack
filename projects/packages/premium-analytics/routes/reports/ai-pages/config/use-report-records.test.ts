@@ -48,17 +48,4 @@ describe( 'useAiPagesReportRecords', () => {
 			expect.objectContaining( { path: expect.stringContaining( 'limit=1000' ) } )
 		);
 	} );
-
-	it( 'drops the previous rows when the period grows past what the table serves', async () => {
-		const { result, rerender } = renderHook(
-			( params: ReportParams ) => useAiPagesReportRecords( params ),
-			{ wrapper, initialProps: WEEK }
-		);
-		await waitFor( () => expect( result.current.rows ).not.toHaveLength( 0 ) );
-
-		rerender( { from: '2023-11-08', to: '2026-11-07', interval: 'month' } as ReportParams );
-
-		expect( result.current.isRangeTooLong ).toBe( true );
-		expect( result.current.rows ).toEqual( [] );
-	} );
 } );

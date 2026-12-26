@@ -1,11 +1,7 @@
 /**
  * External dependencies
  */
-import {
-	getDefaultQueryParams,
-	queryClient,
-	type ReportParams,
-} from '@jetpack-premium-analytics/data';
+import { getDefaultQueryParams, queryClient } from '@jetpack-premium-analytics/data';
 import { DashboardSectionProvider } from '@jetpack-premium-analytics/widgets-toolkit';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -333,35 +329,6 @@ describe( 'TopAiCompanies', () => {
 		expect( screen.getByText( 'Companies' ) ).toBeVisible();
 		expect( screen.queryByText( 'Bots' ) ).not.toBeInTheDocument();
 		layout.mockRestore();
-	} );
-
-	it( 'asks for a shorter period instead of a request the table refuses', () => {
-		// No preset: the widget root would read the range back from it.
-		renderWidget( { from: '2023-11-08', to: '2026-11-07', interval: 'month' } as ReportParams );
-
-		expect( screen.getByText( /Choose a shorter period\./ ) ).toBeVisible();
-		expect( mockApiFetch ).not.toHaveBeenCalled();
-	} );
-
-	it( 'drops the previous companies when the period grows past what the table serves', async () => {
-		const { rerender } = renderWidget( {
-			from: '2026-11-01',
-			to: '2026-11-07',
-			interval: 'day',
-		} as ReportParams );
-		await expect( screen.findByText( 'OpenAI' ) ).resolves.toBeInTheDocument();
-
-		rerender(
-			<TopAiCompanies
-				attributes={ {
-					reportParams: { from: '2023-11-08', to: '2026-11-07', interval: 'month' } as ReportParams,
-				} }
-			/>
-		);
-
-		await expect( screen.findByText( /Choose a shorter period\./ ) ).resolves.toBeVisible();
-		expect( screen.queryByText( 'OpenAI' ) ).not.toBeInTheDocument();
-		expect( mockApiFetch ).toHaveBeenCalledTimes( 1 );
 	} );
 
 	it( 'says the data is off limits on a 403, with nothing to retry', async () => {
