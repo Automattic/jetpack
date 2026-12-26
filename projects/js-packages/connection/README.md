@@ -166,6 +166,11 @@ If an error occurs while trying to disconnect, a custmomizable error message wil
 - *errorMessage* - string, error message to display when an error occurs while disconnecting. Defaults to: "Failed to disconnect. Please try again."
 - *context* - string, the surface recorded with the dialog's analytics events, e.g. `plugins`. Sent as `null` when omitted.
 - *placement* - `ConnectionPlacement`, where on the page the dialog was opened from. Sent as `placement` only when set.
+- *showSurvey* - boolean, whether to offer the disconnect survey once the site is disconnected. Defaults to whether `connectedSiteId` is passed, so a host written before this prop keeps its behaviour.
+- *connectedSiteId* - number, the site's WordPress.com blog ID, which the survey needs. With `showSurvey`, defaults to the store's blog ID.
+- *connectedUser* - deprecated. The dialog reads the viewer from the `jetpack-connection` store, and uses this `{ ID, login }` WordPress.com account only when the store has no viewer, as when the host bundles this package instead of loading the shared `jetpack-connection` script.
+
+The dialog disables its Disconnect button in offline mode, where WordPress.com cannot be reached, and says why. On the plugins page (`context: 'plugins'`) the button deactivates the plugin instead, so it stays enabled.
 
 ### Important Notes
 It's important to note that the `onDisconnected` callback will not immediately trigger upon receiving a successful API response. This happens because we want to display a success message to the user first within the `DisconnectDialog`.
