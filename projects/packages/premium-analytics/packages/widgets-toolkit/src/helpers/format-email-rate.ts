@@ -2,6 +2,7 @@
  * External dependencies
  */
 import { formatMetricValue } from '@jetpack-premium-analytics/formatters';
+import { _x } from '@wordpress/i18n';
 import type { StatsEmailSummaryItem } from '@jetpack-premium-analytics/data';
 
 export type EmailRateSignals = {
@@ -11,16 +12,23 @@ export type EmailRateSignals = {
 	unique: number;
 	/** Emails sent, the rate's denominator. */
 	sends: number;
+	/** Whether open and click tracking was turned off when the email was sent. */
+	trackingDisabled?: boolean;
 };
 
 /**
  * Whether an email rate can be known, matching the legacy Emails module. With no sends the rate is
- * 0/0, and events with no attributable recipient (link scanners) leave the unique count unknown.
+ * 0/0, events with no attributable recipient (link scanners) leave the unique count unknown, and
+ * emails sent with tracking disabled have no open or click rate to report.
  *
  * @param signals - The counts behind the rate.
- * @return False when the rate is undefined or its unique count is unknown.
+ * @return False when tracking was disabled, the rate is undefined, or its unique count is unknown.
  */
 export function isEmailRateKnown( signals: EmailRateSignals ): boolean {
+	if ( signals.trackingDisabled ) {
+		return false;
+	}
+
 	const { total, unique, sends } = signals;
 	return sends > 0 && ( unique > 0 || total === 0 );
 }
@@ -42,9 +50,17 @@ export function getKnownEmailRate( rate: number, signals: EmailRateSignals ): nu
  *
  * @param rate    - The 0–100 rate.
  * @param signals - The counts behind the rate.
- * @return The formatted percentage, or an em dash when the rate is unknown.
+ * @return The formatted percentage, "Tracking off" when tracking was disabled, or an em dash when unknown.
  */
 export function formatEmailRate( rate: number, signals: EmailRateSignals ): string {
+	if ( signals.trackingDisabled ) {
+		return _x(
+			'Tracking off',
+			'Email tracking disabled status in stats',
+			'jetpack-premium-analytics-pkg'
+		);
+	}
+
 	if ( ! isEmailRateKnown( signals ) ) {
 		return '—';
 	}
@@ -57,10 +73,12 @@ export const getOpensRateSignals = ( item: StatsEmailSummaryItem ): EmailRateSig
 	total: item.opens,
 	unique: item.unique_opens,
 	sends: item.total_sends,
+	trackingDisabled: Boolean( item.tracking_disabled ),
 } );
 
 export const getClicksRateSignals = ( item: StatsEmailSummaryItem ): EmailRateSignals => ( {
 	total: item.clicks,
 	unique: item.unique_clicks,
 	sends: item.total_sends,
+	trackingDisabled: Boolean( item.tracking_disabled ),
 } );
