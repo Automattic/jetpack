@@ -325,7 +325,10 @@ class Reply_To_Controller_Test extends BaseTestCase {
 		$this->assertSame( 'domain', $status['nudge'] );
 	}
 
-	public function test_wpcom_error_data_reaches_the_client() {
+	/**
+	 * Some hosts replace a 429 from the site with their own page, which hides the error code and the retry time.
+	 */
+	public function test_wpcom_rate_limit_reaches_the_client_without_a_429_status() {
 		$this->connect_user( $this->login_as_admin() );
 		add_filter(
 			'pre_http_request',
@@ -353,7 +356,7 @@ class Reply_To_Controller_Test extends BaseTestCase {
 		$this->assertSame(
 			array(
 				'resend_available_at' => '2026-12-05T10:00:00Z',
-				'status'              => 429,
+				'status'              => 400,
 			),
 			$error->get_error_data()
 		);

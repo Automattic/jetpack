@@ -479,7 +479,9 @@ function wpcom_launchpad_get_task_definitions() {
 				return __( 'Write a welcome message', 'jetpack-mu-wpcom' );
 			},
 			'is_complete_callback' => 'wpcom_launchpad_is_task_option_completed',
-			'get_calypso_path'     => 'wpcom_launchpad_get_newsletter_settings_url',
+			'get_calypso_path'     => function () {
+				return wpcom_launchpad_get_newsletter_settings_url() . '#welcome-email';
+			},
 		),
 		'enable_subscribers_modal'        => array(
 			'get_title'            => function () {

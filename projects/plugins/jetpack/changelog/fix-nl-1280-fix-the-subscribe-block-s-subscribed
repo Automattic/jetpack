@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Subscribe block: Left-align the "Subscribed" button by default and keep it centered in the automatic end-of-post placement.

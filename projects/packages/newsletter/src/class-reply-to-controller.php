@@ -285,7 +285,8 @@ class Reply_To_Controller extends WP_REST_Controller {
 			return new WP_Error(
 				is_array( $data ) ? ( $data['error'] ?? $data['code'] ?? 'unknown_error' ) : 'unknown_error',
 				is_array( $data ) && isset( $data['message'] ) ? $data['message'] : __( 'An unknown error occurred.', 'jetpack-newsletter' ),
-				array_merge( $error_data, array( 'status' => $status ) )
+				// Some hosts replace a 429 from the site with their own page, which would hide the error code and data.
+				array_merge( $error_data, array( 'status' => 429 === $status ? 400 : $status ) )
 			);
 		}
 
