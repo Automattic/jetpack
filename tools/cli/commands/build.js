@@ -22,6 +22,7 @@ import { getDependencies, filterDeps, getBuildOrder } from '../helpers/dependenc
 import formatDuration from '../helpers/format-duration.js';
 import { getInstallArgs, projectDir } from '../helpers/install.js';
 import { listProjectFiles } from '../helpers/list-project-files.js';
+import { computeMirrorKeys, createMirrorCache } from '../helpers/mirror-cache.js';
 import { coerceConcurrency } from '../helpers/normalizeArgv.js';
 import PrefixStream from '../helpers/prefix-stream.js';
 import { allProjects, allProjectsByType } from '../helpers/projectHelpers.js';
@@ -63,6 +64,12 @@ export function builder( yargs ) {
 			normalize: true,
 			description:
 				'Build to an output directory for pushing to the mirrors. Value is the output directory.',
+			hidden: true,
+		} )
+		.option( 'mirror-cache', {
+			type: 'string',
+			normalize: true,
+			description: 'With --for-mirrors, a directory of cached project builds to reuse and update.',
 			hidden: true,
 		} )
 		.option( 'production', {
@@ -139,6 +146,13 @@ export async function handler( argv ) {
 			);
 		}
 	}
+	const mirrorCache =
+		argv.forMirrors && argv.mirrorCache
+			? createMirrorCache(
+					argv.mirrorCache,
+					await computeMirrorKeys( dependencies, argv.forMirrors )
+				)
+			: null;
 	const listr = new Listr( [], {
 		renderer: argv.v ? SilentRenderer : UpdateRenderer,
 		concurrent: argv.concurrency > 1,
@@ -264,6 +278,7 @@ export async function handler( argv ) {
 		dependencies,
 		promises: {},
 		mirrorMutex: pLimit( 1 ),
+		mirrorCache,
 		versions: {},
 		cache: cacheFingerprints
 			? { fingerprints: cacheFingerprints, graph: cacheGraph, cached: 0, built: 0 }
@@ -285,6 +300,16 @@ export async function handler( argv ) {
 			if ( ctx.cache ) {
 				console.log(
 					chalkJetpackGreen( `Cache: ${ ctx.cache.cached } skipped, ${ ctx.cache.built } built.` )
+				);
+			}
+
+			if ( mirrorCache ) {
+				await mirrorCache.prune();
+				const { full, bundle, built } = mirrorCache.stats;
+				console.log(
+					chalkJetpackGreen(
+						`Mirror cache: ${ full } projects restored, ${ bundle } bundles restored, ${ built } built.`
+					)
 				);
 			}
 
@@ -748,6 +773,14 @@ async function buildProject( t ) {
 			return;
 		}
 	}
+	if ( t.ctx.mirrorCache ) {
+		const versions = await t.time( 'restore', () => t.ctx.mirrorCache.restore( t.project ) );
+		if ( versions ) {
+			t.cached = true;
+			await registerMirror( t, versions );
+			return;
+		}
+	}
 	// Even when the cache is off: this build rewrites outputs a previous cached run recorded.
 	await invalidateManifest( t.project );
 
@@ -935,6 +968,8 @@ async function buildProject( t ) {
 	await t.setStatus( 'building' );
 	if ( script === null ) {
 		await t.output( `No build scripts are defined for ${ t.project }\n` );
+	} else if ( await t.ctx.mirrorCache?.restoreBundle( t.project ) ) {
+		await t.output( `Restored the build output from the cache\n` );
 	} else {
 		await t.time( 'build', async () =>
 			t.execa( 'composer', [ 'run', '--timeout=0', script ], {
@@ -943,6 +978,7 @@ async function buildProject( t ) {
 				buffer: false,
 			} )
 		);
+		await t.ctx.mirrorCache?.saveBundle( t.project );
 	}
 
 	// If we're not mirroring, the build is done. Mirroring has a bunch of stuff to do yet.
@@ -970,13 +1006,15 @@ async function buildProject( t ) {
 	const gitSlug = composerJson.extra?.[ 'mirror-repo' ];
 	if ( typeof gitSlug !== 'string' || gitSlug === '' ) {
 		t.output( `No mirror repo is configured for ${ t.project }\n` );
-		t.ctx.versions[ t.project ] = {
+		const unmirrored = {
 			name: composerJson.name,
 			jsName: undefined,
 			path: null,
 			version: null,
 			runversion: null,
 		};
+		await registerMirror( t, unmirrored );
+		await t.ctx.mirrorCache?.save( t.project, unmirrored );
 		return;
 	}
 	t.output( `Repo name: ${ gitSlug }\n` );
@@ -1267,15 +1305,29 @@ async function buildProject( t ) {
 	}
 
 	// Build succeeded! Now do some bookkeeping.
-	t.ctx.versions[ t.project ] = {
+	const versions = {
 		name: composerJson.name,
 		jsName: packageJson?.name,
 		path: buildDir,
 		version: projectVersionNumber,
 		runversion: projectRunVersionNumber,
+		gitSlug,
 	};
-	await t.ctx.mirrorMutex( async () => {
-		// prettier-ignore
-		await fs.appendFile( `${ t.argv.forMirrors }/mirrors.txt`, `${ gitSlug }\n`, { encoding: 'utf8' } );
-	} );
+	await t.time( 'save', async () => t.ctx.mirrorCache?.save( t.project, versions ) );
+	await registerMirror( t, versions );
+}
+
+/**
+ * Make a built or restored project available to its dependents, and list its mirror.
+ *
+ * @param {object} t        - Task object.
+ * @param {object} versions - Name, version and mirror details of the project.
+ */
+async function registerMirror( t, versions ) {
+	t.ctx.versions[ t.project ] = versions;
+	if ( versions.gitSlug ) {
+		await t.ctx.mirrorMutex( () =>
+			fs.appendFile( `${ t.argv.forMirrors }/mirrors.txt`, `${ versions.gitSlug }\n`, 'utf8' )
+		);
+	}
 }
