@@ -41,7 +41,7 @@ export default function FormatPicker( { value, onChange } ) {
 								onChange( tag );
 								onClose();
 							} }
-							role="menuitemcheckbox"
+							role="menuitemradio"
 						>
 							{ name }
 						</MenuItem>
