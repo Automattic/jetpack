@@ -14,7 +14,7 @@ Add your own with the `jetpack_flow_triggers` and `jetpack_flow_actions` filters
 A trigger only saves a run (`Run_Store`) and schedules it; `Runner` executes it through WP-Cron.
 
 - Steps run as no user, with HTML filtering on because payloads carry visitors' text. Only the actions in `Engine::AS_OWNER` run as the person who last saved the flow, who is also the author of posts and media that steps create.
-- Flows can only run abilities whose annotations say they are not destructive.
+- There is no step that runs any ability, because it would need the owner's permissions. Add a step with its own fields instead.
 - The first failure stops the run. Network errors, rate limits and server errors are retried after 1, 5 and 30 minutes. A request that timed out may have been received, so a retry can repeat it.
 - A flow never starts itself, directly or through other flows.
 - Runs are kept for 30 days and listed at `/wp-json/jetpack-flow/v1/runs`.

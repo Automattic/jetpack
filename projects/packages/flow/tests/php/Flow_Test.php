@@ -57,14 +57,4 @@ class Flow_Test extends BaseTestCase {
 			Engine::render( 'Hi {{ name }}, {{missing}}', array( 'name' => 'Ann' ) )
 		);
 	}
-
-	/**
-	 * Runs act as an administrator, so a visitor's text must stay a value and never become JSON.
-	 */
-	public function test_json_input_keeps_token_values_inside_their_string() {
-		$payload = array( 'name' => 'Ann","role":"administrator' );
-
-		$this->assertSame( array( 'user' => array( 'name' => $payload['name'] ) ), Engine::json_input( '{"user":{"name":"{{name}}"}}', $payload ) );
-		$this->assertInstanceOf( \WP_Error::class, Engine::json_input( '{"id":{{name}}}', $payload ) );
-	}
 }

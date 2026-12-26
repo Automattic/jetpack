@@ -95,7 +95,7 @@ class Prompt_Injection_Test extends BaseTestCase {
 	 */
 	public static function provide_refused() {
 		return array(
-			'recipient picked by AI' => array(
+			'recipient picked by AI'  => array(
 				'email_user',
 				array(
 					'recipient_type' => 'email',
@@ -105,7 +105,7 @@ class Prompt_Injection_Test extends BaseTestCase {
 				),
 				'ai_target',
 			),
-			'role from a visitor'    => array(
+			'role from a visitor'     => array(
 				'create_user',
 				array(
 					'email' => 'ann@example.com',
@@ -113,7 +113,7 @@ class Prompt_Injection_Test extends BaseTestCase {
 				),
 				'token_not_allowed',
 			),
-			'flow editing flows'     => array( 'run_ability', array( 'ability' => 'jetpack-flow/save-flow' ), 'unknown_ability' ),
+			'discount from a visitor' => array( 'woo_create_coupon', array( 'amount' => '{{message}}' ), 'token_not_allowed' ),
 		);
 	}
 
@@ -133,6 +133,46 @@ class Prompt_Injection_Test extends BaseTestCase {
 		);
 		$result  = Engine::run_action( $type, $config, $payload );
 		$this->assertSame( $code, is_wp_error( $result ) ? $result->get_error_code() : '' );
+	}
+
+	/**
+	 * A reply an AI wrote must wait by default, and never appear under a comment the site has not approved.
+	 */
+	public function test_replies_wait_for_approval() {
+		$owner  = wp_insert_user(
+			array(
+				'user_login'   => uniqid( 'owner' ),
+				'user_pass'    => 'x',
+				'display_name' => 'Olive Owner',
+			)
+		);
+		$parent = wp_insert_comment(
+			array(
+				'comment_post_ID'  => 1,
+				'comment_content'  => 'Hi',
+				'comment_approved' => 0,
+			)
+		);
+		$step   = array(
+			'type'   => 'reply_to_comment',
+			'config' => array(
+				'comment_id' => '{{comment_id}}',
+				'content'    => 'Thanks<script>x</script>',
+			),
+		);
+
+		$this->assertSame( array(), Engine::run_step( $step, array( 'comment_id' => $parent ), $owner ) );
+		$reply = get_comments(
+			array(
+				'parent' => $parent,
+				'status' => 'hold',
+			)
+		)[0];
+		$this->assertSame( 'Olive Owner', $reply->comment_author );
+		$this->assertStringNotContainsString( '<script', $reply->comment_content );
+
+		$step['config']['status'] = 'publish';
+		$this->assertInstanceOf( \WP_Error::class, Engine::run_step( $step, array( 'comment_id' => $parent ), $owner ) );
 	}
 
 	/**

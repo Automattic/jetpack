@@ -25,27 +25,31 @@ class Catalog {
 	 */
 	public static function plugins() {
 		return array(
-			'jetpack'     => array(
+			'jetpack'         => array(
 				'name' => 'Jetpack',
 				'file' => 'jetpack/jetpack.php',
 			),
-			'woocommerce' => array(
+			'woocommerce'     => array(
 				'name' => 'WooCommerce',
 				'file' => 'woocommerce/woocommerce.php',
 			),
-			'mailpoet'    => array(
+			'mailpoet'        => array(
 				'name' => 'MailPoet',
 				'file' => 'mailpoet/mailpoet.php',
 			),
-			'akismet'     => array(
+			'akismet'         => array(
 				'name' => 'Akismet',
 				'file' => 'akismet/akismet.php',
 			),
-			'zero-bs-crm' => array(
+			'zero-bs-crm'     => array(
 				'name' => 'Jetpack CRM',
 				'file' => 'zero-bs-crm/ZeroBSCRM.php',
 			),
-			'sensei-lms'  => array(
+			'jetpack-protect' => array(
+				'name' => 'Jetpack Protect',
+				'file' => 'jetpack-protect/jetpack-protect.php',
+			),
+			'sensei-lms'      => array(
 				'name' => 'Sensei LMS',
 				'file' => 'sensei-lms/sensei-lms.php',
 			),
@@ -383,6 +387,10 @@ class Catalog {
 			'post_to_url'                  => __( 'api, http, request, webhook', 'jetpack-flow-pkg' ),
 			'decide'                       => __( 'classify, route, judge, score, sort, if, condition, branch', 'jetpack-flow-pkg' ),
 			'continue_if'                  => __( 'filter, stop, condition, rule', 'jetpack-flow-pkg' ),
+			'woo_create_coupon'            => __( 'discount, voucher, promo code, sale', 'jetpack-flow-pkg' ),
+			'reply_to_comment'             => __( 'answer, respond, feedback', 'jetpack-flow-pkg' ),
+			'update_form_response'         => __( 'submission, entry, feedback, spam, delete', 'jetpack-flow-pkg' ),
+			'protect_start_scan'           => __( 'malware, virus, threat, vulnerability', 'jetpack-flow-pkg' ),
 			'akismet_check'                => __( 'spam', 'jetpack-flow-pkg' ),
 			'whatsapp_send_template'       => $chat,
 			'whatsapp_send_message'        => $chat,
@@ -478,15 +486,13 @@ class Catalog {
 			'target'  => true,
 		);
 
-		$abilities = array();
-		if ( function_exists( 'wp_get_abilities' ) ) {
-			foreach ( wp_get_abilities() as $ability ) {
-				if ( ! Engine::is_safe_ability( $ability ) ) {
-					continue;
-				}
-				$abilities[ $ability->get_name() ] = $ability->get_label() ? $ability->get_label() : $ability->get_name();
-			}
-		}
+		$own_id = static function ( $token ) {
+			return array(
+				'default' => '{{' . $token . '}}',
+				'target'  => true,
+			);
+		};
+		$woo    = class_exists( 'WooCommerce' );
 
 		$sensei_courses = array();
 		if ( class_exists( 'Sensei_Main' ) ) {
@@ -700,22 +706,152 @@ class Catalog {
 				'available'   => class_exists( '\Automattic\Jetpack\Podcast\Feed\Customize_Feed' ),
 				'requires'    => 'jetpack',
 			),
-			'run_ability'            => array(
-				'label'       => __( 'Run a Jetpack ability', 'jetpack-flow-pkg' ),
-				'description' => __( 'Run a WordPress ability with your permissions. Abilities that can delete or overwrite things are left out.', 'jetpack-flow-pkg' ),
-				'product'     => 'jetpack',
+			'woo_add_order_note'     => array(
+				'label'       => __( 'Add a note to an order', 'jetpack-flow-pkg' ),
+				'description' => __( 'Add a private note to a WooCommerce order, or one that is emailed to the customer.', 'jetpack-flow-pkg' ),
+				'product'     => 'woocommerce',
+				'fields'      => array(
+					$text( 'order_id', __( 'Order number', 'jetpack-flow-pkg' ), true, 'text', $own_id( 'order_id' ) ),
+					$text( 'note', __( 'Note', 'jetpack-flow-pkg' ), true, 'textarea' ),
+					$text(
+						'audience',
+						__( 'Who sees it', 'jetpack-flow-pkg' ),
+						false,
+						'select',
+						array(
+							'default' => 'private',
+							'options' => $opts(
+								array(
+									'private'  => __( 'Only your team', 'jetpack-flow-pkg' ),
+									'customer' => __( 'The customer, by email', 'jetpack-flow-pkg' ),
+								)
+							),
+						)
+					),
+				),
+				'available'   => $woo,
+				'requires'    => 'woocommerce',
+			),
+			'woo_create_coupon'      => array(
+				'label'       => __( 'Create a coupon', 'jetpack-flow-pkg' ),
+				'description' => __( 'Create a WooCommerce coupon with a random code. Use {{coupon_code}} in the next step.', 'jetpack-flow-pkg' ),
+				'product'     => 'woocommerce',
 				'fields'      => array(
 					$text(
-						'ability',
-						__( 'Ability', 'jetpack-flow-pkg' ),
+						'discount_type',
+						__( 'Discount', 'jetpack-flow-pkg' ),
 						true,
 						'select',
-						array( 'options' => $opts( $abilities ) )
+						array(
+							'default' => 'percent',
+							'options' => $opts(
+								array(
+									'percent'    => __( 'Percentage', 'jetpack-flow-pkg' ),
+									'fixed_cart' => __( 'Fixed amount', 'jetpack-flow-pkg' ),
+								)
+							),
+						)
 					),
-					$text( 'input', __( 'Input (JSON)', 'jetpack-flow-pkg' ), false, 'textarea' ),
+					$text( 'amount', __( 'Amount', 'jetpack-flow-pkg' ), true, 'text', array( 'fixed' => true ) ),
+					$text( 'email', __( 'Only for this email address', 'jetpack-flow-pkg' ), false, 'text', $address ),
+					$text(
+						'days',
+						__( 'Days it is valid', 'jetpack-flow-pkg' ),
+						false,
+						'text',
+						array(
+							'default' => '30',
+							'fixed'   => true,
+							'help'    => __( 'Leave empty for no end date.', 'jetpack-flow-pkg' ),
+						)
+					),
+					$text(
+						'usage_limit',
+						__( 'Times it can be used', 'jetpack-flow-pkg' ),
+						true,
+						'text',
+						array(
+							'default' => '1',
+							'fixed'   => true,
+							'help'    => __( '0 means no limit.', 'jetpack-flow-pkg' ),
+						)
+					),
 				),
-				'available'   => (bool) $abilities,
+				'outputs'     => array( 'coupon_code' ),
+				'available'   => $woo,
+				'requires'    => 'woocommerce',
+			),
+			'woo_create_product'     => array(
+				'label'       => __( 'Create a draft product', 'jetpack-flow-pkg' ),
+				'description' => __( 'Save a draft WooCommerce product to review and publish.', 'jetpack-flow-pkg' ),
+				'product'     => 'woocommerce',
+				'fields'      => array(
+					$text( 'name', __( 'Name', 'jetpack-flow-pkg' ), true ),
+					$text( 'description', __( 'Description', 'jetpack-flow-pkg' ), false, 'textarea' ),
+					$text( 'price', __( 'Price', 'jetpack-flow-pkg' ) ),
+				),
+				'outputs'     => array( 'draft_id', 'draft_url' ),
+				'available'   => $woo,
+				'requires'    => 'woocommerce',
+			),
+			'reply_to_comment'       => array(
+				'label'       => __( 'Reply to a comment or review', 'jetpack-flow-pkg' ),
+				'description' => __( 'Reply in your name to a comment or a WooCommerce product review.', 'jetpack-flow-pkg' ),
+				'product'     => 'wordpress',
+				'fields'      => array(
+					$text( 'comment_id', __( 'Comment ID', 'jetpack-flow-pkg' ), true, 'text', $own_id( 'comment_id' ) ),
+					$text( 'content', __( 'Reply', 'jetpack-flow-pkg' ), true, 'textarea' ),
+					$text(
+						'status',
+						__( 'Status', 'jetpack-flow-pkg' ),
+						false,
+						'select',
+						array(
+							'default' => 'hold',
+							'options' => $opts(
+								array(
+									'hold'    => __( 'Wait for approval', 'jetpack-flow-pkg' ),
+									'publish' => __( 'Publish', 'jetpack-flow-pkg' ),
+								)
+							),
+						)
+					),
+				),
+				'available'   => true,
+			),
+			'update_form_response'   => array(
+				'label'       => __( 'Update a form response', 'jetpack-flow-pkg' ),
+				'description' => __( 'Mark a Jetpack Forms response as read or spam, or move it to the trash.', 'jetpack-flow-pkg' ),
+				'product'     => 'jetpack',
+				'fields'      => array(
+					$text( 'entry_id', __( 'Response ID', 'jetpack-flow-pkg' ), true, 'text', $own_id( 'entry_id' ) ),
+					$text(
+						'change',
+						__( 'Change', 'jetpack-flow-pkg' ),
+						true,
+						'select',
+						array(
+							'default' => 'read',
+							'options' => $opts(
+								array(
+									'read'  => __( 'Mark as read', 'jetpack-flow-pkg' ),
+									'spam'  => __( 'Mark as spam', 'jetpack-flow-pkg' ),
+									'trash' => __( 'Move to trash', 'jetpack-flow-pkg' ),
+								)
+							),
+						)
+					),
+				),
+				'available'   => class_exists( '\Automattic\Jetpack\Forms\ContactForm\Feedback' ),
 				'requires'    => 'jetpack',
+			),
+			'protect_start_scan'     => array(
+				'label'       => __( 'Start a security scan', 'jetpack-flow-pkg' ),
+				'description' => __( 'Scan the site for malware with Jetpack Protect. Needs a Jetpack Scan plan.', 'jetpack-flow-pkg' ),
+				'product'     => 'jetpack',
+				'fields'      => array(),
+				'available'   => Integrations\Site_Actions::can_scan(),
+				'requires'    => 'jetpack-protect',
 			),
 			'sensei_enrol_learner'   => array(
 				'label'       => __( 'Enrol a learner in a Sensei course', 'jetpack-flow-pkg' ),

@@ -11,6 +11,7 @@ use Automattic\Jetpack\Flow\Connections\Integrations;
 use Automattic\Jetpack\Flow\Integrations\Form_Webhooks;
 use Automattic\Jetpack\Flow\Integrations\MailPoet_Integration;
 use Automattic\Jetpack\Flow\Integrations\Post_To_Url;
+use Automattic\Jetpack\Flow\Integrations\Site_Actions;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
@@ -48,7 +49,7 @@ class Engine {
 	/**
 	 * Values steps make themselves. No outside text or AI can steer them, so they may decide what a step changes.
 	 */
-	const OWN_OUTPUTS = array( 'draft_id', 'draft_url' );
+	const OWN_OUTPUTS = array( 'draft_id', 'draft_url', 'coupon_code' );
 
 	/**
 	 * Field types that are choices for the site owner alone.
@@ -56,9 +57,9 @@ class Engine {
 	const CHOICES = array( 'select', 'role', 'user' );
 
 	/**
-	 * Actions that need the owner's permissions or their own accounts. All others run as no user.
+	 * Actions that use the owner's own accounts on other services. All others run as no user.
 	 */
-	const AS_OWNER = array( 'run_ability', 'google_sheet', 'social_share' );
+	const AS_OWNER = array( 'google_sheet', 'social_share' );
 
 	/**
 	 * Start listening on `init`, once every plugin and the theme could filter the catalog.
@@ -248,15 +249,15 @@ class Engine {
 	 * A visitor's text can steer what an AI step answers, so that answer must never pick a recipient or destination.
 	 *
 	 * @param array $config Step config, tokens not yet replaced.
-	 * @param array $fields Field definitions; `target` marks one that decides where a step sends or what it changes.
+	 * @param array $fields Field definitions; `target` marks one that decides where a step sends or what it changes, `fixed` one that takes no tokens.
 	 * @return \WP_Error|null
 	 */
 	public static function check_tokens( $config, $fields ) {
 		foreach ( $fields as $field ) {
 			preg_match_all( self::TOKEN, (string) ( $config[ $field['name'] ] ?? '' ), $used );
-			if ( $used[1] && in_array( $field['type'] ?? 'text', self::CHOICES, true ) ) {
+			if ( $used[1] && ( ! empty( $field['fixed'] ) || in_array( $field['type'] ?? 'text', self::CHOICES, true ) ) ) {
 				/* translators: %s: field name, such as Role. */
-				return new \WP_Error( 'token_not_allowed', sprintf( __( '"%s" cannot use {{tokens}}. Choose a value.', 'jetpack-flow-pkg' ), $field['label'] ), array( 'status' => 400 ) );
+				return new \WP_Error( 'token_not_allowed', sprintf( __( '"%s" cannot use {{tokens}}. Choose a value.', 'jetpack-flow-pkg' ), (string) $field['label'] ), array( 'status' => 400 ) );
 			}
 			if ( ! empty( $field['target'] ) && array_filter( $used[1], array( __CLASS__, 'is_from_ai' ) ) ) {
 				/* translators: %s: field name, such as Email address. */
@@ -278,48 +279,17 @@ class Engine {
 	}
 
 	/**
-	 * Fill tokens into a JSON template. Decoding first means a token's value can never add or change keys.
+	 * Keep the values an action made for the steps after it.
 	 *
-	 * @param string $template JSON whose strings may hold tokens.
-	 * @param array  $payload  Values.
-	 * @return mixed|\WP_Error Null when the template is empty.
+	 * @param array|\WP_Error $result Values, or what went wrong.
+	 * @return true|\WP_Error
 	 */
-	public static function json_input( $template, $payload ) {
-		if ( '' === trim( $template ) ) {
-			return null;
+	private static function finish( $result ) {
+		if ( is_wp_error( $result ) ) {
+			return $result;
 		}
-		$input = json_decode( $template, true );
-		if ( JSON_ERROR_NONE !== json_last_error() ) {
-			return new \WP_Error( 'invalid_input', __( 'The input is not valid JSON. Put {{tokens}} inside quotes.', 'jetpack-flow-pkg' ) );
-		}
-		$fill = static function ( $value ) use ( $payload ) {
-			return is_string( $value ) ? self::render( $value, $payload ) : $value;
-		};
-		if ( ! is_array( $input ) ) {
-			return $fill( $input );
-		}
-		array_walk_recursive(
-			$input,
-			static function ( &$value ) use ( $fill ) {
-				$value = $fill( $value );
-			}
-		);
-		return $input;
-	}
-
-	/**
-	 * Whether flows may run an ability with their owner's permissions.
-	 *
-	 * @param \WP_Ability $ability Ability.
-	 * @return bool False when it can destroy something, or does not say that it cannot.
-	 */
-	public static function is_safe_ability( $ability ) {
-		// A flow that edits flows or connections could be used to take over the site.
-		if ( 0 === strpos( $ability->get_name(), 'jetpack-flow/' ) ) {
-			return false;
-		}
-		$annotations = (array) $ability->get_meta_item( 'annotations', array() );
-		return false === ( $annotations['destructive'] ?? null );
+		self::$outputs = $result;
+		return true;
 	}
 
 	/**
@@ -390,17 +360,23 @@ class Engine {
 				);
 				return is_wp_error( $id ) ? $id : true;
 
-			case 'run_ability':
-				$ability = function_exists( 'wp_get_ability' ) ? wp_get_ability( (string) ( $config['ability'] ?? '' ) ) : null;
-				if ( ! $ability || ! self::is_safe_ability( $ability ) ) {
-					return new \WP_Error( 'unknown_ability', __( 'That ability is not available to flows.', 'jetpack-flow-pkg' ) );
-				}
-				$input = self::json_input( (string) ( $config['input'] ?? '' ), $payload );
-				if ( is_wp_error( $input ) ) {
-					return $input;
-				}
-				$result = $ability->execute( $input );
-				return is_wp_error( $result ) ? $result : true;
+			case 'woo_add_order_note':
+				return self::finish( Site_Actions::add_order_note( $c ) );
+
+			case 'woo_create_coupon':
+				return self::finish( Site_Actions::create_coupon( array( 'email_template' => (string) ( $config['email'] ?? '' ) ) + $c ) );
+
+			case 'woo_create_product':
+				return self::finish( Site_Actions::create_product( $c, self::$owner ) );
+
+			case 'reply_to_comment':
+				return self::finish( Site_Actions::reply_to_comment( $c, self::$owner ) );
+
+			case 'update_form_response':
+				return self::finish( Site_Actions::update_form_response( $c ) );
+
+			case 'protect_start_scan':
+				return self::finish( Site_Actions::start_scan() );
 
 			case 'crm_add_contact':
 				if ( ! function_exists( 'zeroBS_integration_addOrUpdateCustomer' ) ) {

@@ -138,65 +138,6 @@ class Runner_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Abilities check permissions, so they run as the owner, who must not be left signed in for the next step.
-	 *
-	 * @param array $annotations What the ability says about itself.
-	 * @param array $users       Users the ability and the step after it ran as; null for the owner.
-	 * @dataProvider provide_abilities
-	 */
-	#[DataProvider( 'provide_abilities' )]
-	public function test_only_safe_abilities_run_as_owner( $annotations, $users ) {
-		$name = 'test/' . strtolower( wp_generate_password( 8, false ) );
-		\WP_Ability_Categories_Registry::get_instance()->register(
-			str_replace( '/', '-', $name ),
-			array(
-				'label'       => 'Test',
-				'description' => 'Test',
-			)
-		);
-		\WP_Abilities_Registry::get_instance()->register(
-			$name,
-			array(
-				'label'               => 'Test',
-				'description'         => 'Test',
-				'category'            => str_replace( '/', '-', $name ),
-				'execute_callback'    => function () {
-					$this->calls[] = array( 'user' => get_current_user_id() );
-					return true;
-				},
-				'permission_callback' => static fn() => current_user_can( 'manage_options' ),
-				'meta'                => array( 'annotations' => $annotations ),
-			)
-		);
-		$flow = $this->flow(
-			array(
-				array(
-					'type'   => 'run_ability',
-					'config' => array( 'ability' => $name ),
-				),
-				array( 'type' => 'probe' ),
-			)
-		);
-
-		Runner::run( Runner::queue( $flow, 'schedule_daily', array() ) );
-
-		$this->assertSame( array_map( fn( $user ) => $user ?? $this->owner, $users ), array_column( $this->calls, 'user' ) );
-	}
-
-	/**
-	 * Abilities by what they say about themselves.
-	 *
-	 * @return array
-	 */
-	public static function provide_abilities() {
-		return array(
-			'not destructive' => array( array( 'destructive' => false ), array( null, 0 ) ),
-			'destructive'     => array( array( 'destructive' => true ), array() ),
-			'does not say'    => array( array(), array() ),
-		);
-	}
-
-	/**
 	 * Later steps often depend on earlier ones, so a failure must stop the run and be recorded.
 	 */
 	public function test_permanent_failure_stops_the_run_and_is_logged() {
