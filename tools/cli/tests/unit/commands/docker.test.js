@@ -39,6 +39,7 @@ const {
 	persistParallelEnv,
 	applyUpdateEnv,
 	shouldManageParallelEnv,
+	loadEnvFileDefaults,
 	PARALLEL_ENV_KEYS,
 } = await import( '../../../commands/docker.js' );
 
@@ -252,6 +253,27 @@ describe( 'shouldManageParallelEnv', () => {
 		expect(
 			shouldManageParallelEnv( { type: 'dev', name: 'feature', _: [ 'docker', 'clean' ] } )
 		).toBe( false );
+	} );
+} );
+
+describe( 'loadEnvFileDefaults', () => {
+	beforeEach( () => {
+		fsStub.existsSync.mockReturnValue( true );
+		fsStub.readFileSync.mockReturnValue( 'COMPOSE_PROJECT_NAME=jetpack_wt\nPORT_WORDPRESS=8080\n' );
+	} );
+
+	// Regression: only `up` read .env, so `phpunit` from a seeded worktree hit jetpack_dev.
+	test( 'targets the .env instance for commands other than `up`', () => {
+		const argv = { type: 'dev', _: [ 'docker', 'phpunit' ] };
+		loadEnvFileDefaults( argv );
+		expect( getProjectName( argv ) ).toBe( 'jetpack_wt' );
+	} );
+
+	test( 'leaves the e2e flow on its own name and port', () => {
+		const argv = { type: 'e2e', _: [ 'docker', 'exec-silent' ] };
+		loadEnvFileDefaults( argv );
+		expect( getProjectName( argv ) ).toBe( 'jetpack_e2e' );
+		expect( argv.port ).toBeUndefined();
 	} );
 } );
 

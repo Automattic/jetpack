@@ -5,6 +5,7 @@ on:
     paths:
       - 'tools/docker/Dockerfile'
       - 'tools/docker/bin/run.sh'
+      - 'tools/docker/bin/setup-wp-tests.sh'
       - 'tools/docker/config/*'
       - '.github/versions.sh'
       - '.github/workflows/build-docker.yml'
@@ -12,6 +13,7 @@ on:
     paths:
       - 'tools/docker/Dockerfile'
       - 'tools/docker/bin/run.sh'
+      - 'tools/docker/bin/setup-wp-tests.sh'
       - 'tools/docker/config/*'
       - '.github/versions.sh'
       - '.github/workflows/build-docker.yml'
