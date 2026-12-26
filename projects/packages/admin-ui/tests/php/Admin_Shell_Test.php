@@ -989,7 +989,7 @@ class Admin_Shell_Test extends TestCase {
 		$this->assertSame( $admin_menu, false !== strpos( $seen[0], 'page=guest-page' ) );
 		$this->assertSame( $admin_menu ? 'toplevel_page_guest-page' : 'jetpack_page_guest-page', $seen[1] );
 		$this->assertStringNotContainsString( 'menu-output', $html );
-		$this->assertFalse( $plan_checked, 'What a menu callback hooks would run on a hover.' );
+		$this->assertFalse( $plan_checked, 'What a menu callback hooks would run on the guest endpoint.' );
 	}
 
 	/**

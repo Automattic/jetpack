@@ -23,7 +23,7 @@ export function liveAppLimit( override, nav = globalThis.navigator ) {
 }
 
 /**
- * Whether to prewarm a dashboard on hover: not when the user saves data, memory is low or the connection is slow.
+ * Whether to download a dashboard's code on hover: not when the user saves data, memory is low or the connection is slow.
  *
  * @param {Navigator} nav - Reports the device's memory and connection, where the browser shares them.
  * @return {boolean} False to wait for the click.

@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Admin shell: Fetch a dashboard's page data when it is opened rather than when its menu link is hovered.

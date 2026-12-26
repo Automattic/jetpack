@@ -31,7 +31,7 @@ const RENDER_TIMEOUT = 15000;
 // A kept-mounted app shown again after this long is `stale` in its page-shown, so it refetches.
 const STALE_AFTER = 5 * 60 * 1000;
 const INIT_TIMEOUT = 15000;
-// How long the pointer rests on a menu link before its dashboard prewarms, so a sweep down the menu doesn't.
+// How long the pointer rests on a menu link before its dashboard's code downloads, so a sweep down the menu doesn't.
 const HOVER_DELAY = 100;
 
 const readConfig = () => {
@@ -189,29 +189,48 @@ const start = ( {
 	const warm = {};
 	const liveLimit = liveAppLimit( maxLiveApps );
 	// Past the limit, opening another dashboard loads the page, which frees every hidden one.
-	const hasRoomFor = ( slug, spare = 0 ) =>
+	const hasRoomFor = slug =>
 		apps.has( slug ) ||
 		Object.hasOwn( warm, slug ) ||
-		new Set( [ ...apps.keys(), ...Object.keys( warm ) ] ).size < liveLimit - spare;
+		new Set( [ ...apps.keys(), ...Object.keys( warm ) ] ).size < liveLimit;
 	// A page load drops the hidden apps too, edits and all; the visible one has its own beforeunload.
 	const mayUnload = url =>
 		[ ...apps.keys() ].every( slug => slug === visible || mayLeave( slug, url ) );
-	/*
-	 * Everything short of mounting, for the route `url` opens: a mounted router would start reading
-	 * the visible page's URL. Other routes load when the app first reaches them.
-	 */
-	const prewarm = ( slug, reason, url ) => {
-		if ( warm[ slug ] ) {
-			return warm[ slug ];
-		}
-		const total = stopwatch();
-		log( 'prewarm', `${ slug }: start (${ reason })`, url );
+	// The code the route `url` opens needs, downloaded but not run.
+	const download = ( slug, url ) => {
 		prefetchBoot().catch( () => {} ); // Download in parallel; bootFor() reports a failure.
 		const path = new URL( url, location.href ).searchParams.get( 'p' ) ?? '/';
 		const route = routeAt( members[ slug ].routes, path );
 		const modules = [ route?.route_module, route?.content_module ].filter( Boolean );
 		// Downloaded before this guest takes the queue, which then holds it only to evaluate them.
 		const preloaded = preloadModules( [ ...members[ slug ].initModules, ...modules ] );
+		return { path, modules, preloaded };
+	};
+	const downloaded = new Set();
+	/*
+	 * A hover downloads code only: building the page data can call WordPress.com, so it waits for the
+	 * switch, as does running the code, which reads that data.
+	 */
+	const downloadOnHover = ( slug, url ) => {
+		const key = `${ slug } ${ url }`;
+		if ( Object.hasOwn( warm, slug ) || downloaded.has( key ) ) {
+			return;
+		}
+		downloaded.add( key );
+		log( 'prewarm', `${ slug }: downloading its code (menu hover)`, url );
+		download( slug, url );
+	};
+	/*
+	 * Everything short of mounting, for the route `url` opens: a mounted router would start reading
+	 * the visible page's URL. Other routes load when the app first reaches them.
+	 */
+	const prewarm = ( slug, url ) => {
+		if ( warm[ slug ] ) {
+			return warm[ slug ];
+		}
+		const total = stopwatch();
+		log( 'prewarm', `${ slug }: start`, url );
+		const { path, modules, preloaded } = download( slug, url );
 		warm[ slug ] = ( async () => {
 			let step = stopwatch();
 			const added = await applyGuestAssets( guestAssetsUrl, slug, printed );
@@ -383,7 +402,7 @@ const start = ( {
 				return;
 			}
 			const waited = stopwatch();
-			const boot = await prewarm( slug, 'switch', url );
+			const boot = await prewarm( slug, url );
 			log( 'switch', `${ slug }: waited ${ waited() } for prewarm` );
 			if ( visible !== slug ) {
 				// Left before it could boot; it boots on the next visit, at that visit's URL.
@@ -691,12 +710,9 @@ const start = ( {
 			return;
 		}
 		hoverTimer = setTimeout( () => {
-			/*
-			 * Keep the last slot for a click: passing over links on the way shouldn't spend it.
-			 * A hover isn't a visit, so it checks no feature, only skips one a visit found off.
-			 */
-			if ( ! apps.has( slug ) && ! knownOff.has( slug ) && hasRoomFor( slug, 1 ) && mayPrewarm() ) {
-				prewarm( slug, 'menu hover', destinationOf( a.href ) ).catch( () => {} );
+			// A hover isn't a visit, so it checks no feature, only skips one a visit found off.
+			if ( ! apps.has( slug ) && ! knownOff.has( slug ) && hasRoomFor( slug ) && mayPrewarm() ) {
+				downloadOnHover( slug, destinationOf( a.href ) );
 			}
 		}, HOVER_DELAY );
 	} );
