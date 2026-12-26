@@ -343,11 +343,11 @@ class Full_Sync_Immediately extends Module {
 		}
 
 		// Return early if we've gotten a retry-after header response.
-		$retry_time = get_option( Actions::RETRY_AFTER_PREFIX . 'immediate-send' );
+		$retry_time = \Jetpack_Options::get_raw_option( Actions::RETRY_AFTER_PREFIX . 'immediate-send' );
 		if ( $retry_time ) {
 			// If expired delete but don't send. Send will occurr in new request to avoid race conditions.
 			if ( microtime( true ) > $retry_time ) {
-				update_option( Actions::RETRY_AFTER_PREFIX . 'immediate-send', false, false );
+				\Jetpack_Options::delete_raw_option( Actions::RETRY_AFTER_PREFIX . 'immediate-send' );
 			}
 			return false;
 		}
