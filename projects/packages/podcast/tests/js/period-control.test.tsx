@@ -11,71 +11,77 @@ import { getDefaultSelection } from '../../src/dashboard/stats/range';
 
 const previousLang = document.documentElement.lang;
 
+beforeEach( () => {
+	jest.useFakeTimers( { doNotFake: [ 'nextTick', 'setImmediate' ] } );
+	// 2026-01-01 in UTC, still 2025-12-31 in America/Los_Angeles so year, month, and day differ.
+	jest.setSystemTime( new Date( '2026-01-01T02:00:00Z' ) );
+	document.documentElement.lang = 'en-US';
+} );
+
 afterEach( () => {
 	jest.useRealTimers();
 	document.documentElement.lang = previousLang;
 } );
 
+const openPicker = async () => {
+	const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
+	const onChange = jest.fn();
+	render( <PeriodControl value={ getDefaultSelection() } onChange={ onChange } /> );
+	await user.click( screen.getByRole( 'button', { name: 'Dec 3, 2025 to Jan 1, 2026' } ) );
+	return {
+		user,
+		onChange,
+		dialog: screen.getByRole( 'dialog', { name: 'Select a date range' } ),
+	};
+};
+
 describe( 'PeriodControl', () => {
-	it( 'uses UTC dates for presets, labels, and calendar bounds outside UTC', async () => {
-		jest.useFakeTimers( { doNotFake: [ 'nextTick', 'setImmediate' ] } );
-		jest.setSystemTime( new Date( '2026-05-16T02:00:00Z' ) );
-		document.documentElement.lang = 'en-US';
-
-		const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
-		const onChange = jest.fn();
-		const selection = getDefaultSelection();
-
+	it( 'formats custom range headings in UTC', () => {
 		expect(
 			getPeriodHeading( {
 				period: 'custom',
-				range: { from: '2026-05-16', to: '2026-05-16' },
+				range: { from: '2026-01-01', to: '2026-01-01' },
 			} )
-		).toBe( 'May 16, 2026 to May 16, 2026' );
+		).toBe( 'Jan 1, 2026 to Jan 1, 2026' );
+	} );
 
-		render( <PeriodControl value={ selection } onChange={ onChange } /> );
+	it( 'shows UTC active preset and calendar bounds outside UTC', async () => {
+		const { dialog } = await openPicker();
 
-		const trigger = screen.getByRole( 'button', { name: 'Apr 17, 2026 to May 16, 2026' } );
-		await user.click( trigger );
-
-		const dialog = screen.getByRole( 'dialog', { name: 'Select a date range' } );
 		expect( within( dialog ).getByRole( 'button', { name: 'Last 30 days' } ) ).toHaveAttribute(
 			'aria-pressed',
 			'true'
 		);
 
-		const may16 = within( dialog ).getByRole( 'button', { name: /May 16, 2026/i } );
-		expect( may16 ).toHaveAccessibleName( /today/i );
-		expect( may16 ).toBeEnabled();
+		const jan1 = within( dialog ).getByRole( 'button', { name: /January 1, 2026/i } );
+		expect( jan1 ).toHaveAccessibleName( /today/i );
+		expect( jan1 ).toBeEnabled();
 
-		const may17 = within( dialog ).getByRole( 'button', { name: /May 17, 2026/i } );
-		expect( may17 ).toBeDisabled();
+		expect( within( dialog ).getByRole( 'button', { name: /January 2, 2026/i } ) ).toBeDisabled();
+	} );
 
-		const presetCases = [
-			[ 'Today', { period: 'custom', range: { from: '2026-05-16', to: '2026-05-16' } } ],
-			[ 'Yesterday', { period: 'custom', range: { from: '2026-05-15', to: '2026-05-15' } } ],
-			[ 'Month to date', { period: 'custom', range: { from: '2026-05-01', to: '2026-05-16' } } ],
-			[ 'Year to date', { period: 'custom', range: { from: '2026-01-01', to: '2026-05-16' } } ],
-			[ 'Last 7 days', { period: '7d', range: { from: '2026-05-10', to: '2026-05-16' } } ],
-		] as const;
+	it.each( [
+		[ 'Today', { period: 'custom', range: { from: '2026-01-01', to: '2026-01-01' } } ],
+		[ 'Last 90 days', { period: '90d', range: { from: '2025-10-04', to: '2026-01-01' } } ],
+		[ 'Month to date', { period: 'custom', range: { from: '2026-01-01', to: '2026-01-01' } } ],
+		[ 'Year to date', { period: 'custom', range: { from: '2026-01-01', to: '2026-01-01' } } ],
+	] )( 'emits UTC range when picking %s outside UTC', async ( presetName, expected ) => {
+		const { user, onChange, dialog } = await openPicker();
 
-		for ( const [ presetName, expected ] of presetCases ) {
-			if ( ! screen.queryByRole( 'dialog', { name: 'Select a date range' } ) ) {
-				await user.click( trigger );
-			}
-			onChange.mockClear();
-			await user.click( screen.getByRole( 'button', { name: presetName } ) );
-			expect( onChange ).toHaveBeenCalledWith( expected );
-		}
+		await user.click( within( dialog ).getByRole( 'button', { name: presetName } ) );
 
-		await user.click( trigger );
-		const calendarDialog = screen.getByRole( 'dialog', { name: 'Select a date range' } );
-		onChange.mockClear();
-		await user.click( within( calendarDialog ).getByRole( 'button', { name: /May 10, 2026/i } ) );
-		await user.click( within( calendarDialog ).getByRole( 'button', { name: /May 16, 2026/i } ) );
+		expect( onChange ).toHaveBeenCalledWith( expected );
+	} );
+
+	it( 'emits UTC range and matches preset when picking dates on the calendar', async () => {
+		const { user, onChange, dialog } = await openPicker();
+
+		await user.click( within( dialog ).getByRole( 'button', { name: /December 26, 2025/i } ) );
+		await user.click( within( dialog ).getByRole( 'button', { name: /January 1, 2026/i } ) );
+
 		expect( onChange ).toHaveBeenCalledWith( {
 			period: '7d',
-			range: { from: '2026-05-10', to: '2026-05-16' },
+			range: { from: '2025-12-26', to: '2026-01-01' },
 		} );
 	} );
 } );
