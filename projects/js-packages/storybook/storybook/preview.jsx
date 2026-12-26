@@ -1,4 +1,5 @@
 import { ThemeProvider } from '@automattic/jetpack-components';
+import * as hooks from '@wordpress/hooks';
 import '@wordpress/theme/design-tokens.css';
 
 // import '@wordpress/components/build-style/style.css';
@@ -6,6 +7,8 @@ import '@wordpress/theme/design-tokens.css';
 import './style.scss';
 
 window.wp = {
+	// The registry the stories use, so a filter added from the console reaches them, as on a site.
+	hooks,
 	i18n: {},
 };
 

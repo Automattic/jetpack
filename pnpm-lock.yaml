@@ -1676,6 +1676,9 @@ importers:
       '@wordpress/format-library':
         specifier: 6.2.0
         version: 6.2.0(@date-fns/tz@1.5.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      '@wordpress/hooks':
+        specifier: 5.2.0
+        version: 5.2.0
       '@wordpress/notices':
         specifier: 6.2.0
         version: 6.2.0(@date-fns/tz@1.5.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
