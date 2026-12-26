@@ -1,7 +1,12 @@
 /**
  * Internal dependencies
  */
-import { fetchReport, type ReportRequestParams } from '../../fetch-report';
+import {
+	fetchReportWithMeta,
+	type ReportMeta,
+	type ReportRequestOptions,
+	type ReportRequestParams,
+} from '../../fetch-report';
 import { BaseReportParams } from '../../utils/types';
 import type { FilterCondition } from '../../types/filter-condition';
 
@@ -17,23 +22,25 @@ type ReportProductsResponse = {
 		product_id: string;
 		product_name: string;
 		product_net_revenue: string;
-		product_gross_revenue: string;
-		product_type: string;
-		orders_count: string;
-		sku: string;
-		total_quantity: string;
-		stock_status: string;
+		product_gross_revenue?: string;
+		product_type?: string;
+		orders_count?: string;
+		sku?: string;
+		total_quantity?: string;
+		stock_status?: string;
 	}[];
 	summary: {
-		total_orders: string;
-		total_products: string;
-		total_quantity: string;
-		total_revenue: string;
+		total_orders?: string;
+		total_products?: string;
+		total_quantity?: string;
+		total_revenue?: string;
 	};
+	meta?: ReportMeta;
 };
 
 export async function fetchReportProducts(
-	params: RequestReportProductsParams
+	params: RequestReportProductsParams,
+	options?: ReportRequestOptions
 ): Promise< ReportProductsResponse > {
 	const queryArgs: ReportRequestParams = {
 		from: params.from,
@@ -57,5 +64,11 @@ export async function fetchReportProducts(
 		queryArgs.filters = params.filters;
 	}
 
-	return fetchReport< ReportProductsResponse >( 'products', queryArgs );
+	const { body, meta } = await fetchReportWithMeta< ReportProductsResponse >(
+		'products',
+		queryArgs,
+		options
+	);
+
+	return { ...body, meta };
 }

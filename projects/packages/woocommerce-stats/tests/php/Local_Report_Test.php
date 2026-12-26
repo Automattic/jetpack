@@ -1,6 +1,6 @@
 <?php
 /**
- * Tests for the reports served from core's stats routes.
+ * Tests for the reports served from core's report routes.
  *
  * @package automattic/jetpack-woocommerce-stats
  */
@@ -10,6 +10,7 @@ namespace Automattic\Jetpack\WooCommerceStats;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Core_Customer_Stats_Handler;
+use Automattic\Jetpack\WooCommerceStats\Report_Execution\Core_Products_Handler;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Core_Report_Handler;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Core_Revenue_Stats_Handler;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Default_Reports;
@@ -33,6 +34,7 @@ use WP_REST_Server;
  * Each test runs in its own process, since the WooCommerce stubs can't be unloaded.
  *
  * @covers \Automattic\Jetpack\WooCommerceStats\Report_Execution\Core_Customer_Stats_Handler
+ * @covers \Automattic\Jetpack\WooCommerceStats\Report_Execution\Core_Products_Handler
  * @covers \Automattic\Jetpack\WooCommerceStats\Report_Execution\Core_Report_Handler
  * @covers \Automattic\Jetpack\WooCommerceStats\Report_Execution\Core_Revenue_Stats_Handler
  * @covers \Automattic\Jetpack\WooCommerceStats\Report_Execution\Local_Report_Provider
@@ -43,6 +45,7 @@ use WP_REST_Server;
  * @preserveGlobalState disabled
  */
 #[CoversClass( Core_Customer_Stats_Handler::class )]
+#[CoversClass( Core_Products_Handler::class )]
 #[CoversClass( Core_Report_Handler::class )]
 #[CoversClass( Core_Revenue_Stats_Handler::class )]
 #[CoversClass( Local_Report_Provider::class )]
@@ -58,6 +61,17 @@ class Local_Report_Test extends BaseTestCase {
 	const FIELDS = 'orders_no,orders_value_net,orders_value_gross,total_sales,average_order_value,avg_items,coupons,refunds,total_items';
 
 	/**
+	 * The product types of the Top performing products widget.
+	 */
+	const PHYSICAL_FILTER = array(
+		array(
+			'key'     => 'product_type',
+			'value'   => array( 'simple', 'variable', 'variation' ),
+			'compare' => 'IN',
+		),
+	);
+
+	/**
 	 * Query params of each request that reached core.
 	 *
 	 * @var array[]
@@ -70,6 +84,34 @@ class Local_Report_Test extends BaseTestCase {
 	 * @var array[]
 	 */
 	private $core_pages = array();
+
+	/**
+	 * What core's products report would run for each request: its query args, clauses and cache checks.
+	 *
+	 * @var array[]
+	 */
+	private $core_sql = array();
+
+	/**
+	 * Core's joins on the products subquery: the order stats, for the excluded statuses.
+	 *
+	 * @var string[]
+	 */
+	private $core_joins = array( 'JOIN wp_wc_order_stats ON wp_wc_order_product_lookup.order_id = wp_wc_order_stats.order_id' );
+
+	/**
+	 * Core's period bound on the lookup table, `%1$s` the comparison and `%2$s` the date.
+	 *
+	 * @var string
+	 */
+	private $core_bound = 'AND wp_wc_order_product_lookup.`date_created` %1$s \'%2$s\'';
+
+	/**
+	 * Comparison of core's lower period bound.
+	 *
+	 * @var string
+	 */
+	private $core_after = '>=';
 
 	/**
 	 * Requests that reached WordPress.com.
@@ -592,6 +634,250 @@ class Local_Report_Test extends BaseTestCase {
 		);
 	}
 
+	public function test_lists_the_products_core_ranks_by_net_revenue() {
+		$this->core_pages = array(
+			$this->products_page( 1, array( array( 20, 'simple', 'Hoodie', 50.5 ), array( 31, null, 'Mug (Deleted)', 10 ) ) ),
+		);
+
+		$response = $this->get_products( array( 'filters' => null ) );
+		$data     = $response->get_data();
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame(
+			array(
+				array(
+					'product_id'          => '20',
+					'product_name'        => 'Hoodie',
+					'product_net_revenue' => '50.5',
+				),
+				array(
+					'product_id'          => '31',
+					'product_name'        => 'Mug (Deleted)',
+					'product_net_revenue' => '10',
+				),
+			),
+			$data['data']
+		);
+		$this->assertSame( array( 'date_start', 'date_end' ), array_keys( $data['summary'] ) );
+		$this->assertContains( 'total_revenue', $data['unsupported_fields'] );
+		$this->assertNotContains( 'product_name', $data['unsupported_fields'] );
+		$this->assertSame( 'products@1', $response->get_headers()['X-Jetpack-Report-Contract'] );
+		$this->assertSame(
+			array( 'net_revenue', 'desc', true, 25, 1 ),
+			array( $this->core_queries[0]['orderby'], $this->core_queries[0]['order'], $this->core_queries[0]['extended_info'], $this->core_queries[0]['per_page'], $this->core_queries[0]['page'] )
+		);
+	}
+
+	/**
+	 * @dataProvider data_product_lists
+	 *
+	 * @param array      $pages    Each core page's products, as `[ id, type, name, net revenue ]`.
+	 * @param array|null $filters  The `filters` param, null for none.
+	 * @param int[]      $ids      Products expected, in order.
+	 * @param int        $requests Requests expected to reach core.
+	 */
+	#[DataProvider( 'data_product_lists' )]
+	public function test_reads_on_until_it_has_the_products_the_filter_keeps( array $pages, $filters, array $ids, $requests ) {
+		$this->core_pages = array_map( fn( $products ) => $this->products_page( count( $pages ), $products ), $pages );
+
+		$response = $this->get_products(
+			array(
+				'filters' => $filters,
+				'limit'   => 2,
+			)
+		);
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( array_map( 'strval', $ids ), array_column( $response->get_data()['data'], 'product_id' ) );
+		$this->assertCount( $requests, $this->core_queries );
+	}
+
+	/**
+	 * @return array<string, array{0: array, 1: array|null, 2: int[], 3: int}>
+	 */
+	public static function data_product_lists() {
+		$subscriptions = array_map( static fn( $id ) => array( $id, 'subscription', 'Box', 9 ), range( 100, 124 ) );
+
+		return array(
+			'no filter'                     => array( array( array( array( 1, 'subscription', 'Box', 9 ), array( 2, 'simple', 'Mug', 8 ), array( 3, 'simple', 'Cup', 7 ) ) ), null, array( 1, 2 ), 1 ),
+			'other types on the first page' => array( array( array( array( 1, 'subscription', 'Box', 9 ), array( 2, 'simple', 'Mug', 8 ) ), array( array( 3, 'bundle', 'Set', 7 ), array( 4, 'variable', 'Tee', 6 ), array( 5, 'simple', 'Cup', 5 ) ) ), self::PHYSICAL_FILTER, array( 2, 4 ), 2 ),
+			'a deleted product'             => array( array( array( array( 1, null, 'Box (Deleted)', 9 ), array( 2, 'simple', 'Mug', 8 ) ) ), self::PHYSICAL_FILTER, array( 2 ), 1 ),
+			'one type'                      => array(
+				array( array( array( 1, 'variable', 'Tee', 9 ), array( 2, 'simple', 'Mug', 8 ) ) ),
+				array(
+					array(
+						'key'     => 'product_type',
+						'value'   => 'simple',
+						'compare' => '=',
+					),
+				),
+				array( 2 ),
+				1,
+			),
+			'500 rows, every page read'     => array( array_fill( 0, 20, $subscriptions ), self::PHYSICAL_FILTER, array(), 20 ),
+		);
+	}
+
+	/**
+	 * @dataProvider data_product_date_types
+	 *
+	 * @param string|null $option Stored `woocommerce_date_type`, null when unset.
+	 * @param array       $params Params of the request.
+	 * @param array       $joins  Core's joins before the filter.
+	 * @param string      $column Order stats column the period bounds expected, or the lookup's date_created.
+	 * @param array       $sql    Clauses core should run: `join` and `where`.
+	 */
+	#[DataProvider( 'data_product_date_types' )]
+	public function test_bounds_the_products_by_the_date_type_on_the_order_stats( $option, array $params, array $joins, $column, array $sql ) {
+		if ( null !== $option ) {
+			update_option( 'woocommerce_date_type', $option );
+		}
+		$this->core_pages = array( $this->products_page( 1, array( array( 2, 'simple', 'Mug', 8 ) ) ) );
+
+		$response = $this->get_products( $params, $joins );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( $sql['join'], $this->core_sql[0]['join'] );
+		$this->assertSame(
+			array(
+				'AND ( wp_wc_order_stats.status NOT IN ( \'wc-pending\' ) )',
+				"AND {$column} <= '2026-10-31 23:59:59'",
+				"AND {$column} >= '2026-10-01 00:00:00'",
+			),
+			$this->core_sql[0]['where']
+		);
+		$this->assertSame( $sql['date_type'], $this->core_sql[0]['args']['jetpack_woocommerce_stats_order_date'] ?? null );
+		$this->assertSame( array( true, true ), $this->core_sql[0]['cache'] );
+		$this->assertFalse( has_filter( 'woocommerce_analytics_clauses_where_products_subquery' ) );
+		$this->assertFalse( has_filter( 'woocommerce_analytics_products_query_args' ) );
+		$this->assertFalse( has_filter( 'woocommerce_analytics_report_should_use_cache' ) );
+	}
+
+	/**
+	 * @return array<string, array{0: string|null, 1: array, 2: array, 3: string, 4: array}>
+	 */
+	public static function data_product_date_types() {
+		$stats_join = array( 'JOIN wp_wc_order_stats ON wp_wc_order_product_lookup.order_id = wp_wc_order_stats.order_id' );
+
+		return array(
+			'date created stays core\'s'     => array(
+				'date_created',
+				array(),
+				$stats_join,
+				'wp_wc_order_product_lookup.`date_created`',
+				array(
+					'join'      => $stats_join,
+					'date_type' => null,
+				),
+			),
+			'date paid, the default'         => array(
+				null,
+				array(),
+				$stats_join,
+				'wp_wc_order_stats.`date_paid`',
+				array(
+					'join'      => $stats_join,
+					'date_type' => 'date_paid',
+				),
+			),
+			'date completed by the request'  => array(
+				'date_created',
+				array( 'date_type' => 'completed' ),
+				$stats_join,
+				'wp_wc_order_stats.`date_completed`',
+				array(
+					'join'      => $stats_join,
+					'date_type' => 'date_completed',
+				),
+			),
+			'date paid without core\'s join' => array(
+				'date_paid',
+				array(),
+				array(),
+				'wp_wc_order_stats.`date_paid`',
+				array(
+					'join'      => $stats_join,
+					'date_type' => 'date_paid',
+				),
+			),
+		);
+	}
+
+	/**
+	 * @dataProvider data_other_core_bounds
+	 *
+	 * @param string $bound Core's period bound, `%1$s` the comparison and `%2$s` the date.
+	 * @param string $after Comparison of the lower bound.
+	 */
+	#[DataProvider( 'data_other_core_bounds' )]
+	public function test_refuses_a_paid_date_list_when_core_bounds_the_period_another_way( $bound, $after ) {
+		$this->core_bound = $bound;
+		$this->core_after = $after;
+		$this->core_pages = array( $this->products_page( 1, array( array( 2, 'simple', 'Mug', 8 ) ) ) );
+
+		$response = $this->get_products();
+
+		$this->assertSame( 503, $response->get_status() );
+		$this->assertSame( 'local_unavailable', $response->get_data()['code'] );
+		$this->assertSame( array( true, false ), $this->core_sql[0]['cache'] );
+	}
+
+	/**
+	 * @return array<string, array{0: string, 1: string}>
+	 */
+	public static function data_other_core_bounds() {
+		return array(
+			'another clause'   => array( 'AND DATE( wp_wc_order_product_lookup.date_created ) %1$s \'%2$s\'', '>=' ),
+			'two upper bounds' => array( 'AND wp_wc_order_product_lookup.`date_created` %1$s \'%2$s\'', '<=' ),
+		);
+	}
+
+	public function test_refuses_rather_than_list_fewer_products_than_the_rows_past_500_could_add() {
+		$subscriptions    = array_map( static fn( $id ) => array( $id, 'subscription', 'Box', 9 ), range( 100, 124 ) );
+		$this->core_pages = array_map( fn( $products ) => $this->products_page( 21, $products ), array_fill( 0, 21, $subscriptions ) );
+
+		$response = $this->get_products();
+
+		$this->assertSame( 422, $response->get_status() );
+		$this->assertSame( 'unsupported_parameter', $response->get_data()['code'] );
+		$this->assertSame( 'source', $response->get_data()['data']['refusal'] );
+		$this->assertCount( 20, $this->core_queries );
+	}
+
+	/**
+	 * @dataProvider data_unservable_product_requests
+	 *
+	 * @param array  $params Params replacing the defaults.
+	 * @param int    $status Expected status.
+	 * @param string $code   Expected error code.
+	 */
+	#[DataProvider( 'data_unservable_product_requests' )]
+	public function test_refuses_a_product_list_it_cannot_apply_before_reaching_core( array $params, $status, $code ) {
+		$response = $this->get_products( $params );
+
+		$this->assertSame( $status, $response->get_status() );
+		$this->assertSame( $code, $response->get_data()['code'] );
+		$this->assertSame( array(), $this->core_queries );
+	}
+
+	/**
+	 * @return array<string, array{0: array, 1: int, 2: string}>
+	 */
+	public static function data_unservable_product_requests() {
+		$filter = self::PHYSICAL_FILTER[0];
+
+		return array(
+			'a filter on another key' => array( array( 'filters' => array( array( 'key' => 'virtual' ) + $filter ) ), 422, 'unsupported_parameter' ),
+			'a NOT IN filter'         => array( array( 'filters' => array( array( 'compare' => 'NOT IN' ) + $filter ) ), 422, 'unsupported_parameter' ),
+			'filters as a string'     => array( array( 'filters' => 'product_type' ), 422, 'unsupported_parameter' ),
+			'an order of its own'     => array( array( 'orderby' => 'items_sold' ), 422, 'unsupported_parameter' ),
+			'an interval'             => array( array( 'interval' => 'day' ), 422, 'unsupported_parameter' ),
+			'no limit'                => array( array( 'limit' => null ), 400, 'missing_parameter' ),
+			'a limit past one page'   => array( array( 'limit' => '101' ), 400, 'invalid_parameter' ),
+			'a limit of none'         => array( array( 'limit' => '0' ), 400, 'invalid_parameter' ),
+		);
+	}
+
 	public function test_gives_orders_stats_the_date_type_its_route_drops() {
 		update_option( 'woocommerce_date_type', 'date_created' );
 		$this->core_pages = array( $this->customers_page( 1 ) );
@@ -612,13 +898,13 @@ class Local_Report_Test extends BaseTestCase {
 	 * Stand-ins for core's revenue and orders stats routes, with their capability check.
 	 */
 	public function register_core_route() {
-		foreach ( array( 'revenue', 'orders' ) as $report ) {
+		foreach ( array( 'revenue/stats', 'orders/stats', 'products' ) as $report ) {
 			register_rest_route(
 				'wc-analytics',
-				"/reports/{$report}/stats",
+				"/reports/{$report}",
 				array(
 					'methods'             => 'GET',
-					'callback'            => array( $this, "answer_as_core_{$report}" ),
+					'callback'            => array( $this, 'answer_as_core_' . strtok( $report, '/' ) ),
 					'permission_callback' => function () {
 						return current_user_can( 'view_woocommerce_reports' ) ? true : new \WP_Error( 'woocommerce_rest_cannot_view', 'Sorry, you cannot list resources.', array( 'status' => 403 ) );
 					},
@@ -647,6 +933,39 @@ class Local_Report_Test extends BaseTestCase {
 		$args = array_diff_key( $request->get_query_params(), array( 'date_type' => true ) );
 
 		return $this->answer_as_core( apply_filters( 'woocommerce_analytics_orders_stats_query_args', $args ) );
+	}
+
+	/**
+	 * Answer the products route with the next page of products.
+	 *
+	 * @param WP_REST_Request $request The core request.
+	 * @return WP_REST_Response
+	 */
+	public function answer_as_core_products( WP_REST_Request $request ) {
+		$this->core_queries[] = $request->get_query_params();
+		$page                 = $this->core_pages[ count( $this->core_queries ) - 1 ];
+
+		// As core: the query args filtered, the cache read, the clauses filtered as the SQL is built, then the cache written.
+		$args             = apply_filters( 'woocommerce_analytics_products_query_args', array( 'per_page' => 25 ) );
+		$read             = apply_filters( 'woocommerce_analytics_report_should_use_cache', true, 'products' );
+		$this->core_sql[] = array(
+			'args'  => $args,
+			'join'  => apply_filters( 'woocommerce_analytics_clauses_join_products_subquery', $this->core_joins ),
+			'where' => apply_filters(
+				'woocommerce_analytics_clauses_where_products_subquery',
+				array(
+					'AND ( wp_wc_order_stats.status NOT IN ( \'wc-pending\' ) )',
+					sprintf( $this->core_bound, '<=', '2026-10-31 23:59:59' ),
+					sprintf( $this->core_bound, $this->core_after, '2026-10-01 00:00:00' ),
+				)
+			),
+			'cache' => array( $read, apply_filters( 'woocommerce_analytics_report_should_use_cache', true, 'products' ) ),
+		);
+
+		$response = new WP_REST_Response( $page['products'] );
+		$response->header( 'X-WP-TotalPages', (string) $page['pages'] );
+
+		return $response;
 	}
 
 	/**
@@ -741,6 +1060,38 @@ class Local_Report_Test extends BaseTestCase {
 	}
 
 	/**
+	 * A page of core's products report, and the product types the store has.
+	 *
+	 * @param int   $pages    Pages core reports.
+	 * @param array $products Each `[ id, type, name, net revenue ]`, the type null for a deleted product.
+	 * @return array
+	 */
+	private function products_page( $pages, array $products ) {
+		foreach ( $products as $product ) {
+			if ( null !== $product[1] ) {
+				$GLOBALS['woocommerce_stats_mock_product_types'][ $product[0] ] = $product[1];
+			}
+		}
+
+		return array(
+			'products' => array_map(
+				static fn( $product ) => array(
+					'product_id'    => $product[0],
+					'items_sold'    => 1,
+					'net_revenue'   => $product[3],
+					'orders_count'  => 1,
+					'extended_info' => array(
+						'name' => $product[2],
+						'sku'  => 'SKU-' . $product[0],
+					),
+				),
+				$products
+			),
+			'pages'    => $pages,
+		);
+	}
+
+	/**
 	 * Core totals or subtotals, as core types them.
 	 *
 	 * @param int $orders Orders count; the averages are 0 without orders, as core casts them.
@@ -792,6 +1143,29 @@ class Local_Report_Test extends BaseTestCase {
 				'interval'      => 'day',
 			),
 			$route
+		);
+	}
+
+	/**
+	 * Read the products the Top performing products widget lists, from the local provider, unless replaced.
+	 *
+	 * @param array      $params Params replacing the defaults; null removes one.
+	 * @param array|null $joins  Core's joins on the products subquery, when not the order stats one.
+	 * @return WP_REST_Response
+	 */
+	private function get_products( array $params = array(), ?array $joins = null ) {
+		$this->core_joins = $joins ?? $this->core_joins;
+
+		return $this->get_report(
+			$params + array(
+				'provider'      => 'local',
+				'report_fields' => 'product_id,product_name,product_net_revenue',
+				'from'          => '2026-10-01T00:00:00',
+				'to'            => '2026-10-31T23:59:59',
+				'limit'         => '5',
+				'filters'       => self::PHYSICAL_FILTER,
+			),
+			'products'
 		);
 	}
 

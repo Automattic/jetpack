@@ -1,0 +1,4 @@
+Significance: minor
+Type: changed
+
+Top performing products: Read the products from the site's report source, the store's own database included, and say when that source can't serve them instead of showing an error.

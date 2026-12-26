@@ -165,6 +165,14 @@ export const ErrorRetryable: Story = {
 	...forceWooReportState( PRODUCTS_REPORT_PATH, 'error-retryable' ),
 };
 
+export const NeedsConnection: Story = {
+	render: renderTopPerformingProductsWidget,
+	args: { withComparison: false },
+	tags: [ '!autodocs' ],
+	decorators: [ withWidgetCanvas ],
+	...forceWooReportState( PRODUCTS_REPORT_PATH, 'needs-connection' ),
+};
+
 export const WidgetDashboardWithWidget: DashboardStory = {
 	tags: [ 'widget-dashboard' ],
 	render: args => <TopPerformingProductsDashboardStory { ...args } />,
