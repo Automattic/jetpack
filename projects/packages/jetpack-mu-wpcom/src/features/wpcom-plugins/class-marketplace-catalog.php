@@ -57,6 +57,11 @@ class Marketplace_Catalog {
 	const MAX_PLAUSIBLE_SAVING = 50;
 
 	/**
+	 * On the page checkout returns to, names the product WordPress.com is installing after a purchase.
+	 */
+	const PURCHASED_PARAM = 'wpcom-marketplace-purchased';
+
+	/**
 	 * Block-level tags, used to work out which stripped tags owe a paragraph break.
 	 */
 	private const MODAL_BLOCK_TAGS = array(
@@ -687,8 +692,8 @@ class Marketplace_Catalog {
 	 *
 	 * @param array  $card     Normalized product data.
 	 * @param string $term     'yearly' or 'monthly'.
-	 * @param string $back_url Where checkout's Back link should return to. Must be on
-	 *                         this site's own host, or checkout ignores it.
+	 * @param string $back_url Where checkout's Back link should return to, and where it returns
+	 *                         once paid. Must be on this site's own host, or checkout ignores it.
 	 * @return string Checkout URL, or an empty string when there is no such variation.
 	 */
 	public static function checkout_url( array $card, $term, $back_url = '' ) {
@@ -713,10 +718,12 @@ class Marketplace_Catalog {
 		 */
 		if ( '' !== $back_url ) {
 			$url = add_query_arg( 'checkoutBackUrl', rawurlencode( $back_url ), $url );
-		}
 
-		// Left to itself, checkout returns a Simple site to wp-admin without showing its move to Atomic.
-		if ( ( new Host() )->is_wpcom_simple() ) {
+			// Checkout follows a redirect on the site's host ahead of its Marketplace thank-you page, so the wait happens here.
+			$return = add_query_arg( self::PURCHASED_PARAM, rawurlencode( (string) ( $card['slug'] ?? '' ) ), $back_url );
+			$url    = add_query_arg( 'redirect_to', rawurlencode( $return ), $url );
+		} elseif ( ( new Host() )->is_wpcom_simple() ) {
+			// Left to itself, checkout returns a Simple site to wp-admin without showing its move to Atomic.
 			$product   = (string) ( $card['wpcom_product_slug'] ?? $card['slug'] ?? '' );
 			$thank_you = add_query_arg( 'plugins', rawurlencode( $product ), '/marketplace/thank-you/' . rawurlencode( (string) $site_slug ) );
 			$url       = add_query_arg( 'redirect_to', rawurlencode( $thank_you ), $url );
