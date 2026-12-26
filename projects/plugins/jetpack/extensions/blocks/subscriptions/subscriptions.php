@@ -29,6 +29,8 @@ require_once __DIR__ . '/constants.php';
 require_once __DIR__ . '/paywall-access.php';
 require_once JETPACK__PLUGIN_DIR . 'modules/subscriptions/class-jetpack-subscriber-data.php';
 require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/_inc/subscription-service/include.php';
+// Only the constants: gating must keep working on sites that remove the Paywall block.
+require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/paywall/constants.php';
 
 /**
  * These block defaults should match ./constants.js
