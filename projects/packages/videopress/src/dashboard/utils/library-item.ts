@@ -46,6 +46,22 @@ export type ApiMediaItem = {
 	};
 };
 
+// The `_fields` value for /wp/v2/media: the top-level keys of ApiMediaItem. Without it
+// WordPress also renders each item's `description`, which builds a VideoPress player and
+// makes the site request that video from WordPress.com, one blocking request per video.
+export const API_MEDIA_ITEM_FIELDS = (
+	[
+		'id',
+		'title',
+		'slug',
+		'source_url',
+		'date',
+		'mime_type',
+		'media_details',
+		'jetpack_videopress',
+	] satisfies Array< keyof ApiMediaItem >
+ ).join( ',' );
+
 const PRIVACY_TO_INT: Record< LibraryItemPrivacy, 0 | 1 | 2 > = {
 	public: 0,
 	private: 1,

@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Dashboard: Load the video library without requesting each video from WordPress.com, so it opens faster and also works while the connection is down.

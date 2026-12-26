@@ -548,7 +548,11 @@ describe( 'video stage', () => {
 				src: 'https://example.com/clip.mp4',
 			} )
 		);
-		await waitFor( () => expect( apiFetch ).toHaveBeenCalledWith( { path: '/wp/v2/media/42' } ) );
+		await waitFor( () =>
+			expect( apiFetch ).toHaveBeenCalledWith( {
+				path: expect.stringMatching( /^\/wp\/v2\/media\/42\?/ ),
+			} )
+		);
 		expect( screen.getByRole( 'status' ) ).toHaveTextContent( 'Preparing video…' );
 		expect( navigate ).not.toHaveBeenCalled();
 		expect( screen.getByLabelText( 'Title' ) ).toBe( title );
@@ -647,7 +651,11 @@ describe( 'video stage', () => {
 				src: 'https://example.com/clip.mp4',
 			} )
 		);
-		await waitFor( () => expect( apiFetch ).toHaveBeenCalledWith( { path: '/wp/v2/media/42' } ) );
+		await waitFor( () =>
+			expect( apiFetch ).toHaveBeenCalledWith( {
+				path: expect.stringMatching( /^\/wp\/v2\/media\/42\?/ ),
+			} )
+		);
 		expect( navigate ).not.toHaveBeenCalled();
 		expect( screen.getByLabelText( 'Title' ) ).toBeEnabled();
 		expect( screen.queryByText( "We couldn't find that video." ) ).not.toBeInTheDocument();

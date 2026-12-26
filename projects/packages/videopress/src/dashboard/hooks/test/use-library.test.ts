@@ -1,4 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
+import { getQueryArg } from '@wordpress/url';
 import { getApiFetchMock, mockApiFetch } from '../../test-utils/mock-api-fetch';
 import { createTestWrapper } from '../../test-utils/query-client-wrapper';
 import { setSimpleSite, unsetSimpleSite } from '../../test-utils/simple-site';
@@ -132,6 +133,24 @@ describe( 'useLibrary', () => {
 		expect( result.current.items[ 0 ].tracks ).toEqual( [] );
 		expect( result.current.paginationInfo.totalItems ).toBe( 1 );
 		expect( result.current.paginationInfo.totalPages ).toBe( 1 );
+	} );
+
+	// Rendering the description makes the site request every video from WordPress.com.
+	it( 'requests only the fields the library uses, without the description', async () => {
+		mockApiFetch( async () => ( { headers: { get: () => '0' }, json: async () => [] } ) );
+
+		const { result } = renderHook( () => useLibrary( DEFAULT_VIEW ), {
+			wrapper: createTestWrapper(),
+		} );
+
+		await waitFor( () => expect( result.current.isSuccess ).toBe( true ) );
+		const path = getApiFetchMock().mock.calls[ 0 ][ 0 ].path;
+		const fields = String( getQueryArg( path, '_fields' ) ).split( ',' );
+		expect( fields ).toEqual(
+			expect.arrayContaining( [ 'id', 'title', 'media_details', 'jetpack_videopress' ] )
+		);
+		expect( fields ).not.toContain( 'description' );
+		expect( getQueryArg( path, 'per_page' ) ).toBe( '12' );
 	} );
 
 	it( 'decodes HTML entities in the rendered title', async () => {

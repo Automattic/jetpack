@@ -1,4 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
+import { getQueryArg } from '@wordpress/url';
 import { getApiFetchMock, mockApiFetch } from '../../test-utils/mock-api-fetch';
 import { createTestQueryClient, createTestWrapper } from '../../test-utils/query-client-wrapper';
 import { useInvalidateVideo, useVideo } from '../use-video';
@@ -6,7 +7,7 @@ import { useInvalidateVideo, useVideo } from '../use-video';
 describe( 'useVideo', () => {
 	it( 'fetches /wp/v2/media/{id} and maps to LibraryItem', async () => {
 		mockApiFetch( async ( { path } ) => {
-			if ( path === '/wp/v2/media/42' ) {
+			if ( path?.startsWith( '/wp/v2/media/42?' ) ) {
 				return {
 					id: 42,
 					title: { rendered: 'V' },
@@ -50,6 +51,12 @@ describe( 'useVideo', () => {
 			allowDownloads: false,
 			isProcessing: false,
 		} );
+		// Rendering the description makes the site request the video from WordPress.com.
+		const fields = String(
+			getQueryArg( getApiFetchMock().mock.calls[ 0 ][ 0 ].path ?? '', '_fields' )
+		);
+		expect( fields.split( ',' ) ).toContain( 'jetpack_videopress' );
+		expect( fields.split( ',' ) ).not.toContain( 'description' );
 		// The media REST field doesn't return `tracks`; items default to [].
 		expect( result.current.video?.tracks ).toEqual( [] );
 	} );
@@ -144,7 +151,9 @@ describe( 'useVideo', () => {
 		await waitFor( () => expect( result.current.isLoading ).toBe( false ) );
 		expect( result.current.isError ).toBe( isError );
 		await act( () => result.current.refetch() );
-		expect( fetchMock.mock.calls.map( ( [ options ] ) => options.path ) ).toEqual( paths );
+		expect(
+			fetchMock.mock.calls.map( ( [ options ] ) => options.path?.split( '?' )[ 0 ] )
+		).toEqual( paths );
 	} );
 
 	it( 'polls a new attachment through registration and stops when it is playable', async () => {
