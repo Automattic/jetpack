@@ -62,6 +62,25 @@ describe( 'Email', () => {
 		expect( screen.getByText( 'email me at:' ) ).toBeInTheDocument();
 	} );
 
+	test.each( [
+		[ 'Write to test@example.com.', 'test@example.com', '.' ],
+		[ 'Write to test@example.com,', 'test@example.com', ',' ],
+	] )(
+		'strips trailing punctuation from mailto href for "%s"',
+		( email, expectedAddress, punctuation ) => {
+			const propsNotSelected = {
+				...defaultProps,
+				attributes: { email },
+				isSelected: false,
+			};
+			render( <EmailEdit { ...propsNotSelected } /> );
+
+			const link = screen.getByRole( 'link', { name: expectedAddress } );
+			expect( link ).toHaveAttribute( 'href', `mailto:${ expectedAddress }` );
+			expect( screen.getByText( `Write to ${ punctuation }` ) ).toBeInTheDocument();
+		}
+	);
+
 	test( 'entering value into the email field updates the email attribute', async () => {
 		const user = userEvent.setup();
 		const propsSelected = { ...defaultProps, isSelected: true };
