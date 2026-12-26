@@ -193,7 +193,7 @@ A gate removes the item wherever it resolves false, so check it holds in every c
 
 Stats and Premium Analytics register this way, under the keys `jetpack-stats` and `jetpack-premium-analytics`.
 
-Unlike `add_menu()`, the page gets neither the core-notice CSS nor the WPDS design tokens; call `Admin_Menu::hide_core_admin_notices()` or `Admin_Menu::enqueue_design_tokens()` on its own `load-` hook for either. Registering only top level items never builds the Jetpack menu.
+Unlike `add_menu()`, the page gets neither the core-notice CSS nor the WPDS design tokens; call `Admin_Menu::hide_core_admin_notices()` or `wp_enqueue_style( 'wp-theme' )` on its own `load-` hook for either. Registering only top level items never builds the Jetpack menu.
 
 ### Admin shell: page events
 
