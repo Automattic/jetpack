@@ -957,9 +957,10 @@ function render_for_website( $data, $classes, $styles ) {
 	$subscribe_field_id    = apply_filters( 'subscribe_field_id', 'subscribe-field' . $widget_id_suffix, $data['widget_id'] );
 	$tier_id               = get_post_meta( $post_id, META_NAME_FOR_POST_TIER_ID_SETTINGS, true );
 	$is_subscribed         = Jetpack_Memberships::is_current_user_subscribed();
+	$hide_subscribe_fields = $is_subscribed || is_pending_subscriber_upgrade();
 	$button_text           = get_submit_button_text( $data );
-	$show_subscriber_count = $data['show_subscribers_total'] && $data['subscribers_total'] && ! $is_subscribed;
-	$has_logged_in_email   = ! $is_subscribed && ! empty( $data['subscribe_email'] );
+	$show_subscriber_count = $data['show_subscribers_total'] && $data['subscribers_total'] && ! $hide_subscribe_fields;
+	$has_logged_in_email   = ! $hide_subscribe_fields && ! empty( $data['subscribe_email'] );
 	$submit_description_id = $form_id . '-submit-description';
 
 	ob_start();
@@ -971,7 +972,7 @@ function render_for_website( $data, $classes, $styles ) {
 	);
 	?>
 	<div <?php echo wp_kses_data( $data['wrapper_attributes'] ); ?>>
-		<div class="wp-block-jetpack-subscriptions__container<?php echo ! $is_subscribed ? ' is-not-subscriber' : ''; ?>">
+		<div class="wp-block-jetpack-subscriptions__container<?php echo ! $hide_subscribe_fields ? ' is-not-subscriber' : ''; ?>">
 			<?php if ( is_top_subscription() ) : ?>
 				<p id="subscribe-submit" class="is-link"
 					<?php if ( ! empty( $styles['submit_button_wrapper'] ) ) : ?>
@@ -1001,7 +1002,7 @@ function render_for_website( $data, $classes, $styles ) {
 					id="<?php echo esc_attr( $form_id ); ?>"
 				>
 					<div class="wp-block-jetpack-subscriptions__form-elements">
-						<?php if ( ! $is_subscribed && ! $is_button_only_style ) : ?>
+						<?php if ( ! $hide_subscribe_fields && ! $is_button_only_style ) : ?>
 						<p id="subscribe-email">
 							<label
 								id="<?php echo esc_attr( $subscribe_field_id . '-label' ); ?>"
@@ -1751,11 +1752,11 @@ function maybe_prevent_super_cache_caching() {
  * @return string
  */
 function get_paywall_content() {
-	if ( Jetpack_Memberships::user_is_pending_subscriber() ) {
-		return get_paywall_blocks_subscribe_pending();
-	}
 	if ( doing_filter( 'get_the_excerpt' ) ) {
 		return '';
+	}
+	if ( Jetpack_Memberships::user_is_pending_subscriber() && ! is_pending_subscriber_upgrade() ) {
+		return get_paywall_blocks_subscribe_pending();
 	}
 	return get_paywall_blocks();
 }
@@ -1801,7 +1802,7 @@ function get_current_url() {
  */
 function get_submit_button_text( $data ) {
 	if ( ! Jetpack_Memberships::is_current_user_subscribed() ) {
-		return $data['submit_button_text'];
+		return is_pending_subscriber_upgrade() ? $data['submit_button_text_upgrade'] : $data['submit_button_text'];
 	}
 	if ( ! Jetpack_Memberships::user_can_view_post() ) {
 		return $data['submit_button_text_upgrade'];
@@ -1873,7 +1874,11 @@ function get_paywall_blocks() {
 
 	$login_block = '';
 
-	if ( is_user_auth() ) {
+	if ( Jetpack_Memberships::user_is_pending_subscriber() ) {
+		$login_block = '<!-- wp:paragraph {"align":"center","style":{"typography":{"fontSize":"14px"}}} -->
+<p class="has-text-align-center" style="font-size:14px">' . get_confirm_subscription_text() . '</p>
+<!-- /wp:paragraph -->';
+	} elseif ( is_user_auth() ) {
 		if ( ( new Host() )->is_wpcom_simple() ) {
 			// We cannot use wpcom_logmein_redirect_url since it returns redirect URL when user is already logged in.
 			$login_link           = add_query_arg(
@@ -2096,11 +2101,29 @@ function is_subscribers_post(): bool {
 }
 
 /**
- * Returns paywall content blocks when email confirmation is pending
+ * Returns true when a pending-verification subscriber is viewing a singular paid post with plans they cannot access.
+ *
+ * @since $$next-version$$
+ *
+ * @return bool
+ */
+function is_pending_subscriber_upgrade(): bool {
+	return is_singular()
+		&& is_jetpack_memberships_loaded()
+		&& is_paid_post()
+		&& Jetpack_Memberships::user_is_pending_subscriber()
+		&& ! empty( Jetpack_Memberships::get_all_newsletter_plan_ids() )
+		&& ! Jetpack_Memberships::user_can_view_post();
+}
+
+/**
+ * Returns the escaped reminder asking a pending subscriber to confirm their email address.
+ *
+ * @since $$next-version$$
  *
  * @return string
  */
-function get_paywall_blocks_subscribe_pending() {
+function get_confirm_subscription_text(): string {
 	$subscribe_email = Jetpack_Memberships::get_current_user_email();
 
 	/** This filter is documented in \Automattic\Jetpack\Forms\ContactForm\Contact_Form */
@@ -2111,10 +2134,18 @@ function get_paywall_blocks_subscribe_pending() {
 		}
 	}
 
-	$access_heading = esc_html__( 'Confirm your subscription to continue reading', 'jetpack' );
-
 	/* translators: %s: email address */
-	$subscribe_text = sprintf( esc_html__( 'Head to your inbox and confirm your email address %s.', 'jetpack' ), $subscribe_email );
+	return sprintf( esc_html__( 'Head to your inbox and confirm your email address %s.', 'jetpack' ), esc_html( $subscribe_email ) );
+}
+
+/**
+ * Returns paywall content blocks when email confirmation is pending
+ *
+ * @return string
+ */
+function get_paywall_blocks_subscribe_pending() {
+	$access_heading = esc_html__( 'Confirm your subscription to continue reading', 'jetpack' );
+	$subscribe_text = get_confirm_subscription_text();
 
 	$lock_svg = plugins_url( 'images/lock-paywall.svg', JETPACK__PLUGIN_FILE );
 
