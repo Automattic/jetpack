@@ -6,7 +6,7 @@ import { AlertDialog, Badge, Stack } from '@wordpress/ui';
 import clsx from 'clsx';
 import { STORE_ID } from 'store';
 import CardLink from './card-link';
-import { EXPERIENCE, getCardTitle } from './constants';
+import { EXPERIENCE, buildSearchTemplateUrl, getCardTitle } from './constants';
 import EmbeddedPreview from './previews/embedded-preview';
 import InlinePreview from './previews/inline-preview';
 import OffPreview from './previews/off-preview';
@@ -17,16 +17,6 @@ import './experience-option.scss';
 
 const SEARCH_CUSTOMIZE_URL = 'admin.php?page=jetpack-search-configure';
 const WIDGETS_EDITOR_URL = 'widgets.php';
-// The Site Editor identifies templates by `<theme-stylesheet>//<template-slug>`
-// even for plugin-registered ones, so the active theme is part of the URL. Built
-// at render time so the link follows theme switches without a re-deploy. Falls
-// back to the Templates list when the stylesheet is missing from initial state.
-const buildSearchTemplateUrl = stylesheet =>
-	stylesheet
-		? `site-editor.php?p=%2Fwp_template%2F${ encodeURIComponent(
-				stylesheet
-			) }%2F%2Fjetpack-search&canvas=edit`
-		: 'site-editor.php?p=%2Ftemplate';
 const PATTERNS_URL = 'site-editor.php?p=%2Fpattern&search=jetpack-search';
 
 const PREVIEWS = {

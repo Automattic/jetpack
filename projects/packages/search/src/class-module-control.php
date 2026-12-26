@@ -183,6 +183,33 @@ class Module_Control {
 	}
 
 	/**
+	 * Whether an experience can show AI Answers: the overlay, or the AI Answer block in a blocks template.
+	 *
+	 * @param string $experience One of the experience values.
+	 * @return bool
+	 */
+	public static function can_show_ai_answers( $experience ) {
+		return self::EXPERIENCE_OVERLAY === $experience || in_array( $experience, self::get_enabled_block_experiences(), true );
+	}
+
+	/**
+	 * The blocks-powered experiences that their filters leave on.
+	 *
+	 * @return string[] Experience values.
+	 */
+	public static function get_enabled_block_experiences() {
+		/** This filter is documented in src/initializers/class-initializer.php */
+		if ( ! apply_filters( 'jetpack_search_blocks_enabled', true ) ) {
+			return array();
+		}
+		$experiences = array( self::EXPERIENCE_EMBEDDED );
+		if ( Search_Blocks::is_block_template_overlay_filter_on() ) {
+			$experiences[] = self::EXPERIENCE_OVERLAY_BLOCKS;
+		}
+		return $experiences;
+	}
+
+	/**
 	 * Disable Instant Search Experience
 	 */
 	public function disable_instant_search() {
@@ -228,6 +255,26 @@ class Module_Control {
 			update_option( self::SEARCH_MODULE_EXPERIENCE_OPTION_KEY, '' );
 		}
 		return $enabled ? $this->enable_instant_search() : $this->disable_instant_search();
+	}
+
+	/**
+	 * The experience once `update_status()` and `update_instant_search_status()` apply these values.
+	 *
+	 * @param bool|null $active  Requested module status, or null to leave it.
+	 * @param bool|null $enabled Requested Instant Search status, or null to leave it.
+	 * @return string One of the experience values.
+	 */
+	public function get_experience_after_update( $active, $enabled ) {
+		if ( false === $active ) {
+			return self::EXPERIENCE_OFF;
+		}
+		if ( true === $enabled ) {
+			return self::EXPERIENCE_OVERLAY;
+		}
+		if ( false === $enabled ) {
+			return self::EXPERIENCE_INLINE;
+		}
+		return $this->get_experience();
 	}
 
 	/**

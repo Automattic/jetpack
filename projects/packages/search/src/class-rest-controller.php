@@ -423,12 +423,11 @@ class REST_Controller {
 			);
 		}
 
-		// AI Answers runs inside Instant Search, so enabling it requires Instant
-		// Search on — either already, or turned on by this same request.
-		if ( true === $ai_answers_enabled && true !== $instant_search_enabled && ! $this->search_module->is_instant_search_enabled() ) {
+		// Check the experience this request leaves behind, not the current one.
+		if ( true === $ai_answers_enabled && ! Module_Control::can_show_ai_answers( $this->search_module->get_experience_after_update( $module_active, $instant_search_enabled ) ) ) {
 			return new WP_Error(
 				'rest_invalid_arguments',
-				esc_html__( 'AI Answers cannot be enabled while Instant Search is off.', 'jetpack-search-pkg' ),
+				esc_html__( 'AI Answers cannot be enabled with the selected search experience.', 'jetpack-search-pkg' ),
 				array( 'status' => 400 )
 			);
 		}
