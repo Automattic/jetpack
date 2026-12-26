@@ -40,7 +40,8 @@ class Backup_Abilities extends Registrar {
 	 * {@inheritDoc}
 	 */
 	protected static function enabled_by_default(): bool {
-		return true;
+		// Registering checks the site's plan with WordPress.com, so stay off until opted in.
+		return false;
 	}
 
 	/**
