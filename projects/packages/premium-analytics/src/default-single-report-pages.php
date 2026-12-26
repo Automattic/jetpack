@@ -234,26 +234,28 @@ function register_default_single_report_pages( $registry = null ) {
 			'preferences_scope' => 'jetpack-premium-analytics/author-detail',
 		),
 		'analytics/post'       => array(
-			'entity'            => array(
+			'entity'               => array(
 				'kind' => 'postType',
 				'name' => 'post',
 			),
-			'dashboard_section' => 'traffic',
-			'icon'              => 'jpa/post',
-			'sections'          => $post_sections,
+			'dashboard_section'    => 'traffic',
+			'icon'                 => 'jpa/post',
+			'with_date_comparison' => true,
+			'sections'             => $post_sections,
 			// Its adapter reads the entry from Stats, so the type need not be in REST.
-			'is_available'      => array( Capabilities::class, 'current_user_can_view_stats' ),
+			'is_available'         => array( Capabilities::class, 'current_user_can_view_stats' ),
 		),
 		'analytics/page'       => array(
-			'entity'            => array(
+			'entity'               => array(
 				'kind' => 'postType',
 				'name' => 'page',
 			),
-			'dashboard_section' => 'traffic',
-			'icon'              => 'jpa/page',
+			'dashboard_section'    => 'traffic',
+			'icon'                 => 'jpa/page',
+			'with_date_comparison' => true,
 			// The post page's: a page opens on either report, so both keep one arrangement.
-			'preferences_scope' => 'jetpack-premium-analytics/post-detail',
-			'sections'          => array(
+			'preferences_scope'    => 'jetpack-premium-analytics/post-detail',
+			'sections'             => array(
 				array(
 					'slug'           => 'post-traffic',
 					'label'          => __( 'Page traffic', 'jetpack-premium-analytics-pkg' ),

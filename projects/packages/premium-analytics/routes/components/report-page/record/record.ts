@@ -88,6 +88,11 @@ export type ReportPageRecord = DataPolicyDeclaration & {
 	controls: ReportPageControls;
 
 	/*
+	 * Whether the date control offers a comparison. Absent from a reports page, and from servers that predate it.
+	 */
+	with_date_comparison?: boolean;
+
+	/*
 	 * Where the stage persists the arrangement.
 	 */
 	preferences_scope: string;

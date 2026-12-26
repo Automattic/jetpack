@@ -336,10 +336,8 @@ const COMPARISON_PARAM_KEYS = [ 'comp', 'compare_from', 'compare_to', 'compare_p
 /**
  * Drop the comparison params from a search object, keeping everything else.
  *
- * Detail pages have no period-over-period comparison by design, so the page
- * strips these from the `reportParams` it injects into its widgets: the
- * invariant holds by construction instead of relying on every widget to
- * ignore them.
+ * A page that offers no comparison drops these from the window it opens on, so
+ * no widget has to ignore them.
  *
  * @param search - The current route search params.
  * @return A new object without the comparison params.

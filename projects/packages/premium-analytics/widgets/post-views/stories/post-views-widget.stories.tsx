@@ -41,24 +41,23 @@ const MOCK_POST_ID = 779;
 const POST_VIEWS_RENDER_MODULE = 'storybook/post-views';
 
 interface PostViewsStoryControls extends SiteTimeZoneControls {
+	withComparison: boolean;
 	hasPostScope: boolean;
 	interval: StatsChartBucketPeriod;
 	chartType: PostViewsChartType;
 }
 
-/**
- * Builds the widget attributes. Comparison stays a parameter so the dashboard
- * story can pass host comparison params without duplicating the scoping rule.
- */
-function getPostViewsAttributes(
-	{ hasPostScope, interval, chartType }: PostViewsStoryControls,
-	withComparison = false
-): ComponentProps< typeof PostViewsRender >[ 'attributes' ] {
+function getPostViewsAttributes( {
+	withComparison,
+	hasPostScope,
+	interval,
+	chartType,
+}: PostViewsStoryControls ): ComponentProps< typeof PostViewsRender >[ 'attributes' ] {
 	return {
 		chartType,
+		chartInterval: interval,
 		reportParams: {
 			...getDefaultQueryParams( withComparison, presetForStoryInterval( interval ) ),
-			interval,
 			...( hasPostScope ? { post_id: MOCK_POST_ID } : {} ),
 		},
 	};
@@ -75,6 +74,10 @@ const meta = {
 	decorators: [ withSiteTimeZone ],
 	argTypes: {
 		...siteTimeZoneArgTypes,
+		withComparison: {
+			control: 'boolean',
+			description: 'Include previous-period comparison report params.',
+		},
 		hasPostScope: {
 			control: 'boolean',
 			description: 'Include the `post_id` report param the post detail page seeds from its URL.',
@@ -83,7 +86,7 @@ const meta = {
 			control: 'radio',
 			options: [ 'day', 'week', 'month' ],
 			description:
-				'The page chart interval the widget buckets its daily history into. Monthly moves the story range to 90 days, the shortest preset that allows it.',
+				'The bucket size set from the widget header. Monthly moves the story range to 90 days, the shortest preset that allows it.',
 		},
 		chartType: {
 			control: 'radio',
@@ -95,7 +98,7 @@ const meta = {
 		docs: {
 			description: {
 				component:
-					"The \"Post views\" widget: the scoped post's view trend over the dashboard date range as a bar chart by default. The view series comes from `stats/post`'s full daily history, zero-filled and bucketed client-side at the page's chart interval. The post detail page has no comparison control, so comparison report params are ignored. Without a post scope the widget renders a scopeless empty state.",
+					'The "Post views" widget: the scoped post\'s view trend over the dashboard date range as a bar chart by default. The view series comes from `stats/post`\'s full daily history, zero-filled and bucketed client-side at the size set from the widget header. With a comparison on, the headline carries the change and the chart the previous period. Without a post scope the widget renders a scopeless empty state.',
 			},
 		},
 	},
@@ -110,7 +113,17 @@ type Story = StoryObj< PostViewsStoryControls >;
  */
 export const Default: Story = {
 	render: renderPostViews,
-	args: { hasPostScope: true, interval: 'day', chartType: 'bar' },
+	args: { withComparison: false, hasPostScope: true, interval: 'day', chartType: 'bar' },
+	decorators: [ withWidgetCanvas ],
+};
+
+/**
+ * WithComparison — the total with its change from the previous period, which
+ * the legend adds to the chart.
+ */
+export const WithComparison: Story = {
+	render: renderPostViews,
+	args: { withComparison: true, hasPostScope: true, interval: 'day', chartType: 'bar' },
 	decorators: [ withWidgetCanvas ],
 };
 
@@ -121,7 +134,7 @@ export const Default: Story = {
  */
 export const NoPostScope: Story = {
 	render: renderPostViews,
-	args: { hasPostScope: false, interval: 'day', chartType: 'bar' },
+	args: { withComparison: false, hasPostScope: false, interval: 'day', chartType: 'bar' },
 	decorators: [ withWidgetCanvas ],
 };
 
@@ -129,11 +142,10 @@ interface PostViewsDashboardStoryProps
 	extends WidgetDashboardWithWidgetControls, PostViewsStoryControls {}
 
 /**
- * Mounts the real `WidgetDashboard` with this single widget. Comparison params
- * are passed unconditionally, so the widget stays covered against crashing or
- * inventing an overlay when a host supplies comparison dates.
+ * Mounts the real `WidgetDashboard` with this single widget.
  */
 function PostViewsDashboardStory( {
+	withComparison,
 	hasPostScope,
 	interval,
 	chartType,
@@ -145,7 +157,12 @@ function PostViewsDashboardStory( {
 			widgetType={ createStoryWidgetType( widgetManifest, widgetDefinition ) }
 			renderModule={ POST_VIEWS_RENDER_MODULE }
 			renderComponent={ PostViewsRender as ComponentType< WidgetRenderProps< unknown > > }
-			attributes={ getPostViewsAttributes( { hasPostScope, interval, chartType }, true ) }
+			attributes={ getPostViewsAttributes( {
+				withComparison,
+				hasPostScope,
+				interval,
+				chartType,
+			} ) }
 		/>
 	);
 }
@@ -157,11 +174,16 @@ export const WidgetDashboardWithWidget: StoryObj< PostViewsDashboardStoryProps >
 		...DEFAULT_WIDGET_DASHBOARD_STORY_ARGS,
 		widgetWidth: 2,
 		widgetHeight: 2,
+		withComparison: true,
 		hasPostScope: true,
 		interval: 'day',
 	},
 	argTypes: {
 		...widgetDashboardWithWidgetArgTypes,
+		withComparison: {
+			control: 'boolean',
+			description: 'Include previous-period comparison report params.',
+		},
 		hasPostScope: {
 			control: 'boolean',
 			description: 'Include the `post_id` report param the post detail page seeds from its URL.',
@@ -170,7 +192,7 @@ export const WidgetDashboardWithWidget: StoryObj< PostViewsDashboardStoryProps >
 			control: 'radio',
 			options: [ 'day', 'week', 'month' ],
 			description:
-				'The page chart interval the widget buckets its daily history into. Monthly moves the story range to 90 days, the shortest preset that allows it.',
+				'The bucket size set from the widget header. Monthly moves the story range to 90 days, the shortest preset that allows it.',
 		},
 	},
 };

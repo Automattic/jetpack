@@ -61,7 +61,7 @@ export function stage(): JSX.Element {
 	return (
 		<StatsErrorBoundary>
 			<AnalyticsQueryClientProvider>
-				{ /* No compared period on this page, whatever a hand-edited URL carries. */ }
+				{ /* No compared period until `ReportPage` reads that the record offers one. */ }
 				<ReportScopeProvider offersComparison={ false }>
 					<PeriodChangeSignalProvider>
 						<SingleReport />

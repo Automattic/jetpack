@@ -32,7 +32,9 @@ jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 			key: string;
 			label: string;
 			value: number;
+			previousValue?: number | null;
 			current: { date: Date; endDate?: Date; value: number }[];
+			previous?: { value: number | null }[];
 			countLabel?: ( count: number ) => string;
 			dataFormat?: { type: string };
 		}[];
@@ -54,6 +56,8 @@ jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 					label: metric.label,
 					countLabels: [ metric.countLabel?.( 1 ), metric.countLabel?.( 2 ) ],
 					value: metric.value,
+					previousValue: metric.previousValue,
+					previousValues: metric.previous?.map( point => point.value ),
 					format: metric.dataFormat?.type,
 					values: metric.current.map( point => point.value ),
 					firstDate: metric.current[ 0 ]?.date.toISOString(),

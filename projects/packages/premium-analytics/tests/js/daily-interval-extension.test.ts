@@ -1,17 +1,17 @@
 /**
  * Internal dependencies
  */
-import { trafficIntervalExtension } from '../interval-extension';
-import type { TrafficChartType } from '../widget';
+import { dailyIntervalExtension } from '../../widgets/daily-interval-extension';
 import type { IntervalExtension, IntervalRange } from '@jetpack-premium-analytics/data';
+import type { ChartDisplayChartType } from '@jetpack-premium-analytics/widgets-toolkit';
 
 const ADD_DAYS: IntervalExtension = { extra: [ 'day' ] };
 const WITHHOLD_DAYS: IntervalExtension = {
 	unavailable: { intervals: [ 'day' ], hint: 'Switch to the line chart to see each day.' },
 };
 
-describe( 'trafficIntervalExtension', () => {
-	it.each< [ string, IntervalRange, TrafficChartType, IntervalExtension ] >( [
+describe( 'dailyIntervalExtension', () => {
+	it.each< [ string, IntervalRange, ChartDisplayChartType, IntervalExtension ] >( [
 		[
 			'adds days to Last 90 days as a line',
 			{ preset: 'last-90-days', from: '2026-07-18', to: '2026-10-15' },
@@ -43,6 +43,6 @@ describe( 'trafficIntervalExtension', () => {
 			{},
 		],
 	] )( '%s', ( _, range, chartType, expected ) => {
-		expect( trafficIntervalExtension( range, chartType ) ).toEqual( expected );
+		expect( dailyIntervalExtension( range, chartType ) ).toEqual( expected );
 	} );
 } );

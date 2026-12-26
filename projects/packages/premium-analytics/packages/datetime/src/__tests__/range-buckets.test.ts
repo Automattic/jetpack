@@ -41,6 +41,25 @@ describe( 'getRangeBuckets', () => {
 			{ from: '2026-02-10', to: '2026-02-20' },
 			[ { date: '2026-02-01', from: '2026-02-10', to: '2026-02-20' } ],
 		],
+		[
+			'quarters cut at both ends',
+			'quarter',
+			{ from: '2025-11-23', to: '2026-04-10' },
+			[
+				{ date: '2025-10-01', from: '2025-11-23', to: '2025-12-31' },
+				{ date: '2026-01-01', from: '2026-01-01', to: '2026-03-31' },
+				{ date: '2026-04-01', from: '2026-04-01', to: '2026-04-10' },
+			],
+		],
+		[
+			'years cut at both ends',
+			'year',
+			{ from: '2025-11-23', to: '2026-04-10' },
+			[
+				{ date: '2025-01-01', from: '2025-11-23', to: '2025-12-31' },
+				{ date: '2026-01-01', from: '2026-01-01', to: '2026-04-10' },
+			],
+		],
 		[ 'an inverted range', 'month', { from: '2026-07-10', to: '2026-07-01' }, [] ],
 	] as const )( 'covers %s', ( _case, period, range, buckets ) => {
 		expect( getRangeBuckets( range, period ) ).toEqual( buckets );
