@@ -7,6 +7,7 @@ import type {
 	SeriesVisibilityProps,
 	SeriesEmphasisProps,
 	CompactWhenShortProps,
+	DateCutoffProps,
 } from '../../types';
 import type { RenderTooltipParams } from '../../visx/types';
 import type { CSSProperties, ReactNode } from 'react';
@@ -26,7 +27,8 @@ export interface BarChartProps
 		BaseChartProps< SeriesData[] >,
 		SeriesVisibilityProps,
 		SeriesEmphasisProps,
-		CompactWhenShortProps {
+		CompactWhenShortProps,
+		DateCutoffProps {
 	/**
 	 * Legend configuration. Supports `collapseGroups` on top of the shared options.
 	 */

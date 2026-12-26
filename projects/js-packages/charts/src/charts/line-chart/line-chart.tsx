@@ -38,6 +38,7 @@ import { createDateFormatter } from '../../utils/date-formatting';
 import { useChartChildren } from '../private/chart-composition';
 import { ChartInstanceContext, type ChartInstanceRef } from '../private/chart-instance-context';
 import { ChartLayout } from '../private/chart-layout';
+import { DateCutoff } from '../private/date-cutoff';
 import { DefaultGlyph } from '../private/default-glyph';
 import { formatReading, isInvalidReading, isReading } from '../private/readings';
 import { getAllHiddenMessage, SvgEmptyState } from '../private/svg-empty-state';
@@ -274,6 +275,7 @@ const LineChartInternal = forwardRef< ChartInstanceRef, LineChartProps >(
 			gridVisibility,
 			gap = 'md',
 			compactWhenShort = false,
+			cutoffDate,
 		},
 		ref
 	) => {
@@ -358,6 +360,7 @@ const LineChartInternal = forwardRef< ChartInstanceRef, LineChartProps >(
 		const allSeriesHidden = useMemo( () => {
 			return seriesWithVisibility.every( ( { isVisible } ) => ! isVisible );
 		}, [ seriesWithVisibility ] );
+		const cutoff = allSeriesHidden ? undefined : cutoffDate;
 
 		// The value extent of the series visx will scale to. Pinning the axis
 		// (`rescaleYOnVisibilityChange: false`) measures hidden series too, so hiding
@@ -699,6 +702,7 @@ const LineChartInternal = forwardRef< ChartInstanceRef, LineChartProps >(
 											onPointerOut={ onPointerOut }
 										>
 											<NearestPointerEvents { ...zoom.handlers } />
+											{ cutoff && <DateCutoff date={ cutoff } layer="shade" /> }
 											{ /* With every series hidden there is no data to scale against, so the grid and
 											     axes are dropped while the empty state stands in — otherwise they render
 											     squished at the top. */ }
@@ -831,6 +835,8 @@ const LineChartInternal = forwardRef< ChartInstanceRef, LineChartProps >(
 													}
 												) }
 											</ZoomClip>
+
+											{ cutoff && <DateCutoff date={ cutoff } layer="line" /> }
 
 											{ withTooltips && (
 												<XYChartTooltip
