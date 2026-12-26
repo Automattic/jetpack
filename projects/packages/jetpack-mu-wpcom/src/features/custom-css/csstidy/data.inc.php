@@ -690,6 +690,7 @@ $GLOBALS['csstidy']['all_properties']['transition-duration']         = 'CSS3.0';
 $GLOBALS['csstidy']['all_properties']['transition-property']         = 'CSS3.0';
 $GLOBALS['csstidy']['all_properties']['transition-timing-function']  = 'CSS3.0';
 $GLOBALS['csstidy']['all_properties']['unicode-bidi']                = 'CSS2.0,CSS2.1,CSS3.0';
+$GLOBALS['csstidy']['all_properties']['user-select']                 = 'CSS3.0';
 $GLOBALS['csstidy']['all_properties']['vertical-align']              = 'CSS1.0,CSS2.0,CSS2.1,CSS3.0';
 $GLOBALS['csstidy']['all_properties']['visibility']                  = 'CSS2.0,CSS2.1,CSS3.0';
 $GLOBALS['csstidy']['all_properties']['voice-balance']               = 'CSS3.0';

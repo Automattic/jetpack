@@ -1,0 +1,4 @@
+Significance: patch
+Type: added
+
+Custom CSS: Support the `user-select` property, its vendor-prefixed forms, and `-webkit-touch-callout`.

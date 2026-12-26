@@ -1,0 +1,4 @@
+Significance: patch
+Type: added
+
+Custom CSS: Preserve `user-select` and `-webkit-touch-callout` rules when saving Additional CSS.
