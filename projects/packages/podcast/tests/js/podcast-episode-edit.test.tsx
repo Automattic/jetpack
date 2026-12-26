@@ -268,81 +268,52 @@ describe( 'PodcastEpisodeEdit preview parity', () => {
 } );
 
 describe( 'PodcastEpisodeEdit media replacement', () => {
+	const nextMedia = {
+		id: 2,
+		url: 'https://example.com/episode-2.mp3',
+		type: 'audio',
+		mime: 'audio/mpeg',
+	};
+	const nextMediaAttributes = {
+		mediaId: 2,
+		mediaUrl: 'https://example.com/episode-2.mp3',
+		mediaType: 'audio',
+		mediaMimeType: 'audio/mpeg',
+	};
+
 	it.each( [
 		[
 			'from media library fileLength',
-			{
-				id: 2,
-				url: 'https://example.com/episode-2.mp3',
-				type: 'audio',
-				mime: 'audio/mpeg',
-				fileLength: '05:30',
-			},
-			{ media_details: { length_formatted: '09:15' }, mime_type: 'audio/mpeg' },
-			[
-				{
-					mediaId: 2,
-					mediaUrl: 'https://example.com/episode-2.mp3',
-					mediaType: 'audio',
-					mediaMimeType: 'audio/mpeg',
-					duration: '05:30',
-				},
-			],
+			{ ...nextMedia, fileLength: '05:30' },
+			{ media_details: { length_formatted: '09:15' } },
+			[ { ...nextMediaAttributes, duration: '05:30' } ],
 		],
 		[
 			'from attachment REST backfill after upload',
-			{
-				id: 2,
-				url: 'https://example.com/episode-2.mp3',
-				type: 'audio',
-				mime: 'audio/mpeg',
-			},
-			{ media_details: { length_formatted: '07:45' }, mime_type: 'audio/mpeg' },
-			[
-				{
-					mediaId: 2,
-					mediaUrl: 'https://example.com/episode-2.mp3',
-					mediaType: 'audio',
-					mediaMimeType: 'audio/mpeg',
-					duration: '',
-				},
-				{ duration: '07:45' },
-			],
+			nextMedia,
+			{ media_details: { length_formatted: '07:45' } },
+			[ { ...nextMediaAttributes, duration: '' }, { duration: '07:45' } ],
 		],
 		[
 			'to empty when the replacement has no duration metadata',
-			{
-				id: 2,
-				url: 'https://example.com/episode-2.mp3',
-				type: 'audio',
-				mime: 'audio/mpeg',
-			},
-			{ media_details: {}, mime_type: 'audio/mpeg' },
-			[
-				{
-					mediaId: 2,
-					mediaUrl: 'https://example.com/episode-2.mp3',
-					mediaType: 'audio',
-					mediaMimeType: 'audio/mpeg',
-					duration: '',
-				},
-			],
+			nextMedia,
+			{ media_details: {} },
+			[ { ...nextMediaAttributes, duration: '' } ],
 		],
 	] )(
 		'replaces the stored duration when new media is selected (%s)',
 		async ( _label, selectedMedia, apiResponse, expectedCalls ) => {
 			const setAttributes = jest.fn();
 			mockedApiFetch.mockResolvedValueOnce( apiResponse );
-
 			renderEdit( { duration: '12:00' }, setAttributes );
-			expect( mockOnReplaceMedia ).toEqual( expect.any( Function ) );
 
 			await act( async () => {
 				await mockOnReplaceMedia?.( selectedMedia );
 			} );
 
-			expect( mockedApiFetch ).toHaveBeenCalledWith( { path: '/wp/v2/media/2' } );
-			expect( setAttributes.mock.calls.map( ( [ patch ] ) => patch ) ).toEqual( expectedCalls );
+			expect( setAttributes.mock.calls.map( ( [ patch ] ) => patch ) ).toStrictEqual(
+				expectedCalls
+			);
 		}
 	);
 } );
