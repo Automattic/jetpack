@@ -11,10 +11,13 @@ import {
 } from '@jetpack-premium-analytics/externals';
 import { usePaginatedView } from '@jetpack-premium-analytics/ui';
 import { Button } from '@wordpress/components';
+import { useEvent } from '@wordpress/compose';
+import fastDeepEqual from 'fast-deep-equal';
 import { useEffect, useMemo, useRef, useState, type JSX } from 'react';
 /**
  * Internal dependencies
  */
+import { buildInitialView } from '../../helpers/build-initial-view';
 import { WidgetState, resolveWidgetStateError, type WidgetStateError } from '../widget-state';
 import './style.scss';
 import styles from './style.module.scss';
@@ -25,6 +28,50 @@ const PER_PAGE = 10;
 const DEFAULT_LAYOUTS: SupportedLayouts = { table: {} };
 
 const SORT_ARROWS = { asc: '↑', desc: '↓' } as const;
+
+type TableLayout = NonNullable< Extract< View, { type: 'table' } >[ 'layout' ] >;
+
+type WidgetDataTableSettings = {
+	sort?: View[ 'sort' ];
+	perPage?: number;
+	density?: TableLayout[ 'density' ];
+};
+
+const withSettings = ( view: View, settings: WidgetDataTableSettings = {} ): View =>
+	( {
+		...view,
+		...( settings.sort && { sort: settings.sort } ),
+		...( settings.perPage && { perPage: settings.perPage } ),
+		layout: { ...view.layout, ...( settings.density && { density: settings.density } ) },
+	} ) as View;
+
+const settingsOf = ( view: View ): WidgetDataTableSettings => {
+	const { density } = ( view.layout ?? {} ) as TableLayout;
+
+	return {
+		...( view.sort && { sort: view.sort } ),
+		...( view.perPage && { perPage: view.perPage } ),
+		...( density && { density } ),
+	};
+};
+
+const changedSettings = ( previous: View, next: View ): WidgetDataTableSettings => {
+	const before: Record< string, unknown > = settingsOf( previous );
+
+	return Object.fromEntries(
+		Object.entries( settingsOf( next ) ).filter(
+			( [ key, value ] ) => ! fastDeepEqual( value, before[ key ] )
+		)
+	);
+};
+
+const defaultSortOf = ( fields: Field< unknown >[], view: View ): View[ 'sort' ] => {
+	const field = [ ...( view.fields ?? [] ), view.titleField ].find( id =>
+		fields.some( candidate => candidate.id === id && candidate.enableSorting !== false )
+	);
+
+	return field ? { field, direction: 'desc' } : undefined;
+};
 
 export type WidgetDataTableProps< Item > = {
 	/**
@@ -51,9 +98,20 @@ export type WidgetDataTableProps< Item > = {
 	error?: WidgetStateError;
 	/**
 	 * The view the table starts from: title and media fields, columns, sort, page size. Without
-	 * `fields`, every field but the title, media and description ones is a column.
+	 * `fields`, every field but the title, media and description ones is a column. Without
+	 * `sort`, the rows sort by the first sortable column, the title last, descending.
 	 */
 	initialView?: Partial< View >;
+	/**
+	 * What the reader sets in the table: the sort, the page size and the density. A widget
+	 * passes the ones it stored; a setting left out keeps the value of `initialView`.
+	 */
+	settings?: WidgetDataTableSettings;
+	/**
+	 * Called with the settings the reader changed, and only those, for the widget to merge into
+	 * the ones it stores. Without it the table keeps them in its own state.
+	 */
+	onChangeSettings?: ( settings: WidgetDataTableSettings ) => void;
 	/**
 	 * Row actions; each one's `isEligible` decides which rows offer it.
 	 */
@@ -63,7 +121,7 @@ export type WidgetDataTableProps< Item > = {
 	 */
 	searchLabel?: string;
 	/**
-	 * Called with the rows on screen each time they change, for what a widget loads row by row.
+	 * Called with the rows on screen each time their ids change, for what a widget loads row by row.
 	 */
 	onChangePageItems?: ( items: Item[] ) => void;
 };
@@ -72,8 +130,8 @@ export type WidgetDataTableProps< Item > = {
  * A records table widget body: Core DataViews over the rows of a report, searched, sorted and
  * paginated in the client, with the loading, error and empty states.
  *
- * It brings its own inline padding, so its widget declares a `presentation` that bleeds the
- * body: `content-bleed` or `full-bleed`.
+ * It draws its own header, with the search and the view options, so its widget declares the
+ * `full-bleed` presentation.
  *
  * @param {WidgetDataTableProps} props - The component props.
  * @return {JSX.Element} The table, or the state that stands in for it.
@@ -87,45 +145,75 @@ export function WidgetDataTable< Item >( props: WidgetDataTableProps< Item > ): 
 		status,
 		error,
 		initialView,
+		settings,
+		onChangeSettings,
 		actions,
 		searchLabel,
 		onChangePageItems,
 	} = props as unknown as WidgetDataTableProps< unknown >;
 	const { isLoading, isFetching, isError, refetch } = status;
 
-	const [ view, setView ] = useState< View >( () => {
-		const primaryColumnFields = [
-			initialView?.titleField,
-			initialView?.mediaField,
-			initialView?.descriptionField,
-		];
+	const [ defaultView ] = useState< View >( () => {
+		const initial = buildInitialView( fields, initialView );
 
 		return {
-			type: 'table',
-			page: 1,
 			perPage: PER_PAGE,
-			search: '',
-			fields: fields.map( field => field.id ).filter( id => ! primaryColumnFields.includes( id ) ),
-			...initialView,
-			layout: { ...initialView?.layout, enableMoving: false },
+			...initial,
+			// DataViews offers the page sizes only for a sorted view.
+			sort: initial.sort ?? defaultSortOf( fields, initial ),
+			layout: { ...initial.layout, enableMoving: false },
 		} as View;
+	} );
+	const [ ownView, setOwnView ] = useState< View >( () => withSettings( defaultView, settings ) );
+
+	const isStored = !! onChangeSettings;
+	// By value: a widget may build `settings` in its render, and a new view sorts every row again.
+	const view = useMemo( () => {
+		if ( ! isStored ) {
+			return ownView;
+		}
+
+		const { sort, perPage, layout } = withSettings( defaultView, {
+			sort:
+				settings?.sort?.field && settings?.sort?.direction
+					? { field: settings.sort.field, direction: settings.sort.direction }
+					: undefined,
+			perPage: settings?.perPage,
+			density: settings?.density,
+		} );
+
+		return { ...ownView, sort, perPage, layout } as View;
+	}, [
+		ownView,
+		defaultView,
+		isStored,
+		settings?.sort?.field,
+		settings?.sort?.direction,
+		settings?.perPage,
+		settings?.density,
+	] );
+
+	const setView = useEvent( ( nextView: View ) => {
+		setOwnView( nextView );
+
+		const changed = changedSettings( view, nextView );
+		if ( Object.keys( changed ).length ) {
+			onChangeSettings?.( changed );
+		}
 	} );
 	const page = usePaginatedView( data, view, fields, setView );
 
-	const shownItems = useRef< unknown[] >( [] );
+	const shownIds = useRef< string[] >( [] );
 	useEffect( () => {
-		const shown = shownItems.current;
-		// Report the rows only when they change, or what a widget loads for them loops this effect.
-		if (
-			shown.length === page.data.length &&
-			shown.every( ( item, index ) => item === page.data[ index ] )
-		) {
+		const ids = page.data.map( item => getItemId( item ) );
+		// Compare the rows by id: a widget that builds them in its render would loop this effect.
+		if ( fastDeepEqual( ids, shownIds.current ) ) {
 			return;
 		}
 
-		shownItems.current = page.data;
+		shownIds.current = ids;
 		onChangePageItems?.( page.data );
-	}, [ onChangePageItems, page.data ] );
+	}, [ getItemId, onChangePageItems, page.data ] );
 
 	// DataViews draws a menu on a column that can sort, hide or filter: its copy of the fields
 	// can do none, and a sortable column brings a header button that toggles the direction.
@@ -167,7 +255,7 @@ export function WidgetDataTable< Item >( props: WidgetDataTableProps< Item > ): 
 						),
 				};
 			} ),
-		[ fields, page.view ]
+		[ fields, page.view, setView ]
 	);
 
 	const errorState = useMemo( () => resolveWidgetStateError( error, refetch ), [ error, refetch ] );
@@ -193,15 +281,20 @@ export function WidgetDataTable< Item >( props: WidgetDataTableProps< Item > ): 
 					defaultLayouts={ DEFAULT_LAYOUTS }
 					actions={ actions }
 				>
+					<Stack
+						className={ styles[ 'custom-header' ] }
+						justify={ isSearchable ? 'space-between' : 'end' }
+						align="center"
+						gap="xs"
+					>
+						{ isSearchable && <DataViews.Search label={ searchLabel } /> }
+						<DataViews.ViewConfig />
+					</Stack>
+
 					<DataViews.Layout />
 
-					{ ( isSearchable || hasPagination ) && (
-						<Stack
-							className={ styles[ 'custom-footer' ] }
-							justify={ isSearchable ? 'space-between' : 'end' }
-							align="center"
-						>
-							{ isSearchable && <DataViews.Search label={ searchLabel } /> }
+					{ hasPagination && (
+						<Stack className={ styles[ 'custom-footer' ] } justify="end" align="center">
 							<DataViews.Pagination />
 						</Stack>
 					) }
