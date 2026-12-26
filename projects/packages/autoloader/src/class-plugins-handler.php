@@ -38,13 +38,17 @@ class Plugins_Handler {
 	/**
 	 * Gets all of the active plugins we can find.
 	 *
-	 * @param bool $include_deactivating When true, plugins deactivating this request will be considered active.
 	 * @param bool $record_unknown When true, the current plugin will be marked as active and recorded when unknown.
 	 *
 	 * @return string[]
 	 */
-	public function get_active_plugins( $include_deactivating, $record_unknown ) {
+	public function get_active_plugins( $record_unknown ) {
 		global $jetpack_autoloader_activating_plugins_paths;
+
+		// How each plugin was found when an autoloader first saw it in the options: true when stored, false when only
+		// a filter added it. This is shared because the options and filters can change before shutdown.
+		global $jetpack_autoloader_option_plugins_paths;
+		$jetpack_autoloader_option_plugins_paths = (array) $jetpack_autoloader_option_plugins_paths;
 
 		// We're going to build a unique list of plugins from a few different sources
 		// to find all of our "active" plugins. While we need to return an integer
@@ -61,18 +65,22 @@ class Plugins_Handler {
 			}
 		}
 
-		// This option contains all of the plugins that have been activated.
-		$plugins = $this->plugin_locator->find_using_option( 'active_plugins' );
-		foreach ( $plugins as $path ) {
-			$active_plugins[ $path ] = $path;
+		// These options contain all of the plugins that have been activated, for the site and for the network.
+		$options = array( 'active_plugins' => false );
+		if ( is_multisite() ) {
+			$options['active_sitewide_plugins'] = true;
 		}
 
-		// This option contains all of the multisite plugins that have been activated.
-		if ( is_multisite() ) {
-			$plugins = $this->plugin_locator->find_using_option( 'active_sitewide_plugins', true );
+		$added_by_filter = array();
+		foreach ( $options as $option_name => $site_option ) {
+			$added   = array();
+			$plugins = $this->plugin_locator->find_using_option( $option_name, $site_option, $added );
 			foreach ( $plugins as $path ) {
 				$active_plugins[ $path ] = $path;
 			}
+
+			$added_by_filter                          = array_merge( $added_by_filter, (array) $added );
+			$jetpack_autoloader_option_plugins_paths += array_fill_keys( array_diff( $plugins, (array) $added ), true );
 		}
 
 		// These actions contain plugins that are being activated/deactivated during this request.
@@ -93,18 +101,64 @@ class Plugins_Handler {
 			$active_plugins[ $current_plugin ]             = $current_plugin;
 			$jetpack_autoloader_activating_plugins_paths[] = $current_plugin;
 		}
-
-		// When deactivating plugins aren't desired we should entirely remove them from the active list.
-		if ( ! $include_deactivating ) {
-			// These actions contain plugins that are being deactivated during this request.
-			$plugins = $this->plugin_locator->find_using_request_action( array( 'deactivate', 'deactivate-selected' ) );
-			foreach ( $plugins as $path ) {
-				unset( $active_plugins[ $path ] );
-			}
+		if ( $record_unknown && in_array( $current_plugin, $added_by_filter, true ) ) {
+			$jetpack_autoloader_option_plugins_paths += array( $current_plugin => false );
 		}
 
 		// Transform the array so that we don't have to worry about the keys interacting with other array types later.
 		return array_values( $active_plugins );
+	}
+
+	/**
+	 * Gets the plugins that the next request needs to find in the cache.
+	 *
+	 * Those are mu-plugins, plugins loaded by code and plugins that a filter adds to an option or hides from it. Any
+	 * other plugin stored in an option must not be cached, or it would still be loaded after its deactivation.
+	 *
+	 * A plugin that is deactivated after WordPress listed it, but before the first autoloader read the options, looks
+	 * like one loaded by code. It is cached until the next request ends.
+	 *
+	 * @return string[]
+	 */
+	public function get_plugins_to_cache() {
+		global $jetpack_autoloader_activating_plugins_paths, $jetpack_autoloader_option_plugins_paths;
+
+		$plugins = array_merge(
+			(array) $jetpack_autoloader_activating_plugins_paths,
+			array_keys( (array) $jetpack_autoloader_option_plugins_paths, false, true ),
+			$this->plugin_locator->find_added_by_filter( 'active_plugins' ),
+			is_multisite() ? $this->plugin_locator->find_added_by_filter( 'active_sitewide_plugins', true ) : array(),
+			$this->plugin_locator->find_using_request_action( array( 'activate', 'activate-selected' ) )
+		);
+
+		$plugins = array_diff(
+			array_unique( $plugins ),
+			array_keys( (array) $jetpack_autoloader_option_plugins_paths, true, true ),
+			$this->plugin_locator->find_using_request_action( array( 'deactivate', 'deactivate-selected' ) )
+		);
+		if ( empty( $plugins ) ) {
+			return array();
+		}
+
+		// A plugin that was unknown when it loaded may have been activated since.
+		$plugins = array_diff( $plugins, $this->plugin_locator->find_using_stored_option( 'active_plugins' ) );
+		if ( ! empty( $plugins ) && is_multisite() ) {
+			$plugins = array_diff( $plugins, $this->plugin_locator->find_using_stored_option( 'active_sitewide_plugins', true ) );
+		}
+
+		// The paths should be sorted for easy comparisons with those loaded from the cache.
+		sort( $plugins );
+
+		return $plugins;
+	}
+
+	/**
+	 * Indicates whether or not there is a cached plugin list, even an empty one.
+	 *
+	 * @return bool
+	 */
+	public function has_cache() {
+		return is_array( get_transient( self::TRANSIENT_KEY ) );
 	}
 
 	/**

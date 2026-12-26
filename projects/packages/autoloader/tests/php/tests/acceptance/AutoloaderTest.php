@@ -33,7 +33,7 @@ class AutoloaderTest extends Acceptance_TestCase {
 		$this->assertAutoloaderVersion( Test_Plugin_Factory::CURRENT );
 		$this->assertAutoloaderResetCount( 0 );
 		$this->assertAutoloaderNotFoundUnknown( Test_Plugin_Factory::CURRENT );
-		$this->assertAutoloaderCacheEquals( Test_Plugin_Factory::CURRENT );
+		$this->assertAutoloaderCacheEmpty();
 		$this->assertAutoloaderProvidesClass( \Automattic\Jetpack\AutoloaderTesting\Current\UniqueTestClass::class );
 	}
 
@@ -73,7 +73,7 @@ class AutoloaderTest extends Acceptance_TestCase {
 		$this->assertAutoloaderVersion( Test_Plugin_Factory::CURRENT );
 		$this->assertAutoloaderResetCount( 0 );
 		$this->assertAutoloaderFoundUnknown( self::CURRENT_MU );
-		$this->assertAutoloaderCacheEquals( array( self::CURRENT_MU, Test_Plugin_Factory::CURRENT ) );
+		$this->assertAutoloaderCacheEquals( self::CURRENT_MU );
 		$this->assertAutoloaderProvidesClass( \Automattic\Jetpack\AutoloaderTesting\SharedTestClass::class );
 
 		$this->markTestIncomplete( 'The autoloader does not currently support PSR-4 loading from multiple directories.' );
