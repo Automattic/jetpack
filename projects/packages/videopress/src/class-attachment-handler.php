@@ -9,6 +9,7 @@ namespace Automattic\Jetpack\VideoPress;
 
 use Automattic\Jetpack\Connection\Client;
 use Automattic\Jetpack\Current_Plan;
+use Jetpack_Options;
 use WP_Error;
 use WP_Post;
 
@@ -158,6 +159,12 @@ class Attachment_Handler {
 			return null;
 		}
 
+		// The site can't delete a video that WordPress.com keeps under another site, so only its own copy goes.
+		if ( in_array( (int) $wpcom_response['response']['code'], array( 401, 403 ), true ) && self::belongs_to_another_site( $guid ) ) {
+			self::delete_video_poster_attachment( $post->ID );
+			return null;
+		}
+
 		// Otherwise we stop the deletion from proceeding.
 		self::$delete_error = sprintf(
 			/* translators: %d: HTTP status code. */
@@ -165,6 +172,28 @@ class Attachment_Handler {
 			(int) $wpcom_response['response']['code']
 		);
 		return false;
+	}
+
+	/**
+	 * Whether WordPress.com says that a video belongs to another site.
+	 *
+	 * This happens when a site's connection changes, for example after a migration: its attachments still point at
+	 * the videos of its old WordPress.com blog ID.
+	 *
+	 * @param string $guid The video GUID.
+	 * @return bool False also when the owner can't be confirmed.
+	 */
+	private static function belongs_to_another_site( $guid ) {
+		$response = Client::wpcom_json_api_request_as_blog( sprintf( '/videos/%s', $guid ), '1.1' );
+		if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
+			return false;
+		}
+
+		$video   = json_decode( wp_remote_retrieve_body( $response ), true );
+		$owner   = (int) ( $video['blog_id'] ?? 0 );
+		$site_id = (int) Jetpack_Options::get_option( 'id' );
+
+		return $owner > 0 && $site_id > 0 && $owner !== $site_id;
 	}
 
 	/**
