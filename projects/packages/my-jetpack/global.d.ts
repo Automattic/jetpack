@@ -598,7 +598,7 @@ interface Window {
 		onboardingWizard?: OnboardingWizardState;
 		// Optional: a plugin carrying an older copy of this package sends none.
 		header?: {
-			connectorsUrl: string | null;
+			connectorsUrl: string;
 		};
 		siteSuffix: string;
 		siteUrl: string;

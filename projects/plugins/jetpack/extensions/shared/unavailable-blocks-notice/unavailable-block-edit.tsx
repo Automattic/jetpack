@@ -1,5 +1,5 @@
 import { Warning, useBlockProps, store as blockEditorStore } from '@wordpress/block-editor';
-import { createBlock, getBlockType } from '@wordpress/blocks';
+import { createBlock } from '@wordpress/blocks';
 import { Button } from '@wordpress/components';
 import { useDispatch, useSelect } from '@wordpress/data';
 import { safeHTML } from '@wordpress/dom';
@@ -131,14 +131,7 @@ export default function UnavailableBlockEdit( { attributes, clientId, cause, dat
 	);
 	const { replaceBlock } = useDispatch( blockEditorStore );
 	const convertToHTML = useCallback( () => {
-		// WordPress 7.1 moved the Custom HTML block's markup from an attribute to inner content.
-		const usesInnerContent = getBlockType( 'core/html' )?.attributes?.content?.role === 'local';
-		replaceBlock(
-			clientId,
-			usesInnerContent
-				? createBlock( 'core/html', {}, [], [ originalUndelimitedContent ] )
-				: createBlock( 'core/html', { content: originalUndelimitedContent } )
-		);
+		replaceBlock( clientId, createBlock( 'core/html', {}, [], [ originalUndelimitedContent ] ) );
 	}, [ clientId, originalUndelimitedContent, replaceBlock ] );
 
 	const { message, fixLabel, fixUrl } = explain( cause, data );

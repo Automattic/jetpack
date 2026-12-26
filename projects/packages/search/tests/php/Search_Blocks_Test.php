@@ -1982,9 +1982,6 @@ class Search_Blocks_Test extends TestCase {
 	 * Search blocks that make the page useful.
 	 */
 	public function test_register_search_template_registers_via_block_template_api() {
-		if ( ! function_exists( 'register_block_template' ) ) {
-			$this->markTestSkipped( 'register_block_template() unavailable in this test environment.' );
-		}
 		// Isolate from any prior registration — the registry is a singleton
 		// across tests, and register_block_template() errors on duplicates.
 		$registry = \WP_Block_Templates_Registry::get_instance();
@@ -2021,9 +2018,6 @@ class Search_Blocks_Test extends TestCase {
 	 * From the product-search layout.
 	 */
 	public function test_register_product_search_template_registers_via_block_template_api() {
-		if ( ! function_exists( 'register_block_template' ) ) {
-			$this->markTestSkipped( 'register_block_template() unavailable in this test environment.' );
-		}
 		$registry = \WP_Block_Templates_Registry::get_instance();
 		foreach ( array( 'jetpack-search//jetpack-search-product-results', 'jetpack//jetpack-search-product-results' ) as $name ) {
 			if ( $registry->is_registered( $name ) ) {
@@ -2064,9 +2058,6 @@ class Search_Blocks_Test extends TestCase {
 	 * Resolves to an empty template and renders a blank `/?s=...` page.
 	 */
 	public function test_register_search_template_skips_when_content_empty() {
-		if ( ! function_exists( 'register_block_template' ) ) {
-			$this->markTestSkipped( 'register_block_template() unavailable in this test environment.' );
-		}
 		$registry = \WP_Block_Templates_Registry::get_instance();
 		foreach ( array( 'jetpack-search//jetpack-search', 'jetpack//jetpack-search' ) as $name ) {
 			if ( $registry->is_registered( $name ) ) {
@@ -2096,9 +2087,6 @@ class Search_Blocks_Test extends TestCase {
 	 * Theme is classic, so the real guard is exercised here.
 	 */
 	public function test_register_search_template_skips_on_classic_theme() {
-		if ( ! function_exists( 'register_block_template' ) ) {
-			$this->markTestSkipped( 'register_block_template() unavailable in this test environment.' );
-		}
 		$this->assertFalse( wp_is_block_theme(), 'dbless default theme is expected to be classic' );
 
 		$registry = \WP_Block_Templates_Registry::get_instance();
@@ -2120,9 +2108,6 @@ class Search_Blocks_Test extends TestCase {
 	 * {{HEADER_SLUG}} / {{FOOTER_SLUG}} placeholders.
 	 */
 	public function test_register_search_template_substitutes_resolved_chrome_slugs() {
-		if ( ! function_exists( 'register_block_template' ) ) {
-			$this->markTestSkipped( 'register_block_template() unavailable in this test environment.' );
-		}
 		$registry = \WP_Block_Templates_Registry::get_instance();
 		foreach ( array( 'jetpack-search//jetpack-search', 'jetpack//jetpack-search' ) as $name ) {
 			if ( $registry->is_registered( $name ) ) {
@@ -2162,9 +2147,6 @@ class Search_Blocks_Test extends TestCase {
 	 * Of triggering doing_it_wrong (long-lived PHP-FPM workers).
 	 */
 	public function test_register_search_template_replaces_existing_registration() {
-		if ( ! function_exists( 'register_block_template' ) ) {
-			$this->markTestSkipped( 'register_block_template() unavailable in this test environment.' );
-		}
 		$registry = \WP_Block_Templates_Registry::get_instance();
 		foreach ( array( 'jetpack-search//jetpack-search', 'jetpack//jetpack-search' ) as $name ) {
 			if ( $registry->is_registered( $name ) ) {
@@ -2217,9 +2199,6 @@ class Search_Blocks_Test extends TestCase {
 	 * Product-results template goes through the same placeholder pipeline.
 	 */
 	public function test_register_product_search_template_substitutes_resolved_chrome_slugs() {
-		if ( ! function_exists( 'register_block_template' ) ) {
-			$this->markTestSkipped( 'register_block_template() unavailable in this test environment.' );
-		}
 		$registry = \WP_Block_Templates_Registry::get_instance();
 		foreach ( array( 'jetpack-search//jetpack-search-product-results', 'jetpack//jetpack-search-product-results' ) as $name ) {
 			if ( $registry->is_registered( $name ) ) {

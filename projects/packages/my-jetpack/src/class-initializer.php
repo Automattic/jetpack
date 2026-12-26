@@ -1501,13 +1501,12 @@ class Initializer {
 	 *
 	 * @since 6.10.0
 	 *
-	 * @return array{connectorsUrl: string|null} The state.
+	 * @return array{connectorsUrl: string} The state.
 	 */
 	public static function get_header_state() {
 		return array(
-			// The same probe the connection package uses: the core screen ships with WordPress 7.0.
 			// `connector` names the connection package's card, which opens its details for it.
-			'connectorsUrl' => file_exists( ABSPATH . 'wp-admin/options-connectors.php' ) ? admin_url( 'options-connectors.php?connector=wordpress_com' ) : null,
+			'connectorsUrl' => admin_url( 'options-connectors.php?connector=wordpress_com' ),
 		);
 	}
 
@@ -1560,7 +1559,7 @@ class Initializer {
 			: array();
 
 		$data['myJetpack']['siteEditor'] = array(
-			'isBlockTheme'            => function_exists( 'wp_is_block_theme' ) && wp_is_block_theme(),
+			'isBlockTheme'            => wp_is_block_theme(),
 			'isSharingBlockAvailable' => isset( $block_availability['sharing-buttons'] )
 				&& $block_availability['sharing-buttons']['available'],
 			'isLikeBlockAvailable'    => isset( $block_availability['like'] )

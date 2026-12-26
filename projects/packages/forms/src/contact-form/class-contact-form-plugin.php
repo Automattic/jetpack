@@ -431,7 +431,7 @@ class Contact_Form_Plugin {
 	/**
 	 * Return the merged Global Styles for the `label` element, or an empty array.
 	 *
-	 * Not wp_get_global_styles(): core's resolver drops `label` before WP 7.1, and a missing
+	 * Not wp_get_global_styles(): core's resolver drops `label` before WP 7.2, and a missing
 	 * path returns the whole styles tree instead of nothing.
 	 *
 	 * @since 8.4.0

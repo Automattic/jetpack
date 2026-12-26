@@ -6,7 +6,6 @@ jest.mock( '@wordpress/theme', () => ( { ...jest.requireActual( '@wordpress/them
 jest.mock( '../../../utils/resolve-css-var', () => ( { resolveCssVariable: jest.fn() } ) );
 
 const theme = jest.requireMock( '@wordpress/theme' );
-const { ThemeProvider } = jest.requireActual( '@wordpress/theme' );
 
 const spyOnThemeProvider = () =>
 	jest.spyOn( theme, 'ThemeProvider' ).mockImplementation( ( { children } ) => children );
@@ -14,16 +13,6 @@ const spyOnThemeProvider = () =>
 describe( 'TooltipTheme', () => {
 	afterEach( () => {
 		jest.restoreAllMocks();
-		theme.ThemeProvider = ThemeProvider;
-	} );
-
-	test( 'renders the box unthemed when core exports no public ThemeProvider', () => {
-		theme.ThemeProvider = undefined;
-		jest.mocked( resolveCssVariable ).mockReturnValue( '#1e1e1e' );
-
-		render( <TooltipTheme>box</TooltipTheme> );
-
-		expect( screen.getByText( 'box' ) ).toBeInTheDocument();
 	} );
 
 	test.each( [ 'rgba(0, 0, 0, 0.85)', 'not-a-color', null ] )(

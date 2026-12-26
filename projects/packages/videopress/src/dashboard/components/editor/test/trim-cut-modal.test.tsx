@@ -17,16 +17,6 @@ jest.mock( '@automattic/jetpack-analytics', () => ( {
 	default: { tracks: { recordEvent: jest.fn() } },
 } ) );
 jest.mock( '../../../hooks/use-video', () => ( { useVideo: jest.fn() } ) );
-let mockHasThemeProvider = true;
-jest.mock( '@wordpress/theme', () => {
-	const actual = jest.requireActual( '@wordpress/theme' );
-	return {
-		...actual,
-		get ThemeProvider() {
-			return mockHasThemeProvider ? actual.ThemeProvider : undefined;
-		},
-	};
-} );
 jest.mock( '@wordpress/notices', () => ( { store: 'core/notices' } ) );
 jest.mock( '@wordpress/data', () => ( {
 	combineReducers: jest.fn( reducers => reducers ),
@@ -202,11 +192,7 @@ beforeEach( () => {
 	save.mockResolvedValue( { guid: video.guid, revision: 2, job: processingJob } );
 	restore.mockResolvedValue( { guid: video.guid, revision: 2, job: processingJob } );
 } );
-describe.each( [ true, false ] )( 'with public ThemeProvider: %s', hasThemeProvider => {
-	beforeEach( () => {
-		mockHasThemeProvider = hasThemeProvider;
-	} );
-
+describe( 'TrimCutModal', () => {
 	it( 'confirms unsaved edits on close and Escape without dismissing the modal on cancel', async () => {
 		const { user } = await renderEditor();
 		await user.click( screen.getByRole( 'button', { name: 'New cut' } ) );

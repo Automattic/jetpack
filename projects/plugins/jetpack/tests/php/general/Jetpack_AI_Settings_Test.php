@@ -16,8 +16,6 @@ use Automattic\Jetpack\Modules;
 use Automattic\Jetpack\Status\Cache as Status_Cache;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\PreserveGlobalState;
-use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 /**
  * Class Jetpack_AI_Settings_Test
@@ -192,10 +190,6 @@ class Jetpack_AI_Settings_Test extends \WP_UnitTestCase {
 	 * The Atomic waiver covers only the master gate; the host gate still applies.
 	 */
 	public function test_host_gate_enforced_for_ordinary_atomic_request() {
-		if ( ! function_exists( 'wp_supports_ai' ) ) {
-			$this->markTestSkipped( 'wp_supports_ai() is not available in this WordPress version.' );
-		}
-
 		$this->force_atomic_site();
 		add_filter( 'wp_supports_ai', '__return_false' );
 
@@ -235,10 +229,6 @@ class Jetpack_AI_Settings_Test extends \WP_UnitTestCase {
 	 * The host gate is final in is_ai_enabled() too.
 	 */
 	public function test_is_ai_enabled_host_gate_is_final() {
-		if ( ! function_exists( 'wp_supports_ai' ) ) {
-			$this->markTestSkipped( 'wp_supports_ai() is not available in this WordPress version.' );
-		}
-
 		add_filter( 'wp_supports_ai', '__return_false' );
 		add_filter( 'jetpack_ai_enabled', '__return_true', PHP_INT_MAX );
 
@@ -474,9 +464,6 @@ class Jetpack_AI_Settings_Test extends \WP_UnitTestCase {
 	 * @param string $hook `wp_supports_ai` or `jetpack_ai_enabled`.
 	 */
 	private function turn_ai_off_through( $hook ) {
-		if ( 'wp_supports_ai' === $hook && ! function_exists( 'wp_supports_ai' ) ) {
-			$this->markTestSkipped( 'wp_supports_ai() is not available in this WordPress version.' );
-		}
 		add_filter( $hook, '__return_false' );
 	}
 
@@ -699,34 +686,10 @@ class Jetpack_AI_Settings_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * Host gate via core's wp_supports_ai(), when this WordPress version has it.
+	 * Host gate via core's wp_supports_ai().
 	 */
 	public function test_host_gate_via_wp_supports_ai() {
-		if ( ! function_exists( 'wp_supports_ai' ) ) {
-			$this->markTestSkipped( 'wp_supports_ai() is not available in this WordPress version.' );
-		}
-
 		add_filter( 'wp_supports_ai', '__return_false' );
-
-		$this->assertFalse( Jetpack_AI_Settings::host_allows_ai() );
-		$this->assertFalse( apply_filters( 'jetpack_ai_enabled', true ) );
-	}
-
-	/**
-	 * Host gate via the WP_AI_SUPPORT constant, for WordPress versions that
-	 * predate wp_supports_ai(). Separate process so the constant does not leak.
-	 *
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 */
-	#[RunInSeparateProcess]
-	#[PreserveGlobalState( false )]
-	public function test_host_gate_via_constant() {
-		if ( function_exists( 'wp_supports_ai' ) ) {
-			$this->markTestSkipped( 'wp_supports_ai() exists here; the constant fallback path is not reachable.' );
-		}
-
-		define( 'WP_AI_SUPPORT', false );
 
 		$this->assertFalse( Jetpack_AI_Settings::host_allows_ai() );
 		$this->assertFalse( apply_filters( 'jetpack_ai_enabled', true ) );

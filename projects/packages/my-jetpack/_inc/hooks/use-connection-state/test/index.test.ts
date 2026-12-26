@@ -2,7 +2,7 @@ import { CONNECTION_STORE_ID } from '@automattic/jetpack-connection';
 import { renderHook } from '@testing-library/react';
 import { useSelect } from '@wordpress/data';
 import Providers from '../../../providers';
-import { getManageConnection, useConnectionState } from '../index';
+import { useConnectionState } from '../index';
 import type { ConnectionErrorMap, ConnectionOwner } from '@automattic/jetpack-connection';
 
 /**
@@ -27,7 +27,6 @@ type Site = {
 	userConnectionPluginActive?: boolean;
 	skipSafeMode?: boolean;
 	skipOfflineMode?: boolean;
-	connectorsUrl?: string | null;
 };
 
 const setSite = ( {
@@ -37,10 +36,9 @@ const setSite = ( {
 	connectionOwner = null,
 	isAdmin = true,
 	userConnectionPluginActive = false,
-	connectorsUrl = null,
 }: Site ) => {
 	window.myJetpackInitialState = {
-		header: { connectorsUrl },
+		header: { connectorsUrl: connectorsScreen },
 		products: {
 			items: {
 				search: { requires_user_connection: true, is_plugin_active: userConnectionPluginActive },
@@ -176,12 +174,12 @@ describe( 'useConnectionState', () => {
 		],
 		[
 			'the Connectors screen as Manage connection for an admin',
-			{ status: everything, connectorsUrl: connectorsScreen },
+			{ status: everything },
 			{ id: 'connected', manageConnection: { type: 'link', url: connectorsScreen } },
 		],
 		[
 			'the dialog as Manage connection for a connected non-admin',
-			{ status: everything, connectorsUrl: connectorsScreen, isAdmin: false },
+			{ status: everything, isAdmin: false },
 			{ id: 'connected', manageConnection: { type: 'dialog' } },
 		],
 		[
@@ -217,24 +215,4 @@ describe( 'useConnectionState', () => {
 			expect( renderConnectionState( expected ) ).toEqual( expected );
 		}
 	);
-} );
-
-describe( 'getManageConnection', () => {
-	it.each( [
-		[
-			'the Connectors screen where WordPress has one',
-			'https://example.com/wp-admin/options-connectors.php',
-			{ type: 'link', url: 'https://example.com/wp-admin/options-connectors.php' },
-		],
-		[ 'the connection dialog before WordPress 7.0', null, { type: 'dialog' } ],
-	] )( 'opens %s', ( _, connectorsUrl, expected ) => {
-		global.JetpackScriptData = {
-			user: { current_user: { capabilities: { manage_options: true } } },
-		} as typeof global.JetpackScriptData;
-		window.myJetpackInitialState = {
-			header: { connectorsUrl },
-		} as unknown as typeof window.myJetpackInitialState;
-
-		expect( getManageConnection() ).toEqual( expected );
-	} );
 } );
