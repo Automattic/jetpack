@@ -205,6 +205,7 @@ class Jetpack_Sync_Full_Immediately_Test extends Jetpack_Sync_TestBase {
 	}
 
 	public function test_full_sync_sends_comments_hidden_from_visitors() {
+		require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/paywall/paywall.php';
 		require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/subscriptions/subscriptions.php';
 		Jetpack_Options::update_option( 'active_modules', array( 'subscriptions' ) );
 		\Automattic\Jetpack\Extensions\Subscriptions\register_block();

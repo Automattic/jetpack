@@ -24,6 +24,9 @@ if ( ! defined( 'AUTH_KEY' ) ) {
 	define( 'AUTH_KEY', 'test-auth-key-for-phpunit-not-for-production' );
 }
 
+// Record the client's retry delays instead of really waiting for them.
+require_once __DIR__ . '/usleep-stub.php';
+
 // Initialize WordPress test environment
 \Automattic\Jetpack\Test_Environment::init();
 

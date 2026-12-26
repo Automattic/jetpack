@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Share compiled PHP code between PHPUnit's processes through a file-based opcache. Set `PHPUNIT_SELECT_CONFIG_OPCACHE=0` to turn it off.

@@ -13,8 +13,20 @@ if [[ "$WITH_WPCOMSH" == true ]]; then
 	export JETPACK_TEST_WPCOMSH=1
 fi
 
+# See tests/action-phpunit.sh.
+export PHPUNIT_SELECT_CONFIG_OPCACHE=0
+
 declare -A TESTS
-TESTS[normal]="phpunit-select-config 'phpunit.#.xml.dist'"
+# The normal run is the longest part of the CI job, so split it over several processes.
+SHARDS=${JETPACK_PHPUNIT_SHARDS:-4}
+if [[ "$SHARDS" -gt 1 ]]; then
+	for (( i = 1; i <= SHARDS; i++ )); do
+		SUITES=$( php tests/phpunit-shard.php "$i" "$SHARDS" )
+		TESTS[normal$i]="phpunit-select-config 'phpunit.#.xml.dist' --testsuite=$SUITES"
+	done
+else
+	TESTS[normal]="phpunit-select-config 'phpunit.#.xml.dist'"
+fi
 
 if [[ "$WP_BRANCH" == "trunk" ]]; then
 	TESTS[multisite]="WP_MULTISITE=1 phpunit-select-config 'tests/php.multisite.#.xml'"
