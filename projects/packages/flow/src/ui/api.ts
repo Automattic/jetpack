@@ -74,6 +74,15 @@ export const testConnection = ( id: number ) =>
 export const fetchRecipients = ( id: string ) =>
 	apiFetch< Option[] >( { path: `${ BASE }/connections/${ id }/recipients` } );
 
+/** Post types a step can look at. */
+export const fetchPostTypes = () => apiFetch< Option[] >( { path: `${ BASE }/content-types` } );
+
+/** Names of the meta fields that posts of a type use. */
+export const fetchMetaFields = ( postType: string ) =>
+	apiFetch< string[] >( {
+		path: `${ BASE }/content-types?post_type=${ encodeURIComponent( postType ) }`,
+	} );
+
 /** Add a service from its definition, or let the site's AI write one from a description. */
 export const addService = ( service: { description: string } | { definition: object } ) =>
 	apiFetch< { id: string } >( {

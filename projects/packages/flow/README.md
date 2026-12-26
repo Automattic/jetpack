@@ -21,6 +21,14 @@ A trigger only saves a run (`Run_Store`) and schedules it; `Runner` executes it 
 
 Actions report a temporary failure by returning a `WP_Error` whose data has the service's HTTP status in `remote_status`. Add triggers before `init` runs.
 
+## Saved flows
+
+`Flow_Format::VERSION` is the version of the whole saved definition; triggers and actions have none of their own. Loading an older flow upgrades and saves it. When you rename or remove a trigger, action or field, raise the version and add the change to `Flow_Format::upgrade()`. A flow that cannot be read, or that a newer plugin saved, is listed with its problem, never runs and is never overwritten.
+
+## Looking at many items
+
+The summarize, sentiment and count actions read one text, or everything from the past days: `Items` finds posts, comments, form responses, subscribers or any post type with chosen meta fields. An AI gets the newest 100 items at most. Other plugins' data in their own database tables is out of reach.
+
 ## Schedules
 
 `Triggers\Schedules` keeps one cron event per scheduled flow, at its next time in the site's timezone. A flow stores the settings of its triggers in `trigger_config`, by trigger ID. The hourly maintenance plans events again when one was lost or the timezone changed.

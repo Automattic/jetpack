@@ -1,10 +1,11 @@
 import { __ } from '@wordpress/i18n';
 import { useNavigate } from '@wordpress/route';
 import { Button, Field, Input, Text, Textarea } from '@wordpress/ui';
+import { fetchMetaFields, fetchPostTypes, fetchRecipients } from '../api';
 import { noAutofill } from '../no-autofill';
 import { QuestionsField } from './questions-field';
-import { RecipientInput } from './recipient-input';
-import type { Catalog, CatalogItem, FieldDef } from '../types';
+import { SuggestInput } from './suggest-input';
+import type { Catalog, CatalogItem, FieldDef, Option } from '../types';
 
 type Props = {
 	item: CatalogItem;
@@ -12,6 +13,21 @@ type Props = {
 	catalog: Catalog;
 	tokens: string[];
 	onChange: ( config: Record< string, string > ) => void;
+};
+
+/** Where the suggestions of a field come from, and the other field they depend on. */
+const suggestions: Record<
+	NonNullable< FieldDef[ 'suggest' ] >,
+	{ of?: string; load: ( of: string ) => Promise< Option[] >; list?: boolean }
+> = {
+	recipients: { of: 'connection_id', load: fetchRecipients },
+	post_types: { load: fetchPostTypes },
+	meta_fields: {
+		of: 'post_type',
+		load: async type =>
+			( await fetchMetaFields( type ) ).map( name => ( { value: name, label: name } ) ),
+		list: true,
+	},
 };
 
 const optionsFor = ( field: FieldDef, catalog: Catalog ) => {
@@ -75,11 +91,14 @@ export function StepFields( { item, config, catalog, tokens, onChange }: Props )
 				/>
 			);
 		}
-		if ( field.suggest === 'recipients' ) {
-			const account = item.fields.find( f => f.name === 'connection_id' );
+		if ( field.suggest ) {
+			const { of, load, list } = suggestions[ field.suggest ];
 			return (
-				<RecipientInput
-					connection={ value( 'connection_id', account?.default ) }
+				<SuggestInput
+					key={ field.name }
+					of={ of && value( of, item.fields.find( f => f.name === of )?.default ) }
+					load={ load }
+					list={ list }
 					value={ value( field.name, field.default ) }
 					onChange={ next => set( field.name, next ) }
 				/>
@@ -98,9 +117,10 @@ export function StepFields( { item, config, catalog, tokens, onChange }: Props )
 	return (
 		<div className="jetpack-flow-fields">
 			{ item.fields.map( field => {
-				const visible = Object.entries( field.showIf ?? {} ).every(
-					( [ key, expected ] ) =>
-						( config[ key ] ?? item.fields.find( f => f.name === key )?.default ) === expected
+				const visible = Object.entries( field.showIf ?? {} ).every( ( [ key, expected ] ) =>
+					[ expected ]
+						.flat()
+						.includes( value( key, item.fields.find( f => f.name === key )?.default ) )
 				);
 				if ( ! visible ) {
 					return null;

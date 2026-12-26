@@ -56,7 +56,7 @@ class REST_Controller {
 			array(
 				array(
 					'methods'             => WP_REST_Server::READABLE,
-					'callback'            => static fn() => rest_ensure_response( Flow_Store::all() ),
+					'callback'            => static fn() => rest_ensure_response( Flow_Check::with_problems( Flow_Store::all() ) ),
 					'permission_callback' => $can,
 				),
 				array(
@@ -85,6 +85,21 @@ class REST_Controller {
 					'methods'             => WP_REST_Server::DELETABLE,
 					'callback'            => static fn( $request ) => self::respond( Flow_Store::delete( (int) $request['id'] ) ? array( 'deleted' => true ) : self::not_found() ),
 					'permission_callback' => $can,
+				),
+			)
+		);
+
+		register_rest_route(
+			self::API_NAMESPACE,
+			'/content-types',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => static fn( $request ) => rest_ensure_response(
+					null === $request->get_param( 'post_type' ) ? Items::post_types() : Items::meta_fields( (string) $request->get_param( 'post_type' ) )
+				),
+				'permission_callback' => $can,
+				'args'                => array(
+					'post_type' => array( 'type' => 'string' ),
 				),
 			)
 		);

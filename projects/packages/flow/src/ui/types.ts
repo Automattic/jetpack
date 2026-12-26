@@ -8,9 +8,9 @@ export type FieldDef = {
 	default?: string;
 	options?: Option[];
 	help?: string;
-	showIf?: Record< string, string >;
-	/** Offer who the step's connection can send to. */
-	suggest?: 'recipients';
+	showIf?: Record< string, string | string[] >;
+	/** What to offer while typing. */
+	suggest?: 'recipients' | 'post_types' | 'meta_fields';
 };
 
 export type Product =
@@ -104,6 +104,8 @@ export type Flow = {
 	/** Secret URL of the inbound event trigger, once the flow is saved. */
 	inbound_url?: string;
 	steps: Step[];
+	/** What stops the flow, such as a step whose plugin is gone. */
+	problem?: string;
 	/** Why a flow that should be on was saved switched off. */
 	missing?: { step: number; field: string; message: string }[];
 };

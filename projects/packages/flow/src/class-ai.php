@@ -94,9 +94,10 @@ class AI {
 	 * @param string              $system     Instructions.
 	 * @param array<string,array> $properties JSON schema of each property.
 	 * @param array               $data       Outside text, keyed by what it is.
+	 * @param string              $provider   AI provider, or empty for the default.
 	 * @return array|\WP_Error
 	 */
-	public static function json( $prompt, $system, $properties, $data = array() ) {
+	public static function json( $prompt, $system, $properties, $data = array(), $provider = '' ) {
 		$text = self::text(
 			$prompt,
 			$system,
@@ -106,7 +107,8 @@ class AI {
 				'required'             => array_keys( $properties ),
 				'additionalProperties' => false,
 			),
-			$data
+			$data,
+			$provider
 		);
 		if ( is_wp_error( $text ) ) {
 			return $text;

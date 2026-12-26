@@ -34,7 +34,7 @@ class Flow_Store {
 				'suppress_filters' => true,
 			)
 		);
-		return array_values( array_filter( array_map( array( __CLASS__, 'from_post' ), $posts ) ) );
+		return array_map( array( __CLASS__, 'from_post' ), $posts );
 	}
 
 	/**
@@ -65,7 +65,7 @@ class Flow_Store {
 				'suppress_filters' => true,
 			)
 		);
-		return array_values( array_filter( array_map( array( __CLASS__, 'from_post' ), $posts ) ) );
+		return array_values( array_filter( array_map( array( __CLASS__, 'from_post' ), $posts ), static fn( $flow ) => $flow['enabled'] ) );
 	}
 
 	/**
@@ -76,6 +76,10 @@ class Flow_Store {
 	 * @return array|\WP_Error The saved flow. `missing` says why a flow that should be on was saved switched off.
 	 */
 	public static function save( $input, $id = null ) {
+		$before = $id ? self::get( $id ) : null;
+		if ( ! empty( $before['problem'] ) ) {
+			return new \WP_Error( 'flow_unreadable', $before['problem'], array( 'status' => 409 ) );
+		}
 		$clean = self::sanitize_one( $input );
 		if ( ! $clean ) {
 			return new \WP_Error( 'invalid_flow', __( 'A flow needs a known trigger.', 'jetpack-flow-pkg' ), array( 'status' => 400 ) );
@@ -118,18 +122,13 @@ class Flow_Store {
 			return $saved;
 		}
 
-		update_post_meta(
+		self::write_definition(
 			$saved,
-			Flow_Post_Type::META_DEFINITION,
-			wp_slash(
-				wp_json_encode(
-					array(
-						'triggers'       => $clean['triggers'],
-						'trigger_config' => (object) $clean['trigger_config'],
-						'steps'          => $clean['steps'],
-					),
-					JSON_UNESCAPED_SLASHES
-				)
+			array(
+				'version'        => Flow_Format::VERSION,
+				'triggers'       => $clean['triggers'],
+				'trigger_config' => $clean['trigger_config'],
+				'steps'          => $clean['steps'],
 			)
 		);
 		// One meta row per trigger, so a meta query on any one of them finds the flow.
@@ -231,16 +230,33 @@ class Flow_Store {
 	}
 
 	/**
+	 * Save a flow's definition.
+	 *
+	 * @param int   $id         Flow ID.
+	 * @param array $definition Definition in the current format.
+	 * @return void
+	 */
+	private static function write_definition( $id, $definition ) {
+		$definition['trigger_config'] = (object) ( $definition['trigger_config'] ?? array() );
+		update_post_meta( $id, Flow_Post_Type::META_DEFINITION, wp_slash( wp_json_encode( $definition, JSON_UNESCAPED_SLASHES ) ) );
+	}
+
+	/**
 	 * Convert a post to the flow shape.
 	 *
 	 * @param \WP_Post $post Flow post.
-	 * @return array|null
+	 * @return array
 	 */
 	private static function from_post( $post ) {
-		$definition  = json_decode( (string) get_post_meta( $post->ID, Flow_Post_Type::META_DEFINITION, true ), true );
-		$trigger_ids = (array) ( $definition['triggers'] ?? array() );
-		if ( ! is_array( $definition ) || ! $trigger_ids ) {
-			return null;
+		$saved      = json_decode( (string) get_post_meta( $post->ID, Flow_Post_Type::META_DEFINITION, true ), true );
+		$definition = Flow_Format::upgrade( $saved );
+		$problem    = '';
+		if ( is_wp_error( $definition ) ) {
+			// Listed rather than hidden, and never run or overwritten.
+			$problem    = $definition->get_error_message();
+			$definition = array();
+		} elseif ( ( $saved['version'] ?? 0 ) !== $definition['version'] ) {
+			self::write_definition( $post->ID, $definition );
 		}
 
 		$token = (string) get_post_meta( $post->ID, Flow_Post_Type::META_TOKEN, true );
@@ -249,10 +265,11 @@ class Flow_Store {
 			'inbound_url'    => $token ? rest_url( REST_Controller::API_NAMESPACE . '/hooks/' . $token ) : '',
 			'id'             => $post->ID,
 			'name'           => $post->post_title,
-			'enabled'        => 'publish' === $post->post_status,
+			'enabled'        => 'publish' === $post->post_status && '' === $problem,
+			'problem'        => $problem,
 			'owner'          => (int) $post->post_author,
 			'modified'       => get_post_modified_time( 'c', true, $post ),
-			'triggers'       => array_values( $trigger_ids ),
+			'triggers'       => array_values( $definition['triggers'] ?? array() ),
 			'trigger_config' => (array) ( $definition['trigger_config'] ?? array() ),
 			'steps'          => (array) ( $definition['steps'] ?? array() ),
 		);

@@ -143,19 +143,31 @@ function FlowsStage() {
 			{
 				id: 'status',
 				label: __( 'Status', 'jetpack-flow-pkg' ),
-				getValue: ( { item } ) => ( item.enabled ? 'enabled' : 'disabled' ),
+				getValue: ( { item } ) => {
+					if ( item.problem ) {
+						return 'problem';
+					}
+					return item.enabled ? 'enabled' : 'disabled';
+				},
 				elements: [
 					{ value: 'enabled', label: __( 'Enabled', 'jetpack-flow-pkg' ) },
 					{ value: 'disabled', label: __( 'Disabled', 'jetpack-flow-pkg' ) },
+					{ value: 'problem', label: __( 'Needs attention', 'jetpack-flow-pkg' ) },
 				],
 				filterBy: { operators: [ 'is' ] },
-				render: ( { item } ) => (
-					<Badge intent={ item.enabled ? 'stable' : 'draft' }>
-						{ item.enabled
-							? __( 'Enabled', 'jetpack-flow-pkg' )
-							: __( 'Disabled', 'jetpack-flow-pkg' ) }
-					</Badge>
-				),
+				render: ( { item } ) =>
+					item.problem ? (
+						<Stack direction="column" gap="xs" align="flex-start">
+							<Badge intent="high">{ __( 'Needs attention', 'jetpack-flow-pkg' ) }</Badge>
+							<Text variant="body-sm">{ item.problem }</Text>
+						</Stack>
+					) : (
+						<Badge intent={ item.enabled ? 'stable' : 'draft' }>
+							{ item.enabled
+								? __( 'Enabled', 'jetpack-flow-pkg' )
+								: __( 'Disabled', 'jetpack-flow-pkg' ) }
+						</Badge>
+					),
 			},
 			{
 				id: 'modified',

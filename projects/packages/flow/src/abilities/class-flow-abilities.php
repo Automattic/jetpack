@@ -25,6 +25,7 @@ use Automattic\Jetpack\Flow\Engine;
 use Automattic\Jetpack\Flow\Flow;
 use Automattic\Jetpack\Flow\Flow_Check;
 use Automattic\Jetpack\Flow\Flow_Store;
+use Automattic\Jetpack\Flow\Items;
 use Automattic\Jetpack\Flow\Run_Store;
 use Automattic\Jetpack\Flow\Triggers\Custom_Triggers;
 use Automattic\Jetpack\Flow\Triggers\Hook_Scanner;
@@ -399,6 +400,37 @@ class Flow_Abilities extends Registrar {
 					),
 				),
 				'execute_callback'    => array( __CLASS__, 'get_hooks' ),
+				'permission_callback' => array( __CLASS__, 'can_manage' ),
+				'meta'                => $meta( $annotations( true, false, true ) ),
+			),
+			'jetpack-flow/get-content-types'      => array(
+				'label'               => __( 'Find post types and their fields', 'jetpack-flow-pkg' ),
+				'description'         => __(
+					'List the post types on this site, those of other plugins too, for steps with source "custom", such as summarize, sentiment and count. Pass post_type to list the meta keys its newest posts use instead. Returns names, never values. Plugins that keep data in their own database tables, as some form plugins do, are not listed; for those, use a trigger from jetpack-flow/get-hooks and work on each event. Read-only.',
+					'jetpack-flow-pkg'
+				),
+				'input_schema'        => array(
+					'type'                 => 'object',
+					'default'              => array(),
+					'properties'           => array(
+						'post_type' => array( 'type' => 'string' ),
+					),
+					'additionalProperties' => false,
+				),
+				'output_schema'       => array(
+					'type'       => 'object',
+					'properties' => array(
+						'post_types'  => array(
+							'type'  => 'array',
+							'items' => array( 'type' => 'object' ),
+						),
+						'meta_fields' => array(
+							'type'  => 'array',
+							'items' => array( 'type' => 'string' ),
+						),
+					),
+				),
+				'execute_callback'    => array( __CLASS__, 'get_content_types' ),
 				'permission_callback' => array( __CLASS__, 'can_manage' ),
 				'meta'                => $meta( $annotations( true, false, true ) ),
 			),
@@ -921,6 +953,22 @@ class Flow_Abilities extends Registrar {
 			'hooks' => Hook_Scanner::search( (string) ( $input['description'] ?? '' ), 20 ),
 			'note'  => self::UNTRUSTED,
 		);
+	}
+
+	/**
+	 * Post types, or the meta keys of one.
+	 *
+	 * @param array|null $input Optional `post_type`.
+	 * @return array
+	 */
+	public static function get_content_types( $input = null ) {
+		$type = (string) ( $input['post_type'] ?? '' );
+		return '' === $type
+			? array( 'post_types' => Items::post_types() )
+			: array(
+				'meta_fields' => Items::meta_fields( $type ),
+				'note'        => self::UNTRUSTED,
+			);
 	}
 
 	/**

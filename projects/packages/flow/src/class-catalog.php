@@ -391,6 +391,9 @@ class Catalog {
 			'reply_to_comment'             => __( 'answer, respond, feedback', 'jetpack-flow-pkg' ),
 			'update_form_response'         => __( 'submission, entry, feedback, spam, delete', 'jetpack-flow-pkg' ),
 			'protect_start_scan'           => __( 'malware, virus, threat, vulnerability', 'jetpack-flow-pkg' ),
+			'ai_summarize'                 => __( 'report, digest, recap, overview, weekly', 'jetpack-flow-pkg' ),
+			'ai_sentiment'                 => __( 'mood, feeling, tone, positive, negative, happy, angry, analyse', 'jetpack-flow-pkg' ),
+			'count_items'                  => __( 'number, how many, total, stats', 'jetpack-flow-pkg' ),
 			'akismet_check'                => __( 'spam', 'jetpack-flow-pkg' ),
 			'whatsapp_send_template'       => $chat,
 			'whatsapp_send_message'        => $chat,
@@ -485,6 +488,63 @@ class Catalog {
 			'default' => '{{email}}',
 			'target'  => true,
 		);
+
+		$sources = array( Items::TEXT => __( 'A text', 'jetpack-flow-pkg' ) ) + Items::sources();
+		$look_at = static function ( $from ) use ( $text, $opts ) {
+			$custom = array( 'source' => 'custom' );
+			$fields = array(
+				$text(
+					'source',
+					__( 'What to look at', 'jetpack-flow-pkg' ),
+					true,
+					'select',
+					array(
+						'default' => (string) key( $from ),
+						'options' => $opts( $from ),
+					)
+				),
+			);
+			if ( isset( $from[ Items::TEXT ] ) ) {
+				$fields[] = $text(
+					'content',
+					__( 'Text', 'jetpack-flow-pkg' ),
+					true,
+					'textarea',
+					array(
+						'default' => '{{all_fields}}',
+						'showIf'  => array( 'source' => Items::TEXT ),
+					)
+				);
+			}
+			$post_type = array(
+				'fixed'   => true,
+				'suggest' => 'post_types',
+				'format'  => 'post type slug; jetpack-flow/get-content-types lists them',
+				'showIf'  => $custom,
+			);
+			$meta      = array(
+				'fixed'    => true,
+				'optional' => true,
+				'suggest'  => 'meta_fields',
+				'format'   => 'comma-separated meta keys; jetpack-flow/get-content-types lists them',
+				'help'     => __( 'Separate names with commas. The title and content are always included.', 'jetpack-flow-pkg' ),
+				'showIf'   => $custom,
+			);
+			$days      = array(
+				'default'  => '7',
+				'fixed'    => true,
+				'optional' => true,
+				'format'   => 'whole number; empty for all time',
+				'help'     => __( 'Leave empty for all time.', 'jetpack-flow-pkg' ),
+				'showIf'   => array( 'source' => array_values( array_diff( array_map( 'strval', array_keys( $from ) ), array( Items::TEXT ) ) ) ),
+			);
+			$fields[]  = $text( 'post_type', __( 'Post type', 'jetpack-flow-pkg' ), true, 'text', $post_type );
+			if ( isset( $from[ Items::TEXT ] ) ) {
+				$fields[] = $text( 'meta_fields', __( 'Meta fields to read', 'jetpack-flow-pkg' ), false, 'text', $meta );
+			}
+			$fields[] = $text( 'days', __( 'Days to look back', 'jetpack-flow-pkg' ), false, 'text', $days );
+			return $fields;
+		};
 
 		$own_id = static function ( $token ) {
 			return array(
@@ -903,30 +963,50 @@ class Catalog {
 			),
 			'ai_summarize'           => array(
 				'label'       => __( 'Summarize with AI', 'jetpack-flow-pkg' ),
-				'description' => __( 'Summarize some text. Use {{ai_text}} in the next step.', 'jetpack-flow-pkg' ),
+				'description' => __( 'Summarize some text, or everything from a period, such as a week of form responses. Use {{ai_text}} in the next step.', 'jetpack-flow-pkg' ),
 				'product'     => 'wordpress',
-				'fields'      => array(
-					$provider,
-					$text( 'content', __( 'Text to summarize', 'jetpack-flow-pkg' ), true, 'textarea', array( 'default' => '{{all_fields}}' ) ),
-					$text(
-						'style',
-						__( 'Summary style', 'jetpack-flow-pkg' ),
-						false,
-						'select',
-						array(
-							'default' => 'sentence',
-							'options' => $opts(
-								array(
-									'sentence'  => __( 'One sentence', 'jetpack-flow-pkg' ),
-									'paragraph' => __( 'Short paragraph', 'jetpack-flow-pkg' ),
-									'bullets'   => __( 'Bullet points', 'jetpack-flow-pkg' ),
-								)
-							),
-						)
-					),
+				'fields'      => array_merge(
+					$look_at( $sources ),
+					array(
+						$text(
+							'style',
+							__( 'Summary style', 'jetpack-flow-pkg' ),
+							false,
+							'select',
+							array(
+								'default' => 'sentence',
+								'options' => $opts(
+									array(
+										'sentence'  => __( 'One sentence', 'jetpack-flow-pkg' ),
+										'paragraph' => __( 'Short paragraph', 'jetpack-flow-pkg' ),
+										'bullets'   => __( 'Bullet points', 'jetpack-flow-pkg' ),
+										'report'    => __( 'Report', 'jetpack-flow-pkg' ),
+									)
+								),
+							)
+						),
+						$text( 'focus', __( 'What to focus on', 'jetpack-flow-pkg' ), false, 'text', array( 'fixed' => true ) ),
+						$provider,
+					)
 				),
-				'outputs'     => array( 'ai_text' ),
+				'outputs'     => array( 'ai_text', 'count' ),
 				'available'   => $ai_ready,
+			),
+			'ai_sentiment'           => array(
+				'label'       => __( 'Analyze sentiment with AI', 'jetpack-flow-pkg' ),
+				'description' => __( 'Tell whether a text, or everything from a period, is positive, neutral, negative or mixed. Use {{sentiment}} in the next step or in its conditions.', 'jetpack-flow-pkg' ),
+				'product'     => 'wordpress',
+				'fields'      => array_merge( $look_at( array_diff_key( $sources, array( 'subscribers' => '' ) ) ), array( $provider ) ),
+				'outputs'     => array( 'sentiment', 'positive_count', 'neutral_count', 'negative_count', 'mixed_count', 'count' ),
+				'available'   => $ai_ready,
+			),
+			'count_items'            => array(
+				'label'       => __( 'Count items', 'jetpack-flow-pkg' ),
+				'description' => __( 'Count form responses, comments, posts, subscribers and more from a period. Use {{count}} in the next step or in its conditions.', 'jetpack-flow-pkg' ),
+				'product'     => 'wordpress',
+				'fields'      => $look_at( array_diff_key( $sources, array( Items::TEXT => '' ) ) ),
+				'outputs'     => array( 'count' ),
+				'available'   => true,
 			),
 			'ai_generate_text'       => array(
 				'label'       => __( 'Write text with AI', 'jetpack-flow-pkg' ),

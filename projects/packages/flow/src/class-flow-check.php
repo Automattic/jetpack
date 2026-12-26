@@ -26,6 +26,9 @@ class Flow_Check {
 	 * @return array<int,array{step:int,field:string,message:string}> Step 0 is the trigger or the flow itself.
 	 */
 	public static function missing( $flow ) {
+		if ( ! empty( $flow['problem'] ) ) {
+			return array( self::item( 0, '', $flow['problem'] ) );
+		}
 		$missing  = array();
 		$triggers = Catalog::triggers();
 		$actions  = Catalog::actions();
@@ -92,6 +95,32 @@ class Flow_Check {
 				'missing' => $missing,
 			)
 		);
+	}
+
+	/**
+	 * Add to each flow what stops it, such as a step whose plugin is gone. Unfinished steps are not a problem.
+	 *
+	 * @param array[] $flows Flows.
+	 * @return array[]
+	 */
+	public static function with_problems( $flows ) {
+		$triggers = Catalog::triggers();
+		$actions  = Catalog::actions();
+		foreach ( $flows as &$flow ) {
+			$parts = array();
+			foreach ( $flow['triggers'] as $id ) {
+				$parts[] = isset( $triggers[ $id ] ) ? self::unavailable( $id, $triggers[ $id ] ) : self::gone( $id );
+			}
+			foreach ( $flow['steps'] as $step ) {
+				$action  = $actions[ $step['type'] ] ?? null;
+				$parts[] = $action ? self::unavailable( $step['type'], $action ) : self::gone( $step['type'] );
+			}
+			$parts = array_unique( array_filter( $parts ) );
+			if ( '' === $flow['problem'] ) {
+				$flow['problem'] = implode( ' ', $parts );
+			}
+		}
+		return $flows;
 	}
 
 	/**
@@ -185,12 +214,13 @@ class Flow_Check {
 		foreach ( $action['fields'] ?? array() as $field ) {
 			$name = $field['name'];
 			foreach ( $field['showIf'] ?? array() as $other => $needed ) {
-				if ( ( $config[ $other ] ?? '' ) !== $needed ) {
+				$chosen = $config[ $other ] ?? array_column( $action['fields'], 'default', 'name' )[ $other ] ?? '';
+				if ( ! in_array( $chosen, (array) $needed, true ) ) {
 					continue 2;
 				}
 			}
 			$value    = trim( (string) ( $config[ $name ] ?? '' ) );
-			$required = ! empty( $field['required'] ) || isset( $field['showIf'] );
+			$required = ! empty( $field['required'] ) || ( isset( $field['showIf'] ) && empty( $field['optional'] ) );
 			$refused  = Engine::check_tokens( $config, array( $field ) );
 			if ( 'questions' === $field['type'] ) {
 				$refused = Question::validate( Question::tidy( $value ) );

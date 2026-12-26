@@ -49,7 +49,7 @@ class Engine {
 	/**
 	 * Values steps make themselves. No outside text or AI can steer them, so they may decide what a step changes.
 	 */
-	const OWN_OUTPUTS = array( 'draft_id', 'draft_url', 'coupon_code' );
+	const OWN_OUTPUTS = array( 'draft_id', 'draft_url', 'coupon_code', 'count' );
 
 	/**
 	 * Field types that are choices for the site owner alone.
@@ -275,7 +275,7 @@ class Engine {
 	 */
 	private static function is_from_ai( $token ) {
 		$parts = explode( '.', strtolower( $token ) );
-		return 'ai_text' === $parts[0] || ( isset( $parts[1] ) && ! in_array( $parts[1], self::OWN_OUTPUTS, true ) );
+		return in_array( $parts[0], array( 'ai_text', 'sentiment' ), true ) || ( isset( $parts[1] ) && ! in_array( $parts[1], self::OWN_OUTPUTS, true ) );
 	}
 
 	/**
@@ -454,6 +454,14 @@ class Engine {
 				return is_wp_error( $id ) ? $id : true;
 
 			case 'ai_summarize':
+				return self::finish( Analysis::summarize( (array) $config, $c['content'] ?? '' ) );
+
+			case 'ai_sentiment':
+				return self::finish( Analysis::sentiment( (array) $config, $c['content'] ?? '' ) );
+
+			case 'count_items':
+				return self::finish( Analysis::count( (array) $config ) );
+
 			case 'ai_generate_text':
 			case 'ai_generate_image':
 				return self::ai( $type, (array) $config, $payload );
@@ -481,30 +489,18 @@ class Engine {
 	 */
 	private static function ai( $type, $config, $payload ) {
 		$provider = (string) ( $config['provider'] ?? '' );
-		if ( 'ai_summarize' === $type ) {
-			$styles  = array(
-				'sentence'  => 'in one sentence',
-				'paragraph' => 'in a short paragraph',
-				'bullets'   => 'as a short bullet list',
-			);
-			$task    = 'Summarize the content ' . ( $styles[ $config['style'] ?? '' ] ?? $styles['sentence'] ) . '. Reply with the summary only.';
-			$content = self::render( $config['content'] ?? '', $payload );
-			$data    = '' === trim( $content ) ? array() : array( 'content' => $content );
-			$empty   = ! $data;
-		} else {
-			// Values stay out of the instructions, which only name them.
-			$data  = array();
-			$task  = (string) preg_replace_callback(
-				self::TOKEN,
-				static function ( $match ) use ( $payload, &$data ) {
-					$data[ $match[1] ] = self::render( $match[0], $payload );
-					return '[' . $match[1] . ']';
-				},
-				(string) ( $config['prompt'] ?? '' )
-			);
-			$empty = '' === trim( $task ) || ( '' === trim( (string) preg_replace( '/\[[\w.]+\]/', '', $task ) ) && '' === trim( implode( '', $data ) ) );
-			$task .= $data ? "\n\nEach name in [brackets] stands for the value with that name in the JSON object." : '';
-		}
+		// Values stay out of the instructions, which only name them.
+		$data  = array();
+		$task  = (string) preg_replace_callback(
+			self::TOKEN,
+			static function ( $match ) use ( $payload, &$data ) {
+				$data[ $match[1] ] = self::render( $match[0], $payload );
+				return '[' . $match[1] . ']';
+			},
+			(string) ( $config['prompt'] ?? '' )
+		);
+		$empty = '' === trim( $task ) || ( '' === trim( (string) preg_replace( '/\[[\w.]+\]/', '', $task ) ) && '' === trim( implode( '', $data ) ) );
+		$task .= $data ? "\n\nEach name in [brackets] stands for the value with that name in the JSON object." : '';
 		if ( $empty ) {
 			return new \WP_Error( 'ai_empty', __( 'There is nothing to send to the AI.', 'jetpack-flow-pkg' ) );
 		}
