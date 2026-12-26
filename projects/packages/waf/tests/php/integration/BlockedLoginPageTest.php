@@ -148,6 +148,18 @@ class BlockedLoginPageTest extends WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * Test that an array email gets the invalid email error instead of a TypeError.
+	 */
+	public function test_send_recovery_email_with_array_email() {
+		$_POST['email'] = array( 'blocked-user@example.com' );
+
+		$result = ( new Brute_Force_Protection_Blocked_Login_Page( '1.2.3.4' ) )->send_recovery_email();
+
+		$this->assertInstanceOf( WP_Error::class, $result );
+		$this->assertSame( 'invalid_email', $result->get_error_code() );
+	}
+
+	/**
 	 * Data provider for test_set_password_link_skips_block.
 	 *
 	 * @return array
