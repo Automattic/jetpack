@@ -2214,6 +2214,20 @@ class Jetpack_Core_Json_Api_Endpoints {
 				'validate_callback' => __CLASS__ . '::validate_subscriptions_reply_to_name',
 				'jp_group'          => 'subscriptions',
 			),
+			'jetpack_subscriptions_mailing_address'     => array(
+				'description'       => 'Mailing address in the footer of newsletter emails',
+				'type'              => 'string',
+				'default'           => '',
+				'validate_callback' => __CLASS__ . '::validate_subscriptions_reply_to_name',
+				'jp_group'          => 'subscriptions',
+			),
+			'jetpack_subscriptions_copyright'           => array(
+				'description'       => 'Copyright name in the footer of newsletter emails',
+				'type'              => 'string',
+				'default'           => '',
+				'validate_callback' => __CLASS__ . '::validate_subscriptions_reply_to_name',
+				'jp_group'          => 'subscriptions',
+			),
 			'sm_enabled'                                => array(
 				'description'       => esc_html__( 'Show popup Subscribe modal to readers.', 'jetpack' ),
 				'type'              => 'boolean',

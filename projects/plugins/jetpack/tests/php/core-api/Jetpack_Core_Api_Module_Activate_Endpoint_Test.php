@@ -166,6 +166,16 @@ class Jetpack_Core_Api_Module_Activate_Endpoint_Test extends Jetpack_REST_TestCa
 		$this->assertSame( 0, get_option( $option_name ) );
 	}
 
+	public function test_update_mailing_address_keeps_line_breaks() {
+		$request = new WP_REST_Request();
+		$request->set_body_params( array( 'jetpack_subscriptions_mailing_address' => "1 Main St\nSpringfield" ) );
+
+		$result = ( new Jetpack_Core_API_Data() )->update_data( $request );
+
+		$this->assertSame( 'success', $result->get_data()['code'] );
+		$this->assertSame( "1 Main St\nSpringfield", get_option( 'jetpack_subscriptions_mailing_address' ) );
+	}
+
 	/**
 	 * On multisite, only a network administrator can change the allow list.
 	 */

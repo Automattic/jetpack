@@ -8,6 +8,7 @@
 namespace Automattic\Jetpack\Newsletter\Tests;
 
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
+use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use Automattic\Jetpack\Newsletter\Settings;
 use Automattic\Jetpack\Newsletter\Subscriber_Stats_Controller;
@@ -362,6 +363,25 @@ class Settings_Test extends BaseTestCase {
 
 		add_filter( 'jetpack_feature_flag_enabled_' . Settings::FORM_RULES_FEATURE_FLAG, '__return_false' );
 		$this->assertFalse( ( new Settings() )->add_script_data( array() )['newsletter']['formRulesEnabled'] );
+	}
+
+	public function test_add_script_data_offers_the_email_footer_only_on_plans_that_include_it() {
+		Current_Plan::update_from_site_record( array( 'plan' => array( 'product_slug' => 'jetpack_free' ) ) );
+		$this->assertFalse( ( new Settings() )->add_script_data( array() )['newsletter']['customEmailFooterSupported'] );
+
+		try {
+			Current_Plan::update_from_site_record(
+				array(
+					'plan' => array(
+						'product_slug' => 'jetpack_growth_yearly',
+						'features'     => array( 'active' => array( 'custom-newsletter-email-footer' ) ),
+					),
+				)
+			);
+			$this->assertTrue( ( new Settings() )->add_script_data( array() )['newsletter']['customEmailFooterSupported'] );
+		} finally {
+			Current_Plan::update_from_site_record( array( 'plan' => array( 'product_slug' => 'jetpack_free' ) ) );
+		}
 	}
 
 	/**

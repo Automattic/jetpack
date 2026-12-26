@@ -100,6 +100,8 @@ class Jetpack_Sync_Options_Test extends Jetpack_Sync_TestBase {
 			'jetpack_subscriptions_reply_to'               => 'no-reply',
 			'jetpack_subscriptions_reply_to_email'         => 'replies@example.com',
 			'jetpack_subscriptions_from_name'              => 'newsletter name',
+			'jetpack_subscriptions_mailing_address'        => "1 Main St\nSpringfield",
+			'jetpack_subscriptions_copyright'              => 'pineapple',
 			'comment_registration'                         => 'pineapple',
 			'show_avatars'                                 => 'pineapple',
 			'avatar_default'                               => 'pineapple',

@@ -514,6 +514,8 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 						'wpcom_subscription_emails_only_track_if_allowed' => (bool) get_option( 'wpcom_subscription_emails_only_track_if_allowed' ),
 						'jetpack_subscriptions_reply_to'   => (string) $this->get_subscriptions_reply_to_option(),
 						'jetpack_subscriptions_from_name'  => (string) get_option( 'jetpack_subscriptions_from_name' ),
+						'jetpack_subscriptions_mailing_address' => (string) get_option( 'jetpack_subscriptions_mailing_address' ),
+						'jetpack_subscriptions_copyright'  => (string) get_option( 'jetpack_subscriptions_copyright' ),
 						'show_on_front'                    => (string) get_option( 'show_on_front' ),
 						'page_on_front'                    => (string) get_option( 'page_on_front' ),
 						'page_for_posts'                   => (string) get_option( 'page_for_posts' ),
@@ -1346,7 +1348,15 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 					break;
 
 				case 'jetpack_subscriptions_from_name':
+				case 'jetpack_subscriptions_copyright':
 					$sanitized_value = sanitize_text_field( $value );
+					if ( update_option( $key, $sanitized_value ) ) {
+						$updated[ $key ] = $sanitized_value;
+					}
+					break;
+
+				case 'jetpack_subscriptions_mailing_address':
+					$sanitized_value = sanitize_textarea_field( $value );
 					if ( update_option( $key, $sanitized_value ) ) {
 						$updated[ $key ] = $sanitized_value;
 					}
