@@ -1398,6 +1398,49 @@ class Main_Features_Test extends TestCase {
 	}
 
 	/**
+	 * Blaze registers no page on a site it can't run on, so Features must not link to it.
+	 *
+	 * @dataProvider provide_blaze_eligibility
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @param string|null $reason      Why Blaze can't run, or null when it can.
+	 * @param bool        $coming_soon Whether the site hasn't launched.
+	 * @param bool        $links       Whether the feature links to the page.
+	 * @param string      $note        What the feature says to do next.
+	 */
+	#[DataProvider( 'provide_blaze_eligibility' )]
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_blaze_links_to_its_page_only_where_the_site_can_run_it( $reason, $coming_soon, $links, $note ) {
+		require_once __DIR__ . '/stubs/class-blaze.php';
+		$GLOBALS['my_jetpack_test_blaze_reason'] = $reason;
+		Cache::clear();
+		update_option( 'wpcom_public_coming_soon', (int) $coming_soon );
+
+		$blaze = array_column( Main_Features::get_features(), null, 'slug' )['blaze'];
+
+		$this->assertSame( $links ? admin_url( 'admin.php?page=advertising' ) : '', $blaze['manage_url'] );
+		$this->assertSame( $note, $blaze['setup_note'] );
+	}
+
+	/**
+	 * Data provider for test_blaze_links_to_its_page_only_where_the_site_can_run_it.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_blaze_eligibility() {
+		return array(
+			'eligible'                  => array( null, false, true, '' ),
+			'not launched'              => array( 'site_not_eligible', true, false, 'Launch your site to use Blaze Ads.' ),
+			'ineligible once live'      => array( 'site_not_eligible', false, false, '' ),
+			'turned off by a filter'    => array( 'initialization_disabled', true, false, '' ),
+			'sync is off'               => array( 'sync_disabled', true, false, '' ),
+			'only the user is at fault' => array( 'user_not_connected', true, true, '' ),
+		);
+	}
+
+	/**
 	 * A plan no bundle class lists still covers Activity Log when WordPress.com grants its paid history.
 	 */
 	public function test_no_activity_log_upgrade_for_a_site_with_full_activity_log() {

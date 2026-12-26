@@ -132,7 +132,10 @@ export function FeatureDelivery( { state }: FeatureDeliveryProps ) {
 	// An active plugin does not remove its module's limitation.
 	// One still waiting for an account keeps its setup note, since that step is still ahead.
 	if ( isSettled && ! state.accountNeeded ) {
-		return moduleNote ? <Text variant="body-sm">{ moduleNote }</Text> : null;
+		// A feature that is on but has no page to open still has its next step ahead.
+		const nextStep = state.status === 'active' && ! feature.manage_url ? feature.setup_note : '';
+		const settledNote = moduleNote || nextStep;
+		return settledNote ? <Text variant="body-sm">{ settledNote }</Text> : null;
 	}
 
 	const pluginName = feature.plugin_name || feature.name;

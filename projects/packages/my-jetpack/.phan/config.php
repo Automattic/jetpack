@@ -26,6 +26,7 @@ return make_phan_config(
 			// Redeclares Protect without has_protect_page(), which would shadow the real class everywhere.
 			'tests/php/stubs/older-protect/',
 			'tests/php/stubs/class-jetpack-gutenberg\.php',
+			'tests/php/stubs/class-blaze\.php',
 			'tests/php/stubs/class-ga-manager\.php',
 			'tests/php/stubs/wpcom-site-has-feature\.php',
 		),

@@ -1514,6 +1514,15 @@ class Main_Features {
 				}
 			}
 
+			// Blaze registers no page on a site it can't run on, such as one that hasn't launched.
+			$blaze_blocker = 'blaze' === $slug && ! $local ? self::get_site_blaze_blocker() : null;
+			if ( $blaze_blocker ) {
+				unset( $definition['admin_page'] );
+				if ( 'site_not_eligible' === $blaze_blocker && ( new Status() )->is_coming_soon() ) {
+					$definition['setup_note'] = __( 'Launch your site to use Blaze Ads.', 'jetpack-my-jetpack' );
+				}
+			}
+
 			$feature = array(
 				'slug'             => $slug,
 				'name'             => $definition['name'],
@@ -1536,7 +1545,7 @@ class Main_Features {
 				'pricing_notes'    => $definition['pricing_notes'] ?? array(),
 				'upgrade'          => $upgrade,
 				'included'         => $included,
-				// Both notes tell the site what to buy next, which a site that pays already has.
+				// Backup's and Search's notes tell the site what to buy next, which a site that pays already has.
 				'setup_note'       => $included ? '' : ( $definition['setup_note'] ?? '' ),
 				'screenshot'       => self::get_screenshot_url( $slug ),
 				'plans'            => self::get_plan_badges( $definition, $local ),
@@ -1603,6 +1612,22 @@ class Main_Features {
 			&& file_exists( JETPACK__PLUGIN_DIR . '_inc/lib/admin-pages/class-jetpack-ai-page.php' )
 			&& $connection->is_connected()
 			&& $connection->has_connected_owner();
+	}
+
+	/**
+	 * Why Blaze can't run on this site, whoever the user is.
+	 *
+	 * @return string|null Blaze's reason, or null when the site can run it or only the user can't.
+	 */
+	private static function get_site_blaze_blocker() {
+		$blaze = 'Automattic\Jetpack\Blaze';
+		// @phan-suppress-next-line PhanUndeclaredClassReference -- optional Blaze package, which is what this checks.
+		if ( ! method_exists( $blaze, 'should_initialize' ) ) {
+			return null;
+		}
+
+		$reason = $blaze::should_initialize()['reason'];
+		return in_array( $reason, array( 'initialization_disabled', 'sync_disabled', 'site_not_eligible' ), true ) ? $reason : null;
 	}
 
 	/**
