@@ -158,7 +158,8 @@ class AI_Launchpad_Bring_Your_AI_Tool_Test extends \WorDBless\BaseTestCase {
 	 * @return array
 	 */
 	public static function provide_cutoff_cases() {
-		$cutoff = AI_Launchpad_Bring_Your_AI_Tool::TREATMENT_FOR_ALL_FROM;
+		$previous_cutoff = strtotime( '2026-12-22 00:00:00 UTC' );
+		$cutoff          = strtotime( '2026-12-29 00:00:00 UTC' );
 
 		return array(
 			'control user, en_US, at the cutoff'   => array( array( 'variation' => null ), $cutoff, 'bring_your_ai_tool' ),
@@ -173,6 +174,7 @@ class AI_Launchpad_Bring_Your_AI_Tool_Test extends \WorDBless\BaseTestCase {
 			'treatment user, en-gb, at the cutoff' => array( array( 'locale' => 'en-gb' ), $cutoff, 'bring_your_ai_tool' ),
 			'treatment user, es, at the cutoff'    => array( array( 'locale' => 'es' ), $cutoff, null ),
 			'control user, one second before'      => array( array( 'variation' => null ), $cutoff - 1, null ),
+			'control user, previous cutoff'        => array( array( 'variation' => 'control' ), $previous_cutoff, 'control' ),
 			'paid site, at the cutoff'             => array(
 				array(
 					'purchases' => array(

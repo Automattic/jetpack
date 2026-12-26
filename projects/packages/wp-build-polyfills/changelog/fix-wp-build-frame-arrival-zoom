@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Stop the dashboard from zooming in when it opens from another admin page.

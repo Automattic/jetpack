@@ -1,7 +1,7 @@
 import { isWpcomPlatformSite } from '@automattic/jetpack-script-data';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
-import { starFilled } from '@wordpress/icons';
+import { check, starFilled } from '@wordpress/icons';
 import { Link, ButtonLink, Text } from '@wordpress/ui';
 import { useCallback } from 'react';
 import { isOfflineFeatures } from '../../../data/utils/offline-features';
@@ -188,6 +188,40 @@ function TrackedUpgradeButton( { state, asLink }: UpgradeButtonProps ) {
 		<Link { ...props } />
 	) : (
 		<ButtonLink { ...props } variant="outline" size="compact" />
+	);
+}
+
+type FeatureIncludedProps = {
+	feature: MainFeature;
+};
+
+/**
+ * Everything a feature does, under the plan the site already pays for, in place of the free and paid tiers.
+ *
+ * @param {FeatureIncludedProps} props         - The component props.
+ * @param {MainFeature}          props.feature - The feature the site pays for.
+ * @return The rendered component, or null when the catalog lists no highlights.
+ */
+export function FeatureIncluded( { feature }: FeatureIncludedProps ) {
+	const items = feature.included_highlights ?? [];
+
+	if ( ! items.length ) {
+		return null;
+	}
+
+	return (
+		<section className={ styles[ 'detail-section' ] }>
+			<Text variant="heading-sm" render={ <h3 /> }>
+				{ feature.included_with
+					? sprintf(
+							/* translators: %s is a plan or product name, such as "Jetpack Complete" or "Jetpack AI". */
+							__( 'Included with %s', 'jetpack-my-jetpack' ),
+							feature.included_with
+						)
+					: __( 'Included with your plan', 'jetpack-my-jetpack' ) }
+			</Text>
+			<FeatureHighlights items={ items } icon={ check } />
+		</section>
 	);
 }
 

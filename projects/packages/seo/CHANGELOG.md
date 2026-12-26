@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.18.1] - 2026-12-21
+### Changed
+- Update dependencies.
+
+## [0.18.0] - 2026-12-18
+### Added
+- Add an optional Person identifier that several sites can share. [#56008]
+
 ## [0.17.0] - 2026-12-16
 ### Added
 - Add a check for whether a media file outside a post's Paid Content blocks is public. [#56238]
@@ -351,6 +359,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Create a Settings screen with site visibility, post title structure, front-page description, and site verification. [#49256]
 - Scaffold the new `jetpack-seo` package and mount its admin page. [#49203]
 
+[0.18.1]: https://github.com/Automattic/jetpack-seo/compare/0.18.0...0.18.1
+[0.18.0]: https://github.com/Automattic/jetpack-seo/compare/0.17.0...0.18.0
 [0.17.0]: https://github.com/Automattic/jetpack-seo/compare/0.16.1...0.17.0
 [0.16.1]: https://github.com/Automattic/jetpack-seo/compare/0.16.0...0.16.1
 [0.16.0]: https://github.com/Automattic/jetpack-seo/compare/0.15.1...0.16.0

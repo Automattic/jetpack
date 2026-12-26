@@ -23,7 +23,7 @@ use Jetpack_Tracks_Client;
  */
 class Settings {
 
-	const PACKAGE_VERSION = '0.21.0';
+	const PACKAGE_VERSION = '0.21.1';
 
 	const ADMIN_PAGE_SLUG = 'jetpack-newsletter';
 
@@ -49,6 +49,11 @@ class Settings {
 	 * than getting an independent one.
 	 */
 	const OVERVIEW_FEATURE_FLAG = 'newsletter-overview';
+
+	/**
+	 * Feature flag for the custom reply-to address option. Off until WordPress.com's confirmation flow ships.
+	 */
+	const CUSTOM_REPLY_TO_FEATURE_FLAG = 'newsletter-custom-reply-to';
 
 	/**
 	 * Feature flag for the "Edit rules" links on the subscribe forms that show by themselves.
@@ -92,6 +97,15 @@ class Settings {
 		);
 
 		Feature_Flags::register(
+			self::CUSTOM_REPLY_TO_FEATURE_FLAG,
+			array(
+				'default'     => false,
+				'description' => 'Let site admins send newsletter replies to a confirmed email address of their choice.',
+				'owner'       => 'jetpack-newsletter',
+			)
+		);
+
+		Feature_Flags::register(
 			self::FORM_RULES_FEATURE_FLAG,
 			array(
 				'default'     => true,
@@ -101,6 +115,7 @@ class Settings {
 		);
 
 		Subscriber_Stats_Controller::register();
+		Reply_To_Controller::register();
 	}
 
 	/**
@@ -247,6 +262,11 @@ class Settings {
 	 */
 	public static function maybe_load_wp_build() {
 		if ( ! self::is_modernized() || ! self::is_newsletter_admin_request() ) {
+			return;
+		}
+
+		// The dashboard's styles would hide the "Newsletter is off" screen.
+		if ( ! ( new Modules() )->is_active( 'subscriptions' ) ) {
 			return;
 		}
 
@@ -457,6 +477,8 @@ class Settings {
 			'subscriberManagementUrl'         => $this->get_subscriber_management_url( $wp_admin_subscriber_management_enabled, $is_wpcom, $site_suffix, $blog_id ),
 			'subscriberManagementEnabled'     => (bool) $wp_admin_subscriber_management_enabled,
 			'overviewEnabled'                 => Feature_Flags::is_enabled( self::OVERVIEW_FEATURE_FLAG ),
+			'customReplyToEnabled'            => Feature_Flags::is_enabled( self::CUSTOM_REPLY_TO_FEATURE_FLAG ),
+			'replyToEmail'                    => $this->get_reply_to_email(),
 			'formRulesEnabled'                => Feature_Flags::is_enabled( self::FORM_RULES_FEATURE_FLAG ),
 			'isSubscriptionSiteEditSupported' => $is_block_theme,
 			'setupPaymentPlansUrl'            => $setup_payment_plan_url,
@@ -465,6 +487,16 @@ class Settings {
 		);
 
 		return $data;
+	}
+
+	/**
+	 * The site's stored confirmed reply-to address.
+	 *
+	 * @return string The address, or an empty string.
+	 */
+	private function get_reply_to_email() {
+		$email = get_option( Reply_To_Controller::REPLY_TO_EMAIL_OPTION, '' );
+		return is_string( $email ) && is_email( $email ) ? $email : '';
 	}
 
 	/**

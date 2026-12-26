@@ -5,9 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.9.3] - 2026-12-21
+### Deprecated
+- Leave connected users' role changes to the Connection package, which now sends them itself. [#55840]
+
+### Fixed
+- Plugin and theme editor: Stop emptying the edited file before core keeps its rollback copy. [#56386]
+
 ## [5.9.2] - 2026-12-17
 ### Fixed
 - Full Sync and checksums: Select users by role instead of user level, and include users hidden from user queries. [#56212]
+
+## [5.9.1.1] - 2026-12-22
+### Fixed
+- Plugin and theme editor: Stop emptying the edited file before core keeps its rollback copy. [#56386]
 
 ## [5.9.1] - 2026-12-17
 ### Security
@@ -1959,7 +1970,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Packages: Move sync to a classmapped package
 
+[5.9.3]: https://github.com/Automattic/jetpack-sync/compare/v5.9.2...v5.9.3
 [5.9.2]: https://github.com/Automattic/jetpack-sync/compare/v5.9.1...v5.9.2
+[5.9.1.1]: https://github.com/Automattic/jetpack-sync/compare/v5.9.1...v5.9.1.1
 [5.9.1]: https://github.com/Automattic/jetpack-sync/compare/v5.9.0...v5.9.1
 [5.9.0]: https://github.com/Automattic/jetpack-sync/compare/v5.8.0...v5.9.0
 [5.8.0]: https://github.com/Automattic/jetpack-sync/compare/v5.7.4...v5.8.0

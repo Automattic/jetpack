@@ -14,6 +14,7 @@ use Automattic\Jetpack\My_Jetpack\Hybrid_Product;
 use Automattic\Jetpack\My_Jetpack\Wpcom_Products;
 use Automattic\Jetpack\Redirect;
 use Automattic\Jetpack\Status;
+use Automattic\Jetpack\Status\Host;
 use WP_Error;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -122,6 +123,35 @@ class Backup extends Hybrid_Product {
 	 * @var string
 	 */
 	public static $feature_identifying_paid_plan = 'backups';
+
+	/**
+	 * On WordPress.com the feature that identifies a paid Backup plan is `backups-self-serve`.
+	 *
+	 * Personal and Premium have `backups`, but only Business and Commerce can restore and download on their own.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return string
+	 */
+	protected static function get_paid_plan_site_feature() {
+		return ( new Host() )->is_wpcom_platform() ? 'backups-self-serve' : static::$feature_identifying_paid_plan;
+	}
+
+	/**
+	 * On WordPress.com, a plan with daily backups also owns Backup, so the Overview keeps its upgrade card.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return bool
+	 */
+	public static function is_owned() {
+		$host = new Host();
+
+		// Simple has no stored plan, and on Atomic the stored plan still answers if the feature lookup fails.
+		return parent::is_owned()
+			|| ( $host->is_wpcom_simple() && static::does_site_have_feature( static::$feature_identifying_paid_plan ) )
+			|| ( $host->is_woa_site() && static::has_plan_on_record( false ) );
+	}
 
 	/**
 	 * Backup initialization
@@ -709,13 +739,15 @@ class Backup extends Hybrid_Product {
 	}
 
 	/**
-	 * Whether the site's stored plan or products include Backup, current or expired, without asking WordPress.com.
+	 * Whether the site's stored plan or products include Backup, without asking WordPress.com.
 	 *
 	 * @since 6.13.0
+	 * @since 6.24.0 Added the `$include_expired` parameter.
 	 *
+	 * @param bool $include_expired Whether an expired Backup plan or product counts.
 	 * @return bool
 	 */
-	public static function has_plan_on_record() {
+	public static function has_plan_on_record( $include_expired = true ) {
 		$feature = static::$feature_identifying_paid_plan;
 		$plan    = (array) get_option( Current_Plan::PLAN_OPTION, array() );
 
@@ -725,15 +757,22 @@ class Backup extends Hybrid_Product {
 		}
 
 		// An expired bundle stays the stored plan without listing its features, so match its family by slug.
-		$plan_slug = (string) ( $plan['product_slug'] ?? '' );
-		foreach ( array( 'jetpack_starter_', 'jetpack_security_', 'jetpack_complete', 'jetpack_pro_', 'jetpack_personal', 'jetpack_premium', 'jetpack_business' ) as $prefix ) {
-			if ( str_starts_with( $plan_slug, $prefix ) ) {
-				return true;
+		if ( $include_expired ) {
+			$plan_slug = (string) ( $plan['product_slug'] ?? '' );
+			foreach ( array( 'jetpack_starter_', 'jetpack_security_', 'jetpack_complete', 'jetpack_pro_', 'jetpack_personal', 'jetpack_premium', 'jetpack_business' ) as $prefix ) {
+				if ( str_starts_with( $plan_slug, $prefix ) ) {
+					return true;
+				}
 			}
 		}
 
 		foreach ( (array) Current_Plan::get_products() as $product ) {
-			$slug = (string) ( ( (array) $product )['product_slug'] ?? '' );
+			$product = (array) $product;
+			if ( ! $include_expired && ! empty( $product['expired'] ) ) {
+				continue;
+			}
+
+			$slug = (string) ( $product['product_slug'] ?? '' );
 
 			foreach ( static::get_paid_plan_product_slugs() as $paid_slug ) {
 				if ( false !== strpos( $slug, $paid_slug ) ) {

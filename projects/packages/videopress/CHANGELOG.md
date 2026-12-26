@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.70.0] - 2026-12-21
+### Added
+- Add a feature flag for AI chapter suggestions in the chapters editor, off by default. [#56345]
+- Chapters: Preview suggested chapters on the timeline before you accept them. [#56384]
+
+### Changed
+- Update package dependencies. [#56457]
+
+### Fixed
+- Onboarding modal: Remember the dismissal for each user, so it stays closed in every browser. [#56369]
+- VideoPress: Show SRT subtitle files in the subtitle upload file picker on macOS. [#56450]
+
+## [0.69.0] - 2026-12-18
+### Added
+- Add abilities that let AI agents read and update videos, set posters, and read and change the VideoPress settings. [#56243]
+
+### Fixed
+- Pricing: Show the same discount percentage as the upgrade screen in My Jetpack. [#56254]
+- Save a video's rating on the site when its details had no rating before. [#56243]
+- Tests: Ensure compatibility with WP 7.3+. [#56352]
+- Video block: Only show the "finish your video upload" notice when someone tries to save or publish during an upload, and stop "Save draft" from saving the post before the video is uploaded. [#56262]
+- VideoPress: Refuse uploads on WoA plans without VideoPress with the plan copy, not the free-plan limit. [#56298]
+
 ## [0.68.1] - 2026-12-17
 ### Fixed
 - Private videos: Count a video as part of a page only when the page itself displays it.
@@ -2522,6 +2545,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Created empty package [#24952]
 
+[0.70.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.69.0...v0.70.0
+[0.69.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.68.1...v0.69.0
 [0.68.1]: https://github.com/Automattic/jetpack-videopress/compare/v0.68.0...v0.68.1
 [0.68.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.67.0...v0.68.0
 [0.67.0]: https://github.com/Automattic/jetpack-videopress/compare/v0.66.1...v0.67.0

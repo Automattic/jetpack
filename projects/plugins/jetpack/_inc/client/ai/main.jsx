@@ -6,6 +6,7 @@
 
 import { AdminPage, JitmSlot } from '@automattic/jetpack-components';
 import { useConnectionErrorNotice } from '@automattic/jetpack-connection';
+import { getHeaderControlsSlot } from '@automattic/jetpack-my-jetpack/header-controls';
 import { useViewportMatch } from '@wordpress/compose';
 import { useDispatch } from '@wordpress/data';
 import {
@@ -728,6 +729,7 @@ export default function App() {
 			}
 			// The tab bar separates the header from the content.
 			showBottomBorder={ false }
+			globalControls={ getHeaderControlsSlot( 'jetpack-ai' ) }
 			apiRoot={ apiRoot }
 			apiNonce={ apiNonce }
 		>

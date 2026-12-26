@@ -36,11 +36,10 @@ class LCP_Analyzer {
 			->set_pending_pages( $pages )
 			->save();
 
-		// Start the analysis process
-		$this->request_analysis( $pages );
-
-		// Clear previous LCP analysis data from storage
-		$this->storage->clear();
+		// No new results follow a refused request, so keep the previous ones.
+		if ( $this->request_analysis( $pages ) ) {
+			$this->storage->clear();
+		}
 
 		return $this->state->get();
 	}
@@ -103,6 +102,7 @@ class LCP_Analyzer {
 	 * Request an analysis of the given pages, saving an error if the request is refused.
 	 *
 	 * @param array $pages Pages to analyze.
+	 * @return bool Whether the request was accepted.
 	 */
 	private function request_analysis( $pages ) {
 		$response = $this->analyze_pages( $pages );
@@ -112,7 +112,10 @@ class LCP_Analyzer {
 			// Some connection errors, such as `tokens_locked`, have no message.
 			$message = $response->get_error_message();
 			$this->state->set_error( $message ? $message : $response->get_error_code() )->save();
+			return false;
 		}
+
+		return true;
 	}
 
 	/**

@@ -13,15 +13,17 @@ use PHPUnit\Framework\Attributes\CoversFunction;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
- * Tests for website rendering accessibility in the Subscribe block.
+ * Tests for website rendering in the Subscribe block.
  *
  * @covers ::Automattic\Jetpack\Extensions\Subscriptions\get_element_styles_from_attributes
  * @covers ::Automattic\Jetpack\Extensions\Subscriptions\get_readable_text_color
  * @covers ::Automattic\Jetpack\Extensions\Subscriptions\render_for_website
+ * @covers ::Automattic\Jetpack\Extensions\Subscriptions\get_element_class_names_from_attributes
  */
 #[CoversFunction( 'Automattic\Jetpack\Extensions\Subscriptions\get_element_styles_from_attributes' )]
 #[CoversFunction( 'Automattic\Jetpack\Extensions\Subscriptions\get_readable_text_color' )]
 #[CoversFunction( 'Automattic\Jetpack\Extensions\Subscriptions\render_for_website' )]
+#[CoversFunction( 'Automattic\Jetpack\Extensions\Subscriptions\get_element_class_names_from_attributes' )]
 class Subscriptions_Block_Render_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 
@@ -267,6 +269,33 @@ class Subscriptions_Block_Render_Test extends WP_UnitTestCase {
 		$this->assertNotSame( $first_id, $second_id );
 		$this->assertSame( 1, $first_xpath->query( '//*[@id="' . $first_id . '"]' )->length );
 		$this->assertSame( 1, $second_xpath->query( '//*[@id="' . $second_id . '"]' )->length );
+	}
+
+	/**
+	 * The post-end wrapper class is added only for the automatic end-of-post placement.
+	 *
+	 * @dataProvider provide_app_source_cases
+	 *
+	 * @param array  $attributes Block attributes.
+	 * @param string $expected   Expected block_wrapper class list.
+	 */
+	#[DataProvider( 'provide_app_source_cases' )]
+	public function test_post_end_wrapper_class_matches_app_source( $attributes, $expected ) {
+		$classes = \Automattic\Jetpack\Extensions\Subscriptions\get_element_class_names_from_attributes( $attributes );
+		$this->assertSame( $expected, $classes['block_wrapper'] );
+	}
+
+	/**
+	 * Data provider for appSource wrapper class cases.
+	 *
+	 * @return array
+	 */
+	public static function provide_app_source_cases() {
+		return array(
+			'post-end placement'   => array( array( 'appSource' => 'subscribe-block-post-end' ), 'wp-block-jetpack-subscriptions__supports-newline wp-block-jetpack-subscriptions__post-end' ),
+			'default user block'   => array( array(), 'wp-block-jetpack-subscriptions__supports-newline' ),
+			'navigation placement' => array( array( 'appSource' => 'subscribe-block-navigation' ), 'wp-block-jetpack-subscriptions__supports-newline' ),
+		);
 	}
 
 	/**

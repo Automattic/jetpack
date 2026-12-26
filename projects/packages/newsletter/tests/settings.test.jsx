@@ -59,6 +59,7 @@ const emailBylineProps = { current: null };
 const emailContentProps = { current: null };
 const emailDefaultsProps = { current: null };
 const emailReplyToProps = { current: null };
+const emailTrackingProps = { current: null };
 const senderSettingsProps = { current: null };
 const newsletterCategoriesProps = { current: null };
 const newsletterProps = { current: null };
@@ -82,6 +83,10 @@ jest.mock( '../src/settings/sections', () => ( {
 	EmailReplyToSettingsSection: props => {
 		emailReplyToProps.current = props;
 		return <div data-testid="email-reply-to-settings-section" />;
+	},
+	EmailTrackingSection: props => {
+		emailTrackingProps.current = props;
+		return <div data-testid="email-tracking-section" />;
 	},
 	EmailSenderSettingsSection: props => {
 		senderSettingsProps.current = props;
@@ -137,6 +142,7 @@ const defaultSettings = {
 	jetpack_subscriptions_subscribe_navigation_enabled: false,
 	wpcom_featured_image_in_email: false,
 	wpcom_subscription_emails_use_excerpt: 'full',
+	wpcom_subscription_emails_only_track_if_allowed: false,
 	jetpack_gravatar_in_email: false,
 	jetpack_author_in_email: false,
 	jetpack_post_date_in_email: false,
@@ -157,6 +163,7 @@ describe( 'NewsletterSettingsApp', () => {
 		emailContentProps.current = null;
 		emailDefaultsProps.current = null;
 		emailReplyToProps.current = null;
+		emailTrackingProps.current = null;
 		senderSettingsProps.current = null;
 		newsletterCategoriesProps.current = null;
 		newsletterProps.current = null;
@@ -501,6 +508,256 @@ describe( 'NewsletterSettingsApp', () => {
 		} );
 	} );
 
+	describe( 'auto-save', () => {
+		beforeEach( () => {
+			useConnection.mockReturnValue( {
+				hasConnectedOwner: true,
+				isRegistered: true,
+				isUserConnected: true,
+			} );
+		} );
+
+		it( 'keeps an edit made while an auto-save was failing', async () => {
+			let failSave;
+			updateSettings.mockReturnValueOnce(
+				new Promise( ( resolve, reject ) => {
+					failSave = reject;
+				} )
+			);
+			render( <NewsletterSettingsApp /> );
+			await waitFor( () => expect( emailContentProps.current ).not.toBeNull() );
+
+			await act( async () => {
+				emailContentProps.current.onChange( { wpcom_featured_image_in_email: true } );
+			} );
+			await act( async () => {
+				senderSettingsProps.current.onChange( { jetpack_subscriptions_from_name: 'New sender' } );
+			} );
+			await act( async () => {
+				failSave( new Error( 'Network error' ) );
+			} );
+
+			expect( console ).toHaveErrored();
+			expect( emailContentProps.current.data.wpcom_featured_image_in_email ).toBe( false );
+			expect( senderSettingsProps.current.data.jetpack_subscriptions_from_name ).toBe(
+				'New sender'
+			);
+		} );
+
+		it( 'waits for one auto-save to finish before sending the next', async () => {
+			let finishSave;
+			updateSettings
+				.mockReturnValueOnce(
+					new Promise( resolve => {
+						finishSave = resolve;
+					} )
+				)
+				.mockResolvedValueOnce( {} );
+			render( <NewsletterSettingsApp /> );
+			await waitFor( () => expect( emailContentProps.current ).not.toBeNull() );
+
+			await act( async () => {
+				emailContentProps.current.onChange( { wpcom_featured_image_in_email: true } );
+			} );
+			await act( async () => {
+				emailContentProps.current.onChange( { wpcom_featured_image_in_email: false } );
+			} );
+			expect( updateSettings ).toHaveBeenCalledTimes( 1 );
+
+			await act( async () => {
+				finishSave( {} );
+			} );
+
+			expect( updateSettings ).toHaveBeenLastCalledWith( { wpcom_featured_image_in_email: false } );
+		} );
+
+		it.each( [
+			[ 'shows the last click when an earlier save fails', true, 'author' ],
+			[ 'goes back to the stored value when consecutive saves fail', false, 'no-reply' ],
+		] )( '%s for the same setting', async ( _label, secondSucceeds, expected ) => {
+			let failFirstSave;
+			updateSettings.mockReturnValueOnce(
+				new Promise( ( resolve, reject ) => {
+					failFirstSave = reject;
+				} )
+			);
+			if ( secondSucceeds ) {
+				updateSettings.mockResolvedValueOnce( {} );
+			} else {
+				updateSettings.mockRejectedValueOnce( new Error( 'Network error' ) );
+			}
+			render( <NewsletterSettingsApp /> );
+			await waitFor( () => expect( emailReplyToProps.current ).not.toBeNull() );
+
+			for ( const value of [ 'comment', 'author' ] ) {
+				await act( async () => {
+					emailReplyToProps.current.onChange( { jetpack_subscriptions_reply_to: value } );
+				} );
+			}
+			await act( async () => {
+				failFirstSave( new Error( 'Network error' ) );
+			} );
+
+			expect( console ).toHaveErrored();
+			expect( updateSettings ).toHaveBeenCalledTimes( 2 );
+			expect( emailReplyToProps.current.data.jetpack_subscriptions_reply_to ).toBe( expected );
+		} );
+
+		it( 'reverts to a value saved while unmounted when a later auto-save fails', async () => {
+			let finishFirstSave;
+			updateSettings
+				.mockReturnValueOnce(
+					new Promise( resolve => {
+						finishFirstSave = resolve;
+					} )
+				)
+				.mockRejectedValueOnce( new Error( 'Network error' ) );
+			const view = render( <NewsletterSettingsBody /> );
+			await waitFor( () => expect( emailContentProps.current ).not.toBeNull() );
+
+			await act( async () => {
+				emailContentProps.current.onChange( { wpcom_featured_image_in_email: true } );
+			} );
+			view.unmount();
+			await act( async () => {
+				finishFirstSave( {} );
+			} );
+
+			// Keep the remount refresh pending so revert relies on the updated saved baseline.
+			fetchSettings.mockReturnValueOnce( new Promise( () => {} ) );
+			render( <NewsletterSettingsBody /> );
+			await act( async () => {
+				emailContentProps.current.onChange( { wpcom_featured_image_in_email: false } );
+			} );
+
+			expect( console ).toHaveErrored();
+			expect( emailContentProps.current.data.wpcom_featured_image_in_email ).toBe( true );
+		} );
+
+		it.each( [
+			[ 'while unmounted', false ],
+			[ 'after returning to the settings tab', true ],
+		] )( 'reverts the setting when an auto-save fails %s', async ( _when, remountBeforeFail ) => {
+			let failSave;
+			updateSettings.mockReturnValueOnce(
+				new Promise( ( resolve, reject ) => {
+					failSave = reject;
+				} )
+			);
+			const view = render( <NewsletterSettingsBody /> );
+			await waitFor( () => expect( emailContentProps.current ).not.toBeNull() );
+
+			await act( async () => {
+				emailContentProps.current.onChange( { wpcom_featured_image_in_email: true } );
+			} );
+			view.unmount();
+
+			fetchSettings.mockReturnValueOnce( new Promise( () => {} ) );
+			if ( remountBeforeFail ) {
+				render( <NewsletterSettingsBody /> );
+			}
+			await act( async () => {
+				failSave( new Error( 'Network error' ) );
+			} );
+			if ( ! remountBeforeFail ) {
+				render( <NewsletterSettingsBody /> );
+			}
+
+			expect( console ).toHaveErrored();
+			expect( emailContentProps.current.data.wpcom_featured_image_in_email ).toBe( false );
+		} );
+
+		it( 'keeps the unload warning across a tab switch until an in-flight auto-save settles', async () => {
+			let finishSave;
+			updateSettings.mockReturnValueOnce(
+				new Promise( resolve => {
+					finishSave = resolve;
+				} )
+			);
+			const view = render( <NewsletterSettingsBody /> );
+			await waitFor( () => expect( emailContentProps.current ).not.toBeNull() );
+
+			await act( async () => {
+				emailContentProps.current.onChange( { wpcom_featured_image_in_email: true } );
+			} );
+			view.unmount();
+
+			fetchSettings.mockReturnValueOnce( new Promise( () => {} ) );
+			const onDirtyChange = jest.fn();
+			render( <NewsletterSettingsBody onDirtyChange={ onDirtyChange } /> );
+
+			expect( onDirtyChange ).toHaveBeenLastCalledWith( true );
+
+			await act( async () => {
+				finishSave( {} );
+			} );
+
+			expect( onDirtyChange ).toHaveBeenLastCalledWith( false );
+		} );
+
+		it( 'waits for an in-flight auto-save across a tab switch before refreshing or sending the next save', async () => {
+			let finishFirstSave;
+			updateSettings
+				.mockReturnValueOnce(
+					new Promise( resolve => {
+						finishFirstSave = resolve;
+					} )
+				)
+				.mockResolvedValueOnce( {} );
+			const view = render( <NewsletterSettingsBody /> );
+			await waitFor( () => expect( emailContentProps.current ).not.toBeNull() );
+
+			await act( async () => {
+				emailContentProps.current.onChange( { wpcom_featured_image_in_email: true } );
+			} );
+			view.unmount();
+
+			fetchSettings.mockReturnValueOnce( new Promise( () => {} ) );
+			render( <NewsletterSettingsBody /> );
+			await act( async () => {
+				emailBylineProps.current.onChange( { jetpack_author_in_email: true } );
+			} );
+
+			// Neither the remount refresh nor the second save runs before the first save finishes.
+			expect( fetchSettings ).toHaveBeenCalledTimes( 1 );
+			expect( updateSettings ).toHaveBeenCalledTimes( 1 );
+
+			await act( async () => {
+				finishFirstSave( {} );
+			} );
+
+			expect( fetchSettings ).toHaveBeenCalledTimes( 2 );
+			expect( updateSettings ).toHaveBeenNthCalledWith( 2, { jetpack_author_in_email: true } );
+		} );
+
+		it( 'keeps an auto-save made while a background refresh is in flight', async () => {
+			let finishRefresh;
+			updateSettings.mockResolvedValueOnce( {} );
+			const view = render( <NewsletterSettingsBody /> );
+			await waitFor( () => expect( emailBylineProps.current ).not.toBeNull() );
+			view.unmount();
+
+			fetchSettings.mockReturnValueOnce(
+				new Promise( resolve => {
+					finishRefresh = resolve;
+				} )
+			);
+			render( <NewsletterSettingsBody /> );
+
+			await act( async () => {
+				emailBylineProps.current.onChange( { jetpack_author_in_email: true } );
+			} );
+			await act( async () => {
+				finishRefresh( {
+					...defaultSettings,
+					jetpack_author_in_email: false,
+				} );
+			} );
+
+			expect( emailBylineProps.current.data.jetpack_author_in_email ).toBe( true );
+		} );
+	} );
+
 	describe( 'save notices', () => {
 		beforeEach( () => {
 			useConnection.mockReturnValue( {
@@ -545,6 +802,13 @@ describe( 'NewsletterSettingsApp', () => {
 				{ jetpack_subscriptions_reply_to: 'author' },
 				'Reply-to settings saved',
 				false,
+			],
+			[
+				'email tracking',
+				emailTrackingProps,
+				{ wpcom_subscription_emails_only_track_if_allowed: true },
+				'Email tracking saved',
+				true,
 			],
 		] )(
 			'names %s after auto-save',

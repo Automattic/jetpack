@@ -100,6 +100,7 @@ class Settings_Test extends BaseTestCase {
 		remove_all_filters( 'home_url' );
 		remove_all_filters( 'jetpack_feature_flag_enabled' );
 		remove_all_filters( 'jetpack_feature_flag_enabled_' . Settings::OVERVIEW_FEATURE_FLAG );
+		remove_all_filters( 'jetpack_feature_flag_enabled_' . Settings::CUSTOM_REPLY_TO_FEATURE_FLAG );
 		remove_all_filters( 'jetpack_feature_flag_enabled_' . Settings::FORM_RULES_FEATURE_FLAG );
 		Feature_Flags::reset();
 
@@ -373,6 +374,65 @@ class Settings_Test extends BaseTestCase {
 		$data = ( new Settings() )->add_script_data( array() );
 
 		$this->assertFalse( $data['newsletter']['overviewEnabled'] );
+	}
+
+	/**
+	 * Test that script data exposes the custom reply-to flag, off unless forced on.
+	 *
+	 * @param bool $force_on Whether to force the flag on by filter.
+	 * @dataProvider provide_custom_reply_to_flag_states
+	 */
+	#[DataProvider( 'provide_custom_reply_to_flag_states' )]
+	public function test_add_script_data_exposes_custom_reply_to_flag( $force_on ) {
+		Settings::register_feature_flags();
+		if ( $force_on ) {
+			add_filter( 'jetpack_feature_flag_enabled_' . Settings::CUSTOM_REPLY_TO_FEATURE_FLAG, '__return_true' );
+		}
+
+		$data = ( new Settings() )->add_script_data( array() );
+
+		$this->assertSame( $force_on, $data['newsletter']['customReplyToEnabled'] );
+	}
+
+	/**
+	 * Test that script data carries the stored reply-to address only when it's a valid email.
+	 *
+	 * @param mixed  $stored   Stored option value.
+	 * @param string $expected Expected script data value.
+	 * @dataProvider provide_stored_reply_to_emails
+	 */
+	#[DataProvider( 'provide_stored_reply_to_emails' )]
+	public function test_add_script_data_exposes_stored_reply_to_email( $stored, $expected ) {
+		update_option( 'jetpack_subscriptions_reply_to_email', $stored );
+
+		$data = ( new Settings() )->add_script_data( array() );
+
+		delete_option( 'jetpack_subscriptions_reply_to_email' );
+		$this->assertSame( $expected, $data['newsletter']['replyToEmail'] );
+	}
+
+	/**
+	 * Stored reply-to address values.
+	 *
+	 * @return array
+	 */
+	public static function provide_stored_reply_to_emails() {
+		return array(
+			'valid'   => array( 'hello@example.com', 'hello@example.com' ),
+			'invalid' => array( 'not-an-email', '' ),
+		);
+	}
+
+	/**
+	 * Custom reply-to flag states.
+	 *
+	 * @return array
+	 */
+	public static function provide_custom_reply_to_flag_states() {
+		return array(
+			'default' => array( false ),
+			'forced'  => array( true ),
+		);
 	}
 
 	/**
@@ -712,6 +772,7 @@ class Settings_Test extends BaseTestCase {
 	 * It registers the screen alias on `admin_enqueue_scripts` as the easy-to-observe side effect.
 	 */
 	public function test_maybe_load_wp_build_short_circuits_off_newsletter_admin_request() {
+		$this->connect_site_with_subscriptions();
 		unset( $_GET['page'] );
 
 		Settings::maybe_load_wp_build();
@@ -727,6 +788,7 @@ class Settings_Test extends BaseTestCase {
 	 * registering the screen alias even on the Newsletter admin page.
 	 */
 	public function test_maybe_load_wp_build_short_circuits_when_modernization_disabled() {
+		$this->connect_site_with_subscriptions();
 		add_filter( Settings::MODERNIZATION_FILTER, '__return_false' );
 		set_current_screen( 'dashboard' );
 		$_GET['page'] = 'jetpack-newsletter';
@@ -739,7 +801,16 @@ class Settings_Test extends BaseTestCase {
 		);
 	}
 
+	public function test_maybe_load_wp_build_skips_the_build_when_the_module_is_off() {
+		$this->enter_newsletter_admin_request();
+
+		Settings::maybe_load_wp_build();
+
+		$this->assertFalse( has_action( 'admin_enqueue_scripts', array( Settings::class, 'alias_screen_id_for_wp_build' ) ) );
+	}
+
 	public function test_maybe_load_wp_build_hooks_the_screen_alias_around_the_generated_check() {
+		$this->connect_site_with_subscriptions();
 		$this->enter_newsletter_admin_request();
 
 		Settings::maybe_load_wp_build();
@@ -750,6 +821,7 @@ class Settings_Test extends BaseTestCase {
 	}
 
 	public function test_screen_id_is_restored_after_admin_enqueue_scripts() {
+		$this->connect_site_with_subscriptions();
 		$this->enter_newsletter_admin_request();
 
 		Settings::maybe_load_wp_build();

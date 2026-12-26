@@ -254,7 +254,7 @@ class SiteStatsComponent extends Component {
 								}
 								onChange={ this.handleStatsOptionToggle( 'admin_bar' ) }
 								label={ __(
-									'Include a small chart in your admin bar with a 48-hour traffic snapshot',
+									'Include a small chart in your admin bar with your daily views for the last 7 days',
 									'jetpack'
 								) }
 							/>

@@ -77,6 +77,18 @@ export interface LeaderboardChartProps extends Pick<
 	figureColumns?: LeaderboardFigureColumn[];
 
 	/**
+	 * Column headings, drawn as the first row of the grid so each lines up with its column. The
+	 * figure columns are headed by their `label`. Hidden from screen readers, which read the
+	 * figure labels in each row instead.
+	 */
+	headings?: {
+		/** Heads the labels and bars, e.g. "Referrers". */
+		label: ReactNode;
+		/** Heads the values, e.g. "Views". */
+		value: ReactNode;
+	};
+
+	/**
 	 * Whether the chart is in loading state
 	 */
 	loading?: boolean;

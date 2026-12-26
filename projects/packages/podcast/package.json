@@ -1,6 +1,6 @@
 {
 	"name": "@automattic/jetpack-podcast",
-	"version": "2.3.3",
+	"version": "2.4.0",
 	"private": true,
 	"description": "Jetpack Podcast functionality (Simple and Atomic only).",
 	"homepage": "https://github.com/Automattic/jetpack/tree/HEAD/projects/packages/podcast/#readme",
@@ -68,7 +68,7 @@
 		"clsx": "2.1.1",
 		"react": "19.3.0",
 		"react-dom": "19.3.0",
-		"webpack": "5.113.0",
+		"webpack": "5.114.1",
 		"webpack-cli": "7.2.1"
 	},
 	"devDependencies": {

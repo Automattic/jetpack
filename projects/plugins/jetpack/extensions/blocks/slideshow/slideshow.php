@@ -32,6 +32,22 @@ function register_block() {
 add_action( 'init', __NAMESPACE__ . '\register_block' );
 
 /**
+ * Load the initializer when a later page of full posts may contain the first slideshow.
+ *
+ * @param string $content Rendered Blog Posts block.
+ * @param array  $block   Parsed block.
+ * @return string
+ */
+function load_paginated_slideshow_assets( $content, $block ) {
+	if ( ! empty( $block['attrs']['showFullContent'] ) && str_contains( $content, 'has-more-button' ) ) {
+		\Jetpack_Gutenberg::load_assets_as_required( __DIR__ );
+	}
+
+	return $content;
+}
+add_filter( 'render_block_a8c/blog-posts', __NAMESPACE__ . '\load_paginated_slideshow_assets', 10, 2 );
+
+/**
  * Slideshow block registration/dependency declaration.
  *
  * The heavy render implementation lives in render.php and is only loaded when

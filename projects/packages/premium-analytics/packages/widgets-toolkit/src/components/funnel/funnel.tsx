@@ -18,6 +18,7 @@ import {
 	type WidgetStateError,
 } from '../widget-state';
 import { buildFunnelChartData, type FunnelStepInput } from './build-funnel-chart-data';
+import { FunnelSkeleton } from './funnel-skeleton';
 import styles from './funnel.module.scss';
 import type { DataFormat, WidgetStatus } from '../../types';
 
@@ -116,6 +117,7 @@ export function Funnel( {
 			isEmpty={ ! steps[ 0 ]?.value }
 			error={ errorState }
 			empty={ empty }
+			renderLoading={ <FunnelSkeleton /> }
 		>
 			<ConversionFunnelChart
 				className={ styles.chart }

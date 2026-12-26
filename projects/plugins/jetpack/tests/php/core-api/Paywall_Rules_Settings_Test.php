@@ -5,6 +5,7 @@
  * @package automattic/jetpack
  */
 
+use Automattic\Jetpack\Status\Cache as Status_Cache;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 require_once dirname( __DIR__ ) . '/lib/Jetpack_REST_TestCase.php';
@@ -41,6 +42,27 @@ class Paywall_Rules_Settings_Test extends Jetpack_REST_TestCase {
 	public function tear_down() {
 		$this->reset_paywall_plan();
 		parent::tear_down();
+	}
+
+	public function test_card_offers_only_monthly_tiers_and_preserves_them_after_downgrade() {
+		$monthly = $this->create_plan();
+		$this->create_plan( '1 year' );
+		$script = array( 'newsletter' => array( 'setupPaymentPlansUrl' => 'plans' ) );
+		Status_Cache::set( 'is_woa_site', true );
+		try {
+			$data = apply_filters( 'jetpack_admin_js_script_data', $script )['newsletter']['paywallRules'];
+			$this->assertTrue( $data['canEdit'] );
+			$this->assertSame( array( $monthly ), array_column( $data['tiers'], 'id' ) );
+
+			$this->set_eligible( false );
+			$data['canEdit'] = false;
+			$this->assertSame( $data, apply_filters( 'jetpack_admin_js_script_data', $script )['newsletter']['paywallRules'] );
+
+			wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+			$this->assertArrayNotHasKey( 'paywallRules', apply_filters( 'jetpack_admin_js_script_data', $script )['newsletter'] );
+		} finally {
+			Status_Cache::clear();
+		}
 	}
 
 	public static function apis() {
@@ -116,6 +138,34 @@ class Paywall_Rules_Settings_Test extends Jetpack_REST_TestCase {
 	 * @dataProvider apis
 	 */
 	#[DataProvider( 'apis' )]
+	public function test_unreadable_rules_leave_other_settings_available( $api ) {
+		add_filter( 'pre_option_' . self::OPTION, static fn() => new WP_Error( 'paywall_rules_unavailable' ) );
+		$settings = $this->request( $api );
+		$this->assertArrayNotHasKey( self::OPTION, $settings );
+		$this->assertArrayHasKey( 'jetpack_subscribe_overlay_enabled', $settings );
+	}
+
+	public function test_settings_use_one_revision_during_an_overlapping_save() {
+		$rules = $this->conflicting_rules();
+		$reads = array( $rules, array(), array( self::RULE ) );
+		add_filter(
+			'pre_option_' . self::OPTION,
+			static function () use ( &$reads ) {
+				return array_shift( $reads ) ?? array();
+			},
+			1
+		);
+
+		$state = $this->request( 'v4' )[ self::OPTION ];
+		$this->assertSame( $rules, $state['rules'] );
+		$this->assertSame( md5( maybe_serialize( $rules ) ), $state['revision'] );
+		$this->assertSame( array( array( 0, 1 ) ), $state['conflicts'] );
+	}
+
+	/**
+	 * @dataProvider apis
+	 */
+	#[DataProvider( 'apis' )]
 	public function test_read_save_and_reject_stale_revision( $api ) {
 		$first = $this->request( $api )[ self::OPTION ];
 		$this->assertSame( array(), $first['rules'] );
@@ -130,6 +180,7 @@ class Paywall_Rules_Settings_Test extends Jetpack_REST_TestCase {
 		$edited            = array_reverse( $saved['rules'] );
 		$edited[0]['name'] = 'Renamed';
 		$this->assertSame( $edited, $this->request( $api, $this->payload( $edited ) )[ self::OPTION ]['rules'] );
+		wp_cache_set( self::OPTION, maybe_serialize( $first['rules'] ), 'options' );
 		$error = $this->request( $api, $input, 409 );
 		$this->assertSame( 'paywall_rules_changed', $error['code'] ?? $error['error'] );
 		$this->assertSame( $edited, $this->request( $api )[ self::OPTION ]['rules'] );
@@ -256,11 +307,7 @@ class Paywall_Rules_Settings_Test extends Jetpack_REST_TestCase {
 		$this->assertSame( array(), Jetpack_Memberships_Paywall_Rules::get() );
 	}
 
-	/**
-	 * @dataProvider apis
-	 */
-	#[DataProvider( 'apis' )]
-	public function test_conflict_returns_both_rule_indexes( $api ) {
+	private function conflicting_rules() {
 		self::factory()->post->create();
 		$rules = array();
 		foreach ( array( 'USD', 'EUR' ) as $currency ) {
@@ -270,7 +317,15 @@ class Paywall_Rules_Settings_Test extends Jetpack_REST_TestCase {
 				'tier_id' => $this->create_plan( '1 month', $currency ),
 			);
 		}
-		$error = $this->request( $api, $this->payload( $rules ), 400 );
+		return $rules;
+	}
+
+	/**
+	 * @dataProvider apis
+	 */
+	#[DataProvider( 'apis' )]
+	public function test_conflict_returns_both_rule_indexes( $api ) {
+		$error = $this->request( $api, $this->payload( $this->conflicting_rules() ), 400 );
 		$this->assertSame( 'paywall_rules_currency_conflict', $error['code'] ?? $error['error'] );
 		$this->assertSame( array( 0, 1 ), $error['data']['rules'] );
 		$this->assertSame( array(), Jetpack_Memberships_Paywall_Rules::get() );

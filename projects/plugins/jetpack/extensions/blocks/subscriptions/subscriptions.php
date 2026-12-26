@@ -26,6 +26,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 require_once __DIR__ . '/class-jetpack-subscription-site.php';
 require_once __DIR__ . '/constants.php';
+require_once __DIR__ . '/paywall-access.php';
 require_once JETPACK__PLUGIN_DIR . 'modules/subscriptions/class-jetpack-subscriber-data.php';
 require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/_inc/subscription-service/include.php';
 
@@ -137,22 +138,9 @@ function register_block() {
 		)
 	);
 
-	if ( \Jetpack_Memberships_Paywall_Rules::is_enabled() ) {
-		register_post_meta(
-			'post',
-			META_NAME_FOR_POST_ACCESS_SET_BY_HAND,
-			array(
-				'show_in_rest'  => true,
-				'single'        => true,
-				'type'          => 'boolean',
-				/* translators: Keep the quoted values and meta keys in English. */
-				'description'   => __( 'True when the creator picked this post\'s _jetpack_newsletter_access and _jetpack_newsletter_tier_id by hand, so site-wide paywall rules do not apply to it. False or unset means a paywall rule that covers the post decides who can read it. Set it only for a choice the creator made for this post.', 'jetpack' ),
-				'auth_callback' => function () {
-					return wp_get_current_user()->has_cap( 'edit_posts' );
-				},
-			)
-		);
-	}
+	register_manual_access_meta();
+	add_action( 'rest_api_init', __NAMESPACE__ . '\register_paywall_access' );
+	add_action( 'restapi_theme_init', __NAMESPACE__ . '\register_paywall_access', 20 );
 
 	register_post_meta(
 		'post',
@@ -200,6 +188,16 @@ function register_block() {
 
 	// Hide existing comments
 	add_filter( 'get_comment', __NAMESPACE__ . '\maybe_gate_existing_comments' );
+	add_action(
+		'xmlrpc_call',
+		static function ( $method ) {
+			if ( 'wp.getComments' === $method ) {
+				add_action( 'metadata_lazyloader_queued_objects', __NAMESPACE__ . '\prime_xmlrpc_comment_posts', 10, 2 );
+			} else {
+				remove_action( 'metadata_lazyloader_queued_objects', __NAMESPACE__ . '\prime_xmlrpc_comment_posts' );
+			}
+		}
+	);
 	add_filter( 'comment_feed_join', __NAMESPACE__ . '\remember_comment_feed_join', PHP_INT_MAX, 2 );
 	add_filter( 'comment_feed_where', __NAMESPACE__ . '\exclude_gated_comments_from_feed', 10, 2 );
 
@@ -626,6 +624,7 @@ function get_element_class_names_from_attributes( $attributes ) {
 			'wp-block-jetpack-subscriptions__supports-newline' => true,
 			'wp-block-jetpack-subscriptions__use-newline' => (bool) get_attribute( $attributes, 'buttonOnNewLine' ),
 			'wp-block-jetpack-subscriptions__show-subs'   => (bool) get_attribute( $attributes, 'showSubscribersTotal' ),
+			'wp-block-jetpack-subscriptions__post-end'    => 'subscribe-block-post-end' === get_attribute( $attributes, 'appSource' ),
 		)
 	);
 
@@ -1547,6 +1546,30 @@ function maybe_close_comments( $default_comments_open, $post_id ) {
 
 	require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships.php';
 	return Jetpack_Memberships::user_can_view_post( (int) $post_id );
+}
+
+/**
+ * WP_Comment_Query queues comment metadata before get_comment() checks access, but primes posts afterwards.
+ *
+ * @since 16.6
+ * @param int[]  $ids  Queued object IDs.
+ * @param string $type Object type.
+ */
+function prime_xmlrpc_comment_posts( $ids, $type ) {
+	if ( 'comment' !== $type ) {
+		return;
+	}
+	remove_action( 'metadata_lazyloader_queued_objects', __FUNCTION__ );
+	// A single comment already costs one post lookup.
+	if ( count( $ids ) < 2 || is_reading_comments_in_background() ) {
+		return;
+	}
+
+	_prime_comment_caches( $ids, false );
+	$post_ids = array_unique( array_column( wp_cache_get_multiple( $ids, 'comment' ), 'comment_post_ID' ) );
+	if ( $post_ids ) {
+		_prime_post_caches( $post_ids, \Jetpack_Memberships_Paywall_Rules::is_enabled(), true );
+	}
 }
 
 /**

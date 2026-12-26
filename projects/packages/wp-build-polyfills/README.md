@@ -92,7 +92,7 @@ Use the build's `wpPlugin.name` for `prefix`. For `slug`, use the `id` of an obj
 
 - **Backdrop color.** `@wordpress/admin-ui` only knows Core's color schemes and paints a near-black backdrop for WordPress.com and third-party ones. A script on `in_admin_header` samples the `#adminmenuback` background into `--wp-build-admin-menu-background`, which a stylesheet on `admin_head` applies.
 - **First paint.** The same stylesheet paints the backdrop and a stage-shaped panel on the empty app container, so the page does not flash white before boot mounts.
-- **Cross-document view transitions.** Where Core enables them, a render-blocking deferred script on `admin_head` holds a wp-build page's first render until its admin menu has parsed, and boot's surfaces are unnamed while the page leaves so they do not zoom or slide over the next one.
+- **Cross-document view transitions.** Where Core enables them, a render-blocking deferred script on `admin_head` holds a wp-build page's first render until its admin menu has parsed, and boot's surfaces are unnamed on both pages during the transition so they do not zoom or slide.
 
 It lives here because this package is the one runtime every wp-build page already loads, and it is temporary until wp-build or boot ship the same behavior.
 

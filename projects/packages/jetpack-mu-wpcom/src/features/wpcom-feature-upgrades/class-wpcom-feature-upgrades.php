@@ -35,7 +35,7 @@ class WPCOM_Feature_Upgrades {
 		'monetize'         => self::MONETIZE_PLAN_FEATURE,
 		// Calypso lists no podcasting feature, and every plan above Personal grants it, so the flow offers them all.
 		'podcast'          => '',
-		'social'           => 'republicize',
+		'social'           => 'social-enhanced-publishing',
 		'videopress'       => 'videopress',
 	);
 

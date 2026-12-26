@@ -65,3 +65,27 @@
 .jetpack-newsletter__csv-dropzone-input {
 	display: none;
 }
+
+// Float the category list over the form. Inline, it collapses on mouse-down and
+// moves the control being clicked before mouse-up, so the click is lost.
+.jetpack-newsletter__categories-input {
+	position: relative;
+
+	.components-form-token-field__suggestions-list {
+		position: absolute;
+		z-index: 1;
+		inset-block-start: calc(100% + var(--wpds-dimension-gap-xs));
+		inset-inline: calc(-1 * var(--wpds-border-width-xs));
+		box-sizing: border-box;
+		border: var(--wpds-border-width-xs) solid var(--wpds-color-stroke-surface-neutral-strong);
+		border-radius: var(--wpds-border-radius-sm);
+		background: var(--wpds-color-background-surface-neutral-strong);
+		box-shadow: none;
+	}
+
+	// FormTokenField keeps the list open after blur while there is typed text.
+	// Pressing the list's scrollbar also blurs the field, hence the hover check.
+	&:not(.is-active) .components-form-token-field__suggestions-list:not(:hover) {
+		display: none;
+	}
+}

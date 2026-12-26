@@ -6,6 +6,7 @@ const mockInsertBlocks = jest.fn();
 const mockSetAccess = jest.fn();
 let mockJetpackData = {};
 let mockPaidSetUp = false;
+let mockLockedPaywall = false;
 let mockCommands = [];
 
 jest.mock( '@automattic/jetpack-shared-extension-utils', () => ( {
@@ -23,9 +24,9 @@ jest.mock( '@wordpress/commands', () => ( {
 jest.mock( '@wordpress/data', () => {
 	const selectors = {
 		getBlockCount: () => 2,
-		getBlocksByName: () => [],
+		getBlocksByName: () => ( mockLockedPaywall ? [ 'paywall' ] : [] ),
 		canInsertBlockType: () => true,
-		canRemoveBlock: () => true,
+		canRemoveBlock: () => ! mockLockedPaywall,
 		getConnectUrl: () => ( mockPaidSetUp ? null : 'https://example.com/connect-stripe' ),
 		getNewsletterTierProducts: () => ( mockPaidSetUp ? [ { id: 1 } ] : [] ),
 		getCurrentPostType: () => 'post',
@@ -73,6 +74,17 @@ describe( 'CommandPalette', () => {
 		jest.clearAllMocks();
 		mockJetpackData = {};
 		mockPaidSetUp = false;
+		mockLockedPaywall = false;
+	} );
+
+	test( 'does not make the post public when the Paywall block is locked', async () => {
+		mockLockedPaywall = true;
+		render( <CommandPalette /> );
+		const everyone = mockCommands.find( c => c.name === 'jetpack/subscriptions-access-everyone' );
+		await act( async () => everyone.callback( { close: jest.fn() } ) );
+
+		expect( mockSetAccess ).not.toHaveBeenCalled();
+		expect( notices() ).toEqual( [ 'Remove the Paywall block before choosing Everyone.' ] );
 	} );
 
 	test( 'limits the post to paid subscribers and adds a paywall once paid subscribers is set up', async () => {

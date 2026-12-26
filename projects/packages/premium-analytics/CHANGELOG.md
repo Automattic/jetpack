@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.23.1] - 2026-12-21
+### Changed
+- AI tab: Split Bot activity into AI and Other sections, each with its total and its groups sorted by requests, and rename Other known bots to Identified bots. [#56291]
+
+### Removed
+- Settings: Stop naming Arqam360 Cookie Consent Banner in the visitor consent card, now that it is closed on WordPress.org. [#56358]
+
+### Fixed
+- Error reporting: Stop logging the cancellation of a data request as an error. [#56359]
+- Leaderboards: Line the column headings up with their figures. [#56264]
+
+## [0.23.0] - 2026-12-18
+### Added
+- Report data policy: Apply the policy a dashboard section or a single-report page declares to its date controls and its URLs. [#55989]
+
+### Changed
+- AI tab: Stop checking the stats-ai-tab-opt-out feature. WordPress.com now opts a site out by withholding the stats-ai-tab feature. [#56259]
+- Unlock UTM, device, and region and city stats for free sites connected after the new Stats pricing launches. [#56292]
+
 ## [0.22.0] - 2026-12-16
 ### Added
 - AI tab: Hide the AI and bot traffic surfaces on sites that WordPress.com opts out with the stats-ai-tab-opt-out feature. [#56192]
@@ -962,6 +981,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - VideoPress: Add a video detail page with plays leaderboard, video highlights, and embed locations. [#50311] [#50536]
 - WordAds: Add widgets for ads served, average CPM and revenue over time, all-time earnings highlights, and earnings, sponsored content and adjustments history. [#50314] [#50490]
 
+[0.23.1]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.23.0...0.23.1
+[0.23.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.22.0...0.23.0
 [0.22.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.21.1...0.22.0
 [0.21.1]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.21.0...0.21.1
 [0.21.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.20.0...0.21.0

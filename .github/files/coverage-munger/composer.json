@@ -1,6 +1,8 @@
 {
+	"description": "Code to munge and combine coverage files.",
+	"license": "GPL-2.0-or-later",
 	"require-dev": {
-		"yoast/phpunit-polyfills": "^4.0.0",
-		"phpunit/phpcov": "*"
+		"phpunit/phpcov": "*",
+		"yoast/phpunit-polyfills": "^4.0.0"
 	}
 }

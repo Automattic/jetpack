@@ -1,6 +1,16 @@
 @use "../../shared/styles/jetpack-variables";
 @use "../../shared/styles/align";
 
+// Zero specificity lets theme input styles win; matches the Contact Form field.
+:where(.wp-block-jetpack-mailchimp input[type="email"]) {
+	padding: var(--wpds-dimension-padding-lg);
+	font: inherit;
+	border-width: var(--wpds-border-width-xs);
+	border-style: solid;
+	border-color: var(--wpds-color-stroke-interactive-neutral);
+	border-radius: 0;
+}
+
 .wp-block-jetpack-mailchimp {
 
 	&.is-processing {

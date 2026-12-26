@@ -402,37 +402,18 @@ class AI_Launchpad_Task_Registry_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * On a Simple site, which has no core plugin-install.php, the discovery CTA finds the plugin where the
-	 * Plugins menu leads. Runs in a separate process so IS_WPCOM does not leak.
+	 * On a Simple site, which has no core plugin-install.php, the discovery CTA finds the plugin in Add
+	 * Plugins. Runs in a separate process so IS_WPCOM does not leak.
 	 *
-	 * @param string $admin_interface The `wpcom_admin_interface` option.
-	 * @param bool   $add_plugins     Whether the CTA is wp-admin's Add Plugins search rather than Calypso.
-	 * @dataProvider provide_simple_admin_interfaces
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 */
-	#[DataProvider( 'provide_simple_admin_interfaces' )]
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_plugin_discovery_ctas_follow_the_admin_interface_on_simple( $admin_interface, $add_plugins ) {
+	public function test_plugin_discovery_ctas_lead_to_add_plugins_on_simple() {
 		define( 'IS_WPCOM', true );
-		update_option( 'wpcom_admin_interface', $admin_interface );
 
-		$expected = $add_plugins
-			? admin_url( 'plugins.php?page=wpcom-install-plugin&s=sensei-lms&tab=search&type=term' )
-			: '/plugins/sensei-lms/' . rawurlencode( wpcom_get_site_slug() );
+		$expected = admin_url( 'plugins.php?page=wpcom-install-plugin&s=sensei-lms&tab=search&type=term' );
 		$this->assertSame( $expected, $this->build_card( 'install_sensei_lms', '' )['calypso_path'] );
-	}
-
-	/**
-	 * Admin interfaces for test_plugin_discovery_ctas_follow_the_admin_interface_on_simple.
-	 *
-	 * @return array
-	 */
-	public static function provide_simple_admin_interfaces() {
-		return array(
-			'Classic: Add Plugins' => array( 'wp-admin', true ),
-			'Default: Calypso'     => array( 'calypso', false ),
-		);
 	}
 }

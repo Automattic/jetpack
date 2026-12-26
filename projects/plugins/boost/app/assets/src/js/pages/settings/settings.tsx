@@ -14,7 +14,7 @@ import MinifyCss from '$features/minify-css/minify-css';
 import MinifyJs from '$features/minify-js/minify-js';
 import PageCacheModule from '$features/page-cache/page-cache';
 import RenderBlockingJs from '$features/render-blocking-js/render-blocking-js';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { recordBoostEvent } from '$lib/utils/analytics';
 import { useSettingsExposure, useSettingsVisit } from '$lib/utils/use-settings-exposure';
 import type { SettingsGroup } from '$lib/utils/use-settings-exposure';
@@ -29,6 +29,8 @@ const Group = ( {
 	summary,
 	icon,
 	defaultOpen = true,
+	open: controlledOpen,
+	onOpenChange,
 	children,
 }: {
 	group: SettingsGroup;
@@ -38,18 +40,25 @@ const Group = ( {
 	summary?: ReactNode;
 	icon: ComponentProps< typeof Icon >[ 'icon' ];
 	defaultOpen?: boolean;
+	open?: boolean;
+	onOpenChange?: ( open: boolean ) => void;
 	children: ReactNode;
 } ) => {
 	const header = useRef< HTMLHeadingElement >( null );
 	const openState = useRef( defaultOpen );
+	useEffect( () => {
+		openState.current = controlledOpen ?? openState.current;
+	}, [ controlledOpen ] );
 	useSettingsExposure( header, { visit, group, open: openState } );
 
 	return (
 		<CollapsibleCard.Root
 			defaultOpen={ defaultOpen }
+			open={ controlledOpen }
 			// WordPress forwards Base UI event details, but its callback type omits them.
 			onOpenChange={ ( open, eventDetails?: { reason: string } ) => {
 				openState.current = open;
+				onOpenChange?.( open );
 				if ( eventDetails?.reason === 'trigger-press' ) {
 					recordBoostEvent( 'settings_group_toggle', { group, status: open ? 'open' : 'close' } );
 				}
@@ -82,7 +91,13 @@ const Group = ( {
 	);
 };
 
-const Settings = ( { active = true }: { active?: boolean } ) => {
+type SettingsProps = {
+	active?: boolean;
+	pageLoadingOpen?: boolean;
+	onPageLoadingOpenChange?: ( open: boolean ) => void;
+};
+
+const Settings = ( { active = true, pageLoadingOpen, onPageLoadingOpenChange }: SettingsProps ) => {
 	const summary = useCornerstoneSummary();
 	const section = useRef< HTMLDivElement >( null );
 	const visit = useSettingsVisit( active );
@@ -114,6 +129,8 @@ const Settings = ( { active = true }: { active?: boolean } ) => {
 					'jetpack-boost'
 				) }
 				icon={ pending }
+				open={ pageLoadingOpen }
+				onOpenChange={ onPageLoadingOpenChange }
 			>
 				<CriticalCssModule />
 				<CloudCssModule />

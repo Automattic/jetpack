@@ -21,20 +21,6 @@ class Help_Center {
 	const PACKAGE_VERSION = '0.5.0';
 
 	/**
-	 * ExPlat experiment behind the "Get Help" label and the chat-forward opening.
-	 *
-	 * @var string
-	 */
-	const GET_HELP_EXPERIMENT = 'calypso_help_center_get_help_chat_forward';
-
-	/**
-	 * Variation of GET_HELP_EXPERIMENT that gets both changes.
-	 *
-	 * @var string
-	 */
-	const GET_HELP_VARIATION = 'treatment';
-
-	/**
 	 * WordPress.com page that runs the Help Center of a WoA site, in the frame and in the window.
 	 *
 	 * @var string
@@ -68,13 +54,6 @@ class Help_Center {
 	 * @var string|null
 	 */
 	private $new_logged_out_interactions_bot_slug;
-
-	/**
-	 * Memoized result of should_show_get_help_label() for this request.
-	 *
-	 * @var bool|null
-	 */
-	private $show_get_help_label = null;
 
 	/**
 	 * Whether the current site is a support site.
@@ -338,19 +317,6 @@ class Help_Center {
 			$version
 		);
 
-		// The bundle stylesheet sizes the item for an icon alone; a labelled item lays out as a row.
-		wp_add_inline_style(
-			'help-center-' . $variant . '-style',
-			'#wpadminbar #wp-toolbar #wp-admin-bar-help-center .help-center-entry-label{display:none;padding-inline-start:6px;white-space:nowrap;}'
-			. '@media (min-width:783px){'
-			. '#wpadminbar #wp-toolbar #wp-admin-bar-help-center .help-center-entry-label{display:block;}'
-			. '#wpadminbar #wp-toolbar #wp-admin-bar-help-center.has-help-entry-label{width:auto;}'
-			. '#wpadminbar #wp-toolbar #wp-admin-bar-help-center.has-help-entry-label>.ab-item{display:flex;align-items:center;padding:0 11px;}'
-			. '#wpadminbar #wp-toolbar #wp-admin-bar-help-center.has-help-entry-label>.ab-item>span:first-child{display:flex;}'
-			. '#wpadminbar #wp-toolbar #wp-admin-bar-help-center.has-help-entry-label svg{position:static;float:none;margin:0;padding:4px 0;}'
-			. '}'
-		);
-
 		// Core recolours admin bar icons through `.ab-icon::before`, which only reaches the
 		// dashicon font. This icon is an SVG, so it has to follow the item's colour itself.
 		wp_add_inline_style(
@@ -400,81 +366,6 @@ class Help_Center {
 				$version
 			);
 		}
-	}
-
-	/**
-	 * Whether the current user is in the treatment of the "Get Help" label experiment.
-	 *
-	 * Assigns (rendering the entry point is the exposure) and caches per user for an hour.
-	 *
-	 * @return bool
-	 */
-	private function should_show_get_help_label() {
-		if ( null !== $this->show_get_help_label ) {
-			return $this->show_get_help_label;
-		}
-
-		$this->show_get_help_label = $this->resolve_get_help_label();
-
-		return $this->show_get_help_label;
-	}
-
-	/**
-	 * Resolves the experiment arm once per request.
-	 *
-	 * @return bool
-	 */
-	private function resolve_get_help_label() {
-		$experiment_name      = self::GET_HELP_EXPERIMENT;
-		$experiment_variation = self::GET_HELP_VARIATION;
-
-		/**
-		 * Forces the variation, for QA. Return a variation name, or null to use ExPlat.
-		 *
-		 * @param string|null $override The forced variation, or null.
-		 */
-		$override = apply_filters( 'wpcom_help_center_get_help_label_variation', null );
-		if ( null !== $override ) {
-			return $experiment_variation === $override;
-		}
-
-		$user_id = get_current_user_id();
-		if ( ! $user_id ) {
-			return false;
-		}
-
-		$cache_key     = 'help-center-get-help-label-' . $user_id . '-' . $experiment_name;
-		$cached_result = get_transient( $cache_key );
-		if ( false !== $cached_result ) {
-			return (bool) $cached_result;
-		}
-
-		// Null until ExPlat answers: an unanswered assignment must not be cached as the control.
-		$variation = null;
-
-		if ( ( new Host() )->is_wpcom_simple() ) {
-			$variation = \ExPlat\assign_current_user( $experiment_name );
-		} elseif ( $this->wpcom_request_client->is_user_connected() ) {
-			$request_path = '/experiments/0.1.0/assignments/wpcom';
-			$response     = $this->wpcom_request_client->request(
-				add_query_arg( array( 'experiment_names' => $experiment_name ), $request_path ),
-				'v2'
-			);
-
-			if ( ! is_wp_error( $response ) && 200 === wp_remote_retrieve_response_code( $response ) ) {
-				$data      = json_decode( wp_remote_retrieve_body( $response ), true );
-				$variation = $data['variations'][ $experiment_name ] ?? null;
-			}
-		}
-
-		if ( null === $variation ) {
-			return false;
-		}
-
-		$result = $experiment_variation === $variation;
-		set_transient( $cache_key, $result ? 1 : 0, HOUR_IN_SECONDS );
-
-		return $result;
 	}
 
 	/**
@@ -587,13 +478,6 @@ class Help_Center {
 
 		if ( null !== $this->new_logged_out_interactions_bot_slug ) {
 			$data['newLoggedOutInteractionsBotSlug'] = $this->new_logged_out_interactions_bot_slug;
-		}
-
-		// The editor toolbar draws its own entry point.
-		if ( $this->should_show_get_help_label() ) {
-			$data['entryLabel'] = __( 'Get Help', 'jetpack-help-center' );
-			// The Help Center reads the variation from here and opens on the AI chat.
-			$data['experimentVariations'] = array( self::GET_HELP_EXPERIMENT => self::GET_HELP_VARIATION );
 		}
 
 		return array_replace( $data, $overrides );
@@ -960,27 +844,18 @@ class Help_Center {
 			return;
 		}
 
-		$show_label = $this->should_show_get_help_label();
-		// Calypso renders `menu_title` as the entry point's label, so it stays empty without one.
-		$menu_title = $show_label ? __( 'Get Help', 'jetpack-help-center' ) : '';
-		$tooltip    = $show_label ? $menu_title : __( 'Help Center', 'jetpack-help-center' );
-		$meta       = array(
-			'menu_title' => $menu_title,
+		// Calypso renders `menu_title` as the entry point's label, so it stays empty for an icon alone.
+		$meta = array(
+			'menu_title' => '',
 			'icon'       => 'help',
 			'html'       => '<div id="help-center-masterbar" />',
 			'class'      => 'menupop',
 			'target'     => '_blank',
-			'title'      => $tooltip,
+			'title'      => __( 'Help Center', 'jetpack-help-center' ),
 		);
-		if ( $show_label ) {
-			$meta['class'] .= ' has-help-entry-label';
-		}
 
 		$icon  = function_exists( 'wp_is_valid_icon_name' ) ? 'core-admin/help' : false;
 		$title = $icon ? '' : '<span>' . self::get_admin_bar_icons() . '</span>';
-		if ( $show_label ) {
-			$title .= '<span class="help-center-entry-label" aria-hidden="true"><span>' . esc_html( $menu_title ) . '</span></span>';
-		}
 
 		$wp_admin_bar->add_menu(
 			array(

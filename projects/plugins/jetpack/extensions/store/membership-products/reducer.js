@@ -25,6 +25,8 @@ export const DEFAULT_STATE = {
 
 export default function reducer( state = DEFAULT_STATE, action ) {
 	switch ( action.type ) {
+		case 'SET_ACCESS_PREVIEW':
+			return { ...state, accessPreview: action.preview };
 		case 'SET_PRODUCTS':
 			return { ...state, products: action.products };
 		case 'SET_CONNECT_URL':

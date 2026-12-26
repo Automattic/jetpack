@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Newsletter: Keep other edits when a setting fails to save, and save quick changes in order.

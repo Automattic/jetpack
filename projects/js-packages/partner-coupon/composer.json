@@ -1,17 +1,8 @@
 {
 	"name": "automattic/jetpack-partner-coupon",
 	"description": "This package aims to add components to make it easier to redeem partner coupons",
-	"type": "module",
 	"license": "GPL-2.0-or-later",
-	"require": {},
-	"scripts": {
-		"test-js": "pnpm run test",
-		"test-js-coverage": "pnpm run test-coverage",
-		"watch": [
-			"Composer\\Config::disableProcessTimeout",
-			"pnpm run watch"
-		]
-	},
+	"type": "module",
 	"repositories": [
 		{
 			"type": "path",
@@ -25,5 +16,13 @@
 	"prefer-stable": true,
 	"extra": {
 		"textdomain": "jetpack-partner-coupon"
+	},
+	"scripts": {
+		"test-js": "pnpm run test",
+		"test-js-coverage": "pnpm run test-coverage",
+		"watch": [
+			"Composer\\Config::disableProcessTimeout",
+			"pnpm run watch"
+		]
 	}
 }

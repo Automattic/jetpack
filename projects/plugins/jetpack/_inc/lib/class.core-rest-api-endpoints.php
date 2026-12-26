@@ -2488,7 +2488,7 @@ class Jetpack_Core_Json_Api_Endpoints {
 
 			// Stats.
 			'admin_bar'                                 => array(
-				'description'       => esc_html__( 'Include a small chart in your admin bar with a 48-hour traffic snapshot.', 'jetpack' ),
+				'description'       => esc_html__( 'Include a small chart in your admin bar with your daily views for the last 7 days.', 'jetpack' ),
 				'type'              => 'boolean',
 				'default'           => 1,
 				'validate_callback' => __CLASS__ . '::validate_boolean',
@@ -3041,6 +3041,12 @@ class Jetpack_Core_Json_Api_Endpoints {
 	 */
 	public static function validate_subscriptions_reply_to( $value, $request, $param ) {
 		require_once JETPACK__PLUGIN_DIR . 'modules/subscriptions/class-settings.php';
+		if ( 'custom' === $value && ! Automattic\Jetpack\Modules\Subscriptions\Settings::is_valid_reply_to( $value ) ) {
+			return new WP_Error(
+				'reply_to_email_not_confirmed',
+				esc_html__( 'Confirm a reply-to email address before sending replies to it.', 'jetpack' )
+			);
+		}
 		if ( ! empty( $value ) && ! Automattic\Jetpack\Modules\Subscriptions\Settings::is_valid_reply_to( $value ) ) {
 			return new WP_Error(
 				'invalid_param',

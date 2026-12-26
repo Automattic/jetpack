@@ -3,6 +3,17 @@
  * (e.g. the Overview onboarding checklist) can link straight to it.
  */
 export const SUBSCRIPTIONS_SECTION_ID = 'subscriptions';
+export const PAYWALL_RULE_ID_PREFIX = 'paywall-rule-';
+
+/**
+ * Anchor of the Reply-to section. WordPress.com links here after a reply-to address is confirmed.
+ */
+export const REPLY_TO_SECTION_ID = 'reply-to';
+
+/**
+ * Anchor of the Welcome email message section. Site Setup links here from the welcome-message task.
+ */
+export const WELCOME_EMAIL_SECTION_ID = 'welcome-email';
 
 /**
  * Id of the section the URL links to. The wp-build router keeps its whole
@@ -51,7 +62,8 @@ export function scrollToSection( id: string ): void {
 	if ( ! section ) {
 		return;
 	}
-	section.scrollIntoView();
+	// Rule rows scroll inside a second viewport below the sticky dashboard tabs.
+	section.scrollIntoView( { block: id.startsWith( PAYWALL_RULE_ID_PREFIX ) ? 'center' : 'start' } );
 	section.tabIndex = -1;
 	section.classList.add( 'newsletter-settings__linked-section' );
 	section.focus( { preventScroll: true } );

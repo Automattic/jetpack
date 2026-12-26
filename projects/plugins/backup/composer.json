@@ -1,8 +1,8 @@
 {
 	"name": "automattic/jetpack-backup-plugin",
 	"description": "Easily restore or download a backup of your site from a specific moment in time.",
-	"type": "library",
 	"license": "GPL-2.0-or-later",
+	"type": "library",
 	"require": {
 		"automattic/jetpack-activity-log": "@dev",
 		"automattic/jetpack-autoloader": "@dev",
@@ -12,16 +12,8 @@
 		"automattic/jetpack-status": "@dev"
 	},
 	"require-dev": {
-		"yoast/phpunit-polyfills": "^4.0.0",
-		"automattic/phpunit-select-config": "@dev"
-	},
-	"autoload": {
-		"classmap": [
-			"src/"
-		]
-	},
-	"scripts": {
-		"watch": "echo 'This script is actually watching the Jetpack Backup package, not the plugin' && jetpack watch packages/backup"
+		"automattic/phpunit-select-config": "@dev",
+		"yoast/phpunit-polyfills": "^4.0.0"
 	},
 	"repositories": [
 		{
@@ -34,15 +26,19 @@
 	],
 	"minimum-stability": "dev",
 	"prefer-stable": true,
+	"autoload": {
+		"classmap": [
+			"src/"
+		]
+	},
 	"config": {
 		"allow-plugins": {
 			"automattic/jetpack-autoloader": true,
 			"automattic/jetpack-composer-plugin": true
 		},
-		"autoloader-suffix": "9559eef123208b7d1b9c15b978567267_backupⓥ4_2"
+		"autoloader-suffix": "9559eef123208b7d1b9c15b978567267_backupⓥ4_3"
 	},
 	"extra": {
-		"mirror-repo": "Automattic/jetpack-backup-plugin",
 		"autorelease": true,
 		"autotagger": {
 			"v": false
@@ -51,8 +47,12 @@
 			"link-template": "https://github.com/Automattic/jetpack-backup-plugin/compare/${old}...${new}",
 			"versioning": "wordpress"
 		},
+		"mirror-repo": "Automattic/jetpack-backup-plugin",
 		"release-branch-prefix": "backup",
 		"wp-plugin-slug": "jetpack-backup",
 		"wp-svn-autopublish": true
+	},
+	"scripts": {
+		"watch": "echo 'This script is actually watching the Jetpack Backup package, not the plugin' && jetpack watch packages/backup"
 	}
 }

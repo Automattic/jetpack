@@ -48,6 +48,10 @@
 		p#subscribe-submit {
 			justify-content: center;
 			display: flex;
+
+			&.is-link {
+				justify-content: flex-start;
+			}
 		}
 	}
 
@@ -124,13 +128,22 @@
 			text-align: start;
 		}
 	}
+
+	&.wp-block-jetpack-subscriptions__post-end {
+
+		p#subscribe-submit.is-link {
+			justify-content: center;
+			text-align: center;
+		}
+	}
 }
 
 #subscribe-submit.is-link {
-	text-align: center;
+	text-align: start;
 	width: auto !important;
 
 	a {
+		text-align: center;
 		width: auto !important;
 		margin-left: 0 !important;
 		margin-top: 0 !important;

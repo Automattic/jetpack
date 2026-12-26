@@ -30,6 +30,7 @@
 	"dependencies": {
 		"@automattic/jetpack-connection": "workspace:*",
 		"@automattic/jetpack-idc": "workspace:*",
+		"@wordpress/a11y": "5.2.0",
 		"@wordpress/components": "45.0.0",
 		"@wordpress/data": "11.2.0",
 		"@wordpress/element": "10.2.0",
@@ -52,7 +53,7 @@
 		"react-dom": "19.3.0",
 		"sass-embedded": "1.97.3",
 		"sass-loader": "16.0.5",
-		"webpack": "5.113.0",
+		"webpack": "5.114.1",
 		"webpack-cli": "7.2.1"
 	}
 }

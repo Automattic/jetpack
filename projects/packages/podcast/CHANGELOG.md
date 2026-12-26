@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.0] - 2026-12-21
+### Added
+- Add a setting to redirect the podcast feed to a new host with an HTTP 301 redirect and an `<itunes:new-feed-url>` tag. [#56129]
+
+### Changed
+- Update package dependencies. [#56457]
+
 ## [2.3.3] - 2026-12-16
 ### Changed
 - Distribution: Explain on the Pocket Casts row when show changes reach Pocket Casts and that there is no listing to claim. [#56138]
@@ -387,6 +394,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboard: Replace the wp-build placeholder with page chrome and tab navigation. [#48559]
 - Dashboard: Slim down wp-build wiring to the Backup pattern. [#48600]
 
+[2.4.0]: https://github.com/Automattic/jetpack-podcast/compare/v2.3.3...v2.4.0
 [2.3.3]: https://github.com/Automattic/jetpack-podcast/compare/v2.3.2...v2.3.3
 [2.3.2]: https://github.com/Automattic/jetpack-podcast/compare/v2.3.1...v2.3.2
 [2.3.1]: https://github.com/Automattic/jetpack-podcast/compare/v2.3.0...v2.3.1

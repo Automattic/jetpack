@@ -73,6 +73,8 @@ export function sanitizeStatsBotActivityResponse( response: unknown ): StatsBotA
  *
  * Groups match on their key and bots on their name, within their group. A bot the comparison
  * period did not return among its top bots has no previous value, even if it had requests.
+ * A group only the comparison period has follows the others at no requests, so totals count it,
+ * unless the selected period has no groups, which keeps the empty state.
  *
  * @param primaryReport    - The selected period.
  * @param comparisonReport - The comparison period, if one was fetched.
@@ -82,7 +84,7 @@ export function mergeStatsBotActivityComparisonRows(
 	primaryReport: StatsBotActivityReport | undefined,
 	comparisonReport: StatsBotActivityReport | undefined
 ): { rows: StatsBotActivityComparisonGroup[]; hasComparison: boolean } {
-	return mergeStatsComparisonRows<
+	const merged = mergeStatsComparisonRows<
 		StatsBotActivityGroup,
 		StatsBotActivityGroup,
 		StatsBotActivityComparisonGroup
@@ -114,4 +116,27 @@ export function mergeStatsBotActivityComparisonRows(
 			};
 		},
 	} );
+	if ( ! primaryReport?.data.length ) {
+		return merged;
+	}
+
+	const primaryKeys = new Set( primaryReport.data.map( group => group.key ) );
+	const gone = ( comparisonReport?.data ?? [] )
+		.filter( group => ! primaryKeys.has( group.key ) )
+		.map( group => ( {
+			key: group.key,
+			requests: 0,
+			previousValue: group.requests,
+			bots: group.bots.map( bot => ( {
+				name: bot.name,
+				requests: 0,
+				previousValue: bot.requests,
+			} ) ),
+			botsHaveComparison: group.bots.length > 0,
+		} ) );
+
+	return {
+		rows: [ ...merged.rows, ...gone ],
+		hasComparison: merged.hasComparison || gone.length > 0,
+	};
 }

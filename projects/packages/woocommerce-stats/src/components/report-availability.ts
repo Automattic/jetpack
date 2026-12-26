@@ -1,11 +1,8 @@
 /**
- * External dependencies
- */
-import { __ } from '@wordpress/i18n';
-/**
  * Internal dependencies
  */
 import { getReportRefusal, type ReportMeta } from '../reports/fetch-report';
+import { describeConnectionRefusal, describeSourceRefusal } from '../reports/utils/refusal-message';
 
 /** What availability reads from a report hook's result. */
 type AvailabilityReport = {
@@ -44,10 +41,7 @@ export function getReportAvailability(
 		return {
 			isRefused,
 			unavailable: {
-				description: __(
-					'Connect Jetpack to WordPress.com to see this data.',
-					'jetpack-woocommerce-stats-pkg'
-				),
+				description: describeConnectionRefusal(),
 			},
 		};
 	}
@@ -57,10 +51,7 @@ export function getReportAvailability(
 		return {
 			isRefused,
 			unavailable: {
-				description: __(
-					'This data isn’t available for your store.',
-					'jetpack-woocommerce-stats-pkg'
-				),
+				description: describeSourceRefusal(),
 			},
 		};
 	}
