@@ -144,13 +144,6 @@ class Catalog {
 				'tokens'      => array( 'method' ),
 				'available'   => true,
 			),
-			'schedule_daily'            => array(
-				'label'       => __( 'Every day', 'jetpack-flow-pkg' ),
-				'description' => __( 'Runs once a day.', 'jetpack-flow-pkg' ),
-				'product'     => 'wordpress',
-				'tokens'      => array( 'date' ),
-				'available'   => true,
-			),
 			'form_submitted'            => array(
 				'label'       => __( 'Form submitted', 'jetpack-flow-pkg' ),
 				'description' => __( 'Someone submits a Jetpack Form. {{all_fields}} holds every question and answer.', 'jetpack-flow-pkg' ),
@@ -302,6 +295,7 @@ class Catalog {
 			),
 		);
 
+		$triggers += Triggers\Schedules::catalog();
 		$triggers += Triggers\Jetpack_Checks::catalog();
 		$triggers += Triggers\Jetpack_Events::catalog();
 		$triggers += Triggers\Jetpack_Payments::catalog();
@@ -344,6 +338,61 @@ class Catalog {
 		return array(
 			'available' => false,
 			'needs'     => $needs,
+		);
+	}
+
+	/**
+	 * Other words people may search for, by trigger or action ID. Words of the label need no repeating.
+	 *
+	 * @return array<string,string>
+	 */
+	private static function keywords() {
+		$time = __( 'cron, schedule, timer, recurring, repeat, interval, clock, calendar', 'jetpack-flow-pkg' );
+		$chat = __( 'chat, dm, notify, notification, alert', 'jetpack-flow-pkg' );
+		return array(
+			'schedule_hourly'              => $time . ', ' . __( 'hourly', 'jetpack-flow-pkg' ),
+			'schedule_daily'               => $time . ', ' . __( 'daily, midnight, nightly, morning', 'jetpack-flow-pkg' ),
+			'schedule_weekly'              => $time . ', ' . __( 'weekly, weekday, monday', 'jetpack-flow-pkg' ),
+			'schedule_custom'              => $time . ', ' . __( 'date, month, monthly, yearly, annual, birthday, weekday', 'jetpack-flow-pkg' ),
+			'inbound_event'                => __( 'api, http, url, callback, incoming, external', 'jetpack-flow-pkg' ),
+			'post_published'               => __( 'blog, article, content', 'jetpack-flow-pkg' ),
+			'post_pending'                 => __( 'approval, moderation, draft, editorial', 'jetpack-flow-pkg' ),
+			'user_registered'              => __( 'signup, sign up, register, registration, member, account', 'jetpack-flow-pkg' ),
+			'comment_posted'               => __( 'reply, discussion, feedback', 'jetpack-flow-pkg' ),
+			'form_submitted'               => __( 'contact, lead, enquiry, inquiry, response, survey', 'jetpack-flow-pkg' ),
+			'newsletter_subscribed'        => __( 'email, mailing list, follower, signup', 'jetpack-flow-pkg' ),
+			'site_down'                    => __( 'offline, outage, downtime, uptime, monitor', 'jetpack-flow-pkg' ),
+			'site_recovered'               => __( 'offline, outage, downtime, uptime, monitor, back up, recovered', 'jetpack-flow-pkg' ),
+			'payment_received'             => __( 'sale, money, checkout, paid, order', 'jetpack-flow-pkg' ),
+			'woo_product_purchased'        => __( 'sale, bought, order, checkout', 'jetpack-flow-pkg' ),
+			'woo_new_order'                => __( 'sale, purchase, checkout, shop, store', 'jetpack-flow-pkg' ),
+			'review_posted'                => __( 'rating, stars, feedback', 'jetpack-flow-pkg' ),
+			'jetpack_threat_found'         => __( 'malware, virus, hacked, vulnerability, scan, protect', 'jetpack-flow-pkg' ),
+			'jetpack_backup_failed'        => __( 'restore, vaultpress', 'jetpack-flow-pkg' ),
+			'stats_spike'                  => __( 'views, visitors, visits, viral, analytics', 'jetpack-flow-pkg' ),
+			'jetpack_post_shared'          => __( 'publicize, facebook, linkedin, instagram', 'jetpack-flow-pkg' ),
+			'jetpack_share_failed'         => __( 'publicize, facebook, linkedin, instagram, error', 'jetpack-flow-pkg' ),
+			'jetpack_login_blocked'        => __( 'brute force, attack, security, sign in, password', 'jetpack-flow-pkg' ),
+			'jetpack_payment_received'     => __( 'sale, money, checkout, paid, stripe', 'jetpack-flow-pkg' ),
+			'jetpack_donation_received'    => __( 'tip, support, money, stripe', 'jetpack-flow-pkg' ),
+			'jetpack_subscription_started' => __( 'member, membership, plan, recurring payment', 'jetpack-flow-pkg' ),
+			'jetpack_subscription_ended'   => __( 'cancel, churn, expired, member, membership', 'jetpack-flow-pkg' ),
+			'email_user'                   => __( 'mail, send, notify, notification, alert', 'jetpack-flow-pkg' ),
+			'add_media'                    => __( 'image, photo, upload, file', 'jetpack-flow-pkg' ),
+			'webhook'                      => __( 'api, http, request, integration', 'jetpack-flow-pkg' ),
+			'post_to_url'                  => __( 'api, http, request, webhook', 'jetpack-flow-pkg' ),
+			'decide'                       => __( 'classify, route, judge, score, sort, if, condition, branch', 'jetpack-flow-pkg' ),
+			'continue_if'                  => __( 'filter, stop, condition, rule', 'jetpack-flow-pkg' ),
+			'akismet_check'                => __( 'spam', 'jetpack-flow-pkg' ),
+			'whatsapp_send_template'       => $chat,
+			'whatsapp_send_message'        => $chat,
+			'telegram_send_message'        => $chat,
+			'messenger_send_message'       => $chat . ', facebook',
+			'instagram_send_message'       => $chat,
+			'slack_send_message'           => $chat,
+			'twilio_send_sms'              => 'twilio, ' . __( 'text message, phone, notify, notification, alert', 'jetpack-flow-pkg' ),
+			'social_share'                 => __( 'publicize, facebook, linkedin, instagram', 'jetpack-flow-pkg' ),
+			'google_sheet'                 => __( 'spreadsheet, excel, table, drive', 'jetpack-flow-pkg' ),
 		);
 	}
 
@@ -838,7 +887,8 @@ class Catalog {
 	 * @return array
 	 */
 	public static function for_rest() {
-		$shape = static function ( $items ) {
+		$keywords = self::keywords();
+		$shape    = static function ( $items ) use ( $keywords ) {
 			$out = array();
 			foreach ( $items as $id => $item ) {
 				unset( $item['hook'], $item['args'], $item['priority'] );
@@ -848,6 +898,7 @@ class Catalog {
 						'fields'   => array(),
 						'tokens'   => array(),
 						'requires' => '',
+						'keywords' => $keywords[ $id ] ?? '',
 					),
 					$item
 				);

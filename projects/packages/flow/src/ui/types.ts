@@ -3,10 +3,11 @@ export type Option = { value: string; label: string };
 export type FieldDef = {
 	name: string;
 	label: string;
-	type: 'text' | 'textarea' | 'email' | 'url' | 'select' | 'user' | 'role' | 'questions';
+	type: 'text' | 'time' | 'textarea' | 'email' | 'url' | 'select' | 'user' | 'role' | 'questions';
 	required?: boolean;
 	default?: string;
 	options?: Option[];
+	help?: string;
 	showIf?: Record< string, string >;
 };
 
@@ -46,6 +47,8 @@ export type CatalogItem = {
 	/** Tokens an action adds for the steps after it. */
 	outputs?: string[];
 	inbound?: boolean;
+	/** Other words to find it by. */
+	keywords: string;
 };
 
 export type PluginInfo = {
@@ -94,6 +97,8 @@ export type Flow = {
 	enabled: boolean;
 	modified?: string;
 	triggers: string[];
+	/** Settings of triggers that have fields, by trigger ID. */
+	trigger_config?: Record< string, Record< string, string > >;
 	/** Secret URL of the inbound event trigger, once the flow is saved. */
 	inbound_url?: string;
 	steps: Step[];

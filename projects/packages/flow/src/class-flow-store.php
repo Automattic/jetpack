@@ -124,8 +124,9 @@ class Flow_Store {
 			wp_slash(
 				wp_json_encode(
 					array(
-						'triggers' => $clean['triggers'],
-						'steps'    => $clean['steps'],
+						'triggers'       => $clean['triggers'],
+						'trigger_config' => (object) $clean['trigger_config'],
+						'steps'          => $clean['steps'],
 					),
 					JSON_UNESCAPED_SLASHES
 				)
@@ -146,6 +147,9 @@ class Flow_Store {
 		}
 
 		$flow = self::get( $saved );
+		if ( $flow ) {
+			Triggers\Schedules::sync( $flow );
+		}
 		return $flow ? $flow + array( 'missing' => $missing ) : self::not_found();
 	}
 
@@ -197,6 +201,8 @@ class Flow_Store {
 				'post_status' => $enabled ? 'publish' : 'draft',
 			)
 		);
+		$flow['enabled'] = (bool) $enabled;
+		Triggers\Schedules::sync( $flow );
 		return self::get( $id );
 	}
 
@@ -216,7 +222,12 @@ class Flow_Store {
 	 * @return bool
 	 */
 	public static function delete( $id ) {
-		return self::get( $id ) && (bool) wp_delete_post( (int) $id, true );
+		$flow = self::get( $id );
+		if ( ! $flow || ! wp_delete_post( (int) $id, true ) ) {
+			return false;
+		}
+		Triggers\Schedules::sync( array( 'enabled' => false ) + $flow );
+		return true;
 	}
 
 	/**
@@ -235,14 +246,15 @@ class Flow_Store {
 		$token = (string) get_post_meta( $post->ID, Flow_Post_Type::META_TOKEN, true );
 
 		return array(
-			'inbound_url' => $token ? rest_url( REST_Controller::API_NAMESPACE . '/hooks/' . $token ) : '',
-			'id'          => $post->ID,
-			'name'        => $post->post_title,
-			'enabled'     => 'publish' === $post->post_status,
-			'owner'       => (int) $post->post_author,
-			'modified'    => get_post_modified_time( 'c', true, $post ),
-			'triggers'    => array_values( $trigger_ids ),
-			'steps'       => (array) ( $definition['steps'] ?? array() ),
+			'inbound_url'    => $token ? rest_url( REST_Controller::API_NAMESPACE . '/hooks/' . $token ) : '',
+			'id'             => $post->ID,
+			'name'           => $post->post_title,
+			'enabled'        => 'publish' === $post->post_status,
+			'owner'          => (int) $post->post_author,
+			'modified'       => get_post_modified_time( 'c', true, $post ),
+			'triggers'       => array_values( $trigger_ids ),
+			'trigger_config' => (array) ( $definition['trigger_config'] ?? array() ),
+			'steps'          => (array) ( $definition['steps'] ?? array() ),
 		);
 	}
 
@@ -268,6 +280,16 @@ class Flow_Store {
 		}
 		if ( ! $trigger_ids ) {
 			return null;
+		}
+
+		$given          = is_array( $flow['trigger_config'] ?? null ) ? $flow['trigger_config'] : array();
+		$trigger_config = array();
+		foreach ( $trigger_ids as $trigger_id ) {
+			foreach ( $triggers[ $trigger_id ]['fields'] ?? array() as $field ) {
+				$value = Triggers\Schedules::clean( $given[ $trigger_id ][ $field['name'] ] ?? '', $field );
+
+				$trigger_config[ $trigger_id ][ $field['name'] ] = $value ?? $field['default'];
+			}
 		}
 
 		$steps = array();
@@ -296,10 +318,11 @@ class Flow_Store {
 		}
 
 		return array(
-			'name'     => sanitize_text_field( $flow['name'] ?? '' ),
-			'enabled'  => ! empty( $flow['enabled'] ),
-			'triggers' => $trigger_ids,
-			'steps'    => $steps,
+			'name'           => sanitize_text_field( $flow['name'] ?? '' ),
+			'enabled'        => ! empty( $flow['enabled'] ),
+			'triggers'       => $trigger_ids,
+			'trigger_config' => $trigger_config,
+			'steps'          => $steps,
 		);
 	}
 

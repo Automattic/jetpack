@@ -340,6 +340,7 @@ class Runner {
 			wp_delete_post( $run['id'], true );
 		}
 
+		Triggers\Schedules::sync_all();
 		Triggers\Custom_Triggers::clean_up();
 		Connections\Connection_Store::refresh();
 		// @todo Remove once WordPress.com sends these events, see Jetpack_Checks and Jetpack_Payments.

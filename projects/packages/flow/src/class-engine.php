@@ -81,6 +81,7 @@ class Engine {
 		}
 
 		Triggers\Custom_Triggers::listen();
+		Triggers\Schedules::init();
 		Triggers\Jetpack_Checks::init();
 		Triggers\Jetpack_Events::init();
 
@@ -88,14 +89,6 @@ class Engine {
 		add_filter( 'set_site_transient_update_core', array( __CLASS__, 'detect_core_update' ) );
 
 		add_action( 'jetpack_flow_event', array( __CLASS__, 'fire' ), 10, 2 );
-
-		add_action(
-			'jetpack_flow_daily',
-			static function () {
-				self::fire( 'schedule_daily', array( 'date' => wp_date( get_option( 'date_format' ) ) ) );
-			}
-		);
-		self::schedule();
 		Runner::schedule();
 	}
 
@@ -151,17 +144,6 @@ class Engine {
 			self::fire( 'wp_update_available', array( 'version' => $version ) );
 		}
 		return $value;
-	}
-
-	/**
-	 * Schedule the daily trigger once.
-	 *
-	 * @return void
-	 */
-	public static function schedule() {
-		if ( ! wp_next_scheduled( 'jetpack_flow_daily' ) ) {
-			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'jetpack_flow_daily' );
-		}
 	}
 
 	/**

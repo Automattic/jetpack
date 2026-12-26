@@ -8,6 +8,7 @@
 namespace Automattic\Jetpack\Flow;
 
 use Automattic\Jetpack\Flow\Decisions\Question;
+use Automattic\Jetpack\Flow\Triggers\Schedules;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
@@ -30,6 +31,9 @@ class Flow_Check {
 		$actions  = Catalog::actions();
 		foreach ( $flow['triggers'] as $id ) {
 			$problem = isset( $triggers[ $id ] ) ? self::unavailable( $id, $triggers[ $id ] ) : self::gone( $id );
+			if ( '' === $problem && Schedules::CUSTOM === $id && ! Schedules::next( $id, $flow['trigger_config'][ $id ] ?? array(), time() ) ) {
+				$problem = __( 'Choose a date that exists. No month has the one you chose.', 'jetpack-flow-pkg' );
+			}
 			if ( '' !== $problem ) {
 				$missing[] = self::item( 0, '', $problem );
 			}

@@ -2,7 +2,7 @@
 
 If-this-then-that automations for Jetpack, MailPoet, CRM and WooCommerce.
 
-- **Triggers** (`src/class-catalog.php`): form submissions, newsletter subscriptions, payments and donations, WooCommerce orders, new posts and comments, new users, security threats, failed backups, downtime, traffic spikes, social shares, blocked logins, and a daily schedule.
+- **Triggers** (`src/class-catalog.php`): form submissions, newsletter subscriptions, payments and donations, WooCommerce orders, new posts and comments, new users, security threats, failed backups, downtime, traffic spikes, social shares, blocked logins, and schedules: every hour, day or week, or when a chosen month, date, weekday and time match.
 - **Actions**: email any user, webhooks, POST to URL, MailPoet, Jetpack newsletter, Social, Podcast, Google Sheets, CRM contacts, draft posts. The MailPoet client under `src/integrations/` is copied from the Jetpack Forms package; Google Sheets calls Jetpack Forms' own class.
 - **Dashboard**: a WP Build page (`routes/home`) where customers describe flows in plain language (core AI client, falling back to Jetpack AI) or drag cards together.
 - **Inbound events**: a site cannot notice that it is down, so for `site_down` an outside monitoring service POSTs to `/wp-json/jetpack-flow/v1/events/<trigger>?token=…` (URL shown on the dashboard).
@@ -19,6 +19,10 @@ A trigger only saves a run (`Run_Store`) and schedules it; `Runner` executes it 
 - Runs are kept for 30 days and listed at `/wp-json/jetpack-flow/v1/runs`.
 
 Actions report a temporary failure by returning a `WP_Error` whose data has the service's HTTP status in `remote_status`. Add triggers before `init` runs.
+
+## Schedules
+
+`Triggers\Schedules` keeps one cron event per scheduled flow, at its next time in the site's timezone. A flow stores the settings of its triggers in `trigger_config`, by trigger ID. The hourly maintenance plans events again when one was lost or the timezone changed.
 
 ## Jetpack events the site is not told about
 

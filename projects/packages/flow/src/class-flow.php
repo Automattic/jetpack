@@ -70,7 +70,7 @@ class Flow {
 	 * @return void
 	 */
 	public static function deactivate() {
-		wp_unschedule_hook( 'jetpack_flow_daily' );
+		wp_unschedule_hook( Triggers\Schedules::HOOK );
 		wp_unschedule_hook( Runner::HOOK_RUN );
 		wp_unschedule_hook( Runner::HOOK_MAINTENANCE );
 		wp_unschedule_hook( Triggers\Hook_Scanner::HOOK_SCAN );

@@ -77,7 +77,7 @@ export function StepFields( { item, config, catalog, tokens, onChange }: Props )
 		return (
 			<Input
 				{ ...noAutofill }
-				type={ field.type === 'url' ? 'url' : 'text' }
+				type={ field.type === 'url' || field.type === 'time' ? field.type : 'text' }
 				value={ value( field.name, field.default ) }
 				onValueChange={ next => set( field.name, next ) }
 			/>
@@ -109,6 +109,7 @@ export function StepFields( { item, config, catalog, tokens, onChange }: Props )
 					<Field.Root key={ field.name }>
 						<Field.Label>{ field.label }</Field.Label>
 						{ control( field ) }
+						{ field.help && <Field.Description>{ field.help }</Field.Description> }
 					</Field.Root>
 				);
 			} ) }

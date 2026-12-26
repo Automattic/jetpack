@@ -1,0 +1,267 @@
+<?php
+/**
+ * Triggers that run by the clock.
+ *
+ * @package automattic/jetpack-flow
+ */
+
+namespace Automattic\Jetpack\Flow\Triggers;
+
+use Automattic\Jetpack\Flow\Engine;
+use Automattic\Jetpack\Flow\Flow_Store;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 0 );
+}
+
+/**
+ * Keeps one cron event for each scheduled flow, at the next time it should run in the site's timezone.
+ */
+class Schedules {
+
+	const HOOK = 'jetpack_flow_schedule';
+
+	const HOURLY = 'schedule_hourly';
+	const DAILY  = 'schedule_daily';
+	const WEEKLY = 'schedule_weekly';
+	const CUSTOM = 'schedule_custom';
+
+	const WEEKDAYS = array( 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday' );
+	const MONTHS   = array( 'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december' );
+
+	/**
+	 * 29 February falls on a given weekday every 28 years, or 40 around a century without a leap day.
+	 */
+	const MAX_YEARS = 40;
+
+	/**
+	 * Hook up the cron event.
+	 *
+	 * @return void
+	 */
+	public static function init() {
+		add_action( self::HOOK, array( __CLASS__, 'run' ), 10, 2 );
+	}
+
+	/**
+	 * Catalog entries.
+	 *
+	 * @return array<string,array>
+	 */
+	public static function catalog() {
+		global $wp_locale;
+
+		$weekdays = array();
+		foreach ( self::WEEKDAYS as $i => $weekday ) {
+			$weekdays[] = array(
+				'value' => $weekday,
+				'label' => $wp_locale->get_weekday( ( $i + 1 ) % 7 ),
+			);
+		}
+		$months = array();
+		foreach ( self::MONTHS as $i => $month ) {
+			$months[] = array(
+				'value' => $month,
+				'label' => $wp_locale->get_month( $i + 1 ),
+			);
+		}
+		$days = array();
+		for ( $day = 1; $day <= 31; $day++ ) {
+			$days[] = array(
+				'value' => (string) $day,
+				'label' => number_format_i18n( $day ),
+			);
+		}
+		$days[] = array(
+			'value' => 'last',
+			'label' => __( 'Last day of the month', 'jetpack-flow-pkg' ),
+		);
+
+		$any  = static fn( $label ) => array(
+			'value' => 'any',
+			'label' => $label,
+		);
+		$time = array(
+			'name'    => 'time',
+			'label'   => __( 'Time', 'jetpack-flow-pkg' ),
+			'type'    => 'time',
+			'default' => '00:00',
+			'format'  => 'HH:MM, 24-hour',
+			/* translators: %s: timezone, such as Europe/Helsinki or UTC+02:00. */
+			'help'    => sprintf( __( 'In the site’s timezone, %s.', 'jetpack-flow-pkg' ), preg_replace( '/^[+-]/', 'UTC$0', wp_timezone_string() ) ),
+		);
+		$base = array(
+			'product'   => 'wordpress',
+			'tokens'    => array( 'date', 'time', 'weekday' ),
+			'available' => true,
+		);
+
+		return array(
+			self::HOURLY => array(
+				'label'       => __( 'Every hour', 'jetpack-flow-pkg' ),
+				'description' => __( 'Runs at the start of every hour.', 'jetpack-flow-pkg' ),
+			) + $base,
+			self::DAILY  => array(
+				'label'       => __( 'Every day', 'jetpack-flow-pkg' ),
+				'description' => __( 'Runs once a day, at midnight unless you choose another time.', 'jetpack-flow-pkg' ),
+				'fields'      => array( $time ),
+			) + $base,
+			self::WEEKLY => array(
+				'label'       => __( 'Every week', 'jetpack-flow-pkg' ),
+				'description' => __( 'Runs once a week, when Monday starts unless you choose another day and time.', 'jetpack-flow-pkg' ),
+				'fields'      => array(
+					array(
+						'name'    => 'weekday',
+						'label'   => __( 'Day', 'jetpack-flow-pkg' ),
+						'type'    => 'select',
+						'default' => 'monday',
+						'options' => $weekdays,
+					),
+					$time,
+				),
+			) + $base,
+			self::CUSTOM => array(
+				'label'       => __( 'At a specific time', 'jetpack-flow-pkg' ),
+				'description' => __( 'Runs whenever the month, date, weekday and time you choose all match.', 'jetpack-flow-pkg' ),
+				'fields'      => array(
+					array(
+						'name'    => 'month',
+						'label'   => __( 'Month', 'jetpack-flow-pkg' ),
+						'type'    => 'select',
+						'default' => 'any',
+						'options' => array_merge( array( $any( __( 'Any month', 'jetpack-flow-pkg' ) ) ), $months ),
+					),
+					array(
+						'name'    => 'day',
+						'label'   => __( 'Date', 'jetpack-flow-pkg' ),
+						'type'    => 'select',
+						'default' => 'any',
+						'format'  => 'any, 1 to 31, or last',
+						'options' => array_merge( array( $any( __( 'Any date', 'jetpack-flow-pkg' ) ) ), $days ),
+					),
+					array(
+						'name'    => 'weekday',
+						'label'   => __( 'Weekday', 'jetpack-flow-pkg' ),
+						'type'    => 'select',
+						'default' => 'any',
+						'options' => array_merge( array( $any( __( 'Any day of the week', 'jetpack-flow-pkg' ) ) ), $weekdays ),
+					),
+					$time,
+				),
+			) + $base,
+		);
+	}
+
+	/**
+	 * A setting in the form it is stored.
+	 *
+	 * @param mixed $value Raw value.
+	 * @param array $field Field definition.
+	 * @return string|null Null when the field does not accept the value.
+	 */
+	public static function clean( $value, $field ) {
+		$value = is_scalar( $value ) ? strtolower( trim( (string) $value ) ) : '';
+		if ( 'time' === $field['type'] ) {
+			return preg_match( '/^([01]?\d|2[0-3]):([0-5]\d)$/', $value, $m ) ? sprintf( '%02d:%02d', $m[1], $m[2] ) : null;
+		}
+		return in_array( $value, array_column( $field['options'], 'value' ), true ) ? $value : null;
+	}
+
+	/**
+	 * When a trigger should run next.
+	 *
+	 * @param string $trigger Trigger ID.
+	 * @param array  $config  Its settings.
+	 * @param int    $after   Timestamp.
+	 * @return int|null Timestamp, or null when no such date exists.
+	 */
+	public static function next( $trigger, $config, $after ) {
+		$now = ( new \DateTimeImmutable( '@' . $after ) )->setTimezone( wp_timezone() );
+		if ( self::HOURLY === $trigger ) {
+			return $after + HOUR_IN_SECONDS - 60 * (int) $now->format( 'i' ) - (int) $now->format( 's' );
+		}
+
+		$weekday = $config['weekday'] ?? ( self::WEEKLY === $trigger ? 'monday' : 'any' );
+		$month   = $config['month'] ?? 'any';
+		$day     = (string) ( $config['day'] ?? 'any' );
+		$time    = array_map( 'intval', explode( ':', $config['time'] ?? '00:00' ) );
+		$last    = (int) $now->format( 'Y' ) + self::MAX_YEARS;
+
+		$date = $now;
+		while ( (int) $date->format( 'Y' ) <= $last ) {
+			if ( 'any' !== $month && strtolower( $date->format( 'F' ) ) !== $month ) {
+				$date = $date->modify( 'first day of next month' );
+				continue;
+			}
+			$day_matches = 'any' === $day || $date->format( 'last' === $day ? 't' : 'j' ) === ( 'last' === $day ? $date->format( 'j' ) : $day );
+			if ( $day_matches && ( 'any' === $weekday || strtolower( $date->format( 'l' ) ) === $weekday ) ) {
+				$at = $date->setTime( $time[0], $time[1] )->getTimestamp();
+				if ( $at > $after ) {
+					return $at;
+				}
+			}
+			$date = $date->modify( '+1 day' );
+		}
+		return null;
+	}
+
+	/**
+	 * Plan a flow's next runs, and drop those it no longer wants.
+	 *
+	 * @param array $flow     Flow.
+	 * @param bool  $keep_due Leave events that are due but have not run yet, for example when cron is late.
+	 * @return void
+	 */
+	public static function sync( $flow, $keep_due = false ) {
+		foreach ( array( self::HOURLY, self::DAILY, self::WEEKLY, self::CUSTOM ) as $trigger ) {
+			$args    = array( $flow['id'], $trigger );
+			$wanted  = $flow['enabled'] && in_array( $trigger, $flow['triggers'], true );
+			$next    = $wanted ? self::next( $trigger, $flow['trigger_config'][ $trigger ] ?? array(), time() ) : null;
+			$planned = wp_next_scheduled( self::HOOK, $args );
+			if ( (int) $planned === (int) $next || ( $keep_due && $next && $planned && $planned <= time() ) ) {
+				continue;
+			}
+			wp_clear_scheduled_hook( self::HOOK, $args );
+			if ( $next ) {
+				wp_schedule_single_event( $next, self::HOOK, $args );
+			}
+		}
+	}
+
+	/**
+	 * Plan every enabled flow again, in case an event was lost or the site's timezone changed.
+	 *
+	 * @return void
+	 */
+	public static function sync_all() {
+		foreach ( array( self::HOURLY, self::DAILY, self::WEEKLY, self::CUSTOM ) as $trigger ) {
+			foreach ( Flow_Store::enabled_for( $trigger ) as $flow ) {
+				self::sync( $flow, true );
+			}
+		}
+	}
+
+	/**
+	 * Run a flow whose time has come, and plan the next time.
+	 *
+	 * @param int    $flow_id Flow ID.
+	 * @param string $trigger Trigger ID.
+	 * @return void
+	 */
+	public static function run( $flow_id, $trigger ) {
+		$flow = Flow_Store::get( $flow_id );
+		if ( ! $flow || ! $flow['enabled'] || ! in_array( $trigger, $flow['triggers'], true ) ) {
+			return;
+		}
+		self::sync( $flow );
+		Engine::queue_flow(
+			$flow,
+			$trigger,
+			array(
+				'date'    => wp_date( get_option( 'date_format' ) ),
+				'time'    => wp_date( get_option( 'time_format' ) ),
+				'weekday' => wp_date( 'l' ),
+			)
+		);
+	}
+}

@@ -29,6 +29,7 @@ use Automattic\Jetpack\Flow\Run_Store;
 use Automattic\Jetpack\Flow\Triggers\Custom_Triggers;
 use Automattic\Jetpack\Flow\Triggers\Hook_Scanner;
 use Automattic\Jetpack\Flow\Triggers\Normalizer;
+use Automattic\Jetpack\Flow\Triggers\Schedules;
 use Automattic\Jetpack\WP_Abilities\Registrar;
 use WP_Error;
 
@@ -112,8 +113,9 @@ class Flow_Abilities extends Registrar {
 					'items' => array(
 						'type'       => 'object',
 						'properties' => array(
-							'id'    => array( 'type' => 'string' ),
-							'label' => array( 'type' => 'string' ),
+							'id'     => array( 'type' => 'string' ),
+							'label'  => array( 'type' => 'string' ),
+							'config' => array( 'type' => 'object' ),
 						),
 					),
 				),
@@ -167,7 +169,7 @@ class Flow_Abilities extends Registrar {
 			'jetpack-flow/get-flow-catalog'       => array(
 				'label'               => __( 'Get Flow triggers and actions', 'jetpack-flow-pkg' ),
 				'description'         => __(
-					'Learn what Flow can do. A flow is "when any of these triggers happens, run these actions in order". Returns the available triggers (with the {{tokens}} each one provides) and actions (with their configurable fields, the tokens they output, and the plugin they require). Use the returned IDs when calling jetpack-flow/save-flow; text fields in action config may contain {{token}} placeholders. Filter with kind, product or search. If no trigger fits, find one with jetpack-flow/get-hooks. Services such as WhatsApp and Telegram need a connection first: see jetpack-flow/get-connections. Read-only.',
+					'Learn what Flow can do. A flow is "when any of these triggers happens, run these actions in order". Returns the available triggers (with the {{tokens}} each one provides, and the fields of those that have settings, such as a schedule) and actions (with their configurable fields, the tokens they output, and the plugin they require). Use the returned IDs when calling jetpack-flow/save-flow; text fields in action config may contain {{token}} placeholders. Filter with kind, product or search. If no trigger fits, find one with jetpack-flow/get-hooks. Services such as WhatsApp and Telegram need a connection first: see jetpack-flow/get-connections. Read-only.',
 					'jetpack-flow-pkg'
 				),
 				'input_schema'        => array(
@@ -278,26 +280,30 @@ class Flow_Abilities extends Registrar {
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'properties'           => array(
-						'id'       => array(
+						'id'             => array(
 							'type'        => 'integer',
 							'minimum'     => 1,
 							'description' => 'ID of the flow to edit. Leave out to create a new flow.',
 						),
-						'name'     => array(
+						'name'           => array(
 							'type'        => 'string',
 							'description' => 'A short description of the flow.',
 						),
-						'enabled'  => array(
+						'enabled'        => array(
 							'type'        => 'boolean',
 							'description' => 'Whether the flow runs.',
 						),
-						'triggers' => array(
+						'triggers'       => array(
 							'type'        => 'array',
 							'minItems'    => 1,
 							'items'       => array( 'type' => 'string' ),
 							'description' => 'Trigger IDs. The flow starts when any one of them happens.',
 						),
-						'steps'    => array(
+						'trigger_config' => array(
+							'type'        => 'object',
+							'description' => 'Settings of triggers that have fields, such as the time of a schedule: trigger ID, then field names and values. Times are in the site\'s timezone. Fields you leave out get their default.',
+						),
+						'steps'          => array(
 							'type'        => 'array',
 							'items'       => array(
 								'type'                 => 'object',
@@ -762,7 +768,7 @@ class Flow_Abilities extends Registrar {
 			if ( ! empty( $input['product'] ) && ( $item['product'] ?? '' ) !== $input['product'] ) {
 				return false;
 			}
-			return '' === $search || false !== strpos( strtolower( $item['id'] . ' ' . $item['label'] . ' ' . ( $item['description'] ?? '' ) ), $search );
+			return '' === $search || false !== strpos( strtolower( $item['id'] . ' ' . $item['label'] . ' ' . ( $item['description'] ?? '' ) . ' ' . $item['keywords'] ), $search );
 		};
 		$shape   = static function ( $item ) use ( $catalog ) {
 			$plugin = $item['requires'] ?? '';
@@ -864,10 +870,11 @@ class Flow_Abilities extends Registrar {
 		}
 
 		$flow = array(
-			'name'     => $input['name'] ?? ( $current['name'] ?? '' ),
-			'enabled'  => $input['enabled'] ?? ( $current['enabled'] ?? false ),
-			'triggers' => $input['triggers'] ?? ( $current['triggers'] ?? array() ),
-			'steps'    => $input['steps'] ?? ( $current['steps'] ?? array() ),
+			'name'           => $input['name'] ?? ( $current['name'] ?? '' ),
+			'enabled'        => $input['enabled'] ?? ( $current['enabled'] ?? false ),
+			'triggers'       => $input['triggers'] ?? ( $current['triggers'] ?? array() ),
+			'trigger_config' => (array) ( $input['trigger_config'] ?? array() ) + ( $current['trigger_config'] ?? array() ),
+			'steps'          => $input['steps'] ?? ( $current['steps'] ?? array() ),
 		);
 
 		$error = self::validate( $flow );
@@ -1153,6 +1160,22 @@ class Flow_Abilities extends Registrar {
 			}
 		}
 
+		foreach ( $flow['trigger_config'] as $trigger_id => $config ) {
+			$fields = array_column( $triggers[ $trigger_id ]['fields'] ?? array(), null, 'name' );
+			foreach ( (array) $config as $name => $value ) {
+				if ( ! in_array( $trigger_id, $flow['triggers'], true ) ) {
+					break;
+				}
+				if ( ! isset( $fields[ $name ] ) || null === Schedules::clean( $value, $fields[ $name ] ) ) {
+					return new WP_Error(
+						'jetpack_flow_invalid_trigger_config',
+						/* translators: 1: trigger ID, 2: field name. */
+						sprintf( __( 'Trigger "%1$s" does not accept that value for "%2$s". Call jetpack-flow/get-flow-catalog with kind "triggers" to see its fields and values.', 'jetpack-flow-pkg' ), $trigger_id, $name )
+					);
+				}
+			}
+		}
+
 		return self::validate_steps( $flow['steps'] );
 	}
 
@@ -1207,10 +1230,11 @@ class Flow_Abilities extends Registrar {
 			'name'        => $flow['name'],
 			'enabled'     => $flow['enabled'],
 			'triggers'    => array_map(
-				static function ( $trigger_id ) use ( $triggers ) {
+				static function ( $trigger_id ) use ( $triggers, $flow ) {
 					return array(
-						'id'    => $trigger_id,
-						'label' => $triggers[ $trigger_id ]['label'] ?? $trigger_id,
+						'id'     => $trigger_id,
+						'label'  => $triggers[ $trigger_id ]['label'] ?? $trigger_id,
+						'config' => (object) ( $flow['trigger_config'][ $trigger_id ] ?? array() ),
 					);
 				},
 				$flow['triggers']

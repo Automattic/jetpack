@@ -154,6 +154,20 @@ function TriggerCard( { flow, catalog, busy, onChange }: Props ) {
 										{ __( 'Remove', 'jetpack-flow-pkg' ) }
 									</Button>
 								</Stack>
+								{ !! chosen[ index ]?.fields.length && (
+									<StepFields
+										item={ chosen[ index ] }
+										config={ flow.trigger_config?.[ id ] ?? {} }
+										catalog={ catalog }
+										tokens={ [] }
+										onChange={ config =>
+											onChange( {
+												...flow,
+												trigger_config: { ...flow.trigger_config, [ id ]: config },
+											} )
+										}
+									/>
+								) }
 							</Stack>
 						) ) }
 
