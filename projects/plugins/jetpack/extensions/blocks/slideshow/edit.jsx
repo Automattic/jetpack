@@ -93,7 +93,11 @@ export const SlideshowEdit = ( {
 			allowedTypes: ALLOWED_MEDIA_TYPES,
 			getItems: () => getBlockAttributes( clientId )?.images || [],
 			setItems: setImages,
-			toItem: media => pickRelevantMediaFiles( media, sizeSlug ),
+			// Keep a link typed while the file was still uploading.
+			toItem: ( media, { customLink } ) => ( {
+				...pickRelevantMediaFiles( media, sizeSlug ),
+				...( customLink && { customLink } ),
+			} ),
 			onError: noticeOperations.createErrorNotice,
 		} );
 
@@ -102,7 +106,21 @@ export const SlideshowEdit = ( {
 			addFiles( imgs );
 			return;
 		}
-		setImages( imgs.map( image => pickRelevantMediaFiles( image, sizeSlug ) ) );
+		// The media library does not know about slide links, so carry them over by attachment ID.
+		const links = new Map(
+			images
+				.filter( ( { customLink } ) => customLink )
+				.map( ( { id, customLink } ) => [ Number( id ), customLink ] )
+		);
+		setImages(
+			imgs.map( image => {
+				const customLink = links.get( Number( image.id ) );
+				return {
+					...pickRelevantMediaFiles( image, sizeSlug ),
+					...( customLink && { customLink } ),
+				};
+			} )
+		);
 	};
 
 	const uploadFromFiles = event => addFiles( event.target.files );

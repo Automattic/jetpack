@@ -79,6 +79,18 @@
 		height: 100%;
 		width: 100%;
 
+		.wp-block-jetpack-slideshow_link {
+			align-items: center;
+			display: flex;
+			height: 100%;
+			justify-content: center;
+			width: 100%;
+
+			img {
+				pointer-events: none;
+			}
+		}
+
 		figure {
 			align-items: center;
 			display: flex;

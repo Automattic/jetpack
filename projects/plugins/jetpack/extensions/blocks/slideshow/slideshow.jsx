@@ -7,12 +7,13 @@ import { Spinner } from '@wordpress/components';
 import { Component, createRef } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import clsx from 'clsx';
-import { isEqual } from 'lodash';
+import { isEqual, omit } from 'lodash';
 import ResizeObserver from 'resize-observer-polyfill';
 /**
  * Internal dependencies
  */
 import createSwiper from './create-swiper';
+import isSafeLink from './is-safe-link';
 import { paginationCustomRender } from './pagination';
 import {
 	swiperApplyAria,
@@ -61,12 +62,21 @@ class Slideshow extends Component {
 		if ( align !== prevProps.align || ! isEqual( images, prevProps.images ) ) {
 			this.swiperInstance && this.swiperInstance.update();
 		}
+		// Editing a slide link must not rebuild Swiper, which would jump back to the first slide.
+		const withoutLinks = list => list?.map( image => omit( image, 'customLink' ) );
+		const imagesChanged =
+			images !== prevProps.images &&
+			! isEqual( withoutLinks( images ), withoutLinks( prevProps.images ) );
+		if ( ! imagesChanged && images !== prevProps.images && this.swiperInstance ) {
+			swiperApplyAria( this.swiperInstance );
+		}
+
 		/* A change in effect requires a full rebuild */
 		if (
 			effect !== prevProps.effect ||
 			autoplay !== prevProps.autoplay ||
 			delay !== prevProps.delay ||
-			images !== prevProps.images
+			imagesChanged
 		) {
 			let realIndex;
 			if ( ! this.swiperIndex ) {
@@ -137,36 +147,52 @@ class Slideshow extends Component {
 			>
 				<div className="wp-block-jetpack-slideshow_container swiper" ref={ this.slideshowRef }>
 					<ul className="wp-block-jetpack-slideshow_swiper-wrapper swiper-wrapper">
-						{ images.map( ( { alt, caption, id, url, aspectRatio }, index ) => (
-							<li
-								className={ clsx(
-									'wp-block-jetpack-slideshow_slide',
-									'swiper-slide',
-									isBlobURL( url ) && 'is-transient'
-								) }
-								key={ id ? `${ id }-${ index }` : `${ url }-${ index }` }
-							>
-								<figure>
-									<img
-										alt={ alt }
-										className={
-											`wp-block-jetpack-slideshow_image wp-image-${ id }` /* wp-image-${ id } makes WordPress add a srcset */
-										}
-										data-id={ id }
-										data-aspect-ratio={ aspectRatio }
-										src={ url }
-									/>
-									{ isBlobURL( url ) && <Spinner /> }
-									{ caption && (
-										<RichText.Content
-											className="wp-block-jetpack-slideshow_caption gallery-caption"
-											tagName="figcaption"
-											value={ caption }
-										/>
+						{ images.map( ( { alt, caption, id, url, aspectRatio, customLink }, index ) => {
+							const image = (
+								<img
+									alt={ alt }
+									className={
+										`wp-block-jetpack-slideshow_image wp-image-${ id }` /* wp-image-${ id } makes WordPress add a srcset */
+									}
+									data-id={ id }
+									data-aspect-ratio={ aspectRatio }
+									src={ url }
+								/>
+							);
+
+							return (
+								<li
+									className={ clsx(
+										'wp-block-jetpack-slideshow_slide',
+										'swiper-slide',
+										isBlobURL( url ) && 'is-transient'
 									) }
-								</figure>
-							</li>
-						) ) }
+									key={ id ? `${ id }-${ index }` : `${ url }-${ index }` }
+								>
+									<figure>
+										{ isSafeLink( customLink ) ? (
+											<a
+												className="wp-block-jetpack-slideshow_link"
+												href={ customLink }
+												aria-label={ alt ? undefined : customLink }
+											>
+												{ image }
+											</a>
+										) : (
+											image
+										) }
+										{ isBlobURL( url ) && <Spinner /> }
+										{ caption && (
+											<RichText.Content
+												className="wp-block-jetpack-slideshow_caption gallery-caption"
+												tagName="figcaption"
+												value={ caption }
+											/>
+										) }
+									</figure>
+								</li>
+							);
+						} ) }
 					</ul>
 					<a
 						className="wp-block-jetpack-slideshow_button-prev swiper-button-prev swiper-button-white"

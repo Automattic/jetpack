@@ -10,6 +10,16 @@ function getValidImages( images = [] ) {
 	return images.filter( ( { id, url } ) => id && url );
 }
 
+/**
+ * Slide link attribute for an image that has a custom link.
+ *
+ * @param {object} image - Core Image block attributes.
+ * @return {object} `customLink`, or nothing for links to the media file or attachment page.
+ */
+function getCustomLink( { href, linkDestination } ) {
+	return href && linkDestination === 'custom' ? { customLink: href } : {};
+}
+
 const transforms = {
 	from: [
 		{
@@ -20,11 +30,12 @@ const transforms = {
 			transform: images => {
 				const validImages = getValidImages( images );
 				return createBlock( 'jetpack/slideshow', {
-					images: validImages.map( ( { alt, caption, id, url } ) => ( {
+					images: validImages.map( ( { alt, caption, id, url, href, linkDestination } ) => ( {
 						alt,
 						caption,
 						id,
 						url,
+						...getCustomLink( { href, linkDestination } ),
 					} ) ),
 					ids: validImages.map( ( { id } ) => id ),
 				} );
@@ -43,16 +54,18 @@ const transforms = {
 							link: attributes.href,
 							alt: attributes.alt,
 							caption: attributes.caption,
+							...getCustomLink( attributes ),
 						} ) );
 				}
 				const validImages = getValidImages( images );
 				if ( validImages.length > 0 ) {
 					return createBlock( 'jetpack/slideshow', {
-						images: validImages.map( ( { alt, caption, id, url } ) => ( {
+						images: validImages.map( ( { alt, caption, id, url, customLink } ) => ( {
 							alt,
 							caption,
 							id,
 							url,
+							...( customLink && { customLink } ),
 						} ) ),
 						ids: validImages.map( ( { id } ) => id ),
 					} );
@@ -72,8 +85,14 @@ const transforms = {
 			blocks: [ 'core/image' ],
 			transform: ( { images } ) => {
 				if ( images.length > 0 ) {
-					return images.map( ( { id, url, alt, caption } ) =>
-						createBlock( 'core/image', { id, url, alt, caption } )
+					return images.map( ( { id, url, alt, caption, customLink } ) =>
+						createBlock( 'core/image', {
+							id,
+							url,
+							alt,
+							caption,
+							...( customLink && { href: customLink, linkDestination: 'custom' } ),
+						} )
 					);
 				}
 				return createBlock( 'core/image' );
