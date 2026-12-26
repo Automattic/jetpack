@@ -44,7 +44,7 @@ class Instagram extends Meta_Integration {
 	 * @return string
 	 */
 	public function label() {
-		return 'Instagram';
+		return __( 'Instagram DMs', 'jetpack-flow-pkg' );
 	}
 
 	/**

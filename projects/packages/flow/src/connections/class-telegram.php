@@ -115,6 +115,17 @@ class Telegram extends Integration {
 	}
 
 	/**
+	 * The bot's page, where people start a chat with it.
+	 *
+	 * @param string $name Name from account_name().
+	 * @return string
+	 */
+	public function account_url( $name ) {
+		// A second connection to the same bot has a number after its name.
+		return preg_match( '/\(@(\w+)\)( \d+)?$/', $name, $matches ) ? 'https://t.me/' . $matches[1] : '';
+	}
+
+	/**
 	 * Chats that recently messaged the bot or added it, which is the only way Telegram reveals their IDs.
 	 *
 	 * @param array $credentials Settings and secrets.

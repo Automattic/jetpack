@@ -136,6 +136,16 @@ abstract class Integration {
 	}
 
 	/**
+	 * Public page of the account.
+	 *
+	 * @param string $name Name from account_name().
+	 * @return string Empty when there is none.
+	 */
+	public function account_url( $name ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+		return '';
+	}
+
+	/**
 	 * Run one of this service's actions.
 	 *
 	 * @param string $action      Action ID.

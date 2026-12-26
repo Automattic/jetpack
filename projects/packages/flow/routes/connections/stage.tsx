@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
-import { AlertDialog, Button, Card, Notice, Spinner, Stack, Text } from '@wordpress/ui';
+import { AlertDialog, Button, Card, Link, Notice, Spinner, Stack, Text } from '@wordpress/ui';
 import {
 	deleteConnection,
 	fetchConnections,
@@ -72,7 +72,15 @@ function ConnectionRow( {
 	return (
 		<Stack direction="column" gap="sm">
 			<Stack align="center" justify="space-between" gap="sm" wrap="wrap">
-				<Text variant="body-md">{ connection.label }</Text>
+				<Text variant="body-md">
+					{ connection.url ? (
+						<Link href={ connection.url } openInNewTab>
+							{ connection.label }
+						</Link>
+					) : (
+						connection.label
+					) }
+				</Text>
 				<Stack gap="sm" wrap="wrap">
 					<Button variant="minimal" size="compact" loading={ testing } onClick={ test }>
 						{ __( 'Test', 'jetpack-flow-pkg' ) }

@@ -356,6 +356,7 @@ class Connections_Test extends BaseTestCase {
 		$second = Connection_Store::create( 'telegram', $fields );
 		$this->assertSame( 'Shop (@shop_bot) 2', $second['label'] );
 		$this->assertSame( 'Shop (@shop_bot) 2', Connection_Store::update( $second['id'], array() )['label'] );
+		$this->assertSame( 'https://t.me/shop_bot', array_column( Connections_Controller::list_connections()->get_data(), 'url', 'id' )[ $second['id'] ] );
 
 		remove_all_filters( 'pre_http_request' );
 		$this->mock_http( 500 );

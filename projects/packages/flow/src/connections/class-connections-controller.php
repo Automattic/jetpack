@@ -205,10 +205,14 @@ class Connections_Controller {
 	public static function list_connections() {
 		return rest_ensure_response(
 			array_map(
-				static fn( $connection ) => array(
-					'settings' => (object) $connection['settings'],
-					'used_by'  => Connection_Store::used_by( $connection['id'] ),
-				) + $connection,
+				static function ( $connection ) {
+					$integration = Integrations::get( $connection['integration'] );
+					return array(
+						'settings' => (object) $connection['settings'],
+						'used_by'  => Connection_Store::used_by( $connection['id'] ),
+						'url'      => $integration ? $integration->account_url( $connection['label'] ) : '',
+					) + $connection;
+				},
 				Connection_Store::all()
 			)
 		);
