@@ -70,19 +70,19 @@ export const testConnection = ( id: number ) =>
 		method: 'POST',
 	} );
 
-/** Let the site's AI add a service from a description, which may link to its documentation. */
-export const addService = ( description: string ) =>
+/** Add a service from its definition, or let the site's AI write one from a description. */
+export const addService = ( service: { description: string } | { definition: object } ) =>
 	apiFetch< { id: string } >( {
 		path: `${ BASE }/services`,
 		method: 'POST',
-		data: { description },
+		data: service,
 	} );
 
 export const deleteService = ( id: string ) =>
 	apiFetch( { path: `${ BASE }/services/${ id }`, method: 'DELETE' } );
 
 /** Install a missing plugin from WordPress.org, or activate an installed one. */
-export async function installAndActivate( slug: string, file: string, status: string ) {
+export async function installAndActivate( file: string, status: string ) {
 	if ( status === 'missing' ) {
 		return apiFetch( {
 			path: '/wp/v2/plugins',

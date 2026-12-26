@@ -192,7 +192,7 @@ class Connections_Controller {
 	 */
 	public static function add_service( $request ) {
 		$service = $request['definition']
-			? Custom_Services::save( $request['definition'] )
+			? Custom_Services::add( $request['definition'] )
 			: Custom_Services::draft( $request['description'] );
 		return rest_ensure_response( is_wp_error( $service ) ? $service : array( 'id' => $service->id() ) );
 	}

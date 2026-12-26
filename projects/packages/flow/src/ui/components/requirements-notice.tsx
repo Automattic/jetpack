@@ -36,7 +36,7 @@ export function RequirementsNotice( { flow, catalog, onInstalled }: Props ) {
 		setBusy( true );
 		setError( null );
 		try {
-			await installAndActivate( slug, plugin.file, plugin.status );
+			await installAndActivate( plugin.file, plugin.status );
 			onInstalled( plugin.name );
 		} catch {
 			setError(

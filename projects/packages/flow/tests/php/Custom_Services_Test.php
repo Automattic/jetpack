@@ -482,4 +482,14 @@ class Custom_Services_Test extends BaseTestCase {
 		$this->assertSame( $private, 'private_link' === $result->get_error_code() );
 		$this->assertSame( $private, 0 === $used );
 	}
+
+	/**
+	 * A service typed in by hand must not take over one that has the same ID.
+	 */
+	public function test_adding_never_replaces_a_service() {
+		$this->assertSame( 'other_acme', Custom_Services::add( self::api() )->id() );
+		$again = Custom_Services::add( array( 'label' => 'Other' ) + self::api() );
+		$this->assertSame( 'service_exists', $again->get_error_code() );
+		$this->assertSame( 'Acme', Custom_Services::all()['acme']->label() );
+	}
 }

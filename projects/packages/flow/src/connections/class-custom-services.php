@@ -102,6 +102,19 @@ class Custom_Services {
 	}
 
 	/**
+	 * Add a service, but never replace one that is already set up.
+	 *
+	 * @param mixed $raw Definition, in the format of Service_Definition::GUIDE.
+	 * @return Custom_Service|\WP_Error
+	 */
+	public static function add( $raw ) {
+		if ( is_string( $raw['id'] ?? null ) && isset( self::all()[ $raw['id'] ] ) ) {
+			return new \WP_Error( 'service_exists', __( 'This service has already been added.', 'jetpack-flow-pkg' ), array( 'status' => 409 ) );
+		}
+		return self::save( $raw );
+	}
+
+	/**
 	 * Delete a service that has no connections and that no flow uses.
 	 *
 	 * @param string $id Service ID, with or without its prefix.
@@ -169,11 +182,7 @@ class Custom_Services {
 					array( 'status' => 422 )
 				);
 			}
-			if ( is_string( $definition['id'] ?? null ) && isset( self::all()[ $definition['id'] ] ) ) {
-				// A draft must never replace a service that is already set up.
-				return new \WP_Error( 'service_exists', __( 'This service has already been added.', 'jetpack-flow-pkg' ), array( 'status' => 409 ) );
-			}
-			$service = self::save( $definition );
+			$service = self::add( $definition );
 			$retry   = ! isset( $data['refused_definition'] ) && is_wp_error( $service ) && 'invalid_service' === $service->get_error_code();
 			if ( $retry ) {
 				$prompt                    .= "\n\nYour last definition was refused. Correct what refused_because says.";

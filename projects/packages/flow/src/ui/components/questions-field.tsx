@@ -2,6 +2,7 @@ import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Button, Field, Input, Stack, Textarea } from '@wordpress/ui';
 import { noAutofill } from '../no-autofill';
+import { toId } from '../slug';
 import type { Question } from '../types';
 
 /** A question as typed: names can still clash or be empty, and options are one per line. */
@@ -53,13 +54,6 @@ const serialize = ( drafts: Draft[] ) => {
 		)
 	);
 };
-
-const toId = ( text: string ) =>
-	text
-		.toLowerCase()
-		.replace( /[^a-z0-9]+/g, '_' )
-		.replace( /^[^a-z]+/, '' )
-		.slice( 0, 40 );
 
 const optionLabels = () => ( {
 	noul: __( 'What yes and no mean, optional (true: …, false: …)', 'jetpack-flow-pkg' ),
