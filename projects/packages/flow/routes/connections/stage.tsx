@@ -96,13 +96,13 @@ function ConnectionRow( {
 					/>
 					<AlertDialog.Root onConfirm={ remove }>
 						<AlertDialog.Trigger render={ <Button variant="minimal" size="compact" /> }>
-							{ __( 'Delete', 'jetpack-flow-pkg' ) }
+							{ __( 'Disconnect', 'jetpack-flow-pkg' ) }
 						</AlertDialog.Trigger>
 						<AlertDialog.Popup
 							intent="irreversible"
 							title={ sprintf(
 								/* translators: %s: name of a connection. */
-								__( 'Delete “%s”?', 'jetpack-flow-pkg' ),
+								__( 'Disconnect “%s”?', 'jetpack-flow-pkg' ),
 								connection.label
 							) }
 							description={
@@ -117,7 +117,7 @@ function ConnectionRow( {
 										)
 									: __( 'Its keys are removed from this site.', 'jetpack-flow-pkg' )
 							}
-							confirmButtonText={ __( 'Delete', 'jetpack-flow-pkg' ) }
+							confirmButtonText={ __( 'Disconnect', 'jetpack-flow-pkg' ) }
 						/>
 					</AlertDialog.Root>
 				</Stack>
