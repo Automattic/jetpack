@@ -651,6 +651,16 @@ class WPCOM_Stats_Test extends StatsBaseTestCase {
 		$this->assertSame( wp_json_encode( $expected_stats, JSON_UNESCAPED_SLASHES ), self::get_stats_transient( '/sites/1234/stats/visits' ) );
 	}
 
+	public function test_get_history_reads_the_export_route() {
+		$this->wpcom_stats
+			->expects( $this->once() )
+			->method( 'fetch_remote_stats' )
+			->with( '/sites/1234/stats/history', array( 'page' => 2 ) )
+			->willReturn( array( 'pages' => 3 ) );
+
+		$this->assertSame( array( 'pages' => 3 ), $this->wpcom_stats->get_history( array( 'page' => 2 ) ) );
+	}
+
 	/**
 	 * Test get_highlights.
 	 */

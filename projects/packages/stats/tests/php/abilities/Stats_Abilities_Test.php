@@ -574,6 +574,7 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 			'video'       => array( 'get_video_stats', array( 'video_id' => 'new' ), array( 'get_video_details' ) ),
 			'subscribers' => array( 'get_subscribers', array(), array( 'get_subscribers' ) ),
 			'ads'         => array( 'get_ad_stats', array(), array( 'get_wordads_stats', 'get_wordads_earnings' ) ),
+			'history'     => array( 'download_history', array(), array( 'get_history' ) ),
 		);
 	}
 
@@ -660,16 +661,6 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 			'video no video'   => array( 'get_video_stats', array( 'video_id' => 999999 ), 'jetpack_stats_video_not_found' ),
 			'video private'    => array( 'get_video_stats', array( 'video_id' => 'private' ), 'jetpack_stats_video_not_found' ),
 			'ads date'         => array( 'get_ad_stats', array( 'date' => $bad_day ), 'jetpack_stats_invalid_date' ),
-			'history from'     => array( 'download_history', array( 'from' => $bad_day ), 'jetpack_stats_invalid_date' ),
-			'history to'       => array( 'download_history', array( 'to' => $bad_day ), 'jetpack_stats_invalid_date' ),
-			'history order'    => array(
-				'download_history',
-				array(
-					'from' => '2026-05-02',
-					'to'   => '2026-05-01',
-				),
-				'jetpack_stats_invalid_date',
-			),
 		);
 	}
 
@@ -2002,113 +1993,63 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	}
 
 	/**
-	 * Download-history inputs, with the WordPress.com read and the page each one returns.
-	 *
-	 * @return array<string, array{0: array, 1: array, 2: string, 3: string, 4: ?string}> Input, get_visits args, `from`, `to`, `next_from`.
+	 * Catches the download reading the plan-limited visits route, choosing its own dates, or refusing a limited plan.
 	 */
-	public static function download_history_cases(): array {
-		return array(
-			'months since the site was created'        => array(
-				array( 'to' => '2026-11-30' ),
-				array( 'month', 81, '2026-11-30' ),
-				'2020-03-15',
-				'2026-11-30',
-				null,
-			),
-			'created after to in the site\'s timezone' => array(
-				array( 'to' => '2020-03-14' ),
-				array( 'month', 1, '2020-03-14' ),
-				'2020-03-14',
-				'2020-03-14',
-				null,
-			),
-			'days beyond one page'                     => array(
-				array(
-					'period' => 'day',
-					'from'   => '2025-01-01',
-					'to'     => '2026-11-30',
-				),
-				array( 'day', 366, '2026-01-01' ),
-				'2025-01-01',
-				'2026-01-01',
-				'2026-01-02',
-			),
-			'weeks from a Wednesday'                   => array(
-				array(
-					'period' => 'week',
-					'from'   => '2026-11-04',
-					'to'     => '2026-11-30',
-				),
-				array( 'week', 5, '2026-11-30' ),
-				'2026-11-04',
-				'2026-11-30',
-				null,
-			),
-			'quarters'                                 => array(
-				array(
-					'period' => 'quarter',
-					'from'   => '2025-02-10',
-					'to'     => '2026-11-30',
-				),
-				array( 'quarter', 8, '2026-11-30' ),
-				'2025-02-10',
-				'2026-11-30',
-				null,
-			),
-			'years'                                    => array(
-				array(
-					'period' => 'year',
-					'from'   => '2020-03-15',
-					'to'     => '2026-11-30',
-				),
-				array( 'year', 7, '2026-11-30' ),
-				'2020-03-15',
-				'2026-11-30',
-				null,
-			),
-		);
-	}
-
-	/**
-	 * @dataProvider download_history_cases
-	 */
-	#[DataProvider( 'download_history_cases' )]
-	public function test_download_history_pages_the_whole_history_on_a_limited_plan( array $input, array $read, string $from, string $to, ?string $next_from ): void {
-		// A site without full history, which the other readers limit to the last 30 days.
-		set_transient( 'jetpack_assumed_site_creation_date', '2020-03-15 10:00:00' );
-		Current_Plan::update_from_site_record( array( 'plan' => array( 'features' => array( 'active' => array( 'akismet' ) ) ) ) );
+	public function test_download_history_reads_a_page_of_the_export_route(): void {
 		$requests = $this->filter_wpcom_stats(
 			array(
-				'get_visits' => array(
+				'get_history' => array(
+					'date'   => '2026-11-30',
 					'fields' => array( 'period', 'views', 'visitors', 'likes', 'comments' ),
-					'data'   => array( array( '2020-03-01', 10, 4, 1, 2 ) ),
+					'data'   => array(
+						array( '2025W11W24', 10, 4, 1, 2 ),
+						array( '2026W11W30', 7, 3, 0, 0 ),
+					),
+					'page'   => 2,
+					'pages'  => 3,
 				),
 			)
 		);
+		Current_Plan::update_from_site_record( array( 'plan' => array( 'features' => array( 'active' => array( 'akismet' ) ) ) ) );
 
-		$result = Stats_Abilities::download_history( $input );
-
-		delete_transient( 'jetpack_assumed_site_creation_date' );
-		delete_option( 'jetpack_active_plan' );
-		$this->assertSame(
+		$result = Stats_Abilities::download_history(
 			array(
-				'unit'        => $read[0],
-				'quantity'    => $read[1],
-				'date'        => $read[2],
-				'stat_fields' => 'views,visitors,likes,comments',
-			),
-			$requests['get_visits']
+				'period' => 'week',
+				'page'   => 2,
+			)
 		);
-		$this->assertSame( array( $from, $to, $next_from ), array( $result['from'], $result['to'], $result['next_from'] ) );
+
+		delete_option( 'jetpack_active_plan' );
+		$this->assert_matches_output_schema( 'jetpack-stats/download-history', $result );
+
 		$this->assertSame(
 			array(
-				'date'     => '2020-03-01',
-				'views'    => 10,
-				'visitors' => 4,
-				'likes'    => 1,
-				'comments' => 2,
+				'unit' => 'week',
+				'page' => 2,
 			),
-			$result['series'][0]
+			$requests['get_history']
+		);
+		$this->assertSame(
+			array(
+				'page'  => 2,
+				'pages' => 3,
+				'from'  => '2025-11-24',
+				'to'    => '2026-11-30',
+				'first' => array(
+					'date'     => '2025-11-24',
+					'views'    => 10,
+					'visitors' => 4,
+					'likes'    => 1,
+					'comments' => 2,
+				),
+			),
+			array(
+				'page'  => $result['page'],
+				'pages' => $result['pages'],
+				'from'  => $result['from'],
+				'to'    => $result['to'],
+				'first' => $result['series'][0],
+			)
 		);
 	}
 
