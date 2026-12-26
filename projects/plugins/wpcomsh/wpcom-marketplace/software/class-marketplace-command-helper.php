@@ -34,8 +34,6 @@ class Marketplace_Command_Helper {
 
 	/**
 	 * Get the list of installed plugins.
-	 *
-	 * @return string
 	 */
 	public function get_installed_plugins_names_command(): string {
 		return '--skip-themes --skip-plugins plugin list --field=name';
@@ -43,8 +41,6 @@ class Marketplace_Command_Helper {
 
 	/**
 	 * Get the list of installed themes.
-	 *
-	 * @return string
 	 */
 	public function get_installed_themes_names_command(): string {
 		return '--skip-themes --skip-plugins theme list --field=name';

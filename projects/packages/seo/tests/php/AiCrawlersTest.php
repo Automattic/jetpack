@@ -26,8 +26,6 @@ class AiCrawlersTest extends TestCase {
 
 	/**
 	 * Clear the override option before each test.
-	 *
-	 * @return void
 	 */
 	protected function setUp(): void {
 		parent::setUp();
@@ -45,8 +43,6 @@ class AiCrawlersTest extends TestCase {
 
 	/**
 	 * Clean up shared options and filters after each test.
-	 *
-	 * @return void
 	 */
 	protected function tearDown(): void {
 		remove_filter( 'default_option_' . Ai_Crawlers::OPTION, array( Ai_Crawlers::class, 'migrate_legacy_overrides' ), Ai_Crawlers::MIGRATION_PRIORITY );

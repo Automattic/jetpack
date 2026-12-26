@@ -23,8 +23,6 @@ class Inline_Search_Test extends TestCase {
 
 	/**
 	 * Set up test filters to mock search HTTP requests.
-	 *
-	 * @return void
 	 */
 	protected function setUp(): void {
 		parent::setUp();
@@ -36,8 +34,6 @@ class Inline_Search_Test extends TestCase {
 
 	/**
 	 * Clean up test filters.
-	 *
-	 * @return void
 	 */
 	protected function tearDown(): void {
 		parent::tearDown();

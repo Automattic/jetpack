@@ -71,8 +71,6 @@ class Orders_Fulfilled_Over_Time_Controller extends Abstract_Csv_Report_Controll
 
 	/**
 	 * Get the list of API fields needed for this report.
-	 *
-	 * @return array
 	 */
 	public function get_fields(): array {
 		// time_interval, date_start, and date_end are always returned by the

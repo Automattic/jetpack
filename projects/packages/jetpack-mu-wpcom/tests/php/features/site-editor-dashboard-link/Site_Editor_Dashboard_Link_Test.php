@@ -44,8 +44,6 @@ class Site_Editor_Dashboard_Link_Test extends \WorDBless\BaseTestCase {
 
 	/**
 	 * Data provider for test_dashboard_link.
-	 *
-	 * @return array
 	 */
 	public static function provide_dashboard_links(): array {
 		return array(

@@ -53,7 +53,6 @@ class ReportCSVGenerator_Test extends TestCase {
 	 * Filter callback returning the temp uploads directory.
 	 *
 	 * @param array $dirs Upload dir data.
-	 * @return array
 	 */
 	public function filter_upload_dir( array $dirs ): array {
 		$dirs['basedir'] = $this->upload_base;
@@ -76,8 +75,6 @@ class ReportCSVGenerator_Test extends TestCase {
 
 	/**
 	 * Identity-ish formatter mapping raw rows to the column keys.
-	 *
-	 * @return callable
 	 */
 	private function formatter(): callable {
 		return static function ( array $row ) {

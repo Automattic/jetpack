@@ -100,8 +100,6 @@ class Videopress extends Hybrid_Product {
 
 		/**
 		 * Setup VideoPress REST API endpoints
-		 *
-		 * @return void
 		 */
 	public static function register_endpoints(): void {
 		parent::register_endpoints();

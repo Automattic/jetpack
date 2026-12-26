@@ -50,8 +50,6 @@ class Feedback_Conditional_Logic_Test extends BaseTestCase {
 	 * whose visibility depends on the trigger.
 	 *
 	 * @param array $dependent_logic Conditional logic config attached to the dependent field.
-	 *
-	 * @return Contact_Form
 	 */
 	private function build_form_with_dependent_field( array $dependent_logic ): Contact_Form {
 		$form = new Contact_Form( array( 'id' => 'cf-test' ) );

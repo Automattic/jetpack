@@ -43,7 +43,6 @@ function configure_purchase_success() {
  * @since 0.13.0
  *
  * @param array $data The script data passed by the assets package.
- * @return array
  */
 function inject_purchase_success_script_data( array $data ): array {
 	if ( ! Analytics::is_dashboard_request() ) {

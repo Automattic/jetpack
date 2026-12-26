@@ -141,8 +141,6 @@ class WPCOM_Stats_Connection_Test extends StatsBaseTestCase {
 
 	/**
 	 * Each reader asks the WordPress.com route that serves it.
-	 *
-	 * @return array
 	 */
 	public static function provide_routes(): array {
 		return array(

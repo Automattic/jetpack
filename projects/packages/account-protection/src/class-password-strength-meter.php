@@ -34,8 +34,6 @@ class Password_Strength_Meter {
 	 *
 	 * @param string $nonce  Nonce value.
 	 * @param string $action Nonce action.
-	 *
-	 * @return bool
 	 */
 	protected function verify_nonce( string $nonce, string $action ): bool {
 		return wp_verify_nonce( $nonce, $action );
@@ -45,8 +43,6 @@ class Password_Strength_Meter {
 	 * Wrapper method for sending a JSON error response.
 	 *
 	 * @param string $message The error message.
-	 *
-	 * @return void
 	 */
 	protected function send_json_error( string $message ): void {
 		// @phan-suppress-next-line PhanTypeMismatchArgumentProbablyReal -- It takes null, but its phpdoc only says int.
@@ -57,8 +53,6 @@ class Password_Strength_Meter {
 	 * Wrapper method for sending a JSON success response.
 	 *
 	 * @param array $data The data to send.
-	 *
-	 * @return void
 	 */
 	protected function send_json_success( array $data ): void {
 		// @phan-suppress-next-line PhanTypeMismatchArgumentProbablyReal -- It takes null, but its phpdoc only says int.
@@ -67,8 +61,6 @@ class Password_Strength_Meter {
 
 	/**
 	 * AJAX endpoint for password validation.
-	 *
-	 * @return void
 	 */
 	public function validate_password_ajax(): void {
 		// phpcs:disable WordPress.Security.NonceVerification
@@ -97,8 +89,6 @@ class Password_Strength_Meter {
 
 	/**
 	 * Enqueue the password strength meter script on the profile page.
-	 *
-	 * @return void
 	 */
 	public function enqueue_jetpack_password_strength_meter_profile_script(): void {
 		global $pagenow;
@@ -116,8 +106,6 @@ class Password_Strength_Meter {
 
 	/**
 	 * Enqueue the password strength meter script on the reset password page.
-	 *
-	 * @return void
 	 */
 	public function enqueue_jetpack_password_strength_meter_reset_script(): void {
 		// No nonce verification necessary as the action includes a robust verification process
@@ -133,8 +121,6 @@ class Password_Strength_Meter {
 	 * Localize the Jetpack data for the password strength meter.
 	 *
 	 * @param bool $user_specific Whether or not to run user specific checks.
-	 *
-	 * @return void
 	 */
 	public function localize_jetpack_data( bool $user_specific = false ): void {
 		$jetpack_logo = new Jetpack_Logo();
@@ -154,8 +140,6 @@ class Password_Strength_Meter {
 
 	/**
 	 * Enqueue the password strength meter script.
-	 *
-	 * @return void
 	 */
 	public function enqueue_script(): void {
 		wp_enqueue_script(
@@ -169,8 +153,6 @@ class Password_Strength_Meter {
 
 	/**
 	 * Enqueue the password strength meter styles.
-	 *
-	 * @return void
 	 */
 	public function enqueue_styles(): void {
 		wp_enqueue_style(

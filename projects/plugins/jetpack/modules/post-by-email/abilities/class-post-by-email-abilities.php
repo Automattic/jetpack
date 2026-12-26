@@ -32,8 +32,6 @@ class Post_By_Email_Abilities extends Registrar {
 
 	/**
 	 * Returns the category slug this registrar owns.
-	 *
-	 * @return string
 	 */
 	public static function get_category_slug(): string {
 		return 'jetpack-post-by-email';
@@ -41,8 +39,6 @@ class Post_By_Email_Abilities extends Registrar {
 
 	/**
 	 * Returns the category definition passed to wp_register_ability_category().
-	 *
-	 * @return array
 	 */
 	public static function get_category_definition(): array {
 		return array(
@@ -170,8 +166,6 @@ class Post_By_Email_Abilities extends Registrar {
 
 	/**
 	 * Permission check, matching the Post by Email settings route.
-	 *
-	 * @return bool
 	 */
 	public static function can_manage_address(): bool {
 		return current_user_can( 'edit_posts' ) && current_user_can( 'jetpack_admin_page' );

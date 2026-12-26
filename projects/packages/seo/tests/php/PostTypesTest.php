@@ -19,8 +19,6 @@ class PostTypesTest extends TestCase {
 
 	/**
 	 * Clean up registered custom post types.
-	 *
-	 * @return void
 	 */
 	public function tearDown(): void {
 		foreach ( array( 'seo_book', 'seo_hidden', 'seo_no_rest', 'seo_internal', 'seo_unsearchable', 'elementor_library' ) as $post_type ) {

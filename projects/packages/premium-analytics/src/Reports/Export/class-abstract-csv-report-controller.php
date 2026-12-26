@@ -53,8 +53,6 @@ abstract class Abstract_Csv_Report_Controller implements Csv_Report_Controller_I
 
 	/**
 	 * Register this controller with the report registry.
-	 *
-	 * @return void
 	 */
 	public function register(): void {
 		$this->registry->register_controller( $this );
@@ -80,22 +78,16 @@ abstract class Abstract_Csv_Report_Controller implements Csv_Report_Controller_I
 
 	/**
 	 * Get the report key (unique identifier).
-	 *
-	 * @return string
 	 */
 	abstract public function get_report_key(): string;
 
 	/**
 	 * Get the report label (human-readable name).
-	 *
-	 * @return string
 	 */
 	abstract public function get_report_label(): string;
 
 	/**
 	 * Get the data endpoint (API route).
-	 *
-	 * @return string
 	 */
 	abstract public function get_data_endpoint(): string;
 
@@ -103,7 +95,6 @@ abstract class Abstract_Csv_Report_Controller implements Csv_Report_Controller_I
 	 * Get the column headers for CSV export.
 	 *
 	 * @param string|null $interval Optional time interval for dynamic headers.
-	 * @return array
 	 */
 	abstract public function get_column_headers( ?string $interval = null ): array;
 
@@ -129,8 +120,6 @@ abstract class Abstract_Csv_Report_Controller implements Csv_Report_Controller_I
 
 	/**
 	 * Get the batch limit (max items per request).
-	 *
-	 * @return int
 	 */
 	public function get_batch_limit(): int {
 		return self::DEFAULT_BATCH_LIMIT;
@@ -161,8 +150,6 @@ abstract class Abstract_Csv_Report_Controller implements Csv_Report_Controller_I
 	 *
 	 * Default: null (index-based matching for time-series reports).
 	 * Override in child classes for ID-based matching (ranked reports).
-	 *
-	 * @return string|null
 	 */
 	public function get_matching_field(): ?string {
 		return null;

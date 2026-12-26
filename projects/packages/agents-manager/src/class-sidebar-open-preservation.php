@@ -74,7 +74,6 @@ class Sidebar_Open_Preservation {
 	 * Inject pre-open assistant classes in initial admin body markup.
 	 *
 	 * @param string $classes Existing admin body classes.
-	 * @return string
 	 */
 	public function add_preopen_body_classes( string $classes ): string {
 		if ( ! $this->should_pre_render_docked_shell() ) {
@@ -143,8 +142,6 @@ class Sidebar_Open_Preservation {
 	 * mounted) and the cached state is both open and docked — the only state
 	 * that reshapes the admin layout. A cold session (no cache), a closed
 	 * sidebar, or a floating (undocked) chat all pre-render nothing.
-	 *
-	 * @return bool
 	 */
 	private function should_pre_render_docked_shell(): bool {
 		if ( ! $this->should_preserve_sidebar_open_state() ) {
@@ -161,8 +158,6 @@ class Sidebar_Open_Preservation {
 	 *
 	 * Gated on the same decision that loads the app (its active variant), so the
 	 * pre-rendered shell only appears where the app will mount to reconcile it.
-	 *
-	 * @return bool
 	 */
 	private function should_preserve_sidebar_open_state(): bool {
 		return null !== Agents_Manager::get_active_variant();

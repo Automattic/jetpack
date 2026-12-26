@@ -111,7 +111,6 @@ class Connection_Abilities_Test extends TestCase {
 	 * Inject a stub Connection_Manager via the filter the abilities use.
 	 *
 	 * @param array $methods Map of method name => return value.
-	 * @return Connection_Manager
 	 */
 	private function inject_manager_mock( array $methods ): Connection_Manager {
 		$stub = $this->createStub( Connection_Manager::class );

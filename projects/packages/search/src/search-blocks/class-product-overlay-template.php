@@ -44,8 +44,6 @@ class Product_Overlay_Template extends Singleton_Template_Cpt {
 
 	/**
 	 * Subclass hook — default post title.
-	 *
-	 * @return string
 	 */
 	protected static function post_title(): string {
 		return __( 'Jetpack Search product overlay', 'jetpack-search-pkg' );
@@ -55,8 +53,6 @@ class Product_Overlay_Template extends Singleton_Template_Cpt {
 	 * Subclass hook — seed `post_content`. Reads the bundled file directly,
 	 * not via `Search_Blocks::get_overlay_template_content()` (that would
 	 * loop back through this class's customization check).
-	 *
-	 * @return string
 	 */
 	protected static function read_seed_content(): string {
 		$path = __DIR__ . '/templates/jetpack-search-overlay-product.html';
@@ -69,8 +65,6 @@ class Product_Overlay_Template extends Singleton_Template_Cpt {
 
 	/**
 	 * Subclass hook — forbidden-response copy.
-	 *
-	 * @return string
 	 */
 	protected static function forbidden_message(): string {
 		return __( 'You do not have permission to customize the product Search overlay.', 'jetpack-search-pkg' );
@@ -78,8 +72,6 @@ class Product_Overlay_Template extends Singleton_Template_Cpt {
 
 	/**
 	 * Subclass hook — create-failure copy.
-	 *
-	 * @return string
 	 */
 	protected static function create_failure_message(): string {
 		return __( 'Could not create the product Search overlay template.', 'jetpack-search-pkg' );

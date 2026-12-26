@@ -95,7 +95,6 @@ class NameResolver extends AbstractNodeVisitor {
 	 * Guess whether a string seems to be a special name.
 	 *
 	 * @param string $name Name.
-	 * @return bool
 	 */
 	public function isSpecialName( string $name ): bool {
 		return in_array(

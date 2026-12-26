@@ -62,8 +62,6 @@ class Account_Protection {
 
 	/**
 	 * Initialize the Account_Protection instance
-	 *
-	 * @return Account_Protection
 	 */
 	public static function instance(): Account_Protection {
 		if ( self::$instance === null ) {
@@ -75,8 +73,6 @@ class Account_Protection {
 
 	/**
 	 * Initializes the configurations needed for the account protection module.
-	 *
-	 * @return void
 	 */
 	public function initialize(): void {
 		if ( self::$hooks_registered ) {
@@ -117,8 +113,6 @@ class Account_Protection {
 
 	/**
 	 * Lazily get the password detection instance.
-	 *
-	 * @return Password_Detection
 	 */
 	private function get_password_detection(): Password_Detection {
 		if ( null === $this->password_detection ) {
@@ -129,8 +123,6 @@ class Account_Protection {
 
 	/**
 	 * Lazily get the password manager instance.
-	 *
-	 * @return Password_Manager
 	 */
 	private function get_password_manager(): Password_Manager {
 		if ( null === $this->password_manager ) {
@@ -141,8 +133,6 @@ class Account_Protection {
 
 	/**
 	 * Lazily get the password strength meter instance.
-	 *
-	 * @return Password_Strength_Meter
 	 */
 	private function get_password_strength_meter(): Password_Strength_Meter {
 		if ( null === $this->password_strength_meter ) {
@@ -153,8 +143,6 @@ class Account_Protection {
 
 	/**
 	 * Register hooks for module activation and environment validation.
-	 *
-	 * @return void
 	 */
 	protected function register_hooks(): void {
 		// Do not run in unsupported environments
@@ -164,8 +152,6 @@ class Account_Protection {
 
 	/**
 	 * Register hooks for runtime operations.
-	 *
-	 * @return void
 	 */
 	protected function register_runtime_hooks(): void {
 		$this->register_password_detection_hooks();
@@ -174,8 +160,6 @@ class Account_Protection {
 
 	/**
 	 * Register hooks for password detection.
-	 *
-	 * @return void
 	 */
 	public function register_password_detection_hooks(): void {
 		$password_detection = $this->get_password_detection();
@@ -188,8 +172,6 @@ class Account_Protection {
 
 	/**
 	 * Register hooks for password manager.
-	 *
-	 * @return void
 	 */
 	public function register_password_manager_hooks(): void {
 		$password_manager = $this->get_password_manager();
@@ -201,8 +183,6 @@ class Account_Protection {
 
 	/**
 	 * Register hooks for password strength meter.
-	 *
-	 * @return void
 	 */
 	public function register_password_strength_meter_hooks(): void {
 		$password_strength_meter = $this->get_password_strength_meter();
@@ -214,8 +194,6 @@ class Account_Protection {
 
 	/**
 	 * Register hooks for strong passwords.
-	 *
-	 * @return void
 	 */
 	public function register_strong_passwords_hooks(): void {
 		$this->register_password_manager_hooks();
@@ -224,8 +202,6 @@ class Account_Protection {
 
 	/**
 	 * Determines if the account protection module is enabled on the site.
-	 *
-	 * @return bool
 	 */
 	public function is_enabled(): bool {
 		return $this->modules->is_active( self::ACCOUNT_PROTECTION_MODULE_NAME );
@@ -233,8 +209,6 @@ class Account_Protection {
 
 	/**
 	 * Enables the account protection module.
-	 *
-	 * @return bool
 	 */
 	public function enable(): bool {
 		// Return true if already enabled.
@@ -246,8 +220,6 @@ class Account_Protection {
 
 	/**
 	 * Disables the account protection module.
-	 *
-	 * @return bool
 	 */
 	public function disable(): bool {
 		// Return true if already disabled.
@@ -259,8 +231,6 @@ class Account_Protection {
 
 	/**
 	 * Determines if Account Protection is supported in the current environment.
-	 *
-	 * @return bool
 	 */
 	public function is_supported_environment(): bool {
 		// Do not run when killswitch is enabled
@@ -278,8 +248,6 @@ class Account_Protection {
 
 	/**
 	 * Determines if the current Jetpack version is supported.
-	 *
-	 * @return bool
 	 */
 	public function has_unsupported_jetpack_version(): bool {
 		// Do not run when Jetpack version is less than 14.5

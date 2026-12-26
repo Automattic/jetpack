@@ -554,8 +554,6 @@ class Block_Scanner {
 	 * This should be avoided except in cases of handling errors with
 	 * block closers containing the void flag. For normative use,
 	 * {@see self::get_delimiter_type}.
-	 *
-	 * @return bool
 	 */
 	public function has_void_flag(): bool {
 		return $this->has_void_flag;
@@ -693,8 +691,6 @@ class Block_Scanner {
 	 * whether to load CSS for the freeform or fallback block type.
 	 *
 	 * @see self::is_freeform
-	 *
-	 * @return bool
 	 */
 	public function is_non_whitespace_freeform(): bool {
 		if ( 0 !== $this->name_length ) {

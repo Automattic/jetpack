@@ -49,7 +49,6 @@ INSTRUCTIONS;
 	 * The content of the published guideline with this slug, even if blank, or null when there's none.
 	 *
 	 * @param string $slug Guideline slug, such as `guideline-copy`.
-	 * @return string|null
 	 */
 	public static function find( string $slug ): ?string {
 		// No `guideline` term filter: Knowledge storage reserves the `guideline-` slugs and tags them on save.

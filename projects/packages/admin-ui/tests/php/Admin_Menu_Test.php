@@ -37,7 +37,6 @@ class Admin_Menu_Test extends TestCase {
 	 * Create shared users once for the test class.
 	 *
 	 * @throws \Exception If test user creation fails.
-	 * @return void
 	 */
 	public static function setUpBeforeClass(): void {
 		parent::setUpBeforeClass();
@@ -70,8 +69,6 @@ class Admin_Menu_Test extends TestCase {
 
 	/**
 	 * Clean up test users after all tests complete.
-	 *
-	 * @return void
 	 */
 	public static function tearDownAfterClass(): void {
 		parent::tearDownAfterClass();
@@ -86,8 +83,6 @@ class Admin_Menu_Test extends TestCase {
 
 	/**
 	 * Reset shared state before each test.
-	 *
-	 * @return void
 	 */
 	public function setUp(): void {
 		parent::setUp();

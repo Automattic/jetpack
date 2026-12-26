@@ -24,8 +24,6 @@ class Conditional_Logic_Parity_Test extends TestCase {
 
 	/**
 	 * Absolute path to the TypeScript module that owns the shared vocabulary.
-	 *
-	 * @return string
 	 */
 	private function field_types_path(): string {
 		return __DIR__ . '/../../../src/blocks/shared/conditional-logic/util/field-types.ts';
@@ -33,8 +31,6 @@ class Conditional_Logic_Parity_Test extends TestCase {
 
 	/**
 	 * Read the TypeScript source that defines the shared tables.
-	 *
-	 * @return string
 	 */
 	private function field_types_source(): string {
 		$path = $this->field_types_path();

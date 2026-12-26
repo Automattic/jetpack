@@ -31,7 +31,6 @@ class WPCOM_JSON_API_Serializable_Error_Test extends WP_UnitTestCase {
 	 * The rendered status_code for a given WP_Error.
 	 *
 	 * @param WP_Error $error Error.
-	 * @return int
 	 */
 	private function status_for( $error ): int {
 		$serialized = WPCOM_JSON_API::serializable_error( $error );

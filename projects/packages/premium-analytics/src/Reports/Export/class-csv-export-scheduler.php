@@ -105,8 +105,6 @@ class Csv_Export_Scheduler implements Registrable_Interface {
 
 	/**
 	 * Register hooks.
-	 *
-	 * @return void
 	 */
 	public function register(): void {
 		add_action( self::EXPORT_ACTION_HOOK, array( $this, 'process_export_job' ), 10, 4 );
@@ -198,7 +196,6 @@ class Csv_Export_Scheduler implements Registrable_Interface {
 	 * @param array  $params      Report parameters.
 	 * @param int    $user_id     User ID.
 	 * @param string $user_email  User email.
-	 * @return void
 	 * @throws \Exception If export processing fails.
 	 * @throws \Throwable If export processing fails.
 	 */
@@ -292,7 +289,6 @@ class Csv_Export_Scheduler implements Registrable_Interface {
 	 *
 	 * @param string $user_email  User email.
 	 * @param string $report_type Report type.
-	 * @return void
 	 */
 	private function send_error_email( string $user_email, string $report_type ): void {
 		$report_label = $this->registry->get_label( $report_type );
@@ -317,8 +313,6 @@ class Csv_Export_Scheduler implements Registrable_Interface {
 
 	/**
 	 * Schedule daily cleanup of old export files.
-	 *
-	 * @return void
 	 */
 	public function schedule_cleanup(): void {
 		if ( ! function_exists( 'as_schedule_recurring_action' ) || ! function_exists( 'as_next_scheduled_action' ) ) {
@@ -338,8 +332,6 @@ class Csv_Export_Scheduler implements Registrable_Interface {
 
 	/**
 	 * Clean up export files older than the retention period.
-	 *
-	 * @return void
 	 */
 	public function cleanup_old_exports(): void {
 		$upload_dir = wp_upload_dir();

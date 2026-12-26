@@ -101,8 +101,6 @@ class Booking_Status_Breakdown_Controller extends Abstract_Csv_Report_Controller
 
 	/**
 	 * Get the list of API fields needed for this report.
-	 *
-	 * @return array
 	 */
 	public function get_fields(): array {
 		// time_interval, date_start, and date_end are always returned by the

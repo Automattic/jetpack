@@ -32,8 +32,6 @@ abstract class Code_Block {
 
 	/**
 	 * Filterable check for whether the block should be available.
-	 *
-	 * @return bool
 	 */
 	private static function should_load_block(): bool {
 		$filtered_value = apply_filters( 'jetpack_mu_wpcom_should_load_code_block', true );
@@ -42,8 +40,6 @@ abstract class Code_Block {
 
 	/**
 	 * Check if the build assets required for the code block are available.
-	 *
-	 * @return bool
 	 */
 	private static function assets_available(): bool {
 		static $result = null;

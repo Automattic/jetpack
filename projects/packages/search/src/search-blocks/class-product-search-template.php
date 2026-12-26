@@ -41,8 +41,6 @@ class Product_Search_Template extends Singleton_Template_Cpt {
 
 	/**
 	 * Subclass hook — default post title.
-	 *
-	 * @return string
 	 */
 	protected static function post_title(): string {
 		return __( 'Jetpack Search product template', 'jetpack-search-pkg' );
@@ -52,8 +50,6 @@ class Product_Search_Template extends Singleton_Template_Cpt {
 	 * Subclass hook — seed `post_content`. `ensure_post_exists()` only runs
 	 * when no customization exists, so the body source resolves to the
 	 * bundled (template-part-stripped) markup.
-	 *
-	 * @return string
 	 */
 	protected static function read_seed_content(): string {
 		return Search_Blocks::get_classic_theme_product_search_body();
@@ -61,8 +57,6 @@ class Product_Search_Template extends Singleton_Template_Cpt {
 
 	/**
 	 * Subclass hook — forbidden-response copy.
-	 *
-	 * @return string
 	 */
 	protected static function forbidden_message(): string {
 		return __( 'You do not have permission to customize the product search template.', 'jetpack-search-pkg' );
@@ -70,8 +64,6 @@ class Product_Search_Template extends Singleton_Template_Cpt {
 
 	/**
 	 * Subclass hook — create-failure copy.
-	 *
-	 * @return string
 	 */
 	protected static function create_failure_message(): string {
 		return __( 'Could not create the product search template.', 'jetpack-search-pkg' );

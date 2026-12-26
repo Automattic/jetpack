@@ -89,7 +89,6 @@ final class Share_Destination {
 	 *
 	 * @param int    $post_id Post ID.
 	 * @param string $service Sharing service short name, e.g. 'mastodon'.
-	 * @return string
 	 */
 	public static function get_prompt_url( int $post_id, string $service ): string {
 		return add_query_arg(

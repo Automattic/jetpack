@@ -41,7 +41,6 @@ class Search_Product_Filter_Status {
 	 * so the walker can call this uniformly.
 	 *
 	 * @param array $_attributes Unused; interface parity.
-	 * @return string
 	 */
 	public static function derive_filter_key( array $_attributes = array() ): string { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
 		return self::FILTER_KEY;
@@ -49,8 +48,6 @@ class Search_Product_Filter_Status {
 
 	/**
 	 * Default group label. RSM-1932 will read from WC's translation map.
-	 *
-	 * @return string
 	 */
 	public static function default_label(): string {
 		return __( 'Stock status', 'jetpack-search-pkg' );

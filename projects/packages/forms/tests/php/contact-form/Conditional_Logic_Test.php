@@ -26,8 +26,6 @@ class Conditional_Logic_Test extends TestCase {
 	 *
 	 * @param array $rules     Rule list.
 	 * @param array $overrides Top-level overrides (action, logicalOperator, enabled).
-	 *
-	 * @return array
 	 */
 	private function logic( array $rules, array $overrides = array() ): array {
 		// One group holding every rule, which is what the V1 panel writes. A logicalOperator
@@ -58,8 +56,6 @@ class Conditional_Logic_Test extends TestCase {
 	 * @param string $operator Operator wire string.
 	 * @param mixed  $value    Expected value.
 	 * @param string $field    Subject field id.
-	 *
-	 * @return array
 	 */
 	private function one( $operator, $value = '', $field = 'a' ): array {
 		return $this->logic(
@@ -75,8 +71,6 @@ class Conditional_Logic_Test extends TestCase {
 
 	/**
 	 * Every shortcode field type and its comparison behavior.
-	 *
-	 * @return array
 	 */
 	public static function provide_field_types(): array {
 		return array(
@@ -120,8 +114,6 @@ class Conditional_Logic_Test extends TestCase {
 
 	/**
 	 * String operator cases.
-	 *
-	 * @return array
 	 */
 	public static function provide_string_operators(): array {
 		return array(
@@ -219,8 +211,6 @@ class Conditional_Logic_Test extends TestCase {
 
 	/**
 	 * Numeric operator cases.
-	 *
-	 * @return array
 	 */
 	public static function provide_numeric_operators(): array {
 		return array(
@@ -273,8 +263,6 @@ class Conditional_Logic_Test extends TestCase {
 
 	/**
 	 * Date and time operator cases.
-	 *
-	 * @return array
 	 */
 	public static function provide_temporal_operators(): array {
 		return array(
@@ -441,8 +429,6 @@ class Conditional_Logic_Test extends TestCase {
 
 	/**
 	 * Build the A -> B -> C chain used by the cascade tests.
-	 *
-	 * @return array
 	 */
 	private function chain(): array {
 		return array(
@@ -690,8 +676,6 @@ class Conditional_Logic_Test extends TestCase {
 	 * @param string $outer  How the groups combine.
 	 * @param string $first  How the first group's own rules combine.
 	 * @param string $second How the second group's own rules combine.
-	 *
-	 * @return array
 	 */
 	private function two_groups( string $outer, string $first, string $second ): array {
 		return array(

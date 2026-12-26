@@ -679,8 +679,6 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 
 	/**
 	 * Get list of all site level MCP abilities.
-	 *
-	 * @return array
 	 */
 	private function get_all_site_mcp_abilities(): array {
 		$all_abilities         = array();
@@ -702,8 +700,6 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 	 * Get ability meta from config.
 	 *
 	 * @param string $ability_name Ability name, i.e. wpcom-mcp/posts-search.
-	 *
-	 * @return array
 	 */
 	private function get_mcp_abilities_metadata( string $ability_name ): array {
 		$ability_meta          = array();
@@ -718,8 +714,6 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 
 	/**
 	 * Get MCP abilities for the current site.
-	 *
-	 * @return array
 	 */
 	public function get_site_mcp_abilities(): array {
 		$current_mcp_abilities = get_option( 'mcp_abilities', array() );

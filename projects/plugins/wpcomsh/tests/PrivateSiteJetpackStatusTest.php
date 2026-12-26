@@ -52,8 +52,6 @@ class PrivateSiteJetpackStatusTest extends WP_UnitTestCase {
 
 	/**
 	 * Privacy model and stored blog_public combinations.
-	 *
-	 * @return array
 	 */
 	public static function provide_privacy_states(): array {
 		return array(

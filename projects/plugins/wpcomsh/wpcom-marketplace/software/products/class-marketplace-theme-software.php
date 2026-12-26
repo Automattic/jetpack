@@ -35,8 +35,6 @@ class Marketplace_Theme_Software extends Marketplace_Product_Software {
 
 	/**
 	 * Get the theme slug.
-	 *
-	 * @return string
 	 */
 	public function get_theme_slug(): string {
 		return $this->theme_slug;

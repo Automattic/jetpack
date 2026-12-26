@@ -155,8 +155,6 @@ class Backup extends Hybrid_Product {
 
 	/**
 	 * Backup initialization
-	 *
-	 * @return void
 	 */
 	public static function register_endpoints(): void {
 		parent::register_endpoints();

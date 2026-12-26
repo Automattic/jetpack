@@ -7,8 +7,6 @@
 
 /**
  * Loads the WPCom themes service instance.
- *
- * @return WPCom_Themes_Service
  */
 function wpcomsh_get_wpcom_themes_service_instance(): WPCom_Themes_Service {
 	static $instance;
@@ -184,8 +182,6 @@ add_filter( 'themes_api_result', 'wpcomsh_search_wpcom_themes_api_result', 1, 3 
  *
  * Only behind the Marketplace tab's flag, and only where the plan shows WordPress.org's themes:
  * elsewhere ours is the only copy the search can show.
- *
- * @return bool
  */
 function wpcomsh_search_prefers_wporg(): bool {
 	return function_exists( 'wpcom_themes_tab_enabled' )

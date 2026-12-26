@@ -31,8 +31,6 @@ class SchemaBuilderTest extends TestCase {
 
 	/**
 	 * Reset the host-plugin stubs (see tests/php/bootstrap.php) before each test.
-	 *
-	 * @return void
 	 */
 	protected function setUp(): void {
 		parent::setUp();
@@ -44,8 +42,6 @@ class SchemaBuilderTest extends TestCase {
 
 	/**
 	 * Remove any site-identity filters a test added so they don't leak.
-	 *
-	 * @return void
 	 */
 	protected function tearDown(): void {
 		remove_all_filters( 'get_post_metadata' );
@@ -137,7 +133,6 @@ class SchemaBuilderTest extends TestCase {
 	 * Build a WP_Post from a field overrides array, with sensible publish defaults.
 	 *
 	 * @param array $fields Field overrides.
-	 * @return WP_Post
 	 */
 	private function make_post( array $fields = array() ): WP_Post {
 		return new WP_Post(

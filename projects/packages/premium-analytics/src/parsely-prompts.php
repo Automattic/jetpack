@@ -83,7 +83,6 @@ function configure_parsely_prompts() {
  * @since 0.20.0
  *
  * @param array $data The script data passed by the assets package.
- * @return array
  */
 function inject_parsely_prompts_script_data( array $data ): array {
 	if ( ! Analytics::renders_dashboard() ) {

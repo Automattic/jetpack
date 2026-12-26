@@ -52,8 +52,6 @@ class Conditional_Logic_Required_Field_Test extends BaseTestCase {
 	 *
 	 * @param string $trigger_value   Submitted value for the trigger field.
 	 * @param string $dependent_value Submitted value for the dependent field.
-	 *
-	 * @return Contact_Form
 	 */
 	private function parse_form( $trigger_value, $dependent_value ): Contact_Form {
 		$_POST['trigger']   = $trigger_value;

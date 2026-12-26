@@ -74,7 +74,6 @@ class No_Results {
 	 *
 	 * @param array              $blocks   Parsed blocks.
 	 * @param array<string,bool> $coverage Coverage accumulator, by reference.
-	 * @return void
 	 */
 	private static function walk_coverage( array $blocks, array &$coverage ): void {
 		foreach ( $blocks as $block ) {
@@ -131,7 +130,6 @@ class No_Results {
 	 * legacy error region, which keeps `any` the safe default.
 	 *
 	 * @param string $condition One of `any`, `filtered`, `error`.
-	 * @return void
 	 */
 	public static function seed_coverage( string $condition ): void {
 		if ( ! function_exists( 'wp_interactivity_state' ) || null !== self::$self_contained_coverage ) {
@@ -256,7 +254,6 @@ class No_Results {
 	 * reveal; adding one here makes the other flash.
 	 *
 	 * @param string $condition One of `any`, `filtered`, `error`.
-	 * @return void
 	 */
 	public static function render_default_copy( string $condition ): void {
 		$defaults = self::default_messages();

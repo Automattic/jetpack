@@ -110,8 +110,6 @@ class Editor_Abilities extends Registrar {
 
 	/**
 	 * Both abilities are for people who write on the site.
-	 *
-	 * @return bool
 	 */
 	public static function can_edit_posts(): bool {
 		return current_user_can( 'edit_posts' );

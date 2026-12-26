@@ -326,8 +326,6 @@ class SQL_Postprocessor extends \Imports\Backup_Import_Action {
 
 	/**
 	 * Merge the plugins.
-	 *
-	 * @return bool
 	 */
 	public function merge_plugins(): bool {
 		global $wpdb;
@@ -488,8 +486,6 @@ class SQL_Postprocessor extends \Imports\Backup_Import_Action {
 	 * Get the temporary table name.
 	 *
 	 * @param string $table_name The table name.
-	 *
-	 * @return string
 	 */
 	public function tmp_table_name( string $table_name ): string {
 		global $wpdb;
@@ -529,8 +525,6 @@ class SQL_Postprocessor extends \Imports\Backup_Import_Action {
 	 *
 	 * @param string $url The URL.
 	 * @param string $scope The scope.
-	 *
-	 * @return string|null
 	 */
 	public function get_url_scope( string $url, string $scope = self::PLAYGROUND_SCOPED_URL ): ?string {
 		// See setURLScope function in Playground.

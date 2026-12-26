@@ -85,8 +85,6 @@ class Content_Guidelines_Test extends TestCase {
 
 	/**
 	 * The cases that read as "no guidelines set".
-	 *
-	 * @return array
 	 */
 	public static function unset_guidelines(): array {
 		return array(

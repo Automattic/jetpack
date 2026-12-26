@@ -552,7 +552,6 @@ class Plugin_Conflicts_Guardian_Test extends \WorDBless\BaseTestCase {
 	 * @param string $body             Response body.
 	 * @param bool   $endpoint_reached Whether to include the X-PCG-Probe marker header.
 	 * @param int    $redirects        Number of redirects followed.
-	 * @return object
 	 */
 	private function make_fake_response( int $status_code, string $body, bool $endpoint_reached = false, int $redirects = 0 ): object {
 		$headers = $endpoint_reached ? array( 'x-pcg-probe' => '1' ) : array();
@@ -569,7 +568,6 @@ class Plugin_Conflicts_Guardian_Test extends \WorDBless\BaseTestCase {
 	 * policy can be unit-tested without firing real HTTP.
 	 *
 	 * @param object $response Fake response object.
-	 * @return array
 	 */
 	private function invoke_parse_response( $response ): array {
 		$tester = new PCG_Load_Tester();

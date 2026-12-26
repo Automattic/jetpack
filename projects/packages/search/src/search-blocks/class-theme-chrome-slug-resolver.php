@@ -221,8 +221,6 @@ class Theme_Chrome_Slug_Resolver {
 	 * Whether the current request is a theme preview (Customizer or
 	 * Site Editor theme preview). Cache reads and writes are skipped in
 	 * this state so a preview never pollutes the production-theme cache.
-	 *
-	 * @return bool
 	 */
 	protected static function is_preview(): bool {
 		if ( function_exists( 'is_customize_preview' ) && is_customize_preview() ) {
@@ -237,7 +235,6 @@ class Theme_Chrome_Slug_Resolver {
 	 * Resolved markup for an active-theme template. Overridable seam.
 	 *
 	 * @param string $template_name Bare template slug (no `theme//` prefix).
-	 * @return string|null
 	 */
 	protected static function get_active_theme_template_content( string $template_name ): ?string {
 		if ( ! function_exists( 'get_block_template' ) ) {

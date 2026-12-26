@@ -66,8 +66,6 @@ if ( ! function_exists( 'wpcom_site_has_mapped_custom_domain' ) ) {
 	 *
 	 * On Atomic it sees the home host and domain purchases only, so it misses a
 	 * domain that is mapped but neither primary nor bought for this site.
-	 *
-	 * @return bool
 	 */
 	function wpcom_site_has_mapped_custom_domain(): bool {
 		if ( ( new Host() )->is_wpcom_simple() ) {

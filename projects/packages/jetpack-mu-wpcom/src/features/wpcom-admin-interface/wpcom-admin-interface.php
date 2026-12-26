@@ -56,8 +56,6 @@ function wpcom_admin_interface_track_changed_event( $value ) {
  * Check if we should disable the calypso links.
  *
  * @param string $screen The given screen.
- *
- * @return bool
  */
 function wpcom_should_disable_calypso_links( string $screen ): bool {
 	if ( get_option( 'wpcom_admin_interface' ) === 'wp-admin' || ! ( new Host() )->is_wpcom_platform() ) {

@@ -217,8 +217,6 @@ class Protect extends Hybrid_Product {
 
 	/**
 	 * Setup Protect REST API endpoints
-	 *
-	 * @return void
 	 */
 	public static function register_endpoints(): void {
 		parent::register_endpoints();

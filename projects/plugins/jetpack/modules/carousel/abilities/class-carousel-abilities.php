@@ -160,7 +160,6 @@ class Carousel_Abilities extends Registrar {
 	 * Execute: return the current Carousel settings.
 	 *
 	 * @param array|null $input Unused: the input schema accepts no parameters.
-	 * @return array
 	 */
 	public static function get_settings( $input = null ): array {
 		unset( $input );

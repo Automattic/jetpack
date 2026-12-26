@@ -76,8 +76,6 @@ class Sync_Configuration {
 	 *
 	 * Call it before plugins_loaded completes: the Config built in configure_sync() wires
 	 * Sync\Main::configure() from a plugins_loaded priority 2 handler that never fires later.
-	 *
-	 * @return void
 	 */
 	public static function register(): void {
 		if ( self::$registered ) {
@@ -97,8 +95,6 @@ class Sync_Configuration {
 
 	/**
 	 * Whether WooCommerce is active in the current request.
-	 *
-	 * @return bool
 	 */
 	private static function is_woocommerce_active(): bool {
 		return class_exists( 'WooCommerce' ) || function_exists( 'WC' );
@@ -108,8 +104,6 @@ class Sync_Configuration {
 	 * Whether the active WooCommerce is one the shared WooCommerce Analytics module supports.
 	 *
 	 * @internal Called only by Analytics_Dashboard; other plugins should use the Sync module's check.
-	 *
-	 * @return bool
 	 */
 	public static function is_woocommerce_supported(): bool {
 		if ( method_exists( WooCommerce_Analytics_Module::class, 'is_woocommerce_supported' ) ) {
@@ -123,8 +117,6 @@ class Sync_Configuration {
 	/**
 	 * Register the Jetpack Sync filters and ensure the Sync feature when a supported
 	 * WooCommerce is active.
-	 *
-	 * @return void
 	 */
 	public function configure_sync(): void {
 		if ( ! self::is_woocommerce_active() ) {

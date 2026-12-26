@@ -119,7 +119,6 @@ function add_promo_modules_to_boot_deps( $boot_dependencies ) {
  * @since 0.20.0
  *
  * @param array $data The script data passed by the assets package.
- * @return array
  */
 function inject_promos_script_data( array $data ): array {
 	if ( ! Analytics::renders_dashboard() ) {

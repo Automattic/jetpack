@@ -184,8 +184,6 @@ function fetch_option_from_wpcom( $option ) {
  * - The `wpcom_coming_soon` option on the "cloud site" is truthy
  *
  * As such, "coming soon" is just a flavor of private sites and is always false on sites that are public.
- *
- * @return bool
  */
 function site_is_coming_soon(): bool {
 	if ( ! site_is_private() ) {
@@ -210,8 +208,6 @@ function site_is_coming_soon(): bool {
  *
  * In feature-plugins/full-site-editing.php we have an option hook `wpcomsh_coming_soon_get_atomic_persistent_data()` that returns the
  * value of Atomic persistence data.
- *
- * @return bool
  */
 function site_is_public_coming_soon(): bool {
 	if ( site_is_private() ) {
@@ -223,8 +219,6 @@ function site_is_public_coming_soon(): bool {
 
 /**
  * Sites are created as "unlaunched" and can only be launched once.
- *
- * @return string
  */
 function site_launch_status(): string {
 	// We need to check for launch status for private by default sites and coming soon + public by default sites.

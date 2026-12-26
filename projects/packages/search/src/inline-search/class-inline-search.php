@@ -401,8 +401,6 @@ class Inline_Search extends Classic_Search {
 	 *
 	 * @param array     $api_query_args Array of API query arguments.
 	 * @param \WP_Query $query The original WP_Query object.
-	 *
-	 * @return array
 	 */
 	private function trigger_es_query_args_filter( array $api_query_args, \WP_Query $query ): array {
 		$es_query_args = array(
@@ -475,8 +473,6 @@ class Inline_Search extends Classic_Search {
 	 * Trigger jetpack_instant_search_options for compatibility with Instant Search.
 	 *
 	 * @param array $api_query_args Array of API query arguments.
-	 *
-	 * @return array
 	 */
 	private function trigger_instant_search_query_args_filter( array $api_query_args ): array {
 		return Helper::apply_instant_search_query_options_to_api_args( $api_query_args );
@@ -484,8 +480,6 @@ class Inline_Search extends Classic_Search {
 
 	/**
 	 * Return array of languages to search on after executing the dedicated filter.
-	 *
-	 * @return array
 	 */
 	private function get_langs(): array {
 		/**
