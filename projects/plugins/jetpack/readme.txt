@@ -78,7 +78,7 @@ Get clear site statistics without being a data scientist.
 Jetpack AI works right in the WordPress editor. Give it a prompt and it drafts posts, pages, lists, and tables, then helps you edit and translate them.
 
 * Write a first draft from a prompt without leaving the editor.
-* Change the tone, fix spelling and grammar, or make text shorter or longer.
+* Change the tone, simplify the wording, or make text shorter or longer.
 * Translate your content into many languages.
 
 = Speed and performance =
