@@ -68,6 +68,26 @@
 	}
 }
 
+// Flex column so the section panel fills the remaining viewport height and
+// scrolls internally instead of collapsing to its content height. Otherwise
+// the panel grows with the widget grid, and the grid (fixed row height)
+// resizes it back, so the two oscillate while resizing a widget (flicker).
+.sections {
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 auto;
+	min-block-size: 0;
+
+	// The section's scroll container, so `Page`'s sticky header stays out of
+	// the scroll flow until the tabs move into its navigation slot (WOOA7S-1931).
+	overflow-y: auto;
+
+	// Own stacking context, so in-panel layers (the pinned section header,
+	// widget focus rings) never compete with the page header above.
+	position: relative;
+	z-index: 0;
+}
+
 .content {
 	// Grows to fill a short section, but never shrinks below the widget grid:
 	// `min-block-size: 0` here would let the panel end above its own content, so

@@ -30,6 +30,7 @@ import {
 	PeriodChangeStatus,
 	SectionHeader,
 	SectionTabPanel,
+	SectionTabs,
 	StatsBreadcrumbs,
 } from '@jetpack-premium-analytics/ui';
 import {
@@ -64,7 +65,6 @@ import { useWidgetModuleResolver, useWidgetTypesWithI18n } from '../widget-modul
 import {
 	ConnectSection,
 	DashboardNotices,
-	DashboardSections,
 	FeedbackBanner,
 	OnboardingTour,
 	onboardingTourSteps,
@@ -159,8 +159,13 @@ function Dashboard(): JSX.Element {
 	const activeSectionRecord = sections.find( section => section.slug === activeSection );
 	// The order the reader is trying in the Arrange tabs dialog: the tab bar alone follows it.
 	const [ previewOrder, setPreviewOrder ] = useState< string[] >();
-	const tabBarSections = useMemo(
-		() => orderSections( sections, previewOrder ?? [] ),
+	// Keyed by the URL-facing slug the active section state uses, not the namespaced id.
+	const sectionTabs = useMemo(
+		() =>
+			orderSections( sections, previewOrder ?? [] ).map( ( { slug, label } ) => ( {
+				id: slug,
+				label,
+			} ) ),
 		[ sections, previewOrder ]
 	);
 	const arrangeableTabs = useMemo(
@@ -626,10 +631,11 @@ function Dashboard(): JSX.Element {
 								}
 								className={ clsx( styles.dashboard, hasTightHeader && styles.tightHeader ) }
 							>
-								<DashboardSections
-									sections={ tabBarSections }
+								<SectionTabs
+									tabs={ sectionTabs }
 									value={ activeSection }
 									onChange={ setActiveSection }
+									rootClassName={ styles.sections }
 									tabListRef={ setTabListFrame }
 								>
 									{ sections.map( section => (
@@ -704,7 +710,7 @@ function Dashboard(): JSX.Element {
 									) ) }
 
 									<JetpackFooter />
-								</DashboardSections>
+								</SectionTabs>
 
 								<WidgetDashboard.Commands />
 

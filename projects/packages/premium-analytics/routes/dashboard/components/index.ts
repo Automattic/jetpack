@@ -1,6 +1,5 @@
 export { ConnectSection } from './connect-section';
 export { DashboardNotices } from './dashboard-notices';
-export { DashboardSections } from './dashboard-sections/dashboard-sections';
 export { FeedbackBanner } from './feedback-banner';
 export { LockedSection } from './locked-section';
 export { OnboardingTour, onboardingTourSteps } from './onboarding-tour';

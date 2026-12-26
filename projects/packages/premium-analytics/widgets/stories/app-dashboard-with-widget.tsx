@@ -8,6 +8,7 @@ import {
 	DateFiltersPanel,
 	SectionHeader,
 	SectionTabPanel,
+	SectionTabs,
 	StatsBreadcrumbs,
 } from '@jetpack-premium-analytics/ui';
 import {
@@ -21,7 +22,6 @@ import { useCallback, useEffect, useMemo, useState, type ComponentType } from 'r
 /**
  * Internal dependencies
  */
-import { DashboardSections } from '../../routes/dashboard/components/dashboard-sections/dashboard-sections';
 import {
 	DASHBOARD_GRID,
 	resolveSectionHeading,
@@ -156,10 +156,11 @@ function StoryDashboard( {
 				}
 				className={ styles.dashboard }
 			>
-				<DashboardSections
-					sections={ sections }
+				<SectionTabs
+					tabs={ [ { id: section.slug, label: section.label } ] }
 					value={ activeSection }
 					onChange={ setActiveSection }
+					rootClassName={ styles.sections }
 				>
 					<SectionTabPanel value={ section.slug } className={ styles.content }>
 						<SectionHeader title={ resolveSectionHeading( sections[ 0 ] ) } pinned>
@@ -173,7 +174,7 @@ function StoryDashboard( {
 							</div>
 						</DashboardSectionProvider>
 					</SectionTabPanel>
-				</DashboardSections>
+				</SectionTabs>
 			</Page>
 		</WidgetDashboard>
 	);
