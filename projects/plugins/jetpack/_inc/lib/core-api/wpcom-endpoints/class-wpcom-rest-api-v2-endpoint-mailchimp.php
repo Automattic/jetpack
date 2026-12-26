@@ -120,7 +120,7 @@ class WPCOM_REST_API_V2_Endpoint_Mailchimp extends WP_REST_Controller {
 			return new WP_Error(
 				'unavailable_site_id',
 				__( 'Sorry, something is wrong with your Jetpack connection.', 'jetpack' ),
-				403
+				array( 'status' => 403 )
 			);
 		}
 		$connect_url = '/wp-admin/options-writing.php';
@@ -145,7 +145,7 @@ class WPCOM_REST_API_V2_Endpoint_Mailchimp extends WP_REST_Controller {
 			return new WP_Error(
 				'unavailable_site_id',
 				__( 'Sorry, something is wrong with your Jetpack connection.', 'jetpack' ),
-				403
+				array( 'status' => 403 )
 			);
 		}
 
@@ -154,7 +154,7 @@ class WPCOM_REST_API_V2_Endpoint_Mailchimp extends WP_REST_Controller {
 			return new WP_Error(
 				'mailchimp_not_connected',
 				__( 'Your site is not connected to Mailchimp yet.', 'jetpack' ),
-				403
+				array( 'status' => 403 )
 			);
 		}
 
@@ -175,7 +175,7 @@ class WPCOM_REST_API_V2_Endpoint_Mailchimp extends WP_REST_Controller {
 			return new WP_Error(
 				'unavailable_site_id',
 				__( 'Sorry, something is wrong with your Jetpack connection.', 'jetpack' ),
-				403
+				array( 'status' => 403 )
 			);
 		}
 
