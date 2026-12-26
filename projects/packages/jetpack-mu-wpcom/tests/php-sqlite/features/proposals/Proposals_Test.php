@@ -1197,6 +1197,81 @@ class Proposals_Test extends Proposals_TestCase {
 		$this->assertStringContainsString( 'already applied', $again->get_error_message(), 'MCP clients see only the message, not the code.' );
 	}
 
+	/**
+	 * Hosts count transitions from this action, so a retry that changes nothing must report nothing.
+	 */
+	public function test_each_status_change_is_reported_once(): void {
+		$changes  = array();
+		$recorder = static function ( $proposal, $from ) use ( &$changes ) {
+			$changes[] = array( $proposal['id'], $from, $proposal['status'] );
+		};
+		add_action( 'jetpack_proposals_status_changed', $recorder, 10, 2 );
+
+		$page_id    = $this->create_post();
+		$other_page = $this->create_post();
+		$applied    = $this->create_proposal( array( array( 'post_id' => $page_id, 'title' => 'Applied' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$other      = $this->create_proposal( array( array( 'post_id' => $page_id, 'title' => 'Other' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$rejected   = $this->create_proposal( array( array( 'post_id' => $other_page, 'title' => 'Rejected' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$this->assert_not_wp_error( Proposals::apply( $applied['id'], $applied['hash'] ) );
+		$this->assert_wp_error_code( 'proposal_closed', Proposals::apply( $applied['id'], $applied['hash'] ), 'a retried apply changes nothing' );
+		$this->assert_not_wp_error( Proposals::reject( $rejected['id'], $rejected['hash'] ) );
+		$this->assert_not_wp_error( Proposals::update( $rejected['id'], null, array( array( 'post_id' => $other_page, 'title' => 'Revised' ) ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$this->assert_not_wp_error( Proposals::update( $rejected['id'], 'Renamed', null ), 'a pending proposal stays pending' );
+		$this->assert_not_wp_error( Proposals::discard( $other['id'] ) );
+		$this->assertSame( 'discarded', Proposals::discard( $other['id'] )['status'], 'a retried discard changes nothing' );
+		remove_action( 'jetpack_proposals_status_changed', $recorder );
+
+		$this->assertSame(
+			array(
+				array( $applied['id'], '', 'pending' ),
+				array( $other['id'], '', 'pending' ),
+				array( $rejected['id'], '', 'pending' ),
+				array( $applied['id'], 'pending', 'applied' ),
+				array( $other['id'], 'pending', 'stale' ),
+				array( $rejected['id'], 'pending', 'rejected' ),
+				array( $rejected['id'], 'rejected', 'pending' ),
+				array( $other['id'], 'stale', 'discarded' ),
+			),
+			$changes
+		);
+	}
+
+	public function test_a_listener_that_throws_does_not_interrupt_an_apply(): void {
+		$throw   = /** @return never */ static function () {
+			throw new RuntimeException( 'listener failed' );
+		};
+		$page_id = $this->create_post();
+		$applied = $this->create_proposal( array( array( 'post_id' => $page_id, 'title' => 'Applied' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$other   = $this->create_proposal( array( array( 'post_id' => $page_id, 'title' => 'Other' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		// Where error_log() writes depends on the PHP and PHPUnit setup, so send it to a file.
+		$log      = wp_tempnam( 'proposals-log' );
+		$previous = ini_set( 'error_log', $log ); // phpcs:ignore WordPress.PHP.IniSet.Risky
+		add_action( 'jetpack_proposals_status_changed', $throw );
+		try {
+			$result = Proposals::apply( $applied['id'], $applied['hash'] );
+		} finally {
+			remove_action( 'jetpack_proposals_status_changed', $throw );
+			ini_set( 'error_log', (string) $previous ); // phpcs:ignore WordPress.PHP.IniSet.Risky
+		}
+		$logged = (string) file_get_contents( $log ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		wp_delete_file( $log );
+
+		$this->assertSame(
+			array(
+				'applied' => true,
+				'title'   => 'Applied',
+				'other'   => 'stale',
+				'logged'  => true,
+			),
+			array(
+				'applied' => is_array( $result ),
+				'title'   => get_post( $page_id )->post_title,
+				'other'   => Proposals::get( $other['id'] )['status'] ?? null,
+				'logged'  => str_contains( $logged, 'listener threw RuntimeException' ),
+			)
+		);
+	}
+
 	public function test_query_lists_visible_proposals_by_status_and_target_newest_first(): void {
 		$page_id  = $this->create_post();
 		$other_id = $this->create_post( array( 'post_title' => 'Other' ) );
