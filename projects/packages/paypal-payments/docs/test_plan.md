@@ -37,7 +37,7 @@ jp test php packages/paypal-payments
 
 ```bash
 cd projects/packages/paypal-payments
-php vendor/bin/phpunit --configuration phpunit.11.xml.dist --filter PayPal_OAuth_Test
+composer phpunit -- --filter PayPal_OAuth_Test
 ```
 
 All files live in `projects/packages/paypal-payments/tests/php/`.

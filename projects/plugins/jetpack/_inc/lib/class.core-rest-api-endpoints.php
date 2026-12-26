@@ -2720,24 +2720,6 @@ class Jetpack_Core_Json_Api_Endpoints {
 	}
 
 	/**
-	 * Validates that the parameters are proper values that can be set during Jetpack onboarding.
-	 *
-	 * @since 5.4.0
-	 *
-	 * @deprecated since 13.9
-	 *
-	 * @param array           $onboarding_data Values to check.
-	 * @param WP_REST_Request $request         The request sent to the WP REST API.
-	 * @param string          $param           Name of the parameter passed to endpoint holding $value.
-	 *
-	 * @return bool|WP_Error
-	 */
-	public static function validate_onboarding( $onboarding_data, $request, $param ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
-		_deprecated_function( __METHOD__, '13.9' );
-		return true;
-	}
-
-	/**
 	 * Validates that the parameter is either a pure boolean or a numeric string that can be mapped to a boolean.
 	 *
 	 * @since 4.3.0

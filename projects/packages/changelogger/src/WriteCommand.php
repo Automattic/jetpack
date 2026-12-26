@@ -261,8 +261,7 @@ EOF
 				continue;
 			}
 			error_clear_last();
-			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
-			$ok = @unlink( $dir . DIRECTORY_SEPARATOR . $name );
+			$ok = Utils::deleteChange( $dir, $name );
 			if ( $ok ) {
 				$output->writeln( "Deleted change file $name.", OutputInterface::VERBOSITY_DEBUG );
 			} else {

@@ -20,19 +20,19 @@
 		"test": "NODE_OPTIONS=--experimental-vm-modules pnpm jest --testMatch='<rootDir>/tests/**/*.test.js'"
 	},
 	"dependencies": {
-		"@octokit/auth-token": "6.0.0",
-		"@octokit/rest": "22.0.1",
-		"chalk": "5.6.2",
+		"@octokit/auth-token": "catalog:",
+		"@octokit/rest": "catalog:",
+		"chalk": "catalog:",
 		"chokidar": "4.0.3",
 		"configstore": "7.0.0",
 		"dot-prop": "^9.0.0",
-		"enquirer": "2.4.1",
+		"enquirer": "catalog:",
 		"envfile": "7.1.0",
 		"execa": "7.0.0",
-		"glob": "14.0.6",
-		"ignore": "7.0.0",
-		"js-yaml": "5.4.1",
-		"listr": "0.14.3",
+		"glob": "catalog:",
+		"ignore": "catalog:",
+		"js-yaml": "catalog:",
+		"listr": "catalog:",
 		"listr-silent-renderer": "1.1.1",
 		"listr-update-renderer": "0.5.0",
 		"listr-verbose-renderer": "0.6.0",
@@ -40,15 +40,15 @@
 		"p-limit": "4.0.0",
 		"path-name": "1.0.0",
 		"pluralize": "8.0.0",
-		"process": "0.11.10",
-		"semver": "7.8.6",
+		"process": "catalog:",
+		"semver": "catalog:",
 		"tmp": "0.2.7",
-		"yargs": "18.2.0"
+		"yargs": "catalog:"
 	},
 	"devDependencies": {
-		"@typescript/native-preview": "7.0.0-dev.20260707.2",
-		"jest": "30.5.2",
-		"jest-extended": "7.0.0",
-		"typescript": "6.0.3"
+		"@typescript/native-preview": "catalog:",
+		"jest": "catalog:",
+		"jest-extended": "catalog:",
+		"typescript": "catalog:"
 	}
 }

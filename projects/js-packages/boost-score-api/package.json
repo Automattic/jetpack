@@ -30,12 +30,12 @@
 		"watch": "tsgo --project tsconfig.build.json --watch"
 	},
 	"dependencies": {
-		"@wordpress/i18n": "7.2.0",
-		"zod": "4.6.6"
+		"@wordpress/i18n": "catalog:",
+		"zod": "catalog:"
 	},
 	"devDependencies": {
-		"@jest/globals": "30.5.2",
-		"@typescript/native-preview": "7.0.0-dev.20260707.2",
-		"jest": "30.5.2"
+		"@jest/globals": "catalog:",
+		"@typescript/native-preview": "catalog:",
+		"jest": "catalog:"
 	}
 }

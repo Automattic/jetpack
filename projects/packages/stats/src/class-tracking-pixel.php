@@ -459,31 +459,6 @@ if ( document.readyState === "loading" ) {
 	}
 
 	/**
-	 * Stats Footer.
-	 *
-	 * @deprecated 0.6.0
-	 *
-	 * @access public
-	 * @return void
-	 */
-	public static function add_to_footer() {
-		_deprecated_function( __METHOD__, '0.6.0' );
-	}
-
-	/**
-	 * Gets the footer to add for the Stats tracker.
-	 *
-	 * @deprecated 0.6.0
-	 *
-	 * @access public
-	 * @param array $data Array of data for the JS stats tracker.
-	 * @return void
-	 */
-	public static function get_footer_to_add( $data ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
-		_deprecated_function( __METHOD__, '0.6.0' );
-	}
-
-	/**
 	 * Render the stats footer. Kept for backward compatibility on legacy AMF views.
 	 *
 	 * @deprecated 0.6.0

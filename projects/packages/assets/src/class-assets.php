@@ -17,13 +17,6 @@ use InvalidArgumentException;
  */
 class Assets {
 	/**
-	 * Holds all the scripts handles that should be loaded in a deferred fashion.
-	 *
-	 * @var array
-	 */
-	private $defer_script_handles = array();
-
-	/**
 	 * The singleton instance of this class.
 	 *
 	 * @var Assets
@@ -81,60 +74,6 @@ class Assets {
 		}
 
 		return self::$instance;
-	}
-
-	/**
-	 * A public method for adding the async script.
-	 *
-	 * @deprecated Since 2.1.0, the `strategy` feature should be used instead, with the "defer" setting.
-	 *
-	 * @param string $script_handle Script handle.
-	 */
-	public static function add_async_script( $script_handle ) {
-		_deprecated_function( __METHOD__, '2.1.0' );
-
-		wp_script_add_data( $script_handle, 'strategy', 'defer' );
-	}
-
-	/**
-	 * Add an async attribute to scripts that can be loaded deferred.
-	 * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/script
-	 *
-	 * @deprecated Since 2.1.0, the `strategy` feature should be used instead.
-	 *
-	 * @param string $tag    The <script> tag for the enqueued script.
-	 * @param string $handle The script's registered handle.
-	 */
-	public function script_add_async( $tag, $handle ) {
-		_deprecated_function( __METHOD__, '2.1.0' );
-		if ( empty( $this->defer_script_handles ) ) {
-			return $tag;
-		}
-
-		if ( in_array( $handle, $this->defer_script_handles, true ) ) {
-			// phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript
-			return preg_replace( '/<script( [^>]*)? src=/i', '<script defer$1 src=', $tag );
-		}
-
-		return $tag;
-	}
-
-	/**
-	 * A helper function that lets you enqueue scripts in an async fashion.
-	 *
-	 * @deprecated Since 2.1.0 - use the strategy feature instead.
-	 *
-	 * @param string $handle        Name of the script. Should be unique.
-	 * @param string $min_path      Minimized script path.
-	 * @param string $non_min_path  Full Script path.
-	 * @param array  $deps           Array of script dependencies.
-	 * @param bool   $ver             The script version.
-	 * @param bool   $in_footer       Should the script be included in the footer.
-	 */
-	public static function enqueue_async_script( $handle, $min_path, $non_min_path, $deps = array(), $ver = false, $in_footer = true ) {
-		_deprecated_function( __METHOD__, '2.1.0' );
-		wp_enqueue_script( $handle, self::get_file_url_for_environment( $min_path, $non_min_path ), $deps, $ver, $in_footer );
-		wp_script_add_data( $handle, 'strategy', 'defer' );
 	}
 
 	// endregion .

@@ -12,8 +12,6 @@ namespace Automattic\Jetpack\Publicize;
 use Automattic\Jetpack\Connection\Client;
 use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Paths;
-use Automattic\Jetpack\Redirect;
-use Automattic\Jetpack\Status;
 use WP_Error;
 use WP_Post;
 
@@ -1811,102 +1809,6 @@ abstract class Publicize_Base {
 	}
 
 	/**
-	 * Returns the image size in bytes of a remote image.
-	 *
-	 * @deprecated 0.66.3
-	 *
-	 * @param  string $image_url       Image URL.
-	 * @return integer|null $bytes      Image size in bytes, or null if request failed.
-	 */
-	public function get_remote_filesize( $image_url ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
-		_deprecated_function( __METHOD__, '0.66.3', 'add_jetpack_social_og_images' );
-
-		return null;
-	}
-
-	/**
-	 * Returns the resized Photon URL for a given image.
-	 *
-	 * @deprecated 0.66.3
-	 *
-	 * @param string $image_url Image URL.
-	 * @param int    $width Image width.
-	 * @param int    $height Image height.
-	 * @return string
-	 */
-	public function get_resized_image_url( $image_url, $width, $height ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
-		_deprecated_function( __METHOD__, '0.66.3', 'add_jetpack_social_og_images' );
-
-		return $image_url;
-	}
-
-	/**
-	 * This function runs the image through Site Accelerator to compress it, and also scales it down if needed.
-	 *
-	 * @deprecated 0.66.3
-	 *
-	 * @param string $url Image URL.
-	 * @param int    $width Image width.
-	 * @param int    $height Image height.
-	 * @return array The compressed image data.
-	 */
-	public function compress_and_scale_og_image( $url, $width, $height ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
-		_deprecated_function( __METHOD__, '0.66.3', 'add_jetpack_social_og_images' );
-
-		return array();
-	}
-
-	/**
-	 * Reduce the filesize of an image by reducing the dimensions. Uses Photon.
-	 * Returns null if the image cannot be reduced enough.
-	 *
-	 * @deprecated 0.66.3
-	 *
-	 * @param string $url Image URL.
-	 * @param int    $width Image width.
-	 * @param int    $height Image height.
-	 * @param int    $filesize Image filesize.
-	 * @param int    $tries Number of times to try reducing the image size. Default is 5.
-	 * @return array|null
-	 */
-	public function reduce_file_size( $url, $width, $height, $filesize, $tries = 5 ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
-		_deprecated_function( __METHOD__, '0.66.3', 'add_jetpack_social_og_images' );
-
-		return null;
-	}
-
-	/**
-	 * Hooks into jetpack_open_graph_tags to add the Jetpack Social images to the OpenGraph tags,
-	 * or to make the Jetpack open graph images pass restrictions.
-	 *
-	 * @deprecated 0.66.3 use add_jetpack_social_og_images instead.
-	 *
-	 * @param array $tags Current tags.
-	 *
-	 * @return array The modified tags.
-	 */
-	public function jetpack_social_open_graph_filter( $tags ) {
-		_deprecated_function( __METHOD__, '0.66.3', 'add_jetpack_social_og_images' );
-		return $tags;
-	}
-
-	/**
-	 * Add the Jetpack Social images (attached media, SIG image) to the OpenGraph tags.
-	 *
-	 * @deprecated 0.66.3 use add_jetpack_social_og_images instead.
-	 *
-	 * @param array $tags Current tags.
-	 * @param array $opengraph_image The Jetpack Social image data.
-	 *
-	 * @return array The modified tags.
-	 */
-	public function add_jetpack_social_og_image( $tags, $opengraph_image ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
-		_deprecated_function( __METHOD__, '0.66.3', 'add_jetpack_social_og_images' );
-
-		return $tags;
-	}
-
-	/**
 	 * Add the Jetpack Social images (attached media, SIG image) to the OpenGraph tags.
 	 *
 	 * @param array $tags Current tags.
@@ -2168,16 +2070,6 @@ abstract class Publicize_Base {
 }
 
 // phpcs:disable Universal.Files.SeparateFunctionsFromOO.Mixed -- TODO: Move these functions to some other file.
-
-/**
- * Get Calypso URL for Publicize connections.
- *
- * @return string
- */
-function publicize_calypso_url() {
-	_deprecated_function( __METHOD__, '0.2.0', 'Publicize::publicize_connections_url' );
-	return Redirect::get_url( 'calypso-marketing-connections', array( 'site' => ( new Status() )->get_site_suffix() ) );
-}
 
 /**
  * Adds support for the post-thumbnails feature, regardless of underlying theme support.
