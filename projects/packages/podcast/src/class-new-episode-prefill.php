@@ -46,7 +46,7 @@ class New_Episode_Prefill {
 			return;
 		}
 
-		if ( (int) get_option( 'podcasting_category_id', 0 ) <= 0 ) {
+		if ( Settings::resolve_category_id() <= 0 ) {
 			return;
 		}
 
@@ -76,7 +76,7 @@ class New_Episode_Prefill {
 			return;
 		}
 
-		$category_id = (int) get_option( 'podcasting_category_id', 0 );
+		$category_id = Settings::resolve_category_id();
 		if ( $category_id <= 0 ) {
 			return;
 		}

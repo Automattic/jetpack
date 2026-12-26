@@ -148,6 +148,44 @@ class Admin_Page_Test extends BaseTestCase {
 		$this->assertIsArray( $data['podcast']['preload'] );
 	}
 
+	public function test_get_selected_category_falls_back_to_legacy_archive_slug() {
+		if ( ! taxonomy_exists( 'category' ) ) {
+			register_taxonomy( 'category', 'post', array( 'hierarchical' => true ) );
+		}
+		$term = new \WP_Term(
+			(object) array(
+				'term_id'          => 42,
+				'name'             => 'Legacy Podcast',
+				'slug'             => 'legacy-podcast',
+				'taxonomy'         => 'category',
+				'term_taxonomy_id' => 42,
+			)
+		);
+		wp_cache_set( 42, $term, 'terms' );
+
+		$terms_filter = static function ( $terms, $query ) use ( $term ) {
+			if ( isset( $query->query_vars['slug'][0] ) && 'legacy-podcast' === $query->query_vars['slug'][0] ) {
+				return array( $term );
+			}
+			return $terms;
+		};
+		add_filter( 'terms_pre_query', $terms_filter, 10, 2 );
+		update_option( 'podcasting_archive', 'legacy-podcast' );
+
+		try {
+			$this->assertSame(
+				array(
+					'id'   => 42,
+					'name' => 'Legacy Podcast',
+				),
+				Admin_Page::get_selected_category()
+			);
+		} finally {
+			remove_filter( 'terms_pre_query', $terms_filter, 10 );
+			wp_cache_flush();
+		}
+	}
+
 	/**
 	 * @param array       $options Site visibility options.
 	 * @param string|null $filter Status filter to force true.
