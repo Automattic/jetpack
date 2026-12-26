@@ -1,4 +1,3 @@
-const mockReaderChatControl = jest.fn();
 const mockSearchSuggestionsControl = jest.fn();
 
 jest.mock( '@automattic/jetpack-analytics', () => ( {
@@ -56,11 +55,6 @@ jest.mock( 'components/card', () => ( {
 	default: ( { children } ) => <div data-testid="search-settings-card">{ children }</div>,
 } ) );
 
-jest.mock( 'components/reader-chat-control', () => props => {
-	mockReaderChatControl( props );
-	return <div data-testid="reader-chat-control" />;
-} );
-
 jest.mock( 'components/search-suggestions-control', () => props => {
 	mockSearchSuggestionsControl( props );
 	return <div data-testid="search-suggestions-control" />;
@@ -88,61 +82,28 @@ const defaultProps = {
 	isModuleEnabled: true,
 	isInstantSearchEnabled: true,
 	isInstantSearchPromotionActive: false,
-	isReaderChatAvailable: true,
-	isReaderChatEnabled: true,
 	supportsOnlyClassicSearch: false,
 	supportsSearch: true,
 	supportsInstantSearch: true,
 	isTogglingModule: false,
 	isTogglingInstantSearch: false,
 	isSearchSuggestionsEnabled: false,
-	readerChatGuidelinesUrl:
-		'https://example.com/wp-admin/options-general.php?page=guidelines-wp-admin',
 };
 
 describe( 'ModuleControl', () => {
 	beforeEach( () => {
-		mockReaderChatControl.mockClear();
 		mockSearchSuggestionsControl.mockClear();
 	} );
 
-	test.each( [ true, false ] )(
-		'over-limit Site Chat saving lock when enabled is %s',
-		isEnabled => {
-			render(
-				<ModuleControl
-					{ ...defaultProps }
-					isDisabledFromOverLimit
-					isReaderChatEnabled={ isEnabled }
-				/>
-			);
-			expect( mockReaderChatControl ).toHaveBeenCalledWith(
-				expect.objectContaining( { isSaving: ! isEnabled } )
-			);
-		}
-	);
-
-	test( 'renders Reader Chat and Search Suggestions after the Instant Search setting', () => {
+	test( 'renders Search Suggestions after the Instant Search setting', () => {
 		render( <ModuleControl { ...defaultProps } /> );
 
 		expect(
-			screen.getAllByTestId(
-				/^(instant-search-toggle|reader-chat-control|search-suggestions-control)$/
-			)
+			screen.getAllByTestId( /^(instant-search-toggle|search-suggestions-control)$/ )
 		).toEqual( [
 			screen.getByTestId( 'instant-search-toggle' ),
-			screen.getByTestId( 'reader-chat-control' ),
 			screen.getByTestId( 'search-suggestions-control' ),
 		] );
-		expect( mockReaderChatControl ).toHaveBeenCalledWith(
-			expect.objectContaining( {
-				isAvailable: true,
-				isEnabled: true,
-				isSaving: false,
-				guidelinesUrl: 'https://example.com/wp-admin/options-general.php?page=guidelines-wp-admin',
-				updateOptions: defaultProps.updateOptions,
-			} )
-		);
 		expect( mockSearchSuggestionsControl ).toHaveBeenCalledWith(
 			expect.objectContaining( {
 				isEnabled: false,
@@ -151,26 +112,6 @@ describe( 'ModuleControl', () => {
 				isSaving: false,
 				isDisabledFromOverLimit: false,
 				updateOptions: defaultProps.updateOptions,
-			} )
-		);
-	} );
-
-	test( 'does not expose Reader Chat controls when Search is not supported', () => {
-		render( <ModuleControl { ...defaultProps } supportsSearch={ false } /> );
-
-		expect( mockReaderChatControl ).toHaveBeenCalledWith(
-			expect.objectContaining( {
-				isAvailable: false,
-			} )
-		);
-	} );
-
-	test( 'disables Reader Chat controls while settings are saving', () => {
-		render( <ModuleControl { ...defaultProps } isSavingEitherOption /> );
-
-		expect( mockReaderChatControl ).toHaveBeenCalledWith(
-			expect.objectContaining( {
-				isSaving: true,
 			} )
 		);
 	} );

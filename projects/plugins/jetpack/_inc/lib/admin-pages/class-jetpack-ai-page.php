@@ -598,6 +598,7 @@ class Jetpack_AI_Page {
 	private static function get_search_settings_url() {
 		global $submenu;
 
+		// Older bundled Search versions only know #/ai-answers; newer ones redirect it to #/ai.
 		$url = admin_url( 'admin.php?page=jetpack-search#/ai-answers' );
 
 		// The admin shell's guest endpoint runs on admin-ajax, which never builds the menu.

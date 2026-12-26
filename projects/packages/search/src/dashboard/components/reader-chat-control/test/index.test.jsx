@@ -49,6 +49,7 @@ jest.mock( '@wordpress/ui', () => ( {
 			{ children }
 		</span>
 	),
+	Text: ( { children } ) => <p>{ children }</p>,
 } ) );
 
 jest.mock(
@@ -61,7 +62,6 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import ReaderChatControl from '../index.jsx';
 
 const defaultProps = {
-	isAvailable: true,
 	isEnabled: false,
 	isSaving: false,
 	guidelinesUrl: 'https://example.com/wp-admin/options-general.php?page=guidelines-wp-admin',
@@ -99,12 +99,6 @@ describe( 'ReaderChatControl', () => {
 		expect( updateOptions ).toHaveBeenCalledWith( { reader_chat: false } );
 	} );
 
-	test( 'renders nothing when the setting is not available', () => {
-		const { container } = render( <ReaderChatControl { ...defaultProps } isAvailable={ false } /> );
-
-		expect( container ).toBeEmptyDOMElement();
-	} );
-
 	test( 'renders the toggle reflecting the current stored value (true)', () => {
 		render( <ReaderChatControl { ...defaultProps } isEnabled /> );
 
@@ -116,7 +110,7 @@ describe( 'ReaderChatControl', () => {
 		expect( screen.getByText( 'Preview' ) ).toBeInTheDocument();
 		expect(
 			screen.getByRole( 'link', {
-				name: /Set guidelines/i,
+				name: /Set Site Chat guidelines/i,
 			} )
 		).toHaveAttribute(
 			'href',
@@ -130,7 +124,7 @@ describe( 'ReaderChatControl', () => {
 
 		expect(
 			screen.queryByRole( 'link', {
-				name: /Set guidelines/i,
+				name: /Set Site Chat guidelines/i,
 			} )
 		).not.toBeInTheDocument();
 	} );
@@ -145,7 +139,7 @@ describe( 'ReaderChatControl', () => {
 		expect( toggle ).not.toBeChecked();
 		expect(
 			screen.queryByRole( 'link', {
-				name: /Set guidelines/i,
+				name: /Set Site Chat guidelines/i,
 			} )
 		).not.toBeInTheDocument();
 	} );
