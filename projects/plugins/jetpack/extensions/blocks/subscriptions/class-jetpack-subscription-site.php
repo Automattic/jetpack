@@ -107,6 +107,15 @@ class Jetpack_Subscription_Site {
 			return true;
 		}
 
+		if (
+			function_exists( __NAMESPACE__ . '\should_show_author_paywall_preview' )
+			&& function_exists( __NAMESPACE__ . '\is_gated_post_access_level' )
+			&& is_gated_post_access_level( Jetpack_Memberships::get_post_access_level() )
+			&& should_show_author_paywall_preview()
+		) {
+			return false;
+		}
+
 		return Jetpack_Memberships::user_can_view_post();
 	}
 
