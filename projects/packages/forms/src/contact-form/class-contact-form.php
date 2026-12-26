@@ -3660,7 +3660,14 @@ class Contact_Form extends Contact_Form_Shortcode {
 
 		if ( 'redirect' === $confirmation_type ) {
 			$custom_redirect = true;
-			$redirect        = esc_url_raw( $this->get_attribute( 'customThankyouRedirect' ) );
+			$redirect        = $this->get_attribute( 'customThankyouRedirect' );
+
+			// A page slug such as "thank-you" has no scheme or host, so treat it as a path on this site.
+			if ( preg_match( '#^[^/:.?\#]+(?:[/?\#]|$)#', $redirect ) ) {
+				$redirect = home_url( '/' . $redirect );
+			}
+
+			$redirect = esc_url_raw( $redirect );
 		}
 
 		if ( ! $redirect ) {
