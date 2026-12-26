@@ -251,7 +251,7 @@ class Jetpack_Subscriptions {
 	 */
 	public function update_published_message( $messages ) {
 		global $post;
-		if ( ! $this->should_email_post_to_subscribers( $post ) ) {
+		if ( ! $this->should_email_post_to_subscribers( $post ) || ! empty( $this->get_newsletter_access( $post )['conflict'] ) ) {
 			return $messages;
 		}
 
@@ -336,7 +336,40 @@ class Jetpack_Subscriptions {
 	 */
 	public function set_post_flags( $flags, $post ) {
 		$flags['send_subscription'] = $this->should_email_post_to_subscribers( $post );
+		$access                     = $this->get_newsletter_access( $post, true );
+		if ( $access ) {
+			$flags['newsletter_access'] = $access;
+			if ( $access['conflict'] ) {
+				$flags['send_subscription'] = false;
+			}
+		}
+
 		return $flags;
+	}
+
+	/**
+	 * Resolve newsletter access when paywall rules are enabled.
+	 *
+	 * @param WP_Post $post    Post to check.
+	 * @param bool    $refresh Clear cached access after saving terms and metadata.
+	 * @return array|null Resolved access, or null for other post types or a disabled feature.
+	 */
+	private function get_newsletter_access( $post, $refresh = false ) {
+		if ( 'post' !== $post->post_type ) {
+			return null;
+		}
+
+		require_once __DIR__ . '/memberships/class-jetpack-memberships.php';
+		if ( ! Jetpack_Memberships_Paywall_Rules::is_enabled() ) {
+			return null;
+		}
+
+		require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/_inc/subscription-service/include.php';
+		if ( $refresh ) {
+			// A draft read earlier in this request can predate the final terms and metadata.
+			Jetpack_Memberships::clear_post_access_level_cache();
+		}
+		return Jetpack_Memberships::get_post_access( $post->ID );
 	}
 
 	/**

@@ -282,6 +282,13 @@ class WPCOM_JSON_API_Option_Endpoint_Test extends WP_UnitTestCase {
 		}
 	}
 
+	public function test_generic_option_endpoint_cannot_overwrite_paywall_rules() {
+		$result = $this->request( 'POST', 'option_name=jetpack_paywall_rules', 'invalid' );
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'option_name_not_in_whitelist', $result->get_error_code() );
+	}
+
 	/**
 	 * A sub-site administrator or token can still change the settings core lets them change, and read the site's options.
 	 *
