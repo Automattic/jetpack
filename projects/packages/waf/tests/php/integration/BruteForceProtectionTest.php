@@ -245,6 +245,56 @@ class BruteForceProtectionTest extends WorDBless\BaseTestCase {
 		$this->instance->log_failed_attempt( 'username', $error );
 	}
 
+	/**
+	 * Verifies that a math pass read back as a numeric string (database-backed transient) is counted down like an
+	 * integer: saved back while attempts remain, revoked once the last one is used.
+	 *
+	 * @backupGlobals enabled
+	 * @dataProvider numeric_string_data_provider
+	 *
+	 * @param string   $stored    The count as the database returns it.
+	 * @param int|null $remaining The count that must be saved back, or null when the pass must be revoked.
+	 */
+	#[BackupGlobals( true )]
+	#[DataProvider( 'numeric_string_data_provider' )]
+	public function test_log_failed_attempt_counts_down_transient_stored_as_numeric_string( $stored, $remaining ) {
+		$error = new WP_Error( 'incorrect_password', 'Incorrect password' );
+
+		$this->instance = $this->getMockBuilder( Brute_Force_Protection::class )
+			->disableOriginalConstructor()
+			->onlyMethods( array( 'protect_call', 'get_transient', 'set_transient', 'delete_transient' ) )
+			->getMock();
+
+		$this->instance->method( 'protect_call' )->willReturn( array() );
+		$this->instance->method( 'get_transient' )->willReturn( $stored );
+
+		if ( null === $remaining ) {
+			$this->instance->expects( $this->never() )
+				->method( 'set_transient' );
+			$this->instance->expects( $this->once() )
+				->method( 'delete_transient' )
+				->with( 'jpp_math_pass_1' );
+		} else {
+			$this->instance->expects( $this->once() )
+				->method( 'set_transient' )
+				->with( 'jpp_math_pass_1', $remaining, DAY_IN_SECONDS );
+			$this->instance->expects( $this->never() )
+				->method( 'delete_transient' );
+		}
+
+		$_COOKIE['jpp_math_pass'] = 1;
+		$this->instance->log_failed_attempt( 'username', $error );
+	}
+
+	public static function numeric_string_data_provider(): array {
+		return array(
+			'three attempts left' => array( '3', 2 ),
+			'two attempts left'   => array( '2', 1 ),
+			'last attempt'        => array( '1', null ),
+			'none left'           => array( '0', null ),
+		);
+	}
+
 	public static function non_integer_data_provider(): array {
 		return array(
 			array( true ),
