@@ -17,11 +17,46 @@ class Modal extends Component {
 	}
 
 	/**
-	 * Appends the modal's node to the DOM, so the portal can render the
-	 * modal in it. Also calls the openFirstModal when this is the first modal to be
-	 * opened.
+	 * Registers the modal as open when it is mounted already opened.
 	 */
 	componentDidMount() {
+		if ( this.props.isOpened ) {
+			this.open();
+		}
+	}
+
+	/**
+	 * Keeps the open modals in sync with the `isOpened` prop, as a closed modal
+	 * stays mounted.
+	 *
+	 * @param {object} prevProps - Previous props.
+	 */
+	componentDidUpdate( prevProps ) {
+		if ( prevProps.isOpened === this.props.isOpened ) {
+			return;
+		}
+		if ( this.props.isOpened ) {
+			this.open();
+		} else {
+			this.close();
+		}
+	}
+
+	/**
+	 * Removes the modal's node from the DOM, closing the modal if it is still open.
+	 */
+	componentWillUnmount() {
+		if ( this.props.isOpened ) {
+			this.close();
+		}
+
+		this.cleanDOM();
+	}
+
+	/**
+	 * Calls openFirstModal when this is the first modal to be opened.
+	 */
+	open() {
 		openModalCount++;
 
 		if ( openModalCount === 1 ) {
@@ -30,17 +65,14 @@ class Modal extends Component {
 	}
 
 	/**
-	 * Removes the modal's node from the DOM. Also calls closeLastModal when this is
-	 * the last modal to be closed.
+	 * Calls closeLastModal when this is the last modal to be closed.
 	 */
-	componentWillUnmount() {
+	close() {
 		openModalCount--;
 
 		if ( openModalCount === 0 ) {
 			this.closeLastModal();
 		}
-
-		this.cleanDOM();
 	}
 
 	/**

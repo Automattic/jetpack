@@ -17,6 +17,7 @@ export default function ExpandableSandbox( {
 	onKeyDown,
 	onExitFullscreen,
 	playerQuerySelector,
+	playButtonQuerySelector,
 	children,
 } ) {
 	const rootElementRef = useRef( undefined );
@@ -31,6 +32,8 @@ export default function ExpandableSandbox( {
 			if ( fullscreen ) {
 				if ( rootElementRef.current ) {
 					fullscreenAPI.launch( rootElementRef.current, onExitFullscreen );
+					// The button that opened the story is gone, keep the focus in the player.
+					rootElementRef.current.querySelector( playerQuerySelector )?.focus();
 				}
 			} else if ( fullscreenAPI.element() ) {
 				fullscreenAPI.exit();
@@ -56,8 +59,10 @@ export default function ExpandableSandbox( {
 			document.getElementsByTagName( 'html' )[ 0 ].classList.remove( bodyFullscreenClassName );
 			if ( lastScrollPosition ) {
 				window.scrollTo( ...lastScrollPosition );
-				const storyPlayer = rootElementRef.current.querySelector( playerQuerySelector );
-				storyPlayer && storyPlayer.focus();
+				const focusTarget =
+					rootElementRef.current.querySelector( playButtonQuerySelector ) ||
+					rootElementRef.current.querySelector( playerQuerySelector );
+				focusTarget && focusTarget.focus();
 			}
 		}
 		// eslint-disable-next-line react-hooks/exhaustive-deps
