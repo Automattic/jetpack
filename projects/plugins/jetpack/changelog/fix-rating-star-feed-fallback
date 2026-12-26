@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Star Rating block: Avoid rounding half-star ratings up to a full star in feeds and other views without styles.
