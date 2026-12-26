@@ -125,6 +125,10 @@ function ConnectionRow( {
 			{ result && (
 				<Notice.Root intent={ result.ok ? 'success' : 'error' }>
 					<Notice.Description>{ result.text }</Notice.Description>
+					<Notice.CloseIconButton
+						label={ __( 'Dismiss', 'jetpack-flow-pkg' ) }
+						onClick={ () => setResult( null ) }
+					/>
 				</Notice.Root>
 			) }
 		</Stack>
