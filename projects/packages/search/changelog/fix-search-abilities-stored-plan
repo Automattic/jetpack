@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Abilities: Avoid repeated plan lookups that slow down pages when WordPress.com is unreachable.
