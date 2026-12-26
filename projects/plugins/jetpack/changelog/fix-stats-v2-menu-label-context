@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Stats: Translate the Stats menu label the same way as the classic Stats menu, so French shows "Statistiques" again.

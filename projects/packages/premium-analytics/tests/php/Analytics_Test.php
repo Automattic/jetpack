@@ -816,6 +816,22 @@ class Analytics_Test extends TestCase {
 	}
 
 	/**
+	 * The retired-classic label shares the classic menu's translation context.
+	 */
+	public function test_register_admin_menu_translates_the_label_as_the_classic_menu() {
+		add_filter( 'jetpack_feature_flag_enabled_' . Classic_Stats::RETIRED_FLAG, '__return_true' );
+		$translate = function ( $translation, $text, $context ) {
+			return 'product name shown in menu' === $context ? 'Statistiques' : $translation;
+		};
+		add_filter( 'gettext_with_context_jetpack-premium-analytics-pkg', $translate, 10, 3 );
+
+		$menu_item = $this->register_admin_menu_without_build();
+		remove_filter( 'gettext_with_context_jetpack-premium-analytics-pkg', $translate, 10 );
+
+		$this->assertSame( 'Statistiques', $menu_item[0] ?? null );
+	}
+
+	/**
 	 * Asking for the Dashboard's own position would get a hashed fraction from core, long enough
 	 * for the menu's natural sort to put the entry after Upgrades, whichever label it carries.
 	 *
