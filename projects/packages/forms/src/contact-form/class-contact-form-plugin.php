@@ -1738,6 +1738,48 @@ class Contact_Form_Plugin {
 	 * Conditionally attached to `template_redirect`
 	 */
 	public function process_form_submission() {
+		$forms_context = Contact_Form::$forms_context;
+		$result        = $this->handle_form_submission();
+
+		// The form lists its own validation errors.
+		if ( is_wp_error( $result ) && ! Form_Submission_Error::is_validation_error( $result ) && isset( $_POST['contact-form-id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- only picks which form shows the error.
+			$message = Form_Submission_Error::is_system_error( $result ) ? '' : $result->get_error_message();
+			if ( ! $message ) {
+				// The form renders again with a fresh token, and reloading would only resend this request.
+				$message = self::get_system_error_message(
+					$result->get_error_code(),
+					__( 'Your form was not submitted. Please check your answers and submit it again.', 'jetpack-forms' )
+				);
+			}
+
+			// Rebuilding a form without a token counts it, and it would render again under another ID.
+			Contact_Form::$forms_context = $forms_context;
+
+			Contact_Form::set_submission_error( sanitize_text_field( wp_unslash( $_POST['contact-form-id'] ) ), $message ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- see above.
+		}
+
+		return $result;
+	}
+
+	/**
+	 * The message a visitor sees for a system error.
+	 *
+	 * @param string $error_code    The error code.
+	 * @param string $token_message What to say when the form's token is missing or invalid.
+	 * @return string
+	 */
+	private static function get_system_error_message( $error_code, $token_message ) {
+		return in_array( $error_code, array( 'invalid_jwt', 'missing_jwt' ), true )
+			? $token_message
+			: __( 'An error occurred. Please try again later.', 'jetpack-forms' );
+	}
+
+	/**
+	 * Validates the submission and hands it to its form.
+	 *
+	 * @return Form_Submission_Error|WP_Error|string A Form_Submission_Error or WP_Error on failure, otherwise the form's response.
+	 */
+	private function handle_form_submission() {
 		// Add a filter to replace tokens in the subject field with sanitized field values.
 		add_filter( 'contact_form_subject', array( $this, 'replace_tokens_with_input' ), 10, 2 );
 
@@ -1872,6 +1914,21 @@ class Contact_Form_Plugin {
 		}
 		/** This action is documented already in this file. */
 		do_action( 'jetpack_forms_log', 'submission_missing_jwt' );
+
+		/**
+		 * Filters whether form submissions without a signed token are rejected.
+		 *
+		 * Every form Jetpack renders carries a token, unless the server cannot encrypt one.
+		 * Returning true on such a server rejects every submission.
+		 *
+		 * @since $$next-version$$
+		 *
+		 * @param bool   $require_jwt Whether to reject the submission. Default true if this server can issue tokens.
+		 * @param string $id          The submitted form ID. Not verified.
+		 */
+		if ( apply_filters( 'jetpack_forms_require_jwt', Contact_Form::can_issue_jwt(), $id ) ) {
+			return Form_Submission_Error::system_error( 'missing_jwt', __( 'The form submission is missing its token.', 'jetpack-forms' ) );
+		}
 
 		if ( $is_widget ) {
 			// It's a form embedded in a text widget
@@ -2121,10 +2178,11 @@ class Contact_Form_Plugin {
 			 */
 			do_action( 'jetpack_forms_log', 'submission_failed', $error_code, $error_details );
 
-			// Use a specific error message for invalid JWT tokens
-			$error_message = ( 'invalid_jwt' === $error_code )
-				? __( 'An error occurred. Please reload the page and try again — data entered may be lost.', 'jetpack-forms' )
-				: __( 'An error occurred. Please try again later.', 'jetpack-forms' );
+			// A reload renders the form with a fresh token.
+			$error_message = self::get_system_error_message(
+				$error_code,
+				__( 'An error occurred. Please reload the page and try again — data entered may be lost.', 'jetpack-forms' )
+			);
 
 			$accepts_json && wp_send_json_error(
 				array(
