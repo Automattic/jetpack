@@ -3,6 +3,7 @@ import {
 	Button,
 	Card,
 	CheckboxControl,
+	Field,
 	Fieldset,
 	InputControl,
 	SelectControl,
@@ -12,6 +13,8 @@ import {
 import { noAutofill } from '../no-autofill';
 import { newAction, newActionField, newConnectionField, newEvent } from '../service-draft';
 import { toId, toSlug } from '../slug';
+import { TokenFields } from './token-fields';
+import { TokenInput } from './token-input';
 import type { ActionFieldDraft, RequestDraft, ServiceDraft } from '../service-draft';
 import type { ComponentProps, ReactNode } from 'react';
 
@@ -29,6 +32,19 @@ type LinesProps = Omit< ComponentProps< typeof TextareaControl >, 'onValueChange
 
 const Lines = ( { onChange, ...props }: LinesProps ) => (
 	<TextareaControl { ...noAutofill } rows={ 3 } { ...props } onValueChange={ onChange } />
+);
+
+/** A text that can hold values from the form, which are clicked or dragged in. */
+const TokenField = ( {
+	label,
+	description,
+	...props
+}: { label: string; description?: string } & ComponentProps< typeof TokenInput > ) => (
+	<Field.Root>
+		<Field.Label>{ label }</Field.Label>
+		<TokenInput { ...props } />
+		{ description && <Field.Description>{ description }</Field.Description> }
+	</Field.Root>
 );
 
 function Choice( {
@@ -162,9 +178,12 @@ function Items< T >( {
 
 function RequestFields( {
 	request,
+	tokens,
 	onChange,
 }: {
 	request: RequestDraft;
+	/** IDs of the values that can go in it. */
+	tokens: string[];
 	onChange: ( request: RequestDraft ) => void;
 } ) {
 	const set = ( change: Partial< RequestDraft > ) => onChange( { ...request, ...change } );
@@ -172,68 +191,69 @@ function RequestFields( {
 	return (
 		<Fieldset.Root>
 			<Fieldset.Legend>{ __( 'Request', 'jetpack-flow-pkg' ) }</Fieldset.Legend>
-			<Fieldset.Description>
-				{ __( 'Write {{id}} where a value goes, with the ID you gave it.', 'jetpack-flow-pkg' ) }
-			</Fieldset.Description>
-			<Stack direction="column" gap="md">
-				<Choice
-					label={ __( 'Method', 'jetpack-flow-pkg' ) }
-					value={ request.method }
-					options={ same( [ 'GET', 'POST', 'PUT', 'PATCH', 'DELETE' ] ) }
-					onChange={ method => set( { method } ) }
-				/>
-				<TextField
-					label={ __( 'URL', 'jetpack-flow-pkg' ) }
-					description={ __(
-						'Starts with https://, or with a connection value that holds the whole address.',
-						'jetpack-flow-pkg'
+			<TokenFields tokens={ request.method === 'GET' ? tokens : [ ...tokens, 'payload' ] }>
+				<Stack direction="column" gap="md">
+					<Choice
+						label={ __( 'Method', 'jetpack-flow-pkg' ) }
+						value={ request.method }
+						options={ same( [ 'GET', 'POST', 'PUT', 'PATCH', 'DELETE' ] ) }
+						onChange={ method => set( { method } ) }
+					/>
+					<TokenField
+						label={ __( 'URL', 'jetpack-flow-pkg' ) }
+						dir="ltr"
+						description={ __(
+							'Starts with https://, or with a connection value that holds the whole address.',
+							'jetpack-flow-pkg'
+						) }
+						value={ request.url }
+						onChange={ url => set( { url } ) }
+					/>
+					<TokenField
+						rows={ 3 }
+						label={ __( 'Query parameters', 'jetpack-flow-pkg' ) }
+						description={ __( 'One “name: value” per line.', 'jetpack-flow-pkg' ) }
+						value={ request.query }
+						onChange={ query => set( { query } ) }
+					/>
+					<TokenField
+						rows={ 3 }
+						label={ __( 'Extra headers', 'jetpack-flow-pkg' ) }
+						description={ __( 'One “name: value” per line.', 'jetpack-flow-pkg' ) }
+						value={ request.headers }
+						onChange={ headers => set( { headers } ) }
+					/>
+					{ request.method !== 'GET' && (
+						<>
+							<Choice
+								label={ __( 'Body format', 'jetpack-flow-pkg' ) }
+								value={ request.format }
+								options={ {
+									json: 'JSON',
+									form: __( 'Form', 'jetpack-flow-pkg' ),
+									xml: 'XML',
+									text: __( 'Plain text', 'jetpack-flow-pkg' ),
+								} }
+								onChange={ format => set( { format } ) }
+							/>
+							<TokenField
+								label={ __( 'Body', 'jetpack-flow-pkg' ) }
+								description={
+									isText
+										? __( '“Payload” is everything the trigger provided.', 'jetpack-flow-pkg' )
+										: __(
+												'Written as JSON, with each value in quotes. “Payload” is everything the trigger provided.',
+												'jetpack-flow-pkg'
+											)
+								}
+								rows={ 6 }
+								value={ request.body }
+								onChange={ body => set( { body } ) }
+							/>
+						</>
 					) }
-					required
-					value={ request.url }
-					onChange={ url => set( { url } ) }
-				/>
-				<Lines
-					label={ __( 'Query parameters', 'jetpack-flow-pkg' ) }
-					description={ __( 'One “name: value” per line.', 'jetpack-flow-pkg' ) }
-					value={ request.query }
-					onChange={ query => set( { query } ) }
-				/>
-				<Lines
-					label={ __( 'Extra headers', 'jetpack-flow-pkg' ) }
-					description={ __( 'One “name: value” per line.', 'jetpack-flow-pkg' ) }
-					value={ request.headers }
-					onChange={ headers => set( { headers } ) }
-				/>
-				{ request.method !== 'GET' && (
-					<>
-						<Choice
-							label={ __( 'Body format', 'jetpack-flow-pkg' ) }
-							value={ request.format }
-							options={ {
-								json: 'JSON',
-								form: __( 'Form', 'jetpack-flow-pkg' ),
-								xml: 'XML',
-								text: __( 'Plain text', 'jetpack-flow-pkg' ),
-							} }
-							onChange={ format => set( { format } ) }
-						/>
-						<Lines
-							label={ __( 'Body', 'jetpack-flow-pkg' ) }
-							description={
-								isText
-									? __( '{{payload}} is everything the trigger provided.', 'jetpack-flow-pkg' )
-									: __(
-											'Written as JSON, with each {{id}} in quotes. "{{payload}}" is everything the trigger provided.',
-											'jetpack-flow-pkg'
-										)
-							}
-							rows={ 6 }
-							value={ request.body }
-							onChange={ body => set( { body } ) }
-						/>
-					</>
-				) }
-			</Stack>
+				</Stack>
+			</TokenFields>
 		</Fieldset.Root>
 	);
 }
@@ -304,6 +324,7 @@ export function ServiceForm( { service, onChange }: Props ) {
 	const set = ( change: Partial< ServiceDraft > ) => onChange( { ...service, ...change } );
 	const setVerify = ( change: Partial< ServiceDraft[ 'verify' ] > ) =>
 		set( { verify: { ...service.verify, ...change } } );
+	const values = service.fields.map( field => field.name ).filter( Boolean );
 	const secrets = service.fields.filter( field => field.secret && field.name );
 
 	return (
@@ -379,40 +400,43 @@ export function ServiceForm( { service, onChange }: Props ) {
 
 			<Fieldset.Root>
 				<Fieldset.Legend>{ __( 'Every request', 'jetpack-flow-pkg' ) }</Fieldset.Legend>
-				<Stack direction="column" gap="md">
-					<Lines
-						label={ __( 'Headers', 'jetpack-flow-pkg' ) }
-						description={ __(
-							'One “name: value” per line. Write {{id}} for a connection value, for example “Authorization: Bearer {{api_key}}”.',
-							'jetpack-flow-pkg'
-						) }
-						value={ service.headers }
-						onChange={ headers => set( { headers } ) }
-					/>
-					<TextField
-						label={ __( 'Basic authentication: username', 'jetpack-flow-pkg' ) }
-						value={ service.username }
-						onChange={ username => set( { username } ) }
-					/>
-					<TextField
-						label={ __( 'Basic authentication: password', 'jetpack-flow-pkg' ) }
-						description={ __(
-							'Write the {{id}} of a secret connection value, not the password.',
-							'jetpack-flow-pkg'
-						) }
-						value={ service.password }
-						onChange={ password => set( { password } ) }
-					/>
-					<TextField
-						label={ __( 'Where errors are in a response', 'jetpack-flow-pkg' ) }
-						description={ __(
-							'Only for a service that answers failed requests as if they had worked. A path such as error.message.',
-							'jetpack-flow-pkg'
-						) }
-						value={ service.error_path }
-						onChange={ error_path => set( { error_path } ) }
-					/>
-				</Stack>
+				<TokenFields tokens={ values }>
+					<Stack direction="column" gap="md">
+						<TokenField
+							rows={ 3 }
+							label={ __( 'Headers', 'jetpack-flow-pkg' ) }
+							description={ __(
+								'One “name: value” per line, for example “Authorization: Bearer” followed by a connection value.',
+								'jetpack-flow-pkg'
+							) }
+							value={ service.headers }
+							onChange={ headers => set( { headers } ) }
+						/>
+						<TokenField
+							label={ __( 'Basic authentication: username', 'jetpack-flow-pkg' ) }
+							value={ service.username }
+							onChange={ username => set( { username } ) }
+						/>
+						<TokenField
+							label={ __( 'Basic authentication: password', 'jetpack-flow-pkg' ) }
+							description={ __(
+								'Use a secret connection value here, not the password itself.',
+								'jetpack-flow-pkg'
+							) }
+							value={ service.password }
+							onChange={ password => set( { password } ) }
+						/>
+						<TextField
+							label={ __( 'Where errors are in a response', 'jetpack-flow-pkg' ) }
+							description={ __(
+								'Only for a service that answers failed requests as if they had worked. A path such as error.message.',
+								'jetpack-flow-pkg'
+							) }
+							value={ service.error_path }
+							onChange={ error_path => set( { error_path } ) }
+						/>
+					</Stack>
+				</TokenFields>
 			</Fieldset.Root>
 
 			<Fieldset.Root>
@@ -427,6 +451,7 @@ export function ServiceForm( { service, onChange }: Props ) {
 					{ service.tested && (
 						<>
 							<RequestFields
+								tokens={ values }
 								request={ service.test.request }
 								onChange={ request => set( { test: { ...service.test, request } } ) }
 							/>
@@ -475,6 +500,12 @@ export function ServiceForm( { service, onChange }: Props ) {
 							{ ( field, changeField ) => <ActionField field={ field } onChange={ changeField } /> }
 						</Items>
 						<RequestFields
+							tokens={ [
+								...new Set( [
+									...values,
+									...action.fields.map( field => field.name ).filter( Boolean ),
+								] ),
+							] }
 							request={ action.request }
 							onChange={ request => change( { request } ) }
 						/>

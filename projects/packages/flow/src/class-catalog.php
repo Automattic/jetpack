@@ -155,7 +155,7 @@ class Catalog {
 			),
 			'inbound_event'             => array(
 				'label'       => __( 'Webhook', 'jetpack-flow-pkg' ),
-				'description' => __( 'Starts when another program sends a GET or POST request to a secret URL. Fields you send become {{tokens}}.', 'jetpack-flow-pkg' ),
+				'description' => __( 'Starts when another program sends a GET or POST request to a secret URL. The next steps can use every field you send.', 'jetpack-flow-pkg' ),
 				'product'     => 'wordpress',
 				'tokens'      => array( 'method' ),
 				'available'   => true,

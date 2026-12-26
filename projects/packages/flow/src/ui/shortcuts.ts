@@ -1,3 +1,6 @@
+import { __, sprintf } from '@wordpress/i18n';
+import { quoteTokens } from './tokens';
+import type { Recipients } from './prompt';
 import type { Catalog, CatalogItem, Flow, Step } from './types';
 
 /** Actions to pick from, each followed by its shortcuts. */
@@ -36,4 +39,42 @@ export function actionOf( step: Step, catalog: Catalog ): CatalogItem | undefine
 				: { ...field, options: [ ...field.options, { value, label: shortcut.label } ] };
 		} ),
 	};
+}
+
+/** Who or where a step sends to, in words, when that is known. */
+function recipientOf( step: Step, action: CatalogItem, recipients: Recipients ) {
+	const field = action.fields.find(
+		( { name, suggest } ) => suggest === 'recipients' || name === 'to'
+	);
+	const value = ( field && step.config[ field.name ]?.trim() ) || '';
+	const known = recipients[ step.type ]?.find(
+		( { kind, id, ...item } ) =>
+			kind === 'recipient' &&
+			id === value &&
+			'connection' in item &&
+			item.connection === step.config.connection_id
+	);
+	if ( known ) {
+		return known.label;
+	}
+	// Where names can be looked up, a bare ID tells people nothing.
+	const isReadable = field?.suggest !== 'recipients' || /^[@#{]/.test( value );
+	return isReadable ? quoteTokens( value ) : '';
+}
+
+/** What a step does and, when it is known, to whom: "Send a Telegram message to Jane". */
+export function stepTitle( step: Step, catalog: Catalog, recipients: Recipients ) {
+	const action = actionOf( step, catalog );
+	if ( ! action ) {
+		return step.type;
+	}
+	const recipient = recipientOf( step, action, recipients );
+	return recipient
+		? sprintf(
+				/* translators: 1: action, such as "Send a Telegram message". 2: person, channel or phone number. */
+				__( '%1$s to %2$s', 'jetpack-flow-pkg' ),
+				action.label,
+				recipient
+			)
+		: action.label;
 }

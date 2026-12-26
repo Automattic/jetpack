@@ -211,10 +211,23 @@ body.jetpack-flow {
 	inline-size: 100%;
 }
 
-.jetpack-flow-tokens {
-	font-family: var(--wpds-typography-font-family-mono);
-	color: var(--wpds-color-foreground-content-neutral-weak);
+// Takes the place of the native textarea, to hold badges and text.
+.jetpack-flow-token-input {
+	box-sizing: border-box;
+	--jetpack-flow-text: calc(var(--jetpack-flow-rows) * 1lh);
+	--jetpack-flow-space: calc(2 * var(--wp-ui-input-padding-block, 10px));
+
+	min-block-size: calc(var(--jetpack-flow-text) + var(--jetpack-flow-space));
+	line-height: var(--wpds-typography-line-height-md);
+	text-align: start;
+	white-space: pre-wrap;
 	overflow-wrap: anywhere;
+	overflow-y: auto;
+	cursor: text;
+
+	&[aria-multiline="false"] {
+		resize: none;
+	}
 }
 
 .jetpack-flow-link {
@@ -448,6 +461,26 @@ $jetpack-flow-glow: conic-gradient(from var(--jetpack-flow-angle), transparent 0
 	&--action {
 		background: var(--wpds-color-background-surface-success-weak);
 		border-color: var(--wpds-color-stroke-surface-success);
+	}
+
+	&--token {
+		line-height: var(--wpds-typography-line-height-xs);
+		background: var(--wpds-color-background-surface-brand);
+		border-color: var(--wpds-color-stroke-surface-brand);
+	}
+
+	&[draggable="true"] {
+		cursor: grab;
+		user-select: none;
+	}
+
+	&.is-suggestion:hover {
+		border-color: var(--wpds-color-stroke-interactive-brand);
+	}
+
+	&.is-suggestion:focus-visible {
+		outline: var(--wpds-border-width-focus) solid var(--wpds-color-stroke-focus);
+		outline-offset: var(--wpds-border-width-xs);
 	}
 
 	&--recipient {

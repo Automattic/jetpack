@@ -6,7 +6,10 @@ import { Badge, Button, EmptyState, Notice, Stack, Text } from '@wordpress/ui';
 import { deleteFlow, fetchCatalog, fetchFlows, setFlowEnabled } from '../../src/ui/api';
 import { FlowPage } from '../../src/ui/components/flow-page';
 import { ProductIcon } from '../../src/ui/components/product-icon';
-import { actionOf, triggerOf } from '../../src/ui/shortcuts';
+import { TokenText } from '../../src/ui/components/token-text';
+import { actionOf, stepTitle, triggerOf } from '../../src/ui/shortcuts';
+import { useRecipients } from '../../src/ui/use-recipients';
+import type { Recipients } from '../../src/ui/prompt';
 import type { Catalog, Flow } from '../../src/ui/types';
 import type { Action, Field, View } from '@wordpress/dataviews';
 import '../../src/ui/style.scss';
@@ -21,7 +24,9 @@ const DEFAULT_VIEW: View = {
 	layout: {},
 };
 
-function FlowSummary( { flow, catalog }: { flow: Flow; catalog: Catalog } ) {
+type SummaryProps< T > = { flow: Flow; catalog: T; recipients: Recipients };
+
+function FlowSummary( { flow, catalog, recipients }: SummaryProps< Catalog > ) {
 	return (
 		<Stack direction="column" gap="md">
 			{ flow.triggers.map( ( id, index ) => {
@@ -43,7 +48,7 @@ function FlowSummary( { flow, catalog }: { flow: Flow; catalog: Catalog } ) {
 						{ action && <ProductIcon product={ action.product } size={ 24 } /> }
 						<Text variant="body-md">
 							{ index === 0 ? __( 'Then…', 'jetpack-flow-pkg' ) : __( 'And', 'jetpack-flow-pkg' ) }{ ' ' }
-							<strong>{ action?.label ?? step.type }</strong>
+							<strong>{ stepTitle( step, catalog, recipients ) }</strong>
 						</Text>
 					</Stack>
 				);
@@ -54,7 +59,7 @@ function FlowSummary( { flow, catalog }: { flow: Flow; catalog: Catalog } ) {
 
 const VISIBLE_STEPS = 3;
 
-function StepsList( { flow, catalog }: { flow: Flow; catalog: Catalog | null } ) {
+function StepsList( { flow, catalog, recipients }: SummaryProps< Catalog | null > ) {
 	const [ expanded, setExpanded ] = useState( false );
 	const hidden = flow.steps.length - VISIBLE_STEPS;
 	const steps = expanded || hidden <= 0 ? flow.steps : flow.steps.slice( 0, VISIBLE_STEPS );
@@ -66,7 +71,7 @@ function StepsList( { flow, catalog }: { flow: Flow; catalog: Catalog | null } )
 				return (
 					<Stack key={ step.id } align="center" gap="xs">
 						{ action && <ProductIcon product={ action.product } /> }
-						<span>{ action?.label ?? step.type }</span>
+						<span>{ catalog ? stepTitle( step, catalog, recipients ) : step.type }</span>
 					</Stack>
 				);
 			} ) }
@@ -93,6 +98,12 @@ function FlowsStage() {
 	const [ flows, setFlows ] = useState< Flow[] | null >( null );
 	const [ error, setError ] = useState( '' );
 	const [ view, setView ] = useState< View >( DEFAULT_VIEW );
+
+	const sending = useMemo(
+		() => ( flows ?? [] ).flatMap( flow => flow.steps.map( step => step.type ) ),
+		[ flows ]
+	);
+	const recipients = useRecipients( catalog, sending );
 
 	const reload = () => fetchFlows().then( setFlows );
 
@@ -139,7 +150,9 @@ function FlowsStage() {
 				getValue: ( { item } ) => item.steps.map( step => step.type ),
 				elements: ( catalog?.actions ?? [] ).map( a => ( { value: a.id, label: a.label } ) ),
 				filterBy: { operators: [ 'isAny', 'isAll' ] },
-				render: ( { item } ) => <StepsList flow={ item } catalog={ catalog } />,
+				render: ( { item } ) => (
+					<StepsList flow={ item } catalog={ catalog } recipients={ recipients } />
+				),
 			},
 			{
 				id: 'status',
@@ -160,7 +173,9 @@ function FlowsStage() {
 					item.problem ? (
 						<Stack direction="column" gap="xs" align="flex-start">
 							<Badge intent="high">{ __( 'Needs attention', 'jetpack-flow-pkg' ) }</Badge>
-							<Text variant="body-sm">{ item.problem }</Text>
+							<Text variant="body-sm">
+								<TokenText text={ item.problem } />
+							</Text>
 						</Stack>
 					) : (
 						<Badge intent={ item.enabled ? 'stable' : 'draft' }>
@@ -177,7 +192,7 @@ function FlowsStage() {
 				getValue: ( { item } ) => item.modified ?? '',
 			},
 		],
-		[ catalog ]
+		[ catalog, recipients ]
 	);
 
 	const actions = useMemo< Action< Flow >[] >(
@@ -219,7 +234,9 @@ function FlowsStage() {
 				label: __( 'View', 'jetpack-flow-pkg' ),
 				modalHeader: __( 'Flow details', 'jetpack-flow-pkg' ),
 				RenderModal: ( { items } ) =>
-					catalog ? <FlowSummary flow={ items[ 0 ] } catalog={ catalog } /> : null,
+					catalog ? (
+						<FlowSummary flow={ items[ 0 ] } catalog={ catalog } recipients={ recipients } />
+					) : null,
 			},
 			{
 				id: 'delete',
@@ -259,7 +276,7 @@ function FlowsStage() {
 				),
 			},
 		],
-		[ catalog, navigate ]
+		[ catalog, navigate, recipients ]
 	);
 
 	const { data, paginationInfo } = useMemo(

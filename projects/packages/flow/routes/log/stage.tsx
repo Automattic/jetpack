@@ -6,6 +6,7 @@ import { Badge, EmptyState, Notice, Stack, Text } from '@wordpress/ui';
 import { fetchCatalog, fetchFlows, fetchRuns } from '../../src/ui/api';
 import { FlowPage } from '../../src/ui/components/flow-page';
 import { ProductIcon } from '../../src/ui/components/product-icon';
+import { TokenText } from '../../src/ui/components/token-text';
 import type { Catalog, Flow, LogEntry, Run } from '../../src/ui/types';
 import type { Action, Field, View } from '@wordpress/dataviews';
 import type { ComponentProps } from 'react';
@@ -121,7 +122,11 @@ function RunDetails( { run, catalog }: { run: Run; catalog: Catalog | null } ) {
 							<Text variant="heading-md">{ action?.label ?? entry.type }</Text>
 							<Badge intent={ status.intent }>{ status.label }</Badge>
 						</Stack>
-						{ entry.message && <Text>{ entry.message }</Text> }
+						{ entry.message && (
+							<Text>
+								<TokenText text={ entry.message } />
+							</Text>
+						) }
 					</Stack>
 				);
 			} ) }

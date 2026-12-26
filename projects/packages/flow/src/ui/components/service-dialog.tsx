@@ -3,6 +3,7 @@ import { __ } from '@wordpress/i18n';
 import { Button, Dialog, Notice, Stack, Text, TextareaControl } from '@wordpress/ui';
 import { addService } from '../api';
 import { newService, toDefinition } from '../service-draft';
+import { quoteTokens } from '../tokens';
 import { ServiceForm } from './service-form';
 import type { FormEvent } from 'react';
 
@@ -83,7 +84,7 @@ export function ServiceDialog( { onAdded }: { onAdded: () => Promise< void > } )
 							) }
 							{ error && (
 								<Notice.Root intent="error">
-									<Notice.Description>{ error }</Notice.Description>
+									<Notice.Description>{ quoteTokens( error ) }</Notice.Description>
 								</Notice.Root>
 							) }
 						</Stack>

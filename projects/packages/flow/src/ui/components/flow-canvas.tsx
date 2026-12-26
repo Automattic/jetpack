@@ -12,12 +12,13 @@ import {
 } from '@wordpress/ui';
 import { isSame } from '../focus';
 import { noAutofill } from '../no-autofill';
-import { actionOf, pickableActions, triggerOf } from '../shortcuts';
+import { actionOf, pickableActions, stepTitle, triggerOf } from '../shortcuts';
 import { ConditionsField, describeConditions } from './conditions-field';
 import { Palette } from './palette';
 import { ProductIcon } from './product-icon';
 import { StepFields } from './step-fields';
 import type { Focus } from '../focus';
+import type { Recipients } from '../prompt';
 import type { Catalog, Flow, Question, Step } from '../types';
 import type { ReactNode } from 'react';
 
@@ -28,6 +29,8 @@ type Props = {
 	added?: string[];
 	flow: Flow;
 	catalog: Catalog;
+	/** Names of who the steps can send to. */
+	recipients: Recipients;
 	/** The step whose settings are open. */
 	openId: string | null;
 	onOpen: ( id: string | null ) => void;
@@ -143,7 +146,7 @@ function TriggerCard( {
 	focus,
 	onFocus,
 	onChange,
-}: Omit< Props, 'openId' | 'onOpen' > ) {
+}: Omit< Props, 'openId' | 'onOpen' | 'recipients' > ) {
 	const picking = focus?.kind === 'new_trigger';
 	const chosen = flow.triggers.map( id => triggerOf( id, flow, catalog ) );
 	const remaining = catalog.triggers.filter( t => ! flow.triggers.includes( t.id ) );
@@ -205,7 +208,6 @@ function TriggerCard( {
 										item={ chosen[ index ] }
 										config={ flow.trigger_config?.[ id ] ?? {} }
 										catalog={ catalog }
-										tokens={ [] }
 										onChange={ config => configure( id, config ) }
 									/>
 								) }
@@ -285,6 +287,7 @@ function TriggerCard( {
 export function FlowCanvas( {
 	flow,
 	catalog,
+	recipients,
 	busy,
 	added = [],
 	openId,
@@ -426,7 +429,7 @@ export function FlowCanvas( {
 											<Stack align="center" gap="md">
 												{ action && <ProductIcon product={ action.product } size={ 28 } /> }
 												<Stack direction="column" gap="xs">
-													<Card.Title>{ action?.label ?? step.type }</Card.Title>
+													<Card.Title>{ stepTitle( step, catalog, recipients ) }</Card.Title>
 													{ !! step.only_if?.length && openId !== step.id && (
 														<Text variant="body-sm">
 															{ sprintf(

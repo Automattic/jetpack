@@ -6,7 +6,8 @@ import { fetchCatalog, fetchFlow, planFlow, saveFlow, suggestName } from '../api
 import { describeFocus, isSame, nextFocus } from '../focus';
 import { pickedIds } from '../prompt';
 import { actionOf, triggerOf } from '../shortcuts';
-import { useRecipients } from '../use-recipients';
+import { findByName } from '../suggestions';
+import { loadRecipients, useRecipients } from '../use-recipients';
 import { useSetup } from '../use-setup';
 import { Chat } from './chat';
 import { FlowCanvas } from './flow-canvas';
@@ -167,11 +168,7 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 		say( 'assistant', sprintf( __( '%s is connected.', 'jetpack-flow-pkg' ), label ) );
 	};
 
-	const answer = ( stepId: string, field: string, value: string, label: string ) => {
-		if ( next?.kind === 'question' ) {
-			say( 'assistant', next.question );
-		}
-		say( 'user', label );
+	const fill = ( stepId: string, field: string, value: string ) => {
 		setFlow( latest => ( {
 			...latest,
 			steps: latest.steps.map( step =>
@@ -179,6 +176,33 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 			),
 		} ) );
 		setGuided( true );
+	};
+
+	const answer = ( stepId: string, field: string, value: string, label: string ) => {
+		if ( next?.kind === 'question' ) {
+			say( 'assistant', next.question );
+		}
+		say( 'user', label );
+		fill( stepId, field, value );
+	};
+
+	/** Who a reply names, when that is all it says and the open question asks for a recipient. */
+	const namedRecipient = async ( stepId: string, fieldName: string, reply: Prompt ) => {
+		const step = flow.steps.find( ( { id } ) => id === stepId );
+		const field = catalog?.actions
+			.find( action => action.id === step?.type )
+			?.fields.find( ( { name } ) => name === fieldName );
+		const connection = step?.config.connection_id;
+		if (
+			field?.suggest !== 'recipients' ||
+			! connection ||
+			reply.some( part => typeof part !== 'string' )
+		) {
+			return undefined;
+		}
+		// AI can still read the reply without the list.
+		const options = await loadRecipients( connection ).catch( () => [] );
+		return findByName( options, reply.join( '' ) );
 	};
 
 	const show = ( stepId: string ) => {
@@ -206,6 +230,14 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 		setPrompt( [] );
 		setPlanning( true );
 		try {
+			const named = question && ( await namedRecipient( question.step, question.field, asked ) );
+			if ( controller.signal.aborted ) {
+				throw new Error( 'Stopped' );
+			}
+			if ( named ) {
+				fill( question.step, question.field, named.value );
+				return;
+			}
 			const result = await planFlow( asked, flow, focus, question, controller.signal );
 			const planned = result.flows[ 0 ];
 			if ( ! planned ) {
@@ -347,6 +379,7 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 					<div className="jetpack-flow">
 						{ catalog ? (
 							<FlowCanvas
+								recipients={ recipients }
 								flow={ flow }
 								catalog={ catalog }
 								busy={ planning }

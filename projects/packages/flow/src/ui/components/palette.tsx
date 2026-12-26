@@ -2,6 +2,7 @@ import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Field, Input, Stack, Text } from '@wordpress/ui';
 import { noAutofill } from '../no-autofill';
+import { quoteTokens } from '../tokens';
 import { ProductIcon } from './product-icon';
 import type { CatalogItem } from '../types';
 
@@ -39,7 +40,7 @@ export function Palette( { kind, items, onPick }: Props ) {
 						type="button"
 						key={ item.id }
 						className={ `jetpack-flow-chip jetpack-flow-chip--${ kind }` }
-						title={ item.description }
+						title={ quoteTokens( item.description ) }
 						onClick={ () => onPick( item ) }
 					>
 						<ProductIcon product={ item.product } />

@@ -1,6 +1,7 @@
 import { useEffect, useState } from '@wordpress/element';
 import { Autocomplete, Field } from '@wordpress/ui';
 import { noAutofill } from '../no-autofill';
+import { findByName } from '../suggestions';
 import type { Option } from '../types';
 
 type Props = {
@@ -9,6 +10,8 @@ type Props = {
 	load: ( of: string ) => Promise< Option[] >;
 	/** The value is a comma-separated list. */
 	list?: boolean;
+	/** A typed name turns into the value it stands for when leaving the input. */
+	byName?: boolean;
 	placeholder?: string;
 	/** Name of the input, when no field around it names it. */
 	label?: string;
@@ -21,6 +24,7 @@ export function SuggestInput( {
 	of,
 	load,
 	list = false,
+	byName = false,
 	placeholder,
 	label,
 	value,
@@ -52,6 +56,13 @@ export function SuggestInput( {
 			.includes( value.slice( start ).trim().toLowerCase() );
 	const chosen = options.find( option => option.value === value.trim() );
 
+	const onBlur = () => {
+		const found = byName && findByName( options, value );
+		if ( found && found.value !== value ) {
+			onChange( found.value );
+		}
+	};
+
 	return (
 		<>
 			<Autocomplete.Root
@@ -62,7 +73,12 @@ export function SuggestInput( {
 				filter={ matches }
 				openOnInputClick
 			>
-				<Autocomplete.Input { ...noAutofill } aria-label={ label } placeholder={ placeholder } />
+				<Autocomplete.Input
+					{ ...noAutofill }
+					aria-label={ label }
+					placeholder={ placeholder }
+					onBlur={ onBlur }
+				/>
 				{ /* An empty popup would still draw its border. */ }
 				{ options.some( matches ) && (
 					<Autocomplete.Popup>

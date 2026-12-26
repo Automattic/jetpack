@@ -1,5 +1,6 @@
 import { _x } from '@wordpress/i18n';
 import type { Suggestion } from './prompt';
+import type { Option } from './types';
 
 const MIN_LENGTH = 3;
 const MIN_NAME_LENGTH = 2;
@@ -34,6 +35,29 @@ function search( items: Suggestion[], query: string ) {
 		.filter( ( found ): found is { item: Suggestion; score: number } => found.score !== null )
 		.sort( ( a, b ) => a.score - b.score )
 		.map( found => found.item );
+}
+
+/**
+ * The one person or place that a typed name can mean, ignoring case and accents.
+ *
+ * @param options - Who can be reached.
+ * @param typed   - A name, a part of it, or a value.
+ * @return The option, or undefined when none or several fit.
+ */
+export function findByName( options: Option[], typed: string ) {
+	const query = normalize( typed );
+	const known = options.find( option => option.value === typed.trim() );
+	// Digits are an ID or a phone number, not a part of a name.
+	if ( known || query.length < MIN_NAME_LENGTH || /^[\d\s()+-]+$/.test( query ) ) {
+		return known;
+	}
+	const named = ( test: ( name: string ) => boolean ) =>
+		options.filter( ( { label } ) =>
+			[ label, label.replace( /[#@]/g, '' ) ].some( name => test( normalize( name ) ) )
+		);
+	const whole = named( name => name === query );
+	const found = whole.length ? whole : named( name => ` ${ name }`.includes( ` ${ query }` ) );
+	return found.length === 1 ? found[ 0 ] : undefined;
 }
 
 /** Whether the typed words, which end in a space, are the beginning of a longer name. */

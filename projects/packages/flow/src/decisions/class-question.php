@@ -141,7 +141,7 @@ class Question {
 			if ( preg_match( Engine::TOKEN, (string) wp_json_encode( $question, JSON_UNESCAPED_SLASHES ) ) ) {
 				// Outside text in a question could tell the model how to answer it.
 				/* translators: %s: name of a question. */
-				return self::error( sprintf( __( '"%s" cannot use {{tokens}}. Put them in the text to judge.', 'jetpack-flow-pkg' ), $id ) );
+				return self::error( sprintf( __( '"%s" cannot use values from the trigger or other steps. Put them in the text to judge.', 'jetpack-flow-pkg' ), $id ) );
 			}
 		}
 		return null;

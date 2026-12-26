@@ -272,7 +272,7 @@ class Engine {
 			preg_match_all( self::TOKEN, (string) ( $config[ $field['name'] ] ?? '' ), $used );
 			if ( $used[1] && ( ! empty( $field['fixed'] ) || in_array( $field['type'] ?? 'text', self::CHOICES, true ) ) ) {
 				/* translators: %s: field name, such as Role. */
-				return new \WP_Error( 'token_not_allowed', sprintf( __( '"%s" cannot use {{tokens}}. Choose a value.', 'jetpack-flow-pkg' ), (string) $field['label'] ), array( 'status' => 400 ) );
+				return new \WP_Error( 'token_not_allowed', sprintf( __( '"%s" cannot use values from the trigger or other steps. Choose one yourself.', 'jetpack-flow-pkg' ), (string) $field['label'] ), array( 'status' => 400 ) );
 			}
 			if ( ! empty( $field['target'] ) && array_filter( $used[1], array( __CLASS__, 'is_from_ai' ) ) ) {
 				/* translators: %s: field name, such as Email address. */

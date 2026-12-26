@@ -4,6 +4,7 @@ import { Text } from '@wordpress/ui';
 import { badgeClass, badgeProduct } from '../prompt';
 import { FocusBubble } from './focus-bubble';
 import { ProductIcon } from './product-icon';
+import { TokenText } from './token-text';
 import type { FocusLabel } from '../focus';
 import type { Pick, Prompt } from '../prompt';
 import type { ReactNode } from 'react';
@@ -57,7 +58,11 @@ export function Chat( { messages, hint, next, children, footer }: Props ) {
 					>
 						{ message.about && <FocusBubble about={ message.about } /> }
 						{ message.text.map( ( part, index ) =>
-							typeof part === 'string' ? part : <Badge key={ index } pick={ part } />
+							typeof part === 'string' ? (
+								<TokenText key={ index } text={ part } />
+							) : (
+								<Badge key={ index } pick={ part } />
+							)
 						) }
 					</Text>
 				) ) }

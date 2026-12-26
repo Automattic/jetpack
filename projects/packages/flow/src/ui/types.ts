@@ -20,6 +20,8 @@ export type FieldDef = {
 	options?: Option[];
 	help?: string;
 	showIf?: Record< string, string | string[] >;
+	/** The owner's own choice, where no value can be put in. */
+	fixed?: boolean;
 	/** The field takes what the step reads. */
 	reads?: boolean;
 	/** AI finds the other settings from what is written here. */
@@ -108,7 +110,7 @@ export type Question = {
 };
 
 export type Condition = {
-	/** Token without braces. */
+	/** Name of a value, as in a token without the braces. */
 	value: string;
 	is: 'is' | 'is_not' | 'one_of' | 'contains' | 'at_least' | 'below' | 'is_empty' | 'is_not_empty';
 	to: string;

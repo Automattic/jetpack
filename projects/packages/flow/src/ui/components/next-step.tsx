@@ -6,6 +6,7 @@ import { actionOf } from '../shortcuts';
 import { ConnectionDialog } from './connection-dialog';
 import { SetupQuestion } from './setup-question';
 import { SingleAccount } from './single-account';
+import { TokenText } from './token-text';
 import type { Catalog, Connection, Flow, PluginInfo } from '../types';
 import type { SetupStep } from '../use-setup';
 
@@ -209,7 +210,9 @@ export function NextStep( {
 		}
 		return (
 			<>
-				<Text>{ step.message }</Text>
+				<Text>
+					<TokenText text={ step.message } />
+				</Text>
 				<Stack align="center" gap="sm" wrap="wrap">
 					{ step.url && (
 						<ButtonLink variant="outline" size="compact" href={ step.url } openInNewTab>

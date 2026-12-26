@@ -1,6 +1,7 @@
 import { __ } from '@wordpress/i18n';
 import { Button, Field, Input, Stack } from '@wordpress/ui';
 import { noAutofill } from '../no-autofill';
+import { tokenLabel } from '../tokens';
 import type { Condition } from '../types';
 
 const operators = (): Record< Condition[ 'is' ], string > => ( {
@@ -20,7 +21,7 @@ const needsValue = ( is: Condition[ 'is' ] ) => is !== 'is_empty' && is !== 'is_
 export const describeConditions = ( conditions: Condition[] ) =>
 	conditions
 		.map( ( { value, is, to } ) =>
-			[ value, operators()[ is ]?.replace( / \(.*/, '' ), needsValue( is ) ? to : '' ]
+			[ tokenLabel( value ), operators()[ is ]?.replace( / \(.*/, '' ), needsValue( is ) ? to : '' ]
 				.filter( Boolean )
 				.join( ' ' )
 		)
@@ -44,7 +45,8 @@ export function ConditionsField( { conditions, tokens, choices, onChange }: Prop
 		label: string,
 		value: string,
 		options: [ string, string ][],
-		pick: ( value: string ) => void
+		pick: ( value: string ) => void,
+		unknown = ( id: string ) => id
 	) => (
 		<Field.Root>
 			<Field.Label>{ label }</Field.Label>
@@ -57,7 +59,7 @@ export function ConditionsField( { conditions, tokens, choices, onChange }: Prop
 						onChange={ event => pick( event.target.value ) }
 					>
 						{ ! options.some( ( [ id ] ) => id === value ) && (
-							<option value={ value }>{ value || '—' }</option>
+							<option value={ value }>{ unknown( value ) || '—' }</option>
 						) }
 						{ options.map( ( [ id, text ] ) => (
 							<option key={ id } value={ id }>
@@ -79,8 +81,9 @@ export function ConditionsField( { conditions, tokens, choices, onChange }: Prop
 						{ select(
 							__( 'Only if', 'jetpack-flow-pkg' ),
 							rule.value,
-							tokens.map( token => [ token, token ] ),
-							value => set( index, { value, to: '' } )
+							tokens.map( token => [ token, tokenLabel( token ) ] ),
+							value => set( index, { value, to: '' } ),
+							tokenLabel
 						) }
 						{ select(
 							__( 'Condition', 'jetpack-flow-pkg' ),

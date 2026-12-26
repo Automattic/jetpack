@@ -3,6 +3,16 @@ import { fetchRecipients } from './api';
 import type { Recipients } from './prompt';
 import type { Catalog, Option } from './types';
 
+type Listener = ( connection: string, found: Option[] ) => void;
+const listeners = new Set< Listener >();
+
+/** Asks a service who a connection can send to, and tells everyone who shows names. */
+export const loadRecipients = async ( connection: string ) => {
+	const found = await fetchRecipients( connection );
+	listeners.forEach( listener => listener( connection, found ) );
+	return found;
+};
+
 /**
  * Who the given actions can send to, loaded once per connection.
  *
@@ -13,6 +23,14 @@ import type { Catalog, Option } from './types';
 export function useRecipients( catalog: Catalog | null, actions: string[] ): Recipients {
 	const [ loaded, setLoaded ] = useState< Record< string, Option[] > >( {} );
 	const requested = useRef( new Set< string >() );
+
+	useEffect( () => {
+		const listener: Listener = ( id, found ) => setLoaded( all => ( { ...all, [ id ]: found } ) );
+		listeners.add( listener );
+		return () => {
+			listeners.delete( listener );
+		};
+	}, [] );
 
 	const messaging = useMemo(
 		() =>
@@ -35,9 +53,7 @@ export function useRecipients( catalog: Catalog | null, actions: string[] ): Rec
 			if ( id && ! requested.current.has( id ) ) {
 				requested.current.add( id );
 				// Typing a name works without suggestions.
-				fetchRecipients( id )
-					.then( found => setLoaded( all => ( { ...all, [ id ]: found } ) ) )
-					.catch( () => {} );
+				loadRecipients( id ).catch( () => {} );
 			}
 		}
 	}, [ needed ] );

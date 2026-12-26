@@ -1,18 +1,23 @@
 import { __ } from '@wordpress/i18n';
 import { useNavigate } from '@wordpress/route';
 import { Button, Field, Input, Stack, Text, Textarea } from '@wordpress/ui';
-import { fetchMetaFields, fetchPostTypes, fetchRecipients, fetchTerms } from '../api';
+import { fetchMetaFields, fetchPostTypes, fetchTerms } from '../api';
 import { noAutofill } from '../no-autofill';
+import { hasToken, quoteTokens } from '../tokens';
+import { loadRecipients } from '../use-recipients';
 import { QuestionsField } from './questions-field';
 import { QuerySummary, SourceFinder } from './source-finder';
 import { SuggestInput } from './suggest-input';
+import { TokenFields } from './token-fields';
+import { TokenInput } from './token-input';
 import type { Catalog, CatalogItem, FieldDef, Option } from '../types';
 
 type Props = {
 	item: CatalogItem;
 	config: Record< string, string >;
 	catalog: Catalog;
-	tokens: string[];
+	/** Values to put into the texts; leave out where no text can use them. */
+	tokens?: string[];
 	onChange: ( config: Record< string, string > ) => void;
 };
 
@@ -21,7 +26,7 @@ const suggestions: Record<
 	NonNullable< FieldDef[ 'suggest' ] >,
 	{ of?: string; load: ( of: string ) => Promise< Option[] >; list?: boolean }
 > = {
-	recipients: { of: 'connection_id', load: fetchRecipients },
+	recipients: { of: 'connection_id', load: loadRecipients },
 	post_types: { load: fetchPostTypes },
 	categories: { of: 'post_type', load: type => fetchTerms( type, 'category' ) },
 	tags: { of: 'post_type', load: type => fetchTerms( type, 'tag' ) },
@@ -40,19 +45,24 @@ export const optionsFor = ( field: FieldDef, catalog: Catalog ) => {
 	return field.type === 'role' ? catalog.roles : field.options;
 };
 
-/**
- *
- * @param root0
- * @param root0.item
- * @param root0.config
- * @param root0.catalog
- * @param root0.tokens
- * @param root0.onChange
- */
+/** The settings of a trigger or action. */
 export function StepFields( { item, config, catalog, tokens, onChange }: Props ) {
 	const navigate = useNavigate();
 	const value = ( name: string, fallback = '' ) => config[ name ] ?? fallback;
 	const set = ( name: string, next: string ) => onChange( { ...config, [ name ]: next } );
+
+	const isVisible = ( field: FieldDef ) =>
+		Object.entries( field.showIf ?? {} ).every( ( [ key, expected ] ) =>
+			[ expected ].flat().includes( value( key, item.fields.find( f => f.name === key )?.default ) )
+		);
+	const takesTokens = ( field: FieldDef ) =>
+		!! tokens &&
+		[ 'text', 'textarea', 'email', 'url' ].includes( field.type ) &&
+		! field.fixed &&
+		! field.finds &&
+		! optionsFor( field, catalog ) &&
+		// A name to look up, unless it already comes from a value.
+		( ! field.suggest || hasToken( value( field.name ) ) );
 
 	const control = ( field: FieldDef ) => {
 		const options = optionsFor( field, catalog );
@@ -99,6 +109,16 @@ export function StepFields( { item, config, catalog, tokens, onChange }: Props )
 				/>
 			);
 		}
+		if ( takesTokens( field ) ) {
+			return (
+				<TokenInput
+					rows={ field.type === 'textarea' ? 4 : undefined }
+					dir={ field.type === 'url' || field.type === 'email' ? 'ltr' : undefined }
+					value={ value( field.name, field.default ) }
+					onChange={ next => set( field.name, next ) }
+				/>
+			);
+		}
 		if ( field.type === 'textarea' ) {
 			return (
 				<Textarea
@@ -120,6 +140,7 @@ export function StepFields( { item, config, catalog, tokens, onChange }: Props )
 					}
 					load={ load }
 					list={ list }
+					byName={ field.suggest === 'recipients' }
 					placeholder={ field.placeholder }
 					value={ value( field.name, field.default ) }
 					onChange={ next => set( field.name, next ) }
@@ -136,52 +157,46 @@ export function StepFields( { item, config, catalog, tokens, onChange }: Props )
 		);
 	};
 
+	const usesTokens = item.fields.some( field => isVisible( field ) && takesTokens( field ) );
+
 	return (
-		<div className="jetpack-flow-fields">
-			{ item.fields.map( field => {
-				const visible = Object.entries( field.showIf ?? {} ).every( ( [ key, expected ] ) =>
-					[ expected ]
-						.flat()
-						.includes( value( key, item.fields.find( f => f.name === key )?.default ) )
-				);
-				// A condition that has a value still counts, so it must stay in sight.
-				if ( ! visible && ! ( field.condition && value( field.name ) ) ) {
-					return null;
-				}
+		<TokenFields tokens={ usesTokens ? ( tokens ?? [] ) : [] }>
+			<div className="jetpack-flow-fields">
+				{ item.fields.map( field => {
+					// A condition that has a value still counts, so it must stay in sight.
+					if ( ! isVisible( field ) && ! ( field.condition && value( field.name ) ) ) {
+						return null;
+					}
 
-				if ( field.type === 'query' || field.type === 'plugin' ) {
-					const known = field.type === 'plugin' ? value( 'plugin_name', value( 'plugin' ) ) : '';
-					return value( field.name ) ? (
-						<Stack key={ field.name } direction="column" gap="xs">
-							<Text variant="heading-sm">{ field.label }</Text>
-							{ known ? <Text>{ known }</Text> : <QuerySummary query={ value( field.name ) } /> }
-						</Stack>
-					) : null;
-				}
+					if ( field.type === 'query' || field.type === 'plugin' ) {
+						const known = field.type === 'plugin' ? value( 'plugin_name', value( 'plugin' ) ) : '';
+						return value( field.name ) ? (
+							<Stack key={ field.name } direction="column" gap="xs">
+								<Text variant="heading-sm">{ field.label }</Text>
+								{ known ? <Text>{ known }</Text> : <QuerySummary query={ value( field.name ) } /> }
+							</Stack>
+						) : null;
+					}
 
-				if ( field.type === 'questions' ) {
+					if ( field.type === 'questions' ) {
+						return (
+							<QuestionsField
+								key={ field.name }
+								value={ value( field.name ) }
+								onChange={ next => set( field.name, next ) }
+							/>
+						);
+					}
+
 					return (
-						<QuestionsField
-							key={ field.name }
-							value={ value( field.name ) }
-							onChange={ next => set( field.name, next ) }
-						/>
+						<Field.Root key={ field.name }>
+							<Field.Label>{ field.label }</Field.Label>
+							{ control( field ) }
+							{ field.help && <Field.Description>{ quoteTokens( field.help ) }</Field.Description> }
+						</Field.Root>
 					);
-				}
-
-				return (
-					<Field.Root key={ field.name }>
-						<Field.Label>{ field.label }</Field.Label>
-						{ control( field ) }
-						{ field.help && <Field.Description>{ field.help }</Field.Description> }
-					</Field.Root>
-				);
-			} ) }
-			{ tokens.length > 0 && (
-				<Text variant="body-sm" className="jetpack-flow-tokens">
-					{ tokens.map( token => `{{${ token }}}` ).join( '  ' ) }
-				</Text>
-			) }
-		</div>
+				} ) }
+			</div>
+		</TokenFields>
 	);
 }

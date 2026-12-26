@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useId, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Button, Stack, Text } from '@wordpress/ui';
-import { fetchRecipients } from '../api';
+import { findByName } from '../suggestions';
+import { loadRecipients } from '../use-recipients';
 import { InstructionsDialog } from './instructions-dialog';
 import { optionsFor, StepFields } from './step-fields';
 import { SuggestInput } from './suggest-input';
+import { TokenText } from './token-text';
 import type { Catalog, CatalogItem, FieldDef, Integration, Option, Step } from '../types';
 import type { FormEvent } from 'react';
 
@@ -28,6 +30,8 @@ function Recipients( {
 	label,
 	connection,
 	instructions,
+	options,
+	setOptions,
 	value,
 	onChange,
 	onPick,
@@ -35,23 +39,24 @@ function Recipients( {
 	label: string;
 	connection: string;
 	instructions?: Integration[ 'instructions' ];
+	/** Null while loading. */
+	options: Option[] | null;
+	setOptions: ( options: Option[] | null ) => void;
 	value: string;
 	onChange: ( value: string ) => void;
 	onPick: ( option: Option ) => void;
 } ) {
-	const [ options, setOptions ] = useState< Option[] | null >( null );
-
 	const reload = useCallback( () => {
 		let current = true;
 		setOptions( null );
-		( connection ? fetchRecipients( connection ) : Promise.resolve( [] ) )
+		( connection ? loadRecipients( connection ) : Promise.resolve( [] ) )
 			// An address can still be typed.
 			.catch( () => [] )
 			.then( found => current && setOptions( found ) );
 		return () => {
 			current = false;
 		};
-	}, [ connection ] );
+	}, [ connection, setOptions ] );
 	useEffect( () => reload(), [ reload ] );
 
 	const load = useCallback( () => Promise.resolve( options ?? [] ), [ options ] );
@@ -118,12 +123,15 @@ export function SetupQuestion( {
 	// A list without an empty choice already shows its first one.
 	const first = field.type === 'user' ? '' : options?.[ 0 ]?.value;
 	const [ value, setValue ] = useState( ( isKnown && saved ) || field.default || first || '' );
+	const [ people, setPeople ] = useState< Option[] | null >( null );
 	const labelId = useId();
 
 	const submit = ( event: FormEvent ) => {
 		event.preventDefault();
 		if ( value.trim() ) {
-			onAnswer( value, options?.find( option => option.value === value )?.label ?? value );
+			const chosen =
+				options?.find( option => option.value === value ) ?? findByName( people ?? [], value );
+			onAnswer( chosen?.value ?? value, chosen?.label || value );
 		}
 	};
 
@@ -131,12 +139,18 @@ export function SetupQuestion( {
 		<form onSubmit={ submit } aria-labelledby={ labelId }>
 			<Stack direction="column" gap="md">
 				<Text id={ labelId }>{ question }</Text>
-				{ problem && <Text variant="body-sm">{ problem }</Text> }
+				{ problem && (
+					<Text variant="body-sm">
+						<TokenText text={ problem } />
+					</Text>
+				) }
 				{ field.suggest === 'recipients' ? (
 					<Recipients
 						label={ field.label }
 						connection={ step.config.connection_id ?? '' }
 						instructions={ instructions }
+						options={ people }
+						setOptions={ setPeople }
 						value={ value }
 						onChange={ setValue }
 						onPick={ option => onAnswer( option.value, option.label || option.value ) }
