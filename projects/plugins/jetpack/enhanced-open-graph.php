@@ -47,7 +47,7 @@ function enhanced_og_image( $tags ) {
 		0,
 		array(
 			'include_excerpt' => false,
-			'include_count'   => false,
+			'include_counts'  => false,
 		)
 	);
 
@@ -94,7 +94,7 @@ function enhanced_og_gallery( $tags ) {
 		0,
 		array(
 			'include_excerpt' => false,
-			'include_count'   => false,
+			'include_counts'  => false,
 		)
 	);
 
@@ -153,7 +153,7 @@ function enhanced_og_video( $tags ) {
 		0,
 		array(
 			'include_excerpt' => false,
-			'include_count'   => false,
+			'include_counts'  => false,
 		)
 	);
 

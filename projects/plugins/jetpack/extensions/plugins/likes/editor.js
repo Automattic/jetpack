@@ -1,4 +1,10 @@
 import { registerJetpackPlugin } from '@automattic/jetpack-shared-extension-utils';
-import { name, settings } from '.';
+import lazyComponent from '../../shared/lazy-component';
 
-registerJetpackPlugin( name, settings );
+registerJetpackPlugin( 'likes', {
+	render: lazyComponent( () =>
+		import( /* webpackChunkName: "editor-panels" */ '.' ).then( ( { settings } ) => ( {
+			default: settings.render,
+		} ) )
+	),
+} );

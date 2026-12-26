@@ -5,6 +5,7 @@ import {
 	PexelsIcon,
 	JetpackMobileAppIcon,
 } from '@automattic/jetpack-shared-extension-utils/icons';
+import { lazy, Suspense } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import {
 	SOURCE_WORDPRESS,
@@ -17,13 +18,30 @@ import {
 	SOURCE_JETPACK_AI_GENERAL_PURPOSE_IMAGE_FOR_BLOCK,
 } from '../constants';
 import { isGutenbergKit } from '../utils/is-gutenberg-kit';
-import GooglePhotosMedia from './google-photos';
-import JetpackAIFeaturedImage from './jetpack-ai-featured-image';
-import JetpackAIGeneralPurposeImageForBlock from './jetpack-ai-general-purpose-image-for-block';
-import JetpackAIGeneralPurposeImageForMediaSource from './jetpack-ai-general-purpose-image-for-media-source';
-import JetpackAppMedia from './jetpack-app-media';
-import OpenverseMedia from './openverse';
-import PexelsMedia from './pexels';
+
+/*
+ * The media browsers open in a dialog, so their code loads the first time someone picks a source.
+ */
+const lazySource = load => {
+	const Source = lazy( load );
+	return props => (
+		<Suspense fallback={ null }>
+			<Source { ...props } />
+		</Suspense>
+	);
+};
+
+const GooglePhotosMedia = lazySource( () => import( './google-photos' ) );
+const JetpackAIFeaturedImage = lazySource( () => import( './jetpack-ai-featured-image' ) );
+const JetpackAIGeneralPurposeImageForBlock = lazySource(
+	() => import( './jetpack-ai-general-purpose-image-for-block' )
+);
+const JetpackAIGeneralPurposeImageForMediaSource = lazySource(
+	() => import( './jetpack-ai-general-purpose-image-for-media-source' )
+);
+const JetpackAppMedia = lazySource( () => import( './jetpack-app-media' ) );
+const OpenverseMedia = lazySource( () => import( './openverse' ) );
+const PexelsMedia = lazySource( () => import( './pexels' ) );
 
 const allInternalMediaSources = [
 	{

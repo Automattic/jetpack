@@ -1,7 +1,6 @@
 /*
  * External dependencies
  */
-import { GeneratorModal } from '@automattic/jetpack-ai-client';
 import { BlockControls } from '@wordpress/block-editor';
 import { getBlockType } from '@wordpress/blocks';
 import { createHigherOrderComponent } from '@wordpress/compose';
@@ -12,8 +11,15 @@ import { addFilter } from '@wordpress/hooks';
  * Internal dependencies
  */
 import { getFeatureAvailability } from '../../blocks/ai-assistant/lib/utils/get-feature-availability';
+import lazyComponent from '../../shared/lazy-component';
 import AiToolbarButton from './components/ai-toolbar-button.tsx';
 import { SITE_LOGO_BLOCK_AI_EXTENSION, TOOL_PLACEMENT, PLACEMENT_CONTEXT } from './constants.ts';
+
+const GeneratorModal = lazyComponent( () =>
+	import( /* webpackExports: "GeneratorModal" */ '@automattic/jetpack-ai-client' ).then(
+		module => ( { default: module.GeneratorModal } )
+	)
+);
 
 /**
  * Mininal type definition for the core select function.
@@ -131,16 +137,18 @@ const siteLogoEditWithAiComponents = createHigherOrderComponent( BlockEdit => {
 				<BlockControls group="block">
 					<AiToolbarButton showButtonText={ ! siteDetails?.siteLogo } clickHandler={ showModal } />
 				</BlockControls>
-				<GeneratorModal
-					isOpen={ isLogoGeneratorModalVisible }
-					onClose={ closeModal }
-					onApplyLogo={ applyLogoHandler }
-					// reload is not working right and can end up showing a non functional modal
-					// onReload={ reloadModal }
-					context={ PLACEMENT_CONTEXT }
-					placement={ TOOL_PLACEMENT }
-					siteDetails={ siteDetails }
-				/>
+				{ isLogoGeneratorModalVisible && (
+					<GeneratorModal
+						isOpen
+						onClose={ closeModal }
+						onApplyLogo={ applyLogoHandler }
+						// reload is not working right and can end up showing a non functional modal
+						// onReload={ reloadModal }
+						context={ PLACEMENT_CONTEXT }
+						placement={ TOOL_PLACEMENT }
+						siteDetails={ siteDetails }
+					/>
+				) }
 			</>
 		);
 	};

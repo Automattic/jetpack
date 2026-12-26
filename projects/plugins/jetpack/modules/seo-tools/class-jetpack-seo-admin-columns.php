@@ -200,21 +200,19 @@ class Jetpack_SEO_Admin_Columns {
 				break;
 
 			case 'jetpack_seo_description':
-				// wp_kses_post() sanitizes the markup and signals the escaping to PHPCS;
-				// the muted branch wraps its (already-escaped) label in a <span>.
-				echo wp_kses_post(
-					$coverage['has_description']
-						? esc_html__( 'Set', 'jetpack' )
-						: '<span class="jetpack-seo-col-muted">' . esc_html__( 'Not set', 'jetpack' ) . '</span>'
-				);
+				if ( $coverage['has_description'] ) {
+					esc_html_e( 'Set', 'jetpack' );
+				} else {
+					printf( '<span class="jetpack-seo-col-muted">%s</span>', esc_html__( 'Not set', 'jetpack' ) );
+				}
 				break;
 
 			case 'jetpack_seo_search':
-				echo wp_kses_post(
-					$coverage['noindex']
-						? esc_html__( 'Hidden', 'jetpack' )
-						: '<span class="jetpack-seo-col-muted">' . esc_html__( 'Visible', 'jetpack' ) . '</span>'
-				);
+				if ( $coverage['noindex'] ) {
+					esc_html_e( 'Hidden', 'jetpack' );
+				} else {
+					printf( '<span class="jetpack-seo-col-muted">%s</span>', esc_html__( 'Visible', 'jetpack' ) );
+				}
 				break;
 		}
 	}

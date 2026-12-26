@@ -1,9 +1,11 @@
 import { __ } from '@wordpress/i18n';
 import getCategoryWithFallbacks from '../../shared/get-category-with-fallbacks';
+import lazyEdit from '../../shared/lazy-edit';
 import attributes from './attributes';
-import edit from './edit';
 import icon from './icon';
 import save from './save';
+
+const edit = lazyEdit( () => import( './edit' ) );
 
 export const name = 'button';
 

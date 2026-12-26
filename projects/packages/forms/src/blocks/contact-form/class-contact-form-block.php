@@ -112,7 +112,6 @@ class Contact_Form_Block {
 			)
 		);
 
-		add_filter( 'render_block_data', array( __CLASS__, 'find_nested_html_block' ), 10, 3 );
 		add_filter( 'render_block_core/html', array( __CLASS__, 'render_wrapped_html_block' ), 10, 2 );
 		add_filter( 'jetpack_block_editor_feature_flags', array( __CLASS__, 'register_feature' ) );
 		add_filter( 'pre_render_block', array( __CLASS__, 'pre_render_contact_form' ), 10, 3 );
@@ -166,6 +165,12 @@ class Contact_Form_Block {
 				$args['supports'] = array();
 			}
 			$args['supports']['visibility'] = false;
+		}
+
+		// Honor "hide everywhere" on fields ourselves, independent of core's
+		// version-dependent visibility filter. See drop_field_hidden_everywhere().
+		if ( $is_field ) {
+			add_filter( "render_block_$block_name", array( __CLASS__, 'drop_field_hidden_everywhere' ), 10, 2 );
 		}
 
 		return $args;
@@ -290,10 +295,6 @@ class Contact_Form_Block {
 		// registration (src/blocks/shared/settings/index.js and
 		// src/blocks/input/index.js), which disables it on fields and inputs.
 		add_filter( 'register_block_type_args', array( __CLASS__, 'disable_field_visibility_support' ), 10, 2 );
-
-		// Honor "hide everywhere" on fields ourselves, independent of core's
-		// version-dependent visibility filter. See drop_field_hidden_everywhere().
-		add_filter( 'render_block', array( __CLASS__, 'drop_field_hidden_everywhere' ), 10, 2 );
 
 		// Field inner block types.
 		Blocks::jetpack_register_block(
@@ -864,6 +865,9 @@ class Contact_Form_Block {
 		if ( ! isset( $parsed_block['blockName'] ) || $parsed_block['blockName'] !== 'jetpack/contact-form' ) {
 			return $pre_render;
 		}
+
+		// Only needed inside a form, and WordPress runs it for every block, so it waits for the first form.
+		add_filter( 'render_block_data', array( __CLASS__, 'find_nested_html_block' ), 10, 3 );
 
 		// Count and store form steps
 		self::$form_step_count = self::count_form_steps_in_block( $parsed_block );

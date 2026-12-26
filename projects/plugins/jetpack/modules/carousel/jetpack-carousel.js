@@ -1944,6 +1944,25 @@
 			} );
 		}
 
+		var isSwiperRequested = false;
+
+		function prefetchSwiper( e ) {
+			if (
+				isSwiperRequested ||
+				window.JetpackSwiper ||
+				! domUtil.closest( e.target, gallerySelector ) ||
+				! domUtil.closest( e.target, itemSelector )
+			) {
+				return;
+			}
+			isSwiperRequested = true;
+			var link = document.createElement( 'link' );
+			link.rel = 'prefetch';
+			link.as = 'script';
+			link.href = window.jetpackSwiperLibraryPath.url;
+			document.head.appendChild( link );
+		}
+
 		function loadSwiper( gallery, options ) {
 			if ( ! window.JetpackSwiper ) {
 				var loader = document.querySelector( '#jp-carousel-loading-overlay' );
@@ -2104,6 +2123,12 @@
 		// Register the event listeners for starting the gallery
 		document.body.addEventListener( 'click', handleInteraction );
 		document.body.addEventListener( 'keydown', handleInteraction );
+
+		// Fetch the Swiper library once someone reaches for a gallery image, so that it is on its
+		// way before the click. Most visitors never open the lightbox, and they never download it.
+		[ 'pointerover', 'touchstart', 'focusin' ].forEach( function ( type ) {
+			document.body.addEventListener( type, prefetchSwiper, { passive: true } );
+		} );
 		document.querySelectorAll( galleryItemSelector + 'img' ).forEach( function ( galleryImage ) {
 			if ( shouldOpenModal( galleryImage ) ) {
 				makeGalleryImageAccessible( galleryImage );

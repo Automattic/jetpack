@@ -28,6 +28,20 @@ class Blocks {
 	private static $blocks_with_style = array();
 
 	/**
+	 * Whether jetpack_register_block() should wait until a block is about to render.
+	 *
+	 * @var bool
+	 */
+	private static $defer_registration = false;
+
+	/**
+	 * Arguments for register_block_type(), keyed by block name, for blocks not registered yet.
+	 *
+	 * @var array<string, array>
+	 */
+	private static $deferred_blocks = array();
+
+	/**
 	 * Wrapper function to safely register a Gutenberg block type
 	 *
 	 * @see register_block_type
@@ -72,7 +86,7 @@ class Blocks {
 		}
 
 		// Checking whether block is registered to ensure it isn't registered twice.
-		if ( self::is_registered( $slug ) ) {
+		if ( self::is_registered( $slug ) || isset( self::$deferred_blocks[ $slug ] ) ) {
 			return false;
 		}
 
@@ -139,6 +153,24 @@ class Blocks {
 			}
 		}
 
+		// E-mail renderers read `render_email_callback` from the registry without rendering the block first.
+		if ( self::$defer_registration && ! isset( $args['render_email_callback'] ) ) {
+			self::$deferred_blocks[ $slug ] = array( $block_type, $args );
+			return false;
+		}
+
+		return self::register( $block_type, $args );
+	}
+
+	/**
+	 * Register a block with WordPress, and keep track of its styles.
+	 *
+	 * @param string $block_type Block name, or path to its block.json file.
+	 * @param array  $args       Arguments for register_block_type().
+	 *
+	 * @return \WP_Block_Type|false The registered block type on success, or false on failure.
+	 */
+	private static function register( $block_type, $args ) {
 		$registered = register_block_type( $block_type, $args );
 
 		if ( $registered instanceof \WP_Block_Type && ! empty( $registered->style_handles ) ) {
@@ -147,6 +179,126 @@ class Blocks {
 		}
 
 		return $registered;
+	}
+
+	/**
+	 * From now on, register a block only when a page is about to render it.
+	 *
+	 * WordPress does work for every registered block type on every request, whether or not the page uses it.
+	 * Call this only for requests that render pages, never for ones that list or edit blocks.
+	 *
+	 * @since $$next-version$$
+	 */
+	public static function defer_registration() {
+		if ( did_action( 'wp_loaded' ) ) {
+			return;
+		}
+
+		self::$defer_registration = true;
+		// A block that arrives after startup is about to render, so it registers at once.
+		add_action( 'wp_loaded', array( __CLASS__, 'stop_deferring' ), PHP_INT_MIN );
+		// Before anything else on this filter, since other callbacks can render the block themselves.
+		add_filter( 'pre_render_block', array( __CLASS__, 'register_deferred_blocks_before_render' ), PHP_INT_MIN, 3 );
+		// Classic themes print global styles before the content renders.
+		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'register_deferred_blocks_in_queried_posts' ), PHP_INT_MIN );
+		// A front-end block editor, or a REST request made while rendering a page, can read the complete list.
+		add_action( 'enqueue_block_editor_assets', array( __CLASS__, 'register_deferred_blocks' ), PHP_INT_MIN );
+		add_action( 'rest_api_init', array( __CLASS__, 'register_deferred_blocks' ), PHP_INT_MIN );
+	}
+
+	/**
+	 * Register blocks at once from now on. The ones already deferred keep waiting until they render.
+	 *
+	 * @since $$next-version$$
+	 */
+	public static function stop_deferring() {
+		self::$defer_registration = false;
+	}
+
+	/**
+	 * Register every deferred block, and stop deferring. For code that needs the complete list of blocks.
+	 *
+	 * @since $$next-version$$
+	 */
+	public static function register_deferred_blocks() {
+		self::$defer_registration = false;
+		remove_filter( 'pre_render_block', array( __CLASS__, 'register_deferred_blocks_before_render' ), PHP_INT_MIN );
+
+		foreach ( array_keys( self::$deferred_blocks ) as $name ) {
+			self::register_deferred_block( $name );
+		}
+	}
+
+	/**
+	 * Register the deferred blocks used in unparsed content.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param string $content Post content.
+	 */
+	public static function register_deferred_blocks_in_content( $content ) {
+		if ( ! self::$deferred_blocks || ! preg_match_all( '#<!--\s+wp:([a-z0-9_-]+/[a-z0-9_-]+)#', $content, $matches ) ) {
+			return;
+		}
+		array_map( array( __CLASS__, 'register_deferred_block' ), array_unique( $matches[1] ) );
+	}
+
+	/**
+	 * Register the deferred blocks used in the posts that this page shows.
+	 *
+	 * @since $$next-version$$
+	 */
+	public static function register_deferred_blocks_in_queried_posts() {
+		global $wp_query;
+		foreach ( $wp_query->posts ?? array() as $post ) {
+			if ( $post instanceof \WP_Post ) {
+				self::register_deferred_blocks_in_content( $post->post_content );
+			}
+		}
+	}
+
+	/**
+	 * Register the deferred blocks in a top-level block, before WordPress builds its inner blocks.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param string|null    $pre_render   The pre-rendered content.
+	 * @param array          $parsed_block The block about to render.
+	 * @param \WP_Block|null $parent_block Parent block, or null for a top-level block.
+	 *
+	 * @return string|null Unchanged $pre_render.
+	 */
+	public static function register_deferred_blocks_before_render( $pre_render, $parsed_block, $parent_block = null ) {
+		if ( null === $parent_block && self::$deferred_blocks ) {
+			self::register_deferred_blocks_in_tree( $parsed_block );
+		}
+		return $pre_render;
+	}
+
+	/**
+	 * Register the deferred blocks in a parsed block and everything inside it.
+	 *
+	 * @param array $parsed_block Parsed block.
+	 */
+	private static function register_deferred_blocks_in_tree( $parsed_block ) {
+		self::register_deferred_block( $parsed_block['blockName'] ?? '' );
+		foreach ( $parsed_block['innerBlocks'] ?? array() as $inner_block ) {
+			self::register_deferred_blocks_in_tree( $inner_block );
+		}
+	}
+
+	/**
+	 * Register one block, if it was deferred.
+	 *
+	 * @param string $name Block name.
+	 */
+	private static function register_deferred_block( $name ) {
+		if ( ! isset( self::$deferred_blocks[ $name ] ) ) {
+			return;
+		}
+		list( $block_type, $args ) = self::$deferred_blocks[ $name ];
+		unset( self::$deferred_blocks[ $name ] );
+		self::register( $block_type, $args );
 	}
 
 	/**

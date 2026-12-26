@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Allow blocks to be registered only when a page is about to render them.

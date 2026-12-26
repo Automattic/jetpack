@@ -119,6 +119,24 @@ class Odyssey_Assets_Test extends Stats_TestCase {
 	}
 
 	/**
+	 * A failed fetch is remembered too, so that one page does not wait for it several times.
+	 */
+	public function test_get_cdn_asset_cache_buster_remembers_a_failed_fetch() {
+		$requests = 0;
+		$fail     = function () use ( &$requests ) {
+			++$requests;
+			return new WP_Error( 'http_request_failed', 'timed out' );
+		};
+		add_filter( 'pre_http_request', $fail, 15 );
+		$first  = $this->get_cdn_asset_cache_buster_callable();
+		$second = $this->get_cdn_asset_cache_buster_callable();
+		remove_filter( 'pre_http_request', $fail, 15 );
+
+		$this->assertSame( 1, $requests );
+		$this->assertSame( $first, $second );
+	}
+
+	/**
 	 * Test force refresh cache buster.
 	 */
 	public function test_get_cdn_asset_cache_buster_force_refresh_expired() {

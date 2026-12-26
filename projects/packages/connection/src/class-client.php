@@ -20,6 +20,11 @@ class Client {
 	const WPCOM_JSON_API_VERSION = '1.1';
 
 	/**
+	 * Transient set while WordPress.com cannot be reached.
+	 */
+	const UNREACHABLE_TRANSIENT = 'jetpack_wpcom_unreachable';
+
+	/**
 	 * Makes an authorized remote request using Jetpack_Signature
 	 *
 	 * @param array             $args the arguments for the remote request.
@@ -33,11 +38,43 @@ class Client {
 			return $result;
 		}
 
+		if ( self::is_page_view() && get_transient( self::UNREACHABLE_TRANSIENT ) ) {
+			return new WP_Error( 'wpcom_unreachable', 'WordPress.com could not be reached a moment ago.' );
+		}
+
 		$response = self::_wp_remote_request( $result['url'], $result['request'] );
 
+		self::remember_whether_reachable( $response );
 		self::report_remote_response( $response, $result );
 
 		return $response;
+	}
+
+	/**
+	 * Whether someone is waiting for a page to load, rather than for an action they took.
+	 *
+	 * @return bool
+	 */
+	private static function is_page_view() {
+		return 'GET' === ( $_SERVER['REQUEST_METHOD'] ?? '' ) // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+			&& ! wp_doing_cron()
+			&& ! wp_doing_ajax()
+			&& ! wp_is_serving_rest_request();
+	}
+
+	/**
+	 * Remember a failed connection for a minute, so that one page does not wait for each of its requests to time out.
+	 *
+	 * @param array|WP_Error $response The HTTP response.
+	 */
+	private static function remember_whether_reachable( $response ) {
+		if ( is_wp_error( $response ) ) {
+			if ( 'http_request_failed' === $response->get_error_code() ) {
+				set_transient( self::UNREACHABLE_TRANSIENT, 1, MINUTE_IN_SECONDS );
+			}
+		} elseif ( wp_remote_retrieve_response_code( $response ) && get_transient( self::UNREACHABLE_TRANSIENT ) ) {
+			delete_transient( self::UNREACHABLE_TRANSIENT );
+		}
 	}
 
 	/**

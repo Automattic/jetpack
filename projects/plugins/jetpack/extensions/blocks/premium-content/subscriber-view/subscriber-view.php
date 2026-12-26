@@ -89,6 +89,8 @@ function get_hidden_footnote_ids( $post_id ) {
 
 	$key = $post->ID . '|' . get_current_user_id() . '|' . md5( $post->post_content );
 	if ( ! isset( $cache[ $key ] ) ) {
+		// The code below reads the context that the Paid Content block provides.
+		\Automattic\Jetpack\Blocks::register_deferred_blocks_in_content( $post->post_content );
 		$cache[ $key ] = collect_hidden_footnote_ids( parse_blocks( $post->post_content ) );
 	}
 

@@ -1345,4 +1345,25 @@ EXPECTED;
 			Jetpack::module_configuration_url( 'latex' )
 		);
 	}
+
+	/**
+	 * Options that a site never saved cost one query each, unless they are looked up together.
+	 */
+	public function test_prime_options_looks_up_missing_options_in_one_query() {
+		global $wpdb;
+		$names = array( 'jetpack_portfolio', 'jetpack_testimonial', 'jetpack_active_plan' );
+		foreach ( $names as $name ) {
+			delete_option( $name );
+		}
+		wp_cache_flush();
+		wp_load_alloptions();
+		$before = $wpdb->num_queries;
+
+		Jetpack::prime_options();
+		foreach ( $names as $name ) {
+			$this->assertFalse( get_option( $name ) );
+		}
+
+		$this->assertSame( 1, $wpdb->num_queries - $before );
+	}
 } // end class

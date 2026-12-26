@@ -1,10 +1,12 @@
 import { __, _x } from '@wordpress/i18n';
+import lazyEdit from '../../../shared/lazy-edit';
 import attributes from './attributes';
 import deprecatedV1 from './deprecated/v1';
-import edit from './edit';
 import icon from './icon';
 import save from './save';
 import './editor.scss';
+
+const edit = lazyEdit( () => import( './edit' ) );
 
 export const name = 'whatsapp-button';
 export const title = __( 'WhatsApp Button', 'jetpack' );

@@ -996,10 +996,52 @@ class Jetpack {
 	}
 
 	/**
+	 * Look up, in one query, the options that Jetpack reads on every page and that most sites never save.
+	 *
+	 * WordPress loads saved options together, but looks up each missing one with its own query.
+	 *
+	 * @since $$next-version$$
+	 */
+	public static function prime_options() {
+		$options = array(
+			'advanced_seo_front_page_description',
+			'advanced_seo_title_formats',
+			'cookie_consent_template',
+			'jetpack_active_plan',
+			'jetpack_ai_image_editor_enabled',
+			'jetpack_likes_auto_add',
+			'jetpack_portfolio',
+			'jetpack_search_plan_info',
+			'jetpack_seo_default_share_image',
+			'jetpack_seo_schema_settings_v1',
+			'jetpack_sharing_buttons_auto_add',
+			'jetpack_sync_error_idc',
+			'jetpack_testimonial',
+			'reader_chat',
+			'seo_meta_description',
+		);
+		if ( is_admin() ) {
+			array_push(
+				$options,
+				'jetpack_connection_xmlrpc_verified_errors',
+				'jetpack_feedback_unread_count',
+				'jetpack_offline_mode',
+				'jetpack_premium_analytics_initial_analytics_sync_finished',
+				'jetpack_site_products',
+				'podcasting_category_id',
+				'stats_options'
+			);
+		}
+		wp_prime_option_caches( $options );
+	}
+
+	/**
 	 * Before everything else starts getting initalized, we need to initialize Jetpack using the
 	 * Config object.
 	 */
 	public function configure() {
+		self::prime_options();
+
 		$config = new Config();
 
 		foreach (

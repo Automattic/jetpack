@@ -5,8 +5,12 @@ import { useSelect } from '@wordpress/data';
 import { PluginPostPublishPanel, store as editorStore } from '@wordpress/editor';
 import { __ } from '@wordpress/i18n';
 import JetpackPluginSidebar from '../../shared/jetpack-plugin-sidebar.jsx';
-import { QRPostButton } from './components/qr-post.jsx';
+import lazyComponent from '../../shared/lazy-component';
 import './editor.scss';
+
+const QRPostButton = lazyComponent( () =>
+	import( './components/qr-post.jsx' ).then( module => ( { default: module.QRPostButton } ) )
+);
 
 export const name = 'post-publish-qr-post-panel';
 

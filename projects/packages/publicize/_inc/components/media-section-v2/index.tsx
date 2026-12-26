@@ -3,13 +3,12 @@
  * Unified media selection interface for social posts
  */
 
-import { GeneralPurposeImage } from '@automattic/jetpack-ai-client';
 import { getRedirectUrl, ThemeProvider } from '@automattic/jetpack-components';
 import { siteHasFeature } from '@automattic/jetpack-script-data';
 import { useAnalytics } from '@automattic/jetpack-shared-extension-utils';
 import { MediaUpload } from '@wordpress/block-editor';
 import { BaseControl, Button } from '@wordpress/components';
-import { useCallback, useMemo, useReducer, useRef } from '@wordpress/element';
+import { lazy, Suspense, useCallback, useMemo, useReducer, useRef } from '@wordpress/element';
 import { applyFilters } from '@wordpress/hooks';
 import { __ } from '@wordpress/i18n';
 import { Link } from '@wordpress/ui';
@@ -29,6 +28,12 @@ import { MediaPreviewData, MediaSectionV2Props, MediaSourceType, WPMediaObject }
 import { useMediaFocalPoint } from './use-media-focal-point';
 import { detectMediaSource } from './utils/detect-media-source';
 import { getMediaSourceDescription } from './utils/media-source-options';
+
+const GeneralPurposeImage = lazy( () =>
+	import( /* webpackExports: "GeneralPurposeImage" */ '@automattic/jetpack-ai-client' ).then(
+		module => ( { default: module.GeneralPurposeImage } )
+	)
+);
 
 /**
  * MediaSectionV2 component
@@ -524,11 +529,13 @@ export default function MediaSectionV2( {
 				</BaseControl>
 			</div>
 			{ showAiImageModal && (
-				<GeneralPurposeImage
-					placement="social-media-dropdown"
-					onClose={ toggleShowAiImageModal }
-					onSetImage={ handleAiImageSelect }
-				/>
+				<Suspense fallback={ null }>
+					<GeneralPurposeImage
+						placement="social-media-dropdown"
+						onClose={ toggleShowAiImageModal }
+						onSetImage={ handleAiImageSelect }
+					/>
+				</Suspense>
 			) }
 		</ThemeProvider>
 	);

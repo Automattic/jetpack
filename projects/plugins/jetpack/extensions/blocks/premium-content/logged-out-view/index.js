@@ -2,10 +2,12 @@ import { compose, ifCondition } from '@wordpress/compose';
 import { withSelect, select, subscribe } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
 import { registerFormatType, unregisterFormatType } from '@wordpress/rich-text';
+import lazyEdit from '../../../shared/lazy-edit';
 import icon from '../_inc/icon.jsx';
 import deprecated from './deprecated';
-import edit from './edit';
 import save from './save';
+
+const edit = lazyEdit( () => import( './edit' ) );
 
 const name = 'premium-content/logged-out-view';
 const settings = {

@@ -123,20 +123,14 @@ class Odyssey_Assets {
 		// If no cached cache buster, we fetch it from CDN and set to transient.
 		$response = wp_remote_get( sprintf( self::ODYSSEY_CDN_URL, self::ODYSSEY_STATS_VERSION, 'build_meta.json', $now_in_ms ), array( 'timeout' => 5 ) );
 
-		if ( is_wp_error( $response ) ) {
-			// fallback to current timestamp.
-			return (string) $now_in_ms;
-		}
+		$build_meta = is_wp_error( $response ) ? null : json_decode( wp_remote_retrieve_body( $response ), true );
 
-		$build_meta = json_decode( wp_remote_retrieve_body( $response ), true );
-		if ( ! empty( $build_meta['cache_buster'] ) ) {
-			// Cache the cache buster for 15 mins.
-			update_option( self::ODYSSEY_STATS_CACHE_BUSTER_CACHE_KEY, $this->get_cache_buster_option_value( $build_meta['cache_buster'] ), false );
-			return $build_meta['cache_buster'];
-		}
+		// Without an answer, fall back to the current timestamp.
+		$cache_buster = empty( $build_meta['cache_buster'] ) ? (string) $now_in_ms : $build_meta['cache_buster'];
 
-		// fallback to current timestamp.
-		return (string) $now_in_ms;
+		// Cache it for 15 mins. That includes the fallback: a page that asks again would wait for the CDN again.
+		update_option( self::ODYSSEY_STATS_CACHE_BUSTER_CACHE_KEY, $this->get_cache_buster_option_value( $cache_buster ), false );
+		return $cache_buster;
 	}
 
 	/**

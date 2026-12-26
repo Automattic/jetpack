@@ -12,8 +12,6 @@ import { ButtonLink } from '@wordpress/ui';
 import './header-actions.scss';
 import { getResponsesUrl } from './utils';
 
-export const HEADER_ACTIONS_PLUGIN = 'jetpack-form-header-actions';
-
 export const HeaderActions = () => {
 	const { postId, isNewPost } = useSelect( select => {
 		const editor = select( editorStore ) as {
