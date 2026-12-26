@@ -169,9 +169,12 @@ class Runner {
 	 * @return void
 	 */
 	private static function run_steps( $run, $flow ) {
-		$steps = $run['data']['steps'];
+		$steps     = $run['data']['steps'];
+		$collected = $run['data']['collected'];
 		if ( ! $run['data']['log'] ) {
-			$run['data'] = array_merge( $run['data'], array( 'payload' => Triggers\Normalizer::normalize( $run['data']['trigger'], array_merge( $run['data']['payload'], Engine::details( $run['data']['trigger'], $run['data']['payload'] ) ), $steps ) ) );
+			$payload = Triggers\Normalizer::normalize( $run['data']['trigger'], array_merge( $run['data']['payload'], Engine::details( $run['data']['trigger'], $run['data']['payload'] ) ), $steps );
+			// Only a step may select items, or outside data could make a flow read the site's content.
+			$run['data'] = array_merge( $run['data'], array( 'payload' => Items::remove_selections( $payload ) ) );
 			Run_Store::save_data( $run['id'], $run['data'] );
 		}
 		while ( isset( $steps[ $run['data']['next'] ] ) ) {
@@ -185,7 +188,7 @@ class Runner {
 				continue;
 			}
 			try {
-				$result = Engine::run_step( $step, $run['data']['payload'], $run['owner'] );
+				$result = Engine::run_step( $step, $run['data']['payload'], $run['owner'], self::window( $run, $step ) );
 			} catch ( \Throwable $e ) {
 				$result = new \WP_Error( 'step_crashed', $e->getMessage() );
 			}
@@ -204,6 +207,10 @@ class Runner {
 				return;
 			}
 
+			if ( 'collect_items' === $step['type'] ) {
+				$collected[ $step['id'] ] = (int) $result[ Items::TOKEN ]['until'];
+				$run['data']              = array_merge( $run['data'], array( 'collected' => $collected ) );
+			}
 			$decided = 'decide' === $step['type'];
 			foreach ( (array) $result as $name => $value ) {
 				if ( ! empty( $step['name'] ) ) {
@@ -220,7 +227,42 @@ class Runner {
 			// Refreshes the modified time, which is how maintain() tells slow runs from dead ones.
 			Run_Store::move( $run['id'], Run_Store::RUNNING, Run_Store::RUNNING );
 		}
+		if ( $collected ) {
+			// Only now, so that the next run picks up what a failed one collected.
+			update_post_meta( $run['flow_id'], Flow_Post_Type::META_COLLECTED, $collected + self::collected( $run['flow_id'] ) );
+		}
 		Run_Store::move( $run['id'], Run_Store::RUNNING, Run_Store::SUCCEEDED );
+	}
+
+	/**
+	 * When each step of a flow that collects items last did, in a run that worked.
+	 *
+	 * @param int $flow_id Flow ID.
+	 * @return array<string,int> Times by step ID.
+	 */
+	private static function collected( $flow_id ) {
+		$times = get_post_meta( $flow_id, Flow_Post_Type::META_COLLECTED, true );
+		return is_array( $times ) ? $times : array();
+	}
+
+	/**
+	 * Period a step collects items from.
+	 *
+	 * @param array $run  Run.
+	 * @param array $step Step.
+	 * @return array{since:int,until:int,first:int}
+	 */
+	private static function window( $run, $step ) {
+		$first = array(
+			Triggers\Schedules::HOURLY => HOUR_IN_SECONDS,
+			Triggers\Schedules::DAILY  => DAY_IN_SECONDS,
+		);
+		return array(
+			'since' => (int) ( self::collected( $run['flow_id'] )[ $step['id'] ?? '' ] ?? 0 ),
+			// The start of the run, so that a retry collects the same.
+			'until' => (int) strtotime( $run['created'] ),
+			'first' => $first[ $run['data']['trigger'] ] ?? WEEK_IN_SECONDS,
+		);
 	}
 
 	/**

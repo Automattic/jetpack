@@ -44,8 +44,10 @@ class Flow_Check {
 		if ( ! $flow['steps'] ) {
 			$missing[] = self::item( 0, '', __( 'Add at least one action.', 'jetpack-flow-pkg' ) );
 		}
-		$given   = array();
-		$choices = array();
+		$given     = array();
+		$choices   = array();
+		$collected = false;
+		$scheduled = $flow['triggers'] && ! array_filter( $flow['triggers'], static fn( $id ) => 0 !== strpos( $id, 'schedule_' ) );
 		foreach ( array_values( $flow['steps'] ) as $i => $step ) {
 			$action = $actions[ $step['type'] ] ?? null;
 			if ( ! $action ) {
@@ -54,6 +56,14 @@ class Flow_Check {
 			}
 			$type   = (string) $step['type'];
 			$fields = self::fields( $action, (array) $step['config'] ) + self::conditions( $step, $given, $choices );
+			foreach ( $collected ? array() : $action['fields'] ?? array() as $field ) {
+				$value = (string) ( $step['config'][ $field['name'] ] ?? '' );
+				// A schedule brings nothing to read but the time.
+				if ( preg_match( '/\{\{\s*' . Items::TOKEN . '\s*\}\}/i', $value ) || ( $scheduled && ! empty( $field['reads'] ) && '{{all_fields}}' === trim( $value ) ) ) {
+					$fields += array( $field['name'] => __( 'add a "Collect items" step before it, and read {{collected_items}}.', 'jetpack-flow-pkg' ) );
+				}
+			}
+			$collected = $collected || 'collect_items' === $type;
 			if ( ! empty( $step['name'] ) ) {
 				$questions = 'decide' === $type ? Question::tidy( $step['config']['questions'] ?? '' ) : array();
 				foreach ( $questions ? Question::outputs( $questions ) : ( $action['outputs'] ?? array() ) as $output ) {

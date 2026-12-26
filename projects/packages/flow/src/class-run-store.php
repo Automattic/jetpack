@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Saves each run as a private post whose status is the state of the run.
  *
- * The data is `{ trigger, steps, payload, chain, next, retries, log }`; steps are copied so later edits cannot change a run.
+ * The data is `{ trigger, steps, payload, chain, next, retries, log, collected }`; steps are copied so later edits cannot change a run.
  */
 class Run_Store {
 
@@ -73,13 +73,14 @@ class Run_Store {
 			'meta_input'  => array(
 				self::META_DATA => self::encode(
 					array(
-						'trigger' => $trigger,
-						'steps'   => $flow['steps'],
-						'payload' => $payload,
-						'chain'   => $chain,
-						'next'    => 0,
-						'retries' => 0,
-						'log'     => array(),
+						'trigger'   => $trigger,
+						'steps'     => $flow['steps'],
+						'payload'   => $payload,
+						'chain'     => $chain,
+						'next'      => 0,
+						'retries'   => 0,
+						'log'       => array(),
+						'collected' => array(),
 					)
 				),
 			),
@@ -201,13 +202,14 @@ class Run_Store {
 			'modified' => (string) get_post_modified_time( 'c', true, $post ),
 			'data'     => array_merge(
 				array(
-					'trigger' => '',
-					'steps'   => array(),
-					'payload' => array(),
-					'chain'   => array(),
-					'next'    => 0,
-					'retries' => 0,
-					'log'     => array(),
+					'trigger'   => '',
+					'steps'     => array(),
+					'payload'   => array(),
+					'chain'     => array(),
+					'next'      => 0,
+					'retries'   => 0,
+					'log'       => array(),
+					'collected' => array(),
 				),
 				is_array( $data ) ? $data : array()
 			),

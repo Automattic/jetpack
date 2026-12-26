@@ -83,7 +83,11 @@ class Conditions {
 	 */
 	public static function unmet( $rules, $payload ) {
 		foreach ( $rules as $rule ) {
-			if ( ! self::holds( $rule, $payload[ $rule['value'] ] ?? null ) ) {
+			$value = $payload[ $rule['value'] ] ?? null;
+			if ( Items::is_selection( $value ) ) {
+				$value = $value['count'] ? $value['count'] : null;
+			}
+			if ( ! self::holds( $rule, $value ) ) {
 				return $rule;
 			}
 		}

@@ -1,6 +1,6 @@
 <?php
 /**
- * Reads the posts, comments, form responses and so on that a step looks at.
+ * Collects the posts, comments, form responses and so on that later steps read.
  *
  * @package automattic/jetpack-flow
  */
@@ -12,11 +12,11 @@ use Automattic\Jetpack\Connection\Manager;
 use Automattic\Jetpack\Flow\Triggers\Payload;
 
 /**
- * Steps choose a `source`, how many `days` back to look, and for `custom` a `post_type` and `meta_fields`.
+ * A run only stores what was collected as a selection: source and period. The items, which may be personal, are read again when a step uses them.
  */
 class Items {
 
-	const TEXT = 'text';
+	const TOKEN = 'collected_items';
 
 	/**
 	 * Most items an AI reads at once, newest first, and how much of them.
@@ -24,6 +24,18 @@ class Items {
 	const MAX_ITEMS       = 100;
 	const MAX_ITEM_LENGTH = 1000;
 	const MAX_LENGTH      = 60000;
+
+	/**
+	 * Most items to search through when counting words or mentions.
+	 */
+	const MAX_SEARCH = 2000;
+
+	/**
+	 * Items read in this request, by selection and limit.
+	 *
+	 * @var array
+	 */
+	private static $read = array();
 
 	/**
 	 * Post types that hold Flow's own records, or other people's private requests.
@@ -60,39 +72,145 @@ class Items {
 	}
 
 	/**
-	 * Find the items of a step.
+	 * Collect items for the steps after this one.
 	 *
-	 * @param array $config Step config: `source`, `days`, `post_type` and `meta_fields`.
-	 * @param int   $limit  Most items to read; 0 to only count them.
+	 * @param array $config Step config: `source`, `period`, `days`, `post_type` and `meta_fields`.
+	 * @param array $window `since`, when the last run that worked collected, or 0; `until`, when this run started; and `first`, how far a first run looks back.
+	 * @return array|\WP_Error The selection and its size.
+	 */
+	public static function collect( $config, $window ) {
+		$until  = (int) ( $window['until'] ?? time() );
+		$period = (string) ( $config['period'] ?? 'last_run' );
+		$since  = 0;
+		if ( 'days' === $period ) {
+			$days = trim( (string) ( $config['days'] ?? '' ) );
+			if ( ! ctype_digit( $days ) || ! (int) $days ) {
+				return new \WP_Error( 'invalid_days', __( 'Enter the number of days as a whole number, such as 7.', 'jetpack-flow-pkg' ) );
+			}
+			$since = $until - (int) $days * DAY_IN_SECONDS;
+		} elseif ( 'all' !== $period ) {
+			$since = empty( $window['since'] ) ? $until - (int) ( $window['first'] ?? WEEK_IN_SECONDS ) : (int) $window['since'];
+		}
+
+		$selection  = array(
+			'source'      => (string) ( $config['source'] ?? '' ),
+			'post_type'   => (string) ( $config['post_type'] ?? '' ),
+			'meta_fields' => (string) ( $config['meta_fields'] ?? '' ),
+			'since'       => $since,
+			'until'       => $until,
+		);
+		self::$read = array();
+		$found      = self::read( $selection, 0 );
+		return is_wp_error( $found ) ? $found : array(
+			self::TOKEN => $selection + array( 'count' => $found['total'] ),
+			'count'     => $found['total'],
+		);
+	}
+
+	/**
+	 * Whether a value of a run is a selection of items.
+	 *
+	 * @param mixed $value Value.
+	 * @return bool
+	 */
+	public static function is_selection( $value ) {
+		return is_array( $value ) && isset( $value['source'] ) && isset( $value['until'] );
+	}
+
+	/**
+	 * Values without the selections among them.
+	 *
+	 * @param array $values Values.
+	 * @return array
+	 */
+	public static function remove_selections( $values ) {
+		return array_filter( $values, static fn( $value ) => ! self::is_selection( $value ) );
+	}
+
+	/**
+	 * The items of a selection as text, for steps that send or show them.
+	 *
+	 * @param array $selection Selection.
+	 * @return string
+	 */
+	public static function as_text( $selection ) {
+		$found = self::read( $selection );
+		if ( is_wp_error( $found ) ) {
+			return '';
+		}
+		$lines = array_map( static fn( $item ) => '- ' . $item['date'] . ': ' . $item['text'], $found['items'] );
+		if ( ! $lines ) {
+			return self::nothing( $found['total'] );
+		}
+		if ( count( $lines ) < $found['total'] ) {
+			/* translators: 1: number of items listed. 2: number of items in all. */
+			$lines[] = sprintf( __( 'These are the newest %1$d of %2$d.', 'jetpack-flow-pkg' ), count( $lines ), $found['total'] );
+		}
+		return implode( "\n", $lines );
+	}
+
+	/**
+	 * What to say when there is nothing to read.
+	 *
+	 * @param int $total Number of items, which may all be without text.
+	 * @return string
+	 */
+	public static function nothing( $total ) {
+		return $total ? __( 'There was nothing to read in this period.', 'jetpack-flow-pkg' ) : __( 'There was nothing new in this period.', 'jetpack-flow-pkg' );
+	}
+
+	/**
+	 * Read the items of a selection, newest first.
+	 *
+	 * @param array $selection Selection.
+	 * @param int   $limit     Most items to read; 0 to only count them.
+	 * @param bool  $shorten   Whether to keep the text short enough for an AI.
 	 * @return array{total:int,items:array<int,array{date:string,text:string}>}|\WP_Error
 	 */
-	public static function find( $config, $limit = self::MAX_ITEMS ) {
-		$source = (string) ( $config['source'] ?? '' );
-		$days   = trim( (string) ( $config['days'] ?? '' ) );
-		if ( '' !== $days && ( ! ctype_digit( $days ) || ! (int) $days ) ) {
-			return new \WP_Error( 'invalid_days', __( 'Enter the number of days as a whole number, such as 7.', 'jetpack-flow-pkg' ) );
+	public static function read( $selection, $limit = self::MAX_ITEMS, $shorten = true ) {
+		$key = md5( (string) wp_json_encode( array( $selection, $limit, $shorten ), JSON_UNESCAPED_SLASHES ) );
+		if ( ! isset( self::$read[ $key ] ) ) {
+			$found = self::find( $selection, $limit, $shorten );
+			if ( is_wp_error( $found ) ) {
+				return $found;
+			}
+			self::$read[ $key ] = $found;
 		}
-		$since = '' === $days ? 0 : time() - (int) $days * DAY_IN_SECONDS;
+		return self::$read[ $key ];
+	}
+
+	/**
+	 * Find the items of a selection.
+	 *
+	 * @param array $selection Selection.
+	 * @param int   $limit     Most items to read; 0 to only count them.
+	 * @param bool  $shorten   Whether to keep the text short enough for an AI.
+	 * @return array{total:int,items:array<int,array{date:string,text:string}>}|\WP_Error
+	 */
+	private static function find( $selection, $limit, $shorten ) {
+		$source = $selection['source'];
+		$period = array( (int) $selection['since'], (int) $selection['until'] );
 
 		if ( 'subscribers' === $source ) {
-			$found = self::subscribers( $since, $limit );
+			$found = self::subscribers( $period, $limit );
 		} elseif ( in_array( $source, array( 'comments', 'reviews' ), true ) ) {
-			$found = self::comments( 'reviews' === $source ? 'review' : 'comment', $since, $limit );
+			$found = self::comments( 'reviews' === $source ? 'review' : 'comment', $period, $limit );
 		} else {
-			$type = 'custom' === $source ? sanitize_key( $config['post_type'] ?? '' ) : self::POST_TYPES[ $source ] ?? '';
+			$type = 'custom' === $source ? sanitize_key( $selection['post_type'] ) : self::POST_TYPES[ $source ] ?? '';
 			if ( ! self::can_read( $type ) ) {
 				return new \WP_Error( 'no_post_type', __( 'This site does not have that post type.', 'jetpack-flow-pkg' ) );
 			}
-			$found = self::posts( $type, 'custom' === $source, self::names( $config['meta_fields'] ?? '' ), $since, $limit );
+			$found = self::posts( $type, 'custom' === $source, self::names( $selection['meta_fields'] ), $period, $limit );
 		}
 		if ( is_wp_error( $found ) ) {
 			return $found;
 		}
 
-		$left = self::MAX_LENGTH;
+		$left = $shorten ? self::MAX_LENGTH : PHP_INT_MAX;
+		$most = $shorten ? self::MAX_ITEM_LENGTH : PHP_INT_MAX;
 		$kept = array();
 		foreach ( $found['items'] as $item ) {
-			$text = trim( mb_substr( trim( $item['text'] ), 0, min( self::MAX_ITEM_LENGTH, $left ) ) );
+			$text = trim( mb_substr( trim( $item['text'] ), 0, min( $most, $left ) ) );
 			if ( '' === $text ) {
 				continue;
 			}
@@ -114,11 +232,11 @@ class Items {
 	 * @param string   $type   Post type.
 	 * @param bool     $custom Whether the owner named the type, which may use statuses of its own.
 	 * @param string[] $meta   Meta fields to read too.
-	 * @param int      $since  Earliest time, or 0.
+	 * @param int[]    $period  Start, or 0, and end.
 	 * @param int      $limit  Most to read, or 0.
 	 * @return array{total:int,items:array[]}
 	 */
-	private static function posts( $type, $custom, $meta, $since, $limit ) {
+	private static function posts( $type, $custom, $meta, $period, $limit ) {
 		$query = new \WP_Query(
 			array(
 				'post_type'           => $type,
@@ -130,7 +248,7 @@ class Items {
 				'order'               => 'DESC',
 				'ignore_sticky_posts' => true,
 				'suppress_filters'    => true,
-				'date_query'          => self::since( 'post_date_gmt', $since ),
+				'date_query'          => self::dates( 'post_date_gmt', $period ),
 			)
 		);
 		$items = array();
@@ -177,15 +295,15 @@ class Items {
 	 * Approved comments or reviews, newest first.
 	 *
 	 * @param string $type  comment or review.
-	 * @param int    $since Earliest time, or 0.
+	 * @param int[]  $period Start, or 0, and end.
 	 * @param int    $limit Most to read, or 0.
 	 * @return array{total:int,items:array[]}
 	 */
-	private static function comments( $type, $since, $limit ) {
+	private static function comments( $type, $period, $limit ) {
 		$args  = array(
 			'type'       => $type,
 			'status'     => 'approve',
-			'date_query' => self::since( 'comment_date_gmt', $since ),
+			'date_query' => self::dates( 'comment_date_gmt', $period ),
 		);
 		$items = array();
 		foreach ( $limit ? get_comments( $args + array( 'number' => $limit ) ) : array() as $comment ) {
@@ -204,11 +322,13 @@ class Items {
 	/**
 	 * Newsletter subscribers, newest first. WordPress.com keeps them.
 	 *
-	 * @param int $since Earliest time, or 0.
-	 * @param int $limit Most to read, or 0.
+	 * @param int[] $period Start, or 0, and end.
+	 * @param int   $limit Most to read, or 0.
 	 * @return array{total:int,items:array[]}|\WP_Error
 	 */
-	private static function subscribers( $since, $limit ) {
+	private static function subscribers( $period, $limit ) {
+		list( $since, $until ) = $period;
+
 		$total = 0;
 		$items = array();
 		$page  = 1;
@@ -231,6 +351,9 @@ class Items {
 				if ( $since && $time < $since ) {
 					$older = true;
 					break;
+				}
+				if ( $time > $until ) {
+					continue;
 				}
 				++$total;
 				if ( count( $items ) < $limit ) {
@@ -255,20 +378,27 @@ class Items {
 	}
 
 	/**
-	 * Date query for everything since a time.
+	 * Date query for a period. It excludes the start, which the period before it included.
 	 *
 	 * @param string $column Date column, in GMT.
-	 * @param int    $since  Time, or 0 for no limit.
+	 * @param int[]  $period Start, or 0, and end.
 	 * @return array
 	 */
-	private static function since( $column, $since ) {
-		return $since ? array(
+	private static function dates( $column, $period ) {
+		$dates = array(
 			array(
 				'column'    => $column,
-				'after'     => gmdate( 'Y-m-d H:i:s', $since ),
+				'before'    => gmdate( 'Y-m-d H:i:s', $period[1] ),
 				'inclusive' => true,
 			),
-		) : array();
+		);
+		if ( $period[0] ) {
+			$dates[] = array(
+				'column' => $column,
+				'after'  => gmdate( 'Y-m-d H:i:s', $period[0] ),
+			);
+		}
+		return $dates;
 	}
 
 	/**

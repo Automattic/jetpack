@@ -1,6 +1,6 @@
 <?php
 /**
- * Summarizes, judges and counts a text or the items from a period.
+ * Summarizes, judges and counts a text or collected items.
  *
  * @package automattic/jetpack-flow
  */
@@ -22,34 +22,29 @@ class Analysis {
 	);
 
 	/**
-	 * Summarize a text, or everything from a period.
+	 * Summarize a text or collected items.
 	 *
-	 * @param array  $config  Step config, tokens not yet replaced.
-	 * @param string $content The text, when that is what to summarize.
+	 * @param array        $config Step config, tokens not yet replaced.
+	 * @param array|string $input  Selection of items, or a text.
 	 * @return array|\WP_Error
 	 */
-	public static function summarize( $config, $content ) {
-		$found = self::material( $config, $content );
+	public static function summarize( $config, $input ) {
+		$found = self::material( $input );
 		if ( is_wp_error( $found ) ) {
 			return $found;
 		}
 		if ( ! $found['items'] ) {
-			return array(
-				'ai_text' => $found['total']
-					? __( 'There was nothing to read in this period.', 'jetpack-flow-pkg' )
-					: __( 'There was nothing new in this period.', 'jetpack-flow-pkg' ),
-				'count'   => $found['total'],
-			);
+			return array( 'ai_text' => Items::nothing( $found['total'] ) );
 		}
 
 		$style = self::STYLES[ $config['style'] ?? '' ] ?? self::STYLES['sentence'];
 		$focus = trim( (string) ( $config['focus'] ?? '' ) );
-		if ( self::is_text( $config ) ) {
+		if ( ! is_array( $input ) ) {
 			$task = 'Summarize the content ' . $style . '.';
 			$data = array( 'content' => $found['items'][0]['text'] );
 		} else {
 			$read = count( $found['items'] );
-			$task = sprintf( 'Summarize the items as a whole, not one by one, %s. They are %s%s. There are %d.', $style, self::describe( $config ), self::period( $config ), $found['total'] );
+			$task = sprintf( 'Summarize the items as a whole, not one by one, %s. They are %s%s. There are %d.', $style, self::describe( $input ), self::period( $input ), $found['total'] );
 			$data = array( 'items' => $found['items'] );
 			if ( $read < $found['total'] ) {
 				$task .= sprintf( ' You only get the newest %d that have text: say so in the summary.', $read );
@@ -61,18 +56,18 @@ class Analysis {
 		if ( is_wp_error( $text ) ) {
 			return $text;
 		}
-		return array( 'ai_text' => $text ) + ( self::is_text( $config ) ? array() : array( 'count' => $found['total'] ) );
+		return array( 'ai_text' => $text );
 	}
 
 	/**
-	 * Tell the sentiment of a text, or of everything from a period.
+	 * Tell the sentiment of a text or of collected items.
 	 *
-	 * @param array  $config  Step config, tokens not yet replaced.
-	 * @param string $content The text, when that is what to judge.
+	 * @param array        $config Step config, tokens not yet replaced.
+	 * @param array|string $input  Selection of items, or a text.
 	 * @return array|\WP_Error
 	 */
-	public static function sentiment( $config, $content ) {
-		$found = self::material( $config, $content );
+	public static function sentiment( $config, $input ) {
+		$found = self::material( $input );
 		if ( is_wp_error( $found ) ) {
 			return $found;
 		}
@@ -127,43 +122,51 @@ class Analysis {
 			'neutral_count'  => $counts['neutral'],
 			'negative_count' => $counts['negative'],
 			'mixed_count'    => $counts['mixed'],
-			'count'          => $found['total'],
 		);
 	}
 
 	/**
-	 * Count the items from a period.
+	 * Count the items, or the words in them, that mention something.
 	 *
-	 * @param array $config Step config.
+	 * @param array        $config Step config.
+	 * @param array|string $input  Selection of items, or a text.
 	 * @return array|\WP_Error
 	 */
-	public static function count( $config ) {
-		$found = Items::find( $config, 0 );
-		return is_wp_error( $found ) ? $found : array( 'count' => $found['total'] );
+	public static function count( $config, $input ) {
+		$words   = 'words' === ( $config['unit'] ?? '' );
+		$mention = mb_strtolower( trim( (string) ( $config['mention'] ?? '' ) ) );
+		if ( is_array( $input ) && ! $words && '' === $mention ) {
+			$found = Items::read( $input, 0 );
+			return is_wp_error( $found ) ? $found : array( 'counted' => $found['total'] );
+		}
+
+		$texts = array( (string) ( is_array( $input ) ? '' : $input ) );
+		if ( is_array( $input ) ) {
+			$found = Items::read( $input, Items::MAX_SEARCH, false );
+			if ( is_wp_error( $found ) ) {
+				return $found;
+			}
+			if ( $found['total'] > Items::MAX_SEARCH ) {
+				/* translators: %d: number of items. */
+				return new \WP_Error( 'too_many_items', sprintf( __( 'Flow can look through %d items at most. Collect a shorter period.', 'jetpack-flow-pkg' ), Items::MAX_SEARCH ) );
+			}
+			$texts = array_column( $found['items'], 'text' );
+		}
+		$texts = array_filter( $texts, static fn( $text ) => '' !== trim( $text ) && ( '' === $mention || false !== mb_strpos( mb_strtolower( $text ), $mention ) ) );
+		return array( 'counted' => $words ? array_sum( array_map( static fn( $text ) => count( (array) preg_split( '/\s+/u', trim( $text ) ) ), $texts ) ) : count( $texts ) );
 	}
 
 	/**
-	 * Whether a step looks at one text. Steps saved before there were other sources do.
+	 * What to read.
 	 *
-	 * @param array $config Step config.
-	 * @return bool
-	 */
-	private static function is_text( $config ) {
-		return in_array( $config['source'] ?? '', array( '', Items::TEXT ), true );
-	}
-
-	/**
-	 * What a step looks at.
-	 *
-	 * @param array  $config  Step config.
-	 * @param string $content Text.
+	 * @param array|string $input Selection of items, or a text.
 	 * @return array{total:int,items:array[]}|\WP_Error
 	 */
-	private static function material( $config, $content ) {
-		if ( ! self::is_text( $config ) ) {
-			return Items::find( $config );
+	private static function material( $input ) {
+		if ( is_array( $input ) ) {
+			return Items::read( $input );
 		}
-		if ( '' === trim( $content ) ) {
+		if ( '' === trim( $input ) ) {
 			return new \WP_Error( 'ai_empty', __( 'There is nothing to send to the AI.', 'jetpack-flow-pkg' ) );
 		}
 		return array(
@@ -171,7 +174,7 @@ class Analysis {
 			'items' => array(
 				array(
 					'date' => '',
-					'text' => $content,
+					'text' => $input,
 				),
 			),
 		);
@@ -180,23 +183,22 @@ class Analysis {
 	/**
 	 * What the items are, in English for the AI.
 	 *
-	 * @param array $config Step config.
+	 * @param array $selection Selection.
 	 * @return string
 	 */
-	private static function describe( $config ) {
-		return 'custom' === $config['source']
-			? 'posts of the type "' . sanitize_key( $config['post_type'] ?? '' ) . '"'
-			: str_replace( '_', ' ', sanitize_key( $config['source'] ) );
+	private static function describe( $selection ) {
+		return 'custom' === $selection['source']
+			? 'posts of the type "' . sanitize_key( $selection['post_type'] ) . '"'
+			: str_replace( '_', ' ', sanitize_key( $selection['source'] ) );
 	}
 
 	/**
 	 * The period, in English for the AI.
 	 *
-	 * @param array $config Step config.
+	 * @param array $selection Selection.
 	 * @return string
 	 */
-	private static function period( $config ) {
-		$days = (int) ( $config['days'] ?? 0 );
-		return $days ? sprintf( ' from %s to %s', wp_date( 'Y-m-d', time() - $days * DAY_IN_SECONDS ), wp_date( 'Y-m-d' ) ) : '';
+	private static function period( $selection ) {
+		return $selection['since'] ? sprintf( ' from %s to %s', wp_date( 'Y-m-d H:i', $selection['since'] ), wp_date( 'Y-m-d H:i', $selection['until'] ) ) : '';
 	}
 }

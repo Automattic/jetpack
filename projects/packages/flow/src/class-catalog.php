@@ -393,7 +393,8 @@ class Catalog {
 			'protect_start_scan'           => __( 'malware, virus, threat, vulnerability', 'jetpack-flow-pkg' ),
 			'ai_summarize'                 => __( 'report, digest, recap, overview, weekly', 'jetpack-flow-pkg' ),
 			'ai_sentiment'                 => __( 'mood, feeling, tone, positive, negative, happy, angry, analyse', 'jetpack-flow-pkg' ),
-			'count_items'                  => __( 'number, how many, total, stats', 'jetpack-flow-pkg' ),
+			'count'                        => __( 'number, how many, total, stats', 'jetpack-flow-pkg' ),
+			'collect_items'                => __( 'find, get, fetch, query, list, posts, pages, comments, reviews, products, form responses, subscribers, period, past week', 'jetpack-flow-pkg' ),
 			'akismet_check'                => __( 'spam', 'jetpack-flow-pkg' ),
 			'whatsapp_send_template'       => $chat,
 			'whatsapp_send_message'        => $chat,
@@ -489,62 +490,20 @@ class Catalog {
 			'target'  => true,
 		);
 
-		$sources = array( Items::TEXT => __( 'A text', 'jetpack-flow-pkg' ) ) + Items::sources();
-		$look_at = static function ( $from ) use ( $text, $opts ) {
-			$custom = array( 'source' => 'custom' );
-			$fields = array(
-				$text(
-					'source',
-					__( 'What to look at', 'jetpack-flow-pkg' ),
-					true,
-					'select',
-					array(
-						'default' => (string) key( $from ),
-						'options' => $opts( $from ),
-					)
-				),
-			);
-			if ( isset( $from[ Items::TEXT ] ) ) {
-				$fields[] = $text(
-					'content',
-					__( 'Text', 'jetpack-flow-pkg' ),
-					true,
-					'textarea',
-					array(
-						'default' => '{{all_fields}}',
-						'showIf'  => array( 'source' => Items::TEXT ),
-					)
-				);
-			}
-			$post_type = array(
-				'fixed'   => true,
-				'suggest' => 'post_types',
-				'format'  => 'post type slug; jetpack-flow/get-content-types lists them',
-				'showIf'  => $custom,
-			);
-			$meta      = array(
-				'fixed'    => true,
-				'optional' => true,
-				'suggest'  => 'meta_fields',
-				'format'   => 'comma-separated meta keys; jetpack-flow/get-content-types lists them',
-				'help'     => __( 'Separate names with commas. The title and content are always included.', 'jetpack-flow-pkg' ),
-				'showIf'   => $custom,
-			);
-			$days      = array(
-				'default'  => '7',
-				'fixed'    => true,
-				'optional' => true,
-				'format'   => 'whole number; empty for all time',
-				'help'     => __( 'Leave empty for all time.', 'jetpack-flow-pkg' ),
-				'showIf'   => array( 'source' => array_values( array_diff( array_map( 'strval', array_keys( $from ) ), array( Items::TEXT ) ) ) ),
-			);
-			$fields[]  = $text( 'post_type', __( 'Post type', 'jetpack-flow-pkg' ), true, 'text', $post_type );
-			if ( isset( $from[ Items::TEXT ] ) ) {
-				$fields[] = $text( 'meta_fields', __( 'Meta fields to read', 'jetpack-flow-pkg' ), false, 'text', $meta );
-			}
-			$fields[] = $text( 'days', __( 'Days to look back', 'jetpack-flow-pkg' ), false, 'text', $days );
-			return $fields;
-		};
+		// An analysis reads one collection, or any text with tokens in it.
+		$reads  = $text(
+			'content',
+			__( 'What to read', 'jetpack-flow-pkg' ),
+			true,
+			'textarea',
+			array(
+				'default' => '{{all_fields}}',
+				'reads'   => true,
+				'format'  => 'text with tokens, or {{collected_items}} alone for the items of a collect_items step',
+				'help'    => __( 'Use {{collected_items}} to read what a "Collect items" step found.', 'jetpack-flow-pkg' ),
+			)
+		);
+		$custom = array( 'source' => 'custom' );
 
 		$own_id = static function ( $token ) {
 			return array(
@@ -961,51 +920,139 @@ class Catalog {
 				'fields'      => array(),
 				'available'   => true,
 			),
+			'collect_items'          => array(
+				'label'       => __( 'Collect items', 'jetpack-flow-pkg' ),
+				'description' => __( 'Collect form responses, comments, posts, subscribers and more from a period. Use {{collected_items}} and {{count}} in the next steps.', 'jetpack-flow-pkg' ),
+				'product'     => 'wordpress',
+				'fields'      => array(
+					$text(
+						'source',
+						__( 'What to collect', 'jetpack-flow-pkg' ),
+						true,
+						'select',
+						array(
+							'default' => (string) key( Items::sources() ),
+							'options' => $opts( Items::sources() ),
+						)
+					),
+					$text(
+						'post_type',
+						__( 'Post type', 'jetpack-flow-pkg' ),
+						true,
+						'text',
+						array(
+							'fixed'   => true,
+							'suggest' => 'post_types',
+							'format'  => 'post type slug; jetpack-flow/get-content-types lists them',
+							'showIf'  => $custom,
+						)
+					),
+					$text(
+						'meta_fields',
+						__( 'Meta fields to read', 'jetpack-flow-pkg' ),
+						false,
+						'text',
+						array(
+							'fixed'    => true,
+							'optional' => true,
+							'suggest'  => 'meta_fields',
+							'format'   => 'comma-separated meta keys; jetpack-flow/get-content-types lists them',
+							'help'     => __( 'Separate names with commas. The title and content are always included.', 'jetpack-flow-pkg' ),
+							'showIf'   => $custom,
+						)
+					),
+					$text(
+						'period',
+						__( 'From', 'jetpack-flow-pkg' ),
+						true,
+						'select',
+						array(
+							'default' => 'last_run',
+							'options' => $opts(
+								array(
+									'last_run' => __( 'Since the last run', 'jetpack-flow-pkg' ),
+									'days'     => __( 'The past days', 'jetpack-flow-pkg' ),
+									'all'      => __( 'All time', 'jetpack-flow-pkg' ),
+								)
+							),
+						)
+					),
+					$text(
+						'days',
+						__( 'Number of days', 'jetpack-flow-pkg' ),
+						true,
+						'text',
+						array(
+							'default' => '7',
+							'fixed'   => true,
+							'showIf'  => array( 'period' => 'days' ),
+						)
+					),
+				),
+				'outputs'     => array( Items::TOKEN, 'count' ),
+				'available'   => true,
+			),
 			'ai_summarize'           => array(
 				'label'       => __( 'Summarize with AI', 'jetpack-flow-pkg' ),
-				'description' => __( 'Summarize some text, or everything from a period, such as a week of form responses. Use {{ai_text}} in the next step.', 'jetpack-flow-pkg' ),
+				'description' => __( 'Summarize a text or collected items. Use {{ai_text}} in the next step.', 'jetpack-flow-pkg' ),
 				'product'     => 'wordpress',
-				'fields'      => array_merge(
-					$look_at( $sources ),
-					array(
-						$text(
-							'style',
-							__( 'Summary style', 'jetpack-flow-pkg' ),
-							false,
-							'select',
-							array(
-								'default' => 'sentence',
-								'options' => $opts(
-									array(
-										'sentence'  => __( 'One sentence', 'jetpack-flow-pkg' ),
-										'paragraph' => __( 'Short paragraph', 'jetpack-flow-pkg' ),
-										'bullets'   => __( 'Bullet points', 'jetpack-flow-pkg' ),
-										'report'    => __( 'Report', 'jetpack-flow-pkg' ),
-									)
-								),
-							)
-						),
-						$text( 'focus', __( 'What to focus on', 'jetpack-flow-pkg' ), false, 'text', array( 'fixed' => true ) ),
-						$provider,
-					)
+				'fields'      => array(
+					$reads,
+					$text(
+						'style',
+						__( 'Summary style', 'jetpack-flow-pkg' ),
+						false,
+						'select',
+						array(
+							'default' => 'sentence',
+							'options' => $opts(
+								array(
+									'sentence'  => __( 'One sentence', 'jetpack-flow-pkg' ),
+									'paragraph' => __( 'Short paragraph', 'jetpack-flow-pkg' ),
+									'bullets'   => __( 'Bullet points', 'jetpack-flow-pkg' ),
+									'report'    => __( 'Report', 'jetpack-flow-pkg' ),
+								)
+							),
+						)
+					),
+					$text( 'focus', __( 'What to focus on', 'jetpack-flow-pkg' ), false, 'text', array( 'fixed' => true ) ),
+					$provider,
 				),
-				'outputs'     => array( 'ai_text', 'count' ),
+				'outputs'     => array( 'ai_text' ),
 				'available'   => $ai_ready,
 			),
 			'ai_sentiment'           => array(
 				'label'       => __( 'Analyze sentiment with AI', 'jetpack-flow-pkg' ),
-				'description' => __( 'Tell whether a text, or everything from a period, is positive, neutral, negative or mixed. Use {{sentiment}} in the next step or in its conditions.', 'jetpack-flow-pkg' ),
+				'description' => __( 'Tell whether a text or collected items are positive, neutral, negative or mixed. Use {{sentiment}} in the next step or in its conditions.', 'jetpack-flow-pkg' ),
 				'product'     => 'wordpress',
-				'fields'      => array_merge( $look_at( array_diff_key( $sources, array( 'subscribers' => '' ) ) ), array( $provider ) ),
-				'outputs'     => array( 'sentiment', 'positive_count', 'neutral_count', 'negative_count', 'mixed_count', 'count' ),
+				'fields'      => array( $reads, $provider ),
+				'outputs'     => array( 'sentiment', 'positive_count', 'neutral_count', 'negative_count', 'mixed_count' ),
 				'available'   => $ai_ready,
 			),
-			'count_items'            => array(
-				'label'       => __( 'Count items', 'jetpack-flow-pkg' ),
-				'description' => __( 'Count form responses, comments, posts, subscribers and more from a period. Use {{count}} in the next step or in its conditions.', 'jetpack-flow-pkg' ),
+			'count'                  => array(
+				'label'       => __( 'Count', 'jetpack-flow-pkg' ),
+				'description' => __( 'Count collected items, or the words in them or in a text. Use {{counted}} in the next step or in its conditions.', 'jetpack-flow-pkg' ),
 				'product'     => 'wordpress',
-				'fields'      => $look_at( array_diff_key( $sources, array( Items::TEXT => '' ) ) ),
-				'outputs'     => array( 'count' ),
+				'fields'      => array(
+					$reads,
+					$text(
+						'unit',
+						__( 'What to count', 'jetpack-flow-pkg' ),
+						true,
+						'select',
+						array(
+							'default' => 'items',
+							'options' => $opts(
+								array(
+									'items' => __( 'Items', 'jetpack-flow-pkg' ),
+									'words' => __( 'Words', 'jetpack-flow-pkg' ),
+								)
+							),
+						)
+					),
+					$text( 'mention', __( 'Only those that mention', 'jetpack-flow-pkg' ), false, 'text', array( 'fixed' => true ) ),
+				),
+				'outputs'     => array( 'counted' ),
 				'available'   => true,
 			),
 			'ai_generate_text'       => array(

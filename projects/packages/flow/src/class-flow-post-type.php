@@ -34,6 +34,11 @@ class Flow_Post_Type {
 	const META_TOKEN = '_jetpack_flow_inbound_token';
 
 	/**
+	 * Meta key holding when each step that collects items last did.
+	 */
+	const META_COLLECTED = '_jetpack_flow_collected';
+
+	/**
 	 * Hook registration.
 	 *
 	 * @return void

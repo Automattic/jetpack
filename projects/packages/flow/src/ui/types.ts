@@ -9,6 +9,8 @@ export type FieldDef = {
 	options?: Option[];
 	help?: string;
 	showIf?: Record< string, string | string[] >;
+	/** The field takes what the step reads. */
+	reads?: boolean;
 	/** What to offer while typing. */
 	suggest?: 'recipients' | 'post_types' | 'meta_fields';
 };

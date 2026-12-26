@@ -10,6 +10,7 @@ namespace Automattic\Jetpack\Flow;
 use PHPUnit\Framework\Attributes\After;
 use PHPUnit\Framework\Attributes\Before;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use WorDBless\BaseTestCase;
 
 /**
@@ -61,13 +62,16 @@ class Analysis_Test extends BaseTestCase {
 		add_filter(
 			'posts_pre_query',
 			function ( $posts, $query ) {
-				$this->query        = $query->query_vars;
-				$query->found_posts = count( $this->posts );
-				return $this->posts;
+				if ( 'other_form_entry' !== $query->get( 'post_type' ) ) {
+					return $posts;
+				}
+				$this->query = $query->query_vars;
+				return 'ids' === $query->get( 'fields' ) ? wp_list_pluck( $this->posts, 'ID' ) : $this->posts;
 			},
 			10,
 			2
 		);
+		add_filter( 'found_posts', fn() => count( $this->posts ) );
 		add_filter(
 			'jetpack_flow_pre_ai_text',
 			function ( $text, $prompt ) {
@@ -88,6 +92,7 @@ class Analysis_Test extends BaseTestCase {
 	public function tear_down_site() {
 		unregister_post_type( 'other_form_entry' );
 		remove_all_filters( 'posts_pre_query' );
+		remove_all_filters( 'found_posts' );
 		remove_all_filters( 'jetpack_flow_pre_ai_text' );
 	}
 
@@ -113,25 +118,29 @@ class Analysis_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Run a step on the entries.
+	 * Collect the entries of the past 7 days, then run a step on them.
 	 *
 	 * @param string $type   Action ID.
-	 * @param array  $config More config.
+	 * @param array  $config Its config.
+	 * @param array  $more   More config of the collecting step.
 	 * @return array|\WP_Error
 	 */
-	private function run_step( $type, $config = array() ) {
-		return Engine::run_step(
-			array(
-				'type'   => $type,
-				'config' => $config + array(
-					'source'    => 'custom',
-					'post_type' => 'other_form_entry',
-					'days'      => '7',
-				),
+	private function run_step( $type, $config = array(), $more = array() ) {
+		$collect = array(
+			'type'   => 'collect_items',
+			'config' => $more + array(
+				'source'    => 'custom',
+				'post_type' => 'other_form_entry',
+				'period'    => 'days',
+				'days'      => '7',
 			),
-			array(),
-			0
 		);
+		$found   = Engine::run_step( $collect, array(), 0 );
+		$step    = array(
+			'type'   => $type,
+			'config' => $config + array( 'content' => '{{collected_items}}' ),
+		);
+		return is_wp_error( $found ) ? $found : Engine::run_step( $step, $found, 0 );
 	}
 
 	/**
@@ -147,17 +156,11 @@ class Analysis_Test extends BaseTestCase {
 			)
 		);
 
-		$result = $this->run_step( 'ai_summarize', array( 'meta_fields' => 'phone, api_key' ) );
+		$result = $this->run_step( 'ai_summarize', array(), array( 'meta_fields' => 'phone, api_key' ) );
 
-		$this->assertSame(
-			array(
-				'ai_text' => 'A summary',
-				'count'   => 1,
-			),
-			$result
-		);
+		$this->assertSame( array( 'ai_text' => 'A summary' ), $result );
 		$this->assertSame( "Entry\nHello\nphone: 555", $this->sent[0]['items'][0]['text'] );
-		$after = strtotime( $this->query['date_query'][0]['after'] . ' UTC' );
+		$after = strtotime( $this->query['date_query'][1]['after'] . ' UTC' );
 		$this->assertEqualsWithDelta( time() - 7 * DAY_IN_SECONDS, $after, 5 );
 	}
 
@@ -168,8 +171,7 @@ class Analysis_Test extends BaseTestCase {
 		$summary   = $this->run_step( 'ai_summarize' );
 		$sentiment = $this->run_step( 'ai_sentiment' );
 
-		$this->assertSame( 0, $summary['count'] );
-		$this->assertNotSame( '', $summary['ai_text'] );
+		$this->assertSame( array( 'ai_text' => Items::nothing( 0 ) ), $summary );
 		$this->assertSame( 'none', $sentiment['sentiment'] );
 		$this->assertSame( array(), $this->sent );
 	}
@@ -190,7 +192,6 @@ class Analysis_Test extends BaseTestCase {
 				'neutral_count'  => 0,
 				'negative_count' => 1,
 				'mixed_count'    => 0,
-				'count'          => 3,
 			),
 			$this->run_step( 'ai_sentiment' )
 		);
@@ -203,8 +204,70 @@ class Analysis_Test extends BaseTestCase {
 	 * Flow's own records, which hold keys of services, cannot be read by naming their post type.
 	 */
 	public function test_connections_cannot_be_read() {
-		$result = $this->run_step( 'count_items', array( 'post_type' => Connections\Connection_Store::POST_TYPE ) );
+		$result = $this->run_step( 'count', array(), array( 'post_type' => Connections\Connection_Store::POST_TYPE ) );
 
 		$this->assertSame( 'no_post_type', $result->get_error_code() );
+	}
+
+	/**
+	 * What count can count, in a collection and in a text.
+	 *
+	 * @return array
+	 */
+	public static function provide_counts() {
+		return array(
+			'items'             => array( array(), 3 ),
+			'items that match'  => array( array( 'mention' => 'REFUND' ), 2 ),
+			'words of matches'  => array(
+				array(
+					'unit'    => 'words',
+					'mention' => 'refund',
+				),
+				7,
+			),
+			'words of one text' => array(
+				array(
+					'unit'    => 'words',
+					'content' => 'One  two three',
+				),
+				3,
+			),
+		);
+	}
+
+	/**
+	 * Counting works on a collection and on a text.
+	 *
+	 * @dataProvider provide_counts
+	 * @param array $config   Step config.
+	 * @param int   $expected Count.
+	 */
+	#[DataProvider( 'provide_counts' )]
+	public function test_counts( $config, $expected ) {
+		$this->add_entry( 'Refund please' );
+		$this->add_entry( 'Thanks' );
+		$this->add_entry( 'A refund now' );
+
+		$this->assertSame( array( 'counted' => $expected ), $this->run_step( 'count', $config ) );
+	}
+
+	/**
+	 * Steps that send text get the items as a list.
+	 */
+	public function test_other_steps_get_a_list() {
+		$this->add_entry( 'Hello' );
+		$found = Engine::run_step(
+			array(
+				'type'   => 'collect_items',
+				'config' => array(
+					'source'    => 'custom',
+					'post_type' => 'other_form_entry',
+				),
+			),
+			array(),
+			0
+		);
+
+		$this->assertSame( 'New: - ' . gmdate( 'Y-m-d' ) . ": Entry\nHello", Engine::render( 'New: {{collected_items}}', $found ) );
 	}
 }

@@ -37,6 +37,8 @@ export const newStep = ( type: string, catalog: Catalog ): Step => ( {
 	),
 } );
 
+const COLLECT = 'collect_items';
+
 const questionsOf = ( step: Step ): [ string, Question ][] => {
 	try {
 		return step.type === 'decide' ? Object.entries( JSON.parse( step.config.questions ) ) : [];
@@ -263,6 +265,18 @@ export function FlowCanvas( { flow, catalog, busy, onChange }: Props ) {
 			step.only_if = [ { value: '', is: 'is', to: '' } ];
 		}
 		const steps = [ ...flow.steps ];
+		const reads = catalog.actions.find( a => a.id === type )?.fields.find( field => field.reads );
+		if ( reads ) {
+			const collected = steps.slice( 0, index ).some( other => other.type === COLLECT );
+			// A schedule brings nothing to read, so the items have to be collected first.
+			const collect = ! collected && flow.triggers.every( id => id.startsWith( 'schedule_' ) );
+			if ( collected || collect ) {
+				step.config[ reads.name ] = '{{collected_items}}';
+			}
+			if ( collect ) {
+				steps.splice( index++, 0, newStep( COLLECT, catalog ) );
+			}
+		}
 		steps.splice( index, 0, step );
 		onChange( { ...flow, steps } );
 		setPendingAt( null );

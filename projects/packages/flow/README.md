@@ -25,9 +25,13 @@ Actions report a temporary failure by returning a `WP_Error` whose data has the 
 
 `Flow_Format::VERSION` is the version of the whole saved definition; triggers and actions have none of their own. Loading an older flow upgrades and saves it. When you rename or remove a trigger, action or field, raise the version and add the change to `Flow_Format::upgrade()`. A flow that cannot be read, or that a newer plugin saved, is listed with its problem, never runs and is never overwritten.
 
-## Looking at many items
+## Working on many items
 
-The summarize, sentiment and count actions read one text, or everything from the past days: `Items` finds posts, comments, form responses, subscribers or any post type with chosen meta fields. An AI gets the newest 100 items at most. Other plugins' data in their own database tables is out of reach.
+A "Collect items" step (`Items::collect()`) selects posts, comments, form responses, subscribers or any post type with chosen meta fields, and gives `{{collected_items}}` and `{{count}}`. Summarize, sentiment and count read such a selection, or any text; other steps get the items as a list.
+
+- A run stores the selection, not the items, which may be personal. They are read again when a step uses them.
+- "Since the last run" starts where the last run that worked ended, per step (`Flow_Post_Type::META_COLLECTED`). A first run looks back one hour, day or week, like its schedule, or a week.
+- An AI gets the newest 100 items at most. Other plugins' data in their own database tables is out of reach.
 
 ## Schedules
 

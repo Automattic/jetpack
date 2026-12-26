@@ -333,4 +333,62 @@ class Runner_Test extends BaseTestCase {
 		$this->assertNull( Run_Store::get( $ids['old'] ) );
 		$this->assertSame( Run_Store::RUNNING, Run_Store::get( $ids['active'] )['status'] );
 	}
+
+	/**
+	 * Collecting goes on from the last run that worked, and stores a selection instead of the items.
+	 */
+	public function test_collects_since_the_last_run_that_worked() {
+		$flow  = $this->flow(
+			array(
+				array(
+					'id'     => 'collect',
+					'type'   => 'collect_items',
+					'config' => array( 'source' => 'posts' ),
+				),
+				array(
+					'id'     => 'probe',
+					'type'   => 'probe',
+					'config' => array(),
+				),
+			)
+		);
+		$run   = function () use ( $flow ) {
+			$id = Runner::queue( $flow, 'schedule_daily', array() );
+			Runner::run( $id );
+			return end( $this->calls )['payload']['collected_items'];
+		};
+		$mark  = static fn() => get_post_meta( $flow['id'], Flow_Post_Type::META_COLLECTED, true );
+		$first = $run();
+		$this->assertSame( DAY_IN_SECONDS, $first['until'] - $first['since'] );
+		$this->assertSame( array( 'collect' => $first['until'] ), $mark() );
+
+		update_post_meta( $flow['id'], Flow_Post_Type::META_COLLECTED, array( 'collect' => 1000 ) );
+		$this->results = array( new \WP_Error( 'nope', 'Nope' ) );
+		$this->assertSame( 1000, $run()['since'] );
+		$this->assertSame( array( 'collect' => 1000 ), $mark() );
+	}
+
+	/**
+	 * A webhook cannot send a selection to make a flow read the site's content.
+	 */
+	public function test_outside_data_cannot_select_items() {
+		$flow = $this->flow(
+			array(
+				array(
+					'id'     => 'probe',
+					'type'   => 'probe',
+					'config' => array(),
+				),
+			)
+		);
+		$fake = array(
+			'source' => 'form_responses',
+			'since'  => 0,
+			'until'  => time(),
+		);
+
+		Runner::run( Runner::queue( $flow, 'schedule_daily', array( 'collected_items' => $fake ) ) );
+
+		$this->assertArrayNotHasKey( 'collected_items', $this->calls[0]['payload'] );
+	}
 }

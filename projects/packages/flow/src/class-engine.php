@@ -37,6 +37,13 @@ class Engine {
 	private static $owner = 0;
 
 	/**
+	 * Period a step that collects items covers, see Items::collect().
+	 *
+	 * @var array
+	 */
+	private static $window = array();
+
+	/**
 	 * Name of a value. A dot separates the name of the step that gave it.
 	 */
 	const NAME = '[a-z0-9_]+(?:\.[a-z0-9_]+)?';
@@ -49,7 +56,7 @@ class Engine {
 	/**
 	 * Values steps make themselves. No outside text or AI can steer them, so they may decide what a step changes.
 	 */
-	const OWN_OUTPUTS = array( 'draft_id', 'draft_url', 'coupon_code', 'count' );
+	const OWN_OUTPUTS = array( 'draft_id', 'draft_url', 'coupon_code', 'count', 'counted' );
 
 	/**
 	 * Field types that are choices for the site owner alone.
@@ -206,9 +213,11 @@ class Engine {
 	 * @param array $step    Step.
 	 * @param array $payload Token values.
 	 * @param int   $owner   User whose step it is, who also becomes the author of what it creates.
+	 * @param array $window  Period to collect items from, see Items::collect().
 	 * @return array|\WP_Error Values the step made, for later steps.
 	 */
-	public static function run_step( $step, $payload, $owner ) {
+	public static function run_step( $step, $payload, $owner, $window = array() ) {
+		self::$window  = $window;
 		self::$outputs = array();
 		self::$owner   = (int) $owner;
 		$previous_user = get_current_user_id();
@@ -237,6 +246,9 @@ class Engine {
 			self::TOKEN,
 			static function ( $matches ) use ( $payload ) {
 				$value = $payload[ $matches[1] ] ?? '';
+				if ( Items::is_selection( $value ) ) {
+					return Items::as_text( $value );
+				}
 				return is_scalar( $value ) ? (string) $value : '';
 			},
 			(string) $template
@@ -301,6 +313,15 @@ class Engine {
 	 * @return true|\WP_Error
 	 */
 	public static function run_action( $type, $config, $payload ) {
+		// Fail, and maybe retry, rather than send a message without its items.
+		preg_match_all( self::TOKEN, implode( ' ', array_filter( (array) $config, 'is_scalar' ) ), $used );
+		foreach ( array_intersect_key( $payload, array_flip( $used[1] ) ) as $value ) {
+			$found = Items::is_selection( $value ) ? Items::read( $value ) : null;
+			if ( is_wp_error( $found ) ) {
+				return $found;
+			}
+		}
+
 		$integration_result = Integrations::run_action( $type, (array) $config, $payload );
 		if ( null !== $integration_result ) {
 			return $integration_result;
@@ -453,14 +474,18 @@ class Engine {
 				);
 				return is_wp_error( $id ) ? $id : true;
 
+			case 'collect_items':
+				return self::finish( Items::collect( $c, self::$window ) );
+
 			case 'ai_summarize':
-				return self::finish( Analysis::summarize( (array) $config, $c['content'] ?? '' ) );
-
 			case 'ai_sentiment':
-				return self::finish( Analysis::sentiment( (array) $config, $c['content'] ?? '' ) );
-
-			case 'count_items':
-				return self::finish( Analysis::count( (array) $config ) );
+			case 'count':
+				$only  = preg_match( '/^\s*' . trim( self::TOKEN, '/i' ) . '\s*$/i', (string) ( $config['content'] ?? '' ), $token ) ? ( $payload[ $token[1] ] ?? null ) : null;
+				$input = Items::is_selection( $only ) ? $only : ( $c['content'] ?? '' );
+				if ( 'count' === $type ) {
+					return self::finish( Analysis::count( (array) $config, $input ) );
+				}
+				return self::finish( 'ai_sentiment' === $type ? Analysis::sentiment( (array) $config, $input ) : Analysis::summarize( (array) $config, $input ) );
 
 			case 'ai_generate_text':
 			case 'ai_generate_image':
