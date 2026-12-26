@@ -302,8 +302,13 @@ it( 'aborts the active transport, drops the item, and starts the next queued upl
 	await start( result );
 	const signal = mockUploader.mock.calls[ 0 ][ 0 ].signal as AbortSignal;
 	expect( signal.aborted ).toBe( false );
+	const { name, type, size, lastModified } = result.current.uploadQueue[ 0 ].file;
+	const key = `tus::tus-br-${ name }-${ type }-${ size }-${ lastModified }-https://example.com::1`;
+	window.localStorage.setItem( key, '{}' );
 	await act( async () => result.current.cancelUpload( first ) );
 	expect( signal.aborted ).toBe( true );
+	// The library offers to resume what is left in storage, and this upload was cancelled on purpose.
+	expect( window.localStorage.getItem( key ) ).toBeNull();
 	expect( result.current.uploadQueue ).toHaveLength( 1 );
 	expect( mockUploader ).toHaveBeenCalledTimes( 2 );
 	// A late success from the cancelled transport must not complete the removed item.
