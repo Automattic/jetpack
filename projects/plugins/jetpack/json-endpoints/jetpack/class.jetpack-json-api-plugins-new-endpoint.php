@@ -117,7 +117,16 @@ class Jetpack_JSON_API_Plugins_New_Endpoint extends Jetpack_JSON_API_Plugins_End
 					$error_code = 'no_package';
 				}
 
-				return new WP_Error( $error_code, $message, 400 );
+				$error = new WP_Error( $error_code, $message, 400 );
+
+				if ( 'folder_exists' === $error_code ) {
+					$replace_data = $this->get_replace_data( $skin->result, $upgrader->new_plugin_data, $pre_install_plugin_list );
+					if ( $replace_data ) {
+						$error->add_data( $replace_data, 'additional_data' );
+					}
+				}
+
+				return $error;
 			}
 
 			if ( empty( $plugin ) ) {
@@ -131,6 +140,44 @@ class Jetpack_JSON_API_Plugins_New_Endpoint extends Jetpack_JSON_API_Plugins_End
 		}
 
 		return new WP_Error( 'no_plugin_installed' );
+	}
+
+	/**
+	 * Describe the installed plugin a rejected upload could replace.
+	 *
+	 * @param mixed $result            The skin's install result.
+	 * @param mixed $uploaded_plugin   Headers of the uploaded plugin.
+	 * @param array $installed_plugins Installed plugins, as returned by get_plugins().
+	 * @return array Empty when the plugin can't be replaced through plugins/replace.
+	 */
+	private function get_replace_data( $result, $uploaded_plugin, array $installed_plugins ) {
+		$destination = is_wp_error( $result ) ? $result->get_error_data( 'folder_exists' ) : null;
+		if ( ! is_string( $destination ) ) {
+			return array();
+		}
+
+		$folder = basename( $destination );
+		$slug   = strtolower( $folder );
+		if ( ! preg_match( '/^[a-z0-9][a-z0-9_-]*\z/', $slug ) || is_link( WP_PLUGIN_DIR . '/' . $folder ) ) {
+			return array();
+		}
+
+		// Core reads the uploaded headers from the first plugin file by name, so compare against the same file.
+		ksort( $installed_plugins );
+		foreach ( $installed_plugins as $plugin_file => $installed_plugin ) {
+			if ( dirname( $plugin_file ) === $folder ) {
+				return array_filter(
+					array(
+						'plugin_slug'       => $slug,
+						'plugin_version'    => $uploaded_plugin['Version'] ?? '',
+						'installed_version' => $installed_plugin['Version'] ?? '',
+					),
+					'strlen'
+				);
+			}
+		}
+
+		return array();
 	}
 }
 
