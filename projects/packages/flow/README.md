@@ -39,7 +39,7 @@ A "Collect items" step (`Items::collect()`) selects posts, comments, form respon
 
 ## Schedules
 
-`Triggers\Schedules` keeps one cron event per scheduled flow, at its next time in the site's timezone. A flow stores the settings of its triggers in `trigger_config`, by trigger ID. The hourly maintenance plans events again when one was lost or the timezone changed.
+`Triggers\Schedules` keeps one cron event per scheduled flow, at its next time in the site's timezone. A flow stores the settings of its triggers in `trigger_config`, by trigger ID. A flow that starts at several times has the same schedule again with a number, such as `schedule_weekly-2`; look triggers up with `Catalog::trigger()`, which knows them. The hourly maintenance plans events again when one was lost or the timezone changed.
 
 ## Jetpack events the site is not told about
 

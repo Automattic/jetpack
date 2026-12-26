@@ -1,4 +1,5 @@
 import { __, sprintf } from '@wordpress/i18n';
+import { baseOf, isRepeatable, scheduleLabel } from './schedules';
 import { quoteTokens } from './tokens';
 import type { Recipients } from './prompt';
 import type { Catalog, CatalogItem, Flow, Step } from './types';
@@ -12,7 +13,10 @@ export const pickableActions = ( { actions, shortcuts }: Catalog ): CatalogItem[
 
 /** A trigger of a flow, under the name that the flow gives it, if any. */
 export function triggerOf( id: string, flow: Flow, catalog: Catalog ): CatalogItem | undefined {
-	const trigger = catalog.triggers.find( item => item.id === id );
+	const trigger = catalog.triggers.find( item => item.id === baseOf( id ) );
+	if ( trigger && isRepeatable( id ) ) {
+		return { ...trigger, label: scheduleLabel( trigger, flow.trigger_config?.[ id ] ) };
+	}
 	const name = id === 'post_type_published' ? flow.trigger_config?.[ id ]?.name?.trim() : '';
 	return trigger && name ? { ...trigger, label: name } : trigger;
 }

@@ -207,6 +207,14 @@ body.jetpack-flow {
 	min-block-size: var(--wpds-dimension-size-lg);
 }
 
+.jetpack-flow-time {
+	max-inline-size: 10em;
+}
+
+.jetpack-flow-error {
+	color: var(--wpds-color-foreground-content-error);
+}
+
 .jetpack-flow-dialog-footer {
 	inline-size: 100%;
 }
@@ -289,6 +297,10 @@ $jetpack-flow-glow: conic-gradient(from var(--jetpack-flow-angle), transparent 0
 }
 
 // The name of a trigger, which picks it for the chat.
+.jetpack-flow-pick-actions {
+	flex-shrink: 0;
+}
+
 .jetpack-flow-pick {
 	display: flex;
 	align-items: center;

@@ -5,6 +5,7 @@ import { Button, Spinner, Stack, Text } from '@wordpress/ui';
 import { fetchCatalog, fetchFlow, planFlow, saveFlow, suggestName } from '../api';
 import { describeFocus, isSame, nextFocus } from '../focus';
 import { pickedIds } from '../prompt';
+import { repeatedTimes } from '../schedules';
 import { actionOf, triggerOf } from '../shortcuts';
 import { findByName } from '../suggestions';
 import { loadRecipients, useRecipients } from '../use-recipients';
@@ -322,7 +323,8 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 		saveLabel = __( 'Save and enable', 'jetpack-flow-pkg' );
 	}
 
-	const canSave = ! saving && flow.triggers.length > 0 && flow.steps.length > 0;
+	const canSave =
+		! saving && flow.triggers.length > 0 && flow.steps.length > 0 && ! repeatedTimes( flow ).length;
 
 	const loading = (
 		<Stack align="center" justify="center" className="jetpack-flow-loading">

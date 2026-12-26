@@ -7,6 +7,7 @@ import { deleteFlow, fetchCatalog, fetchFlows, setFlowEnabled } from '../../src/
 import { FlowPage } from '../../src/ui/components/flow-page';
 import { ProductIcon } from '../../src/ui/components/product-icon';
 import { TokenText } from '../../src/ui/components/token-text';
+import { baseOf } from '../../src/ui/schedules';
 import { actionOf, stepTitle, triggerOf } from '../../src/ui/shortcuts';
 import { useRecipients } from '../../src/ui/use-recipients';
 import type { Recipients } from '../../src/ui/prompt';
@@ -125,7 +126,7 @@ function FlowsStage() {
 				id: 'trigger',
 				label: __( 'When…', 'jetpack-flow-pkg' ),
 				type: 'array',
-				getValue: ( { item } ) => item.triggers,
+				getValue: ( { item } ) => [ ...new Set( item.triggers.map( baseOf ) ) ],
 				elements: ( catalog?.triggers ?? [] ).map( t => ( { value: t.id, label: t.label } ) ),
 				filterBy: { operators: [ 'isAny', 'isAll' ] },
 				render: ( { item } ) => (

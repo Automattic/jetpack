@@ -183,6 +183,44 @@ class Schedules_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Each time of a repeated schedule has its own event, and the same time is kept once.
+	 */
+	public function test_a_schedule_can_repeat_at_other_times() {
+		wp_set_current_user( 1 );
+		$second = Schedules::WEEKLY . '-2';
+		$input  = array(
+			'name'           => 'Twice a week',
+			'enabled'        => true,
+			'triggers'       => array( Schedules::WEEKLY, $second, Schedules::CUSTOM ),
+			'trigger_config' => array(
+				$second           => array( 'weekday' => 'tuesday' ),
+				Schedules::CUSTOM => array( 'weekday' => 'tuesday' ),
+			),
+			'steps'          => array(
+				array(
+					'type'   => 'create_draft',
+					'config' => array( 'title' => 'Hi' ),
+				),
+			),
+		);
+		$flow   = Flow_Store::save( $input );
+		$this->assertTrue( $flow['enabled'] );
+		$this->assertSame( array( Schedules::WEEKLY, $second ), $flow['triggers'] );
+		$this->assertSame( 'Monday', wp_date( 'l', wp_next_scheduled( Schedules::HOOK, array( $flow['id'], Schedules::WEEKLY ) ) ) );
+		$this->assertSame( 'Tuesday', wp_date( 'l', wp_next_scheduled( Schedules::HOOK, array( $flow['id'], $second ) ) ) );
+		$this->assertCount( 1, Flow_Store::enabled_for( Schedules::WEEKLY ) );
+
+		Schedules::run( $flow['id'], $second );
+		$runs = Run_Store::query( array( 'post_parent' => $flow['id'] ) );
+		$this->assertSame( array( Schedules::WEEKLY ), array_column( array_column( $runs, 'data' ), 'trigger' ) );
+
+		$input['triggers'] = array( Schedules::WEEKLY );
+		Flow_Store::save( $input, $flow['id'] );
+		$this->assertFalse( wp_next_scheduled( Schedules::HOOK, array( $flow['id'], $second ) ) );
+		Flow_Store::delete( $flow['id'] );
+	}
+
+	/**
 	 * An AI app must hear that a value is wrong, not get the default without a word.
 	 */
 	public function test_ai_apps_find_schedules_and_get_errors() {

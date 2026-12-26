@@ -432,7 +432,7 @@ class REST_Controller {
 		if ( $flow && $flow['steps'] ) {
 			$name = Planner::suggest_name( $flow );
 			if ( '' === $name ) {
-				$name = Triggers\Post_Triggers::label( $flow['triggers'][0], $flow, Catalog::triggers()[ $flow['triggers'][0] ]['label'] );
+				$name = Triggers\Post_Triggers::label( $flow['triggers'][0], $flow, Catalog::trigger( $flow['triggers'][0] )['label'] );
 			}
 		}
 		return rest_ensure_response( array( 'name' => $name ) );

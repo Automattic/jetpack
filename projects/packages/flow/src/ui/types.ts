@@ -132,7 +132,7 @@ export type Flow = {
 	enabled: boolean;
 	modified?: string;
 	triggers: string[];
-	/** Settings of triggers that have fields, by trigger ID. */
+	/** Settings of triggers that have fields, by trigger ID. A repeated schedule has a number after its ID. */
 	trigger_config?: Record< string, Record< string, string > >;
 	/** Secret URL of the inbound event trigger, once the flow is saved. */
 	inbound_url?: string;

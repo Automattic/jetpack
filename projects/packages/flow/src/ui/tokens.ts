@@ -8,6 +8,12 @@ export const splitTokens = ( text: string ) => text.split( TOKEN );
 
 export const hasToken = ( text: string ) => TOKEN.test( text );
 
+/** Names of the values in a text. */
+export const tokensIn = ( text: string ) =>
+	splitTokens( text )
+		.filter( ( part, index ) => index % 2 )
+		.map( token => token.replace( /[{}\s]/g, '' ) );
+
 export const toToken = ( name: string ) => `{{${ name }}}`;
 
 /** Name of a value, with or without the braces, for people: "post_url" is "Post URL". */

@@ -36,10 +36,10 @@ class Setup_Guide {
 		if ( ! $flow || ! $flow['steps'] ) {
 			return array();
 		}
-		$triggers = Catalog::triggers();
 		$actions  = Catalog::actions();
 		$missing  = array();
-		foreach ( Flow_Check::missing( array( 'triggers' => array_filter( $flow['triggers'], static fn( $id ) => ! self::needs_plugin( $triggers[ $id ] ) ) ) + $flow ) as $item ) {
+		$triggers = Catalog::triggers();
+		foreach ( Flow_Check::missing( array( 'triggers' => array_filter( $flow['triggers'], static fn( $id ) => ! self::needs_plugin( Catalog::trigger( $id, $triggers ) ) ) ) + $flow ) as $item ) {
 			$missing[ $item['step'] ][] = $item;
 		}
 

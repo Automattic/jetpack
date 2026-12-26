@@ -99,6 +99,7 @@ class Planner {
 			. '"focus" is the one place of current_flow that the request is about, also when it says "this" or "here": with kind "step" or "trigger", the one with that id; with "new_step", a new step right after the step with that id, or before all steps when it is empty; with "new_trigger", another trigger. Change nothing else. '
 			. '"question" is what the customer was just asked, for that field of that step of current_flow. If the request answers it, put the answer there. '
 			. 'For a trigger with fields in parentheses, add "trigger_config":{"trigger_id":{"field":"value"}} to the flow. Pick the simplest schedule trigger that fits. '
+			. 'To start a flow at several times, list a schedule trigger once for each, with a number after the first: "schedule_weekly", "schedule_weekly-2"; schedule_hourly cannot repeat. '
 			. 'Set the category, tag or author of a trigger only when the request names one, written as in the request, and never with only_if instead. '
 			. 'For content that a plugin or theme publishes, such as an event, use post_type_published if one of its post types fits, rather than "new: ", and give it a "name" in the language of the request. '
 			. 'To judge or route, add a decide step with a "name" and questions, then give later steps "only_if". Questions: ' . Decisions\Question::GUIDE . ' An answer is {{step_name.question_id}}, and a choice or score also has {{step_name.question_id_confidence}}. only_if is a list. ' . Conditions::GUIDE . ' Use continue_if with only_if to end the flow early. Exact facts, such as a token\'s value, need no decide step. '
@@ -131,9 +132,9 @@ class Planner {
 	 * @return string The name, or an empty string when AI is unavailable or fails.
 	 */
 	public static function suggest_name( $flow ) {
-		$triggers = Catalog::triggers();
 		$actions  = Catalog::actions();
-		$parts    = array( 'When: ' . implode( ' or ', array_map( static fn( $id ) => Triggers\Post_Triggers::label( $id, $flow, $triggers[ $id ]['label'] ?? '' ), $flow['triggers'] ) ) );
+		$triggers = Catalog::triggers();
+		$parts    = array( 'When: ' . implode( ' or ', array_map( static fn( $id ) => Triggers\Post_Triggers::label( $id, $flow, Catalog::trigger( $id, $triggers )['label'] ?? '' ), $flow['triggers'] ) ) );
 		foreach ( $flow['steps'] as $step ) {
 			$parts[] = 'Then: ' . ( $actions[ $step['type'] ]['label'] ?? '' );
 		}

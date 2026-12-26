@@ -57,6 +57,17 @@ class Catalog {
 	}
 
 	/**
+	 * The catalog entry of a trigger of a flow.
+	 *
+	 * @param string     $id       Trigger ID in the flow.
+	 * @param array|null $triggers Result of triggers(), to look up several.
+	 * @return array|null
+	 */
+	public static function trigger( $id, $triggers = null ) {
+		return ( $triggers ?? self::triggers() )[ Triggers\Schedules::base( $id ) ] ?? null;
+	}
+
+	/**
 	 * Trigger definitions keyed by ID.
 	 *
 	 * `hook` and `args` wire the trigger to a WordPress action. Triggers without one fire through

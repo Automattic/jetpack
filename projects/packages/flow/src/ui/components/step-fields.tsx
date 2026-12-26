@@ -18,6 +18,8 @@ type Props = {
 	catalog: Catalog;
 	/** Values to put into the texts; leave out where no text can use them. */
 	tokens?: string[];
+	/** What to know about those values. */
+	tokensNote?: string;
 	onChange: ( config: Record< string, string > ) => void;
 };
 
@@ -46,7 +48,7 @@ export const optionsFor = ( field: FieldDef, catalog: Catalog ) => {
 };
 
 /** The settings of a trigger or action. */
-export function StepFields( { item, config, catalog, tokens, onChange }: Props ) {
+export function StepFields( { item, config, catalog, tokens, tokensNote, onChange }: Props ) {
 	const navigate = useNavigate();
 	const value = ( name: string, fallback = '' ) => config[ name ] ?? fallback;
 	const set = ( name: string, next: string ) => onChange( { ...config, [ name ]: next } );
@@ -150,6 +152,7 @@ export function StepFields( { item, config, catalog, tokens, onChange }: Props )
 		return (
 			<Input
 				{ ...noAutofill }
+				className={ field.type === 'time' ? 'jetpack-flow-time' : undefined }
 				type={ field.type === 'url' || field.type === 'time' ? field.type : 'text' }
 				value={ value( field.name, field.default ) }
 				onValueChange={ next => set( field.name, next ) }
@@ -160,7 +163,7 @@ export function StepFields( { item, config, catalog, tokens, onChange }: Props )
 	const usesTokens = item.fields.some( field => isVisible( field ) && takesTokens( field ) );
 
 	return (
-		<TokenFields tokens={ usesTokens ? ( tokens ?? [] ) : [] }>
+		<TokenFields tokens={ usesTokens ? ( tokens ?? [] ) : [] } note={ tokensNote }>
 			<div className="jetpack-flow-fields">
 				{ item.fields.map( field => {
 					// A condition that has a value still counts, so it must stay in sight.

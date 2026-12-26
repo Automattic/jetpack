@@ -1,5 +1,6 @@
+import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
-import { plus } from '@wordpress/icons';
+import { chevronDown, chevronUp, plus } from '@wordpress/icons';
 import {
 	Button,
 	Card,
@@ -12,14 +13,15 @@ import {
 } from '@wordpress/ui';
 import { isSame } from '../focus';
 import { noAutofill } from '../no-autofill';
+import { isRepeatable, nextSchedule, repeatedTimes } from '../schedules';
 import { actionOf, pickableActions, stepTitle, triggerOf } from '../shortcuts';
 import { ConditionsField, describeConditions } from './conditions-field';
 import { Palette } from './palette';
 import { ProductIcon } from './product-icon';
-import { StepFields } from './step-fields';
+import { optionsFor, StepFields } from './step-fields';
 import type { Focus } from '../focus';
 import type { Recipients } from '../prompt';
-import type { Catalog, Flow, Question, Step } from '../types';
+import type { Catalog, CatalogItem, Flow, Question, Step } from '../types';
 import type { ReactNode } from 'react';
 
 type Props = {
@@ -138,6 +140,33 @@ function Or() {
 	);
 }
 
+/** The settings that limit a trigger, for when they are hidden. Times are in its name. */
+const describeSettings = (
+	id: string,
+	{ fields }: CatalogItem,
+	config: Record< string, string >,
+	catalog: Catalog
+) =>
+	fields
+		.filter(
+			field =>
+				! isRepeatable( id ) &&
+				field.name !== 'name' &&
+				config[ field.name ] &&
+				config[ field.name ] !== field.default
+		)
+		.map( field => {
+			const value = config[ field.name ];
+			const option = optionsFor( field, catalog )?.find( item => item.value === value );
+			return sprintf(
+				/* translators: 1: setting, such as Category. 2: its value. */
+				__( '%1$s: %2$s', 'jetpack-flow-pkg' ),
+				field.label,
+				option?.label ?? value
+			);
+		} )
+		.join( ', ' );
+
 /** One card holding every trigger, joined by "or". */
 function TriggerCard( {
 	flow,
@@ -147,9 +176,13 @@ function TriggerCard( {
 	onFocus,
 	onChange,
 }: Omit< Props, 'openId' | 'onOpen' | 'recipients' > ) {
+	const [ opened, setOpened ] = useState< string[] >( [] );
+	const repeated = repeatedTimes( flow );
 	const picking = focus?.kind === 'new_trigger';
 	const chosen = flow.triggers.map( id => triggerOf( id, flow, catalog ) );
-	const remaining = catalog.triggers.filter( t => ! flow.triggers.includes( t.id ) );
+	const remaining = catalog.triggers.filter(
+		t => isRepeatable( t.id ) || ! flow.triggers.includes( t.id )
+	);
 	const isEmpty = flow.triggers.length === 0;
 	const showPalette = ( isEmpty && ! busy ) || picking;
 
@@ -165,9 +198,36 @@ function TriggerCard( {
 		onChange( { ...flow, trigger_config: { ...flow.trigger_config, [ id ]: kept } } );
 	};
 
-	const pick = ( id: string ) => {
-		onChange( { ...flow, triggers: [ ...flow.triggers, id ] } );
+	const toggle = ( id: string ) =>
+		setOpened( ids =>
+			ids.includes( id ) ? ids.filter( other => other !== id ) : [ ...ids, id ]
+		);
+
+	const pick = ( item: CatalogItem ) => {
+		const schedule = isRepeatable( item.id ) ? nextSchedule( item, flow ) : null;
+		const id = schedule?.id ?? item.id;
+		onChange( {
+			...flow,
+			triggers: [ ...flow.triggers, id ],
+			...( schedule
+				? { trigger_config: { ...flow.trigger_config, [ id ]: schedule.config } }
+				: {} ),
+		} );
+		// It cannot work before these are chosen.
+		if ( item.fields.some( field => field.required && ! field.default ) ) {
+			toggle( id );
+		}
 		onFocus( flow.triggers.length ? { kind: 'trigger', id } : null );
+	};
+
+	const remove = ( id: string ) => {
+		const { [ id ]: removed, ...config } = flow.trigger_config ?? {};
+		onChange( {
+			...flow,
+			triggers: flow.triggers.filter( t => t !== id ),
+			...( removed ? { trigger_config: config } : {} ),
+		} );
+		setOpened( ids => ids.filter( other => other !== id ) );
 	};
 
 	return (
@@ -178,41 +238,65 @@ function TriggerCard( {
 				</Card.Header>
 				<Card.Content>
 					<Stack direction="column" gap="md">
-						{ flow.triggers.map( ( id, index ) => (
-							<Stack direction="column" gap="md" className="jetpack-flow-enter" key={ id }>
-								{ index > 0 && <Or /> }
-								<Stack align="center" justify="space-between" gap="md">
-									<button
-										type="button"
-										className="jetpack-flow-pick"
-										aria-pressed={ isPicked( id ) }
-										title={ __( 'Talk about this trigger in the chat', 'jetpack-flow-pkg' ) }
-										onClick={ () => onFocus( isPicked( id ) ? null : { kind: 'trigger', id } ) }
-									>
-										{ chosen[ index ] && (
-											<ProductIcon product={ chosen[ index ].product } size={ 28 } />
-										) }
-										<Text variant="heading-sm">{ chosen[ index ]?.label ?? id }</Text>
-									</button>
-									<Button
-										variant="minimal"
-										onClick={ () =>
-											onChange( { ...flow, triggers: flow.triggers.filter( t => t !== id ) } )
-										}
-									>
-										{ __( 'Remove', 'jetpack-flow-pkg' ) }
-									</Button>
+						{ flow.triggers.map( ( id, index ) => {
+							const item = chosen[ index ];
+							const isOpen = opened.includes( id );
+							const summary =
+								item && ! isOpen
+									? describeSettings( id, item, flow.trigger_config?.[ id ] ?? {}, catalog )
+									: '';
+							return (
+								<Stack direction="column" gap="md" className="jetpack-flow-enter" key={ id }>
+									{ index > 0 && <Or /> }
+									<Stack align="center" justify="space-between" gap="md">
+										<button
+											type="button"
+											className="jetpack-flow-pick"
+											aria-pressed={ isPicked( id ) }
+											title={ __( 'Talk about this trigger in the chat', 'jetpack-flow-pkg' ) }
+											onClick={ () => onFocus( isPicked( id ) ? null : { kind: 'trigger', id } ) }
+										>
+											{ item && <ProductIcon product={ item.product } size={ 28 } /> }
+											<Stack direction="column" gap="xs">
+												<Text variant="heading-sm">{ item?.label ?? id }</Text>
+												{ summary && <Text variant="body-sm">{ summary }</Text> }
+											</Stack>
+										</button>
+										<Stack align="center" gap="xs" className="jetpack-flow-pick-actions">
+											<Button variant="minimal" onClick={ () => remove( id ) }>
+												{ __( 'Remove', 'jetpack-flow-pkg' ) }
+											</Button>
+											{ !! item?.fields.length && (
+												<IconButton
+													variant="minimal"
+													tone="neutral"
+													icon={ isOpen ? chevronUp : chevronDown }
+													label={ __( 'Settings', 'jetpack-flow-pkg' ) }
+													aria-expanded={ isOpen }
+													onClick={ () => toggle( id ) }
+												/>
+											) }
+										</Stack>
+									</Stack>
+									{ repeated.includes( id ) && (
+										<Text variant="body-sm" role="alert" className="jetpack-flow-error">
+											{ __(
+												'The flow already starts at this time. Choose another one to save it.',
+												'jetpack-flow-pkg'
+											) }
+										</Text>
+									) }
+									{ isOpen && !! item?.fields.length && (
+										<StepFields
+											item={ item }
+											config={ flow.trigger_config?.[ id ] ?? {} }
+											catalog={ catalog }
+											onChange={ config => configure( id, config ) }
+										/>
+									) }
 								</Stack>
-								{ !! chosen[ index ]?.fields.length && (
-									<StepFields
-										item={ chosen[ index ] }
-										config={ flow.trigger_config?.[ id ] ?? {} }
-										catalog={ catalog }
-										onChange={ config => configure( id, config ) }
-									/>
-								) }
-							</Stack>
-						) ) }
+							);
+						} ) }
 
 						{ flow.triggers.length > 0 && remaining.length > 0 && <Or /> }
 						{ flow.triggers.length > 0 && remaining.length > 0 && ! picking && (
@@ -234,9 +318,7 @@ function TriggerCard( {
 								</Button>
 							</Stack>
 						) }
-						{ showPalette && (
-							<Palette kind="trigger" items={ remaining } onPick={ item => pick( item.id ) } />
-						) }
+						{ showPalette && <Palette kind="trigger" items={ remaining } onPick={ pick } /> }
 
 						{ flow.triggers.includes( 'inbound_event' ) && (
 							<Field.Root className="jetpack-flow-enter">
@@ -307,15 +389,16 @@ export function FlowCanvas( {
 		id: flow.steps[ index - 1 ]?.id ?? '',
 	} );
 
-	// Only tokens every trigger provides are safe to use in the steps.
-	const sharedTokens =
-		flow.triggers
-			.map( id => catalog.triggers.find( t => t.id === id )?.tokens ?? [] )
-			.reduce< string[] | null >(
-				( common, tokens ) =>
-					common ? common.filter( token => tokens.includes( token ) ) : tokens,
-				null
-			) ?? [];
+	const tokensByTrigger = flow.triggers.map( id => triggerOf( id, flow, catalog )?.tokens ?? [] );
+	const triggerTokens = [ ...new Set( tokensByTrigger.flat() ) ];
+	const isAlwaysThere = ( token: string ) =>
+		tokensByTrigger.every( tokens => tokens.includes( token ) );
+	const tokensNote = triggerTokens.every( isAlwaysThere )
+		? undefined
+		: __(
+				'A value stays empty when the trigger that started the flow does not have it.',
+				'jetpack-flow-pkg'
+			);
 
 	const insert = ( index: number, picked: string ) => {
 		const shortcut = catalog.shortcuts.find( item => item.id === picked );
@@ -395,7 +478,10 @@ export function FlowCanvas( {
 						const earlier = flow.steps.slice( 0, index );
 						const tokens = [
 							...new Set( [
-								...sharedTokens,
+								...triggerTokens,
+								// Every run has these.
+								'site_name',
+								'site_url',
 								...earlier.flatMap( previous => outputsOf( previous, catalog ) ),
 							] ),
 						];
@@ -450,6 +536,7 @@ export function FlowCanvas( {
 														config={ step.config }
 														catalog={ catalog }
 														tokens={ action.fields.length ? tokens : [] }
+														tokensNote={ tokensNote }
 														onChange={ config => change( { config } ) }
 													/>
 												) }

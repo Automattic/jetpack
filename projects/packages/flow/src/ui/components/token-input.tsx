@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from '@wordpress/element';
 import { Textarea } from '@wordpress/ui';
 import { noAutofill } from '../no-autofill';
-import { hasToken, splitTokens, tokenLabel } from '../tokens';
+import { hasToken, splitTokens, tokenLabel, tokensIn } from '../tokens';
 import { TOKEN_MIME, useTokenEditor } from './token-fields';
 import { TOKEN_CLASS } from './token-text';
 import type {
@@ -186,7 +186,7 @@ export function TokenInput( { value, onChange, rows, dir }: Props ) {
 		}
 	};
 
-	const activate = useTokenEditor( multiline, token => replace( selected.current, token ) );
+	const activate = useTokenEditor( value, multiline, token => replace( selected.current, token ) );
 
 	const onInput = () => {
 		const el = field.current as HTMLElement;
@@ -295,14 +295,18 @@ export function TokenInput( { value, onChange, rows, dir }: Props ) {
 	const onDrop = ( event: DragEvent ) => {
 		const token = event.dataTransfer.getData( TOKEN_MIME );
 		const el = field.current;
+		const badge = moving;
+		moving = null;
 		if ( ! token || ! el ) {
 			return;
 		}
 		event.preventDefault();
+		const isOwn = !! badge && el.contains( badge );
+		if ( ! isOwn && tokensIn( contentOf( el ) ).includes( tokensIn( token )[ 0 ] ) ) {
+			return;
+		}
 		const at = offsetAtPoint( el, event.clientX, event.clientY );
-		const badge = moving;
-		moving = null;
-		if ( ! badge || ! el.contains( badge ) ) {
+		if ( ! isOwn ) {
 			replace( { start: at, end: at }, token );
 			const source = badge?.parentElement;
 			// The other field changes the same step, so it has to wait for this change.

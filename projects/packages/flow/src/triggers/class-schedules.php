@@ -153,6 +153,31 @@ class Schedules {
 	}
 
 	/**
+	 * The trigger in the catalog that a trigger of a flow is, as in "schedule_weekly" for "schedule_weekly-2".
+	 *
+	 * @param string $id Trigger ID, with a number when the flow has the schedule several times.
+	 * @return string
+	 */
+	public static function base( $id ) {
+		return (string) preg_replace( '/^(' . self::DAILY . '|' . self::WEEKLY . '|' . self::CUSTOM . ')-\d{1,3}$/', '$1', $id );
+	}
+
+	/**
+	 * What two triggers of a flow share when they would start it at the same times. The same as keyOf() in schedules.ts.
+	 *
+	 * @param string $id     Trigger ID.
+	 * @param array  $config Its settings, as stored.
+	 * @return string
+	 */
+	public static function key( $id, $config ) {
+		$base = self::base( $id );
+		if ( ! in_array( $base, array( self::DAILY, self::WEEKLY, self::CUSTOM ), true ) ) {
+			return $id;
+		}
+		return implode( ' ', array( $config['month'] ?? 'any', $config['day'] ?? 'any', $config['weekday'] ?? 'any', $config['time'] ) );
+	}
+
+	/**
 	 * A setting in the form it is stored.
 	 *
 	 * @param mixed $value Raw value.
@@ -186,7 +211,7 @@ class Schedules {
 			return $after + HOUR_IN_SECONDS - 60 * (int) $now->format( 'i' ) - (int) $now->format( 's' );
 		}
 
-		$weekday = $config['weekday'] ?? ( self::WEEKLY === $trigger ? 'monday' : 'any' );
+		$weekday = $config['weekday'] ?? ( self::WEEKLY === self::base( $trigger ) ? 'monday' : 'any' );
 		$month   = $config['month'] ?? 'any';
 		$day     = (string) ( $config['day'] ?? 'any' );
 		$time    = array_map( 'intval', explode( ':', $config['time'] ?? '00:00' ) );
@@ -215,10 +240,14 @@ class Schedules {
 	 *
 	 * @param array $flow     Flow.
 	 * @param bool  $keep_due Leave events that are due but have not run yet, for example when cron is late.
+	 * @param array $before   Triggers it had before the change.
 	 * @return void
 	 */
-	public static function sync( $flow, $keep_due = false ) {
-		foreach ( array( self::HOURLY, self::DAILY, self::WEEKLY, self::CUSTOM ) as $trigger ) {
+	public static function sync( $flow, $keep_due = false, $before = array() ) {
+		foreach ( array_unique( array_merge( $flow['triggers'], $before ) ) as $trigger ) {
+			if ( ! in_array( self::base( $trigger ), array( self::HOURLY, self::DAILY, self::WEEKLY, self::CUSTOM ), true ) ) {
+				continue;
+			}
 			$args    = array( $flow['id'], $trigger );
 			$wanted  = $flow['enabled'] && in_array( $trigger, $flow['triggers'], true );
 			$next    = $wanted ? self::next( $trigger, $flow['trigger_config'][ $trigger ] ?? array(), time() ) : null;
@@ -261,7 +290,7 @@ class Schedules {
 		self::sync( $flow );
 		Engine::queue_flow(
 			$flow,
-			$trigger,
+			self::base( $trigger ),
 			array(
 				'date'    => wp_date( get_option( 'date_format' ) ),
 				'time'    => wp_date( get_option( 'time_format' ) ),

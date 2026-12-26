@@ -300,7 +300,7 @@ class Flow_Abilities extends Registrar {
 							'type'        => 'array',
 							'minItems'    => 1,
 							'items'       => array( 'type' => 'string' ),
-							'description' => 'Trigger IDs. The flow starts when any one of them happens.',
+							'description' => 'Trigger IDs. The flow starts when any one of them happens. To start it at several times, add a number to a schedule ID, such as schedule_weekly and schedule_weekly-2; the same time twice is saved once.',
 						),
 						'trigger_config' => array(
 							'type'        => 'object',
@@ -845,7 +845,7 @@ class Flow_Abilities extends Registrar {
 				if ( isset( $input['enabled'] ) && (bool) $input['enabled'] !== $flow['enabled'] ) {
 					return false;
 				}
-				if ( ! empty( $input['trigger'] ) && ! in_array( $input['trigger'], $flow['triggers'], true ) ) {
+				if ( ! empty( $input['trigger'] ) && ! in_array( $input['trigger'], array_map( array( Schedules::class, 'base' ), $flow['triggers'] ), true ) ) {
 					return false;
 				}
 				if ( ! empty( $input['action'] ) && ! in_array( $input['action'], wp_list_pluck( $flow['steps'], 'type' ), true ) ) {
@@ -1202,14 +1202,14 @@ class Flow_Abilities extends Registrar {
 
 		$triggers = Catalog::triggers();
 		foreach ( $flow['triggers'] as $trigger_id ) {
-			if ( ! isset( $triggers[ $trigger_id ] ) ) {
+			if ( ! Catalog::trigger( $trigger_id, $triggers ) ) {
 				/* translators: %s: trigger ID */
 				return new WP_Error( 'jetpack_flow_invalid_trigger', sprintf( __( 'Unknown trigger "%s". Call jetpack-flow/get-flow-catalog with kind "triggers" to list trigger IDs.', 'jetpack-flow-pkg' ), $trigger_id ) );
 			}
 		}
 
 		foreach ( $flow['trigger_config'] as $trigger_id => $config ) {
-			$fields = array_column( $triggers[ $trigger_id ]['fields'] ?? array(), null, 'name' );
+			$fields = array_column( Catalog::trigger( $trigger_id, $triggers )['fields'] ?? array(), null, 'name' );
 			foreach ( (array) $config as $name => $value ) {
 				if ( ! in_array( $trigger_id, $flow['triggers'], true ) ) {
 					break;
@@ -1284,7 +1284,7 @@ class Flow_Abilities extends Registrar {
 				static function ( $trigger_id ) use ( $triggers, $flow ) {
 					return array(
 						'id'     => $trigger_id,
-						'label'  => Post_Triggers::label( $trigger_id, $flow, $triggers[ $trigger_id ]['label'] ?? $trigger_id ),
+						'label'  => Post_Triggers::label( $trigger_id, $flow, Catalog::trigger( $trigger_id, $triggers )['label'] ?? $trigger_id ),
 						'config' => (object) ( $flow['trigger_config'][ $trigger_id ] ?? array() ),
 					);
 				},

@@ -100,7 +100,7 @@ class Flow_Store {
 			$name = Planner::suggest_name( $clean );
 		}
 		if ( '' === $name ) {
-			$name = Triggers\Post_Triggers::label( $clean['triggers'][0], $clean, Catalog::triggers()[ $clean['triggers'][0] ]['label'] );
+			$name = Triggers\Post_Triggers::label( $clean['triggers'][0], $clean, Catalog::trigger( $clean['triggers'][0] )['label'] );
 		}
 
 		$post = array(
@@ -133,7 +133,7 @@ class Flow_Store {
 		);
 		// One meta row per trigger, so a meta query on any one of them finds the flow.
 		delete_post_meta( $saved, Flow_Post_Type::META_TRIGGER );
-		foreach ( $clean['triggers'] as $trigger_id ) {
+		foreach ( array_unique( array_map( array( Triggers\Schedules::class, 'base' ), $clean['triggers'] ) ) as $trigger_id ) {
 			add_post_meta( $saved, Flow_Post_Type::META_TRIGGER, $trigger_id );
 		}
 
@@ -147,7 +147,7 @@ class Flow_Store {
 
 		$flow = self::get( $saved );
 		if ( $flow ) {
-			Triggers\Schedules::sync( $flow );
+			Triggers\Schedules::sync( $flow, false, $before['triggers'] ?? array() );
 		}
 		return $flow ? $flow + array( 'missing' => $missing ) : self::not_found();
 	}
@@ -291,7 +291,7 @@ class Flow_Store {
 		$trigger_ids = array();
 		foreach ( (array) ( $flow['triggers'] ?? array() ) as $trigger_id ) {
 			$trigger_id = sanitize_key( (string) $trigger_id );
-			if ( isset( $triggers[ $trigger_id ] ) && ! in_array( $trigger_id, $trigger_ids, true ) ) {
+			if ( Catalog::trigger( $trigger_id, $triggers ) && ! in_array( $trigger_id, $trigger_ids, true ) ) {
 				$trigger_ids[] = $trigger_id;
 			}
 		}
@@ -301,12 +301,19 @@ class Flow_Store {
 
 		$given          = is_array( $flow['trigger_config'] ?? null ) ? $flow['trigger_config'] : array();
 		$trigger_config = array();
-		foreach ( $trigger_ids as $trigger_id ) {
-			foreach ( $triggers[ $trigger_id ]['fields'] ?? array() as $field ) {
+		$keys           = array();
+		foreach ( $trigger_ids as $i => $trigger_id ) {
+			foreach ( Catalog::trigger( $trigger_id, $triggers )['fields'] ?? array() as $field ) {
 				$value = Triggers\Schedules::clean( $given[ $trigger_id ][ $field['name'] ] ?? '', $field );
 
 				$trigger_config[ $trigger_id ][ $field['name'] ] = $value ?? $field['default'];
 			}
+			$key = Triggers\Schedules::key( $trigger_id, $trigger_config[ $trigger_id ] ?? array() );
+			if ( in_array( $key, $keys, true ) ) {
+				// Two schedules for the same times would run the flow twice.
+				unset( $trigger_ids[ $i ], $trigger_config[ $trigger_id ] );
+			}
+			$keys[] = $key;
 		}
 
 		$steps = array();
@@ -337,7 +344,7 @@ class Flow_Store {
 		return array(
 			'name'           => sanitize_text_field( $flow['name'] ?? '' ),
 			'enabled'        => ! empty( $flow['enabled'] ),
-			'triggers'       => $trigger_ids,
+			'triggers'       => array_values( $trigger_ids ),
 			'trigger_config' => $trigger_config,
 			'steps'          => $steps,
 		);

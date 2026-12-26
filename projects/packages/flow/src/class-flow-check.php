@@ -34,8 +34,9 @@ class Flow_Check {
 		$triggers = Catalog::triggers();
 		$actions  = Catalog::actions();
 		foreach ( $flow['triggers'] as $id ) {
-			$problem = isset( $triggers[ $id ] ) ? self::unavailable( $id, $triggers[ $id ] ) : self::gone( $id );
-			if ( '' === $problem && Schedules::CUSTOM === $id && ! Schedules::next( $id, $flow['trigger_config'][ $id ] ?? array(), time() ) ) {
+			$trigger = Catalog::trigger( $id, $triggers );
+			$problem = $trigger ? self::unavailable( $id, $trigger ) : self::gone( $id );
+			if ( '' === $problem && Schedules::CUSTOM === Schedules::base( $id ) && ! Schedules::next( $id, $flow['trigger_config'][ $id ] ?? array(), time() ) ) {
 				$problem = __( 'Choose a date that exists. No month has the one you chose.', 'jetpack-flow-pkg' );
 			}
 			if ( '' === $problem ) {
@@ -128,7 +129,8 @@ class Flow_Check {
 		foreach ( $flows as &$flow ) {
 			$parts = array();
 			foreach ( $flow['triggers'] as $id ) {
-				$parts[] = isset( $triggers[ $id ] ) ? self::unavailable( $id, $triggers[ $id ] ) : self::gone( $id );
+				$trigger = Catalog::trigger( $id, $triggers );
+				$parts[] = $trigger ? self::unavailable( $id, $trigger ) : self::gone( $id );
 				$parts[] = $flow['enabled'] ? Post_Triggers::problem( $id, $flow['trigger_config'][ $id ] ?? array() ) : '';
 			}
 			foreach ( $flow['steps'] as $step ) {
