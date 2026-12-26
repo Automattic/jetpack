@@ -589,6 +589,51 @@ class Contact_Form_Block_Test extends BaseTestCase {
 			$supports['background'],
 			'Background support does not match the expected values'
 		);
+		$this->assertContains(
+			Contact_Form_Block::EDITOR_STYLE_HANDLE,
+			$registry->get_registered( 'jetpack/contact-form' )->editor_style_handles,
+			'The editor stylesheet should load in the editor canvas.'
+		);
+	}
+
+	/**
+	 * Test that the editor stylesheet is registered without the editor UI styles it would pull into the canvas.
+	 */
+	public function test_register_editor_style() {
+		$dir = get_temp_dir() . uniqid( 'jp-forms-editor-style-' );
+		wp_mkdir_p( $dir );
+		file_put_contents( "$dir/editor.asset.php", "<?php return array( 'dependencies' => array( 'wp-components', 'wp-block-editor' ), 'version' => 'test' );" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$added_styles = array_values(
+			array_filter(
+				array( 'wp-components', 'wp-block-editor' ),
+				function ( $handle ) {
+					return ! wp_style_is( $handle, 'registered' );
+				}
+			)
+		);
+		foreach ( $added_styles as $handle ) {
+			wp_register_style( $handle, false, array(), '1' );
+		}
+		wp_deregister_style( Contact_Form_Block::EDITOR_STYLE_HANDLE );
+
+		try {
+			Contact_Form_Block::register_editor_style( "$dir/missing" );
+			$this->assertFalse( wp_style_is( Contact_Form_Block::EDITOR_STYLE_HANDLE, 'registered' ), 'Nothing should be registered without built assets.' );
+
+			Contact_Form_Block::register_editor_style( $dir );
+			$style = wp_styles()->registered[ Contact_Form_Block::EDITOR_STYLE_HANDLE ] ?? null;
+
+			$this->assertNotNull( $style, 'The editor stylesheet should be registered.' );
+			$this->assertStringContainsString( 'dist/blocks/editor', $style->src );
+			$this->assertSame( array(), $style->deps );
+		} finally {
+			wp_deregister_style( Contact_Form_Block::EDITOR_STYLE_HANDLE );
+			foreach ( $added_styles as $handle ) {
+				wp_deregister_style( $handle );
+			}
+			unlink( "$dir/editor.asset.php" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
+			rmdir( $dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
+		}
 	}
 
 	/**

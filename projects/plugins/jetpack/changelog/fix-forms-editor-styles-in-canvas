@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Forms: Fix the Form block looking unstyled in the editor when Jetpack's files are served from a CDN.
