@@ -1,6 +1,7 @@
 import { __ } from '@wordpress/i18n';
 import SliderIcon from '../input-range/icon.jsx';
 import defaultSettings from '../shared/settings/index.js';
+import deprecated from './deprecated.js';
 import edit from './edit.jsx';
 import save from './save.jsx';
 
@@ -54,6 +55,7 @@ export const settings = {
 			default: '',
 		},
 	},
+	deprecated,
 	edit,
 	save,
 	supports: {
