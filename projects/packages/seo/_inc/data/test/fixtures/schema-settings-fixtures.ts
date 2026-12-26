@@ -48,7 +48,11 @@ export const makeSchemaSettings = (
 	defaults: {
 		organization: { name: 'Acme Co', description: 'We make things' },
 		localBusiness: structuredClone( EMPTY_LOCAL_BUSINESS_DEFAULTS ),
-		person: { name: 'Acme Co', description: 'We make things' },
+		person: {
+			name: 'Acme Co',
+			description: 'We make things',
+			identifier: 'https://example.com/#person',
+		},
 	},
 	...overrides,
 } );

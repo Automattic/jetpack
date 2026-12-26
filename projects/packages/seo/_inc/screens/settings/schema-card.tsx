@@ -1,3 +1,4 @@
+import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { code } from '@wordpress/icons';
 import { Button, Card, CollapsibleCard, Fieldset, Stack, SwitchControl, Text } from '@wordpress/ui';
@@ -37,6 +38,8 @@ interface Props {
  */
 function SchemaCard( { initialSettings, onSave, disabled = false }: Props ) {
 	const form = useSchemaSettings( initialSettings, onSave );
+	// The collapsed card keeps its fields mounted, so the Person section needs this to know it is shown.
+	const [ isOpen, setIsOpen ] = useState( false );
 	const {
 		siteRepresents,
 		organization,
@@ -105,7 +108,7 @@ function SchemaCard( { initialSettings, onSave, disabled = false }: Props ) {
 	const saveDescriptionId = disabled ? 'jetpack-seo-schema-disabled' : SAVE_ERROR_ID;
 
 	return (
-		<CollapsibleCard.Root defaultOpen={ false }>
+		<CollapsibleCard.Root defaultOpen={ false } onOpenChange={ setIsOpen }>
 			<CollapsibleCard.Header render={ <h2 /> }>
 				<Stack direction="row" justify="space-between" align="center" gap="sm">
 					<Card.Title>
@@ -160,6 +163,7 @@ function SchemaCard( { initialSettings, onSave, disabled = false }: Props ) {
 							{ isPerson ? (
 								<PersonSection
 									form={ form }
+									isVisible={ isOpen }
 									disabled={ disabled }
 									disabledReasonId={ disabled ? 'jetpack-seo-schema-disabled' : undefined }
 								/>

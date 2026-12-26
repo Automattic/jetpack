@@ -4,6 +4,7 @@ import { __ } from '@wordpress/i18n';
 import { Button, InputControl, Stack, Text, TextareaControl } from '@wordpress/ui';
 import clsx from 'clsx';
 import { normalizeProfileUrl } from '../../../data/schema-settings-utils';
+import { useGravatarProfile } from '../../../data/use-gravatar-profile';
 import ImageField from '../image-field';
 import ProfileUrlList, { hasProfileUrlErrors } from './profile-url-list';
 import styles from './style.module.scss';
@@ -12,10 +13,13 @@ import type { FC } from 'react';
 
 const saveLabel = __( 'Save', 'jetpack-seo' );
 const SAVE_ERROR_ID = 'jetpack-seo-settings-person-save-error';
+const FILL_LABEL_ID = 'jetpack-seo-settings-person-identifier-fill';
 
 interface Props {
 	/** The schema-settings form controller, owned by the Schema card group. */
 	form: SchemaSettingsForm;
+	/** Whether the section is on screen, which is when the Gravatar profile is looked up. */
+	isVisible: boolean;
 	disabled?: boolean;
 	disabledReasonId?: string;
 }
@@ -25,12 +29,14 @@ interface Props {
  *
  * @param props                  - Component props.
  * @param props.form             - The shared schema-settings form controller.
+ * @param props.isVisible        - Whether the section is on screen.
  * @param props.disabled         - Whether editing is disabled.
  * @param props.disabledReasonId - ID of the explanation for disabled editing.
  * @return The Person settings form.
  */
-const PersonSection: FC< Props > = ( { form, disabled = false, disabledReasonId } ) => {
+const PersonSection: FC< Props > = ( { form, isVisible, disabled = false, disabledReasonId } ) => {
 	const { person, personDefaults, isSaving, isPersonDirty, setPersonField, savePerson } = form;
+	const gravatar = useGravatarProfile( isVisible && ! disabled );
 	const { name, description, sameAs, image, identifier = '' } = person;
 	const hasIdentifierError =
 		Boolean( identifier.trim() ) &&
@@ -72,25 +78,54 @@ const PersonSection: FC< Props > = ( { form, disabled = false, disabledReasonId 
 				disabled={ disabled || isSaving }
 			/>
 
-			<div className={ clsx( { [ styles.fieldError ]: hasIdentifierError } ) }>
-				<InputControl
-					label={ __( 'Person identifier (@id)', 'jetpack-seo' ) }
-					type="url"
-					placeholder="https://example.com/about/#person"
-					description={
-						hasIdentifierError
-							? __( 'Enter a valid URL that starts with http:// or https://.', 'jetpack-seo' )
-							: __(
-									'Use the same URL on each site that represents you. Leave blank to use an identifier based on this site’s address.',
-									'jetpack-seo'
-								)
-					}
-					aria-invalid={ hasIdentifierError }
-					value={ identifier }
-					onValueChange={ next => setPersonField( { identifier: next } ) }
-					disabled={ disabled || isSaving }
-				/>
-			</div>
+			<Stack direction="column" gap="md">
+				<div className={ clsx( { [ styles.fieldError ]: hasIdentifierError } ) }>
+					<InputControl
+						label={ __( 'Person identifier (@id)', 'jetpack-seo' ) }
+						type="url"
+						placeholder={ personDefaults.identifier }
+						description={
+							hasIdentifierError
+								? __( 'Enter a valid URL that starts with http:// or https://.', 'jetpack-seo' )
+								: __(
+										'Use the same URL on each site that represents you. Leave blank to use this site’s address.',
+										'jetpack-seo'
+									)
+						}
+						aria-invalid={ hasIdentifierError }
+						value={ identifier }
+						onValueChange={ next => setPersonField( { identifier: next } ) }
+						disabled={ disabled || isSaving }
+					/>
+				</div>
+				{ /* Same look as the title-part buttons in title-structure-field.tsx; each replaces the field. */ }
+				<Stack direction="column" gap="xs">
+					<Text variant="body-sm" className={ styles.muted } id={ FILL_LABEL_ID }>
+						{ __( 'Fill in with', 'jetpack-seo' ) }
+					</Text>
+					<Stack
+						direction="row"
+						gap="xs"
+						wrap="wrap"
+						role="group"
+						aria-labelledby={ FILL_LABEL_ID }
+					>
+						{ [ gravatar, personDefaults.identifier ].filter( Boolean ).map( url => (
+							<Button
+								key={ url }
+								variant="outline"
+								tone="neutral"
+								size="small"
+								disabled={ disabled || isSaving }
+								aria-describedby={ disabled ? disabledReasonId : undefined }
+								onClick={ () => setPersonField( { identifier: url } ) }
+							>
+								{ url.replace( /^https?:\/\//, '' ) }
+							</Button>
+						) ) }
+					</Stack>
+				</Stack>
+			</Stack>
 
 			<ImageField
 				title={ __( 'Person image', 'jetpack-seo' ) }

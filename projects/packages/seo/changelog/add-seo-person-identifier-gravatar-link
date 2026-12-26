@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Schema: Offer the signed-in user's public Gravatar profile and the site address as one-click Person identifiers.
