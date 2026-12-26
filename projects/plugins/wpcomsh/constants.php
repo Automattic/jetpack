@@ -41,5 +41,8 @@ define( 'LEGACY_200GB_CUTOFF_DATE', '2023-07-20' );
 // Keep in sync with WordPress.com's .config/constants.php.
 define( 'WPCOM_LAUNCHPAD_NO_GUIDANCE_CUTOFF_BLOG_ID', 258712000 );
 
+// WP Cloud client that hosts WordPress.com Atomic sites (see wpcomsh-loader.php for the others).
+define( 'WPCOMSH_WPCOM_ATOMIC_CLIENT_ID', 2 );
+
 // Disable dupe comments for the MovableType Importer.
 define( 'WP_MT_IMPORT_ALLOW_DUPE_COMMENTS', false );
