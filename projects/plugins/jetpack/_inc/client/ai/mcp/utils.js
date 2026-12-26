@@ -211,13 +211,17 @@ export function isRemoteAbilityEnabled(
 }
 
 /**
- * Default remote access, matching the server: on only when every ordinary tool in the
- * category is on. Tools that require opt-in don't count either way.
+ * Default remote access. Uses the WordPress.com value when it sends one; otherwise on only
+ * when every ordinary tool in the category is on (tools requiring opt-in don't count).
  *
- * @param {Array<[string, object]>} scopedTools - Tools in the Read or Write category.
+ * @param {Array<[string, object]>} scopedTools     - Tools in the Read or Write category.
+ * @param {boolean}                 [serverDefault] - `remote_defaults` value for the category.
  * @return {boolean} Whether unsaved remote abilities are enabled.
  */
-export function getRemoteAbilitiesDefaultEnabled( scopedTools ) {
+export function getRemoteAbilitiesDefaultEnabled( scopedTools, serverDefault ) {
+	if ( typeof serverDefault === 'boolean' ) {
+		return serverDefault;
+	}
 	const ordinaryTools = getOrdinaryTools( scopedTools );
 	return ordinaryTools.length > 0 && ordinaryTools.every( ( [ , tool ] ) => tool.enabled );
 }

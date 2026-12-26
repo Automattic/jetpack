@@ -166,8 +166,8 @@ export default function McpHub( {
 	const savedRemoteGroups = getSiteRemoteGroups( mcpAbilities ?? {}, blogId );
 	const remoteTools = { read: [], write: [] };
 	const remoteDefaults = {
-		read: getRemoteAbilitiesDefaultEnabled( readTools ),
-		write: getRemoteAbilitiesDefaultEnabled( writeTools ),
+		read: getRemoteAbilitiesDefaultEnabled( readTools, mcpAbilities?.remote_defaults?.read ),
+		write: getRemoteAbilitiesDefaultEnabled( writeTools, mcpAbilities?.remote_defaults?.write ),
 	};
 	for ( const ability of remoteAbilities?.abilities ?? [] ) {
 		const annotations = ability.meta?.annotations;
