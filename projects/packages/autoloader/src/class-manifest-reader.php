@@ -62,9 +62,17 @@ class Manifest_Reader {
 			return;
 		}
 
-		foreach ( $manifest as $key => $data ) {
+		// Taking the manifest whole lets opcache's immutable copy back the map instead of a per-request copy.
+		if ( empty( $path_map ) ) {
+			$path_map = $manifest;
+			return;
+		}
+
+		// A key not yet in the map always wins, so only shared keys need a version comparison.
+		foreach ( array_intersect_key( $manifest, $path_map ) as $key => $data ) {
 			$this->register_record( $key, $data, $path_map );
 		}
+		$path_map += $manifest;
 	}
 
 	/**
