@@ -9,6 +9,7 @@ import { useState } from 'react';
 /**
  * Internal dependencies
  */
+import { dayAfter, routeEdgeDataStart } from '../../../tests/js/edge-data-start-test-utils';
 import { POST_HIGHLIGHTS_METRICS_FILTER, type PostHighlightsMetric } from '../metric';
 import { getPostHighlightsMetrics } from '../metrics';
 import PostDetailHighlights from '../render';
@@ -18,7 +19,7 @@ jest.mock( '@wordpress/api-fetch', () => jest.fn() );
 // WidgetRoot reads URL search params as a fallback for report params; outside a matched route the real hook warns and throws.
 jest.mock( '@wordpress/route', () => jest.requireActual( '../../test-utils' ).mockWordPressRoute );
 
-const mockApiFetch = apiFetch as unknown as jest.Mock;
+const mockApiFetch = jest.fn();
 
 const STATS_POST_RESPONSE = {
 	data: [ [ '2026-07-01', 1234 ] ],
@@ -102,6 +103,7 @@ describe( 'PostDetailHighlights', () => {
 		jest.useFakeTimers();
 		queryClient.clear();
 		mockApiFetch.mockReset();
+		routeEdgeDataStart( apiFetch as unknown as jest.Mock, mockApiFetch );
 		setSections( [ 'traffic', 'ai' ] );
 	} );
 
@@ -263,6 +265,38 @@ describe( 'PostDetailHighlights', () => {
 		await waitFor( () => expect( tile( 'AI bots' ) ).toHaveTextContent( /7$/ ) );
 		expect( tile( 'Other bots' ) ).toHaveTextContent( /9$/ );
 		expect( tile( 'Views' ) ).toHaveTextContent( /—$/ );
+	} );
+
+	it( 'shows a dash, not 0%, on a source with no requests when the edge logs start inside the comparison period', async () => {
+		jest.setSystemTime( new Date( '2026-07-10T12:00:00Z' ) );
+		const reportParams = getDefaultQueryParams( true, 'last-7-days' );
+		mockApiFetch.mockImplementation( ( { path }: { path: string } ) =>
+			Promise.resolve(
+				path.includes( 'ua-queries' )
+					? [
+							{
+								url: '/2026/07/01/hello/',
+								ts: `${ reportParams.from.slice( 0, 10 ) } 00:00:00`,
+								blocked_requests: '0',
+								human_requests: '0',
+								ai_requests: '7',
+								other_requests: '0',
+							},
+						]
+					: STATS_POST_RESPONSE
+			)
+		);
+		routeEdgeDataStart(
+			apiFetch as unknown as jest.Mock,
+			mockApiFetch,
+			dayAfter( reportParams.compare_from )
+		);
+
+		render(
+			<PostDetailHighlights attributes={ { reportParams: { ...reportParams, post_id: '779' } } } />
+		);
+
+		await waitFor( () => expect( tile( 'Other bots' ) ).toHaveTextContent( /0—$/ ) );
 	} );
 
 	it( 'drops the previous range’s bot figures for a range the edge cannot serve, and says why', async () => {

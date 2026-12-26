@@ -9,6 +9,7 @@ import { mergeStatsTopAiUrlsComparisonRows } from '../processing/stats';
 import { statsAiUrlRequestsQuery, statsTopAiUrlsQuery } from '../queries/stats-top-ai-urls-query';
 import { hasComparisonEnabled } from '../utils/search';
 import { withoutComparison } from '../utils/without-comparison';
+import { useEdgeDataStart } from './use-edge-data-start';
 import { getStatsQueryEnabled, useStatsQuery } from './use-stats-query';
 import { useStatsReport } from './use-stats-report';
 import type { UseStatsOptions } from './use-stats-report';
@@ -51,10 +52,17 @@ export function useStatsTopAiUrls( params: StatsTopAiUrlsParams, options?: UseSt
 	};
 	const comparison = useStatsQuery( comparisonQueryOptions, options );
 	const comparisonQueryEnabled = !! getStatsQueryEnabled( comparisonQueryOptions, options );
+	const { comparisonCoverage } = useEdgeDataStart(
+		params,
+		options?.enabled !== false && comparisonEnabled
+	);
 	// Withheld while it is the previous list's, as `useReport()` withholds its own. While the new list
-	// loads, the query is off and the placeholder rows keep the changes they were shown with.
+	// loads, the query is off and the placeholder rows keep the changes they were shown with. A period
+	// that starts before the logs do has no change to show.
 	const comparisonData =
-		comparisonQueryEnabled && comparison.isPlaceholderData ? undefined : comparison.data;
+		( comparisonQueryEnabled && comparison.isPlaceholderData ) || comparisonCoverage !== 'covered'
+			? undefined
+			: comparison.data;
 
 	const comparisonRows = useMemo(
 		() => mergeStatsTopAiUrlsComparisonRows( report.primary.data, comparisonData ),
