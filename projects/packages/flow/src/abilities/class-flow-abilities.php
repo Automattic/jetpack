@@ -728,32 +728,22 @@ class Flow_Abilities extends Registrar {
 				'meta'                => $meta( $annotations( true, false, true ) ),
 			),
 			'jetpack-flow/get-runs'               => array(
-				'label'               => __( 'Get flow runs', 'jetpack-flow-pkg' ),
+				'label'               => __( 'Read the log', 'jetpack-flow-pkg' ),
 				'description'         => __(
-					'See what flows did, newest first: the status of each run, and for every step its result, error, the answers it decided, or the condition that skipped it. Use it to check that a flow works, or to explain why it did not. Filter by flow_id. Visitors\' data is left out. Read-only.',
+					'Read the log of what flows did in the past 30 days, newest first: the status of each run, and for every step its result, error, the answers it decided, or the condition that skipped it. Use it to check that a flow works, or to explain why it did not. Filter by flow_id, status (failed, succeeded and so on), after, before, or search for a flow\'s name; total counts all matches, so per_page 1 is enough to count. Visitors\' data is left out. Read-only.',
 					'jetpack-flow-pkg'
 				),
 				'input_schema'        => array(
 					'type'                 => 'object',
 					'default'              => array(),
-					'properties'           => array(
-						'flow_id'  => array(
-							'type'    => 'integer',
-							'minimum' => 1,
-						),
-						'per_page' => array(
-							'type'    => 'integer',
-							'minimum' => 1,
-							'maximum' => 50,
-							'default' => 10,
-						),
-					),
+					'properties'           => Run_Store::filters(),
 					'additionalProperties' => false,
 				),
 				'output_schema'       => array(
 					'type'       => 'object',
 					'properties' => array(
-						'runs' => array(
+						'total' => array( 'type' => 'integer' ),
+						'runs'  => array(
 							'type'  => 'array',
 							'items' => array( 'type' => 'object' ),
 						),
@@ -1191,18 +1181,11 @@ class Flow_Abilities extends Registrar {
 	/**
 	 * Recent runs without the data they carried.
 	 *
-	 * @param array|null $input Optional `flow_id` and `per_page`.
+	 * @param array|null $input Values for Run_Store::filters().
 	 * @return array
 	 */
 	public static function get_runs( $input = null ) {
-		$args = array( 'posts_per_page' => min( 50, max( 1, (int) ( $input['per_page'] ?? 10 ) ) ) );
-		if ( ! empty( $input['flow_id'] ) ) {
-			$args['post_parent'] = (int) $input['flow_id'];
-		}
-		return array(
-			'runs' => array_map( array( Run_Store::class, 'summary' ), Run_Store::query( $args ) ),
-			'note' => self::UNTRUSTED,
-		);
+		return Run_Store::search( (array) $input ) + array( 'note' => self::UNTRUSTED );
 	}
 
 	/**

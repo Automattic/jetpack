@@ -198,16 +198,9 @@ class REST_Controller {
 			'/runs',
 			array(
 				'methods'             => WP_REST_Server::READABLE,
-				'callback'            => array( __CLASS__, 'get_runs' ),
+				'callback'            => static fn( $request ) => rest_ensure_response( Run_Store::search( $request->get_params() ) ),
 				'permission_callback' => $can,
-				'args'                => array(
-					'flow_id' => array( 'type' => 'integer' ),
-					'page'    => array(
-						'type'    => 'integer',
-						'minimum' => 1,
-						'default' => 1,
-					),
-				),
+				'args'                => Run_Store::filters(),
 			)
 		);
 
@@ -266,20 +259,6 @@ class REST_Controller {
 				'permission_callback' => '__return_true', // The long secret in the URL is the credential.
 			)
 		);
-	}
-
-	/**
-	 * Recent runs with their logs. Payloads hold personal data, so only the single-run route returns them.
-	 *
-	 * @param WP_REST_Request $request Request.
-	 * @return \WP_REST_Response
-	 */
-	public static function get_runs( $request ) {
-		$args = array( 'paged' => (int) $request['page'] );
-		if ( $request['flow_id'] ) {
-			$args['post_parent'] = (int) $request['flow_id'];
-		}
-		return rest_ensure_response( array_map( array( Run_Store::class, 'summary' ), Run_Store::query( $args ) ) );
 	}
 
 	/**

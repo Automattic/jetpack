@@ -100,6 +100,106 @@ class Run_Store {
 	}
 
 	/**
+	 * Schema of the filters that search() takes, for the REST API and AI apps.
+	 *
+	 * @return array<string,array>
+	 */
+	public static function filters() {
+		return array(
+			'flow_id'  => array(
+				'type'    => 'integer',
+				'minimum' => 1,
+			),
+			'status'   => array(
+				'type'  => 'array',
+				'items' => array(
+					'type' => 'string',
+					'enum' => array_map( array( __CLASS__, 'short_status' ), self::STATUSES ),
+				),
+			),
+			'after'    => array(
+				'type'        => 'string',
+				'format'      => 'date-time',
+				'description' => 'Only runs that started at this time or later.',
+			),
+			'before'   => array(
+				'type'        => 'string',
+				'format'      => 'date-time',
+				'description' => 'Only runs that started at this time or earlier.',
+			),
+			'search'   => array(
+				'type'        => 'string',
+				'description' => 'Text in the name of the flow.',
+			),
+			'order'    => array(
+				'type'    => 'string',
+				'enum'    => array( 'asc', 'desc' ),
+				'default' => 'desc',
+			),
+			'page'     => array(
+				'type'    => 'integer',
+				'minimum' => 1,
+				'default' => 1,
+			),
+			'per_page' => array(
+				'type'    => 'integer',
+				'minimum' => 1,
+				'maximum' => 100,
+				'default' => 10,
+			),
+		);
+	}
+
+	/**
+	 * The log: summaries of the runs that match.
+	 *
+	 * @param array $filters Values for filters().
+	 * @return array{runs:array[],total:int}
+	 */
+	public static function search( $filters ) {
+		$dates = array();
+		foreach ( array( 'after', 'before' ) as $side ) {
+			if ( ! empty( $filters[ $side ] ) ) {
+				$dates[ $side ] = gmdate( 'Y-m-d H:i:s', (int) strtotime( $filters[ $side ] ) );
+			}
+		}
+		$query = new \WP_Query(
+			array(
+				'post_type'        => self::POST_TYPE,
+				'post_status'      => empty( $filters['status'] ) ? self::STATUSES : array_map( static fn( $status ) => 'flow-' . $status, (array) $filters['status'] ),
+				'post_parent'      => empty( $filters['flow_id'] ) ? '' : (int) $filters['flow_id'],
+				's'                => (string) ( $filters['search'] ?? '' ),
+				'search_columns'   => array( 'post_title' ),
+				'date_query'       => $dates ? array(
+					$dates + array(
+						'column'    => 'post_date_gmt',
+						'inclusive' => true,
+					),
+				) : array(),
+				'orderby'          => 'ID',
+				'order'            => 'asc' === ( $filters['order'] ?? '' ) ? 'ASC' : 'DESC',
+				'paged'            => max( 1, (int) ( $filters['page'] ?? 1 ) ),
+				'posts_per_page'   => min( 100, max( 1, (int) ( $filters['per_page'] ?? 10 ) ) ),
+				'suppress_filters' => true,
+			)
+		);
+		return array(
+			'runs'  => array_map( static fn( $post ) => self::summary( self::from_post( $post ) ), $query->posts ),
+			'total' => (int) $query->found_posts,
+		);
+	}
+
+	/**
+	 * Status without its prefix.
+	 *
+	 * @param string $status Post status.
+	 * @return string
+	 */
+	private static function short_status( $status ) {
+		return str_replace( 'flow-', '', $status );
+	}
+
+	/**
 	 * A run without the data it carried, which is about visitors.
 	 *
 	 * @param array $run Run.
@@ -108,6 +208,7 @@ class Run_Store {
 	public static function summary( $run ) {
 		$run['trigger'] = $run['data']['trigger'];
 		$run['log']     = $run['data']['log'];
+		$run['status']  = self::short_status( $run['status'] );
 		unset( $run['data'] );
 		return $run;
 	}

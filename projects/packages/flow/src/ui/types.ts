@@ -125,6 +125,27 @@ export type Flow = {
 	missing?: { step: number; field: string; message: string }[];
 };
 
+/** What one step of a run did. */
+export type LogEntry = {
+	time: string;
+	step: string;
+	type: string;
+	status: 'succeeded' | 'skipped' | 'stopped' | 'retrying' | 'failed';
+	message: string;
+};
+
+/** One time that a flow ran. */
+export type Run = {
+	id: number;
+	flow_id: number;
+	/** Name of the flow at that time. */
+	name: string;
+	status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
+	trigger: string;
+	created: string;
+	log: LogEntry[];
+};
+
 export type DragPayload =
 	| { kind: 'trigger'; id: string }
 	| { kind: 'action'; id: string }

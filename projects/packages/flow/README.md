@@ -17,7 +17,7 @@ A trigger only saves a run (`Run_Store`) and schedules it; `Runner` executes it 
 - There is no step that runs any ability, because it would need the owner's permissions. Add a step with its own fields instead.
 - The first failure stops the run. Network errors, rate limits and server errors are retried after 1, 5 and 30 minutes. A request that timed out may have been received, so a retry can repeat it.
 - A flow never starts itself, directly or through other flows.
-- Runs are kept for 30 days and listed at `/wp-json/jetpack-flow/v1/runs`.
+- Runs are kept for 30 days. `Run_Store::search()` filters them for the Log tab (`/wp-json/jetpack-flow/v1/runs`) and for AI apps (`jetpack-flow/get-runs`).
 
 Actions report a temporary failure by returning a `WP_Error` whose data has the service's HTTP status in `remote_status`. Add triggers before `init` runs.
 

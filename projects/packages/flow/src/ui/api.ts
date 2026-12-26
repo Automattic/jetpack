@@ -1,5 +1,13 @@
 import apiFetch from '@wordpress/api-fetch';
-import type { Catalog, Connection, Flow, Integration, IntegrationStatus, Option } from './types';
+import type {
+	Catalog,
+	Connection,
+	Flow,
+	Integration,
+	IntegrationStatus,
+	Option,
+	Run,
+} from './types';
 
 const BASE = '/jetpack-flow/v1';
 
@@ -32,6 +40,12 @@ export const planFlow = ( prompt: string, signal?: AbortSignal ) =>
 		method: 'POST',
 		data: { prompt },
 		signal,
+	} );
+
+/** Runs that match, without the data they carried. */
+export const fetchRuns = ( query: Record< string, string > ) =>
+	apiFetch< { runs: Run[]; total: number } >( {
+		path: `${ BASE }/runs?${ new URLSearchParams( query ) }`,
 	} );
 
 /** Ask the server for a short name for a flow. */

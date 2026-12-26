@@ -391,4 +391,26 @@ class Runner_Test extends BaseTestCase {
 
 		$this->assertArrayNotHasKey( 'collected_items', $this->calls[0]['payload'] );
 	}
+
+	/**
+	 * The log finds runs by result and flow, and leaves out what they carried.
+	 */
+	public function test_search_filters_the_log() {
+		$first         = $this->flow( array( array( 'type' => 'probe' ) ) );
+		$second        = $this->flow( array( array( 'type' => 'probe' ) ) );
+		$this->results = array( new \WP_Error( 'bad_config', 'Broken' ), true );
+		$failed        = Runner::queue( $first, 'schedule_daily', array( 'email' => 'ann@example.com' ) );
+		$worked        = Runner::queue( $second, 'schedule_daily', array() );
+		Runner::run( $failed );
+		Runner::run( $worked );
+
+		$found = Run_Store::search( array( 'status' => array( 'failed' ) ) )['runs'];
+		$this->assertSame( array( $failed ), array_column( $found, 'id' ) );
+		$this->assertSame( 'failed', $found[0]['status'] );
+		$this->assertSame( 'Broken', $found[0]['log'][0]['message'] );
+		$this->assertStringNotContainsString( 'ann@example.com', (string) wp_json_encode( $found, JSON_UNESCAPED_SLASHES ) );
+
+		$found = Run_Store::search( array( 'flow_id' => $second['id'] ) )['runs'];
+		$this->assertSame( array( $worked ), array_column( $found, 'id' ) );
+	}
 }

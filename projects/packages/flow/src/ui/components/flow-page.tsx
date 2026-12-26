@@ -8,12 +8,12 @@ import type { ReactNode } from 'react';
 
 type Props = {
 	/** Which tab is active; the edit route counts as the New tab. */
-	tab: 'new' | 'flows' | 'connections';
+	tab: 'new' | 'flows' | 'log' | 'connections';
 	actions?: ReactNode;
 	children: ReactNode;
 };
 
-/** Shared chrome: Jetpack admin header with the New, Flows and Connections tabs, and the Jetpack footer. */
+/** Shared chrome: Jetpack admin header with the tabs, and the Jetpack footer. */
 export function FlowPage( { tab, actions, children }: Props ) {
 	const navigate = useNavigate();
 
@@ -39,6 +39,7 @@ export function FlowPage( { tab, actions, children }: Props ) {
 						<Tabs.List variant="minimal">
 							<Tabs.Tab value="new">{ __( 'New', 'jetpack-flow-pkg' ) }</Tabs.Tab>
 							<Tabs.Tab value="flows">{ __( 'Flows', 'jetpack-flow-pkg' ) }</Tabs.Tab>
+							<Tabs.Tab value="log">{ __( 'Log', 'jetpack-flow-pkg' ) }</Tabs.Tab>
 							<Tabs.Tab value="connections">{ __( 'Connections', 'jetpack-flow-pkg' ) }</Tabs.Tab>
 						</Tabs.List>
 					</div>
