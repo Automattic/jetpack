@@ -2240,4 +2240,83 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		$this->assertSame( $should_queue, ! is_wp_error( $result ) );
 		$this->assertSame( $should_queue, ! empty( XMLRPC_Async_Call::$clients ) );
 	}
+
+	/**
+	 * @return array
+	 */
+	public static function subscription_skip_reason_provider() {
+		return array(
+			'regular post'              => array( array(), null, null ),
+			'opted out via meta'        => array( array( 'meta_input' => array( '_jetpack_dont_email_post_to_subs' => 1 ) ), null, 'dont_email_post_to_subs' ),
+			'non-post post type'        => array( array( 'post_type' => 'page' ), null, 'post_type_not_post' ),
+			'private post'              => array( array( 'post_status' => 'private' ), null, 'private_post' ),
+			'excluded category'         => array( array(), 'jetpack_subscriptions_exclude_these_categories', 'excluded_category' ),
+			'not in allowed categories' => array( array(), 'jetpack_subscriptions_exclude_all_categories_except', 'not_in_allowed_categories' ),
+		);
+	}
+
+	/**
+	 * @param array       $post_args       Arguments for creating the post.
+	 * @param string|null $category_filter Optional category exclusion filter to enable.
+	 * @param string|null $expected_reason Expected skip reason slug, or null when emailed.
+	 * @dataProvider subscription_skip_reason_provider
+	 */
+	#[DataProvider( 'subscription_skip_reason_provider' )]
+	public function test_published_post_flags_include_subscription_skip_reason( $post_args, $category_filter, $expected_reason ) {
+		remove_all_filters( 'jetpack_published_post_flags' );
+		$subscriptions = new Jetpack_Subscriptions();
+
+		$post = self::factory()->post->create_and_get( $post_args );
+		if ( null !== $category_filter ) {
+			$cat_id = self::factory()->category->create( array( 'slug' => 'filtered-cat' ) );
+			if ( 'jetpack_subscriptions_exclude_these_categories' === $category_filter ) {
+				wp_set_post_categories( $post->ID, array( $cat_id ) );
+			}
+			add_filter( $category_filter, static fn() => array( 'filtered-cat' ) );
+		}
+
+		$expected_flags = null === $expected_reason
+			? array( 'send_subscription' => true )
+			: array(
+				'send_subscription'             => false,
+				'send_subscription_skip_reason' => $expected_reason,
+			);
+
+		$this->assertSame( null === $expected_reason, $subscriptions->should_email_post_to_subscribers( $post ) );
+		$this->assertSame( $expected_flags, apply_filters( 'jetpack_published_post_flags', array(), $post ) );
+	}
+
+	/**
+	 * @return array
+	 */
+	public static function subscription_filter_override_provider() {
+		$opted_out = array( 'meta_input' => array( '_jetpack_dont_email_post_to_subs' => 1 ) );
+		$disabled  = array(
+			'send_subscription'             => false,
+			'send_subscription_skip_reason' => 'changed_by_filter',
+		);
+
+		return array(
+			'filter disables send_subscription' => array( array(), false, $disabled ),
+			'filter enables send_subscription'  => array( $opted_out, true, array( 'send_subscription' => true ) ),
+		);
+	}
+
+	/**
+	 * @param array $post_args      Arguments for creating the post.
+	 * @param bool  $override_value Value the third-party filter assigns to send_subscription.
+	 * @param array $expected_flags Expected flags after jetpack_published_post_flags runs.
+	 * @dataProvider subscription_filter_override_provider
+	 */
+	#[DataProvider( 'subscription_filter_override_provider' )]
+	public function test_published_post_flags_reconcile_subscription_filter_override( $post_args, $override_value, $expected_flags ) {
+		remove_all_filters( 'jetpack_published_post_flags' );
+		new Jetpack_Subscriptions();
+
+		add_filter( 'jetpack_published_post_flags', static fn( $flags ) => array_merge( $flags, array( 'send_subscription' => $override_value ) ), 20 );
+
+		$post = self::factory()->post->create_and_get( $post_args );
+
+		$this->assertSame( $expected_flags, apply_filters( 'jetpack_published_post_flags', array(), $post ) );
+	}
 }
