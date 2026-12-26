@@ -13,8 +13,8 @@ import { connection, list, payment, starEmpty, tool } from '@wordpress/icons';
 import {
 	Card,
 	ButtonLink,
+	Meter,
 	Notice,
-	Progress,
 	Skeleton,
 	Stack,
 	Text,
@@ -130,9 +130,6 @@ function RequestsMeter( { usage } ) {
 	// One translatable sentence for screen readers; the visible value/limit
 	// pair and the meter are its visual restatements.
 	const srSummary = usageSummary( usage );
-	// normalizeUsage floors availability at 0 and it can never exceed the
-	// limit, so the ratio needs no clamping here.
-	const meterValue = ( usage.requestsAvailable / usage.requestsLimit ) * 100;
 
 	return (
 		<>
@@ -163,15 +160,16 @@ function RequestsMeter( { usage } ) {
 				// The bar only restates the visible numbers, so it is
 				// decorative — screen readers get "8 of 20" from the text
 				// (VoiceOver reads a named bar's label and percent again).
-				<Progress.Root
+				<Meter.Root
 					aria-hidden="true"
 					className="jetpack-ai-overview__meter"
-					value={ meterValue }
+					value={ usage.requestsAvailable }
+					max={ usage.requestsLimit }
 				>
-					<Progress.Track className="jetpack-ai-overview__meter-track">
-						<Progress.Indicator color="var(--wpds-color-foreground-interactive-brand)" />
-					</Progress.Track>
-				</Progress.Root>
+					<Meter.Track>
+						<Meter.Indicator tone="brand" />
+					</Meter.Track>
+				</Meter.Root>
 			) }
 		</>
 	);
