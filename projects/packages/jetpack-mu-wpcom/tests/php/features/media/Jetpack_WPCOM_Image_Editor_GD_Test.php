@@ -168,7 +168,6 @@ class Jetpack_WPCOM_Image_Editor_GD_Test extends \WorDBless\BaseTestCase {
 		$this->assertSame( 'image_memory_exceeded', $large->get_error_code() );
 		$this->assertSame( $large, $later );
 		$this->assertSame( $large, $editor->resize( 4, 4 ) );
-		$this->assertSame( array(), $editor->multi_resize( array( 'small' => array( 'width' => 4 ) ) ) );
 		$this->assertFalse( apply_filters( 'wp_save_image_editor_file', null, 'image.jpeg', $editor, 'image/jpeg', 1 ) );
 	}
 
@@ -237,6 +236,40 @@ class Jetpack_WPCOM_Image_Editor_GD_Test extends \WorDBless\BaseTestCase {
 		ini_set( 'memory_limit', $limit ); // phpcs:ignore WordPress.PHP.IniSet.memory_limit_Disallowed
 
 		$this->assertInstanceOf( WP_Error::class, $result );
+	}
+
+	/**
+	 * Core opens the saved PNG to create sub-sizes, which takes more memory than the crop.
+	 */
+	public function test_refuses_a_png_crop_that_fits_only_without_sub_sizes() {
+		$source = $this->temp_path( 'png' );
+		imagepng( imagecreatetruecolor( 32, 48 ), $source );
+		$editor = wp_get_image_editor( $source );
+		$limit  = $this->leave_64_mb_of_memory();
+		add_filter( 'intermediate_image_sizes', '__return_empty_array' );
+		$without_sub_sizes = $editor->crop( 0, 0, 3000, 3000 );
+		remove_filter( 'intermediate_image_sizes', '__return_empty_array' );
+		$with_sub_sizes = $editor->crop( 0, 0, 3000, 3000 );
+		ini_set( 'memory_limit', $limit ); // phpcs:ignore WordPress.PHP.IniSet.memory_limit_Disallowed
+
+		$this->assertTrue( $without_sub_sizes );
+		$this->assertInstanceOf( WP_Error::class, $with_sub_sizes );
+	}
+
+	/**
+	 * Core retries an upload that crashes here, but a refusal would leave it without sub-sizes.
+	 */
+	public function test_never_refuses_the_exif_rotation() {
+		add_filter( 'wp_image_maybe_exif_rotate', fn() => 6 );
+		$editor = wp_get_image_editor( $this->jpeg() );
+		$limit  = $this->leave_64_mb_of_memory();
+		$this->set_editor_size( $editor, 5000, 5000 );
+		$rotated = $editor->maybe_exif_rotate();
+		$crop    = $editor->crop( 0, 0, 5000, 5000 );
+		ini_set( 'memory_limit', $limit ); // phpcs:ignore WordPress.PHP.IniSet.memory_limit_Disallowed
+
+		$this->assertTrue( $rotated );
+		$this->assertInstanceOf( WP_Error::class, $crop );
 	}
 
 	/**

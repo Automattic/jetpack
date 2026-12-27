@@ -37,6 +37,13 @@ class Jetpack_WPCOM_Image_Editor_GD extends WP_Image_Editor_GD {
 	private $memory_error = null;
 
 	/**
+	 * Whether the image is being turned upright from its EXIF data, which is never refused.
+	 *
+	 * @var bool
+	 */
+	private $is_exif_rotating = false;
+
+	/**
 	 * Whether an edit was refused, which leaves the image without the changes the user asked for.
 	 *
 	 * @return bool
@@ -58,13 +65,16 @@ class Jetpack_WPCOM_Image_Editor_GD extends WP_Image_Editor_GD {
 	}
 
 	/**
-	 * Creates a sub-size, unless an earlier edit was refused: core ignores a failed EXIF rotation, so it would be sideways.
+	 * Turns the image upright without the memory check: core retries an upload that crashes here, but not one that is refused.
 	 *
-	 * @param array $size_data Width, height and crop.
-	 * @return array|WP_Error
+	 * @return bool|WP_Error
 	 */
-	public function make_subsize( $size_data ) {
-		return $this->memory_error ?? parent::make_subsize( $size_data );
+	public function maybe_exif_rotate() {
+		$this->is_exif_rotating = true;
+		$result                 = parent::maybe_exif_rotate();
+		$this->is_exif_rotating = false;
+
+		return $result;
 	}
 
 	/**
@@ -127,11 +137,13 @@ class Jetpack_WPCOM_Image_Editor_GD extends WP_Image_Editor_GD {
 	 */
 	private function check_memory( $width, $height ) {
 		$limit = wp_convert_hr_to_bytes( ini_get( 'memory_limit' ) );
-		if ( null === $this->memory_error && $limit > 0 ) {
+		if ( null === $this->memory_error && ! $this->is_exif_rotating && $limit > 0 ) {
 			// GD allocates each row separately, at 4 bytes a pixel, and PHP rounds large rows up to 4 KB pages.
 			$needed = $height * ceil( $width * 4 / ( 4 * KB_IN_BYTES ) ) * 4 * KB_IN_BYTES;
 			// Editing a palette image makes it true color, and rotating or saving that takes another bitmap.
-			$needed *= imageistruecolor( $this->image ) ? 1 : 2;
+			// Opening a saved PNG, which core does to create sub-sizes, takes about two as well.
+			$is_reopened_png = 'image/png' === $this->mime_type && get_intermediate_image_sizes();
+			$needed         *= $is_reopened_png || ! imageistruecolor( $this->image ) ? 2 : 1;
 
 			// Not memory_get_usage( true ): it counts freed rows of an earlier edit's bitmap, which PHP reuses.
 			if ( $needed + self::MEMORY_HEADROOM > $limit - memory_get_usage() ) {
