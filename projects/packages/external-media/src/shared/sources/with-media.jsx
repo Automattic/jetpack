@@ -203,7 +203,9 @@ export default function withMedia( mediaSource = MediaSource.Unknown, mediaOptio
 				} )
 					.then( result => {
 						// If we don't have media available, we should show an error instead of crashing the editor.
-						if ( result.media === undefined ) {
+						if ( ! Array.isArray( result?.media ) ) {
+							// Stop infinite scroll from requesting the failed page again.
+							this.setState( { nextHandle: false } );
 							throw { code: 'internal_server_error' };
 						}
 						this.setState( {
