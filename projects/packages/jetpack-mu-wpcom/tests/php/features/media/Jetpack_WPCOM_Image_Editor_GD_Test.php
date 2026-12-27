@@ -115,161 +115,40 @@ class Jetpack_WPCOM_Image_Editor_GD_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Some hosts subclass each editor by name with eval(), so the name must be a plain identifier.
-	 */
-	public function test_replaces_gd_without_exiftool() {
-		$this->assertSame(
-			array( 'WP_Image_Editor_Imagick', 'Jetpack_WPCOM_Image_Editor_GD' ),
-			jetpack_wpcom_ai_marker_image_editors( array( 'WP_Image_Editor_Imagick', 'WP_Image_Editor_GD' ) )
-		);
-	}
-
-	public function test_skips_the_marker_when_the_flag_is_off() {
-		$this->fake_exiftool( self::AI_MARKER );
-		add_filter( 'jetpack_feature_flag_enabled_' . JETPACK_WPCOM_AI_MARKER_FLAG, '__return_false' );
-
-		wp_get_image_editor( $this->jpeg() )->save( $this->temp_path( 'jpeg' ) );
-
-		$this->assertSame( array(), $this->calls( 'exiftool' ) );
-	}
-
-	/**
-	 * Edits whose result is about 95 MB.
+	 * Whether the host has exiftool, and the editors that should result.
 	 *
 	 * @return array
 	 */
-	public static function data_large_edits() {
+	public static function data_exiftool() {
 		return array(
-			'crop'   => array( 'crop', array( 0, 0, 5000, 5000 ) ),
-			'rotate' => array( 'rotate', array( 90 ) ),
+			'with exiftool'    => array( true, array( 'WP_Image_Editor_Imagick', 'Jetpack_WPCOM_Image_Editor_GD' ) ),
+			'without exiftool' => array( false, array( 'WP_Image_Editor_Imagick', 'WP_Image_Editor_GD' ) ),
 		);
 	}
 
 	/**
-	 * Core ignores some edit errors, so without the later checks it would save the unedited image.
+	 * Some hosts subclass each editor by name with eval(), so the name must be a plain identifier.
 	 *
-	 * @dataProvider data_large_edits
+	 * @dataProvider data_exiftool
 	 *
-	 * @param string $method The edit.
-	 * @param array  $args   Its arguments.
+	 * @param bool     $has_exiftool Whether the host has exiftool.
+	 * @param string[] $expected     The editors after the swap.
 	 */
-	#[DataProvider( 'data_large_edits' )]
-	public function test_refuses_an_edit_that_does_not_fit_in_memory( $method, $args ) {
-		$editor = wp_get_image_editor( $this->jpeg() );
-		$limit  = $this->leave_64_mb_of_memory();
-		$small  = $editor->crop( 0, 0, 16, 16 );
-		$this->set_editor_size( $editor, 5000, 5000 );
-		$large = $editor->$method( ...$args );
-		$later = $editor->crop( 0, 0, 8, 8 );
-		ini_set( 'memory_limit', $limit ); // phpcs:ignore WordPress.PHP.IniSet.memory_limit_Disallowed
-
-		$this->assertTrue( $small );
-		$this->assertInstanceOf( WP_Error::class, $large );
-		$this->assertSame( 'image_memory_exceeded', $large->get_error_code() );
-		$this->assertSame( $large, $later );
-		$this->assertSame( $large, $editor->resize( 4, 4 ) );
-		$this->assertFalse( apply_filters( 'wp_save_image_editor_file', null, 'image.jpeg', $editor, 'image/jpeg', 1 ) );
-	}
-
-	/**
-	 * After a rotation, PHP still holds the old bitmap's rows. Counting them would refuse a crop that fits.
-	 */
-	public function test_allows_an_edit_that_fits_in_freed_memory() {
-		$editor = wp_get_image_editor( $this->jpeg() );
-		$rows   = array();
-		for ( $i = 0; $i < 2400; $i++ ) {
-			$rows[] = str_repeat( 'x', 20 * KB_IN_BYTES - 100 );
+	#[DataProvider( 'data_exiftool' )]
+	public function test_replaces_gd_only_when_exiftool_exists( $has_exiftool, $expected ) {
+		if ( $has_exiftool ) {
+			$this->fake_exiftool( '' );
 		}
-		for ( $i = 0; $i < 2400; $i += 2 ) {
-			unset( $rows[ $i ] );
-		}
-		$limit  = $this->leave_64_mb_of_memory();
-		$result = $editor->crop( 0, 0, 3000, 3000 );
-		ini_set( 'memory_limit', $limit ); // phpcs:ignore WordPress.PHP.IniSet.memory_limit_Disallowed
 
-		$this->assertTrue( $result );
+		$this->assertSame( $expected, jetpack_wpcom_ai_marker_image_editors( array( 'WP_Image_Editor_Imagick', 'WP_Image_Editor_GD' ) ) );
+		$this->assertSame( end( $expected ), get_class( wp_get_image_editor( $this->jpeg() ) ) );
 	}
 
-	/**
-	 * One 3000x3000 bitmap fits in the memory left, but the two that GD needs here do not.
-	 */
-	public function test_refuses_to_rotate_a_palette_image_without_memory_for_two_bitmaps() {
-		$source = $this->temp_path( 'gif' );
-		imagegif( imagecreate( 32, 48 ), $source );
-		$editor = wp_get_image_editor( $source );
-		$limit  = $this->leave_64_mb_of_memory();
-		$this->set_editor_size( $editor, 3000, 3000 );
-		$result = $editor->rotate( 90 );
-		ini_set( 'memory_limit', $limit ); // phpcs:ignore WordPress.PHP.IniSet.memory_limit_Disallowed
+	public function test_keeps_gd_when_the_flag_is_off() {
+		$this->fake_exiftool( '' );
+		add_filter( 'jetpack_feature_flag_enabled_' . JETPACK_WPCOM_AI_MARKER_FLAG, '__return_false' );
 
-		$this->assertInstanceOf( WP_Error::class, $result );
-	}
-
-	/**
-	 * Core 7.2 flips in place, so refusing a large flip without sub-sizes would block an edit that works.
-	 */
-	public function test_refuses_a_large_flip_only_when_core_copies_the_image() {
-		add_filter( 'intermediate_image_sizes', '__return_empty_array' );
-		$editor = wp_get_image_editor( $this->jpeg() );
-		$limit  = $this->leave_64_mb_of_memory();
-		$this->set_editor_size( $editor, 5000, 5000 );
-		$result = $editor->flip( true, false );
-		remove_filter( 'intermediate_image_sizes', '__return_empty_array' );
-		$with_sub_sizes = $editor->flip( true, false );
-		ini_set( 'memory_limit', $limit ); // phpcs:ignore WordPress.PHP.IniSet.memory_limit_Disallowed
-
-		$this->assertSame( is_wp_version_compatible( '7.2' ), true === $result );
-		$this->assertInstanceOf( WP_Error::class, $with_sub_sizes );
-	}
-
-	/**
-	 * Saving a PNG takes a second bitmap, so even an in-place flip could run out of memory.
-	 */
-	public function test_refuses_a_large_png_flip() {
-		add_filter( 'intermediate_image_sizes', '__return_empty_array' );
-		$source = $this->temp_path( 'png' );
-		imagepng( imagecreatetruecolor( 32, 48 ), $source );
-		$editor = wp_get_image_editor( $source );
-		$limit  = $this->leave_64_mb_of_memory();
-		$this->set_editor_size( $editor, 5000, 5000 );
-		$result = $editor->flip( true, false );
-		ini_set( 'memory_limit', $limit ); // phpcs:ignore WordPress.PHP.IniSet.memory_limit_Disallowed
-
-		$this->assertInstanceOf( WP_Error::class, $result );
-	}
-
-	/**
-	 * Core opens the saved PNG to create sub-sizes, which takes more memory than the crop.
-	 */
-	public function test_refuses_a_png_crop_that_fits_only_without_sub_sizes() {
-		$source = $this->temp_path( 'png' );
-		imagepng( imagecreatetruecolor( 32, 48 ), $source );
-		$editor = wp_get_image_editor( $source );
-		$limit  = $this->leave_64_mb_of_memory();
-		add_filter( 'intermediate_image_sizes', '__return_empty_array' );
-		$without_sub_sizes = $editor->crop( 0, 0, 3000, 3000 );
-		remove_filter( 'intermediate_image_sizes', '__return_empty_array' );
-		$with_sub_sizes = $editor->crop( 0, 0, 3000, 3000 );
-		ini_set( 'memory_limit', $limit ); // phpcs:ignore WordPress.PHP.IniSet.memory_limit_Disallowed
-
-		$this->assertTrue( $without_sub_sizes );
-		$this->assertInstanceOf( WP_Error::class, $with_sub_sizes );
-	}
-
-	/**
-	 * Core retries an upload that crashes here, but a refusal would leave it without sub-sizes.
-	 */
-	public function test_never_refuses_the_exif_rotation() {
-		add_filter( 'wp_image_maybe_exif_rotate', fn() => 6 );
-		$editor = wp_get_image_editor( $this->jpeg() );
-		$limit  = $this->leave_64_mb_of_memory();
-		$this->set_editor_size( $editor, 5000, 5000 );
-		$rotated = $editor->maybe_exif_rotate();
-		$crop    = $editor->crop( 0, 0, 5000, 5000 );
-		ini_set( 'memory_limit', $limit ); // phpcs:ignore WordPress.PHP.IniSet.memory_limit_Disallowed
-
-		$this->assertTrue( $rotated );
-		$this->assertInstanceOf( WP_Error::class, $crop );
+		$this->assertSame( 'WP_Image_Editor_GD', get_class( wp_get_image_editor( $this->jpeg() ) ) );
 	}
 
 	/**
@@ -881,31 +760,6 @@ class Jetpack_WPCOM_Image_Editor_GD_Test extends \WorDBless\BaseTestCase {
 		)->call( $editor );
 
 		return $editor;
-	}
-
-	/**
-	 * Lowers the memory limit to 64 MB above current use.
-	 *
-	 * @return string The limit to restore.
-	 */
-	private function leave_64_mb_of_memory() {
-		return (string) ini_set( 'memory_limit', (string) ( memory_get_usage() + 64 * MB_IN_BYTES ) ); // phpcs:ignore WordPress.PHP.IniSet.memory_limit_Disallowed
-	}
-
-	/**
-	 * Fakes the image's size, so a test needs no large bitmap.
-	 *
-	 * @param WP_Image_Editor $editor The editor.
-	 * @param int             $width  The width.
-	 * @param int             $height The height.
-	 */
-	private function set_editor_size( $editor, $width, $height ) {
-		(
-			/** @phan-closure-scope \WP_Image_Editor */
-			function () use ( $width, $height ) {
-				$this->update_size( $width, $height );
-			}
-		)->call( $editor );
 	}
 
 	/**

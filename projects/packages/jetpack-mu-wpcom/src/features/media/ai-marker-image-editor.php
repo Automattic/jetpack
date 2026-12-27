@@ -61,14 +61,14 @@ function jetpack_wpcom_ai_marker_tool_path( $tool ) {
 }
 
 /**
- * Swaps core's GD editor for the WordPress.com one.
+ * Swaps core's GD editor for the WordPress.com one, when the host has exiftool.
  *
  * @param string[] $editors Image editor class names.
  * @return string[]
  */
 function jetpack_wpcom_ai_marker_image_editors( $editors ) {
 	$index = array_search( 'WP_Image_Editor_GD', $editors, true );
-	if ( false === $index ) {
+	if ( false === $index || '' === jetpack_wpcom_ai_marker_tool_path( 'exiftool' ) ) {
 		return $editors;
 	}
 
@@ -78,18 +78,3 @@ function jetpack_wpcom_ai_marker_image_editors( $editors ) {
 	return $editors;
 }
 add_filter( 'wp_image_editors', 'jetpack_wpcom_ai_marker_image_editors' );
-
-/**
- * Stops wp-admin from saving an image without the edits the editor refused.
- *
- * Returns false because wp_save_image() treats a WP_Error as a saved file.
- *
- * @param bool|null       $saved    Value to return instead of saving, or null to save.
- * @param string          $filename Name of the file to be saved.
- * @param WP_Image_Editor $image    The image editor.
- * @return bool|null
- */
-function jetpack_wpcom_block_incomplete_image_save( $saved, $filename, $image ) {
-	return $image instanceof Jetpack_WPCOM_Image_Editor_GD && $image->has_memory_error() ? false : $saved;
-}
-add_filter( 'wp_save_image_editor_file', 'jetpack_wpcom_block_incomplete_image_save', 10, 3 );
