@@ -335,6 +335,7 @@ class Settings_Test extends BaseTestCase {
 
 		try {
 			$this->assertSame( $expected_term_id, Settings::resolve_category_id() );
+			$this->assertSame( $expected_term_id, Settings::get_all()['podcasting_category_id'] );
 			$this->assertSame( 'https://example.org/category/legacy-podcast/feed/', Settings::feed_url() );
 			$this->assertSame( '', Settings::sanitize_redirect_url( 'https://example.org/category/legacy-podcast/feed/rss2/' ) );
 			$this->assertSame( '', Settings::sanitize_redirect_url( 'https://example.org/?cat=4242&feed=rss2' ) );

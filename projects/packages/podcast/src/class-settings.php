@@ -242,7 +242,7 @@ class Settings {
 		$show_states = (array) get_option( 'podcasting_show_states', array() );
 
 		return array(
-			'podcasting_category_id'  => (int) get_option( 'podcasting_category_id', 0 ),
+			'podcasting_category_id'  => self::resolve_category_id(),
 			'podcasting_title'        => (string) get_option( 'podcasting_title', '' ),
 			'podcasting_talent_name'  => (string) get_option( 'podcasting_talent_name', '' ),
 			'podcasting_summary'      => (string) get_option( 'podcasting_summary', '' ),
