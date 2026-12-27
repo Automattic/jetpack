@@ -115,40 +115,74 @@ class Jetpack_WPCOM_Image_Editor_GD_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Whether the host has exiftool, and the editors that should result.
+	 * Some hosts subclass each editor by name with eval(), so the name must be a plain identifier.
+	 */
+	public function test_replaces_gd_without_exiftool() {
+		$this->assertSame(
+			array( 'WP_Image_Editor_Imagick', 'Jetpack_WPCOM_Image_Editor_GD' ),
+			jetpack_wpcom_ai_marker_image_editors( array( 'WP_Image_Editor_Imagick', 'WP_Image_Editor_GD' ) )
+		);
+		$this->assertSame( 'Jetpack_WPCOM_Image_Editor_GD', get_class( wp_get_image_editor( $this->jpeg() ) ) );
+	}
+
+	public function test_skips_the_marker_when_the_flag_is_off() {
+		$this->fake_exiftool( self::AI_MARKER );
+		add_filter( 'jetpack_feature_flag_enabled_' . JETPACK_WPCOM_AI_MARKER_FLAG, '__return_false' );
+
+		wp_get_image_editor( $this->jpeg() )->save( $this->temp_path( 'jpeg' ) );
+
+		$this->assertSame( array(), $this->calls( 'exiftool' ) );
+	}
+
+	/**
+	 * Edits whose result is about 95 MB.
 	 *
 	 * @return array
 	 */
-	public static function data_exiftool() {
+	public static function data_large_edits() {
 		return array(
-			'with exiftool'    => array( true, array( 'WP_Image_Editor_Imagick', 'Jetpack_WPCOM_Image_Editor_GD' ) ),
-			'without exiftool' => array( false, array( 'WP_Image_Editor_Imagick', 'WP_Image_Editor_GD' ) ),
+			'crop'   => array( 'crop', array( 0, 0, 5000, 5000 ) ),
+			'rotate' => array( 'rotate', array( 90 ) ),
 		);
 	}
 
 	/**
-	 * Some hosts subclass each editor by name with eval(), so the name must be a plain identifier.
+	 * Core ignores some edit errors, so without the later checks it would save the unedited image.
 	 *
-	 * @dataProvider data_exiftool
+	 * @dataProvider data_large_edits
 	 *
-	 * @param bool     $has_exiftool Whether the host has exiftool.
-	 * @param string[] $expected     The editors after the swap.
+	 * @param string $method The edit.
+	 * @param array  $args   Its arguments.
 	 */
-	#[DataProvider( 'data_exiftool' )]
-	public function test_replaces_gd_only_when_exiftool_exists( $has_exiftool, $expected ) {
-		if ( $has_exiftool ) {
-			$this->fake_exiftool( '' );
-		}
+	#[DataProvider( 'data_large_edits' )]
+	public function test_refuses_an_edit_that_does_not_fit_in_memory( $method, $args ) {
+		$editor = wp_get_image_editor( $this->jpeg() );
+		$limit  = $this->leave_64_mb_of_memory();
+		$small  = $editor->crop( 0, 0, 16, 16 );
+		$this->set_editor_size( $editor, 5000, 5000 );
+		$large = $editor->$method( ...$args );
+		$later = $editor->crop( 0, 0, 8, 8 );
+		ini_set( 'memory_limit', $limit ); // phpcs:ignore WordPress.PHP.IniSet.memory_limit_Disallowed
 
-		$this->assertSame( $expected, jetpack_wpcom_ai_marker_image_editors( array( 'WP_Image_Editor_Imagick', 'WP_Image_Editor_GD' ) ) );
-		$this->assertSame( end( $expected ), get_class( wp_get_image_editor( $this->jpeg() ) ) );
+		$this->assertTrue( $small );
+		$this->assertInstanceOf( WP_Error::class, $large );
+		$this->assertSame( 'image_memory_exceeded', $large->get_error_code() );
+		$this->assertSame( $large, $later );
+		$this->assertSame( $large, $editor->resize( 4, 4 ) );
+		$this->assertFalse( apply_filters( 'wp_save_image_editor_file', null, 'image.jpeg', $editor, 'image/jpeg', 1 ) );
 	}
 
-	public function test_keeps_gd_when_the_flag_is_off() {
-		$this->fake_exiftool( '' );
-		add_filter( 'jetpack_feature_flag_enabled_' . JETPACK_WPCOM_AI_MARKER_FLAG, '__return_false' );
+	/**
+	 * Core 7.2 flips in place, so refusing a large flip there would block an edit that works.
+	 */
+	public function test_refuses_a_large_flip_only_when_core_copies_the_image() {
+		$editor = wp_get_image_editor( $this->jpeg() );
+		$limit  = $this->leave_64_mb_of_memory();
+		$this->set_editor_size( $editor, 5000, 5000 );
+		$result = $editor->flip( true, false );
+		ini_set( 'memory_limit', $limit ); // phpcs:ignore WordPress.PHP.IniSet.memory_limit_Disallowed
 
-		$this->assertSame( 'WP_Image_Editor_GD', get_class( wp_get_image_editor( $this->jpeg() ) ) );
+		$this->assertSame( is_wp_version_compatible( '7.2' ), true === $result );
 	}
 
 	/**
@@ -760,6 +794,31 @@ class Jetpack_WPCOM_Image_Editor_GD_Test extends \WorDBless\BaseTestCase {
 		)->call( $editor );
 
 		return $editor;
+	}
+
+	/**
+	 * Lowers the memory limit to 64 MB above current use.
+	 *
+	 * @return string The limit to restore.
+	 */
+	private function leave_64_mb_of_memory() {
+		return (string) ini_set( 'memory_limit', (string) ( memory_get_usage( true ) + 64 * MB_IN_BYTES ) ); // phpcs:ignore WordPress.PHP.IniSet.memory_limit_Disallowed
+	}
+
+	/**
+	 * Fakes the image's size, so a test needs no large bitmap.
+	 *
+	 * @param WP_Image_Editor $editor The editor.
+	 * @param int             $width  The width.
+	 * @param int             $height The height.
+	 */
+	private function set_editor_size( $editor, $width, $height ) {
+		(
+			/** @phan-closure-scope \WP_Image_Editor */
+			function () use ( $width, $height ) {
+				$this->update_size( $width, $height );
+			}
+		)->call( $editor );
 	}
 
 	/**

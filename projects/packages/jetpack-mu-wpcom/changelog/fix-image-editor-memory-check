@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Media: Show an error instead of crashing when an image is too large to crop, rotate or flip.
