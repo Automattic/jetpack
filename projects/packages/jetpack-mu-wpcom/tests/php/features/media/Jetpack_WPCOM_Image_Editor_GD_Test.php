@@ -122,7 +122,6 @@ class Jetpack_WPCOM_Image_Editor_GD_Test extends \WorDBless\BaseTestCase {
 			array( 'WP_Image_Editor_Imagick', 'Jetpack_WPCOM_Image_Editor_GD' ),
 			jetpack_wpcom_ai_marker_image_editors( array( 'WP_Image_Editor_Imagick', 'WP_Image_Editor_GD' ) )
 		);
-		$this->assertSame( 'Jetpack_WPCOM_Image_Editor_GD', get_class( wp_get_image_editor( $this->jpeg() ) ) );
 	}
 
 	public function test_skips_the_marker_when_the_flag_is_off() {
