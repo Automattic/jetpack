@@ -168,7 +168,27 @@ class Jetpack_WPCOM_Image_Editor_GD_Test extends \WorDBless\BaseTestCase {
 		$this->assertSame( 'image_memory_exceeded', $large->get_error_code() );
 		$this->assertSame( $large, $later );
 		$this->assertSame( $large, $editor->resize( 4, 4 ) );
+		$this->assertSame( $large, $editor->make_subsize( array( 'width' => 4 ) ) );
 		$this->assertFalse( apply_filters( 'wp_save_image_editor_file', null, 'image.jpeg', $editor, 'image/jpeg', 1 ) );
+	}
+
+	/**
+	 * After a rotation, PHP still holds the old bitmap's rows. Counting them would refuse a crop that fits.
+	 */
+	public function test_allows_an_edit_that_fits_in_freed_memory() {
+		$editor = wp_get_image_editor( $this->jpeg() );
+		$rows   = array();
+		for ( $i = 0; $i < 3200; $i++ ) {
+			$rows[] = str_repeat( 'x', 20 * KB_IN_BYTES - 100 );
+		}
+		for ( $i = 0; $i < 3200; $i += 2 ) {
+			unset( $rows[ $i ] );
+		}
+		$limit  = $this->leave_64_mb_of_memory();
+		$result = $editor->crop( 0, 0, 4000, 4000 );
+		ini_set( 'memory_limit', $limit ); // phpcs:ignore WordPress.PHP.IniSet.memory_limit_Disallowed
+
+		$this->assertTrue( $result );
 	}
 
 	/**

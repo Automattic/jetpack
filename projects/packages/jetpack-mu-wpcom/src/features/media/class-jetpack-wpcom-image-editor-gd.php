@@ -58,6 +58,16 @@ class Jetpack_WPCOM_Image_Editor_GD extends WP_Image_Editor_GD {
 	}
 
 	/**
+	 * Creates a sub-size, unless an earlier edit was refused: core ignores a failed EXIF rotation, so it would be sideways.
+	 *
+	 * @param array $size_data Width, height and crop.
+	 * @return array|WP_Error
+	 */
+	public function make_subsize( $size_data ) {
+		return $this->memory_error ?? parent::make_subsize( $size_data );
+	}
+
+	/**
 	 * Crops the image, if there is memory for the result.
 	 *
 	 * @param int  $src_x   The start x position to crop from.
@@ -122,7 +132,8 @@ class Jetpack_WPCOM_Image_Editor_GD extends WP_Image_Editor_GD {
 			// GD allocates each row separately, at 4 bytes a pixel, and PHP rounds large rows up to 4 KB pages.
 			$needed = $height * ceil( $width * 4 / ( 4 * KB_IN_BYTES ) ) * 4 * KB_IN_BYTES;
 
-			if ( $needed + self::MEMORY_HEADROOM > $limit - memory_get_usage( true ) ) {
+			// Not memory_get_usage( true ): it counts freed rows of an earlier edit's bitmap, which PHP reuses.
+			if ( $needed + self::MEMORY_HEADROOM > $limit - memory_get_usage() ) {
 				$this->memory_error = new WP_Error( 'image_memory_exceeded', __( 'This image is too large to edit.', 'jetpack-mu-wpcom' ), $this->file );
 			}
 		}
