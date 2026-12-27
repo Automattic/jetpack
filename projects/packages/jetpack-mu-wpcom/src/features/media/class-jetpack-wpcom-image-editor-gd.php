@@ -86,7 +86,10 @@ class Jetpack_WPCOM_Image_Editor_GD extends WP_Image_Editor_GD {
 		$w   = $this->size['width'];
 		$h   = $this->size['height'];
 
-		return $this->check_memory( (int) round( $w * $cos + $h * $sin ), (int) round( $w * $sin + $h * $cos ) )
+		// GD converts a palette image to true color before rotating it, so that takes two bitmaps.
+		$bitmaps = imageistruecolor( $this->image ) ? 1 : 2;
+
+		return $this->check_memory( (int) round( $w * $cos + $h * $sin ), $bitmaps * (int) round( $w * $sin + $h * $cos ) )
 			?? parent::rotate( $angle );
 	}
 
