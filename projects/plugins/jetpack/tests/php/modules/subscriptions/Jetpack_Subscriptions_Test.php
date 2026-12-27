@@ -1590,6 +1590,35 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Gated comments uncovered by later comment_feed_where filters must still be excluded cleanly.
+	 */
+	public function test_comment_feed_excludes_gated_comments_after_other_where_filters() {
+		global $wpdb;
+
+		update_option( 'posts_per_rss', 1 );
+		$this->create_post_with_comment( 'subscribers' );
+		$excluded_post_id = self::factory()->post->create();
+		self::factory()->comment->create(
+			array(
+				'comment_post_ID'  => $excluded_post_id,
+				'comment_date_gmt' => gmdate( 'Y-m-d H:i:s', time() + 60 ),
+			)
+		);
+
+		$exclude_post = static function ( $where ) use ( $wpdb, $excluded_post_id ) {
+			return $where . $wpdb->prepare( " AND {$wpdb->comments}.comment_post_ID != %d", $excluded_post_id );
+		};
+		add_filter( 'comment_feed_where', $exclude_post, 20 );
+		try {
+			$this->go_to( get_feed_link( 'comments_rss2' ) );
+		} finally {
+			remove_filter( 'comment_feed_where', $exclude_post, 20 );
+		}
+
+		$this->assertSame( array(), $GLOBALS['wp_query']->comments );
+	}
+
+	/**
 	 * Post IDs of the comments core's archive comment feed query returns.
 	 *
 	 * @return int[]

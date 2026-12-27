@@ -199,7 +199,7 @@ function register_block() {
 		}
 	);
 	add_filter( 'comment_feed_join', __NAMESPACE__ . '\remember_comment_feed_join', PHP_INT_MAX, 2 );
-	add_filter( 'comment_feed_where', __NAMESPACE__ . '\exclude_gated_comments_from_feed', 10, 2 );
+	add_filter( 'comment_feed_where', __NAMESPACE__ . '\exclude_gated_comments_from_feed', PHP_INT_MAX, 2 );
 
 	// Add a 'Newsletter' column to the Edit posts page
 	// We only display the "Newsletter" column if we have configured the paid newsletter plan
@@ -1592,7 +1592,7 @@ function exclude_gated_comments_from_feed( $where, $query ) {
 		return $post && ! Jetpack_Memberships::user_can_view_post( $post->ID ) ? "$where AND 0 = 1" : $where;
 	}
 
-	// Check access on the posts behind the comments this feed would return, rather than scanning postmeta in SQL.
+	// Check post access in PHP; filtering postmeta in SQL causes full scans on large sites.
 	$group_by = $query->is_archive || $query->is_search ? "GROUP BY {$wpdb->comments}.comment_ID" : '';
 	$limit    = max( 1, (int) get_option( 'posts_per_rss' ) );
 
@@ -1600,9 +1600,11 @@ function exclude_gated_comments_from_feed( $where, $query ) {
 	$last_changed = wp_cache_get_last_changed( 'comment' ) . ':' . wp_cache_get_last_changed( 'posts' ) . ':' . wp_cache_get_last_changed( 'terms' );
 	$checked      = array();
 	$hidden       = array();
+	$exhausted    = true;
 	for ( $round = 0; $round < 10; $round++ ) {
+		$batch     = 0 === $round ? $limit : max( $limit, 100 );
 		$not_in    = $hidden ? " AND {$wpdb->comments}.comment_post_ID NOT IN (" . implode( ',', $hidden ) . ')' : '';
-		$sql       = "SELECT {$wpdb->comments}.comment_post_ID FROM {$wpdb->comments} $join $where $not_in $group_by ORDER BY comment_date_gmt DESC LIMIT $limit";
+		$sql       = "SELECT {$wpdb->comments}.comment_post_ID FROM {$wpdb->comments} $join $where $not_in $group_by ORDER BY comment_date_gmt DESC LIMIT $batch";
 		$cache_key = 'jetpack_gated_comment_feed:' . md5( $sql ) . ":$last_changed";
 		$found     = wp_cache_get( $cache_key, 'comment-queries' );
 		if ( ! is_array( $found ) ) {
@@ -1613,8 +1615,10 @@ function exclude_gated_comments_from_feed( $where, $query ) {
 				wp_cache_set( $cache_key, $found, 'comment-queries' );
 			}
 		}
-		$post_ids = array_diff( array_unique( array_map( 'intval', $found ) ), $checked );
+		$found_ints = array_map( 'intval', $found );
+		$post_ids   = array_diff( array_unique( $found_ints ), $checked );
 		if ( ! $post_ids ) {
+			$exhausted = false;
 			break;
 		}
 
@@ -1627,9 +1631,21 @@ function exclude_gated_comments_from_feed( $where, $query ) {
 			}
 		}
 		if ( ! $newly_hidden ) {
+			$exhausted = false;
 			break;
 		}
 		$hidden = array_merge( $hidden, $newly_hidden );
+		if ( count( $found_ints ) < $batch || count( array_diff( $found_ints, $hidden ) ) >= $limit ) {
+			$exhausted = false;
+			break;
+		}
+	}
+
+	if ( $exhausted ) {
+		$allowed = array_diff( $checked, $hidden );
+		return $allowed
+			? $where . " AND {$wpdb->comments}.comment_post_ID IN (" . implode( ',', $allowed ) . ')'
+			: "$where AND 0 = 1";
 	}
 
 	return $hidden ? $where . " AND {$wpdb->comments}.comment_post_ID NOT IN (" . implode( ',', $hidden ) . ')' : $where;
