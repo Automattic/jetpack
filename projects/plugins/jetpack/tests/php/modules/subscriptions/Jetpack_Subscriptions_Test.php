@@ -1619,6 +1619,76 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Lookup DB errors must fail closed without caching the failed result.
+	 *
+	 * @dataProvider provide_comment_feed_db_error_rounds
+	 *
+	 * @param int  $fail_on_probe  1-indexed lookup query number to fail.
+	 * @param bool $expect_public  Whether the already-verified public post should still appear.
+	 */
+	#[DataProvider( 'provide_comment_feed_db_error_rounds' )]
+	public function test_comment_feed_fails_closed_on_lookup_db_error( $fail_on_probe, $expect_public ) {
+		global $wpdb;
+
+		update_option( 'posts_per_rss', 2 );
+		$gated_older_id  = $this->create_post_with_comment( 'subscribers' )[0];
+		$public_post_id  = self::factory()->post->create();
+		$gated_newest_id = self::factory()->post->create();
+		update_post_meta( $gated_newest_id, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, 'subscribers' );
+		self::factory()->comment->create(
+			array(
+				'comment_post_ID'  => $public_post_id,
+				'comment_date_gmt' => gmdate( 'Y-m-d H:i:s', time() + 60 ),
+			)
+		);
+		self::factory()->comment->create(
+			array(
+				'comment_post_ID'  => $gated_newest_id,
+				'comment_date_gmt' => gmdate( 'Y-m-d H:i:s', time() + 120 ),
+			)
+		);
+		Jetpack_Memberships::clear_post_access_level_cache();
+
+		$probe_calls = 0;
+		$fail_probe  = static function ( $query ) use ( $wpdb, $fail_on_probe, &$probe_calls ) {
+			if ( str_starts_with( $query, "SELECT {$wpdb->comments}.comment_post_ID FROM {$wpdb->comments}" ) ) {
+				++$probe_calls;
+				if ( $probe_calls === $fail_on_probe ) {
+					return 'SELECT 1 FROM nonexistent_jetpack_comment_feed_table';
+				}
+			}
+			return $query;
+		};
+
+		$suppress = $wpdb->suppress_errors();
+		add_filter( 'query', $fail_probe );
+		try {
+			$post_ids = $this->get_comment_feed_post_ids();
+		} finally {
+			remove_filter( 'query', $fail_probe );
+			$wpdb->suppress_errors( $suppress );
+		}
+
+		$this->assertSame( $fail_on_probe, $probe_calls );
+		$this->assertSame( $expect_public ? array( $public_post_id ) : array(), $post_ids );
+		$this->assertNotContains( $gated_older_id, $post_ids );
+		// Confirm the failed probe was not cached so a subsequent healthy request recovers.
+		$this->assertSame( array( $public_post_id ), $this->get_comment_feed_post_ids() );
+	}
+
+	/**
+	 * Data provider for test_comment_feed_fails_closed_on_lookup_db_error.
+	 *
+	 * @return array<string, array{int, bool}>
+	 */
+	public static function provide_comment_feed_db_error_rounds() {
+		return array(
+			'round 0 DB error returns empty feed'      => array( 1, false ),
+			'round 1 DB error keeps only checked post' => array( 2, true ),
+		);
+	}
+
+	/**
 	 * Post IDs of the comments core's archive comment feed query returns.
 	 *
 	 * @return int[]
