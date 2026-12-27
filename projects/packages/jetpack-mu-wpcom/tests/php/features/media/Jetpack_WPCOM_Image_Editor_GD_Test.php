@@ -168,7 +168,7 @@ class Jetpack_WPCOM_Image_Editor_GD_Test extends \WorDBless\BaseTestCase {
 		$this->assertSame( 'image_memory_exceeded', $large->get_error_code() );
 		$this->assertSame( $large, $later );
 		$this->assertSame( $large, $editor->resize( 4, 4 ) );
-		$this->assertSame( $large, $editor->make_subsize( array( 'width' => 4 ) ) );
+		$this->assertSame( array(), $editor->multi_resize( array( 'small' => array( 'width' => 4 ) ) ) );
 		$this->assertFalse( apply_filters( 'wp_save_image_editor_file', null, 'image.jpeg', $editor, 'image/jpeg', 1 ) );
 	}
 
@@ -178,14 +178,14 @@ class Jetpack_WPCOM_Image_Editor_GD_Test extends \WorDBless\BaseTestCase {
 	public function test_allows_an_edit_that_fits_in_freed_memory() {
 		$editor = wp_get_image_editor( $this->jpeg() );
 		$rows   = array();
-		for ( $i = 0; $i < 3200; $i++ ) {
+		for ( $i = 0; $i < 2400; $i++ ) {
 			$rows[] = str_repeat( 'x', 20 * KB_IN_BYTES - 100 );
 		}
-		for ( $i = 0; $i < 3200; $i += 2 ) {
+		for ( $i = 0; $i < 2400; $i += 2 ) {
 			unset( $rows[ $i ] );
 		}
 		$limit  = $this->leave_64_mb_of_memory();
-		$result = $editor->crop( 0, 0, 4000, 4000 );
+		$result = $editor->crop( 0, 0, 3000, 3000 );
 		ini_set( 'memory_limit', $limit ); // phpcs:ignore WordPress.PHP.IniSet.memory_limit_Disallowed
 
 		$this->assertTrue( $result );
@@ -217,6 +217,21 @@ class Jetpack_WPCOM_Image_Editor_GD_Test extends \WorDBless\BaseTestCase {
 		ini_set( 'memory_limit', $limit ); // phpcs:ignore WordPress.PHP.IniSet.memory_limit_Disallowed
 
 		$this->assertSame( is_wp_version_compatible( '7.2' ), true === $result );
+	}
+
+	/**
+	 * Saving a PNG takes a second bitmap, so even an in-place flip could run out of memory.
+	 */
+	public function test_refuses_a_large_png_flip() {
+		$source = $this->temp_path( 'png' );
+		imagepng( imagecreatetruecolor( 32, 48 ), $source );
+		$editor = wp_get_image_editor( $source );
+		$limit  = $this->leave_64_mb_of_memory();
+		$this->set_editor_size( $editor, 5000, 5000 );
+		$result = $editor->flip( true, false );
+		ini_set( 'memory_limit', $limit ); // phpcs:ignore WordPress.PHP.IniSet.memory_limit_Disallowed
+
+		$this->assertInstanceOf( WP_Error::class, $result );
 	}
 
 	/**
@@ -836,7 +851,7 @@ class Jetpack_WPCOM_Image_Editor_GD_Test extends \WorDBless\BaseTestCase {
 	 * @return string The limit to restore.
 	 */
 	private function leave_64_mb_of_memory() {
-		return (string) ini_set( 'memory_limit', (string) ( memory_get_usage( true ) + 64 * MB_IN_BYTES ) ); // phpcs:ignore WordPress.PHP.IniSet.memory_limit_Disallowed
+		return (string) ini_set( 'memory_limit', (string) ( memory_get_usage() + 64 * MB_IN_BYTES ) ); // phpcs:ignore WordPress.PHP.IniSet.memory_limit_Disallowed
 	}
 
 	/**

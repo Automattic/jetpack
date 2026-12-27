@@ -96,10 +96,7 @@ class Jetpack_WPCOM_Image_Editor_GD extends WP_Image_Editor_GD {
 		$w   = $this->size['width'];
 		$h   = $this->size['height'];
 
-		// GD converts a palette image to true color before rotating it, so that takes two bitmaps.
-		$bitmaps = imageistruecolor( $this->image ) ? 1 : 2;
-
-		return $this->check_memory( (int) round( $w * $cos + $h * $sin ), $bitmaps * (int) round( $w * $sin + $h * $cos ) )
+		return $this->check_memory( (int) round( $w * $cos + $h * $sin ), (int) round( $w * $sin + $h * $cos ) )
 			?? parent::rotate( $angle );
 	}
 
@@ -111,8 +108,8 @@ class Jetpack_WPCOM_Image_Editor_GD extends WP_Image_Editor_GD {
 	 * @return true|WP_Error
 	 */
 	public function flip( $horz, $vert ) {
-		// Core 7.2 and later flips true-color images in place.
-		$error = is_wp_version_compatible( '7.2' ) && imageistruecolor( $this->image )
+		// Core 7.2 and later flips in place, but saving other formats than JPEG still takes a second bitmap.
+		$error = is_wp_version_compatible( '7.2' ) && 'image/jpeg' === $this->mime_type
 			? $this->memory_error
 			: $this->check_memory( $this->size['width'], $this->size['height'] );
 
@@ -131,6 +128,8 @@ class Jetpack_WPCOM_Image_Editor_GD extends WP_Image_Editor_GD {
 		if ( null === $this->memory_error && $limit > 0 ) {
 			// GD allocates each row separately, at 4 bytes a pixel, and PHP rounds large rows up to 4 KB pages.
 			$needed = $height * ceil( $width * 4 / ( 4 * KB_IN_BYTES ) ) * 4 * KB_IN_BYTES;
+			// Editing a palette image makes it true color, and rotating or saving that takes another bitmap.
+			$needed *= imageistruecolor( $this->image ) ? 1 : 2;
 
 			// Not memory_get_usage( true ): it counts freed rows of an earlier edit's bitmap, which PHP reuses.
 			if ( $needed + self::MEMORY_HEADROOM > $limit - memory_get_usage() ) {
