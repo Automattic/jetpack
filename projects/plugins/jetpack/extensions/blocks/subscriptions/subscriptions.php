@@ -1578,6 +1578,10 @@ function is_reading_comments_in_background() {
 function exclude_gated_comments_from_feed( $where, $query ) {
 	global $wpdb;
 
+	$joins = &get_comment_feed_joins();
+	$join  = $joins[ spl_object_id( $query ) ] ?? "JOIN {$wpdb->posts} ON ( {$wpdb->comments}.comment_post_ID = {$wpdb->posts}.ID )";
+	unset( $joins[ spl_object_id( $query ) ] );
+
 	if ( is_reading_comments_in_background() ) {
 		return $where;
 	}
@@ -1588,25 +1592,9 @@ function exclude_gated_comments_from_feed( $where, $query ) {
 		return $post && ! Jetpack_Memberships::user_can_view_post( $post->ID ) ? "$where AND 0 = 1" : $where;
 	}
 
-	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks the cheaper query; access is checked below either way.
-	if ( ! is_user_logged_in() && ! isset( $_GET['token'] ) && ! isset( $_COOKIE[ Abstract_Token_Subscription_Service::JWT_AUTH_TOKEN_COOKIE_NAME ] ) ) {
-		$is_gated = $wpdb->prepare(
-			"( gated.meta_key = %s AND gated.meta_value IN ( %s, %s, %s ) ) OR ( gated.meta_key = %s AND gated.meta_value = '1' )",
-			META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS,
-			Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_SUBSCRIBERS,
-			Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS,
-			Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS_ALL_TIERS,
-			META_NAME_CONTAINS_PAYWALLED_CONTENT
-		);
-		$where   .= " AND NOT EXISTS ( SELECT 1 FROM {$wpdb->postmeta} AS gated WHERE gated.post_id = {$wpdb->comments}.comment_post_ID AND ( $is_gated ) )";
-	}
-
-	// Pages and posts flagged before they got a Paywall slip past the meta, so check the posts behind the comments this feed shows.
-	$joins    = &get_comment_feed_joins();
-	$join     = $joins[ spl_object_id( $query ) ] ?? "JOIN {$wpdb->posts} ON ( {$wpdb->comments}.comment_post_ID = {$wpdb->posts}.ID )";
+	// Check access on the posts behind the comments this feed would return, rather than scanning postmeta in SQL.
 	$group_by = $query->is_archive || $query->is_search ? "GROUP BY {$wpdb->comments}.comment_ID" : '';
 	$limit    = max( 1, (int) get_option( 'posts_per_rss' ) );
-	unset( $joins[ spl_object_id( $query ) ] );
 
 	// Only the SQL results are cached; access is still checked for the current reader below.
 	$last_changed = wp_cache_get_last_changed( 'comment' ) . ':' . wp_cache_get_last_changed( 'posts' ) . ':' . wp_cache_get_last_changed( 'terms' );

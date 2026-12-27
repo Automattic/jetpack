@@ -1563,6 +1563,33 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Logged-out comment feeds must exclude gated comments without querying postmeta in the feed SQL.
+	 */
+	public function test_logged_out_comment_feed_does_not_query_postmeta() {
+		global $wpdb;
+
+		$this->create_post_with_comment( 'subscribers' );
+		$public_comment_id = self::factory()->comment->create( array( 'comment_post_ID' => self::factory()->post->create() ) );
+
+		$postmeta_comment_queries = array();
+		$capture                  = static function ( $query ) use ( $wpdb, &$postmeta_comment_queries ) {
+			if ( str_contains( $query, $wpdb->comments ) && str_contains( $query, $wpdb->postmeta ) ) {
+				$postmeta_comment_queries[] = $query;
+			}
+			return $query;
+		};
+		add_filter( 'query', $capture );
+		try {
+			$this->go_to( get_feed_link( 'comments_rss2' ) );
+		} finally {
+			remove_filter( 'query', $capture );
+		}
+
+		$this->assertSame( array( (string) $public_comment_id ), wp_list_pluck( $GLOBALS['wp_query']->comments, 'comment_ID' ) );
+		$this->assertSame( array(), $postmeta_comment_queries );
+	}
+
+	/**
 	 * Post IDs of the comments core's archive comment feed query returns.
 	 *
 	 * @return int[]
