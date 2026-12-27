@@ -1590,7 +1590,7 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Gated comments uncovered by later comment_feed_where filters must still be excluded cleanly.
+	 * Gated comments must be excluded after other comment_feed_where filters have run.
 	 */
 	public function test_comment_feed_excludes_gated_comments_after_other_where_filters() {
 		global $wpdb;

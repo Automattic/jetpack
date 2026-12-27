@@ -1601,8 +1601,9 @@ function exclude_gated_comments_from_feed( $where, $query ) {
 	$checked      = array();
 	$hidden       = array();
 	$exhausted    = true;
+	$max_checked  = max( $limit, 200 );
 	for ( $round = 0; $round < 10; $round++ ) {
-		$batch     = 0 === $round ? $limit : max( $limit, 100 );
+		$batch     = 0 === $round ? $limit : $limit + 100;
 		$not_in    = $hidden ? " AND {$wpdb->comments}.comment_post_ID NOT IN (" . implode( ',', $hidden ) . ')' : '';
 		$sql       = "SELECT {$wpdb->comments}.comment_post_ID FROM {$wpdb->comments} $join $where $not_in $group_by ORDER BY comment_date_gmt DESC LIMIT $batch";
 		$cache_key = 'jetpack_gated_comment_feed:' . md5( $sql ) . ":$last_changed";
@@ -1610,10 +1611,11 @@ function exclude_gated_comments_from_feed( $where, $query ) {
 		if ( ! is_array( $found ) ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.NotPrepared -- The feed's own clauses, plus integer IDs.
 			$found = $wpdb->get_col( $sql );
-			// A failed query also returns an empty array, which would skip the access check until the next change.
-			if ( '' === $wpdb->last_error ) {
-				wp_cache_set( $cache_key, $found, 'comment-queries' );
+			// Fail closed on a failed query so unchecked gated comments are not passed to core.
+			if ( '' !== $wpdb->last_error ) {
+				break;
 			}
+			wp_cache_set( $cache_key, $found, 'comment-queries' );
 		}
 		$found_ints = array_map( 'intval', $found );
 		$post_ids   = array_diff( array_unique( $found_ints ), $checked );
@@ -1637,6 +1639,9 @@ function exclude_gated_comments_from_feed( $where, $query ) {
 		$hidden = array_merge( $hidden, $newly_hidden );
 		if ( count( $found_ints ) < $batch || count( array_diff( $found_ints, $hidden ) ) >= $limit ) {
 			$exhausted = false;
+			break;
+		}
+		if ( count( $checked ) >= $max_checked ) {
 			break;
 		}
 	}
