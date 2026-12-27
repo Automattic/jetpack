@@ -13,11 +13,13 @@
  * @param int   $attachment_id The attachment.
  * @param array $edits         In order, each with an `angle`, or a `width` and `height`. Those are in percent,
  *                             or in wp-admin preview pixels when there is a `scale` (null for the default one).
+ * @param array $size          Width and height of the file that core opens.
+ * @param bool  $is_reopened   Whether core opens the saved copy again, to create sub-sizes.
  * @return bool
  */
-function jetpack_wpcom_image_edits_fit_in_memory( $attachment_id, $edits ) {
-	$meta = wp_get_attachment_metadata( $attachment_id );
-	if ( ! $edits || empty( $meta['width'] ) || empty( $meta['height'] ) ) {
+function jetpack_wpcom_image_edits_fit_in_memory( $attachment_id, $edits, $size, $is_reopened ) {
+	[ $width, $height ] = $size;
+	if ( ! $edits || ! $width || ! $height ) {
 		return true;
 	}
 
@@ -28,11 +30,10 @@ function jetpack_wpcom_image_edits_fit_in_memory( $attachment_id, $edits ) {
 		return true;
 	}
 
-	// Core opens the saved copy again to create sub-sizes, and decoding a PNG takes a second buffer.
-	$copies = 'image/png' === get_post_mime_type( $attachment_id ) ? 2 : 1;
-	$width  = $meta['width'];
-	$height = $meta['height'];
-	$pixels = 0;
+	// Each time a PNG is opened, decoding takes a second buffer: 3 bytes a pixel, or 4 with transparency.
+	$is_png = 'image/png' === get_post_mime_type( $attachment_id );
+	$copies = $is_png && $is_reopened ? 2 : 1;
+	$pixels = $is_png ? 1.7 * $width * $height : 0;
 
 	foreach ( $edits as $edit ) {
 		$before = $width * $height;
@@ -76,7 +77,12 @@ function jetpack_wpcom_refuse_large_rest_image_edit( $result, $request ) {
 		}
 	}
 
-	if ( jetpack_wpcom_image_edits_fit_in_memory( $request['id'], $edits ) ) {
+	// Core opens the original upload, and the metadata can describe a scaled-down copy.
+	$file = (string) wp_get_original_image_path( $request['id'] );
+	$meta = wp_get_attachment_metadata( $request['id'] );
+	$size = file_exists( $file ) ? wp_getimagesize( $file ) : false;
+
+	if ( jetpack_wpcom_image_edits_fit_in_memory( $request['id'], $edits, $size ? $size : array( $meta['width'] ?? 0, $meta['height'] ?? 0 ), true ) ) {
 		return $result;
 	}
 
@@ -113,6 +119,7 @@ function jetpack_wpcom_refuse_large_admin_image_edit( $path, $attachment_id ) {
 		}
 	}
 
-	return jetpack_wpcom_image_edits_fit_in_memory( $attachment_id, $edits ) ? $path : false;
+	$meta = wp_get_attachment_metadata( $attachment_id );
+	return jetpack_wpcom_image_edits_fit_in_memory( $attachment_id, $edits, array( $meta['width'] ?? 0, $meta['height'] ?? 0 ), false ) ? $path : false;
 }
 add_filter( 'load_image_to_edit_path', 'jetpack_wpcom_refuse_large_admin_image_edit', 10, 2 );

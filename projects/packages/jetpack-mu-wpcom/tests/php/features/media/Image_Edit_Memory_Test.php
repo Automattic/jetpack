@@ -81,16 +81,17 @@ class Image_Edit_Memory_Test extends \WorDBless\BaseTestCase {
 		);
 
 		return array(
-			'large crop'             => array( 12000, 'image/jpeg', array( $crop( 97 ) ), false ),
-			'small crop'             => array( 12000, 'image/jpeg', array( $crop( 20 ) ), true ),
-			'rotation'               => array( 12000, 'image/jpeg', array( $rotate( 90 ) ), false ),
-			'rotation, then crop'    => array( 12000, 'image/jpeg', array( $rotate( 90 ), $crop( 20 ) ), false ),
-			'crop, then rotation'    => array( 12000, 'image/jpeg', array( $crop( 20 ), $rotate( 90 ) ), true ),
-			'flip'                   => array( 12000, 'image/jpeg', array( $flip ), true ),
-			'too large to open'      => array( 17000, 'image/jpeg', array( $crop( 1 ) ), false ),
-			'JPEG that fits'         => array( 9500, 'image/jpeg', array( $rotate( 90 ) ), true ),
-			'slanted, so larger'     => array( 9500, 'image/jpeg', array( $rotate( 45 ) ), false ),
-			'PNG, which is reopened' => array( 9500, 'image/png', array( $rotate( 90 ) ), false ),
+			'large crop'              => array( 12000, 'image/jpeg', array( $crop( 97 ) ), false ),
+			'small crop'              => array( 12000, 'image/jpeg', array( $crop( 20 ) ), true ),
+			'rotation'                => array( 12000, 'image/jpeg', array( $rotate( 90 ) ), false ),
+			'rotation, then crop'     => array( 12000, 'image/jpeg', array( $rotate( 90 ), $crop( 20 ) ), false ),
+			'crop, then rotation'     => array( 12000, 'image/jpeg', array( $crop( 20 ), $rotate( 90 ) ), true ),
+			'flip'                    => array( 12000, 'image/jpeg', array( $flip ), true ),
+			'too large to open'       => array( 17000, 'image/jpeg', array( $crop( 1 ) ), false ),
+			'JPEG that fits'          => array( 9500, 'image/jpeg', array( $rotate( 90 ) ), true ),
+			'slanted, so larger'      => array( 9500, 'image/jpeg', array( $rotate( 45 ) ), false ),
+			'PNG, reopened over REST' => array( 9500, 'image/png', array( $rotate( 90 ) ), false, true ),
+			'PNG too large to decode' => array( 12000, 'image/png', array( $crop( 1 ) ), false ),
 		);
 	}
 
@@ -100,10 +101,11 @@ class Image_Edit_Memory_Test extends \WorDBless\BaseTestCase {
 	 * @param int    $side  Width and height of the image.
 	 * @param string $type  Its type.
 	 * @param array  $edits Each edit, for the block editor and for wp-admin.
-	 * @param bool   $fits  Whether the edits fit in memory.
+	 * @param bool   $fits  Whether the edits fit in memory in the block editor.
+	 * @param bool   $fits_admin Whether they fit in wp-admin, if that differs.
 	 */
 	#[DataProvider( 'data_edits' )]
-	public function test_refuses_only_edits_that_do_not_fit( $side, $type, $edits, $fits ) {
+	public function test_refuses_only_edits_that_do_not_fit( $side, $type, $edits, $fits, $fits_admin = null ) {
 		$id = wp_insert_attachment( array( 'post_mime_type' => $type ) );
 		wp_update_attachment_metadata(
 			$id,
@@ -124,6 +126,40 @@ class Image_Edit_Memory_Test extends \WorDBless\BaseTestCase {
 		$admin               = apply_filters( 'load_image_to_edit_path', 'image.jpg', $id, 'full' );
 
 		$this->assertSame( $fits, ! $rest instanceof WP_Error );
-		$this->assertSame( $fits ? 'image.jpg' : false, $admin );
+		$this->assertSame( $fits_admin ?? $fits ? 'image.jpg' : false, $admin );
+	}
+
+	/**
+	 * The block editor edits the original upload, not the scaled copy that the metadata describes.
+	 */
+	public function test_block_editor_measures_the_original_upload() {
+		$dir = get_temp_dir();
+		// Only the header is needed to read the size.
+		file_put_contents( $dir . 'original.png', "\x89PNG\r\n\x1a\n" . pack( 'N', 13 ) . 'IHDR' . pack( 'NN', 12000, 12000 ) . "\x08\x02\0\0\0" . pack( 'N', 0 ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$id = wp_insert_attachment( array( 'post_mime_type' => 'image/png' ), $dir . 'original-scaled.png' );
+		wp_update_attachment_metadata(
+			$id,
+			array(
+				'width'          => 2560,
+				'height'         => 2560,
+				'original_image' => 'original.png',
+			)
+		);
+
+		$request = new WP_REST_Request( 'POST', "/wp/v2/media/$id/edit" );
+		$request->set_param( 'id', $id );
+		$request->set_param(
+			'modifiers',
+			array(
+				array(
+					'type' => 'rotate',
+					'args' => array( 'angle' => 90 ),
+				),
+			)
+		);
+		$result = apply_filters( 'rest_dispatch_request', null, $request, '', array() );
+		wp_delete_file( $dir . 'original.png' );
+
+		$this->assertInstanceOf( WP_Error::class, $result );
 	}
 }
