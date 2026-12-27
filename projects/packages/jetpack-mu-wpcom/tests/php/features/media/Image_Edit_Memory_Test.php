@@ -31,7 +31,9 @@ class Image_Edit_Memory_Test extends \WorDBless\BaseTestCase {
 
 	public function set_up() {
 		parent::set_up();
-		$this->memory_limit = (string) ini_set( 'memory_limit', '1024M' ); // phpcs:ignore WordPress.PHP.IniSet.memory_limit_Disallowed
+		// Core raises the limit to this only from a lower one. Otherwise it uses the one PHP started with, often unlimited.
+		add_filter( 'image_memory_limit', fn() => '1024M' );
+		$this->memory_limit = (string) ini_set( 'memory_limit', '512M' ); // phpcs:ignore WordPress.PHP.IniSet.memory_limit_Disallowed
 	}
 
 	public function tear_down() {
@@ -120,6 +122,7 @@ class Image_Edit_Memory_Test extends \WorDBless\BaseTestCase {
 		$request->set_param( 'modifiers', array_column( $edits, 0 ) );
 		$rest = apply_filters( 'rest_dispatch_request', null, $request, '', array() );
 
+		ini_set( 'memory_limit', '512M' ); // phpcs:ignore WordPress.PHP.IniSet.memory_limit_Disallowed
 		add_filter( 'wp_doing_ajax', '__return_true' );
 		$_REQUEST['action']  = 'imgedit-preview';
 		$_REQUEST['history'] = wp_slash( wp_json_encode( array_column( $edits, 1 ), JSON_UNESCAPED_SLASHES ) );
@@ -133,16 +136,17 @@ class Image_Edit_Memory_Test extends \WorDBless\BaseTestCase {
 	 * The block editor edits the original upload, not the scaled copy that the metadata describes.
 	 */
 	public function test_block_editor_measures_the_original_upload() {
-		$dir = get_temp_dir();
+		$name = uniqid() . '.png';
+		$file = get_temp_dir() . $name;
 		// Only the header is needed to read the size.
-		file_put_contents( $dir . 'original.png', "\x89PNG\r\n\x1a\n" . pack( 'N', 13 ) . 'IHDR' . pack( 'NN', 12000, 12000 ) . "\x08\x02\0\0\0" . pack( 'N', 0 ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-		$id = wp_insert_attachment( array( 'post_mime_type' => 'image/png' ), $dir . 'original-scaled.png' );
+		file_put_contents( $file, "\x89PNG\r\n\x1a\n" . pack( 'N', 13 ) . 'IHDR' . pack( 'NN', 12000, 12000 ) . "\x08\x02\0\0\0" . pack( 'N', 0 ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$id = wp_insert_attachment( array( 'post_mime_type' => 'image/png' ), get_temp_dir() . 'scaled.png' );
 		wp_update_attachment_metadata(
 			$id,
 			array(
 				'width'          => 2560,
 				'height'         => 2560,
-				'original_image' => 'original.png',
+				'original_image' => $name,
 			)
 		);
 
@@ -158,7 +162,7 @@ class Image_Edit_Memory_Test extends \WorDBless\BaseTestCase {
 			)
 		);
 		$result = apply_filters( 'rest_dispatch_request', null, $request, '', array() );
-		wp_delete_file( $dir . 'original.png' );
+		wp_delete_file( $file );
 
 		$this->assertInstanceOf( WP_Error::class, $result );
 	}
