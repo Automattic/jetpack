@@ -108,8 +108,10 @@ class Jetpack_WPCOM_Image_Editor_GD extends WP_Image_Editor_GD {
 	 * @return true|WP_Error
 	 */
 	public function flip( $horz, $vert ) {
-		// Core 7.2 and later flips in place, but saving other formats than JPEG still takes a second bitmap.
-		$error = is_wp_version_compatible( '7.2' ) && 'image/jpeg' === $this->mime_type
+		// Core 7.2 and later flips in place, but saving other formats than JPEG still takes a second bitmap,
+		// and so does creating sub-sizes: core opens the saved copy while this one is in memory.
+		$in_place = is_wp_version_compatible( '7.2' ) && 'image/jpeg' === $this->mime_type && ! get_intermediate_image_sizes();
+		$error    = $in_place
 			? $this->memory_error
 			: $this->check_memory( $this->size['width'], $this->size['height'] );
 

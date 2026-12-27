@@ -207,22 +207,27 @@ class Jetpack_WPCOM_Image_Editor_GD_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Core 7.2 flips in place, so refusing a large flip there would block an edit that works.
+	 * Core 7.2 flips in place, so refusing a large flip without sub-sizes would block an edit that works.
 	 */
 	public function test_refuses_a_large_flip_only_when_core_copies_the_image() {
+		add_filter( 'intermediate_image_sizes', '__return_empty_array' );
 		$editor = wp_get_image_editor( $this->jpeg() );
 		$limit  = $this->leave_64_mb_of_memory();
 		$this->set_editor_size( $editor, 5000, 5000 );
 		$result = $editor->flip( true, false );
+		remove_filter( 'intermediate_image_sizes', '__return_empty_array' );
+		$with_sub_sizes = $editor->flip( true, false );
 		ini_set( 'memory_limit', $limit ); // phpcs:ignore WordPress.PHP.IniSet.memory_limit_Disallowed
 
 		$this->assertSame( is_wp_version_compatible( '7.2' ), true === $result );
+		$this->assertInstanceOf( WP_Error::class, $with_sub_sizes );
 	}
 
 	/**
 	 * Saving a PNG takes a second bitmap, so even an in-place flip could run out of memory.
 	 */
 	public function test_refuses_a_large_png_flip() {
+		add_filter( 'intermediate_image_sizes', '__return_empty_array' );
 		$source = $this->temp_path( 'png' );
 		imagepng( imagecreatetruecolor( 32, 48 ), $source );
 		$editor = wp_get_image_editor( $source );
