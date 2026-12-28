@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+WP-CLI: Return an error from `wp wpcomsh reactivate-user-plugins` when a plugin could not be activated.
