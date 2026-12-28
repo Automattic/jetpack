@@ -23,6 +23,11 @@ body.jetpack-flow {
 	> .jp-admin-page-tabs {
 		flex: 0 0 auto;
 	}
+
+	// Shrunk, long content would spill over the padding at its end.
+	> .jetpack-flow {
+		flex-shrink: 0;
+	}
 }
 
 .jetpack-flow-examples {
