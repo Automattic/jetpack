@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Settings: Show the reply-to domain and mailbox suggestion on its own line, without custom styles.
