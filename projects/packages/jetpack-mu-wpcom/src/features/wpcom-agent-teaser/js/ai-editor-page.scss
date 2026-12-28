@@ -34,8 +34,9 @@
 		// place of `Text`'s `pretty`, moves that clause down whole and nothing else.
 		text-wrap: wrap;
 
+		// The clause stays together, and still wraps in a column narrower than it.
 		span {
-			white-space: nowrap;
+			display: inline-block;
 		}
 	}
 
