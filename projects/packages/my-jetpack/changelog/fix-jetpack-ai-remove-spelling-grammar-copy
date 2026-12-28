@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Jetpack AI: Stop listing spelling and grammar correction, which is off by default, and list translation instead.
