@@ -127,7 +127,9 @@ describe( 'EmailReplyToSettingsSection', () => {
 		await expect(
 			screen.findByText( 'Confirm this address to start getting replies' )
 		).resolves.toBeInTheDocument();
-		expect( screen.getByText( /Until then, replies go to the post author\./ ) ).toBeInTheDocument();
+		expect(
+			screen.getByText( /Until you click it, replies go to the post author\./ )
+		).toBeInTheDocument();
 		expect( onChange ).not.toHaveBeenCalled();
 	} );
 
@@ -146,7 +148,7 @@ describe( 'EmailReplyToSettingsSection', () => {
 		);
 
 		await expect(
-			screen.findByText( new RegExp( `Until then, ${ fallback }\\.` ) )
+			screen.findByText( new RegExp( `Until you click it, ${ fallback }\\.` ) )
 		).resolves.toBeInTheDocument();
 		expect( screen.getByRole( 'radio', { name: CUSTOM_LABEL } ) ).toBeChecked();
 	} );
@@ -163,7 +165,7 @@ describe( 'EmailReplyToSettingsSection', () => {
 		);
 
 		await expect(
-			screen.findByText( /Until then, replies aren’t delivered\./ )
+			screen.findByText( /Until you click it, replies aren’t delivered\./ )
 		).resolves.toBeInTheDocument();
 	} );
 
@@ -535,6 +537,28 @@ describe( 'EmailReplyToSettingsSection', () => {
 			screen.getByText( 'Replies to your newsletter go to hello@example.com.' )
 		).toBeInTheDocument();
 		expect( window.location.search ).toBe( '?page=jetpack-newsletter' );
+	} );
+
+	// Leaving the page must ask first while a typed address has not been sent, or the admin loses it.
+	it( 'reports an address that was typed but not sent', async () => {
+		( fetchReplyToStatus as jest.Mock ).mockResolvedValue( makeStatus() );
+		const onUnsentAddressChange = jest.fn();
+		render(
+			<EmailReplyToSettingsSection
+				data={ { jetpack_subscriptions_reply_to: 'comment' } as NewsletterSettings }
+				onChange={ jest.fn() }
+				isNewsletterEnabled
+				onUnsentAddressChange={ onUnsentAddressChange }
+			/>
+		);
+		await act( () => ( fetchReplyToStatus as jest.Mock ).mock.results[ 0 ].value );
+		fireEvent.click( screen.getByRole( 'radio', { name: CUSTOM_LABEL } ) );
+
+		fireEvent.change( screen.getByRole( 'textbox', { name: 'Reply-to email address' } ), {
+			target: { value: 'hello@example.com' },
+		} );
+
+		expect( onUnsentAddressChange ).toHaveBeenLastCalledWith( true );
 	} );
 
 	it( 'keeps arrow keys in the email field from changing the selected option', async () => {

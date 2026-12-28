@@ -38,6 +38,8 @@ interface EmailReplyToSettingsSectionProps {
 	data: NewsletterSettings;
 	onChange: ( updates: Partial< NewsletterSettings > ) => void;
 	isNewsletterEnabled: boolean;
+	// Told when the field holds an address that was typed but not sent for confirmation, which leaving the page would lose.
+	onUnsentAddressChange?: ( hasUnsentAddress: boolean ) => void;
 }
 
 interface ApiError {
@@ -94,24 +96,44 @@ function isSameEmail( a: string, b: string ): boolean {
  *
  * @param saved          - The saved reply-to option.
  * @param confirmedEmail - The previously confirmed address, if any.
+ * @param inNotice       - Whether it follows "We sent a link to …" in the pending notice, not the hint under the field.
  * @return The sentence.
  */
-function getPendingFallback( saved: ReplyToOption, confirmedEmail: string ): string {
+function getPendingFallback(
+	saved: ReplyToOption,
+	confirmedEmail: string,
+	inNotice = false
+): string {
 	switch ( saved ) {
 		case 'author':
-			return __( 'Until then, replies go to the post author.', 'jetpack-newsletter' );
+			return inNotice
+				? __( 'Until you click it, replies go to the post author.', 'jetpack-newsletter' )
+				: __( 'Until then, replies go to the post author.', 'jetpack-newsletter' );
 		case 'no-reply':
-			return __( 'Until then, replies stay turned off.', 'jetpack-newsletter' );
+			return inNotice
+				? __( 'Until you click it, replies stay turned off.', 'jetpack-newsletter' )
+				: __( 'Until then, replies stay turned off.', 'jetpack-newsletter' );
 		case 'custom':
-			return confirmedEmail
+			if ( ! confirmedEmail ) {
+				return inNotice
+					? __( 'Until you click it, replies aren’t delivered.', 'jetpack-newsletter' )
+					: __( 'Until then, replies aren’t delivered.', 'jetpack-newsletter' );
+			}
+			return inNotice
 				? sprintf(
+						/* translators: %s: the currently confirmed reply-to email address. "It" is the link in the confirmation email. */
+						__( 'Until you click it, replies go to %s.', 'jetpack-newsletter' ),
+						confirmedEmail
+					)
+				: sprintf(
 						/* translators: %s: the currently confirmed reply-to email address. */
 						__( 'Until then, replies go to %s.', 'jetpack-newsletter' ),
 						confirmedEmail
-					)
-				: __( 'Until then, replies aren’t delivered.', 'jetpack-newsletter' );
+					);
 		default:
-			return __( 'Until then, replies are posted as public comments.', 'jetpack-newsletter' );
+			return inNotice
+				? __( 'Until you click it, replies are posted as public comments.', 'jetpack-newsletter' )
+				: __( 'Until then, replies are posted as public comments.', 'jetpack-newsletter' );
 	}
 }
 
@@ -145,9 +167,13 @@ function ReplyToNudge( {
 		return (
 			<Field.Details>
 				{ createInterpolateElement(
-					__(
-						'Want replies at your own address, like hello@yoursite.com? <link>Get a domain</link>',
-						'jetpack-newsletter'
+					sprintf(
+						/* translators: %s: an example email address on a domain named after the site, e.g. hello@wapuubakery.com. */
+						__(
+							'Want replies at your own address, like %s? <link>Get a domain</link>',
+							'jetpack-newsletter'
+						),
+						`hello@${ siteSlug.split( '.' )[ 0 ] }.com`
 					),
 					{ link: <Link href={ href } /> }
 				) }
@@ -189,6 +215,7 @@ export function EmailReplyToSettingsSection( {
 	data,
 	onChange,
 	isNewsletterEnabled,
+	onUnsentAddressChange,
 }: EmailReplyToSettingsSectionProps ): JSX.Element {
 	const scriptData = getNewsletterScriptData();
 	const saved = data.jetpack_subscriptions_reply_to;
@@ -415,6 +442,16 @@ export function EmailReplyToSettingsSection( {
 		( isReuse || ( ! isConfirmedInField && ! isSameEmail( trimmedEmail, pending?.email ?? '' ) ) );
 	const canResend = isNewsletterEnabled && ! isBusy && resendAt <= Date.now();
 
+	const hasUnsentAddress =
+		selected === 'custom' &&
+		trimmedEmail !== '' &&
+		! isConfirmedInField &&
+		! isSameEmail( trimmedEmail, pending?.email ?? '' );
+	useEffect( () => {
+		onUnsentAddressChange?.( hasUnsentAddress );
+		return () => onUnsentAddressChange?.( false );
+	}, [ hasUnsentAddress, onUnsentAddressChange ] );
+
 	const handleEmailChange = useCallback( ( event: ChangeEvent< HTMLInputElement > ) => {
 		isEdited.current = true;
 		setEmail( event.target.value );
@@ -514,10 +551,10 @@ export function EmailReplyToSettingsSection( {
 					<Notice.Description>
 						{ sprintf(
 							/* translators: %s: the pending email address. */
-							__( 'We sent a link to %s. Click it to receive replies here.', 'jetpack-newsletter' ),
+							__( 'We sent a link to %s.', 'jetpack-newsletter' ),
 							pending.email
 						) }{ ' ' }
-						{ getPendingFallback( saved, confirmedEmail ) }
+						{ getPendingFallback( saved, confirmedEmail, true ) }
 					</Notice.Description>
 					<Notice.Actions>
 						<Notice.ActionButton disabled={ ! canResend } onClick={ handleResend }>
