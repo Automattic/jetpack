@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Stats: Use UTC dates for all date-picker presets, labels, and selectable calendar days.

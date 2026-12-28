@@ -12,7 +12,7 @@ namespace Automattic\Jetpack\Menu_Badges;
  */
 class Menu_Badges {
 
-	const PACKAGE_VERSION = '0.2.5';
+	const PACKAGE_VERSION = '0.2.6';
 
 	/**
 	 * Initialize the package. Idempotent.

@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.0] - 2026-12-28
+### Changed
+- Allow selecting up to 50 items at once in multi-select flows, and show a notice when the limit is reached instead of silently deselecting an item. [#54900]
+
 ## [0.9.20] - 2026-12-21
 ### Changed
 - Update dependencies. [#56335]
@@ -506,6 +510,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fix the button size in the editor for Gutenberg 18 or below. [#41619]
 - Media Library: Fix the Import Media button color in some color schemes. [#41664]
 
+[0.10.0]: https://github.com/Automattic/jetpack-external-media/compare/v0.9.20...v0.10.0
 [0.9.20]: https://github.com/Automattic/jetpack-external-media/compare/v0.9.19...v0.9.20
 [0.9.19]: https://github.com/Automattic/jetpack-external-media/compare/v0.9.18...v0.9.19
 [0.9.18]: https://github.com/Automattic/jetpack-external-media/compare/v0.9.17...v0.9.18

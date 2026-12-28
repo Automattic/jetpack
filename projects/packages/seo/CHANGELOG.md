@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.18.2] - 2026-12-28
+### Changed
+- Align the overview cards with the Protect dashboard. [#56490]
+
 ## [0.18.1] - 2026-12-21
 ### Changed
 - Update dependencies.
@@ -359,6 +363,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Create a Settings screen with site visibility, post title structure, front-page description, and site verification. [#49256]
 - Scaffold the new `jetpack-seo` package and mount its admin page. [#49203]
 
+[0.18.2]: https://github.com/Automattic/jetpack-seo/compare/0.18.1...0.18.2
 [0.18.1]: https://github.com/Automattic/jetpack-seo/compare/0.18.0...0.18.1
 [0.18.0]: https://github.com/Automattic/jetpack-seo/compare/0.17.0...0.18.0
 [0.17.0]: https://github.com/Automattic/jetpack-seo/compare/0.16.1...0.17.0

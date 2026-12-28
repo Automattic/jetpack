@@ -41,7 +41,7 @@
 	"extra": {
 		"autorelease": true,
 		"branch-alias": {
-			"dev-trunk": "0.21.x-dev"
+			"dev-trunk": "0.22.x-dev"
 		},
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/jetpack-newsletter/compare/v${old}...v${new}"

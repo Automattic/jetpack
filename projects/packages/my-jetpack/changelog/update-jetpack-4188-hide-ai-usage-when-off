@@ -1,5 +1,0 @@
-Significance: patch
-Type: fixed
-Comment: Also a follow-up to the unreleased AI request usage in the header's connection menu.
-
-Features: Show a feature as on right after its product is activated on the Overview, without a reload.

@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.1] - 2026-12-28
+### Fixed
+- Podcast dashboard: Recognize existing shows configured with the older category setting. [#56619]
+- Podcast Episode block: Stop lazy loading square cover art that shows near the top of the page. [#56564]
+- Stats: Use UTC dates for all date-picker presets, labels, and selectable calendar days. [#56620]
+
 ## [2.4.0] - 2026-12-21
 ### Added
 - Add a setting to redirect the podcast feed to a new host with an HTTP 301 redirect and an `<itunes:new-feed-url>` tag. [#56129]
@@ -394,6 +400,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dashboard: Replace the wp-build placeholder with page chrome and tab navigation. [#48559]
 - Dashboard: Slim down wp-build wiring to the Backup pattern. [#48600]
 
+[2.4.1]: https://github.com/Automattic/jetpack-podcast/compare/v2.4.0...v2.4.1
 [2.4.0]: https://github.com/Automattic/jetpack-podcast/compare/v2.3.3...v2.4.0
 [2.3.3]: https://github.com/Automattic/jetpack-podcast/compare/v2.3.2...v2.3.3
 [2.3.2]: https://github.com/Automattic/jetpack-podcast/compare/v2.3.1...v2.3.2

@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Subscriptions: Fix a fatal error when saving posts, or viewing subscriber-only ones, on sites that remove the Paywall block.

@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.43.3 - 2026-12-28
+### Changed
+- REST API: Describe the admin bar setting as a chart of daily views for the last 7 days. [#56499]
+- REST API: Pass on the details WordPress.com sends with an error, such as the earliest day the plan covers, and keep its HTTP status when it sends no JSON. [#56437]
+
 ## 0.43.2 - 2026-12-21
 ### Changed
 - Update package dependencies. [#56457]

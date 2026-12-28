@@ -2,6 +2,10 @@
 
 ### This is a list detailing changes for the Jetpack RNA Analytics package releases.
 
+## [1.0.19] - 2026-12-28
+### Changed
+- Internal updates.
+
 ## [1.0.18] - 2026-10-20
 ### Changed
 - Internal updates.
@@ -224,6 +228,7 @@
 ### Added
 - Initial release of jetpack-api package.
 
+[1.0.19]: https://github.com/Automattic/jetpack-analytics/compare/v1.0.18...v1.0.19
 [1.0.18]: https://github.com/Automattic/jetpack-analytics/compare/v1.0.17...v1.0.18
 [1.0.17]: https://github.com/Automattic/jetpack-analytics/compare/v1.0.16...v1.0.17
 [1.0.16]: https://github.com/Automattic/jetpack-analytics/compare/v1.0.15...v1.0.16

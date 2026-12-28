@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Monetize: Warn in the Stripe disconnect dialog that paid posts stay locked and explain how to unlock them.

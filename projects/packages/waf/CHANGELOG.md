@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.33.4] - 2026-12-28
+### Changed
+- Internal updates.
+
 ## [0.33.3] - 2026-12-17
 ### Fixed
 - WAF: Create the block log table with the site's database charset and collation. [#55371]
@@ -651,6 +655,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Core: do not ship .phpcs.dir.xml in production builds.
 
+[0.33.4]: https://github.com/Automattic/jetpack-waf/compare/v0.33.3...v0.33.4
 [0.33.3]: https://github.com/Automattic/jetpack-waf/compare/v0.33.2...v0.33.3
 [0.33.2]: https://github.com/Automattic/jetpack-waf/compare/v0.33.1...v0.33.2
 [0.33.1]: https://github.com/Automattic/jetpack-waf/compare/v0.33.0...v0.33.1
