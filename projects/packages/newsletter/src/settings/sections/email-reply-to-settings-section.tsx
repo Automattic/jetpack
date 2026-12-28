@@ -23,7 +23,6 @@ import {
 	Radio,
 	RadioGroup,
 	Stack,
-	Text,
 	ValidityIndicator,
 } from '@wordpress/ui';
 /**
@@ -144,7 +143,7 @@ function ReplyToNudge( {
 			window.location.href
 		) }`;
 		return (
-			<Text variant="body-sm" render={ <p /> }>
+			<Field.Details>
 				{ createInterpolateElement(
 					__(
 						'Want replies at your own address, like hello@yoursite.com? <link>Get a domain</link>',
@@ -152,7 +151,7 @@ function ReplyToNudge( {
 					),
 					{ link: <Link href={ href } /> }
 				) }
-			</Text>
+			</Field.Details>
 		);
 	}
 
@@ -160,18 +159,21 @@ function ReplyToNudge( {
 	const domain = nudgeDomain || siteSlug;
 	const localPart = confirmedEmail.split( '@' )[ 0 ];
 	return (
-		<Text variant="body-sm" render={ <p /> }>
+		<Field.Details>
 			{ createInterpolateElement(
 				sprintf(
-					/* translators: %s: a suggested email address on the site's own domain, e.g. hello@example.com. "Them" means newsletter replies, from the line before: "Confirmed. Replies go to this address." */
-					__( 'Prefer them at %s? <link>Add a mailbox</link>', 'jetpack-newsletter' ),
+					/* translators: %s: a suggested email address on the site's own domain, e.g. hello@example.com. */
+					__(
+						'Want replies at an address like %s? <link>Add mailbox</link>',
+						'jetpack-newsletter'
+					),
 					`${ localPart }@${ domain }`
 				),
 				{
 					link: <Link href={ `https://wordpress.com/email/${ domain }/purchase/${ siteSlug }` } />,
 				}
 			) }
-		</Text>
+		</Field.Details>
 	);
 }
 
@@ -458,12 +460,17 @@ export function EmailReplyToSettingsSection( {
 		{ value: 'no-reply', label: __( 'Replies are not allowed', 'jetpack-newsletter' ) },
 	];
 
+	const isConfirmedShown = ! pending && saved === 'custom' && isConfirmedInField;
 	const customDetails = (
-		<Stack
-			direction="column"
-			gap="sm"
-			className="newsletter-reply-to__custom"
-			onKeyDown={ stopRadioGroupKeys }
+		<Field.Root
+			render={
+				<Stack
+					direction="column"
+					gap="sm"
+					className="newsletter-reply-to__custom"
+					onKeyDown={ stopRadioGroupKeys }
+				/>
+			}
 		>
 			<Stack direction="row" gap="sm" align="start" className="newsletter-reply-to__email-row">
 				<Input
@@ -473,6 +480,7 @@ export function EmailReplyToSettingsSection( {
 					onChange={ handleEmailChange }
 					onBlur={ handleEmailBlur }
 					disabled={ ! isNewsletterEnabled }
+					placeholder="hello@example.com"
 					aria-label={ __( 'Reply-to email address', 'jetpack-newsletter' ) }
 					aria-invalid={ fieldError ? true : undefined }
 				/>
@@ -491,18 +499,22 @@ export function EmailReplyToSettingsSection( {
 				</Button>
 			</Stack>
 			{ fieldError && <ValidityIndicator type="invalid" message={ fieldError } /> }
+			{ ! fieldError && ! pending && ! isConfirmedInField && (
+				<Field.Description>
+					{ __( 'Click the emailed link to receive replies here.', 'jetpack-newsletter' ) +
+						' ' +
+						getPendingFallback( saved, confirmedEmail ) }
+				</Field.Description>
+			) }
 			{ pending && (
 				<Notice.Root intent="warning">
 					<Notice.Title>
-						{ __( 'Confirm this address to start getting replies.', 'jetpack-newsletter' ) }
+						{ __( 'Confirm this address to start getting replies', 'jetpack-newsletter' ) }
 					</Notice.Title>
 					<Notice.Description>
 						{ sprintf(
 							/* translators: %s: the pending email address. */
-							__(
-								'We sent an email to %s. Open it and confirm the address to receive replies here.',
-								'jetpack-newsletter'
-							),
+							__( 'We sent a link to %s. Click it to receive replies here.', 'jetpack-newsletter' ),
 							pending.email
 						) }{ ' ' }
 						{ getPendingFallback( saved, confirmedEmail ) }
@@ -514,12 +526,25 @@ export function EmailReplyToSettingsSection( {
 					</Notice.Actions>
 				</Notice.Root>
 			) }
-			{ ! pending && saved === 'custom' && isConfirmedInField && (
+			{ isConfirmedShown && (
 				<>
-					<ValidityIndicator
-						type="valid"
-						message={ __( 'Confirmed. Replies go to this address.', 'jetpack-newsletter' ) }
-					/>
+					{ justConfirmed ? (
+						<Notice.Root intent="success">
+							<Notice.Title>{ __( 'Address confirmed', 'jetpack-newsletter' ) }</Notice.Title>
+							<Notice.Description>
+								{ sprintf(
+									/* translators: %s: the confirmed reply-to email address. */
+									__( 'Replies to your newsletter go to %s.', 'jetpack-newsletter' ),
+									confirmedEmail
+								) }
+							</Notice.Description>
+						</Notice.Root>
+					) : (
+						<ValidityIndicator
+							type="valid"
+							message={ __( 'Confirmed. Replies go to this address.', 'jetpack-newsletter' ) }
+						/>
+					) }
 					<ReplyToNudge
 						// A saved custom address keeps its controls with the flag off; the upsell doesn't.
 						nudge={ ( scriptData?.customReplyToEnabled === true && status?.nudge ) || null }
@@ -528,7 +553,7 @@ export function EmailReplyToSettingsSection( {
 					/>
 				</>
 			) }
-		</Stack>
+		</Field.Root>
 	);
 
 	return (
@@ -538,20 +563,6 @@ export function EmailReplyToSettingsSection( {
 			</Card.Header>
 			<Card.Content>
 				<Stack direction="column" gap="md">
-					{ justConfirmed && confirmedEmail && (
-						<Notice.Root intent="success">
-							<Notice.Description>
-								{ sprintf(
-									/* translators: %s: the confirmed reply-to email address. */
-									__(
-										'Address confirmed. Replies to your newsletter now go to %s.',
-										'jetpack-newsletter'
-									),
-									confirmedEmail
-								) }
-							</Notice.Description>
-						</Notice.Root>
-					) }
 					<Field.Root>
 						<Fieldset.Root
 							render={

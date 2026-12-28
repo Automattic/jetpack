@@ -125,7 +125,7 @@ describe( 'EmailReplyToSettingsSection', () => {
 
 		expect( sendReplyToConfirmation ).toHaveBeenCalledWith( 'hello@example.com' );
 		await expect(
-			screen.findByText( 'Confirm this address to start getting replies.' )
+			screen.findByText( 'Confirm this address to start getting replies' )
 		).resolves.toBeInTheDocument();
 		expect( screen.getByText( /Until then, replies go to the post author\./ ) ).toBeInTheDocument();
 		expect( onChange ).not.toHaveBeenCalled();
@@ -391,8 +391,8 @@ describe( 'EmailReplyToSettingsSection', () => {
 		],
 		[
 			'mailbox',
-			/Prefer them at hello@example\.com\?/,
-			'Add a mailbox',
+			/Want replies at an address like hello@example\.com\?/,
+			'Add mailbox',
 			'https://wordpress.com/email/example.com/purchase/example.com',
 		],
 	] as const )(
@@ -420,7 +420,7 @@ describe( 'EmailReplyToSettingsSection', () => {
 
 		expect( screen.getByText( 'Confirmed. Replies go to this address.' ) ).toBeInTheDocument();
 		expect(
-			screen.queryByRole( 'link', { name: /Get a domain|Add a mailbox/ } )
+			screen.queryByRole( 'link', { name: /Get a domain|Add mailbox/ } )
 		).not.toBeInTheDocument();
 	} );
 
@@ -434,7 +434,7 @@ describe( 'EmailReplyToSettingsSection', () => {
 
 		expect( screen.getByText( 'Confirmed. Replies go to this address.' ) ).toBeInTheDocument();
 		expect(
-			screen.queryByRole( 'link', { name: /Get a domain|Add a mailbox/ } )
+			screen.queryByRole( 'link', { name: /Get a domain|Add mailbox/ } )
 		).not.toBeInTheDocument();
 	} );
 
@@ -450,8 +450,10 @@ describe( 'EmailReplyToSettingsSection', () => {
 			} )
 		);
 
-		expect( screen.getByText( /Prefer them at hello@example\.com\?/ ) ).toBeInTheDocument();
-		expect( screen.getByRole( 'link', { name: 'Add a mailbox' } ) ).toHaveAttribute(
+		expect(
+			screen.getByText( /Want replies at an address like hello@example\.com\?/ )
+		).toBeInTheDocument();
+		expect( screen.getByRole( 'link', { name: 'Add mailbox' } ) ).toHaveAttribute(
 			'href',
 			'https://wordpress.com/email/example.com/purchase/blog.example.com'
 		);
@@ -528,10 +530,9 @@ describe( 'EmailReplyToSettingsSection', () => {
 			makeStatus( { reply_to: 'custom', email: 'hello@example.com' } )
 		);
 
+		expect( screen.getByText( 'Address confirmed' ) ).toBeInTheDocument();
 		expect(
-			screen.getByText(
-				'Address confirmed. Replies to your newsletter now go to hello@example.com.'
-			)
+			screen.getByText( 'Replies to your newsletter go to hello@example.com.' )
 		).toBeInTheDocument();
 		expect( window.location.search ).toBe( '?page=jetpack-newsletter' );
 	} );
