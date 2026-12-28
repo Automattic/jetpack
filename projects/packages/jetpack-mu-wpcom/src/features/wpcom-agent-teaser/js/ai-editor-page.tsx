@@ -1,4 +1,4 @@
-import { useEffect } from '@wordpress/element';
+import { createInterpolateElement, useEffect } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { ButtonLink, Stack, Text } from '@wordpress/ui';
 import { AgentTeaserUpgradeLink } from './agent-teaser-upgrade-link.tsx';
@@ -62,9 +62,13 @@ export function AiEditorPage() {
 					render={ <p /> }
 					className="wpcom-agent-teaser-ai-editor-page__description"
 				>
-					{ __(
-						'An AI agent, built right into your site. Ask it to refine your copy, update your design, or handle day-to-day tasks.',
-						'jetpack-mu-wpcom'
+					{ createInterpolateElement(
+						__(
+							/* translators: the span keeps the sentence's last clause on one line. */
+							'An AI agent, built right into your site. Ask it to refine your copy, update your design, <span>or handle day-to-day tasks.</span>',
+							'jetpack-mu-wpcom'
+						),
+						{ span: <span /> }
 					) }
 				</Text>
 			</Stack>

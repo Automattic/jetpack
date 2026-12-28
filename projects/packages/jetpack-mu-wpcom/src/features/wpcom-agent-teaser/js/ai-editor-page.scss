@@ -30,6 +30,13 @@
 	& &__description {
 		max-inline-size: 653px;
 		color: var(--wpds-color-foreground-content-neutral-weak);
+		// The design breaks the line before the last clause. Plain wrapping, in
+		// place of `Text`'s `pretty`, moves that clause down whole and nothing else.
+		text-wrap: wrap;
+
+		span {
+			white-space: nowrap;
+		}
 	}
 
 	& &__note {
