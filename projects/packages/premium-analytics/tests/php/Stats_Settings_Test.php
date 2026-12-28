@@ -369,13 +369,14 @@ class Stats_Settings_Test extends BaseTestCase {
 		);
 	}
 
-	public function test_write_turns_the_ai_tab_off() {
+	public function test_write_stores_the_ai_tab_off_as_0() {
 		$this->log_in_as( 'administrator' );
 		$this->turn_on_ai_tab( true );
 
 		$this->post_settings( array( AI_Traffic::SETTING_OPTION => false ) );
 
-		$this->assertFalse( (bool) get_option( AI_Traffic::SETTING_OPTION, true ) );
+		// A bare `false` reaches the options table as `''`, which the boolean schema reads back as `null`.
+		$this->assertSame( 0, get_option( AI_Traffic::SETTING_OPTION, true ) );
 	}
 
 	public function test_script_data_carries_nothing_when_the_host_keeps_no_field() {

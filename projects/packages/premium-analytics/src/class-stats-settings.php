@@ -163,7 +163,7 @@ final class Stats_Settings {
 					'type'              => 'boolean',
 					'default'           => true,
 					'show_in_rest'      => true,
-					'sanitize_callback' => 'rest_sanitize_boolean',
+					'sanitize_callback' => array( Enablement_Setting::class, 'sanitize_enabled' ),
 					'description'       => __( 'Whether Stats shows the AI tab.', 'jetpack-premium-analytics-pkg' ),
 				)
 			);
