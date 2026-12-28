@@ -52,6 +52,13 @@ class Analysis_Test extends BaseTestCase {
 	private $reply = 'A summary';
 
 	/**
+	 * Administrator the steps run for.
+	 *
+	 * @var int
+	 */
+	private $owner;
+
+	/**
 	 * Answer post queries and AI requests.
 	 *
 	 * @before
@@ -59,6 +66,13 @@ class Analysis_Test extends BaseTestCase {
 	#[Before]
 	public function set_up_site() {
 		register_post_type( 'other_form_entry' );
+		$this->owner = wp_insert_user(
+			array(
+				'user_login' => uniqid( 'owner' ),
+				'user_pass'  => 'x',
+				'role'       => 'administrator',
+			)
+		);
 		add_filter(
 			'posts_pre_query',
 			function ( $posts, $query ) {
@@ -135,12 +149,12 @@ class Analysis_Test extends BaseTestCase {
 				'days'      => '7',
 			),
 		);
-		$found   = Engine::run_step( $collect, array(), 0 );
+		$found   = Engine::run_step( $collect, array(), $this->owner );
 		$step    = array(
 			'type'   => $type,
 			'config' => $config + array( 'content' => '{{collected_items}}' ),
 		);
-		return is_wp_error( $found ) ? $found : Engine::run_step( $step, $found, 0 );
+		return is_wp_error( $found ) ? $found : Engine::run_step( $step, $found, $this->owner );
 	}
 
 	/**
@@ -265,7 +279,7 @@ class Analysis_Test extends BaseTestCase {
 				),
 			),
 			array(),
-			0
+			$this->owner
 		);
 
 		$this->assertSame( 'New: - ' . gmdate( 'Y-m-d' ) . ": Entry\nHello", Engine::render( 'New: {{collected_items}}', $found ) );

@@ -15,6 +15,7 @@ A trigger only saves a run (`Run_Store`) and schedules it; `Runner` executes it 
 
 - Steps run as no user, with HTML filtering on because payloads carry visitors' text. Only the actions in `Engine::AS_OWNER` run as the person who last saved the flow, who is also the author of posts and media that steps create.
 - There is no step that runs any ability, because it would need the owner's permissions. Add a step with its own fields instead.
+- Managing flows needs `manage_options`. Each action also needs the capability for doing the same by hand, such as `edit_posts` for a draft (`Permissions`). The person who last saved the flow must have it, both to switch the flow on and on every run. An action added with a filter can name one as `capability`.
 - The first failure stops the run. Network errors, rate limits and server errors are retried after 1, 5 and 30 minutes. A request that timed out may have been received, so a retry can repeat it.
 - A flow never starts itself, directly or through other flows.
 - Runs are kept for 30 days. `Run_Store::search()` filters them for the Log tab (`/wp-json/jetpack-flow/v1/runs`) and for AI apps (`jetpack-flow/get-runs`).
@@ -73,7 +74,7 @@ Services that need an account, such as WhatsApp, Telegram, Slack and Twilio, liv
 
 - **Added by description** (`Custom_Services`): any other API or webhook. An AI app sends a definition with `jetpack-flow/save-service`, or the site's AI writes one from a description, reading the first link in it as documentation. Links that look like private webhook addresses are refused before anything is sent. `Service_Definition::GUIDE` is the format and `Custom_Service` runs it, so its actions, triggers and connections work like built-in ones.
 
-A definition is data, never code. Requests need https, do not follow redirects, and only a connection's own values can choose their host. While a service has connections, its hosts and secret fields cannot change, and changing an address means entering the secrets again. Each service has one secret webhook URL, which only accepts POST; `when` tells events apart and `verify` checks an HMAC signature.
+A definition is data, never code. Requests need https, do not follow redirects, and only a connection's own values can choose their host. While a service has connections, its hosts and secret fields cannot change, its webhooks must stay signed with the same secret, and changing an address means entering the secrets again. Each service has one secret webhook URL, which only accepts POST; `when` tells events apart and `verify` checks an HMAC signature.
 
 WordPress.com services need the paid Jetpack Social plan unless `Integration::plan_feature()` says an action is free. Sharing a published post, to all accounts or one, is free because it is free in Jetpack Social. Services stored on the site are never gated. The plan is checked again when a step runs, which fails with `plan_required` without it.
 
@@ -84,7 +85,7 @@ People enter their keys on the Connections tab or by chatting with an AI app (se
 Visitors, web pages and other services write much of what a flow handles, so none of it may act as an instruction:
 
 - **AI requests** go through `AI`, which sends outside text only as JSON `$data`, apart from the instructions. In an AI step, `{{tokens}}` in the prompt become names that refer to that data.
-- **AI answers** are outside text too. `{{ai_text}}` cannot fill a field marked `target` (a recipient, address or ID), and no token can fill a choice such as a role or an account. Mark such fields when adding an action.
+- **AI answers** are outside text too, and so is what an added service returns. `{{ai_text}}` cannot fill a field marked `target` (a recipient, address or ID), and no token can fill a choice such as a role or an account. Mark such fields when adding an action. A run notes which values other services gave (`Runner::keep_outputs()`), and those never replace what the trigger is known to give, such as `email`.
 - **AI apps** get a note with results that hold names, errors or documentation written by others.
 - **Abilities** of Flow itself cannot be run by a flow.
 

@@ -162,6 +162,30 @@ class Runner {
 	}
 
 	/**
+	 * Give the values a step made to the steps after it, and note which ones another service wrote.
+	 *
+	 * @param array $data   Run data.
+	 * @param array $step   Step.
+	 * @param array $values Values it made.
+	 * @return array Run data.
+	 */
+	private static function keep_outputs( $data, $step, $values ) {
+		$own = in_array( $step['type'], Engine::OWN_ACTIONS, true );
+		// Another service's `email` must not pass for the visitor's.
+		$given = $own || ! $values ? array() : array_diff( Catalog::trigger_tokens( array( $data['trigger'] ) ), $data['untrusted'] );
+		foreach ( $values as $name => $value ) {
+			$names = empty( $step['name'] ) ? array() : array( $step['name'] . '.' . $name );
+			if ( 'decide' !== $step['type'] && ! ( isset( $data['payload'][ $name ] ) && in_array( $name, $given, true ) ) ) {
+				$names[] = $name;
+			}
+			$data['payload']   = array_replace( $data['payload'], array_fill_keys( $names, $value ) );
+			$data['untrusted'] = $own ? array_diff( $data['untrusted'], $names ) : array_merge( $data['untrusted'], $names );
+		}
+		$data['untrusted'] = array_values( array_unique( $data['untrusted'] ) );
+		return $data;
+	}
+
+	/**
 	 * Run the remaining steps, stopping at the first failure.
 	 *
 	 * @param array $run  Run.
@@ -188,7 +212,7 @@ class Runner {
 				continue;
 			}
 			try {
-				$result = Engine::run_step( $step, $run['data']['payload'], $run['owner'], self::window( $run, $step ) );
+				$result = Engine::run_step( $step, $run['data']['payload'], $run['owner'], self::window( $run, $step ), $run['data']['untrusted'] );
 			} catch ( \Throwable $e ) {
 				$result = new \WP_Error( 'step_crashed', $e->getMessage() );
 			}
@@ -211,16 +235,8 @@ class Runner {
 				$collected[ $step['id'] ] = (int) $result[ Items::TOKEN ]['until'];
 				$run['data']              = array_merge( $run['data'], array( 'collected' => $collected ) );
 			}
-			$decided = 'decide' === $step['type'];
-			foreach ( (array) $result as $name => $value ) {
-				if ( ! empty( $step['name'] ) ) {
-					$run['data']['payload'][ $step['name'] . '.' . $name ] = $value;
-				}
-				if ( ! $decided ) {
-					$run['data']['payload'][ $name ] = $value;
-				}
-			}
-			$run['data']['log'][]   = self::log_entry( $step, 'succeeded' ) + ( $decided ? array( 'answers' => $result ) : array() );
+			$run['data']            = self::keep_outputs( $run['data'], $step, (array) $result );
+			$run['data']['log'][]   = self::log_entry( $step, 'succeeded' ) + ( 'decide' === $step['type'] ? array( 'answers' => $result ) : array() );
 			$run['data']['retries'] = 0;
 			++$run['data']['next'];
 			Run_Store::save_data( $run['id'], $run['data'] );

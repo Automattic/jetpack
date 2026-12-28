@@ -50,6 +50,7 @@ class Triggers_Test extends BaseTestCase {
 	 */
 	#[\PHPUnit\Framework\Attributes\Before]
 	public function set_up_site() {
+		wp_set_current_user( 1 );
 		Flow_Post_Type::register();
 		Run_Store::register();
 		delete_option( Custom_Triggers::OPTION );
@@ -416,6 +417,78 @@ class Triggers_Test extends BaseTestCase {
 
 		$this->assertSame( get_userdata( $user_id )->user_email, $payload['email'] );
 		$this->assertArrayNotHasKey( 'user_user_pass', $payload );
+	}
+
+	/**
+	 * WooCommerce fires these hooks while the customer's password is still in the request.
+	 *
+	 * @param array $request  Submitted form.
+	 * @param array $args     Hook arguments.
+	 * @param array $names    Argument names.
+	 * @param array $expected Payload.
+	 * @dataProvider provide_password_requests
+	 */
+	#[DataProvider( 'provide_password_requests' )]
+	public function test_hooks_leave_out_passwords_and_reset_keys( $request, $args, $names, $expected ) {
+		$before = $_POST; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$_POST  = $request;
+		try {
+			$this->assertSame( $expected, Payload::from_hook( $args, $names ) );
+		} finally {
+			$_POST = $before;
+		}
+	}
+
+	/**
+	 * Fields of WooCommerce's account forms, and names other plugins give a repeated password.
+	 *
+	 * @return array
+	 */
+	public static function provide_password_requests() {
+		return array(
+			'account details' => array(
+				array(
+					'account_email'    => 'ann@example.com',
+					'password_current' => 'hunter1',
+					'password_1'       => 'hunter2',
+					'password_2'       => 'hunter2',
+				),
+				array( 0 ),
+				array( 'user_id' ),
+				array(
+					'user_id'               => 0,
+					'request_account_email' => 'ann@example.com',
+				),
+			),
+			'new password'    => array(
+				array(
+					'password_1'  => 'hunter2',
+					'password_2'  => 'hunter2',
+					'reset_key'   => 'k3y',
+					'reset_login' => 'ann',
+				),
+				array(),
+				array(),
+				array( 'request_reset_login' => 'ann' ),
+			),
+			'reset link'      => array(
+				array(),
+				array( 'ann', 'k3y' ),
+				array( 'user_login', 'key' ),
+				array( 'user_login' => 'ann' ),
+			),
+			'other names'     => array(
+				array(
+					'password_confirmation' => 'hunter2',
+					'pass1-text'            => 'hunter2',
+					'rp_key'                => 'k3y',
+					'passenger'             => 'Ann',
+				),
+				array(),
+				array(),
+				array( 'request_passenger' => 'Ann' ),
+			),
+		);
 	}
 
 	/**

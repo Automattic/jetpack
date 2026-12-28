@@ -64,17 +64,7 @@ class Flow_Post_Type {
 				'supports'            => array( 'title' ),
 				'rewrite'             => false,
 				'query_var'           => false,
-				'capabilities'        => array(
-					'edit_post'          => 'manage_options',
-					'read_post'          => 'manage_options',
-					'delete_post'        => 'manage_options',
-					'edit_posts'         => 'manage_options',
-					'edit_others_posts'  => 'manage_options',
-					'delete_posts'       => 'manage_options',
-					'publish_posts'      => 'manage_options',
-					'read_private_posts' => 'manage_options',
-				),
-			)
+			) + Permissions::post_type_args()
 		);
 	}
 }

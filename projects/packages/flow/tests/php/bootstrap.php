@@ -18,3 +18,7 @@ define( 'AUTH_KEY', 'flow-tests' );
 
 // The run queue relies on real queries and conditional updates.
 \Automattic\Jetpack\Test_Environment::init( 'flow', 'sqlite' );
+
+// WorDBless creates the default roles only without SQLite.
+require_once ABSPATH . 'wp-admin/includes/schema.php';
+populate_roles();

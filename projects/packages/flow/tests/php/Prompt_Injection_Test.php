@@ -106,10 +106,12 @@ class Prompt_Injection_Test extends BaseTestCase {
 				'ai_target',
 			),
 			'role from a visitor'     => array(
-				'create_user',
+				'email_user',
 				array(
-					'email' => 'ann@example.com',
-					'role'  => '{{role}}',
+					'recipient_type' => 'role',
+					'role'           => '{{role}}',
+					'subject'        => 'x',
+					'message'        => 'x',
 				),
 				'token_not_allowed',
 			),
@@ -144,6 +146,7 @@ class Prompt_Injection_Test extends BaseTestCase {
 				'user_login'   => uniqid( 'owner' ),
 				'user_pass'    => 'x',
 				'display_name' => 'Olive Owner',
+				'role'         => 'administrator',
 			)
 		);
 		$parent = wp_insert_comment(

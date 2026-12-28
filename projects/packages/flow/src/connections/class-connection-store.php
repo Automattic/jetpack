@@ -8,6 +8,7 @@
 namespace Automattic\Jetpack\Flow\Connections;
 
 use Automattic\Jetpack\Flow\Flow_Store;
+use Automattic\Jetpack\Flow\Permissions;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
@@ -45,7 +46,7 @@ class Connection_Store {
 	}
 
 	/**
-	 * Register the private post type. `can_export` keeps credentials out of WordPress export files.
+	 * Register the private post type.
 	 *
 	 * @return void
 	 */
@@ -56,16 +57,10 @@ class Connection_Store {
 				'label'        => __( 'Flow connections', 'jetpack-flow-pkg' ),
 				'public'       => false,
 				'show_in_rest' => false,
-				'can_export'   => false,
 				'supports'     => array( 'title' ),
 				'rewrite'      => false,
 				'query_var'    => false,
-				'map_meta_cap' => false,
-				'capabilities' => array_fill_keys(
-					array( 'edit_post', 'read_post', 'delete_post', 'edit_posts', 'edit_others_posts', 'delete_posts', 'publish_posts', 'read_private_posts' ),
-					'manage_options'
-				),
-			)
+			) + Permissions::post_type_args()
 		);
 	}
 

@@ -68,6 +68,17 @@ class Catalog {
 	}
 
 	/**
+	 * Values that triggers are known to give, whatever else a visitor or service adds.
+	 *
+	 * @param string[] $ids Trigger IDs in a flow.
+	 * @return string[]
+	 */
+	public static function trigger_tokens( $ids ) {
+		$triggers = self::triggers();
+		return array_merge( Triggers\Normalizer::tokens(), ...array_map( static fn( $id ) => array_values( self::trigger( $id, $triggers )['tokens'] ?? array() ), array_values( $ids ) ) );
+	}
+
+	/**
 	 * Trigger definitions keyed by ID.
 	 *
 	 * `hook` and `args` wire the trigger to a WordPress action. Triggers without one fire through
@@ -668,18 +679,6 @@ class Catalog {
 					$text( 'content', __( 'Content', 'jetpack-flow-pkg' ), false, 'textarea' ),
 				),
 				'outputs'     => Engine::OWN_OUTPUTS,
-				'available'   => true,
-			),
-			'create_user'            => array(
-				'label'       => __( 'Create a new user', 'jetpack-flow-pkg' ),
-				'description' => __( 'Add a user account and email them a link to set their password.', 'jetpack-flow-pkg' ),
-				'product'     => 'wordpress',
-				'fields'      => array(
-					$text( 'email', __( 'Email', 'jetpack-flow-pkg' ), true, 'text', $address ),
-					$text( 'username', __( 'Username', 'jetpack-flow-pkg' ) ),
-					$text( 'first_name', __( 'First name', 'jetpack-flow-pkg' ) ),
-					$text( 'role', __( 'Role', 'jetpack-flow-pkg' ), false, 'role', array( 'default' => 'subscriber' ) ),
-				),
 				'available'   => true,
 			),
 			'add_media'              => array(

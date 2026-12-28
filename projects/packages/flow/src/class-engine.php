@@ -44,6 +44,13 @@ class Engine {
 	private static $window = array();
 
 	/**
+	 * Names of values that came from another service, see Runner::keep_outputs().
+	 *
+	 * @var string[]
+	 */
+	private static $untrusted = array();
+
+	/**
 	 * Name of a value. A dot separates the name of the step that gave it.
 	 */
 	const NAME = '[a-z0-9_]+(?:\.[a-z0-9_]+)?';
@@ -57,6 +64,11 @@ class Engine {
 	 * Values steps make themselves. No outside text or AI can steer them, so they may decide what a step changes.
 	 */
 	const OWN_OUTPUTS = array( 'draft_id', 'draft_url', 'coupon_code', 'count', 'counted' );
+
+	/**
+	 * Built-in actions that give values. What any other action gives was written by another service.
+	 */
+	const OWN_ACTIONS = array( 'create_draft', 'create_draft_page', 'woo_create_coupon', 'woo_create_product', 'collect_items', 'count', 'decide', 'ai_summarize', 'ai_sentiment', 'ai_generate_text', 'ai_generate_image' );
 
 	/**
 	 * Field types that are choices for the site owner alone.
@@ -213,17 +225,26 @@ class Engine {
 	/**
 	 * Run one step, as no user unless its action is in AS_OWNER.
 	 *
-	 * @param array $step    Step.
-	 * @param array $payload Token values.
-	 * @param int   $owner   User whose step it is, who also becomes the author of what it creates.
-	 * @param array $window  Period to collect items from, see Items::collect().
+	 * @param array    $step      Step.
+	 * @param array    $payload   Token values.
+	 * @param int      $owner     User whose step it is, who also becomes the author of what it creates.
+	 * @param array    $window    Period to collect items from, see Items::collect().
+	 * @param string[] $untrusted Names of values that came from another service.
 	 * @return array|\WP_Error Values the step made, for later steps.
 	 */
-	public static function run_step( $step, $payload, $owner, $window = array() ) {
-		self::$window  = $window;
-		self::$outputs = array();
-		self::$owner   = (int) $owner;
-		$previous_user = get_current_user_id();
+	public static function run_step( $step, $payload, $owner, $window = array(), $untrusted = array() ) {
+		// Checked on every run, as the owner may have lost the permission since they saved the flow.
+		$action     = Catalog::actions()[ $step['type'] ] ?? array();
+		$capability = Permissions::missing( $step, (int) $owner, $action );
+		if ( '' !== $capability ) {
+			return new \WP_Error( 'not_allowed', Permissions::message( $capability, $action['label'] ?? $step['type'] ) );
+		}
+
+		self::$window    = $window;
+		self::$outputs   = array();
+		self::$owner     = (int) $owner;
+		self::$untrusted = $untrusted;
+		$previous_user   = get_current_user_id();
 		wp_set_current_user( in_array( $step['type'], self::AS_OWNER, true ) ? self::$owner : 0 );
 		// Payloads carry visitors' text, so filter HTML even when the owner may post unfiltered HTML.
 		kses_init_filters();
@@ -232,6 +253,7 @@ class Engine {
 			$result = self::run_action( $step['type'], $step['config'], $payload );
 			return is_wp_error( $result ) ? $result : self::$outputs;
 		} finally {
+			self::$untrusted = array();
 			wp_set_current_user( $previous_user );
 			kses_init();
 		}
@@ -261,22 +283,24 @@ class Engine {
 	/**
 	 * Refuse tokens where outside text could decide more than what a step says.
 	 *
-	 * A visitor's text can steer what an AI step answers, so that answer must never pick a recipient or destination.
+	 * A visitor's text can steer what an AI or another service answers, so that must never pick a recipient or destination.
 	 *
-	 * @param array $config Step config, tokens not yet replaced.
-	 * @param array $fields Field definitions; `target` marks one that decides where a step sends or what it changes, `fixed` one that takes no tokens.
+	 * @param array         $config    Step config, tokens not yet replaced.
+	 * @param array         $fields    Field definitions; `target` marks one that decides where a step sends or what it changes, `fixed` one that takes no tokens.
+	 * @param string[]|null $untrusted Names of values that come from another service; defaults to those of the step in progress.
 	 * @return \WP_Error|null
 	 */
-	public static function check_tokens( $config, $fields ) {
+	public static function check_tokens( $config, $fields, $untrusted = null ) {
+		$untrusted ??= self::$untrusted;
 		foreach ( $fields as $field ) {
 			preg_match_all( self::TOKEN, (string) ( $config[ $field['name'] ] ?? '' ), $used );
 			if ( $used[1] && ( ! empty( $field['fixed'] ) || in_array( $field['type'] ?? 'text', self::CHOICES, true ) ) ) {
 				/* translators: %s: field name, such as Role. */
 				return new \WP_Error( 'token_not_allowed', sprintf( __( '"%s" cannot use values from the trigger or other steps. Choose one yourself.', 'jetpack-flow-pkg' ), (string) $field['label'] ), array( 'status' => 400 ) );
 			}
-			if ( ! empty( $field['target'] ) && array_filter( $used[1], array( __CLASS__, 'is_from_ai' ) ) ) {
+			if ( ! empty( $field['target'] ) && array_filter( $used[1], static fn( $token ) => self::is_from_ai( $token ) || in_array( strtolower( $token ), $untrusted, true ) ) ) {
 				/* translators: %s: field name, such as Email address. */
-				return new \WP_Error( 'ai_target', sprintf( __( '"%s" cannot use an AI answer, because text from outside could make the AI change it.', 'jetpack-flow-pkg' ), $field['label'] ), array( 'status' => 400 ) );
+				return new \WP_Error( 'ai_target', sprintf( __( '"%s" cannot use an answer from AI or another service, because text from outside could change it.', 'jetpack-flow-pkg' ), $field['label'] ), array( 'status' => 400 ) );
 			}
 		}
 		return null;
@@ -291,6 +315,17 @@ class Engine {
 	private static function is_from_ai( $token ) {
 		$parts = explode( '.', strtolower( $token ) );
 		return in_array( $parts[0], array( 'ai_text', 'sentiment' ), true ) || ( isset( $parts[1] ) && ! in_array( $parts[1], self::OWN_OUTPUTS, true ) );
+	}
+
+	/**
+	 * A value that decides who or what a step is about, unless another service gave it.
+	 *
+	 * @param array  $payload Token values.
+	 * @param string $name    Name.
+	 * @return string
+	 */
+	private static function from_trigger( $payload, $name ) {
+		return in_array( $name, self::$untrusted, true ) ? '' : (string) ( $payload[ $name ] ?? '' );
 	}
 
 	/**
@@ -451,9 +486,6 @@ class Engine {
 				}
 				self::$outputs = $answers->to_tokens();
 				return true;
-
-			case 'create_user':
-				return self::create_user( $c );
 
 			case 'add_media':
 				return self::add_media( $c );
@@ -625,7 +657,7 @@ class Engine {
 		}
 
 		$user      = get_user_by( 'email', sanitize_email( $c['email'] ?? '' ) );
-		$course_id = (int) ( '' !== ( $c['course_id'] ?? '' ) ? $c['course_id'] : ( $payload['course_id'] ?? 0 ) );
+		$course_id = (int) ( '' !== ( $c['course_id'] ?? '' ) ? $c['course_id'] : self::from_trigger( $payload, 'course_id' ) );
 		if ( ! $user ) {
 			return new \WP_Error( 'no_user', __( 'No user has that email address.', 'jetpack-flow-pkg' ) );
 		}
@@ -637,41 +669,6 @@ class Engine {
 		return \Sensei_Utils::start_user_on_course( $user->ID, $course_id )
 			? true
 			: new \WP_Error( 'sensei_failed', __( 'Could not enrol the learner.', 'jetpack-flow-pkg' ) );
-	}
-
-	/**
-	 * Create a user and send them the new-account email.
-	 *
-	 * @param array $c Config with tokens replaced.
-	 * @return true|\WP_Error
-	 */
-	private static function create_user( $c ) {
-		$email = sanitize_email( $c['email'] ?? '' );
-		if ( ! is_email( $email ) ) {
-			return new \WP_Error( 'invalid_email', __( 'Invalid email address.', 'jetpack-flow-pkg' ) );
-		}
-
-		$username = sanitize_user( $c['username'] ?? '', true );
-		if ( '' === $username ) {
-			$username = sanitize_user( strstr( $email, '@', true ), true );
-		}
-
-		$role = sanitize_key( $c['role'] ?? '' );
-		$id   = wp_insert_user(
-			array(
-				'user_login' => $username,
-				'user_email' => $email,
-				'first_name' => sanitize_text_field( $c['first_name'] ?? '' ),
-				'user_pass'  => wp_generate_password( 24 ),
-				'role'       => get_role( $role ) ? $role : get_option( 'default_role' ),
-			)
-		);
-		if ( is_wp_error( $id ) ) {
-			return $id;
-		}
-
-		wp_new_user_notification( $id, null, 'user' );
-		return true;
 	}
 
 	/**
@@ -795,7 +792,7 @@ class Engine {
 				}
 				break;
 			case 'trigger_email':
-				$to[] = $payload['email'] ?? '';
+				$to[] = self::from_trigger( $payload, 'email' );
 				break;
 			default:
 				$to[] = $c['email'] ?? '';

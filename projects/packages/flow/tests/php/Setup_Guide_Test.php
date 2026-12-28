@@ -28,6 +28,7 @@ class Setup_Guide_Test extends BaseTestCase {
 	 */
 	#[Before]
 	public function set_up_site() {
+		wp_set_current_user( 1 );
 		Connection_Store::register();
 		foreach ( Connection_Store::all() as $connection ) {
 			Connection_Store::delete( $connection['id'] );

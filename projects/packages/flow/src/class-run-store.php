@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Saves each run as a private post whose status is the state of the run.
  *
- * The data is `{ trigger, steps, payload, chain, next, retries, log, collected }`; steps are copied so later edits cannot change a run.
+ * The data is `{ trigger, steps, payload, untrusted, chain, next, retries, log, collected }`; steps are copied so later edits cannot change a run.
  */
 class Run_Store {
 
@@ -43,11 +43,10 @@ class Run_Store {
 				'label'        => __( 'Flow runs', 'jetpack-flow-pkg' ),
 				'public'       => false,
 				'show_in_rest' => false,
-				'can_export'   => false,
 				'supports'     => array( 'title' ),
 				'rewrite'      => false,
 				'query_var'    => false,
-			)
+			) + Permissions::post_type_args()
 		);
 		foreach ( self::STATUSES as $status ) {
 			register_post_status( $status, array( 'internal' => true ) );
@@ -76,6 +75,7 @@ class Run_Store {
 						'trigger'   => $trigger,
 						'steps'     => $flow['steps'],
 						'payload'   => $payload,
+						'untrusted' => array(),
 						'chain'     => $chain,
 						'next'      => 0,
 						'retries'   => 0,
@@ -306,6 +306,7 @@ class Run_Store {
 					'trigger'   => '',
 					'steps'     => array(),
 					'payload'   => array(),
+					'untrusted' => array(),
 					'chain'     => array(),
 					'next'      => 0,
 					'retries'   => 0,

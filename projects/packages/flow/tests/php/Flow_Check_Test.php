@@ -31,6 +31,7 @@ class Flow_Check_Test extends BaseTestCase {
 	 */
 	#[Before]
 	public function set_up_site() {
+		wp_set_current_user( 1 );
 		Flow_Post_Type::register();
 		Run_Store::register();
 		foreach ( Connection_Store::all() as $connection ) {

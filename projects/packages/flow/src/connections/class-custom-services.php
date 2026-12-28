@@ -243,7 +243,7 @@ class Custom_Services {
 	}
 
 	/**
-	 * Refuse changes that would send saved keys elsewhere, reveal them, or break a flow.
+	 * Refuse changes that would send saved keys elsewhere, reveal them, let in unsigned events, or break a flow.
 	 *
 	 * @param Custom_Service $current Service as stored.
 	 * @param Custom_Service $next    Service as wanted.
@@ -257,6 +257,10 @@ class Custom_Services {
 				|| array_diff( $secrets( $current ), $secrets( $next ) )
 			) {
 				return new \WP_Error( 'service_connected', __( 'This service has saved keys, so where they are sent and which fields are secret cannot change. Delete its connections first, or add it under another ID.', 'jetpack-flow-pkg' ), array( 'status' => 409 ) );
+			}
+			$signed_with = $current->definition()['verify']['secret'] ?? null;
+			if ( null !== $signed_with && ( $next->definition()['verify']['secret'] ?? null ) !== $signed_with ) {
+				return new \WP_Error( 'signature_required', __( 'This service has connections, so its webhooks must stay signed with the same secret. Keep "verify" as it was, or delete its connections first.', 'jetpack-flow-pkg' ), array( 'status' => 409 ) );
 			}
 		}
 		$gone = array_diff( array_keys( $current->actions() + $current->triggers() ), array_keys( $next->actions() + $next->triggers() ) );

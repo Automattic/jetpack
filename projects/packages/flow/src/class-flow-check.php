@@ -23,7 +23,7 @@ class Flow_Check {
 	/**
 	 * What is missing, in words to show or to ask the person for.
 	 *
-	 * @param array $flow Flow with `triggers` and `steps`.
+	 * @param array $flow Flow with `triggers` and `steps`, and its `owner` unless the current user is about to save it.
 	 * @return array<int,array{step:int,field:string,message:string}> Step 0 is the trigger or the flow itself.
 	 */
 	public static function missing( $flow ) {
@@ -52,6 +52,7 @@ class Flow_Check {
 		$given     = array();
 		$choices   = array();
 		$collected = false;
+		$untrusted = array();
 		$scheduled = $flow['triggers'] && ! array_filter( $flow['triggers'], static fn( $id ) => 0 !== strpos( $id, 'schedule_' ) );
 		foreach ( array_values( $flow['steps'] ) as $i => $step ) {
 			$action = $actions[ $step['type'] ] ?? null;
@@ -60,7 +61,7 @@ class Flow_Check {
 				continue;
 			}
 			$type   = (string) $step['type'];
-			$fields = self::fields( $action, (array) $step['config'] ) + self::conditions( $step, $given, $choices );
+			$fields = self::fields( $action, (array) $step['config'], $untrusted ) + self::conditions( $step, $given, $choices );
 			foreach ( $collected ? array() : $action['fields'] ?? array() as $field ) {
 				$value = (string) ( $step['config'][ $field['name'] ] ?? '' );
 				// A schedule brings nothing to read but the time.
@@ -69,6 +70,13 @@ class Flow_Check {
 				}
 			}
 			$collected = $collected || 'collect_items' === $type;
+			if ( ! in_array( $type, Engine::OWN_ACTIONS, true ) && ! empty( $action['outputs'] ) ) {
+				// A run keeps the trigger's own value under a name that both give.
+				$untrusted = array_merge( $untrusted, array_diff( $action['outputs'], Catalog::trigger_tokens( $flow['triggers'] ) ) );
+				foreach ( empty( $step['name'] ) ? array() : $action['outputs'] as $output ) {
+					$untrusted[] = $step['name'] . '.' . $output;
+				}
+			}
 			if ( ! empty( $step['name'] ) ) {
 				$questions = 'decide' === $type ? Question::tidy( $step['config']['questions'] ?? '' ) : array();
 				foreach ( $questions ? Question::outputs( $questions ) : ( $action['outputs'] ?? array() ) as $output ) {
@@ -87,6 +95,7 @@ class Flow_Check {
 			}
 			// A missing connection also makes its action unavailable, and says more.
 			$problem = isset( $fields['connection_id'] ) ? '' : self::unavailable( $type, $action );
+			$problem = '' === $problem ? self::forbidden( $step, $action, $flow['owner'] ?? get_current_user_id() ) : $problem;
 			if ( '' !== $problem ) {
 				$missing[] = self::item( $i + 1, '', $problem );
 				continue;
@@ -135,7 +144,8 @@ class Flow_Check {
 			}
 			foreach ( $flow['steps'] as $step ) {
 				$action  = $actions[ $step['type'] ] ?? null;
-				$parts[] = $action ? self::unavailable( $step['type'], $action ) : self::gone( $step['type'] );
+				$problem = $action ? self::unavailable( $step['type'], $action ) : self::gone( $step['type'] );
+				$parts[] = $action && '' === $problem ? self::forbidden( $step, $action, $flow['owner'] ) : $problem;
 				$parts[] = 'collect_items' === $step['type'] ? Items::problem( (array) $step['config'] ) : '';
 			}
 			$parts = array_unique( array_filter( $parts ) );
@@ -167,6 +177,19 @@ class Flow_Check {
 	private static function gone( $id ) {
 		/* translators: %s: trigger or action ID. */
 		return sprintf( __( '"%s" no longer exists on this site.', 'jetpack-flow-pkg' ), $id );
+	}
+
+	/**
+	 * Why the person a step runs for may not run it.
+	 *
+	 * @param array $step   Step.
+	 * @param array $action Its action.
+	 * @param int   $owner  User ID.
+	 * @return string Empty when they may.
+	 */
+	private static function forbidden( $step, $action, $owner ) {
+		$capability = Permissions::missing( $step, $owner, $action );
+		return '' === $capability ? '' : Permissions::message( $capability, $action['label'] );
 	}
 
 	/**
@@ -228,11 +251,12 @@ class Flow_Check {
 	/**
 	 * Problems with the values of a step.
 	 *
-	 * @param array $action Action.
-	 * @param array $config Step config.
+	 * @param array    $action    Action.
+	 * @param array    $config    Step config.
+	 * @param string[] $untrusted Names of values that earlier steps get from other services.
 	 * @return array<string,string> Message per field name.
 	 */
-	private static function fields( $action, $config ) {
+	private static function fields( $action, $config, $untrusted ) {
 		$problems = array();
 		foreach ( $action['fields'] ?? array() as $field ) {
 			$name = $field['name'];
@@ -244,7 +268,7 @@ class Flow_Check {
 			}
 			$value    = trim( (string) ( $config[ $name ] ?? '' ) );
 			$required = ! empty( $field['required'] ) || ( isset( $field['showIf'] ) && empty( $field['optional'] ) );
-			$refused  = Engine::check_tokens( $config, array( $field ) );
+			$refused  = Engine::check_tokens( $config, array( $field ), $untrusted );
 			if ( 'questions' === $field['type'] ) {
 				$refused = Question::validate( Question::tidy( $value ) );
 			}

@@ -24,7 +24,7 @@ class Payload {
 	/**
 	 * Keys whose values must never reach a flow.
 	 */
-	const SECRET = '/pass(word|wd|phrase)?\d*$|^pwd$|secret|nonce|^security$|token|captcha|cvv|cvc|card_?num|api_?key|auth_?key|signature|session|cookie|activation_key/i';
+	const SECRET = '/pass(word|wd|phrase|\d|$)|^pwd$|secret|nonce|^security$|token|captcha|cvv|cvc|card_?num|api_?key|auth_?key|signature|session|cookie|(activation|reset)_?key|^rp_key$/i';
 
 	/**
 	 * Keys that describe a form or a browser rather than what happened.
@@ -69,7 +69,11 @@ class Payload {
 	public static function from_hook( $args, $names ) {
 		$data = array();
 		foreach ( array_values( $args ) as $i => $arg ) {
-			$name          = empty( $names[ $i ] ) ? 'arg' . ( $i + 1 ) : $names[ $i ];
+			$name = empty( $names[ $i ] ) ? 'arg' . ( $i + 1 ) : $names[ $i ];
+			// Core and WooCommerce pass password reset keys as `$key`. Too common a name in other data for SECRET.
+			if ( 'key' === $name ) {
+				continue;
+			}
 			$data[ $name ] = $arg;
 			$record        = is_numeric( $arg ) ? self::record( $name, (int) $arg ) : null;
 			if ( $record ) {
