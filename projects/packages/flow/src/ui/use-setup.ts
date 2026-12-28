@@ -158,6 +158,8 @@ export function useSetup( flow: Flow, catalog: Catalog | null ) {
 			checked?.catalog === catalog &&
 			! steps.length &&
 			checked.items.every( item => item.kind === 'connect' && connected[ item.service ] ),
+		/** Whether what is left is still being looked up. */
+		isChecking: checked?.flow !== flow || checked?.catalog !== catalog,
 		skip: ( key: string ) => setSkipped( keys => [ ...keys, key ] ),
 		/** Look up again which accounts are connected. */
 		recheckAccounts: useCallback( () => {

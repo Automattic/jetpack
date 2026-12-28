@@ -137,6 +137,8 @@ export type Flow = {
 	/** Secret URL of the inbound event trigger, once the flow is saved. */
 	inbound_url?: string;
 	steps: Step[];
+	/** Changes to a flow that is on, which do not count until they are saved. */
+	draft?: Pick< Flow, 'name' | 'triggers' | 'trigger_config' | 'steps' > | null;
 	/** What stops the flow, such as a step whose plugin is gone. */
 	problem?: string;
 	/** Why a flow that should be on was saved switched off. */

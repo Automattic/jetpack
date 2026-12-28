@@ -183,6 +183,14 @@ function FlowsStage() {
 					if ( ! isComplete( item ) ) {
 						label = __( 'Draft', 'jetpack-flow-pkg' );
 					}
+					if ( item.draft && ! item.problem ) {
+						return (
+							<Stack direction="column" gap="xs" align="flex-start">
+								<Badge intent="stable">{ label }</Badge>
+								<Text variant="body-sm">{ __( 'Has unsaved changes', 'jetpack-flow-pkg' ) }</Text>
+							</Stack>
+						);
+					}
 					return item.problem ? (
 						<Stack direction="column" gap="xs" align="flex-start">
 							<Badge intent="high">{ __( 'Needs attention', 'jetpack-flow-pkg' ) }</Badge>

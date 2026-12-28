@@ -28,6 +28,17 @@ export const saveFlow = ( flow: Flow ) =>
 		data: flow,
 	} );
 
+/** Keep unfinished changes; a flow that is on goes on as it was last saved. */
+export const saveDraft = ( flow: Flow ) =>
+	apiFetch< Flow >( {
+		path: flow.id ? `${ BASE }/flows/${ flow.id }/draft` : `${ BASE }/flows/draft`,
+		method: 'POST',
+		data: flow,
+	} );
+
+export const discardDraft = ( id: number ) =>
+	apiFetch( { path: `${ BASE }/flows/${ id }/draft`, method: 'DELETE' } );
+
 export const deleteFlow = ( id: number ) =>
 	apiFetch( { path: `${ BASE }/flows/${ id }`, method: 'DELETE' } );
 
@@ -47,7 +58,7 @@ export const planFlow = (
 	question: { step: string; field: string } | null,
 	signal?: AbortSignal
 ) =>
-	apiFetch< { flows: Flow[]; source: 'ai' | 'keywords' } >( {
+	apiFetch< { flows: Flow[]; source: 'ai' | 'keywords'; intent: '' | 'save' | 'help' } >( {
 		path: `${ BASE }/plan`,
 		method: 'POST',
 		data: {

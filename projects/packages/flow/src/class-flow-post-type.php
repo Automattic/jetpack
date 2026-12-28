@@ -24,6 +24,11 @@ class Flow_Post_Type {
 	const META_DEFINITION = '_jetpack_flow_definition';
 
 	/**
+	 * Meta key holding changes to a flow that is on, until someone saves them.
+	 */
+	const META_DRAFT = '_jetpack_flow_draft';
+
+	/**
 	 * Meta key holding the trigger ID, so enabled flows can be queried by trigger.
 	 */
 	const META_TRIGGER = '_jetpack_flow_trigger';

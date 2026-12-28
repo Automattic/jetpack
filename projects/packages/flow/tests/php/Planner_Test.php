@@ -117,6 +117,32 @@ class Planner_Test extends BaseTestCase {
 	}
 
 	/**
+	 * A request to save leaves the flow as it is, also when AI does not repeat it, and a question is no request to build.
+	 */
+	public function test_ai_tells_what_else_is_wanted() {
+		$intent = 'save';
+		add_filter(
+			'jetpack_flow_pre_ai_text',
+			static function () use ( &$intent ) {
+				return wp_json_encode(
+					array(
+						'flows'  => array(),
+						'intent' => $intent,
+					),
+					JSON_UNESCAPED_SLASHES
+				);
+			}
+		);
+		$plan = Planner::plan( 'ship it', array(), self::current() );
+		$this->assertSame( 'save', $plan['intent'] );
+		$this->assertSame( self::SECRET_URL, $plan['flows'][0]['steps'][0]['config']['url'] );
+
+		$intent = 'help';
+		$plan   = Planner::plan( 'what else is there, email?' );
+		$this->assertSame( array( array(), 'help' ), array( $plan['flows'], $plan['intent'] ) );
+	}
+
+	/**
 	 * Without AI, a flow is added to and never replaced by a guess.
 	 */
 	public function test_changes_without_ai() {

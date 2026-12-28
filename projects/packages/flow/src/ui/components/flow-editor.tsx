@@ -2,12 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/el
 import { __, sprintf } from '@wordpress/i18n';
 import { useNavigate } from '@wordpress/route';
 import { Button, Spinner, Stack, Text } from '@wordpress/ui';
-import { fetchCatalog, fetchFlow, planFlow, saveFlow, suggestName } from '../api';
+import { fetchCatalog, fetchFlow, planFlow, saveDraft, saveFlow, suggestName } from '../api';
+import { asksToSave, asksWhatIsPossible, saysNo, saysYes } from '../commands';
 import { describeFocus, isSame, nextFocus } from '../focus';
-import { pickedIds } from '../prompt';
+import { pickedIds, promptText } from '../prompt';
 import { repeatedTimes } from '../schedules';
 import { actionOf, isComplete, triggerOf } from '../shortcuts';
 import { findByName } from '../suggestions';
+import { useAutosave } from '../use-autosave';
 import { loadRecipients, useRecipients } from '../use-recipients';
 import { useSetup } from '../use-setup';
 import { Chat } from './chat';
@@ -27,6 +29,12 @@ const blankFlow = (): Flow => ( {
 	triggers: [],
 	steps: [],
 } );
+
+const possibleReply = () =>
+	__(
+		'Pick what should start the flow and what should happen then. Or describe it in your own words, such as “When someone submits a form, email me a summary”.',
+		'jetpack-flow-pkg'
+	);
 
 /** One sentence naming what a flow does, for the chat reply. */
 function describeFlow( flow: Flow, catalog: Catalog ) {
@@ -72,11 +80,22 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 	const [ openId, setOpenId ] = useState< string | null >( null );
 	// Whether the chat has led through any setup, which then deserves an ending.
 	const [ guided, setGuided ] = useState( false );
-	// A saved flow that lacks a trigger or action is off only because of that.
-	const [ wasDraft, setWasDraft ] = useState( false );
+	// Whether the flow runs now; "enabled" is whether it should after saving.
+	const [ isOn, setIsOn ] = useState( false );
+	// Whether the chat waits to hear if a saved flow should be on.
+	const [ asking, setAsking ] = useState( false );
+	const autosave = useAutosave( flow, saved =>
+		setFlow( latest =>
+			latest.id === saved.id && latest.inbound_url === saved.inbound_url
+				? latest
+				: { ...latest, id: saved.id, inbound_url: saved.inbound_url }
+		)
+	);
 	const setup = useSetup( flow, catalog );
 	const next = planning || saving ? undefined : setup.current;
-	const isFinished = guided && setup.isReady && ! planning;
+	const canEnable =
+		asking && ! next && ! planning && ! saving && ! setup.isChecking && isComplete( flow );
+	const isFinished = guided && setup.isReady && ! planning && ! asking;
 
 	// A new flow starts with only the question; the first message opens the canvas and the chat.
 	const started = !! flowId || messages.length > 0;
@@ -120,13 +139,27 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 			.then( ( [ loadedCatalog, loadedFlow ] ) => {
 				setCatalog( loadedCatalog );
 				if ( loadedFlow ) {
-					const isDraft = ! isComplete( loadedFlow );
-					setFlow( { ...loadedFlow, enabled: loadedFlow.enabled || isDraft } );
-					setWasDraft( isDraft );
+					const { draft, ...saved } = loadedFlow;
+					// What lacks a trigger or action is off only because of that.
+					const isDraft = ! isComplete( saved );
+					const edited = { ...saved, ...draft, enabled: saved.enabled || isDraft };
+					autosave.remember( edited );
+					setFlow( edited );
+					setIsOn( saved.enabled );
 					setNameTouched( true );
+					if ( draft ) {
+						say(
+							'assistant',
+							__(
+								'Here are your latest changes. The flow runs without them until you save.',
+								'jetpack-flow-pkg'
+							)
+						);
+					}
 				}
 			} )
 			.catch( () => setError( __( 'Could not load Flow.', 'jetpack-flow-pkg' ) ) );
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- Loads once; the rest is stable or only sets state.
 	}, [ flowId ] );
 
 	const triggerKey = flow.triggers.join();
@@ -222,8 +255,150 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 			?.scrollIntoView( { block: 'start', behavior: 'smooth' } );
 	};
 
+	const showPossible = ( asked: Prompt ) => {
+		say( 'user', asked );
+		say( 'assistant', possibleReply() );
+		setPrompt( [] );
+	};
+
+	const save = async ( enabled = flow.enabled ) => {
+		setSaving( true );
+		setError( null );
+		setAsking( false );
+		try {
+			const id = await autosave.settle();
+			// The draft waits aside, so that a flow that is on is not switched off by it.
+			if ( isOn && ! isComplete( flow ) ) {
+				await saveDraft( { ...flow, id } );
+				navigate( { href: '/flows' } );
+				return;
+			}
+			const saved = await saveFlow( { ...flow, id, enabled: enabled && isComplete( flow ) } );
+			autosave.remember( saved );
+			if ( ! saved.missing?.length ) {
+				navigate( { href: '/flows' } );
+				return;
+			}
+			setFlow( { ...saved, enabled: true } );
+			say(
+				'assistant',
+				sprintf(
+					/* translators: %s: list of what is missing. */
+					__( 'Saved, but it stays off until this is fixed: %s', 'jetpack-flow-pkg' ),
+					saved.missing.map( item => item.message ).join( ' ' )
+				)
+			);
+		} catch ( e ) {
+			say(
+				'assistant',
+				( e as Error )?.message || __( 'Could not save the flow.', 'jetpack-flow-pkg' )
+			);
+		}
+		setSaving( false );
+	};
+
+	/** Save without leaving the chat. Turning a flow on is a question of its own. */
+	const saveFromChat = async ( target: Flow ) => {
+		if ( ! target.triggers.length && ! target.steps.length ) {
+			say( 'assistant', __( 'There is nothing to save yet.', 'jetpack-flow-pkg' ) );
+			return;
+		}
+		if ( repeatedTimes( target ).length ) {
+			say(
+				'assistant',
+				__(
+					'The flow has the same time twice. Change or remove one of them first.',
+					'jetpack-flow-pkg'
+				)
+			);
+			return;
+		}
+		setSaving( true );
+		try {
+			const id = await autosave.settle();
+			if ( isOn && ! isComplete( target ) ) {
+				await saveDraft( { ...target, id } );
+				say(
+					'assistant',
+					__(
+						'Your changes are kept as a draft. The flow runs as before until they have a trigger and an action, and you save.',
+						'jetpack-flow-pkg'
+					)
+				);
+				setSaving( false );
+				return;
+			}
+			const saved = await saveFlow( { ...target, id, enabled: isOn } );
+			const kept = { ...target, id: saved.id, inbound_url: saved.inbound_url };
+			autosave.remember( kept );
+			setFlow( kept );
+			setIsOn( saved.enabled );
+			setAsking( ! saved.enabled );
+			setGuided( false );
+			let reply: string = __( 'Saved.', 'jetpack-flow-pkg' );
+			if ( saved.enabled ) {
+				reply = __(
+					'Saved. The flow is on, so your changes work from now on.',
+					'jetpack-flow-pkg'
+				);
+			} else if ( ! isComplete( target ) ) {
+				reply = __(
+					'Saved as a draft. It can be enabled once it has a trigger and an action.',
+					'jetpack-flow-pkg'
+				);
+			}
+			say( 'assistant', reply );
+		} catch ( e ) {
+			say(
+				'assistant',
+				( e as Error )?.message || __( 'Could not save the flow.', 'jetpack-flow-pkg' )
+			);
+		}
+		setSaving( false );
+	};
+
+	const enableQuestion = __( 'Should the flow be enabled now?', 'jetpack-flow-pkg' );
+	const leaveOff = () => {
+		setAsking( false );
+		setGuided( false );
+		say(
+			'assistant',
+			__( 'OK, it stays off. You can enable it later in the Flows tab.', 'jetpack-flow-pkg' )
+		);
+	};
+
+	/** Handle a message that is a short command or a reply, which takes no AI. */
+	const obey = ( asked: Prompt ) => {
+		const text = asked.every( part => typeof part === 'string' ) ? promptText( asked ) : '';
+		if ( asksWhatIsPossible( text ) ) {
+			showPossible( asked );
+			return true;
+		}
+		const isYes = canEnable && saysYes( text );
+		const isNo = canEnable && saysNo( text );
+		if ( ! isYes && ! isNo && ! asksToSave( text ) ) {
+			return false;
+		}
+		if ( isYes || isNo ) {
+			say( 'assistant', enableQuestion );
+		}
+		say( 'user', asked );
+		setPrompt( [] );
+		if ( isYes ) {
+			save( true );
+		} else if ( isNo ) {
+			leaveOff();
+		} else {
+			saveFromChat( flow );
+		}
+		return true;
+	};
+
 	const build = async () => {
 		const asked = prompt;
+		if ( saving || obey( asked ) ) {
+			return;
+		}
 		// A typed reply may answer the open question, unless it is about another place.
 		let question: { step: string; field: string } | null = null;
 		if ( next?.kind === 'question' ) {
@@ -254,6 +429,10 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 			}
 			const result = await planFlow( asked, flow, focus, question, controller.signal );
 			const planned = result.flows[ 0 ];
+			if ( result.intent === 'help' ) {
+				say( 'assistant', possibleReply() );
+				return;
+			}
 			if ( ! planned ) {
 				say(
 					'assistant',
@@ -271,7 +450,8 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 			}
 			const known = flow.steps.map( step => step.id );
 			setAdded( planned.steps.map( step => step.id ).filter( id => ! known.includes( id ) ) );
-			setFlow( { ...flow, ...planned, id: flow.id, enabled: flow.enabled } );
+			const changed = { ...flow, ...planned, id: flow.id, enabled: flow.enabled };
+			setFlow( changed );
 			setGuided( guided || !! question );
 			if ( focus ) {
 				const moved = nextFocus( focus, flow, planned );
@@ -286,6 +466,9 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 					'assistant',
 					__( 'AI is unavailable, so this is a best guess from your keywords.', 'jetpack-flow-pkg' )
 				);
+			}
+			if ( result.intent === 'save' ) {
+				await saveFromChat( changed );
 			}
 		} catch {
 			if ( controller.signal.aborted ) {
@@ -303,39 +486,12 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 		}
 	};
 
-	const save = async () => {
-		setSaving( true );
-		setError( null );
-		try {
-			const saved = await saveFlow( { ...flow, enabled: flow.enabled && isComplete( flow ) } );
-			if ( ! saved.missing?.length ) {
-				navigate( { href: '/flows' } );
-				return;
-			}
-			setFlow( { ...saved, enabled: true } );
-			say(
-				'assistant',
-				sprintf(
-					/* translators: %s: list of what is missing. */
-					__( 'Saved, but it stays off until this is fixed: %s', 'jetpack-flow-pkg' ),
-					saved.missing.map( item => item.message ).join( ' ' )
-				)
-			);
-		} catch ( e ) {
-			say(
-				'assistant',
-				( e as Error )?.message || __( 'Could not save the flow.', 'jetpack-flow-pkg' )
-			);
-		}
-		setSaving( false );
-	};
-
 	let saveLabel: string = __( 'Save', 'jetpack-flow-pkg' );
 	if ( saving ) {
 		saveLabel = __( 'Saving…', 'jetpack-flow-pkg' );
 	} else if ( ! isComplete( flow ) ) {
 		saveLabel = __( 'Save as draft', 'jetpack-flow-pkg' );
-	} else if ( ( flow.id === null || wasDraft || flow.missing?.length ) && flow.enabled ) {
+	} else if ( ! isOn && flow.enabled ) {
 		saveLabel = __( 'Save and enable', 'jetpack-flow-pkg' );
 	}
 
@@ -343,6 +499,28 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 		! saving &&
 		( flow.triggers.length > 0 || flow.steps.length > 0 ) &&
 		! repeatedTimes( flow ).length;
+
+	const possibleLabel = __( 'Show me what’s possible?', 'jetpack-flow-pkg' );
+	let cardKey = next?.key;
+	if ( canEnable ) {
+		cardKey = 'enable';
+	} else if ( isFinished ) {
+		cardKey = 'finished';
+	}
+	const draftStatus = {
+		'': '',
+		saving: __( 'Saving draft…', 'jetpack-flow-pkg' ),
+		saved: __( 'Draft saved', 'jetpack-flow-pkg' ),
+		error: __( 'Could not save the draft', 'jetpack-flow-pkg' ),
+	};
+
+	/** A flow that is on stays as it was; the changes to any other are already saved. */
+	const leave = async () => {
+		if ( isOn ) {
+			await autosave.discard().catch( () => {} );
+		}
+		navigate( { href: '/' } );
+	};
 
 	const loading = (
 		<Stack align="center" justify="center" className="jetpack-flow-loading">
@@ -382,16 +560,15 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 			actions={
 				started && (
 					<Stack align="center" gap="md">
-						{ flow.id !== null && (
-							<Button
-								variant="outline"
-								className="jetpack-flow-save"
-								onClick={ () => navigate( { href: '/' } ) }
-							>
-								{ __( 'Cancel', 'jetpack-flow-pkg' ) }
+						<Text variant="body-sm" role="status">
+							{ draftStatus[ autosave.status ] }
+						</Text>
+						{ !! flowId && (
+							<Button variant="outline" className="jetpack-flow-save" onClick={ leave }>
+								{ isOn ? __( 'Cancel', 'jetpack-flow-pkg' ) : __( 'Close', 'jetpack-flow-pkg' ) }
 							</Button>
 						) }
-						<Button className="jetpack-flow-save" disabled={ ! canSave } onClick={ save }>
+						<Button className="jetpack-flow-save" disabled={ ! canSave } onClick={ () => save() }>
 							{ saveLabel }
 						</Button>
 					</Stack>
@@ -424,7 +601,7 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 					{ catalog && (
 						<Chat
 							messages={ messages }
-							next={ isFinished ? 'finished' : next?.key }
+							next={ cardKey }
 							hint={
 								flow.triggers.length || flow.steps.length
 									? __(
@@ -461,6 +638,24 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 									onSkip={ () => setup.skip( next.key ) }
 								/>
 							) }
+							{ canEnable && (
+								<Stack
+									direction="column"
+									align="start"
+									gap="md"
+									className="jetpack-flow-chat__message is-assistant jetpack-flow-enter"
+								>
+									<Text>{ enableQuestion }</Text>
+									<Stack gap="sm">
+										<Button size="compact" onClick={ () => save( true ) }>
+											{ __( 'Enable', 'jetpack-flow-pkg' ) }
+										</Button>
+										<Button variant="minimal" tone="neutral" size="compact" onClick={ leaveOff }>
+											{ __( 'Not now', 'jetpack-flow-pkg' ) }
+										</Button>
+									</Stack>
+								</Stack>
+							) }
 							{ isFinished && (
 								<Stack
 									direction="column"
@@ -471,7 +666,7 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 									<Text>
 										{ __( 'Everything is set up. Your flow is ready to run.', 'jetpack-flow-pkg' ) }
 									</Text>
-									<Button size="compact" disabled={ ! canSave } onClick={ save }>
+									<Button size="compact" disabled={ ! canSave } onClick={ () => save() }>
 										{ saveLabel }
 									</Button>
 								</Stack>
@@ -480,7 +675,22 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 					) }
 				</div>
 			) : (
-				<div className="jetpack-flow-start">{ catalog ? promptBox : loading }</div>
+				<div className="jetpack-flow-start">
+					{ catalog ? (
+						<>
+							{ promptBox }
+							<Button
+								variant="minimal"
+								tone="neutral"
+								onClick={ () => showPossible( [ possibleLabel ] ) }
+							>
+								{ possibleLabel }
+							</Button>
+						</>
+					) : (
+						loading
+					) }
+				</div>
 			) }
 		</FlowPage>
 	);

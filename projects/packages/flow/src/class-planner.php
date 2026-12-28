@@ -31,7 +31,7 @@ class Planner {
 	 * @param array|null $current The flow to change, if any.
 	 * @param array|null $focus   The one place of that flow to change, if any: `kind` as in focus(), and `id`.
 	 * @param array|null $asked   What the customer was just asked for: `step` ID and `field` of that flow.
-	 * @return array { flows: array[], source: string }
+	 * @return array { flows: array[], source: string, intent: string } The intent is `save`, `help` or empty.
 	 */
 	public static function plan( $prompt, $picked = array(), $current = null, $focus = null, $asked = null ) {
 		$prompt     = trim( wp_strip_all_tags( $prompt ) );
@@ -54,12 +54,24 @@ class Planner {
 		$text       = self::ask_ai( $prompt, $data );
 
 		if ( is_string( $text ) ) {
+			$intent = self::intent( $text );
+			if ( 'help' === $intent ) {
+				return array(
+					'flows'  => array(),
+					'source' => 'ai',
+					'intent' => $intent,
+				);
+			}
 			$flows = self::parse( $text, $current, $recipients );
 			$flows = $flows && $focus ? self::only_at( $focus, $flows[0], $current ) : $flows;
+			if ( ! $flows && $current && 'save' === $intent ) {
+				$flows = array( $current );
+			}
 			if ( $flows ) {
 				return array(
 					'flows'  => $flows,
 					'source' => 'ai',
+					'intent' => $intent,
 				);
 			}
 		}
@@ -68,7 +80,20 @@ class Planner {
 		return array(
 			'flows'  => $current ? self::add_picked( $current, $picked, $prompt, $recipients, $focus ) : self::keyword_plan( $prompt, $picked, $recipients ),
 			'source' => 'keywords',
+			'intent' => '',
 		);
+	}
+
+	/**
+	 * What the customer wants besides a changed flow.
+	 *
+	 * @param string $text Model reply.
+	 * @return string `save`, `help` or empty.
+	 */
+	private static function intent( $text ) {
+		$data   = preg_match( '/\{.*\}/s', $text, $m ) ? json_decode( $m[0], true ) : null;
+		$intent = $data['intent'] ?? '';
+		return in_array( $intent, array( 'save', 'help' ), true ) ? $intent : '';
 	}
 
 	/**
@@ -94,6 +119,7 @@ class Planner {
 			. 'Reply with JSON only, no prose, with exactly ONE flow (list several trigger IDs only when the request says "or"): {"flows":[{"name":"short title","triggers":["trigger_id"],"steps":[{"type":"action_id","config":{"field":"value"}}]}]}. '
 			. 'The request may name events and actions in any order, also the action first. Work out which event starts the flow, and put the steps in an order that works: a step comes after the ones whose results it reads. '
 			. 'When the request only says what to do and not when, reply with empty "triggers"; when it only says when and not what to do, with empty "steps". Never guess the missing part: the customer is asked for it afterwards. '
+			. 'When the customer asks to save, publish or finish the flow itself, rather than for an action that saves or publishes something, add "intent":"save" beside "flows". When they only ask what you can do or what is possible, reply with {"flows":[],"intent":"help"}. '
 			. 'In the JSON object after the request, "picked" lists the IDs of triggers and actions the customer picked by name in the request. Use each of them unless the request says to remove or replace it; several picked triggers all start the same flow. '
 			. 'Its "recipients" maps stand-ins in the request, such as "(recipient 1)", to the action that reaches them. Write the stand-in, unchanged and alone, in the field of that action for who gets the message, with one step for each recipient. '
 			. '"current_flow" is the flow to change: reply with the whole flow, changed only as asked, and keep the "id" of the steps that stay. Repeat a value of ' . self::UNCHANGED . ' as it is unless asked to change it. '

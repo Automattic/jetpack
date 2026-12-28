@@ -82,7 +82,7 @@ class Flow_Store {
 		}
 		$clean = self::sanitize_one( $input );
 		if ( ! $clean ) {
-			return new \WP_Error( 'invalid_flow', __( 'A flow needs a known trigger or action.', 'jetpack-flow-pkg' ), array( 'status' => 400 ) );
+			return self::invalid();
 		}
 
 		$missing = $clean['enabled'] ? Flow_Check::missing( $clean ) : array();
@@ -96,7 +96,7 @@ class Flow_Store {
 		}
 
 		$name = $clean['name'];
-		if ( '' === $name && ! $id ) {
+		if ( '' === $name && ! $id && $clean['triggers'] && $clean['steps'] ) {
 			$name = Planner::suggest_name( $clean );
 		}
 		if ( '' === $name ) {
@@ -131,6 +131,7 @@ class Flow_Store {
 				'steps'          => $clean['steps'],
 			)
 		);
+		delete_post_meta( $saved, Flow_Post_Type::META_DRAFT );
 		// One meta row per trigger, so a meta query on any one of them finds the flow.
 		delete_post_meta( $saved, Flow_Post_Type::META_TRIGGER );
 		foreach ( array_unique( array_map( array( Triggers\Schedules::class, 'base' ), $clean['triggers'] ) ) as $trigger_id ) {
@@ -150,6 +151,42 @@ class Flow_Store {
 			Triggers\Schedules::sync( $flow, false, $before['triggers'] ?? array() );
 		}
 		return $flow ? $flow + array( 'missing' => $missing ) : self::not_found();
+	}
+
+	/**
+	 * Keep unfinished changes. A flow that is on goes on as it was last saved.
+	 *
+	 * @param array    $input Raw flow.
+	 * @param int|null $id    Existing flow ID, or null to create a flow that is off.
+	 * @return array|\WP_Error
+	 */
+	public static function save_draft( $input, $id = null ) {
+		$current = $id ? self::get( $id ) : null;
+		if ( ! $current || ! $current['enabled'] ) {
+			return self::save( array( 'enabled' => false ) + $input, $id );
+		}
+		$clean = self::sanitize_one( $input );
+		if ( ! $clean ) {
+			return self::invalid();
+		}
+		unset( $clean['enabled'] );
+		self::write_definition( $id, array( 'version' => Flow_Format::VERSION ) + $clean, Flow_Post_Type::META_DRAFT );
+		return self::get( $id );
+	}
+
+	/**
+	 * Drop the changes that were not saved.
+	 *
+	 * @param int $id Flow ID.
+	 * @return array|\WP_Error
+	 */
+	public static function discard_draft( $id ) {
+		$flow = self::get( $id );
+		if ( ! $flow ) {
+			return self::not_found();
+		}
+		delete_post_meta( $flow['id'], Flow_Post_Type::META_DRAFT );
+		return array( 'draft' => null ) + $flow;
 	}
 
 	/**
@@ -219,6 +256,15 @@ class Flow_Store {
 	}
 
 	/**
+	 * Error for a flow with nothing in it.
+	 *
+	 * @return \WP_Error
+	 */
+	private static function invalid() {
+		return new \WP_Error( 'invalid_flow', __( 'A flow needs a known trigger or action.', 'jetpack-flow-pkg' ), array( 'status' => 400 ) );
+	}
+
+	/**
 	 * Error for an ID that matches no flow.
 	 *
 	 * @return \WP_Error
@@ -245,13 +291,14 @@ class Flow_Store {
 	/**
 	 * Save a flow's definition.
 	 *
-	 * @param int   $id         Flow ID.
-	 * @param array $definition Definition in the current format.
+	 * @param int    $id         Flow ID.
+	 * @param array  $definition Definition in the current format.
+	 * @param string $key        Meta key to save it under.
 	 * @return void
 	 */
-	private static function write_definition( $id, $definition ) {
+	private static function write_definition( $id, $definition, $key = Flow_Post_Type::META_DEFINITION ) {
 		$definition['trigger_config'] = (object) ( $definition['trigger_config'] ?? array() );
-		update_post_meta( $id, Flow_Post_Type::META_DEFINITION, wp_slash( wp_json_encode( $definition, JSON_UNESCAPED_SLASHES ) ) );
+		update_post_meta( $id, $key, wp_slash( wp_json_encode( $definition, JSON_UNESCAPED_SLASHES ) ) );
 	}
 
 	/**
@@ -273,6 +320,7 @@ class Flow_Store {
 		}
 
 		$token = (string) get_post_meta( $post->ID, Flow_Post_Type::META_TOKEN, true );
+		$draft = Flow_Format::upgrade( json_decode( (string) get_post_meta( $post->ID, Flow_Post_Type::META_DRAFT, true ), true ) );
 
 		return array(
 			'inbound_url'    => $token ? rest_url( REST_Controller::API_NAMESPACE . '/hooks/' . $token ) : '',
@@ -285,6 +333,12 @@ class Flow_Store {
 			'triggers'       => array_values( $definition['triggers'] ?? array() ),
 			'trigger_config' => (array) ( $definition['trigger_config'] ?? array() ),
 			'steps'          => (array) ( $definition['steps'] ?? array() ),
+			'draft'          => is_wp_error( $draft ) ? null : array(
+				'name'           => (string) ( $draft['name'] ?? '' ),
+				'triggers'       => array_values( $draft['triggers'] ),
+				'trigger_config' => (array) ( $draft['trigger_config'] ?? array() ),
+				'steps'          => (array) ( $draft['steps'] ?? array() ),
+			),
 		);
 	}
 

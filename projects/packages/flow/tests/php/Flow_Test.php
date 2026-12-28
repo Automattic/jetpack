@@ -161,4 +161,35 @@ class Flow_Test extends BaseTestCase {
 		$this->assertInstanceOf( \WP_Error::class, Flow_Store::set_enabled( $flow['id'], true ) );
 		Flow_Store::delete( $flow['id'] );
 	}
+
+	/**
+	 * Changes to a flow that is on wait aside until they are saved, and it goes on as before.
+	 */
+	public function test_draft_does_not_change_a_flow_that_is_on() {
+		wp_set_current_user( 1 );
+		$input = array(
+			'name'     => 'Live',
+			'enabled'  => true,
+			'triggers' => array( 'comment_posted' ),
+			'steps'    => array(
+				array(
+					'type'   => 'create_draft',
+					'config' => array( 'title' => 'Before' ),
+				),
+			),
+		);
+		$id    = Flow_Store::save( $input )['id'];
+
+		$input['steps'][0]['config']['title'] = 'After';
+		// An editor that does not know the flow is on must not turn it off either.
+		$flow = Flow_Store::save_draft( array( 'enabled' => false ) + $input, $id );
+		$this->assertTrue( $flow['enabled'] );
+		$this->assertSame( 'Before', $flow['steps'][0]['config']['title'] );
+		$this->assertSame( 'After', $flow['draft']['steps'][0]['config']['title'] );
+
+		$flow = Flow_Store::save( $input, $id );
+		$this->assertSame( 'After', $flow['steps'][0]['config']['title'] );
+		$this->assertNull( $flow['draft'] );
+		Flow_Store::delete( $id );
+	}
 }
