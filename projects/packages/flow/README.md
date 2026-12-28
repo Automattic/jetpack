@@ -129,6 +129,8 @@ A step with `only_if` runs only when all its rules hold, and is otherwise skippe
 
 `Flow_Abilities` registers everything needed to run Flow from an AI app such as Claude, without WP Admin: find triggers and actions, turn any hook into a trigger, connect a service, try an action, save flows and see why a run failed. The abilities are marked public for MCP, need `manage_options`, and are on by default; return `false` from `jetpack_wp_abilities_enabled` to turn them off.
 
+`turn-on-flow` and `run-action` are marked `destructive`, so that apps ask the person before messages can go out. The marking is only a hint to the app, so tools without it must never change what a flow that is on does: `save-flow` leaves flows off, and `save-connection` and `save-service` refuse to change what such a flow uses.
+
 ## Usage
 
 Packages are built with `jp build packages/flow`; the plugin lives in `projects/plugins/flow`.

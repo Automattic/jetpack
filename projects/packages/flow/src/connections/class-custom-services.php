@@ -270,15 +270,27 @@ class Custom_Services {
 	}
 
 	/**
-	 * Names of the flows that use any of these triggers or actions.
+	 * Names of the flows that are on and use a service.
 	 *
-	 * @param string[] $ids Catalog IDs.
+	 * @param string $id Service ID, without its prefix.
 	 * @return string[]
 	 */
-	private static function used( $ids ) {
+	public static function live_flows( $id ) {
+		$service = self::all()[ $id ] ?? null;
+		return $service ? self::used( array_keys( $service->actions() + $service->triggers() ), true ) : array();
+	}
+
+	/**
+	 * Names of the flows that use any of these triggers or actions.
+	 *
+	 * @param string[] $ids  Catalog IDs.
+	 * @param bool     $live Only flows that are on.
+	 * @return string[]
+	 */
+	private static function used( $ids, $live = false ) {
 		$names = array();
 		foreach ( $ids ? Flow_Store::all() : array() as $flow ) {
-			if ( array_intersect( $ids, array_merge( $flow['triggers'], array_column( $flow['steps'], 'type' ) ) ) ) {
+			if ( ( $flow['enabled'] || ! $live ) && array_intersect( $ids, array_merge( $flow['triggers'], array_column( $flow['steps'], 'type' ) ) ) ) {
 				$names[] = $flow['name'];
 			}
 		}

@@ -355,12 +355,16 @@ class Connection_Store {
 	/**
 	 * Names of the flows that use a connection.
 	 *
-	 * @param int $id Connection ID.
+	 * @param int  $id   Connection ID.
+	 * @param bool $live Only flows that are on.
 	 * @return string[]
 	 */
-	public static function used_by( $id ) {
+	public static function used_by( $id, $live = false ) {
 		$names = array();
 		foreach ( Flow_Store::all() as $flow ) {
+			if ( $live && ! $flow['enabled'] ) {
+				continue;
+			}
 			foreach ( $flow['steps'] as $step ) {
 				if ( (int) ( $step['config']['connection_id'] ?? 0 ) === $id ) {
 					$names[] = $flow['name'];
