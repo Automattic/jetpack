@@ -11,7 +11,7 @@ import {
 } from '@jetpack-premium-analytics/externals';
 import { useTrackEvent } from '@jetpack-premium-analytics/widgets-toolkit';
 import { useDispatch } from '@wordpress/data';
-import { useCallback, useMemo } from '@wordpress/element';
+import { useCallback, useMemo, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { reloadPage } from './reload-page';
 import { getFields } from './settings-form-fields';
@@ -113,7 +113,12 @@ export function SettingsForm(): JSX.Element | null {
 	const statsSettings = getScriptData()?.premium_analytics?.stats_settings;
 	const roles = statsSettings?.roles;
 	const offered = statsSettings?.fields;
-	const fields = useMemo( () => getFields( roles ?? [] ), [ roles ] );
+	// From an AI tab change until the reload, so no change is made that the reloading page would lose.
+	const [ isReloading, setIsReloading ] = useState( false );
+	const fields = useMemo(
+		() => getFields( roles ?? [] ).map( field => ( { ...field, isDisabled: isReloading } ) ),
+		[ roles, isReloading ]
+	);
 	const cardGroups = useMemo( () => getCardGroups( offered ), [ offered ] );
 	const offeredSettings = useMemo(
 		() => cardGroups.flatMap( group => group.children ),
@@ -124,15 +129,22 @@ export function SettingsForm(): JSX.Element | null {
 		[ cardGroups ]
 	);
 
-	const { settings, isError, saveChange, waitForSaves } = useStatsSettings( offeredSettings );
+	const { settings, isError, saveChange } = useStatsSettings( offeredSettings );
 	const trackEvent = useTrackEvent();
 	const { createSuccessNotice, createErrorNotice } = useDispatch( 'core/notices' );
 
 	const onChange = useCallback(
 		async ( edits: Partial< StatsSettings > ) => {
+			const reloads = 'ai_tab' in edits;
+			if ( reloads ) {
+				setIsReloading( true );
+			}
 			try {
 				await saveChange( edits );
 			} catch ( error ) {
+				if ( reloads ) {
+					setIsReloading( false );
+				}
 				const reason = getSiteErrorMessage( error );
 				createErrorNotice(
 					reason
@@ -153,13 +165,11 @@ export function SettingsForm(): JSX.Element | null {
 				id: 'stats-settings-saved',
 				type: 'snackbar',
 			} );
-			if ( 'ai_tab' in edits ) {
-				// Reloading with a change still queued would lose it behind the leave-page prompt.
-				await waitForSaves();
+			if ( reloads ) {
 				reloadPage();
 			}
 		},
-		[ createErrorNotice, createSuccessNotice, saveChange, settings, trackEvent, waitForSaves ]
+		[ createErrorNotice, createSuccessNotice, saveChange, settings, trackEvent ]
 	);
 
 	if ( cardGroups.length === 0 ) {

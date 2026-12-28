@@ -136,24 +136,45 @@ describe( 'SettingsForm', () => {
 	} );
 
 	it.each( [
-		[ 'reloads the page once the AI tab and every queued save are done', 'Show the AI tab', 1 ],
+		[ 'reloads the page once the AI tab is saved', 'Show the AI tab', 1 ],
 		[ 'stays on the page once another setting is saved', 'Include a small chart in admin bar', 0 ],
 	] )( '%s', async ( _title, toggle, reloads ) => {
 		setScriptData( [ 'admin_bar', 'ai_tab' ] );
-		let finishQueue = () => {};
 		useStatsSettingsMock.mockReturnValue( {
 			settings: { ...SETTINGS, ai_tab: true },
 			isError: false,
 			saveChange: jest.fn().mockResolvedValue( undefined ),
-			waitForSaves: () => new Promise< void >( resolve => ( finishQueue = resolve ) ),
 		} );
 
 		render( <SettingsForm /> );
 		await userEvent.click( screen.getByRole( 'checkbox', { name: toggle } ) );
-		expect( reloadPage ).not.toHaveBeenCalled();
-		await act( async () => finishQueue() );
 
 		expect( reloadPage ).toHaveBeenCalledTimes( reloads );
+	} );
+
+	it( 'locks every setting while the AI tab saves, and unlocks them when the site refuses it', async () => {
+		setScriptData( [ 'admin_bar', 'ai_tab', 'roles' ] );
+		let refuse = () => {};
+		useStatsSettingsMock.mockReturnValue( {
+			settings: { ...SETTINGS, ai_tab: true },
+			isError: false,
+			saveChange: () =>
+				new Promise(
+					( _resolve, reject ) => ( refuse = () => reject( { code: 'offline_error' } ) )
+				),
+		} );
+
+		render( <SettingsForm /> );
+		await userEvent.click( screen.getByRole( 'checkbox', { name: 'Show the AI tab' } ) );
+		const adminBar = screen.getByRole( 'checkbox', { name: 'Include a small chart in admin bar' } );
+		const roles = screen.getByRole( 'combobox', { name: 'Allow Jetpack Stats to be viewed by' } );
+		expect( adminBar ).toBeDisabled();
+		expect( roles ).toBeDisabled();
+
+		await act( async () => refuse() );
+
+		expect( adminBar ).toBeEnabled();
+		expect( roles ).toBeEnabled();
 	} );
 
 	it( 'records nothing when the site refuses the save', async () => {
