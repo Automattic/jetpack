@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 
 type Props = {
 	/** Which tab is active; the edit and example routes count as the New tab. */
-	tab: 'new' | 'examples' | 'flows' | 'log' | 'connections';
+	tab: 'new' | 'flows' | 'log' | 'connections' | 'examples';
 	actions?: ReactNode;
 	children: ReactNode;
 };
@@ -38,10 +38,10 @@ export function FlowPage( { tab, actions, children }: Props ) {
 					<div className="jp-admin-page-tabs jp-admin-page-tabs--minimal">
 						<Tabs.List variant="minimal">
 							<Tabs.Tab value="new">{ __( 'New', 'jetpack-flow-pkg' ) }</Tabs.Tab>
-							<Tabs.Tab value="examples">{ __( 'Examples', 'jetpack-flow-pkg' ) }</Tabs.Tab>
 							<Tabs.Tab value="flows">{ __( 'Flows', 'jetpack-flow-pkg' ) }</Tabs.Tab>
 							<Tabs.Tab value="log">{ __( 'Log', 'jetpack-flow-pkg' ) }</Tabs.Tab>
 							<Tabs.Tab value="connections">{ __( 'Connections', 'jetpack-flow-pkg' ) }</Tabs.Tab>
+							<Tabs.Tab value="examples">{ __( 'Examples', 'jetpack-flow-pkg' ) }</Tabs.Tab>
 						</Tabs.List>
 					</div>
 					{ children }
