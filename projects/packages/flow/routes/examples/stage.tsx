@@ -1,8 +1,8 @@
 import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews';
-import { useEffect, useMemo, useState } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
+import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { _n, __, sprintf } from '@wordpress/i18n';
 import { Link } from '@wordpress/route';
-import { Card, EmptyState, Spinner, Stack, Text } from '@wordpress/ui';
+import { Button, Card, EmptyState, Spinner, Stack, Text } from '@wordpress/ui';
 import { fetchCatalog, fetchIntegrations } from '../../src/ui/api';
 import { FlowPage } from '../../src/ui/components/flow-page';
 import { FlowSummary } from '../../src/ui/components/flow-summary';
@@ -15,7 +15,8 @@ import '../../src/ui/style.scss';
 const DEFAULT_VIEW: View = {
 	type: 'grid',
 	page: 1,
-	perPage: 100,
+	// All of them, as there are no pages.
+	perPage: 1000,
 	search: '',
 	filters: [],
 	fields: [],
@@ -32,7 +33,7 @@ const DEFAULT_VIEW: View = {
  * @return The field.
  */
 function filterField(
-	id: 'plugins' | 'connectors' | 'triggers' | 'actions',
+	id: 'categories' | 'plugins' | 'connectors' | 'triggers' | 'actions',
 	label: string,
 	examples: BrowsableExample[],
 	isPrimary = false
@@ -50,10 +51,28 @@ function filterField(
 	};
 }
 
+function ExampleCard( { example, catalog }: { example: BrowsableExample; catalog: Catalog } ) {
+	return (
+		<Card.Root
+			className="jetpack-flow-examples__card"
+			render={ <Link to={ `/example/${ example.id }` } /> }
+		>
+			<Card.Header>
+				<Card.Title render={ <h2 /> }>{ example.flow.name }</Card.Title>
+			</Card.Header>
+			<Card.Content>
+				<FlowSummary flow={ example.flow } catalog={ catalog } />
+			</Card.Content>
+		</Card.Root>
+	);
+}
+
 function ExamplesStage() {
 	const [ catalog, setCatalog ] = useState< Catalog | null >( null );
 	const [ integrations, setIntegrations ] = useState< Integration[] >( [] );
 	const [ failed, setFailed ] = useState( false );
+	const [ showsAll, setShowsAll ] = useState( false );
+	const firstRevealed = useRef< HTMLLIElement >( null );
 	const [ view, setView ] = useState< View >( DEFAULT_VIEW );
 
 	useEffect( () => {
@@ -70,6 +89,18 @@ function ExamplesStage() {
 		() => ( catalog ? browsable( catalog, integrations ) : [] ),
 		[ catalog, integrations ]
 	);
+	// What the filters offer; an option that finds nothing at first would confuse.
+	const offered = useMemo(
+		() => examples.filter( example => showsAll || example.isRelevant ),
+		[ examples, showsAll ]
+	);
+
+	useEffect( () => {
+		if ( showsAll ) {
+			// The button that had the focus is gone.
+			firstRevealed.current?.querySelector( 'a' )?.focus();
+		}
+	}, [ showsAll ] );
 
 	const fields = useMemo< Field< BrowsableExample >[] >(
 		() => [
@@ -80,25 +111,29 @@ function ExamplesStage() {
 				enableGlobalSearch: true,
 				filterBy: false,
 			},
-			filterField( 'plugins', __( 'Plugin', 'jetpack-flow-pkg' ), examples, true ),
-			filterField( 'connectors', __( 'Connector', 'jetpack-flow-pkg' ), examples, true ),
-			filterField( 'triggers', __( 'When…', 'jetpack-flow-pkg' ), examples ),
-			filterField( 'actions', __( 'Then…', 'jetpack-flow-pkg' ), examples ),
+			filterField( 'categories', __( 'Category', 'jetpack-flow-pkg' ), offered, true ),
+			filterField( 'plugins', __( 'Plugin', 'jetpack-flow-pkg' ), offered, true ),
+			filterField( 'connectors', __( 'Connector', 'jetpack-flow-pkg' ), offered, true ),
+			filterField( 'triggers', __( 'When…', 'jetpack-flow-pkg' ), offered ),
+			filterField( 'actions', __( 'Then…', 'jetpack-flow-pkg' ), offered ),
 		],
-		[ examples ]
+		[ offered ]
 	);
 
 	const { data, paginationInfo } = useMemo(
 		() => filterSortAndPaginate( examples, view, fields ),
 		[ examples, view, fields ]
 	);
+	const relevant = data.filter( example => example.isRelevant );
+	const others = data.filter( example => ! example.isRelevant );
+	const shown = showsAll ? [ ...relevant, ...others ] : relevant;
 
 	return (
 		<FlowPage tab="examples">
 			{ catalog ? (
 				<Stack direction="column" className="jetpack-flow-list">
 					<DataViews
-						data={ data }
+						data={ shown }
 						fields={ fields }
 						view={ view }
 						onChangeView={ setView }
@@ -110,22 +145,15 @@ function ExamplesStage() {
 							<DataViews.Search label={ __( 'Search examples…', 'jetpack-flow-pkg' ) } />
 							<DataViews.Filters />
 						</Stack>
-						{ data.length ? (
+						{ shown.length ? (
 							// Safari drops the list role without its bullets.
 							<ul role="list" className="jetpack-flow-examples">
-								{ data.map( ( { id, flow } ) => (
-									<li key={ id }>
-										<Card.Root
-											className="jetpack-flow-examples__card"
-											render={ <Link to={ `/example/${ id }` } /> }
-										>
-											<Card.Header>
-												<Card.Title render={ <h2 /> }>{ flow.name }</Card.Title>
-											</Card.Header>
-											<Card.Content>
-												<FlowSummary flow={ flow } catalog={ catalog } />
-											</Card.Content>
-										</Card.Root>
+								{ shown.map( example => (
+									<li
+										key={ example.id }
+										ref={ example === others[ 0 ] ? firstRevealed : undefined }
+									>
+										<ExampleCard example={ example } catalog={ catalog } />
 									</li>
 								) ) }
 							</ul>
@@ -139,6 +167,22 @@ function ExamplesStage() {
 										{ __( 'Try another search or fewer filters.', 'jetpack-flow-pkg' ) }
 									</EmptyState.Description>
 								</EmptyState.Root>
+							</Stack>
+						) }
+						{ ! showsAll && others.length > 0 && (
+							<Stack justify="center" className="jetpack-flow-examples__more">
+								<Button variant="outline" onClick={ () => setShowsAll( true ) }>
+									{ sprintf(
+										/* translators: %d: number of examples. */
+										_n(
+											'Show %d example for plugins you don’t have yet',
+											'Show %d examples for plugins you don’t have yet',
+											others.length,
+											'jetpack-flow-pkg'
+										),
+										others.length
+									) }
+								</Button>
 							</Stack>
 						) }
 					</DataViews>

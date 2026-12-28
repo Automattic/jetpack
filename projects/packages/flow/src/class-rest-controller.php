@@ -398,11 +398,12 @@ class REST_Controller {
 			array_merge(
 				Catalog::for_rest(),
 				array(
-					'users'          => $users,
-					'roles'          => $roles,
-					'examples'       => Examples::all(),
-					'connectors_url' => AI::connect_url(),
-					'inbound_url'    => add_query_arg( 'token', Flow_Store::inbound_token(), rest_url( self::API_NAMESPACE . '/events/' ) ),
+					'users'              => $users,
+					'roles'              => $roles,
+					'examples'           => Examples::all(),
+					'example_categories' => Examples::categories(),
+					'connectors_url'     => AI::connect_url(),
+					'inbound_url'        => add_query_arg( 'token', Flow_Store::inbound_token(), rest_url( self::API_NAMESPACE . '/events/' ) ),
 				)
 			)
 		);

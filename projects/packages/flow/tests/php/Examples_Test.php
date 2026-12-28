@@ -22,8 +22,10 @@ class Examples_Test extends BaseTestCase {
 	 * Saving drops a trigger, action or setting that the catalog does not know, so nothing in an example may be lost.
 	 */
 	public function test_nothing_is_dropped_when_saved() {
+		$categories = array_column( Examples::categories(), 'value' );
 		foreach ( Examples::all() as $example ) {
 			$saved = Flow_Store::sanitize_one( $example );
+			$this->assertContains( $example['category'], $categories, $example['id'] );
 
 			$this->assertSame( $example['triggers'], $saved['triggers'], $example['id'] );
 			$this->assertSame( array_column( $example['steps'], 'type' ), array_column( $saved['steps'], 'type' ), $example['id'] );

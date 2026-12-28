@@ -103,6 +103,7 @@ export type Catalog = {
 	users: Option[];
 	roles: Option[];
 	examples: Example[];
+	example_categories: Option[];
 	inbound_url: string;
 	/** Where to connect an AI provider; empty when the person cannot. */
 	connectors_url: string;
@@ -154,6 +155,8 @@ export type Flow = {
 /** A flow to start from. Fields that it leaves out have their defaults. */
 export type Example = Required< Pick< Flow, 'name' | 'triggers' | 'trigger_config' > > & {
 	id: string;
+	/** Value of one of the example categories. */
+	category: string;
 	steps: Pick< Step, 'type' | 'only_if' | 'config' >[];
 };
 

@@ -17,9 +17,27 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Examples {
 
 	/**
+	 * What the examples can be about.
+	 *
+	 * @return array<int,array{value:string,label:string}>
+	 */
+	public static function categories() {
+		$labels = array(
+			'content'  => __( 'Content', 'jetpack-flow-pkg' ),
+			'comments' => __( 'Comments', 'jetpack-flow-pkg' ),
+			'forms'    => __( 'Forms', 'jetpack-flow-pkg' ),
+			'audience' => __( 'Audience and members', 'jetpack-flow-pkg' ),
+			'shop'     => __( 'Shop', 'jetpack-flow-pkg' ),
+			'courses'  => __( 'Courses', 'jetpack-flow-pkg' ),
+			'site'     => __( 'Security and site care', 'jetpack-flow-pkg' ),
+		);
+		return array_map( static fn( $value, $label ) => compact( 'value', 'label' ), array_keys( $labels ), $labels );
+	}
+
+	/**
 	 * All examples, in the order to show them.
 	 *
-	 * @return array<int,array{id:string,name:string,triggers:string[],trigger_config:array,steps:array[]}>
+	 * @return array<int,array{id:string,name:string,category:string,triggers:string[],trigger_config:array,steps:array[]}>
 	 */
 	public static function all() {
 		$step     = static fn( $type, $config = array(), $only_if = array() ) => compact( 'type', 'config', 'only_if' );
@@ -41,10 +59,27 @@ class Examples {
 				'message'        => $message,
 			)
 		);
+		$author   = static fn( $subject, $message ) => $step(
+			'email_user',
+			array(
+				'recipient_type' => 'email',
+				'email'          => '{{author_email}}',
+				'subject'        => $subject,
+				'message'        => $message,
+			)
+		);
 		$coupon   = $step( 'woo_create_coupon', array( 'amount' => '10' ) );
 		$weekly   = static fn( $weekday ) => array(
 			'schedule_weekly' => array(
 				'weekday' => $weekday,
+				'time'    => '09:00',
+			),
+		);
+		$monthly  = array(
+			'schedule_custom' => array(
+				'month'   => 'any',
+				'day'     => '1',
+				'weekday' => 'any',
 				'time'    => '09:00',
 			),
 		);
@@ -63,6 +98,7 @@ class Examples {
 		$examples = array(
 			'form-leads'        => array(
 				'name'     => __( 'Turn form submissions into leads', 'jetpack-flow-pkg' ),
+				'category' => 'forms',
 				'triggers' => array( 'form_submitted' ),
 				'steps'    => array(
 					$step( 'crm_add_contact', array( 'first_name' => '{{first_name}}' ) ),
@@ -72,6 +108,7 @@ class Examples {
 			),
 			'slack-orders'      => array(
 				'name'     => __( 'Celebrate new orders in Slack', 'jetpack-flow-pkg' ),
+				'category' => 'shop',
 				'triggers' => array( 'woo_new_order' ),
 				'steps'    => array(
 					/* translators: Keep the words in double braces as they are. */
@@ -80,6 +117,7 @@ class Examples {
 			),
 			'telegram-posts'    => array(
 				'name'     => __( 'Announce new posts on Telegram', 'jetpack-flow-pkg' ),
+				'category' => 'content',
 				'triggers' => array( 'post_published' ),
 				'steps'    => array(
 					$step( 'telegram_send_message', array( 'message' => "{{post_title}}\n{{post_url}}" ) ),
@@ -87,6 +125,7 @@ class Examples {
 			),
 			'unhappy-comments'  => array(
 				'name'     => __( 'Catch unhappy comments early', 'jetpack-flow-pkg' ),
+				'category' => 'comments',
 				'triggers' => array( 'comment_posted' ),
 				'steps'    => array(
 					$step( 'ai_sentiment', array( 'content' => '{{message}}' ) ),
@@ -107,6 +146,7 @@ class Examples {
 			),
 			'review-thanks'     => array(
 				'name'     => __( 'Thank customers for good reviews', 'jetpack-flow-pkg' ),
+				'category' => 'shop',
 				'triggers' => array( 'review_posted' ),
 				'steps'    => array(
 					$step(
@@ -130,11 +170,13 @@ class Examples {
 			),
 			'subscribers-sync'  => array(
 				'name'     => __( 'Keep newsletter subscribers in sync', 'jetpack-flow-pkg' ),
+				'category' => 'audience',
 				'triggers' => array( 'newsletter_subscribed' ),
 				'steps'    => array( $step( 'mailpoet_subscribe' ), $step( 'crm_add_contact' ) ),
 			),
 			'social-posts'      => array(
 				'name'     => __( 'Share new posts with a caption by AI', 'jetpack-flow-pkg' ),
+				'category' => 'content',
 				'triggers' => array( 'post_published' ),
 				'steps'    => array(
 					/* translators: Keep the words in double braces as they are. */
@@ -144,6 +186,7 @@ class Examples {
 			),
 			'weekly-roundup'    => array(
 				'name'           => __( 'Draft a weekly roundup of your posts', 'jetpack-flow-pkg' ),
+				'category'       => 'content',
 				'triggers'       => array( 'schedule_weekly' ),
 				'trigger_config' => $weekly( 'friday' ),
 				'steps'          => array(
@@ -167,6 +210,7 @@ class Examples {
 			),
 			'security-threats'  => array(
 				'name'     => __( 'Get a text message about security threats', 'jetpack-flow-pkg' ),
+				'category' => 'site',
 				'triggers' => array( 'jetpack_threat_found' ),
 				'steps'    => array(
 					/* translators: Keep the words in double braces as they are. */
@@ -177,6 +221,7 @@ class Examples {
 			),
 			'form-summary'      => array(
 				'name'           => __( 'Get a weekly summary of form responses', 'jetpack-flow-pkg' ),
+				'category'       => 'forms',
 				'triggers'       => array( 'schedule_weekly' ),
 				'trigger_config' => $weekly( 'monday' ),
 				'steps'          => array(
@@ -194,6 +239,7 @@ class Examples {
 			),
 			'course-completed'  => array(
 				'name'     => __( 'Reward learners who finish a course', 'jetpack-flow-pkg' ),
+				'category' => 'courses',
 				'triggers' => array( 'sensei_course_completed' ),
 				'steps'    => array(
 					$coupon,
@@ -207,6 +253,7 @@ class Examples {
 			),
 			'review-requests'   => array(
 				'name'     => __( 'Know when a post is ready for review', 'jetpack-flow-pkg' ),
+				'category' => 'content',
 				'triggers' => array( 'post_pending' ),
 				'steps'    => array(
 					/* translators: Keep the words in double braces as they are. */
@@ -215,6 +262,7 @@ class Examples {
 			),
 			'form-reply'        => array(
 				'name'     => __( 'Reply to form submissions right away', 'jetpack-flow-pkg' ),
+				'category' => 'forms',
 				'triggers' => array( 'form_submitted' ),
 				'steps'    => array(
 					$thank(
@@ -226,6 +274,7 @@ class Examples {
 			),
 			'big-orders'        => array(
 				'name'     => __( 'Hear about big orders on Telegram', 'jetpack-flow-pkg' ),
+				'category' => 'shop',
 				'triggers' => array( 'woo_new_order' ),
 				'steps'    => array(
 					/* translators: Keep the words in double braces as they are. */
@@ -234,6 +283,7 @@ class Examples {
 			),
 			'donation-thanks'   => array(
 				'name'     => __( 'Thank donors personally', 'jetpack-flow-pkg' ),
+				'category' => 'audience',
 				'triggers' => array( 'jetpack_donation_received' ),
 				'steps'    => array(
 					$thank(
@@ -246,6 +296,7 @@ class Examples {
 			),
 			'site-down'         => array(
 				'name'     => __( 'Get a text message when your site goes down', 'jetpack-flow-pkg' ),
+				'category' => 'site',
 				'triggers' => array( 'site_down' ),
 				'steps'    => array(
 					/* translators: Keep the words in double braces as they are. */
@@ -254,6 +305,7 @@ class Examples {
 			),
 			'comment-replies'   => array(
 				'name'     => __( 'Draft replies to comments with AI', 'jetpack-flow-pkg' ),
+				'category' => 'comments',
 				'triggers' => array( 'comment_posted' ),
 				'steps'    => array(
 					/* translators: Keep the words in double braces as they are. */
@@ -269,6 +321,7 @@ class Examples {
 			),
 			'traffic-spike'     => array(
 				'name'     => __( 'Know when a post takes off', 'jetpack-flow-pkg' ),
+				'category' => 'content',
 				'triggers' => array( 'stats_spike' ),
 				'steps'    => array(
 					/* translators: Keep the words in double braces as they are. */
@@ -277,6 +330,7 @@ class Examples {
 			),
 			'weekly-sales'      => array(
 				'name'           => __( 'Get a weekly sales report', 'jetpack-flow-pkg' ),
+				'category'       => 'shop',
 				'triggers'       => array( 'schedule_weekly' ),
 				'trigger_config' => $weekly( 'monday' ),
 				'steps'          => array(
@@ -295,6 +349,7 @@ class Examples {
 			),
 			'member-welcome'    => array(
 				'name'     => __( 'Welcome new paying members', 'jetpack-flow-pkg' ),
+				'category' => 'audience',
 				'triggers' => array( 'jetpack_subscription_started' ),
 				'steps'    => array(
 					$thank(
@@ -308,6 +363,7 @@ class Examples {
 			),
 			'post-proofread'    => array(
 				'name'     => __( 'Proofread posts before you review them', 'jetpack-flow-pkg' ),
+				'category' => 'content',
 				'triggers' => array( 'post_pending' ),
 				'steps'    => array(
 					/* translators: Keep the words in double braces as they are. */
@@ -318,6 +374,7 @@ class Examples {
 			),
 			'bad-reviews'       => array(
 				'name'     => __( 'Act on bad reviews quickly', 'jetpack-flow-pkg' ),
+				'category' => 'shop',
 				'triggers' => array( 'review_posted' ),
 				'steps'    => array(
 					$email_me(
@@ -330,6 +387,7 @@ class Examples {
 			),
 			'backup-failed'     => array(
 				'name'     => __( 'Tell the team when a backup fails', 'jetpack-flow-pkg' ),
+				'category' => 'site',
 				'triggers' => array( 'jetpack_backup_failed' ),
 				'steps'    => array(
 					/* translators: Keep the words in double braces as they are. */
@@ -339,6 +397,7 @@ class Examples {
 			),
 			'welcome-users'     => array(
 				'name'     => __( 'Welcome new users', 'jetpack-flow-pkg' ),
+				'category' => 'audience',
 				'triggers' => array( 'user_registered' ),
 				'steps'    => array(
 					$thank(
@@ -350,6 +409,7 @@ class Examples {
 			),
 			'podcast-episodes'  => array(
 				'name'     => __( 'Share new podcast episodes', 'jetpack-flow-pkg' ),
+				'category' => 'content',
 				'triggers' => array( 'podcast_episode_published' ),
 				'steps'    => array(
 					/* translators: Keep the words in double braces as they are. */
@@ -360,6 +420,7 @@ class Examples {
 			),
 			'unhappy-forms'     => array(
 				'name'     => __( 'Get a text message about unhappy customers', 'jetpack-flow-pkg' ),
+				'category' => 'forms',
 				'triggers' => array( 'form_submitted' ),
 				'steps'    => array(
 					$step( 'ai_sentiment', array( 'content' => '{{message}}' ) ),
@@ -369,6 +430,7 @@ class Examples {
 			),
 			'new-products'      => array(
 				'name'     => __( 'Announce new products on Telegram', 'jetpack-flow-pkg' ),
+				'category' => 'shop',
 				'triggers' => array( 'product_published' ),
 				'steps'    => array(
 					/* translators: Keep the words in double braces as they are. */
@@ -378,6 +440,7 @@ class Examples {
 			),
 			'member-feedback'   => array(
 				'name'     => __( 'Ask members why they left', 'jetpack-flow-pkg' ),
+				'category' => 'audience',
 				'triggers' => array( 'jetpack_subscription_ended' ),
 				'steps'    => array(
 					$thank(
@@ -389,6 +452,7 @@ class Examples {
 			),
 			'daily-comments'    => array(
 				'name'           => __( 'Start the day with a summary of comments', 'jetpack-flow-pkg' ),
+				'category'       => 'comments',
 				'triggers'       => array( 'schedule_daily' ),
 				'trigger_config' => array( 'schedule_daily' => array( 'time' => '08:00' ) ),
 				'steps'          => array(
@@ -408,11 +472,13 @@ class Examples {
 			),
 			'customer-contacts' => array(
 				'name'     => __( 'Add customers to your CRM', 'jetpack-flow-pkg' ),
+				'category' => 'shop',
 				'triggers' => array( 'woo_product_purchased' ),
 				'steps'    => array( $step( 'crm_add_contact', array( 'first_name' => '{{name}}' ) ) ),
 			),
 			'update-alerts'     => array(
 				'name'     => __( 'Hear about updates to install', 'jetpack-flow-pkg' ),
+				'category' => 'site',
 				'triggers' => array( 'plugin_update_available', 'wp_update_available' ),
 				'steps'    => array(
 					$email_me( __( 'An update is ready for your site', 'jetpack-flow-pkg' ), '{{all_fields}}' ),
@@ -420,6 +486,7 @@ class Examples {
 			),
 			'learner-welcome'   => array(
 				'name'     => __( 'Welcome learners to a course', 'jetpack-flow-pkg' ),
+				'category' => 'courses',
 				'triggers' => array( 'sensei_course_enrolled' ),
 				'steps'    => array(
 					$thank(
@@ -432,6 +499,7 @@ class Examples {
 			),
 			'post-ideas'        => array(
 				'name'           => __( 'Get ideas for posts every month', 'jetpack-flow-pkg' ),
+				'category'       => 'content',
 				'triggers'       => array( 'schedule_custom' ),
 				'trigger_config' => array(
 					'schedule_custom' => array(
@@ -450,11 +518,13 @@ class Examples {
 			),
 			'webhook-slack'     => array(
 				'name'     => __( 'Send events from other apps to Slack', 'jetpack-flow-pkg' ),
+				'category' => 'site',
 				'triggers' => array( 'inbound_event' ),
 				'steps'    => array( $step( 'slack_send_message', array( 'message' => '{{all_fields}}' ) ) ),
 			),
 			'share-failed'      => array(
 				'name'     => __( 'Know when a post was not shared', 'jetpack-flow-pkg' ),
+				'category' => 'content',
 				'triggers' => array( 'jetpack_share_failed' ),
 				'steps'    => array(
 					/* translators: Keep the words in double braces as they are. */
@@ -463,6 +533,7 @@ class Examples {
 			),
 			'login-attacks'     => array(
 				'name'     => __( 'Get a warning about login attacks', 'jetpack-flow-pkg' ),
+				'category' => 'site',
 				'triggers' => array( 'jetpack_login_blocked' ),
 				'steps'    => array(
 					$email_me(
@@ -476,6 +547,7 @@ class Examples {
 			),
 			'ask-review'        => array(
 				'name'     => __( 'Ask for a review a week after a purchase', 'jetpack-flow-pkg' ),
+				'category' => 'shop',
 				'triggers' => array( 'woo_product_purchased' ),
 				'steps'    => array(
 					$wait( '7' ),
@@ -488,6 +560,7 @@ class Examples {
 			),
 			'next-order'        => array(
 				'name'     => __( 'Bring customers back with a coupon', 'jetpack-flow-pkg' ),
+				'category' => 'shop',
 				'triggers' => array( 'woo_product_purchased' ),
 				'steps'    => array(
 					$wait( '30' ),
@@ -502,6 +575,7 @@ class Examples {
 			),
 			'subscriber-series' => array(
 				'name'     => __( 'Welcome new subscribers with a series of emails', 'jetpack-flow-pkg' ),
+				'category' => 'audience',
 				'triggers' => array( 'newsletter_subscribed' ),
 				'steps'    => array(
 					$thank(
@@ -524,6 +598,7 @@ class Examples {
 			),
 			'course-reminder'   => array(
 				'name'     => __( 'Encourage learners to keep going', 'jetpack-flow-pkg' ),
+				'category' => 'courses',
 				'triggers' => array( 'sensei_course_enrolled' ),
 				'steps'    => array(
 					$wait( '3' ),
@@ -537,6 +612,7 @@ class Examples {
 			),
 			'member-check-in'   => array(
 				'name'     => __( 'Check in with members after a month', 'jetpack-flow-pkg' ),
+				'category' => 'audience',
 				'triggers' => array( 'jetpack_subscription_started' ),
 				'steps'    => array(
 					$wait( '30' ),
@@ -549,6 +625,7 @@ class Examples {
 			),
 			'form-follow-up'    => array(
 				'name'     => __( 'Remember to follow up on form submissions', 'jetpack-flow-pkg' ),
+				'category' => 'forms',
 				'triggers' => array( 'form_submitted' ),
 				'steps'    => array(
 					$wait( '2' ),
@@ -562,6 +639,7 @@ class Examples {
 			),
 			'donation-year'     => array(
 				'name'     => __( 'Thank donors again after a year', 'jetpack-flow-pkg' ),
+				'category' => 'audience',
 				'triggers' => array( 'jetpack_donation_received' ),
 				'steps'    => array(
 					$wait( '365' ),
@@ -574,11 +652,752 @@ class Examples {
 			),
 			'share-again'       => array(
 				'name'     => __( 'Share posts again after a month', 'jetpack-flow-pkg' ),
+				'category' => 'content',
 				'triggers' => array( 'post_published' ),
 				'steps'    => array(
 					$wait( '30' ),
 					/* translators: Keep the words in double braces as they are. */
 					$step( 'social_share', array( 'message' => __( 'In case you missed it: {{post_title}}', 'jetpack-flow-pkg' ) ) ),
+				),
+			),
+			'slack-posts'       => array(
+				'name'     => __( 'Tell the team about new posts in Slack', 'jetpack-flow-pkg' ),
+				'category' => 'content',
+				'triggers' => array( 'post_published' ),
+				'steps'    => array(
+					$step(
+						'slack_send_message',
+						array(
+							/* translators: Keep the words in double braces as they are. */
+							'message' => __( "New post by {{author_name}}: {{post_title}}\n{{post_url}}", 'jetpack-flow-pkg' ),
+						)
+					),
+				),
+			),
+			'post-translation'  => array(
+				'name'     => __( 'Draft a translation of every new post', 'jetpack-flow-pkg' ),
+				'category' => 'content',
+				'triggers' => array( 'post_published' ),
+				'steps'    => array(
+					$step(
+						'ai_generate_text',
+						array(
+							/* translators: Keep the words in double braces as they are. */
+							'prompt' => __( 'Translate this blog post into Spanish. Keep its meaning, tone and paragraphs. Text: {{post_text}}', 'jetpack-flow-pkg' ),
+						)
+					),
+					$step(
+						'create_draft',
+						array(
+							/* translators: Keep the words in double braces as they are. */
+							'title'   => __( 'Spanish: {{post_title}}', 'jetpack-flow-pkg' ),
+							'content' => '{{ai_text}}',
+						)
+					),
+				),
+			),
+			'post-titles'       => array(
+				'name'     => __( 'Get better titles for posts in review', 'jetpack-flow-pkg' ),
+				'category' => 'content',
+				'triggers' => array( 'post_pending' ),
+				'steps'    => array(
+					$step(
+						'ai_generate_text',
+						array(
+							/* translators: Keep the words in double braces as they are. */
+							'prompt' => __( 'Suggest five clear, specific titles for this blog post, and one description of at most 155 characters for search engines. Current title: {{post_title}}. Text: {{post_text}}', 'jetpack-flow-pkg' ),
+						)
+					),
+					$email_me(
+						/* translators: Keep the words in double braces as they are. */
+						__( 'Title ideas for “{{post_title}}”', 'jetpack-flow-pkg' ),
+						"{{ai_text}}\n\n{{edit_url}}"
+					),
+				),
+			),
+			'post-image'        => array(
+				'name'     => __( 'Get an image for posts in review', 'jetpack-flow-pkg' ),
+				'category' => 'content',
+				'triggers' => array( 'post_pending' ),
+				'steps'    => array(
+					$step(
+						'ai_generate_image',
+						array(
+							/* translators: Keep the words in double braces as they are. */
+							'prompt' => __( 'A simple, friendly illustration without any text for a blog post called “{{post_title}}”', 'jetpack-flow-pkg' ),
+						)
+					),
+					$email_me(
+						/* translators: Keep the words in double braces as they are. */
+						__( 'An image for “{{post_title}}”', 'jetpack-flow-pkg' ),
+						/* translators: Keep the words in double braces as they are. */
+						__( "The image is in your media library: {{ai_image_url}}\n\nAdd it to the post: {{edit_url}}", 'jetpack-flow-pkg' )
+					),
+				),
+			),
+			'author-thanks'     => array(
+				'name'     => __( 'Tell authors that their post is live', 'jetpack-flow-pkg' ),
+				'category' => 'content',
+				'triggers' => array( 'post_published' ),
+				'steps'    => array(
+					$author(
+						/* translators: Keep the words in double braces as they are. */
+						__( 'Your post is live: {{post_title}}', 'jetpack-flow-pkg' ),
+						/* translators: Keep the words in double braces as they are. */
+						__( "Hi {{author_name}},\n\nYour post has just been published. Share it with your friends: {{post_url}}", 'jetpack-flow-pkg' )
+					),
+				),
+			),
+			'author-comments'   => array(
+				'name'     => __( 'Remind authors to answer comments', 'jetpack-flow-pkg' ),
+				'category' => 'content',
+				'triggers' => array( 'post_published' ),
+				'steps'    => array(
+					$wait( '3' ),
+					$author(
+						/* translators: Keep the words in double braces as they are. */
+						__( 'Any comments on “{{post_title}}”?', 'jetpack-flow-pkg' ),
+						/* translators: Keep the words in double braces as they are. */
+						__( "Hi {{author_name}},\n\nYour post has been live for three days. See if readers have left a comment to answer: {{post_url}}", 'jetpack-flow-pkg' )
+					),
+				),
+			),
+			'post-refresh'      => array(
+				'name'     => __( 'Update your posts once a year', 'jetpack-flow-pkg' ),
+				'category' => 'content',
+				'triggers' => array( 'post_published' ),
+				'steps'    => array(
+					$wait( '365' ),
+					$email_me(
+						/* translators: Keep the words in double braces as they are. */
+						__( 'Is “{{post_title}}” still up to date?', 'jetpack-flow-pkg' ),
+						/* translators: Keep the words in double braces as they are. */
+						__( 'You published this post a year ago. Check its facts, links and images: {{edit_url}}', 'jetpack-flow-pkg' )
+					),
+				),
+			),
+			'page-published'    => array(
+				'name'     => __( 'Know when a page goes live', 'jetpack-flow-pkg' ),
+				'category' => 'content',
+				'triggers' => array( 'page_published' ),
+				'steps'    => array(
+					$email_me(
+						/* translators: Keep the words in double braces as they are. */
+						__( 'New page: {{post_title}}', 'jetpack-flow-pkg' ),
+						/* translators: Keep the words in double braces as they are. */
+						__( '{{author_name}} published a page: {{post_url}}', 'jetpack-flow-pkg' )
+					),
+				),
+			),
+			'quiet-week'        => array(
+				'name'           => __( 'Get a nudge after a week without posts', 'jetpack-flow-pkg' ),
+				'category'       => 'content',
+				'triggers'       => array( 'schedule_weekly' ),
+				'trigger_config' => $weekly( 'friday' ),
+				'steps'          => array(
+					$past( 'posts', '7' ),
+					$email_me(
+						__( 'No new posts this week', 'jetpack-flow-pkg' ),
+						__( 'You have not published anything in the past seven days. A short post is enough to keep your readers coming back.', 'jetpack-flow-pkg' ),
+						$when( 'count', 'below', '1' )
+					),
+				),
+			),
+			'monthly-recap'     => array(
+				'name'           => __( 'Draft a monthly recap of your posts', 'jetpack-flow-pkg' ),
+				'category'       => 'content',
+				'triggers'       => array( 'schedule_custom' ),
+				'trigger_config' => $monthly,
+				'steps'          => array(
+					$past( 'posts', '30' ),
+					$step( 'continue_if', array(), $when( 'count', 'at_least', '1' ) ),
+					$step(
+						'ai_summarize',
+						array(
+							'content' => '{{collected_items}}',
+							'style'   => 'report',
+							'focus'   => __( 'The main points of each post', 'jetpack-flow-pkg' ),
+						)
+					),
+					$step(
+						'create_draft',
+						array(
+							'title'   => __( 'This month on the blog', 'jetpack-flow-pkg' ),
+							'content' => '{{ai_text}}',
+						)
+					),
+				),
+			),
+			'pages-checkup'     => array(
+				'name'           => __( 'Check your pages for old information every year', 'jetpack-flow-pkg' ),
+				'category'       => 'content',
+				'triggers'       => array( 'schedule_custom' ),
+				'trigger_config' => array(
+					'schedule_custom' => array(
+						'month'   => 'january',
+						'day'     => '10',
+						'weekday' => 'any',
+						'time'    => '09:00',
+					),
+				),
+				'steps'          => array(
+					$step(
+						'collect_items',
+						array(
+							'source' => 'pages',
+							'period' => 'all',
+						)
+					),
+					$step(
+						'ai_generate_text',
+						array(
+							/* translators: Keep the words in double braces as they are. */
+							'prompt' => __( 'List the pages below that seem out of date, such as ones that mention past years, events or prices, and say why in one sentence each. Pages: {{collected_items}}', 'jetpack-flow-pkg' ),
+						)
+					),
+					$email_me(
+						__( 'Pages that may need an update', 'jetpack-flow-pkg' ),
+						'{{ai_text}}'
+					),
+				),
+			),
+			'podcast-notes'     => array(
+				'name'     => __( 'Draft show notes for new episodes', 'jetpack-flow-pkg' ),
+				'category' => 'content',
+				'triggers' => array( 'podcast_episode_published' ),
+				'steps'    => array(
+					$step(
+						'ai_generate_text',
+						array(
+							/* translators: Keep the words in double braces as they are. */
+							'prompt' => __( 'Write show notes for this podcast episode: a short introduction, then the topics as a list. Use only what the description says. Title: {{post_title}}. Description: {{post_text}}', 'jetpack-flow-pkg' ),
+						)
+					),
+					$step(
+						'create_draft',
+						array(
+							/* translators: Keep the words in double braces as they are. */
+							'title'   => __( 'Show notes: {{post_title}}', 'jetpack-flow-pkg' ),
+							'content' => '{{ai_text}}',
+						)
+					),
+				),
+			),
+			'comment-translate' => array(
+				'name'     => __( 'Read comments in English', 'jetpack-flow-pkg' ),
+				'category' => 'comments',
+				'triggers' => array( 'comment_posted' ),
+				'steps'    => array(
+					$step(
+						'ai_generate_text',
+						array(
+							/* translators: Keep the words in double braces as they are. */
+							'prompt' => __( 'Translate this comment into English and say which language it was in. If it is in English already, repeat it. Comment: {{message}}', 'jetpack-flow-pkg' ),
+						)
+					),
+					$email_me(
+						/* translators: Keep the words in double braces as they are. */
+						__( '{{name}} commented on {{post_title}}', 'jetpack-flow-pkg' ),
+						"{{ai_text}}\n\n{{post_url}}"
+					),
+				),
+			),
+			'comment-ideas'     => array(
+				'name'           => __( 'Turn comments into ideas for posts', 'jetpack-flow-pkg' ),
+				'category'       => 'comments',
+				'triggers'       => array( 'schedule_weekly' ),
+				'trigger_config' => $weekly( 'monday' ),
+				'steps'          => array(
+					$past( 'comments', '7' ),
+					$step( 'continue_if', array(), $when( 'count', 'at_least', '1' ) ),
+					$step(
+						'ai_generate_text',
+						array(
+							/* translators: Keep the words in double braces as they are. */
+							'prompt' => __( 'Suggest up to five blog posts that answer what readers ask or discuss in these comments. Give each a title and one sentence. Comments: {{collected_items}}', 'jetpack-flow-pkg' ),
+						)
+					),
+					$email_me(
+						__( 'What your readers want to know', 'jetpack-flow-pkg' ),
+						'{{ai_text}}'
+					),
+				),
+			),
+			'comment-faq'       => array(
+				'name'           => __( 'Draft an FAQ page from comments', 'jetpack-flow-pkg' ),
+				'category'       => 'comments',
+				'triggers'       => array( 'schedule_custom' ),
+				'trigger_config' => $monthly,
+				'steps'          => array(
+					$past( 'comments', '30' ),
+					$step( 'continue_if', array(), $when( 'count', 'at_least', '1' ) ),
+					$step(
+						'ai_generate_text',
+						array(
+							/* translators: Keep the words in double braces as they are. */
+							'prompt' => __( 'Write a list of frequently asked questions from these comments. Use only answers that the comments give, and write “To be answered” for the rest. Comments: {{collected_items}}', 'jetpack-flow-pkg' ),
+						)
+					),
+					$step(
+						'create_draft_page',
+						array(
+							'title'   => __( 'Frequently asked questions', 'jetpack-flow-pkg' ),
+							'content' => '{{ai_text}}',
+						)
+					),
+				),
+			),
+			'user-tips'         => array(
+				'name'     => __( 'Help new users get started after a few days', 'jetpack-flow-pkg' ),
+				'category' => 'audience',
+				'triggers' => array( 'user_registered' ),
+				'steps'    => array(
+					$wait( '3' ),
+					$thank(
+						__( 'How are you getting on?', 'jetpack-flow-pkg' ),
+						/* translators: Keep the words in double braces as they are. */
+						__( "Hi {{name}},\n\nYou joined {{site_name}} three days ago. Have a look around, and reply to this email if you have any questions: {{site_url}}", 'jetpack-flow-pkg' )
+					),
+				),
+			),
+			'user-contacts'     => array(
+				'name'     => __( 'Add new users to your CRM', 'jetpack-flow-pkg' ),
+				'category' => 'audience',
+				'triggers' => array( 'user_registered' ),
+				'steps'    => array(
+					$step(
+						'crm_add_contact',
+						array(
+							'first_name' => '{{name}}',
+						)
+					),
+				),
+			),
+			'wp-update-wait'    => array(
+				'name'     => __( 'Update WordPress a week after a release', 'jetpack-flow-pkg' ),
+				'category' => 'site',
+				'triggers' => array( 'wp_update_available' ),
+				'steps'    => array(
+					$wait( '7' ),
+					$email_me(
+						/* translators: Keep the words in double braces as they are. */
+						__( 'Time to update to WordPress {{version}}', 'jetpack-flow-pkg' ),
+						/* translators: Keep the words in double braces as they are. */
+						__( 'WordPress {{version}} has been out for a week. Make a backup, then update your site if you have not done so yet: {{site_url}}', 'jetpack-flow-pkg' )
+					),
+				),
+			),
+			'webhook-summary'   => array(
+				'name'     => __( 'Get a plain summary of events from other apps', 'jetpack-flow-pkg' ),
+				'category' => 'site',
+				'triggers' => array( 'inbound_event' ),
+				'steps'    => array(
+					$step(
+						'ai_summarize',
+						array(
+							'content' => '{{all_fields}}',
+							'style'   => 'paragraph',
+							'focus'   => __( 'What happened and whether anything needs to be done', 'jetpack-flow-pkg' ),
+						)
+					),
+					$email_me(
+						__( 'Something happened in another app', 'jetpack-flow-pkg' ),
+						'{{ai_text}}'
+					),
+				),
+			),
+			'site-back'         => array(
+				'name'     => __( 'Tell the team that the site is back', 'jetpack-flow-pkg' ),
+				'category' => 'site',
+				'triggers' => array( 'site_recovered' ),
+				'steps'    => array(
+					$step(
+						'slack_send_message',
+						array(
+							/* translators: Keep the words in double braces as they are. */
+							'message' => __( '{{site_url}} is back up. It went down at {{went_down_at}}.', 'jetpack-flow-pkg' ),
+						)
+					),
+				),
+			),
+			'login-scan'        => array(
+				'name'     => __( 'Scan your site after a login attack', 'jetpack-flow-pkg' ),
+				'category' => 'site',
+				'triggers' => array( 'jetpack_login_blocked' ),
+				'steps'    => array(
+					$step(
+						'protect_start_scan',
+						array(),
+						$when( 'blocked_count', 'at_least', '50' )
+					),
+				),
+			),
+			'nightly-scan'      => array(
+				'name'           => __( 'Scan your site every night', 'jetpack-flow-pkg' ),
+				'category'       => 'site',
+				'triggers'       => array( 'schedule_daily' ),
+				'trigger_config' => array( 'schedule_daily' => array( 'time' => '03:00' ) ),
+				'steps'          => array(
+					$step( 'protect_start_scan' ),
+				),
+			),
+			'spike-follow-up'   => array(
+				'name'     => __( 'Draft a follow-up when a post takes off', 'jetpack-flow-pkg' ),
+				'category' => 'content',
+				'triggers' => array( 'stats_spike' ),
+				'steps'    => array(
+					$step(
+						'ai_generate_text',
+						array(
+							/* translators: Keep the words in double braces as they are. */
+							'prompt' => __( 'A blog post called “{{post_title}}” is getting far more visitors than usual. Write an outline for a follow-up post that its readers would want next.', 'jetpack-flow-pkg' ),
+						)
+					),
+					$step(
+						'create_draft',
+						array(
+							/* translators: Keep the words in double braces as they are. */
+							'title'   => __( 'Follow-up: {{post_title}}', 'jetpack-flow-pkg' ),
+							'content' => '{{ai_text}}',
+						)
+					),
+				),
+			),
+			'shared-slack'      => array(
+				'name'     => __( 'Ask the team to like new social posts', 'jetpack-flow-pkg' ),
+				'category' => 'content',
+				'triggers' => array( 'jetpack_post_shared' ),
+				'steps'    => array(
+					$step(
+						'slack_send_message',
+						array(
+							/* translators: Keep the words in double braces as they are. */
+							'message' => __( '“{{post_title}}” is now on {{service}}. Give it a like: {{share_url}}', 'jetpack-flow-pkg' ),
+						)
+					),
+				),
+			),
+			'form-telegram'     => array(
+				'name'     => __( 'Get form submissions on Telegram', 'jetpack-flow-pkg' ),
+				'category' => 'forms',
+				'triggers' => array( 'form_submitted' ),
+				'steps'    => array(
+					$step(
+						'telegram_send_message',
+						array(
+							/* translators: Keep the words in double braces as they are. */
+							'message' => __( "{{form_title}}: {{name}} ({{email}})\n{{message}}", 'jetpack-flow-pkg' ),
+						)
+					),
+				),
+			),
+			'form-draft-reply'  => array(
+				'name'     => __( 'Draft answers to form submissions with AI', 'jetpack-flow-pkg' ),
+				'category' => 'forms',
+				'triggers' => array( 'form_submitted' ),
+				'steps'    => array(
+					$step(
+						'ai_generate_text',
+						array(
+							/* translators: Keep the words in double braces as they are. */
+							'prompt' => __( 'Draft a short, helpful answer to this message from {{name}}. Do not promise anything, and mark what is missing with [brackets]. Message: {{message}}', 'jetpack-flow-pkg' ),
+						)
+					),
+					$email_me(
+						/* translators: Keep the words in double braces as they are. */
+						__( 'Draft answer to {{name}}', 'jetpack-flow-pkg' ),
+						/* translators: Keep the words in double braces as they are. */
+						__( "To: {{email}}\n\n{{ai_text}}\n\nTheir message:\n{{message}}", 'jetpack-flow-pkg' )
+					),
+				),
+			),
+			'form-testimonial'  => array(
+				'name'     => __( 'Turn praise into testimonials', 'jetpack-flow-pkg' ),
+				'category' => 'forms',
+				'triggers' => array( 'form_submitted' ),
+				'steps'    => array(
+					$step(
+						'ai_sentiment',
+						array(
+							'content' => '{{message}}',
+						)
+					),
+					$step(
+						'create_draft',
+						array(
+							/* translators: Keep the words in double braces as they are. */
+							'title'   => __( 'Testimonial from {{name}}', 'jetpack-flow-pkg' ),
+							'content' => '{{message}}',
+						),
+						$when( 'sentiment', 'is', 'positive' )
+					),
+				),
+			),
+			'form-topics'       => array(
+				'name'           => __( 'See what people ask about most each month', 'jetpack-flow-pkg' ),
+				'category'       => 'forms',
+				'triggers'       => array( 'schedule_custom' ),
+				'trigger_config' => $monthly,
+				'steps'          => array(
+					$past( 'form_responses', '30' ),
+					$step( 'continue_if', array(), $when( 'count', 'at_least', '1' ) ),
+					$step(
+						'ai_summarize',
+						array(
+							'content' => '{{collected_items}}',
+							'style'   => 'report',
+							'focus'   => __( 'The most common topics, and how often each came up', 'jetpack-flow-pkg' ),
+						)
+					),
+					$email_me(
+						__( 'What people asked about this month', 'jetpack-flow-pkg' ),
+						'{{ai_text}}'
+					),
+				),
+			),
+			'form-translate'    => array(
+				'name'     => __( 'Translate form submissions for your team', 'jetpack-flow-pkg' ),
+				'category' => 'forms',
+				'triggers' => array( 'form_submitted' ),
+				'steps'    => array(
+					$step(
+						'ai_generate_text',
+						array(
+							/* translators: Keep the words in double braces as they are. */
+							'prompt' => __( 'Translate this message into English and say which language it was in. Message: {{message}}', 'jetpack-flow-pkg' ),
+						)
+					),
+					$step(
+						'slack_send_message',
+						array(
+							/* translators: Keep the words in double braces as they are. */
+							'message' => __( "{{name}} ({{email}}) wrote:\n{{ai_text}}", 'jetpack-flow-pkg' ),
+						)
+					),
+				),
+			),
+			'form-spam-check'   => array(
+				'name'     => __( 'Rescue real messages from spam', 'jetpack-flow-pkg' ),
+				'category' => 'forms',
+				'triggers' => array( 'form_spam_caught' ),
+				'steps'    => array(
+					$email_me(
+						/* translators: Keep the words in double braces as they are. */
+						__( 'Is this message from {{name}} spam?', 'jetpack-flow-pkg' ),
+						/* translators: Keep the words in double braces as they are. */
+						__( "{{name}} ({{email}}) wrote:\n\n{{message}}\n\nIf it is real, move it out of spam: {{entry_url}}", 'jetpack-flow-pkg' )
+					),
+				),
+			),
+			'subscriber-slack'  => array(
+				'name'     => __( 'Celebrate new subscribers in Slack', 'jetpack-flow-pkg' ),
+				'category' => 'audience',
+				'triggers' => array( 'newsletter_subscribed' ),
+				'steps'    => array(
+					$step(
+						'slack_send_message',
+						array(
+							/* translators: Keep the words in double braces as they are. */
+							'message' => __( 'Someone new subscribed to the newsletter of {{site_name}}.', 'jetpack-flow-pkg' ),
+						)
+					),
+				),
+			),
+			'payment-slack'     => array(
+				'name'     => __( 'See new payments in Slack', 'jetpack-flow-pkg' ),
+				'category' => 'audience',
+				'triggers' => array( 'jetpack_payment_received' ),
+				'steps'    => array(
+					$step(
+						'slack_send_message',
+						array(
+							/* translators: Keep the words in double braces as they are. */
+							'message' => __( '{{name}} paid {{amount}} {{currency}} for {{plan}}.', 'jetpack-flow-pkg' ),
+						)
+					),
+				),
+			),
+			'big-donations'     => array(
+				'name'     => __( 'Get a text message about big donations', 'jetpack-flow-pkg' ),
+				'category' => 'audience',
+				'triggers' => array( 'jetpack_donation_received' ),
+				'steps'    => array(
+					$step(
+						'twilio_send_sms',
+						array(
+							/* translators: Keep the words in double braces as they are. */
+							'message' => __( '{{name}} just donated {{amount}} {{currency}}.', 'jetpack-flow-pkg' ),
+						),
+						$when( 'amount', 'at_least', '100' )
+					),
+				),
+			),
+			'member-return'     => array(
+				'name'     => __( 'Invite former members back after a month', 'jetpack-flow-pkg' ),
+				'category' => 'audience',
+				'triggers' => array( 'jetpack_subscription_ended' ),
+				'steps'    => array(
+					$wait( '30' ),
+					$thank(
+						__( 'We would love to have you back', 'jetpack-flow-pkg' ),
+						/* translators: Keep the words in double braces as they are. */
+						__( "Hi {{name}},\n\nIt has been a month since your {{plan}} membership ended. See what is new, and join again whenever you like: {{site_url}}", 'jetpack-flow-pkg' )
+					),
+				),
+			),
+			'order-thanks'      => array(
+				'name'     => __( 'Reward customers for big orders', 'jetpack-flow-pkg' ),
+				'category' => 'shop',
+				'triggers' => array( 'woo_new_order' ),
+				'steps'    => array(
+					$step( 'continue_if', array(), $when( 'order_total', 'at_least', '200' ) ),
+					$coupon,
+					$thank(
+						__( 'Thank you for your order', 'jetpack-flow-pkg' ),
+						/* translators: Keep the words in double braces as they are. */
+						__( "Hi {{name}},\n\nThank you for such a generous order. Here is 10% off your next one: {{coupon_code}}", 'jetpack-flow-pkg' )
+					),
+				),
+			),
+			'order-notes'       => array(
+				'name'     => __( 'Mark big orders for special care', 'jetpack-flow-pkg' ),
+				'category' => 'shop',
+				'triggers' => array( 'woo_new_order' ),
+				'steps'    => array(
+					$step(
+						'woo_add_order_note',
+						array(
+							'note' => __( 'Big order: check it twice and add a thank-you card.', 'jetpack-flow-pkg' ),
+						),
+						$when( 'order_total', 'at_least', '500' )
+					),
+				),
+			),
+			'product-tips'      => array(
+				'name'     => __( 'Help customers get the most out of a purchase', 'jetpack-flow-pkg' ),
+				'category' => 'shop',
+				'triggers' => array( 'woo_product_purchased' ),
+				'steps'    => array(
+					$wait( '2' ),
+					$thank(
+						__( 'Questions about your order?', 'jetpack-flow-pkg' ),
+						/* translators: Keep the words in double braces as they are. */
+						__( "Hi {{name}},\n\nWe hope you enjoy {{products}}. If anything is unclear or not as you expected, just reply to this email and we will help.", 'jetpack-flow-pkg' )
+					),
+				),
+			),
+			'review-replies'    => array(
+				'name'     => __( 'Draft replies to product reviews with AI', 'jetpack-flow-pkg' ),
+				'category' => 'shop',
+				'triggers' => array( 'review_posted' ),
+				'steps'    => array(
+					$step(
+						'ai_generate_text',
+						array(
+							/* translators: Keep the words in double braces as they are. */
+							'prompt' => __( 'Write a short, friendly reply from the shop to this review of {{product_name}} by {{name}}, who gave it {{rating}} out of 5 stars. Do not promise anything. Review: {{message}}', 'jetpack-flow-pkg' ),
+						)
+					),
+					$step(
+						'reply_to_comment',
+						array(
+							'content' => '{{ai_text}}',
+							'status'  => 'hold',
+						)
+					),
+				),
+			),
+			'review-apology'    => array(
+				'name'     => __( 'Make up for a bad experience', 'jetpack-flow-pkg' ),
+				'category' => 'shop',
+				'triggers' => array( 'review_posted' ),
+				'steps'    => array(
+					$step( 'continue_if', array(), $when( 'rating', 'below', '3' ) ),
+					$coupon,
+					$thank(
+						__( 'We are sorry', 'jetpack-flow-pkg' ),
+						/* translators: Keep the words in double braces as they are. */
+						__( "Hi {{name}},\n\nWe are sorry that {{product_name}} let you down. Reply to this email and tell us how to put it right. Here is also 10% off your next order: {{coupon_code}}", 'jetpack-flow-pkg' )
+					),
+				),
+			),
+			'product-post'      => array(
+				'name'     => __( 'Draft a blog post about every new product', 'jetpack-flow-pkg' ),
+				'category' => 'shop',
+				'triggers' => array( 'product_published' ),
+				'steps'    => array(
+					$step(
+						'ai_generate_text',
+						array(
+							/* translators: Keep the words in double braces as they are. */
+							'prompt' => __( 'Write a short, friendly blog post that introduces this product. Use only the facts given. Product: {{product_name}}. Description: {{product_text}}', 'jetpack-flow-pkg' ),
+						)
+					),
+					$step(
+						'create_draft',
+						array(
+							/* translators: Keep the words in double braces as they are. */
+							'title'   => __( 'New in the shop: {{product_name}}', 'jetpack-flow-pkg' ),
+							'content' => "{{ai_text}}\n\n{{product_url}}",
+						)
+					),
+				),
+			),
+			'daily-orders'      => array(
+				'name'           => __( 'See yesterday’s orders in Slack each morning', 'jetpack-flow-pkg' ),
+				'category'       => 'shop',
+				'triggers'       => array( 'schedule_daily' ),
+				'trigger_config' => array( 'schedule_daily' => array( 'time' => '09:00' ) ),
+				'steps'          => array(
+					$past( 'orders', '1' ),
+					$step(
+						'slack_send_message',
+						array(
+							/* translators: Keep the words in double braces as they are. */
+							'message' => __( 'Orders in the past day: {{count}}', 'jetpack-flow-pkg' ),
+						)
+					),
+				),
+			),
+			'quiet-shop'        => array(
+				'name'           => __( 'Get a warning when no orders come in', 'jetpack-flow-pkg' ),
+				'category'       => 'shop',
+				'triggers'       => array( 'schedule_daily' ),
+				'trigger_config' => array( 'schedule_daily' => array( 'time' => '10:00' ) ),
+				'steps'          => array(
+					$past( 'orders', '1' ),
+					$email_me(
+						__( 'No orders in the past day', 'jetpack-flow-pkg' ),
+						/* translators: Keep the words in double braces as they are. */
+						__( 'Your shop had no orders in the past 24 hours. If that is unusual, place a test order to check that the checkout works: {{site_url}}', 'jetpack-flow-pkg' ),
+						$when( 'count', 'below', '1' )
+					),
+				),
+			),
+			'lesson-praise'     => array(
+				'name'     => __( 'Cheer learners on after every lesson', 'jetpack-flow-pkg' ),
+				'category' => 'courses',
+				'triggers' => array( 'sensei_lesson_completed' ),
+				'steps'    => array(
+					$thank(
+						__( 'Well done!', 'jetpack-flow-pkg' ),
+						/* translators: Keep the words in double braces as they are. */
+						__( "Hi {{name}},\n\nYou have finished “{{lesson_title}}”. Keep going, the next lesson is waiting for you: {{site_url}}", 'jetpack-flow-pkg' )
+					),
+				),
+			),
+			'course-feedback'   => array(
+				'name'     => __( 'Ask learners what they thought of a course', 'jetpack-flow-pkg' ),
+				'category' => 'courses',
+				'triggers' => array( 'sensei_course_completed' ),
+				'steps'    => array(
+					$wait( '1' ),
+					$thank(
+						/* translators: Keep the words in double braces as they are. */
+						__( 'What did you think of {{course_title}}?', 'jetpack-flow-pkg' ),
+						/* translators: Keep the words in double braces as they are. */
+						__( "Hi {{name}},\n\nCongratulations on finishing the course! What did you like, and what could be better? Just reply to this email.", 'jetpack-flow-pkg' )
+					),
 				),
 			),
 		);

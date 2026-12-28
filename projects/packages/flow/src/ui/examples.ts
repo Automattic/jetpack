@@ -7,6 +7,9 @@ import type { Catalog, CatalogItem, Example, Flow, Integration, Option } from '.
 export type BrowsableExample = {
 	id: string;
 	flow: Flow;
+	/** Whether the site has every plugin it uses, active or not, or could use Jetpack's own. */
+	isRelevant: boolean;
+	categories: Option[];
 	triggers: Option[];
 	actions: Option[];
 	plugins: Option[];
@@ -59,21 +62,23 @@ function connectorOf( { id, service }: CatalogItem, integrations: Integration[] 
 		: [];
 }
 
-/** The examples that suit the site, with what to search and filter them by. */
+/** All examples, with what to search and filter them by. */
 export const browsable = ( catalog: Catalog, integrations: Integration[] ): BrowsableExample[] =>
-	catalog.examples.flatMap( example => {
+	catalog.examples.map( example => {
 		const flow = flowFrom( example, catalog );
 		const triggers = flow.triggers.map( id => triggerOf( id, flow, catalog ) ).filter( isItem );
 		const actions = flow.steps.map( step => actionOf( step, catalog ) ).filter( isItem );
 		const items = [ ...triggers, ...actions ];
-		if ( ! items.every( item => isRelevant( item, catalog ) ) ) {
-			return [];
-		}
 		const plugins = items.flatMap( item => pluginOf( item, catalog ) );
+		const categories = catalog.example_categories.filter(
+			( { value } ) => value === example.category
+		);
 		const connectors = actions.flatMap( item => connectorOf( item, integrations ) );
 		return {
 			id: example.id,
 			flow,
+			isRelevant: items.every( item => isRelevant( item, catalog ) ),
+			categories,
 			// Under their plain names, as "Every week on Friday" is one of many schedules.
 			triggers: catalog.triggers
 				.filter( ( { id } ) => triggers.some( trigger => trigger.id === id ) )
@@ -84,7 +89,7 @@ export const browsable = ( catalog: Catalog, integrations: Integration[] ): Brow
 			text: [
 				flow.name,
 				...items.flatMap( ( { label, keywords } ) => [ label, keywords ] ),
-				...[ ...plugins, ...connectors ].map( ( { label } ) => label ),
+				...[ ...categories, ...plugins, ...connectors ].map( ( { label } ) => label ),
 			].join( '\n' ),
 		};
 	} );

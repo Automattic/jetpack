@@ -45,6 +45,10 @@ body.jetpack-flow {
 		}
 	}
 
+	&__more {
+		padding: 0 var(--wpds-dimension-padding-2xl) var(--wpds-dimension-padding-2xl);
+	}
+
 	&__card {
 		block-size: 100%;
 		color: inherit;
