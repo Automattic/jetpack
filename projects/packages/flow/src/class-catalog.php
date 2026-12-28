@@ -483,12 +483,12 @@ class Catalog {
 			}
 		}
 
-		// Keep only providers that have credentials, when the AI client can tell.
+		// Core lists connectors whose plugin is not installed, so keep only what the AI client can use.
 		if ( $providers && class_exists( '\WordPress\AiClient\AiClient' ) ) {
 			try {
 				$registry = \WordPress\AiClient\AiClient::defaultRegistry();
 				foreach ( array_keys( $providers ) as $id ) {
-					if ( $registry->hasProvider( $id ) && ! $registry->isProviderConfigured( $id ) ) {
+					if ( ! $registry->hasProvider( $id ) || ! $registry->isProviderConfigured( $id ) ) {
 						unset( $providers[ $id ] );
 					}
 				}
