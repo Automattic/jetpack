@@ -55,6 +55,7 @@ class Flow {
 		Triggers\Hook_Scanner::init();
 		Engine::init();
 		REST_Controller::init();
+		Privacy::init();
 		Connections\Connections_Controller::init();
 		Abilities\Flow_Abilities::init();
 
