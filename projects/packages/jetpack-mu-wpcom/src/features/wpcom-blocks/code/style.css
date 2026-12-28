@@ -134,6 +134,19 @@
 	white-space: pre !important;
 }
 
+.wp-block-code.wrap-lines pre {
+	flex-shrink: 1 !important;
+	min-width: 0;
+	overflow-wrap: anywhere !important;
+	white-space: pre-wrap !important;
+}
+
+/* Blocks not saved since the enhanced block launched keep core's markup. */
+pre.wp-block-code > code {
+	overflow-wrap: break-word;
+	white-space: break-spaces;
+}
+
 .wp-block-code code {
 	font-family: inherit !important;
 }

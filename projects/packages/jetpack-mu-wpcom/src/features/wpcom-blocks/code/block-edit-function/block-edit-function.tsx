@@ -310,11 +310,16 @@ function EditCodeMirror( props: EditBlockProps ) {
 				);
 			}
 
+			if ( attributes.wrapLines ) {
+				exts.push( View.EditorView.lineWrapping );
+			}
+
 			return exts;
 		},
 		[
 			attributes.lineNumbersStartAt,
 			attributes.showLineNumbers,
+			attributes.wrapLines,
 			insertBlocksAfter,
 			onRemove,
 			updateCode,

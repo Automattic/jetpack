@@ -305,6 +305,14 @@ const blockEdit = withColors(
 						__nextHasNoMarginBottom
 					/>
 					<ToggleControl
+						label={ __( 'Wrap text', 'jetpack-mu-wpcom' ) }
+						checked={ attributes.wrapLines }
+						onChange={ ( next: boolean ) => {
+							setAttributes( { wrapLines: next } );
+						} }
+						__nextHasNoMarginBottom
+					/>
+					<ToggleControl
 						label={ __( 'Show line numbers', 'jetpack-mu-wpcom' ) }
 						checked={ attributes.showLineNumbers }
 						onChange={ ( next: boolean ) => {
@@ -395,7 +403,11 @@ const Chrome = ( { isLoading = false, ...props }: ChromeProps ) => {
 		) + 1;
 
 	const blockProps = useBlockProps( {
-		className: [ isLoading && 'loading', props.attributes.showLineNumbers && 'show-line-numbers' ]
+		className: [
+			isLoading && 'loading',
+			props.attributes.showLineNumbers && 'show-line-numbers',
+			props.attributes.wrapLines && 'wrap-lines',
+		]
 			.filter( x => Boolean( x ) )
 			.join( ' ' ),
 		...( props.attributes.showLineNumbers &&
