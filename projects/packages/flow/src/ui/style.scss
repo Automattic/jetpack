@@ -26,17 +26,22 @@ body.jetpack-flow {
 }
 
 .jetpack-flow-examples {
-	// Otherwise the list asks for the columns of the maximum width.
-	contain: inline-size;
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+	gap: var(--wpds-dimension-gap-lg);
+	margin: 0;
+	padding: 0 var(--wpds-dimension-padding-2xl) var(--wpds-dimension-padding-2xl);
 
-	&__list {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
-		gap: var(--wpds-dimension-gap-lg);
+	> li {
 		margin: 0;
+	}
 
-		> li {
-			margin: 0;
+	&__controls {
+		padding: var(--wpds-dimension-padding-lg) var(--wpds-dimension-padding-2xl);
+
+		// Fixed, so that the clear button does not push the filters aside.
+		.dataviews-search {
+			flex: 0 1 240px;
 		}
 	}
 
