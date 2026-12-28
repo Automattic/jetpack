@@ -74,6 +74,67 @@ class Flow {
 		wp_unschedule_hook( Runner::HOOK_RUN );
 		wp_unschedule_hook( Runner::HOOK_MAINTENANCE );
 		wp_unschedule_hook( Triggers\Hook_Scanner::HOOK_SCAN );
+		wp_unschedule_hook( Triggers\Jetpack_Checks::HOOK );
+	}
+
+	/**
+	 * Delete everything Flow stored, on every site of a network. What flows made, such as posts and coupons, stays.
+	 *
+	 * @return void
+	 */
+	public static function uninstall() {
+		if ( ! is_multisite() ) {
+			self::delete_data();
+			return;
+		}
+		$sites = get_sites(
+			array(
+				'fields' => 'ids',
+				'number' => 0,
+			)
+		);
+		foreach ( $sites as $site ) {
+			switch_to_blog( $site );
+			self::delete_data();
+			restore_current_blog();
+		}
+	}
+
+	/**
+	 * Delete everything Flow stored on the current site, saved keys first.
+	 *
+	 * @return void
+	 */
+	private static function delete_data() {
+		global $wpdb;
+		self::deactivate();
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery -- There can be too many runs to delete one by one in a request.
+		foreach ( array( Connections\Connection_Store::POST_TYPE, Flow_Post_Type::POST_TYPE, Run_Store::POST_TYPE ) as $post_type ) {
+			do {
+				$ids     = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM $wpdb->posts WHERE post_type = %s LIMIT 500", $post_type ) ) );
+				$deleted = 0;
+				if ( $ids ) {
+					$in = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+					// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders -- Only placeholders.
+					$wpdb->query( $wpdb->prepare( "DELETE FROM $wpdb->postmeta WHERE post_id IN ( $in )", $ids ) );
+					$deleted = $wpdb->query( $wpdb->prepare( "DELETE FROM $wpdb->posts WHERE ID IN ( $in )", $ids ) );
+					// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders
+					wp_cache_delete_multiple( $ids, 'posts' );
+					wp_cache_delete_multiple( $ids, 'post_meta' );
+				}
+			} while ( $deleted );
+		}
+		wp_cache_set_posts_last_changed();
+
+		// By prefix, so that names added later are not forgotten. A run can save meta of a flow that was just deleted.
+		$keys = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT meta_key FROM $wpdb->postmeta WHERE meta_key LIKE %s", $wpdb->esc_like( '_jetpack_flow_' ) . '%' ) );
+		array_walk( $keys, static fn( $key ) => 0 === strpos( $key, '_jetpack_flow_' ) && delete_post_meta_by_key( $key ) );
+		$options = $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM $wpdb->options WHERE option_name LIKE %s", '%' . $wpdb->esc_like( 'jetpack_flow_' ) . '%' ) );
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery
+		foreach ( preg_grep( '/^(_transient_(timeout_)?)?jetpack_flow_/', $options ) as $option ) {
+			delete_option( $option );
+		}
 	}
 
 	/**

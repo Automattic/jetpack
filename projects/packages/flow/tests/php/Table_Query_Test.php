@@ -51,6 +51,7 @@ class Table_Query_Test extends BaseTestCase {
 	 */
 	#[Before]
 	public function set_up_tables() {
+		add_filter( 'pre_option_timezone_string', array( __CLASS__, 'timezone' ) );
 		global $wpdb;
 		$this->wpdb = $wpdb;
 		$fake       = new class() extends \wpdb {
@@ -60,6 +61,20 @@ class Table_Query_Test extends BaseTestCase {
 			 * @var string[]
 			 */
 			public $seen = array();
+
+			/**
+			 * Rows of the details table, instead of the usual ones.
+			 *
+			 * @var array[]|null
+			 */
+			public $details;
+
+			/**
+			 * Rows of the main table, instead of the usual one.
+			 *
+			 * @var array[]|null
+			 */
+			public $entries;
 
 			/**
 			 * No connection.
@@ -112,6 +127,9 @@ class Table_Query_Test extends BaseTestCase {
 			 * @return array[]
 			 */
 			public function get_results( $query = null, $output = OBJECT ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+				if ( false !== strpos( $query, 'autoload' ) || false !== strpos( $query, 'option_name' ) ) {
+					return array(); // WordPress asks for its settings again while it has none.
+				}
 				$this->seen[] = $query;
 				$columns      = static fn( $names ) => array_map(
 					static fn( $name ) => array(
@@ -121,10 +139,14 @@ class Table_Query_Test extends BaseTestCase {
 					$names
 				);
 				if ( 0 === strpos( $query, 'SHOW COLUMNS FROM `wp_acme_entries`' ) ) {
-					return $columns( array( 'id', 'created_at', 'status', 'answers', 'api_key' ) );
+					return $columns( array( 'id', 'created_at', 'status', 'answers', 'api_key', 'meta_key', 'meta_value' ) );
 				}
 				if ( 0 === strpos( $query, 'SHOW COLUMNS' ) ) {
-					return $columns( array( 'entry_id', 'meta_key', 'meta_value' ) );
+					return $columns( array( 'entry_id', 'kind', 'meta_key', 'meta_value' ) );
+				}
+				$rows = false !== strpos( $query, '`wp_acme_entry_meta`' ) ? $this->details : $this->entries;
+				if ( null !== $rows ) {
+					return $rows;
 				}
 				return false !== strpos( $query, '`wp_acme_entry_meta`' )
 					? array(
@@ -152,12 +174,22 @@ class Table_Query_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Timezone of the site.
+	 *
+	 * @return string
+	 */
+	public static function timezone() {
+		return 'UTC';
+	}
+
+	/**
 	 * Put the database back.
 	 *
 	 * @after
 	 */
 	#[After]
 	public function restore_database() {
+		remove_filter( 'pre_option_timezone_string', array( __CLASS__, 'timezone' ) );
 		$GLOBALS['wpdb'] = $this->wpdb; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 	}
 
@@ -183,6 +215,105 @@ class Table_Query_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Rows of a details table, and what may be read from them.
+	 *
+	 * @return array
+	 */
+	public static function provide_details() {
+		return array(
+			'three columns'         => array(
+				array(
+					array(
+						'kind'       => 'text',
+						'meta_key'   => '_stripe_token',
+						'meta_value' => 'tok_MARKER',
+					),
+					array(
+						'kind'       => 'text',
+						'meta_key'   => 'topic',
+						'meta_value' => 'I forgot my password',
+					),
+				),
+				'row_2: text, topic, I forgot my password',
+			),
+			'secret kind of field'  => array(
+				array(
+					array(
+						'kind'       => 'password',
+						'meta_key'   => 'field_3',
+						'meta_value' => 'MARKER',
+					),
+				),
+				'',
+			),
+			'secret in a list'      => array(
+				array(
+					array(
+						'kind'       => 'text',
+						'meta_key'   => 'payment',
+						'meta_value' => 'a:2:{s:5:"token";s:6:"MARKER";s:4:"plan";s:4:"Gold";}',
+					),
+				),
+				'row_1: text, payment, Gold',
+			),
+			'value before its name' => array(
+				array(
+					array(
+						'meta_value' => 'MARKER',
+						'meta_key'   => '_stripe_token',
+					),
+					array(
+						'meta_value' => 'cookie',
+						'meta_key'   => 'snack',
+					),
+				),
+				'snack: cookie',
+			),
+		);
+	}
+
+	/**
+	 * Secrets are told by their name, whichever columns are read.
+	 *
+	 * @dataProvider provide_details
+	 * @param array[] $rows     Rows of the details table.
+	 * @param string  $expected Text of the entry.
+	 */
+	#[DataProvider( 'provide_details' )]
+	public function test_leaves_out_secret_details( $rows, $expected ) {
+		$GLOBALS['wpdb']->details = array_map( static fn( $row ) => $row + array( 'entry_id' => '5' ), $rows );
+		$GLOBALS['wpdb']->entries = array(
+			array(
+				'id'         => '5',
+				'created_at' => '2026-01-02 03:04:05',
+				'answers'    => '',
+			),
+		);
+		$query                    = self::QUERY;
+		$query['details']         = array( 'columns' => array_keys( $rows[0] ) ) + $query['details'];
+
+		$this->assertSame( $expected, Table_Query::read( Table_Query::tidy( $query ), array( 0, 2000 ), 10 )['items'][0]['text'] );
+	}
+
+	/**
+	 * A main table can hold names and values too.
+	 */
+	public function test_leaves_out_secret_values_of_the_main_table() {
+		$GLOBALS['wpdb']->details = array();
+		$GLOBALS['wpdb']->entries = array(
+			array(
+				'id'         => '5',
+				'created_at' => '2026-01-02 03:04:05',
+				'meta_key'   => '_stripe_token', // phpcs:ignore WordPress.DB.SlowDBQuery
+				'meta_value' => 'MARKER', // phpcs:ignore WordPress.DB.SlowDBQuery
+			),
+		);
+		$query                    = array( 'columns' => array( 'meta_key', 'meta_value' ) ) + self::QUERY;
+
+		$this->assertStringNotContainsString( 'MARKER', Table_Query::read( Table_Query::tidy( $query ), array( 0, 2000 ), 10 )['items'][0]['text'] );
+	}
+
+	/**
 	 * Queries that must not run.
 	 *
 	 * @return array
@@ -202,6 +333,16 @@ class Table_Query_Test extends BaseTestCase {
 						'table'   => 'users',
 						'id'      => 'ID',
 						'columns' => array( 'user_email' ),
+					),
+				),
+			),
+			'value without name'  => array( array( 'columns' => array( 'meta_value' ) ) ),
+			'nameless details'    => array(
+				array(
+					'details' => array(
+						'table'   => 'acme_entry_meta',
+						'id'      => 'entry_id',
+						'columns' => array( 'kind', 'meta_value' ),
 					),
 				),
 			),

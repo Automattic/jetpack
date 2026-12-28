@@ -24,6 +24,12 @@ class Table_Query {
 	 */
 	const PRIVATE_TABLES = '/(^|_)(users?|usermeta|sessions?|settings|options?|credentials?|webhooks|idempotency_keys)$/i';
 
+	/**
+	 * Columns that name what the value column of the same row holds, as in `meta_key` and `meta_value`.
+	 */
+	const NAME_COLUMN  = '/(^|_)(key|name|label)$/i';
+	const VALUE_COLUMN = '/(^|_)val(ue)?$/i';
+
 	const MAX_COLUMNS = 30;
 
 	/**
@@ -96,6 +102,11 @@ class Table_Query {
 					/* translators: 1: name of a database table. 2: name of a column. */
 					return sprintf( __( 'the table "%1$s" has no column "%2$s" that Flow can read.', 'jetpack-flow-pkg' ), $table, $column );
 				}
+			}
+			$nameless = preg_grep( self::VALUE_COLUMN, $columns ) ? array_diff( preg_grep( self::NAME_COLUMN, array_keys( $known ) ), $columns ) : array();
+			if ( $nameless ) {
+				/* translators: 1: name of a database table. 2: list of column names. */
+				return sprintf( __( 'to leave out secrets, reading values from the table "%1$s" also takes the columns that name them: %2$s.', 'jetpack-flow-pkg' ), $table, implode( ', ', $nameless ) );
 			}
 		}
 		if ( ! preg_match( '/^(datetime|timestamp|date|int|bigint)/', self::columns( $query['table'] )[ $query['date'] ] ) ) {
@@ -220,15 +231,26 @@ class Table_Query {
 	 * @return string
 	 */
 	private static function as_text( $record, $details ) {
+		if ( self::has_secret_name( preg_grep( self::NAME_COLUMN, array_keys( $record ) ) ? $record : array() ) ) {
+			$record = array_diff_key( $record, array_flip( preg_grep( self::VALUE_COLUMN, array_keys( $record ) ) ) );
+		}
 		$values = array_map( array( __CLASS__, 'decode' ), $record );
 		foreach ( $details as $i => $row ) {
-			$row = array_values( $row );
+			if ( self::has_secret_name( $row ) ) {
+				continue;
+			}
+			// The name comes first, whichever order the columns were chosen in.
+			$row = array_values( array_diff_key( $row, array_flip( preg_grep( self::VALUE_COLUMN, array_keys( $row ) ) ) ) + $row );
 			if ( 2 === count( $row ) ) {
 				// One row per field: its name, then its value.
 				$name            = isset( $values[ $row[0] ] ) ? $row[0] . ' ' . ( $i + 1 ) : (string) $row[0];
 				$values[ $name ] = self::decode( $row[1] );
 			} else {
-				$values[ 'row ' . ( $i + 1 ) ] = implode( ', ', $row );
+				$cells = array();
+				foreach ( $row as $cell ) {
+					$cells = array_merge( $cells, array_values( array_diff_key( Payload::flatten( array( 'cell' => self::decode( $cell ) ) ), array( '_labels' => 0 ) ) ) );
+				}
+				$values[ 'row ' . ( $i + 1 ) ] = implode( ', ', $cells );
 			}
 		}
 		// Flattening leaves out passwords, tokens, card numbers and other secrets.
@@ -242,6 +264,23 @@ class Table_Query {
 			}
 		}
 		return implode( "\n", $lines );
+	}
+
+	/**
+	 * Whether a row says that its value is a secret, such as a `meta_key` of `_api_key` or a `type` of `password`.
+	 *
+	 * @param array $row Cells by column.
+	 * @return bool
+	 */
+	private static function has_secret_name( $row ) {
+		foreach ( $row as $column => $cell ) {
+			// Someone may write about passwords, so text with spaces only counts where names are kept.
+			$is_name = preg_match( self::NAME_COLUMN, $column ) || ! preg_match( '/\s/', trim( (string) $cell ) );
+			if ( $is_name && ! preg_match( self::VALUE_COLUMN, $column ) && preg_match( Payload::SECRET, trim( (string) $cell ) ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**

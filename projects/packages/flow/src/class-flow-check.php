@@ -312,6 +312,8 @@ class Flow_Check {
 				return (bool) get_role( $value );
 			case 'email':
 				return (bool) preg_match( Engine::TOKEN, $value ) || is_email( $value );
+			case 'url':
+				return empty( $field['https'] ) || 0 === stripos( $value, 'https://' );
 			default:
 				return true;
 		}

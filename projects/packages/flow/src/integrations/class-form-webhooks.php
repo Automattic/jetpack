@@ -270,28 +270,29 @@ class Form_Webhooks {
 	 *
 	 * Performs validation:
 	 * - Valid URL format
-	 * - HTTPS scheme requirement
+	 * - HTTPS scheme requirement, unless `$https` is false
 	 * - Blocks link-local and private IP ranges not covered by wp_safe_remote_request()
 	 *
-	 * @param string $url The webhook URL to validate.
+	 * @param string $url   The webhook URL to validate.
+	 * @param bool   $https Whether it must use HTTPS.
 	 * @return bool|WP_Error True if valid, WP_Error with reason if invalid.
 	 */
-	private function validate_webhook_url( $url ) {
+	private function validate_webhook_url( $url, $https = true ) {
 		// Validate URL format before parsing to catch malformed URLs
 		// e.g., "https:///example.com" or URLs with unusual syntax
 		if ( ! filter_var( $url, FILTER_VALIDATE_URL ) ) {
-			return new WP_Error( 'invalid_url', __( 'Invalid webhook URL format.', 'jetpack-flow-pkg' ) );
+			return new WP_Error( 'invalid_url', __( 'Invalid URL.', 'jetpack-flow-pkg' ) );
 		}
 
 		$parsed = wp_parse_url( $url );
 
 		if ( ! $parsed || empty( $parsed['host'] ) ) {
-			return new WP_Error( 'invalid_url', __( 'Invalid webhook URL format.', 'jetpack-flow-pkg' ) );
+			return new WP_Error( 'invalid_url', __( 'Invalid URL.', 'jetpack-flow-pkg' ) );
 		}
 
 		// Require HTTPS scheme
-		if ( empty( $parsed['scheme'] ) || strtolower( $parsed['scheme'] ) !== 'https' ) {
-			return new WP_Error( 'https_required', __( 'Webhook URL must use HTTPS.', 'jetpack-flow-pkg' ) );
+		if ( $https && ( empty( $parsed['scheme'] ) || strtolower( $parsed['scheme'] ) !== 'https' ) ) {
+			return new WP_Error( 'https_required', __( 'The URL must start with https://.', 'jetpack-flow-pkg' ) );
 		}
 
 		// Check for blocked IP ranges (link-local, private IPv6)
@@ -314,7 +315,7 @@ class Form_Webhooks {
 		// If host is already an IP, check it directly
 		if ( filter_var( $host, FILTER_VALIDATE_IP ) ) {
 			if ( $this->is_blocked_ip( $host ) ) {
-				return new WP_Error( 'blocked_ip', __( 'Webhook URL cannot point to private or internal networks.', 'jetpack-flow-pkg' ) );
+				return new WP_Error( 'blocked_ip', __( 'The URL cannot point to private or internal networks.', 'jetpack-flow-pkg' ) );
 			}
 			return true;
 		}
@@ -322,7 +323,7 @@ class Form_Webhooks {
 		// For hostnames, check IPv4 via gethostbyname
 		$ipv4 = gethostbyname( $host );
 		if ( $ipv4 !== $host && $this->is_blocked_ip( $ipv4 ) ) {
-			return new WP_Error( 'blocked_ip', __( 'Webhook URL cannot point to private or internal networks.', 'jetpack-flow-pkg' ) );
+			return new WP_Error( 'blocked_ip', __( 'The URL cannot point to private or internal networks.', 'jetpack-flow-pkg' ) );
 		}
 
 		// Check IPv6 via DNS AAAA records (gethostbyname only resolves IPv4)
@@ -333,7 +334,7 @@ class Form_Webhooks {
 			if ( $aaaa_records ) {
 				foreach ( $aaaa_records as $record ) {
 					if ( isset( $record['ipv6'] ) && $this->is_blocked_ip( $record['ipv6'] ) ) {
-						return new WP_Error( 'blocked_ip', __( 'Webhook URL cannot point to private or internal networks.', 'jetpack-flow-pkg' ) );
+						return new WP_Error( 'blocked_ip', __( 'The URL cannot point to private or internal networks.', 'jetpack-flow-pkg' ) );
 					}
 				}
 			}
@@ -460,6 +461,35 @@ class Form_Webhooks {
 	}
 
 	/**
+	 * Make a request only if its URL, and every URL it redirects to, is outside the network of the site.
+	 *
+	 * @param string   $url     URL.
+	 * @param callable $request Makes the request with a `wp_safe_remote_*()` function or `download_url()`.
+	 * @param bool     $https   Whether each URL must use HTTPS.
+	 * @return mixed|WP_Error What `$request` returns, or why the URL is refused.
+	 */
+	public static function guard( $url, $request, $https = true ) {
+		$instance = new self();
+		$valid    = $instance->validate_webhook_url( $url, $https );
+		if ( is_wp_error( $valid ) ) {
+			return $valid;
+		}
+		// Core checks redirects too, but allows cloud metadata addresses before WordPress 7.1, and plain HTTP.
+		$check = static function ( $location ) use ( $instance, $https ) {
+			$valid = $instance->validate_webhook_url( $location, $https );
+			if ( is_wp_error( $valid ) ) {
+				throw new \WpOrg\Requests\Exception( esc_html( $valid->get_error_message() ), 'jetpack_flow.unsafe_redirect' );
+			}
+		};
+		add_action( 'requests-requests.before_redirect', $check );
+		try {
+			return $request();
+		} finally {
+			remove_action( 'requests-requests.before_redirect', $check );
+		}
+	}
+
+	/**
 	 * Send arbitrary data to a webhook URL, with the same HTTPS and SSRF checks Forms applies.
 	 *
 	 * @param string $url    Webhook URL (HTTPS only).
@@ -469,28 +499,21 @@ class Form_Webhooks {
 	 * @return array|WP_Error
 	 */
 	public static function deliver( $url, $data, $method = self::METHOD_POST, $format = self::FORMAT_JSON ) {
-		$instance = new self();
-		$valid    = $instance->validate_webhook_url( $url );
-		if ( is_wp_error( $valid ) ) {
-			return $valid;
-		}
 		if ( ! in_array( $method, self::VALID_METHODS, true ) ) {
 			$method = self::METHOD_POST;
 		}
 		if ( ! isset( self::VALID_FORMATS_MAP[ $format ] ) ) {
 			$format = self::FORMAT_JSON;
 		}
-		return wp_safe_remote_request(
-			$url,
-			array(
-				'method'    => $method,
-				'body'      => self::FORMAT_JSON === $format ? wp_json_encode( $data, JSON_UNESCAPED_SLASHES ) : $data,
-				'headers'   => array(
-					'Content-Type' => self::VALID_FORMATS_MAP[ $format ],
-					'user-agent'   => 'WordPress/' . get_bloginfo( 'version' ) . '; ' . get_bloginfo( 'url' ),
-				),
-				'sslverify' => true,
-			)
+		$args = array(
+			'method'    => $method,
+			'body'      => self::FORMAT_JSON === $format ? wp_json_encode( $data, JSON_UNESCAPED_SLASHES ) : $data,
+			'headers'   => array(
+				'Content-Type' => self::VALID_FORMATS_MAP[ $format ],
+				'user-agent'   => 'WordPress/' . get_bloginfo( 'version' ) . '; ' . get_bloginfo( 'url' ),
+			),
+			'sslverify' => true,
 		);
+		return self::guard( $url, static fn() => wp_safe_remote_request( $url, $args ) );
 	}
 }

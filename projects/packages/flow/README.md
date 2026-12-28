@@ -18,6 +18,7 @@ A trigger only saves a run (`Run_Store`) and schedules it; `Runner` executes it 
 - Managing flows needs `manage_options`. Each action also needs the capability for doing the same by hand, such as `edit_posts` for a draft (`Permissions`). The person who last saved the flow must have it, both to switch the flow on and on every run. An action added with a filter can name one as `capability`.
 - The first failure stops the run. Network errors, rate limits and server errors are retried after 1, 5 and 30 minutes. A request that timed out may have been received, so a retry can repeat it.
 - A flow never starts itself, directly or through other flows.
+- Deleting the plugin deletes flows, runs, connections, options and scheduled tasks (`Flow::uninstall()`). Name new options and transients `jetpack_flow_*` so that it finds them, and add new post types and tasks there. Deactivating keeps the data.
 - Runs are kept for 30 days. `Run_Store::search()` filters them for the Log tab (`/wp-json/jetpack-flow/v1/runs`) and for AI apps (`jetpack-flow/get-runs`).
 
 Actions report a temporary failure by returning a `WP_Error` whose data has the service's HTTP status in `remote_status`. Add triggers before `init` runs.
@@ -35,7 +36,7 @@ A "Collect items" step (`Items::collect()`) selects posts, comments, form respon
 - "Since the last run" starts where the last run that worked ended, per step (`Flow_Post_Type::META_COLLECTED`). A first run looks back one hour, day or week, like its schedule, or a week.
 - An AI gets the newest 100 items at most.
 - Any plugin's data can be collected: source `custom` reads a post type and its meta fields, `table` reads database tables (`Table_Query`). `Source_Finder` asks AI once, with names of tables and columns but no content, and the step stores the result as `query`. Runs only read the database. The `description` is for people and is never used as an instruction.
-- A `query` is data, never SQL. Core tables, other sites' tables on a network, and names that suggest accounts, sessions, settings or secrets are refused.
+- A `query` is data, never SQL. Core tables, other sites' tables on a network, and names that suggest accounts, sessions, settings or secrets are refused. In tables with a name and a value per row, such as `meta_key` and `meta_value`, the name must be read too, and rows that name a secret are left out.
 - The step stores the `plugin` that owns the data. While it is off, the step fails with the plugin's name instead of collecting, and the flow says what it needs. The next run that works continues from the last one that did.
 
 ## Schedules
@@ -87,6 +88,7 @@ Visitors, web pages and other services write much of what a flow handles, so non
 - **AI requests** go through `AI`, which sends outside text only as JSON `$data`, apart from the instructions. In an AI step, `{{tokens}}` in the prompt become names that refer to that data.
 - **AI answers** are outside text too, and so is what an added service returns. `{{ai_text}}` cannot fill a field marked `target` (a recipient, address or ID), and no token can fill a choice such as a role or an account. Mark such fields when adding an action. A run notes which values other services gave (`Runner::keep_outputs()`), and those never replace what the trigger is known to give, such as `email`.
 - **AI apps** get a note with results that hold names, errors or documentation written by others.
+- **Addresses** that a step sends to or downloads from go through `Form_Webhooks::guard()`, which refuses private and cloud metadata addresses, also when redirected to.
 - **Abilities** of Flow itself cannot be run by a flow.
 
 ## Values

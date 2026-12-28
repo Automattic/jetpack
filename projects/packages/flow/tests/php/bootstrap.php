@@ -22,3 +22,10 @@ define( 'AUTH_KEY', 'flow-tests' );
 // WorDBless creates the default roles only without SQLite.
 require_once ABSPATH . 'wp-admin/includes/schema.php';
 populate_roles();
+
+// WorDBless starts its replacements for the database after the first test, which would keep the second one's data in memory.
+$jetpack_flow_hooks = array_map( static fn( $hook ) => clone $hook, $GLOBALS['wp_filter'] );
+foreach ( array( 'Options', 'Posts', 'PostMeta', 'Users', 'UserMeta' ) as $jetpack_flow_class ) {
+	call_user_func( array( "WorDBless\\$jetpack_flow_class", 'init' ) );
+}
+$GLOBALS['wp_filter'] = $jetpack_flow_hooks; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited

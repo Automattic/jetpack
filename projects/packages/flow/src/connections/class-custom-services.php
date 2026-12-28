@@ -10,6 +10,7 @@ namespace Automattic\Jetpack\Flow\Connections;
 use Automattic\Jetpack\Flow\AI;
 use Automattic\Jetpack\Flow\Engine;
 use Automattic\Jetpack\Flow\Flow_Store;
+use Automattic\Jetpack\Flow\Integrations\Form_Webhooks;
 use Automattic\Jetpack\Flow\REST_Controller;
 use Automattic\Jetpack\Flow\Runner;
 use Automattic\Jetpack\Flow\Triggers\Payload;
@@ -319,13 +320,11 @@ class Custom_Services {
 	 * @return string
 	 */
 	private static function read_docs( $url ) {
-		$response = wp_safe_remote_get(
-			$url,
-			array(
-				'timeout'             => 15,
-				'limit_response_size' => 2 * MB_IN_BYTES,
-			)
+		$args     = array(
+			'timeout'             => 15,
+			'limit_response_size' => 2 * MB_IN_BYTES,
 		);
+		$response = Form_Webhooks::guard( $url, static fn() => wp_safe_remote_get( $url, $args ), false );
 		$html     = 200 === wp_remote_retrieve_response_code( $response ) ? wp_remote_retrieve_body( $response ) : '';
 		$text     = html_entity_decode( wp_strip_all_tags( (string) preg_replace( '~<(/?(p|div|li|tr|h\d|pre)|br)\b~i', "\n$0", $html ) ), ENT_QUOTES, 'UTF-8' );
 		$text     = trim( (string) preg_replace( array( '/[ \t]+/', '/\s*\n\s*/' ), array( ' ', "\n" ), $text ) );

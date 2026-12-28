@@ -384,10 +384,8 @@ class Engine {
 				return self::http_result( $response );
 
 			case 'post_to_url':
-				if ( ! wp_http_validate_url( $c['url'] ?? '' ) ) {
-					return new \WP_Error( 'invalid_url', __( 'Invalid URL.', 'jetpack-flow-pkg' ) );
-				}
-				return self::http_result( Post_To_Url::send( $c['url'], $payload, $c['format'] ?? 'json' ) );
+				$url = $c['url'] ?? '';
+				return self::http_result( Form_Webhooks::guard( $url, static fn() => Post_To_Url::send( $url, $payload, $c['format'] ?? 'json' ) ) );
 
 			case 'mailpoet_subscribe':
 				return MailPoet_Integration::subscribe( $c['email'] ?? '', $c['first_name'] ?? '', '', null, self::blank_to_null( $c['list_name'] ?? '' ) )
@@ -679,15 +677,12 @@ class Engine {
 	 */
 	private static function add_media( $c ) {
 		$url = $c['url'] ?? '';
-		if ( ! wp_http_validate_url( $url ) ) {
-			return new \WP_Error( 'invalid_url', __( 'Invalid URL.', 'jetpack-flow-pkg' ) );
-		}
-
 		require_once ABSPATH . 'wp-admin/includes/file.php';
 		require_once ABSPATH . 'wp-admin/includes/media.php';
 		require_once ABSPATH . 'wp-admin/includes/image.php';
 
-		$tmp = download_url( $url );
+		// Nothing of the site's travels with a download, so it may be unencrypted.
+		$tmp = Form_Webhooks::guard( $url, static fn() => download_url( $url ), false );
 		if ( is_wp_error( $tmp ) ) {
 			return $tmp;
 		}

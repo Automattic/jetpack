@@ -341,6 +341,9 @@ class Connections_Test extends BaseTestCase {
 	 * Several bots must be tellable apart, and an unreachable service must not cost one its name.
 	 */
 	public function test_connections_are_named_after_their_accounts() {
+		foreach ( Connection_Store::all() as $connection ) {
+			Connection_Store::delete( $connection['id'] );
+		}
 		$this->mock_http(
 			200,
 			array(

@@ -703,6 +703,7 @@ class Catalog {
 						'url',
 						array(
 							'target'   => true,
+							'https'    => true,
 							'question' => __( 'To which web address should the data be sent?', 'jetpack-flow-pkg' ),
 						)
 					),
@@ -737,16 +738,17 @@ class Catalog {
 			),
 			'post_to_url'            => array(
 				'label'       => __( 'POST to a URL', 'jetpack-flow-pkg' ),
-				'description' => __( 'POST the trigger data to a URL.', 'jetpack-flow-pkg' ),
+				'description' => __( 'POST the trigger data to any HTTPS URL.', 'jetpack-flow-pkg' ),
 				'product'     => 'wordpress',
 				'fields'      => array(
 					$text(
 						'url',
-						__( 'URL', 'jetpack-flow-pkg' ),
+						__( 'HTTPS URL', 'jetpack-flow-pkg' ),
 						true,
 						'url',
 						array(
 							'target'   => true,
+							'https'    => true,
 							'question' => __( 'To which web address should the data be sent?', 'jetpack-flow-pkg' ),
 						)
 					),

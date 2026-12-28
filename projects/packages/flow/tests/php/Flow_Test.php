@@ -15,8 +15,10 @@ use WorDBless\BaseTestCase;
  *
  * @covers \Automattic\Jetpack\Flow\Flow_Store
  * @covers \Automattic\Jetpack\Flow\Engine
+ * @covers \Automattic\Jetpack\Flow\Flow
  */
 #[CoversClass( Engine::class )]
+#[CoversClass( Flow::class )]
 #[CoversClass( Flow_Store::class )]
 class Flow_Test extends BaseTestCase {
 
@@ -55,6 +57,83 @@ class Flow_Test extends BaseTestCase {
 		$this->assertSame(
 			'Hi Ann, ',
 			Engine::render( 'Hi {{ name }}, {{missing}}', array( 'name' => 'Ann' ) )
+		);
+	}
+
+	/**
+	 * Deleting the plugin leaves no keys, visitors' data or tasks behind, and touches nothing else.
+	 */
+	public function test_uninstall_leaves_nothing_behind() {
+		global $wpdb;
+		wp_set_current_user( 1 );
+		Flow_Post_Type::register();
+		Run_Store::register();
+		Connections\Connection_Store::register();
+
+		add_filter( 'pre_http_request', array( __CLASS__, 'telegram' ) );
+		Connections\Connection_Store::create( 'telegram', array( 'bot_token' => '123:abc' ) );
+		remove_filter( 'pre_http_request', array( __CLASS__, 'telegram' ) );
+		$flow = Flow_Store::save(
+			array(
+				'name'     => 'Daily',
+				'enabled'  => true,
+				'triggers' => array( 'schedule_daily' ),
+				'steps'    => array(
+					array(
+						'type'   => 'create_draft',
+						'config' => array( 'title' => 'x' ),
+					),
+				),
+			)
+		);
+		Runner::queue( $flow, 'schedule_daily', array( 'email' => 'ann@example.com' ) );
+		update_post_meta( 999999, Flow_Post_Type::META_COLLECTED, array( 'x' => 1 ) ); // Its flow is gone.
+		update_option( Triggers\Jetpack_Payments::OPTION, array( 'ann@example.com' ), false );
+		set_transient( 'jetpack_flow_hooks_x', array( 'a' ), HOUR_IN_SECONDS );
+		wp_schedule_single_event( time() + 60, Triggers\Jetpack_Checks::HOOK );
+
+		$post = wp_insert_post(
+			array(
+				'post_title' => 'Made by a flow',
+				'meta_input' => array( 'kept' => '1' ),
+			)
+		);
+		update_option( 'jetpack_flowers', 'kept' );
+		set_transient( 'other', 'kept', HOUR_IN_SECONDS );
+		wp_schedule_single_event( time() + 60, 'other_task' );
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery
+		$count = static fn() => array(
+			(int) $wpdb->get_var( "SELECT COUNT(*) FROM $wpdb->posts WHERE post_type LIKE 'jetpack_flow%'" ),
+			(int) $wpdb->get_var( "SELECT COUNT(*) FROM $wpdb->postmeta WHERE meta_key LIKE '%jetpack_flow%'" ),
+			(int) $wpdb->get_var( "SELECT COUNT(*) FROM $wpdb->options WHERE option_name LIKE '%jetpack_flow%' AND option_name <> 'jetpack_flowers'" ),
+			count( preg_grep( '/^jetpack_flow/', array_merge( ...array_map( 'array_keys', array_filter( array_values( _get_cron_array() ), 'is_array' ) ) ) ) ),
+		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery
+		foreach ( $count() as $before ) {
+			$this->assertGreaterThan( 0, $before );
+		}
+
+		Flow::uninstall();
+
+		$this->assertSame( array( 0, 0, 0, 0 ), $count() );
+		$this->assertNull( get_post( $flow['id'] ) );
+		$this->assertSame( array(), get_option( Triggers\Jetpack_Payments::OPTION, array() ) );
+		$this->assertSame( '1', get_post_meta( $post, 'kept', true ) );
+		$this->assertSame( 'kept', get_option( 'jetpack_flowers' ) );
+		$this->assertSame( 'kept', get_transient( 'other' ) );
+		$this->assertNotFalse( wp_next_scheduled( 'other_task' ) );
+	}
+
+	/**
+	 * Telegram's answer to a check of the bot token.
+	 *
+	 * @return array
+	 */
+	public static function telegram() {
+		return array(
+			'response' => array( 'code' => 200 ),
+			'body'     => '{"ok":true,"result":{"first_name":"Shop","username":"shop_bot"}}',
 		);
 	}
 }
