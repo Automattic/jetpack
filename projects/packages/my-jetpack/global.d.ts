@@ -635,6 +635,8 @@ interface Window {
 		planUrls?: { purchase: string | false; manage: string | false };
 		myJetpackFlags: {
 			accountConnect?: boolean;
+			aiForcedOff?: boolean;
+			aiHeldOff?: boolean;
 			headerControls?: boolean;
 			hostAllowsAi?: boolean;
 			overviewV1: boolean;

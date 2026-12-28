@@ -2049,6 +2049,11 @@ class Initializer {
 			'showAiModuleToggle'       => Products\Jetpack_Ai::is_feature_ui_enabled(),
 			// Core's verdict on WP_AI_SUPPORT; WordPress versions without it have no way to turn AI off.
 			'hostAllowsAi'             => ! function_exists( 'wp_supports_ai' ) || wp_supports_ai(),
+			// The switch too: a later `jetpack_ai_enabled` callback can answer yes while it is off.
+			'aiHeldOff'                => Products\Jetpack_Ai::is_held_off() || ! Products\Jetpack_Ai::is_module_active(),
+			// Custom code holding AI off, as the Jetpack plugin reports it; an absent or older plugin cannot say.
+			// @phan-suppress-next-line PhanUndeclaredClassMethod, PhanUndeclaredClassReference -- Supplied by the optional Jetpack plugin.
+			'aiForcedOff'              => method_exists( '\\Jetpack_AI_Settings', 'get_master_forced_off_route' ) && '' !== \Jetpack_AI_Settings::get_master_forced_off_route(),
 			'headerControls'           => self::is_header_controls_enabled(),
 			'accountConnect'           => Feature_Flags::is_enabled( self::ACCOUNT_CONNECT_FLAG ),
 			'overviewV1'               => self::is_overview_v1_enabled(),

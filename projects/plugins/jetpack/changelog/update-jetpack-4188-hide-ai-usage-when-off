@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Jetpack AI: Hide the request usage on the Overview while Jetpack AI is turned off.
