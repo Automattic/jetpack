@@ -25,6 +25,38 @@ body.jetpack-flow {
 	}
 }
 
+.jetpack-flow-examples {
+	// Otherwise the list asks for the columns of the maximum width.
+	contain: inline-size;
+
+	&__list {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+		gap: var(--wpds-dimension-gap-lg);
+		margin: 0;
+
+		> li {
+			margin: 0;
+		}
+	}
+
+	&__card {
+		block-size: 100%;
+		color: inherit;
+		text-decoration: none;
+		transition: border-color var(--wpds-motion-duration-sm) var(--wpds-motion-easing-subtle);
+
+		&:hover {
+			border-color: var(--wpds-color-stroke-interactive-brand);
+			color: inherit;
+		}
+
+		&:focus-visible {
+			outline: var(--wpds-border-width-focus) solid var(--wpds-color-stroke-focus);
+		}
+	}
+}
+
 // Fill the viewport so the pagination footer pins to the bottom.
 .jetpack-flow-list {
 	flex: 1 1 auto;

@@ -5,6 +5,7 @@ import { useNavigate } from '@wordpress/route';
 import { Badge, Button, EmptyState, Notice, Stack, Text } from '@wordpress/ui';
 import { deleteFlow, fetchCatalog, fetchFlows, setFlowEnabled } from '../../src/ui/api';
 import { FlowPage } from '../../src/ui/components/flow-page';
+import { FlowSummary } from '../../src/ui/components/flow-summary';
 import { ProductIcon } from '../../src/ui/components/product-icon';
 import { TokenText } from '../../src/ui/components/token-text';
 import { baseOf } from '../../src/ui/schedules';
@@ -25,42 +26,11 @@ const DEFAULT_VIEW: View = {
 	layout: {},
 };
 
-type SummaryProps< T > = { flow: Flow; catalog: T; recipients: Recipients };
-
-function FlowSummary( { flow, catalog, recipients }: SummaryProps< Catalog > ) {
-	return (
-		<Stack direction="column" gap="md">
-			{ flow.triggers.map( ( id, index ) => {
-				const trigger = triggerOf( id, flow, catalog );
-				return (
-					<Stack key={ id } align="center" gap="sm">
-						{ trigger && <ProductIcon product={ trigger.product } size={ 24 } /> }
-						<Text variant="body-md">
-							{ index === 0 ? __( 'When…', 'jetpack-flow-pkg' ) : __( 'Or', 'jetpack-flow-pkg' ) }{ ' ' }
-							<strong>{ trigger?.label ?? id }</strong>
-						</Text>
-					</Stack>
-				);
-			} ) }
-			{ flow.steps.map( ( step, index ) => {
-				const action = actionOf( step, catalog );
-				return (
-					<Stack key={ step.id } align="center" gap="sm">
-						{ action && <ProductIcon product={ action.product } size={ 24 } /> }
-						<Text variant="body-md">
-							{ index === 0 ? __( 'Then…', 'jetpack-flow-pkg' ) : __( 'And', 'jetpack-flow-pkg' ) }{ ' ' }
-							<strong>{ stepTitle( step, catalog, recipients ) }</strong>
-						</Text>
-					</Stack>
-				);
-			} ) }
-		</Stack>
-	);
-}
+type StepsListProps = { flow: Flow; catalog: Catalog | null; recipients: Recipients };
 
 const VISIBLE_STEPS = 3;
 
-function StepsList( { flow, catalog, recipients }: SummaryProps< Catalog | null > ) {
+function StepsList( { flow, catalog, recipients }: StepsListProps ) {
 	const [ expanded, setExpanded ] = useState( false );
 	const hidden = flow.steps.length - VISIBLE_STEPS;
 	const steps = expanded || hidden <= 0 ? flow.steps : flow.steps.slice( 0, VISIBLE_STEPS );

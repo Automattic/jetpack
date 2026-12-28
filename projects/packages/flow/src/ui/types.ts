@@ -98,6 +98,7 @@ export type Catalog = {
 	plugins: Record< string, PluginInfo >;
 	users: Option[];
 	roles: Option[];
+	examples: Example[];
 	inbound_url: string;
 	/** Where to connect an AI provider; empty when the person cannot. */
 	connectors_url: string;
@@ -144,6 +145,12 @@ export type Flow = {
 	problem?: string;
 	/** Why a flow that should be on was saved switched off. */
 	missing?: { step: number; field: string; message: string }[];
+};
+
+/** A flow to start from. Fields that it leaves out have their defaults. */
+export type Example = Required< Pick< Flow, 'name' | 'triggers' | 'trigger_config' > > & {
+	id: string;
+	steps: Pick< Step, 'type' | 'only_if' | 'config' >[];
 };
 
 /** Something a flow lacks, as the server reports it. */

@@ -12,6 +12,7 @@ import {
 	suggestName,
 } from '../api';
 import { asksToSave, asksWhatIsPossible, saysNo, saysYes } from '../commands';
+import { flowFrom } from '../examples';
 import { describeFocus, isSame, nextFocus } from '../focus';
 import { pickedIds, promptText } from '../prompt';
 import { repeatedTimes } from '../schedules';
@@ -72,8 +73,14 @@ function describeFlow( flow: Flow, catalog: Catalog ) {
 	);
 }
 
+type Props = {
+	flowId?: number;
+	/** The example that a new flow starts from. */
+	exampleId?: string;
+};
+
 /** Builds or edits exactly one flow; saving returns to the Flows tab. */
-export function FlowEditor( { flowId }: { flowId?: number } ) {
+export function FlowEditor( { flowId, exampleId }: Props ) {
 	const navigate = useNavigate();
 	const [ catalog, setCatalog ] = useState< Catalog | null >( null );
 	const [ flow, setFlow ] = useState< Flow >( blankFlow );
@@ -110,7 +117,7 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 	const isFinished = guided && setup.isReady && ! planning && ! asking;
 
 	// A new flow starts with only the question; the first message opens the canvas and the chat.
-	const started = !! flowId || messages.length > 0;
+	const started = !! flowId || !! exampleId || messages.length > 0;
 
 	// The picked step may have been removed since.
 	const about = picked && catalog ? describeFocus( picked, flow, catalog ) : null;
@@ -171,6 +178,30 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 		Promise.all( [ fetchCatalog(), flowId ? fetchFlow( flowId ) : Promise.resolve( null ) ] )
 			.then( ( [ loadedCatalog, loadedFlow ] ) => {
 				setCatalog( loadedCatalog );
+				if ( exampleId ) {
+					const example = loadedCatalog.examples.find( ( { id } ) => id === exampleId );
+					if ( ! example ) {
+						navigate( { href: '/examples' } );
+						return;
+					}
+					const copy = flowFrom( example, loadedCatalog );
+					// Only looking at an example should not leave a draft behind.
+					autosave.remember( copy );
+					setFlow( copy );
+					setNameTouched( true );
+					setGuided( true );
+					say(
+						'assistant',
+						sprintf(
+							/* translators: %s: name of an example flow. */
+							__(
+								'Here is “%s”. Change anything you like, in the flow or by telling me.',
+								'jetpack-flow-pkg'
+							),
+							example.name
+						)
+					);
+				}
 				if ( loadedFlow ) {
 					const { draft, ...saved } = loadedFlow;
 					// What lacks a trigger or action is off only because of that.
@@ -193,7 +224,7 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 			} )
 			.catch( () => setError( __( 'Could not load Flow.', 'jetpack-flow-pkg' ) ) );
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- Loads once; the rest is stable or only sets state.
-	}, [ flowId ] );
+	}, [ flowId, exampleId ] );
 
 	const triggerKey = flow.triggers.join();
 	const stepKey = flow.steps.map( step => step.type ).join();
@@ -631,7 +662,7 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 			currentActions={ currentActions }
 			busy={ planning }
 			submitLabel={ started ? undefined : __( 'Build flow', 'jetpack-flow-pkg' ) }
-			focusOnMount={ ! flowId }
+			focusOnMount={ ! flowId && ! exampleId }
 			onChange={ setPrompt }
 			onSubmit={ build }
 			onStop={ () => planner.current?.abort() }
