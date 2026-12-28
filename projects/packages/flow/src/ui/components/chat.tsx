@@ -1,6 +1,6 @@
 import { useEffect, useRef } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { Text } from '@wordpress/ui';
+import { Link, Text } from '@wordpress/ui';
 import { badgeClass, badgeProduct } from '../prompt';
 import { FocusBubble } from './focus-bubble';
 import { ProductIcon } from './product-icon';
@@ -15,6 +15,8 @@ export type ChatMessage = {
 	text: Prompt;
 	/** The place of the flow it is about, when not the whole flow. */
 	about?: FocusLabel;
+	/** Where to solve what it tells, shown after the text. */
+	link?: { label: string; url: string };
 };
 
 type Props = {
@@ -63,6 +65,14 @@ export function Chat( { messages, hint, next, children, footer }: Props ) {
 							) : (
 								<Badge key={ index } pick={ part } />
 							)
+						) }
+						{ message.link && (
+							<>
+								{ ' ' }
+								<Link href={ message.link.url } openInNewTab>
+									{ message.link.label }
+								</Link>
+							</>
 						) }
 					</Text>
 				) ) }

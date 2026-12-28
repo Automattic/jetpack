@@ -210,7 +210,12 @@ class Flow_Check {
 			/* translators: %s: action name, such as Create a Google Sheet. */
 			return sprintf( __( '"%s" needs a paid Jetpack Social plan.', 'jetpack-flow-pkg' ), $item['label'] );
 		}
-		$plugin = $item['needs'] ?? Catalog::plugins()[ $item['requires'] ?? '' ]['name'] ?? '';
+		$needed = Catalog::plugins()[ $item['requires'] ?? '' ] ?? null;
+		if ( $needed && 'active' === Catalog::plugin_status( $needed['file'] ) ) {
+			/* translators: 1: trigger or action name. 2: plugin name. */
+			return sprintf( __( '"%1$s" needs a feature of %2$s that is off or missing.', 'jetpack-flow-pkg' ), $item['label'], $needed['name'] );
+		}
+		$plugin = $item['needs'] ?? $needed['name'] ?? '';
 		if ( '' !== $plugin ) {
 			/* translators: 1: trigger or action name. 2: plugin name, or a feature to turn on. */
 			return sprintf( __( '"%1$s" needs %2$s.', 'jetpack-flow-pkg' ), $item['label'], $plugin );

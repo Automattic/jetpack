@@ -99,6 +99,19 @@ class Setup_Guide_Test extends BaseTestCase {
 	}
 
 	/**
+	 * A plugin to collect from is offered when the chat can turn it on, and only explained when it cannot be found.
+	 */
+	public function test_offers_the_plugin_to_collect_from() {
+		$this->assertSame( array( 'plugin', 'missing' ), array( self::todo( 'collect_items', array( 'source' => 'orders' ) )[0]['kind'], self::todo( 'collect_items', array( 'source' => 'orders' ) )[0]['plugin']['status'] ) );
+
+		$own = array(
+			'source' => 'custom',
+			'plugin' => 'not-on-wordpress-org/x.php',
+		);
+		$this->assertSame( 'note', self::todo( 'collect_items', $own )[0]['kind'] );
+	}
+
+	/**
 	 * Without triggers or steps there is nothing to set up yet.
 	 */
 	public function test_unfinished_flow() {

@@ -1,13 +1,12 @@
 import { useEffect, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { Button, ButtonLink, Stack, Text } from '@wordpress/ui';
-import { installAndActivate } from '../api';
 import { actionOf } from '../shortcuts';
 import { ConnectionDialog } from './connection-dialog';
 import { SetupQuestion } from './setup-question';
-import { SingleAccount } from './single-account';
+import { ErrorNotice, SingleAccount } from './single-account';
 import { TokenText } from './token-text';
-import type { Catalog, Connection, Flow, PluginInfo } from '../types';
+import type { Catalog, Connection, Flow } from '../types';
 import type { SetupStep } from '../use-setup';
 
 type Props = {
@@ -16,7 +15,10 @@ type Props = {
 	count: number;
 	flow: Flow;
 	catalog: Catalog;
-	onInstalled: ( pluginName: string ) => void;
+	/** Whether the plugin of this step is being installed, and what went wrong before. */
+	installing: boolean;
+	installError: string;
+	onInstall: () => void;
 	/** The connection is only known for a service whose keys are on this site. */
 	onConnected: ( service: string, label: string, connection?: Connection ) => void;
 	onAnswer: ( stepId: string, field: string, value: string, label: string ) => void;
@@ -25,6 +27,8 @@ type Props = {
 	onReturn: () => void;
 	onSkip: () => void;
 };
+
+type PluginSetup = Extract< SetupStep, { kind: 'plugin' } >;
 
 function Skip( { disabled, onClick }: { disabled?: boolean; onClick: () => void } ) {
 	return (
@@ -40,52 +44,46 @@ function Skip( { disabled, onClick }: { disabled?: boolean; onClick: () => void 
 	);
 }
 
+/** What a flow needs a plugin for, and what is offered. */
+export function pluginQuestion( { plugin, labels }: PluginSetup ) {
+	const message =
+		plugin.status === 'inactive'
+			? /* translators: 1: list of trigger and action names, 2: plugin name. */
+				__(
+					'%1$s needs %2$s, which is installed but not active. Want me to activate it now?',
+					'jetpack-flow-pkg'
+				)
+			: /* translators: 1: list of trigger and action names, 2: plugin name. */
+				__( '%1$s needs %2$s. Want me to add it now? It only takes a moment.', 'jetpack-flow-pkg' );
+	return sprintf( message, labels.join( ', ' ), plugin.name );
+}
+
+export const pluginAnswer = ( { plugin }: PluginSetup ) =>
+	plugin.status === 'inactive'
+		? __( 'Activate now', 'jetpack-flow-pkg' )
+		: __( 'Install & activate now', 'jetpack-flow-pkg' );
+
 /** Offers to install or activate a plugin. */
 function PluginStep( {
-	plugin,
-	labels,
-	onInstalled,
+	step,
+	busy,
+	error,
+	onInstall,
 	onSkip,
 }: {
-	plugin: PluginInfo;
-	labels: string[];
-	onInstalled: () => void;
+	step: PluginSetup;
+	busy: boolean;
+	error: string;
+	onInstall: () => void;
 	onSkip: () => void;
 } ) {
-	const [ busy, setBusy ] = useState( false );
-	const [ error, setError ] = useState( '' );
-	const isInstalled = plugin.status === 'inactive';
-
-	const install = async () => {
-		setBusy( true );
-		setError( '' );
-		try {
-			await installAndActivate( plugin.file, plugin.status );
-			onInstalled();
-		} catch {
-			setError(
-				/* translators: %s: plugin name. */
-				sprintf( __( 'Could not set up %s.', 'jetpack-flow-pkg' ), plugin.name )
-			);
-		}
-		setBusy( false );
-	};
-
-	const message = isInstalled
-		? /* translators: 1: list of trigger and action names, 2: plugin name. */
-			__( '%1$s needs %2$s, which is installed but not turned on yet.', 'jetpack-flow-pkg' )
-		: /* translators: 1: list of trigger and action names, 2: plugin name. */
-			__( '%1$s needs %2$s. Want me to add it now? It only takes a moment.', 'jetpack-flow-pkg' );
-	const activateLabel = __( 'Activate now', 'jetpack-flow-pkg' );
-	const installLabel = __( 'Install & activate now', 'jetpack-flow-pkg' );
-
 	return (
 		<>
-			<Text>{ sprintf( message, labels.join( ', ' ), plugin.name ) }</Text>
-			{ error && <Text>{ error }</Text> }
+			<Text>{ pluginQuestion( step ) }</Text>
+			{ error && <ErrorNotice>{ error }</ErrorNotice> }
 			<Stack gap="sm">
-				<Button size="compact" loading={ busy } disabled={ busy } onClick={ install }>
-					{ isInstalled ? activateLabel : installLabel }
+				<Button size="compact" loading={ busy } disabled={ busy } onClick={ onInstall }>
+					{ pluginAnswer( step ) }
 				</Button>
 				<Skip disabled={ busy } onClick={ onSkip } />
 			</Stack>
@@ -147,7 +145,9 @@ export function NextStep( {
 	count,
 	flow,
 	catalog,
-	onInstalled,
+	installing,
+	installError,
+	onInstall,
 	onConnected,
 	onAnswer,
 	onShow,
@@ -185,9 +185,10 @@ export function NextStep( {
 		if ( step.kind === 'plugin' ) {
 			return (
 				<PluginStep
-					plugin={ step.plugin }
-					labels={ step.labels }
-					onInstalled={ () => onInstalled( step.plugin.name ) }
+					step={ step }
+					busy={ installing }
+					error={ installError }
+					onInstall={ onInstall }
 					onSkip={ onSkip }
 				/>
 			);

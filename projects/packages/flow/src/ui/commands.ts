@@ -46,7 +46,7 @@ export const saysYes = ( text: string ) =>
 		text,
 		listOf(
 			_x(
-				'yes, yeah, yep, y, ok, okay, sure, enable, activate',
+				'yes, yeah, yep, y, ok, okay, sure, enable, activate, install',
 				'Ways to agree in the chat, one word each; replace with those of your language',
 				'jetpack-flow-pkg'
 			)

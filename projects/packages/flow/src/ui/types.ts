@@ -86,7 +86,6 @@ export type Shortcut = CatalogItem & {
 };
 
 export type PluginInfo = {
-	slug: string;
 	name: string;
 	file: string;
 	status: 'active' | 'inactive' | 'missing';
@@ -100,6 +99,8 @@ export type Catalog = {
 	users: Option[];
 	roles: Option[];
 	inbound_url: string;
+	/** Where to connect an AI provider; empty when the person cannot. */
+	connectors_url: string;
 };
 
 export type Question = {
@@ -159,6 +160,7 @@ export type SetupItem = {
 			/** Who the account can write to, when the question is about that. */
 			instructions?: Integration[ 'instructions' ];
 	  }
+	| { kind: 'plugin'; plugin: PluginInfo }
 	| { kind: 'note'; url: string; link: string }
 );
 

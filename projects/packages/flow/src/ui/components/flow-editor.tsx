@@ -2,7 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/el
 import { __, sprintf } from '@wordpress/i18n';
 import { useNavigate } from '@wordpress/route';
 import { Button, Spinner, Stack, Text } from '@wordpress/ui';
-import { fetchCatalog, fetchFlow, planFlow, saveDraft, saveFlow, suggestName } from '../api';
+import {
+	fetchCatalog,
+	fetchFlow,
+	installAndActivate,
+	planFlow,
+	saveDraft,
+	saveFlow,
+	suggestName,
+} from '../api';
 import { asksToSave, asksWhatIsPossible, saysNo, saysYes } from '../commands';
 import { describeFocus, isSame, nextFocus } from '../focus';
 import { pickedIds, promptText } from '../prompt';
@@ -15,12 +23,14 @@ import { useSetup } from '../use-setup';
 import { Chat } from './chat';
 import { FlowCanvas } from './flow-canvas';
 import { FlowPage } from './flow-page';
-import { NextStep } from './next-step';
+import { NextStep, pluginAnswer, pluginQuestion } from './next-step';
 import { PromptBox } from './prompt-box';
+import { errorText } from './single-account';
 import type { ChatMessage } from './chat';
 import type { Focus, FocusLabel } from '../focus';
 import type { Prompt, Suggestion } from '../prompt';
 import type { Catalog, Connection, Flow } from '../types';
+import type { SetupStep } from '../use-setup';
 
 const blankFlow = (): Flow => ( {
 	id: null,
@@ -84,6 +94,8 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 	const [ isOn, setIsOn ] = useState( false );
 	// Whether the chat waits to hear if a saved flow should be on.
 	const [ asking, setAsking ] = useState( false );
+	// The plugin that is being installed, or could not be, by the key of its step.
+	const [ install, setInstall ] = useState< { key: string; error?: string } | null >( null );
 	const autosave = useAutosave( flow, saved =>
 		setFlow( latest =>
 			latest.id === saved.id && latest.inbound_url === saved.inbound_url
@@ -123,7 +135,12 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 		...currentActions,
 	] );
 
-	const say = ( role: ChatMessage[ 'role' ], text: string | Prompt, on?: FocusLabel | null ) =>
+	const say = (
+		role: ChatMessage[ 'role' ],
+		text: string | Prompt,
+		on?: FocusLabel | null,
+		link?: ChatMessage[ 'link' ]
+	) =>
 		setMessages( list => [
 			...list,
 			{
@@ -131,8 +148,24 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 				role,
 				text: typeof text === 'string' ? [ text ] : text,
 				about: on ?? undefined,
+				link,
 			},
 		] );
+
+	const sayNoAi = ( text: string ) => {
+		const url = catalog?.connectors_url;
+		say(
+			'assistant',
+			text,
+			null,
+			url
+				? {
+						url,
+						label: __( 'Fix', 'jetpack-flow-pkg' ),
+					}
+				: undefined
+		);
+	};
 
 	useEffect( () => {
 		Promise.all( [ fetchCatalog(), flowId ? fetchFlow( flowId ) : Promise.resolve( null ) ] )
@@ -186,7 +219,7 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 	const { recheckAccounts } = setup;
 	const refresh = useCallback( () => {
 		recheckAccounts();
-		fetchCatalog()
+		return fetchCatalog()
 			.then( setCatalog )
 			.catch( () => {} );
 	}, [ recheckAccounts ] );
@@ -208,6 +241,34 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 		setGuided( true );
 		/* translators: %s: service name, such as Telegram. */
 		say( 'assistant', sprintf( __( '%s is connected.', 'jetpack-flow-pkg' ), label ) );
+	};
+
+	const installPlugin = async (
+		step: Extract< SetupStep, { kind: 'plugin' } >,
+		isTyped = false
+	) => {
+		const { key, plugin } = step;
+		setInstall( { key } );
+		let failed = '';
+		try {
+			await installAndActivate( plugin.file, plugin.status );
+		} catch ( e ) {
+			failed = errorText( e );
+		}
+		// Also after an error, as the plugin may be installed and only failed to start.
+		await refresh();
+		if ( failed ) {
+			setInstall( { key, error: failed } );
+			return;
+		}
+		setInstall( null );
+		setGuided( true );
+		if ( ! isTyped ) {
+			say( 'assistant', pluginQuestion( step ) );
+			say( 'user', pluginAnswer( step ) );
+		}
+		/* translators: %s: plugin name. */
+		say( 'assistant', sprintf( __( '%s is ready.', 'jetpack-flow-pkg' ), plugin.name ) );
 	};
 
 	const fill = ( stepId: string, field: string, value: string ) => {
@@ -374,6 +435,25 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 			showPossible( asked );
 			return true;
 		}
+		if ( next?.kind === 'plugin' && ( saysYes( text ) || saysNo( text ) ) ) {
+			say( 'assistant', pluginQuestion( next ) );
+			say( 'user', asked );
+			setPrompt( [] );
+			if ( saysYes( text ) ) {
+				installPlugin( next, true );
+			} else {
+				setup.skip( next.key );
+				say(
+					'assistant',
+					sprintf(
+						/* translators: %s: plugin name. */
+						__( 'OK. The flow cannot be enabled until %s is active.', 'jetpack-flow-pkg' ),
+						next.plugin.name
+					)
+				);
+			}
+			return true;
+		}
 		const isYes = canEnable && saysYes( text );
 		const isNo = canEnable && saysNo( text );
 		if ( ! isYes && ! isNo && ! asksToSave( text ) ) {
@@ -396,15 +476,16 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 
 	const build = async () => {
 		const asked = prompt;
-		if ( saving || obey( asked ) ) {
+		const isInstalling = !! install && ! install.error;
+		if ( saving || isInstalling || obey( asked ) ) {
 			return;
 		}
 		// A typed reply may answer the open question, unless it is about another place.
 		let question: { step: string; field: string } | null = null;
 		if ( next?.kind === 'question' ) {
 			question = { step: next.step_id, field: next.field };
-		} else if ( next?.kind === 'half' ) {
-			question = { step: '', field: next.field };
+		} else if ( setup.half?.kind === 'half' ) {
+			question = { step: '', field: setup.half.field };
 		}
 		if ( focus && ! ( question?.step && isSame( focus, { kind: 'step', id: question.step } ) ) ) {
 			question = null;
@@ -434,17 +515,21 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 				return;
 			}
 			if ( ! planned ) {
+				if ( result.source === 'keywords' && ( flow.triggers.length || flow.steps.length ) ) {
+					sayNoAi(
+						__(
+							'AI is unavailable, so I can only add triggers and actions that you pick from the suggestions while typing.',
+							'jetpack-flow-pkg'
+						)
+					);
+					return;
+				}
 				say(
 					'assistant',
-					result.source === 'keywords' && ( flow.triggers.length || flow.steps.length )
-						? __(
-								'AI is unavailable, so I can only add triggers and actions that you pick from the suggestions while typing.',
-								'jetpack-flow-pkg'
-							)
-						: __(
-								'I could not match that to any connections. Pick triggers and actions yourself instead.',
-								'jetpack-flow-pkg'
-							)
+					__(
+						'I could not match that to any connections. Pick triggers and actions yourself instead.',
+						'jetpack-flow-pkg'
+					)
 				);
 				return;
 			}
@@ -462,8 +547,7 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 			}
 			say( 'assistant', describeFlow( planned, catalog as Catalog ) );
 			if ( result.source === 'keywords' ) {
-				say(
-					'assistant',
+				sayNoAi(
 					__( 'AI is unavailable, so this is a best guess from your keywords.', 'jetpack-flow-pkg' )
 				);
 			}
@@ -621,16 +705,9 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 									count={ setup.count }
 									flow={ flow }
 									catalog={ catalog }
-									onInstalled={ name => {
-										refresh();
-										say(
-											'assistant',
-											/* translators: %s: plugin name. */ sprintf(
-												__( '%s is ready.', 'jetpack-flow-pkg' ),
-												name
-											)
-										);
-									} }
+									installing={ install?.key === next.key && ! install.error }
+									installError={ install?.key === next.key ? ( install.error ?? '' ) : '' }
+									onInstall={ () => next.kind === 'plugin' && installPlugin( next ) }
 									onConnected={ connect }
 									onAnswer={ answer }
 									onShow={ show }

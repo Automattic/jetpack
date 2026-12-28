@@ -26,10 +26,10 @@ class Setup_Guide {
 	const NOT_ASKED = array( 'questions', 'query', 'plugin' );
 
 	/**
-	 * What is left to do, in the order to do it. Leaves out a missing plugin, trigger or action, which the dashboard sees by itself.
+	 * What is left to do, in the order to do it. Leaves out a trigger or action whose plugin is off, or that is missing, which the dashboard sees by itself.
 	 *
 	 * @param mixed $flow Raw flow, saved or not.
-	 * @return array<int,array{kind:string,step_id:string,message:string,field?:string,question?:string,instructions?:array[],service?:string,url?:string,link?:string}>
+	 * @return array<int,array{kind:string,step_id:string,message:string,field?:string,question?:string,instructions?:array[],service?:string,plugin?:array,url?:string,link?:string}>
 	 */
 	public static function steps( $flow ) {
 		$flow = Flow_Store::sanitize_one( $flow );
@@ -91,7 +91,8 @@ class Setup_Guide {
 	 * @return bool
 	 */
 	private static function needs_plugin( $item ) {
-		return ! ( $item['available'] ?? true ) && isset( Catalog::plugins()[ $item['requires'] ?? '' ] );
+		$plugin = Catalog::plugins()[ $item['requires'] ?? '' ] ?? null;
+		return $plugin && ! ( $item['available'] ?? true ) && 'active' !== Catalog::plugin_status( $plugin['file'] );
 	}
 
 	/**
@@ -121,6 +122,15 @@ class Setup_Guide {
 	 * @return array
 	 */
 	private static function todo( $step, $action, $item ) {
+		$plugin = 'plugin' === $item['field'] ? self::plugin( $step ) : null;
+		if ( $plugin ) {
+			return array(
+				'kind'    => 'plugin',
+				'step_id' => $step['id'],
+				'message' => $item['message'],
+				'plugin'  => $plugin,
+			);
+		}
 		$field   = array_column( $action['fields'], null, 'name' )[ $item['field'] ] ?? null;
 		$service = Integrations::get( $action['service'] ?? '' );
 		if ( $service && 'connection_id' === $item['field'] && ! $field['options'] ) {
@@ -140,10 +150,24 @@ class Setup_Guide {
 		if ( ! empty( $action['plan_required'] ) ) {
 			return self::note( $step['id'], $item['message'], admin_url( 'admin.php?page=my-jetpack#/add-social' ), __( 'See plans', 'jetpack-flow-pkg' ) );
 		}
-		if ( ! $field && ! $action['available'] && ( 'decide' === $step['type'] || 0 === strpos( $step['type'], 'ai_' ) ) && function_exists( 'wp_get_connectors' ) ) {
-			return self::note( $step['id'], $item['message'], admin_url( 'options-connectors.php' ), __( 'Connect an AI provider', 'jetpack-flow-pkg' ) );
+		if ( ! $field && ! $action['available'] && ( 'decide' === $step['type'] || 0 === strpos( $step['type'], 'ai_' ) ) && AI::connect_url() ) {
+			return self::note( $step['id'], $item['message'], AI::connect_url(), __( 'Connect an AI provider', 'jetpack-flow-pkg' ) );
 		}
 		return self::note( $step['id'], $item['message'] );
+	}
+
+	/**
+	 * The plugin that a step collects from, when the chat can turn it on.
+	 *
+	 * @param array $step Step.
+	 * @return array{name:string,file:string,status:string}|null
+	 */
+	private static function plugin( $step ) {
+		$plugin = Items::missing_plugin( $step['config'] );
+		$status = $plugin ? Catalog::plugin_status( $plugin['file'] ) : 'active';
+		// Any other plugin may not be on WordPress.org, so only one that is here already can be offered.
+		$is_known = $plugin && in_array( $plugin['file'], array_column( Catalog::plugins(), 'file' ), true );
+		return 'inactive' === $status || ( 'missing' === $status && $is_known ) ? $plugin + compact( 'status' ) : null;
 	}
 
 	/**

@@ -1342,13 +1342,12 @@ class Catalog {
 	}
 
 	/**
-	 * Install and activation state of one dependency.
+	 * Install and activation state of a plugin.
 	 *
-	 * @param string $slug Key from plugins().
+	 * @param string $file Plugin file.
 	 * @return string active, inactive or missing.
 	 */
-	private static function plugin_status( $slug ) {
-		$file = self::plugins()[ $slug ]['file'] ?? '';
+	public static function plugin_status( $file ) {
 		if ( ! $file || ! file_exists( WP_PLUGIN_DIR . '/' . $file ) ) {
 			return 'missing';
 		}
@@ -1389,7 +1388,7 @@ class Catalog {
 				$plugin,
 				array(
 					'slug'   => $slug,
-					'status' => self::plugin_status( $slug ),
+					'status' => self::plugin_status( $plugin['file'] ),
 				)
 			);
 		}

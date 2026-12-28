@@ -119,19 +119,34 @@ class Items {
 	 * @return string Empty when it can.
 	 */
 	public static function problem( $config ) {
+		$plugin = self::missing_plugin( $config );
+		/* translators: %s: plugin name. */
+		return $plugin ? sprintf( __( 'Collecting items needs the plugin %s, which is not active.', 'jetpack-flow-pkg' ), $plugin['name'] ) : '';
+	}
+
+	/**
+	 * The plugin that a step collects from, when it is off.
+	 *
+	 * @param array $config Step config.
+	 * @return array{name:string,file:string}|null
+	 */
+	public static function missing_plugin( $config ) {
 		$source = (string) ( $config['source'] ?? '' );
 		$plugin = in_array( $source, array( 'custom', 'table' ), true ) ? (string) ( $config['plugin'] ?? '' ) : '';
-		$name   = '';
 		if ( in_array( $source, array( 'products', 'reviews', 'orders' ), true ) && ! class_exists( 'WooCommerce' ) ) {
-			$name = 'WooCommerce';
-		} elseif ( 'form_responses' === $source && ! isset( self::sources()[ $source ] ) ) {
-			$name = 'Jetpack Forms';
-		} elseif ( '' !== $plugin && ! isset( self::active_plugins()[ $plugin ] ) ) {
-			$name = (string) ( $config['plugin_name'] ?? '' );
-			$name = '' === $name ? $plugin : $name;
+			return Catalog::plugins()['woocommerce'];
 		}
-		/* translators: %s: plugin name. */
-		return '' === $name ? '' : sprintf( __( 'Collecting items needs the plugin %s, which is not active.', 'jetpack-flow-pkg' ), $name );
+		if ( 'form_responses' === $source && ! isset( self::sources()[ $source ] ) ) {
+			return array( 'name' => 'Jetpack Forms' ) + Catalog::plugins()['jetpack'];
+		}
+		if ( '' !== $plugin && ! isset( self::active_plugins()[ $plugin ] ) ) {
+			$name = (string) ( $config['plugin_name'] ?? '' );
+			return array(
+				'name' => '' === $name ? $plugin : $name,
+				'file' => $plugin,
+			);
+		}
+		return null;
 	}
 
 	/**

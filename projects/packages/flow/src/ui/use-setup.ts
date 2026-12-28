@@ -44,13 +44,15 @@ function missingPlugins( flow: Flow, catalog: Catalog ): SetupStep[] {
 		...flow.steps.map( step => actionOf( step, catalog ) ),
 	];
 	for ( const item of used ) {
-		if ( item && ! item.available && catalog.plugins[ item.requires ] ) {
+		const status = item && catalog.plugins[ item.requires ]?.status;
+		// When the plugin is on, the server says what else is wrong.
+		if ( item && ! item.available && status && status !== 'active' ) {
 			const labels = needs.get( item.requires ) ?? [];
 			needs.set( item.requires, [ ...new Set( [ ...labels, item.label ] ) ] );
 		}
 	}
 	return [ ...needs ].map( ( [ slug, labels ] ) => ( {
-		key: `plugin:${ slug }`,
+		key: `plugin:${ catalog.plugins[ slug ].file }`,
 		kind: 'plugin',
 		plugin: catalog.plugins[ slug ],
 		labels,
@@ -120,18 +122,27 @@ export function useSetup( flow: Flow, catalog: Catalog | null ) {
 	}, [ items, integrations ] );
 
 	const steps: SetupStep[] = catalog
-		? [ ...missingHalf( flow ), ...missingPlugins( flow, catalog ) ]
+		? [ ...missingPlugins( flow, catalog ), ...missingHalf( flow ) ]
 		: [];
 	for ( const item of items ?? [] ) {
 		const configIn = ( { steps: list }: Flow ) =>
 			list.find( step => step.id === item.step_id )?.config;
 		const field = item.kind === 'question' ? item.field : 'connection_id';
+		const target = flow.steps.find( ( { id } ) => id === item.step_id );
 		// The step was removed, or the value given since the last check.
 		if (
 			item.step_id &&
 			( ! configIn( flow ) ||
 				( checked && configIn( flow )?.[ field ] !== configIn( checked.flow )?.[ field ] ) )
 		) {
+			continue;
+		}
+		if ( item.kind === 'plugin' ) {
+			const pluginKey = `plugin:${ item.plugin.file }`;
+			if ( ! steps.some( ( { key: other } ) => other === pluginKey ) ) {
+				const label = target && catalog ? actionOf( target, catalog )?.label : '';
+				steps.unshift( { ...item, key: pluginKey, labels: label ? [ label ] : [] } );
+			}
 			continue;
 		}
 		if ( item.kind !== 'connect' ) {
@@ -148,10 +159,14 @@ export function useSetup( flow: Flow, catalog: Catalog | null ) {
 		}
 	}
 
+	const left = steps.filter( step => ! skipped.includes( step.key ) );
+
 	return {
 		/** What to do now. One at a time, as a conversation. */
-		current: steps.find( step => ! skipped.includes( step.key ) ),
-		count: steps.filter( step => ! skipped.includes( step.key ) ).length,
+		current: left[ 0 ],
+		count: left.length,
+		/** The open question about the trigger or first action, also while a plugin comes first. */
+		half: left.find( step => step.kind === 'half' ),
 		/** Whether nothing is left, also nothing that was skipped or is still being looked up. */
 		isReady:
 			checked?.flow === flow &&
