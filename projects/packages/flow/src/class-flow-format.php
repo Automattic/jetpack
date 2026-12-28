@@ -44,7 +44,7 @@ class Flow_Format {
 			unset( $definition['trigger'] );
 		}
 
-		if ( empty( $definition['triggers'] ) || ! is_array( $definition['triggers'] ) ) {
+		if ( ! is_array( $definition['triggers'] ?? null ) || ( ! $definition['triggers'] && empty( $definition['steps'] ) ) ) {
 			return $unreadable;
 		}
 		return array( 'version' => self::VERSION ) + $definition;

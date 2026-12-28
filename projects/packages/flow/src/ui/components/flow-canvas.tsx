@@ -420,7 +420,10 @@ export function FlowCanvas( {
 		if ( reads ) {
 			const collected = steps.slice( 0, index ).some( other => other.type === COLLECT );
 			// A schedule brings nothing to read, so the items have to be collected first.
-			const collect = ! collected && flow.triggers.every( id => id.startsWith( 'schedule_' ) );
+			const collect =
+				! collected &&
+				flow.triggers.length > 0 &&
+				flow.triggers.every( id => id.startsWith( 'schedule_' ) );
 			if ( collected || collect ) {
 				step.config[ reads.name ] = '{{collected_items}}';
 			}
@@ -471,7 +474,7 @@ export function FlowCanvas( {
 	return (
 		<div className="jetpack-flow-canvas">
 			<TriggerCard { ...{ flow, catalog, busy, focus, onFocus, onChange } } />
-			{ flow.triggers.length > 0 && (
+			{ ( flow.triggers.length > 0 || flow.steps.length > 0 || ! busy ) && (
 				<div className="jetpack-flow-canvas__then">
 					{ flow.steps.map( ( step, index ) => {
 						const action = actionOf( step, catalog );

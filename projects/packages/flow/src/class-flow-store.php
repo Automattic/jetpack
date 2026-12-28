@@ -82,7 +82,7 @@ class Flow_Store {
 		}
 		$clean = self::sanitize_one( $input );
 		if ( ! $clean ) {
-			return new \WP_Error( 'invalid_flow', __( 'A flow needs a known trigger.', 'jetpack-flow-pkg' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'invalid_flow', __( 'A flow needs a known trigger or action.', 'jetpack-flow-pkg' ), array( 'status' => 400 ) );
 		}
 
 		$missing = $clean['enabled'] ? Flow_Check::missing( $clean ) : array();
@@ -100,7 +100,7 @@ class Flow_Store {
 			$name = Planner::suggest_name( $clean );
 		}
 		if ( '' === $name ) {
-			$name = Triggers\Post_Triggers::label( $clean['triggers'][0], $clean, Catalog::trigger( $clean['triggers'][0] )['label'] );
+			$name = self::default_name( $clean );
 		}
 
 		$post = array(
@@ -206,6 +206,19 @@ class Flow_Store {
 	}
 
 	/**
+	 * Name of a flow that got none: its first trigger, or its first action while it has no trigger.
+	 *
+	 * @param array $flow Sanitized flow.
+	 * @return string
+	 */
+	public static function default_name( $flow ) {
+		$id = $flow['triggers'][0] ?? '';
+		return '' === $id
+			? Catalog::actions()[ $flow['steps'][0]['type'] ]['label']
+			: Triggers\Post_Triggers::label( $id, $flow, Catalog::trigger( $id )['label'] );
+	}
+
+	/**
 	 * Error for an ID that matches no flow.
 	 *
 	 * @return \WP_Error
@@ -279,7 +292,7 @@ class Flow_Store {
 	 * Drop anything that does not match the catalog.
 	 *
 	 * @param mixed $flow Raw flow.
-	 * @return array|null Null when the trigger is unknown.
+	 * @return array|null Null when no trigger or action in it is known.
 	 */
 	public static function sanitize_one( $flow ) {
 		if ( ! is_array( $flow ) ) {
@@ -294,9 +307,6 @@ class Flow_Store {
 			if ( Catalog::trigger( $trigger_id, $triggers ) && ! in_array( $trigger_id, $trigger_ids, true ) ) {
 				$trigger_ids[] = $trigger_id;
 			}
-		}
-		if ( ! $trigger_ids ) {
-			return null;
 		}
 
 		$given          = is_array( $flow['trigger_config'] ?? null ) ? $flow['trigger_config'] : array();
@@ -339,6 +349,10 @@ class Flow_Store {
 				'only_if' => Conditions::sanitize( $step['only_if'] ?? array() ),
 				'config'  => self::sanitize_config( $step['config'] ?? array(), $actions[ $type ]['fields'] ?? array() ),
 			);
+		}
+
+		if ( ! $trigger_ids && ! $steps ) {
+			return null;
 		}
 
 		return array(

@@ -46,8 +46,11 @@ class Flow_Check {
 				$missing[] = self::item( 0, '', $problem );
 			}
 		}
+		if ( ! $flow['triggers'] ) {
+			$missing[] = self::item( 0, 'triggers', __( 'Choose what starts the flow.', 'jetpack-flow-pkg' ) );
+		}
 		if ( ! $flow['steps'] ) {
-			$missing[] = self::item( 0, '', __( 'Add at least one action.', 'jetpack-flow-pkg' ) );
+			$missing[] = self::item( 0, 'steps', __( 'Add at least one action.', 'jetpack-flow-pkg' ) );
 		}
 		$given     = array();
 		$choices   = array();

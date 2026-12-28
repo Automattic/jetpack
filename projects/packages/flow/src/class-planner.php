@@ -93,11 +93,12 @@ class Planner {
 			. 'If no trigger fits the event, use "new: " followed by the event and its plugin in English, such as "new: Ninja Forms form submitted"; its tokens are ' . implode( ', ', Triggers\Normalizer::tokens() ) . '. '
 			. 'Reply with JSON only, no prose, with exactly ONE flow (list several trigger IDs only when the request says "or"): {"flows":[{"name":"short title","triggers":["trigger_id"],"steps":[{"type":"action_id","config":{"field":"value"}}]}]}. '
 			. 'The request may name events and actions in any order, also the action first. Work out which event starts the flow, and put the steps in an order that works: a step comes after the ones whose results it reads. '
+			. 'When the request only says what to do and not when, reply with empty "triggers"; when it only says when and not what to do, with empty "steps". Never guess the missing part: the customer is asked for it afterwards. '
 			. 'In the JSON object after the request, "picked" lists the IDs of triggers and actions the customer picked by name in the request. Use each of them unless the request says to remove or replace it; several picked triggers all start the same flow. '
 			. 'Its "recipients" maps stand-ins in the request, such as "(recipient 1)", to the action that reaches them. Write the stand-in, unchanged and alone, in the field of that action for who gets the message, with one step for each recipient. '
 			. '"current_flow" is the flow to change: reply with the whole flow, changed only as asked, and keep the "id" of the steps that stay. Repeat a value of ' . self::UNCHANGED . ' as it is unless asked to change it. '
 			. '"focus" is the one place of current_flow that the request is about, also when it says "this" or "here": with kind "step" or "trigger", the one with that id; with "new_step", a new step right after the step with that id, or before all steps when it is empty; with "new_trigger", another trigger. Change nothing else. '
-			. '"question" is what the customer was just asked, for that field of that step of current_flow. If the request answers it, put the answer there. '
+			. '"question" is what the customer was just asked, for that field of that step of current_flow, or without a step for its "triggers" or "steps". If the request answers it, put the answer there. '
 			. 'For a trigger with fields in parentheses, add "trigger_config":{"trigger_id":{"field":"value"}} to the flow. Pick the simplest schedule trigger that fits. '
 			. 'To start a flow at several times, list a schedule trigger once for each, with a number after the first: "schedule_weekly", "schedule_weekly-2"; schedule_hourly cannot repeat. '
 			. 'Set the category, tag or author of a trigger only when the request names one, written as in the request, and never with only_if instead. '
@@ -134,7 +135,10 @@ class Planner {
 	public static function suggest_name( $flow ) {
 		$actions  = Catalog::actions();
 		$triggers = Catalog::triggers();
-		$parts    = array( 'When: ' . implode( ' or ', array_map( static fn( $id ) => Triggers\Post_Triggers::label( $id, $flow, Catalog::trigger( $id, $triggers )['label'] ?? '' ), $flow['triggers'] ) ) );
+		$parts    = array();
+		if ( $flow['triggers'] ) {
+			$parts[] = 'When: ' . implode( ' or ', array_map( static fn( $id ) => Triggers\Post_Triggers::label( $id, $flow, Catalog::trigger( $id, $triggers )['label'] ?? '' ), $flow['triggers'] ) );
+		}
 		foreach ( $flow['steps'] as $step ) {
 			$parts[] = 'Then: ' . ( $actions[ $step['type'] ]['label'] ?? '' );
 		}
@@ -394,15 +398,27 @@ class Planner {
 	/**
 	 * The question that a request may be the answer to.
 	 *
-	 * @param mixed $asked Raw `step` and `field`.
+	 * @param mixed $asked Raw `step` and `field`; without a step, the field is `triggers` or `steps`.
 	 * @param array $flow  Sanitized flow.
 	 * @return array{step:string,field:string,text:string}|null Null when the flow has no such field.
 	 */
 	private static function asked( $asked, $flow ) {
-		$id     = (string) ( $asked['step'] ?? '' );
+		$id    = (string) ( $asked['step'] ?? '' );
+		$field = (string) ( $asked['field'] ?? '' );
+		$parts = array(
+			'triggers' => 'What should trigger the flow?',
+			'steps'    => 'What should be the first action?',
+		);
+		if ( '' === $id && isset( $parts[ $field ] ) ) {
+			return array(
+				'step'  => '',
+				'field' => $field,
+				'text'  => $parts[ $field ],
+			);
+		}
 		$step   = array_column( $flow['steps'], null, 'id' )[ $id ] ?? null;
 		$action = $step ? Catalog::actions()[ $step['type'] ] : array( 'fields' => array() );
-		$field  = array_column( $action['fields'], null, 'name' )[ (string) ( $asked['field'] ?? '' ) ] ?? null;
+		$field  = array_column( $action['fields'], null, 'name' )[ $field ] ?? null;
 		return $field ? array(
 			'step'  => $id,
 			'field' => $field['name'],
@@ -469,7 +485,7 @@ class Planner {
 	}
 
 	/**
-	 * Without AI, a flow only changes by what was picked by name.
+	 * Without AI, a flow only changes by what was picked by name, or by a guess at the trigger or action it lacks.
 	 *
 	 * @param array      $flow       Sanitized flow.
 	 * @param string[][] $picked     Triggers and actions to add.
@@ -479,11 +495,20 @@ class Planner {
 	 * @return array[]
 	 */
 	private static function add_picked( $flow, $picked, $prompt, $recipients, $focus ) {
+		$kind    = $focus['kind'] ?? '';
+		$guessed = array();
 		if ( ! array_filter( $picked ) ) {
-			return array();
+			if ( ! $flow['triggers'] && in_array( $kind, array( '', 'new_trigger' ), true ) ) {
+				$picked['triggers'] = array_filter( array( self::guess_trigger( strtolower( $prompt ) ) ) );
+			} elseif ( ! $flow['steps'] && in_array( $kind, array( '', 'new_step' ), true ) ) {
+				$guessed = self::guess_steps( strtolower( $prompt ), $flow['triggers'][0] ?? '', $prompt );
+			}
+			if ( ! $picked['triggers'] && ! $guessed ) {
+				return array();
+			}
 		}
 		$flow['triggers'] = array_merge( $flow['triggers'], $picked['triggers'] );
-		$added            = array_map( static fn( $type ) => self::default_step( $type, $flow['triggers'][0], $prompt ), $picked['actions'] );
+		$added            = array_merge( $guessed, array_map( static fn( $type ) => self::default_step( $type, $flow['triggers'][0] ?? '', $prompt ), $picked['actions'] ) );
 		if ( in_array( $focus['kind'] ?? '', array( 'step', 'new_step' ), true ) ) {
 			foreach ( 'step' === $focus['kind'] ? $flow['steps'] : array() as $step ) {
 				if ( $step['id'] === $focus['id'] ) {
@@ -507,7 +532,7 @@ class Planner {
 	 * A step with the settings it starts with.
 	 *
 	 * @param string $type    Action ID.
-	 * @param string $trigger ID of the trigger that starts the flow.
+	 * @param string $trigger ID of the trigger that starts the flow, or empty.
 	 * @param string $prompt  User request.
 	 * @return array
 	 */
@@ -517,7 +542,7 @@ class Planner {
 			$config = array(
 				'recipient_type' => 'role',
 				'role'           => 'administrator',
-				'subject'        => '{{site_name}}: ' . Catalog::triggers()[ $trigger ]['label'],
+				'subject'        => '{{site_name}}' . ( '' === $trigger ? '' : ': ' . Catalog::trigger( $trigger )['label'] ),
 				'message'        => $prompt,
 			);
 		}
@@ -533,14 +558,35 @@ class Planner {
 	 * @param string     $prompt     User request.
 	 * @param string[][] $picked     Triggers and actions picked by name.
 	 * @param array[]    $recipients From recipients().
-	 * @return array[]
+	 * @return array[] May lack the trigger or the steps, when the request names only the other.
 	 */
 	private static function keyword_plan( $prompt, $picked, $recipients ) {
 		// The name of an action, such as "Create a podcast episode", must not pass for a trigger.
-		$names = array_map( static fn( $id ) => Catalog::actions()[ $id ]['label'], $picked['actions'] );
-		$p     = strtolower( str_replace( $names, '', $prompt ) );
+		$names   = array_map( static fn( $id ) => Catalog::actions()[ $id ]['label'], $picked['actions'] );
+		$words   = strtolower( str_replace( $names, '', $prompt ) );
+		$trigger = $picked['triggers'][0] ?? self::guess_trigger( $words );
+		$steps   = array_map( static fn( $type ) => self::default_step( $type, $trigger, $prompt ), $picked['actions'] );
+		$steps   = self::address( $steps, $recipients, true );
+		$steps   = $steps ? $steps : self::guess_steps( $words, $trigger, $prompt );
 
-		$trigger_words = array(
+		$flow = Flow_Store::sanitize_one(
+			array(
+				'enabled'  => false,
+				'triggers' => $picked['triggers'] ? $picked['triggers'] : array( $trigger ),
+				'steps'    => $steps,
+			)
+		);
+		return $flow ? array( array( 'name' => Flow_Store::default_name( $flow ) ) + $flow ) : array();
+	}
+
+	/**
+	 * The trigger that words in a request stand for.
+	 *
+	 * @param string $request Request in lower case.
+	 * @return string Trigger ID, or empty.
+	 */
+	private static function guess_trigger( $request ) {
+		$words_by_trigger = array(
 			'form_spam_caught'                    => array( 'form spam' ),
 			'comment_spam_caught'                 => array( 'akismet', 'comment spam', 'held for spam' ),
 			'sensei_course_completed'             => array( 'completes a course', 'course complete', 'finishes a course' ),
@@ -571,51 +617,44 @@ class Planner {
 			Triggers\Schedules::DAILY             => array( 'every day', 'daily' ),
 			Triggers\Schedules::CUSTOM            => array( 'every month', 'monthly', 'every year', 'yearly' ),
 		);
-		$trigger       = $picked['triggers'][0] ?? '';
-		foreach ( $trigger ? array() : $trigger_words as $id => $words ) {
+		foreach ( $words_by_trigger as $id => $words ) {
 			foreach ( $words as $word ) {
-				if ( false !== strpos( $p, $word ) ) {
-					$trigger = $id;
-					break 2;
+				if ( false !== strpos( $request, $word ) ) {
+					return $id;
 				}
 			}
 		}
-		if ( ! $trigger ) {
-			return array();
-		}
+		return '';
+	}
 
+	/**
+	 * The actions that words in a request stand for.
+	 *
+	 * @param string $request Request in lower case.
+	 * @param string $trigger ID of the trigger that starts the flow, or empty.
+	 * @param string $prompt  Request as written.
+	 * @return array[]
+	 */
+	private static function guess_steps( $request, $trigger, $prompt ) {
 		$steps = array();
-		foreach ( $picked['actions'] as $type ) {
-			$steps[] = self::default_step( $type, $trigger, $prompt );
-		}
-		$steps = self::address( $steps, $recipients, true );
-		if ( ! $picked['actions'] && preg_match( '/mailpoet/', $p ) ) {
+		if ( false !== strpos( $request, 'mailpoet' ) ) {
 			$steps[] = array(
 				'type'   => 'mailpoet_subscribe',
 				'config' => array( 'email' => '{{email}}' ),
 			);
 		}
-		if ( ! $picked['actions'] && preg_match( '/webhook|zapier|url/', $p ) ) {
+		if ( preg_match( '/webhook|zapier|url/', $request ) ) {
 			$steps[] = array( 'type' => 'webhook' );
 		}
-		if ( ! $picked['actions'] && preg_match( '/sheet/', $p ) ) {
+		if ( false !== strpos( $request, 'sheet' ) ) {
 			$steps[] = array(
 				'type'   => 'google_sheet',
 				'config' => array( 'title' => '{{site_name}}' ),
 			);
 		}
-		if ( ! $steps || ( ! $picked['actions'] && preg_match( '/email|mail|notify|tell|alert/', $p ) ) ) {
+		if ( preg_match( '/email|mail|notify|tell|alert/', $request ) ) {
 			$steps[] = self::default_step( 'email_user', $trigger, $prompt );
 		}
-
-		$clean = Flow_Store::sanitize_one(
-			array(
-				'name'     => Catalog::triggers()[ $trigger ]['label'],
-				'enabled'  => false,
-				'triggers' => $picked['triggers'] ? $picked['triggers'] : array( $trigger ),
-				'steps'    => $steps,
-			)
-		);
-		return $clean ? array( $clean ) : array();
+		return $steps;
 	}
 }

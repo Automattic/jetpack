@@ -6,7 +6,7 @@ import { fetchCatalog, fetchFlow, planFlow, saveFlow, suggestName } from '../api
 import { describeFocus, isSame, nextFocus } from '../focus';
 import { pickedIds } from '../prompt';
 import { repeatedTimes } from '../schedules';
-import { actionOf, triggerOf } from '../shortcuts';
+import { actionOf, isComplete, triggerOf } from '../shortcuts';
 import { findByName } from '../suggestions';
 import { loadRecipients, useRecipients } from '../use-recipients';
 import { useSetup } from '../use-setup';
@@ -40,6 +40,10 @@ function describeFlow( flow: Flow, catalog: Catalog ) {
 	const then = flow.steps
 		.map( step => actionOf( step, catalog )?.label ?? step.type )
 		.join( ', then ' );
+	if ( ! flow.triggers.length ) {
+		/* translators: %s: action names. */
+		return sprintf( __( 'Done. Once something starts it: %s.', 'jetpack-flow-pkg' ), then );
+	}
 	return sprintf(
 		/* translators: 1: trigger names, 2: action names. */ __(
 			'Done. When %1$s, then %2$s.',
@@ -68,6 +72,8 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 	const [ openId, setOpenId ] = useState< string | null >( null );
 	// Whether the chat has led through any setup, which then deserves an ending.
 	const [ guided, setGuided ] = useState( false );
+	// A saved flow that lacks a trigger or action is off only because of that.
+	const [ wasDraft, setWasDraft ] = useState( false );
 	const setup = useSetup( flow, catalog );
 	const next = planning || saving ? undefined : setup.current;
 	const isFinished = guided && setup.isReady && ! planning;
@@ -114,7 +120,9 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 			.then( ( [ loadedCatalog, loadedFlow ] ) => {
 				setCatalog( loadedCatalog );
 				if ( loadedFlow ) {
-					setFlow( loadedFlow );
+					const isDraft = ! isComplete( loadedFlow );
+					setFlow( { ...loadedFlow, enabled: loadedFlow.enabled || isDraft } );
+					setWasDraft( isDraft );
 					setNameTouched( true );
 				}
 			} )
@@ -124,9 +132,9 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 	const triggerKey = flow.triggers.join();
 	const stepKey = flow.steps.map( step => step.type ).join();
 
-	// Name the flow once it has actions, until the user writes their own description.
+	// Name the flow once it has a trigger and actions, until the user writes their own description.
 	useEffect( () => {
-		if ( nameTouched || ! stepKey ) {
+		if ( nameTouched || ! triggerKey || ! stepKey ) {
 			return undefined;
 		}
 		let current = true;
@@ -217,25 +225,30 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 	const build = async () => {
 		const asked = prompt;
 		// A typed reply may answer the open question, unless it is about another place.
-		const question =
-			next?.kind === 'question' &&
-			( ! focus || isSame( focus, { kind: 'step', id: next.step_id } ) )
-				? { step: next.step_id, field: next.field }
-				: null;
+		let question: { step: string; field: string } | null = null;
+		if ( next?.kind === 'question' ) {
+			question = { step: next.step_id, field: next.field };
+		} else if ( next?.kind === 'half' ) {
+			question = { step: '', field: next.field };
+		}
+		if ( focus && ! ( question?.step && isSame( focus, { kind: 'step', id: question.step } ) ) ) {
+			question = null;
+		}
 		const controller = new AbortController();
 		planner.current = controller;
-		if ( question && next?.kind === 'question' ) {
+		if ( question && ( next?.kind === 'question' || next?.kind === 'half' ) ) {
 			say( 'assistant', next.question );
 		}
 		say( 'user', asked, about );
 		setPrompt( [] );
 		setPlanning( true );
 		try {
-			const named = question && ( await namedRecipient( question.step, question.field, asked ) );
+			const named =
+				question?.step && ( await namedRecipient( question.step, question.field, asked ) );
 			if ( controller.signal.aborted ) {
 				throw new Error( 'Stopped' );
 			}
-			if ( named ) {
+			if ( question && named ) {
 				fill( question.step, question.field, named.value );
 				return;
 			}
@@ -244,7 +257,7 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 			if ( ! planned ) {
 				say(
 					'assistant',
-					result.source === 'keywords' && flow.triggers.length
+					result.source === 'keywords' && ( flow.triggers.length || flow.steps.length )
 						? __(
 								'AI is unavailable, so I can only add triggers and actions that you pick from the suggestions while typing.',
 								'jetpack-flow-pkg'
@@ -264,7 +277,8 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 				const moved = nextFocus( focus, flow, planned );
 				setPicked( latest => ( isSame( latest, focus ) ? moved : latest ) );
 			} else {
-				setNameTouched( !! planned.name );
+				// The other half changes what the flow is about.
+				setNameTouched( !! planned.name && isComplete( planned ) );
 			}
 			say( 'assistant', describeFlow( planned, catalog as Catalog ) );
 			if ( result.source === 'keywords' ) {
@@ -293,7 +307,7 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 		setSaving( true );
 		setError( null );
 		try {
-			const saved = await saveFlow( flow );
+			const saved = await saveFlow( { ...flow, enabled: flow.enabled && isComplete( flow ) } );
 			if ( ! saved.missing?.length ) {
 				navigate( { href: '/flows' } );
 				return;
@@ -319,12 +333,16 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 	let saveLabel: string = __( 'Save', 'jetpack-flow-pkg' );
 	if ( saving ) {
 		saveLabel = __( 'Saving…', 'jetpack-flow-pkg' );
-	} else if ( ( flow.id === null || flow.missing?.length ) && flow.enabled ) {
+	} else if ( ! isComplete( flow ) ) {
+		saveLabel = __( 'Save as draft', 'jetpack-flow-pkg' );
+	} else if ( ( flow.id === null || wasDraft || flow.missing?.length ) && flow.enabled ) {
 		saveLabel = __( 'Save and enable', 'jetpack-flow-pkg' );
 	}
 
 	const canSave =
-		! saving && flow.triggers.length > 0 && flow.steps.length > 0 && ! repeatedTimes( flow ).length;
+		! saving &&
+		( flow.triggers.length > 0 || flow.steps.length > 0 ) &&
+		! repeatedTimes( flow ).length;
 
 	const loading = (
 		<Stack align="center" justify="center" className="jetpack-flow-loading">
@@ -332,14 +350,17 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 		</Stack>
 	);
 
-	const isAdding = ! flow.triggers.length || focus?.kind.startsWith( 'new_' );
+	const isAdding =
+		! ( flow.triggers.length || flow.steps.length ) || focus?.kind.startsWith( 'new_' );
+	let promptLabel: string = isAdding
+		? __( 'What should happen?', 'jetpack-flow-pkg' )
+		: __( 'What should change?', 'jetpack-flow-pkg' );
+	if ( ! focus && next?.kind === 'half' ) {
+		promptLabel = next.question;
+	}
 	const promptBox = (
 		<PromptBox
-			label={
-				isAdding
-					? __( 'What should happen?', 'jetpack-flow-pkg' )
-					: __( 'What should change?', 'jetpack-flow-pkg' )
-			}
+			label={ promptLabel }
 			about={ about ?? undefined }
 			onClearAbout={ () => setPicked( null ) }
 			value={ prompt }
@@ -391,7 +412,10 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 								onOpen={ setOpenId }
 								focus={ focus }
 								onFocus={ setPicked }
-								onChange={ setFlow }
+								onChange={ changed => {
+									setFlow( changed );
+									setGuided( guided || ( next?.kind === 'half' && isComplete( changed ) ) );
+								} }
 							/>
 						) : (
 							loading
@@ -402,7 +426,7 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 							messages={ messages }
 							next={ isFinished ? 'finished' : next?.key }
 							hint={
-								flow.triggers.length
+								flow.triggers.length || flow.steps.length
 									? __(
 											'Tell me what should change. To talk about one place only, pick a trigger, an action or a plus in the flow.',
 											'jetpack-flow-pkg'

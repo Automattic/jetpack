@@ -167,6 +167,21 @@ export function NextStep( {
 	}, [ isElsewhere, onReturn ] );
 
 	const content = () => {
+		if ( step.kind === 'half' ) {
+			return (
+				<>
+					<Text>{ step.question }</Text>
+					<Text variant="body-sm">
+						{ step.field === 'triggers'
+							? __( 'Tell me below, or pick a trigger in the flow.', 'jetpack-flow-pkg' )
+							: __( 'Tell me below, or pick an action in the flow.', 'jetpack-flow-pkg' ) }
+					</Text>
+					<Stack>
+						<Skip onClick={ onSkip } />
+					</Stack>
+				</>
+			);
+		}
 		if ( step.kind === 'plugin' ) {
 			return (
 				<PluginStep

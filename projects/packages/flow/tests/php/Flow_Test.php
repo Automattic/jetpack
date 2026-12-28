@@ -136,4 +136,29 @@ class Flow_Test extends BaseTestCase {
 			'body'     => '{"ok":true,"result":{"first_name":"Shop","username":"shop_bot"}}',
 		);
 	}
+
+	/**
+	 * A flow without a trigger is kept as a draft, and cannot be turned on.
+	 */
+	public function test_flow_without_trigger_stays_a_draft() {
+		wp_set_current_user( 1 );
+		$flow = Flow_Store::save(
+			array(
+				'enabled' => true,
+				'steps'   => array(
+					array(
+						'type'   => 'create_draft',
+						'config' => array( 'title' => 'Hi' ),
+					),
+				),
+			)
+		);
+		$this->assertFalse( $flow['enabled'] );
+		$this->assertSame( array( 'triggers' ), array_column( $flow['missing'], 'field' ) );
+		$this->assertNotSame( '', $flow['name'] );
+		$this->assertSame( '', $flow['problem'] );
+		$this->assertSame( array( 'create_draft' ), array_column( Flow_Store::get( $flow['id'] )['steps'], 'type' ) );
+		$this->assertInstanceOf( \WP_Error::class, Flow_Store::set_enabled( $flow['id'], true ) );
+		Flow_Store::delete( $flow['id'] );
+	}
 }

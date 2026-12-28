@@ -26,14 +26,14 @@ class Setup_Guide {
 	const NOT_ASKED = array( 'questions', 'query', 'plugin' );
 
 	/**
-	 * What is left to do, in the order to do it. Leaves out missing plugins, which the catalog tells about.
+	 * What is left to do, in the order to do it. Leaves out a missing plugin, trigger or action, which the dashboard sees by itself.
 	 *
 	 * @param mixed $flow Raw flow, saved or not.
 	 * @return array<int,array{kind:string,step_id:string,message:string,field?:string,question?:string,instructions?:array[],service?:string,url?:string,link?:string}>
 	 */
 	public static function steps( $flow ) {
 		$flow = Flow_Store::sanitize_one( $flow );
-		if ( ! $flow || ! $flow['steps'] ) {
+		if ( ! $flow ) {
 			return array();
 		}
 		$actions  = Catalog::actions();
@@ -43,7 +43,12 @@ class Setup_Guide {
 			$missing[ $item['step'] ][] = $item;
 		}
 
-		$todo = array_map( static fn( $item ) => self::note( '', $item['message'] ), $missing[0] ?? array() );
+		$todo = array();
+		foreach ( $missing[0] ?? array() as $item ) {
+			if ( '' === $item['field'] ) {
+				$todo[] = self::note( '', $item['message'] );
+			}
+		}
 		foreach ( $flow['steps'] as $i => $step ) {
 			$action = $actions[ $step['type'] ];
 			if ( self::needs_plugin( $action ) ) {

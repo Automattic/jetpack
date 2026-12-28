@@ -82,3 +82,6 @@ export function stepTitle( step: Step, catalog: Catalog, recipients: Recipients 
 			)
 		: action.label;
 }
+
+/** Whether a flow has both halves; without one of them it can only be a draft. */
+export const isComplete = ( flow: Flow ) => flow.triggers.length > 0 && flow.steps.length > 0;

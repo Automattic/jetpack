@@ -8,7 +8,7 @@ import { FlowPage } from '../../src/ui/components/flow-page';
 import { ProductIcon } from '../../src/ui/components/product-icon';
 import { TokenText } from '../../src/ui/components/token-text';
 import { baseOf } from '../../src/ui/schedules';
-import { actionOf, stepTitle, triggerOf } from '../../src/ui/shortcuts';
+import { actionOf, isComplete, stepTitle, triggerOf } from '../../src/ui/shortcuts';
 import { useRecipients } from '../../src/ui/use-recipients';
 import type { Recipients } from '../../src/ui/prompt';
 import type { Catalog, Flow } from '../../src/ui/types';
@@ -67,6 +67,7 @@ function StepsList( { flow, catalog, recipients }: SummaryProps< Catalog | null 
 
 	return (
 		<Stack direction="column" gap="xs" align="flex-start">
+			{ ! steps.length && __( 'No action yet', 'jetpack-flow-pkg' ) }
 			{ steps.map( step => {
 				const action = catalog ? actionOf( step, catalog ) : undefined;
 				return (
@@ -131,6 +132,7 @@ function FlowsStage() {
 				filterBy: { operators: [ 'isAny', 'isAll' ] },
 				render: ( { item } ) => (
 					<Stack direction="column" gap="xs" align="flex-start">
+						{ ! item.triggers.length && __( 'No trigger yet', 'jetpack-flow-pkg' ) }
 						{ item.triggers.map( id => {
 							const trigger = catalog ? triggerOf( id, item, catalog ) : undefined;
 							return (
@@ -162,16 +164,26 @@ function FlowsStage() {
 					if ( item.problem ) {
 						return 'problem';
 					}
+					if ( ! isComplete( item ) ) {
+						return 'draft';
+					}
 					return item.enabled ? 'enabled' : 'disabled';
 				},
 				elements: [
 					{ value: 'enabled', label: __( 'Enabled', 'jetpack-flow-pkg' ) },
 					{ value: 'disabled', label: __( 'Disabled', 'jetpack-flow-pkg' ) },
+					{ value: 'draft', label: __( 'Draft', 'jetpack-flow-pkg' ) },
 					{ value: 'problem', label: __( 'Needs attention', 'jetpack-flow-pkg' ) },
 				],
 				filterBy: { operators: [ 'is' ] },
-				render: ( { item } ) =>
-					item.problem ? (
+				render: ( { item } ) => {
+					let label: string = item.enabled
+						? __( 'Enabled', 'jetpack-flow-pkg' )
+						: __( 'Disabled', 'jetpack-flow-pkg' );
+					if ( ! isComplete( item ) ) {
+						label = __( 'Draft', 'jetpack-flow-pkg' );
+					}
+					return item.problem ? (
 						<Stack direction="column" gap="xs" align="flex-start">
 							<Badge intent="high">{ __( 'Needs attention', 'jetpack-flow-pkg' ) }</Badge>
 							<Text variant="body-sm">
@@ -179,12 +191,9 @@ function FlowsStage() {
 							</Text>
 						</Stack>
 					) : (
-						<Badge intent={ item.enabled ? 'stable' : 'draft' }>
-							{ item.enabled
-								? __( 'Enabled', 'jetpack-flow-pkg' )
-								: __( 'Disabled', 'jetpack-flow-pkg' ) }
-						</Badge>
-					),
+						<Badge intent={ item.enabled ? 'stable' : 'draft' }>{ label }</Badge>
+					);
+				},
 			},
 			{
 				id: 'modified',
@@ -207,6 +216,7 @@ function FlowsStage() {
 			{
 				id: 'toggle',
 				isPrimary: true,
+				isEligible: ( item: Flow ) => item.enabled || isComplete( item ),
 				label: ( items: Flow[] ) =>
 					items[ 0 ]?.enabled
 						? __( 'Disable', 'jetpack-flow-pkg' )

@@ -77,6 +77,8 @@ class Planner_Test extends BaseTestCase {
 			'action before trigger'        => array( '"Email a user" when "New comment"', array( 'comment_posted' ), array( 'email_user' ), array( 'comment_posted' ) ),
 			'several triggers'             => array( '"New comment" or "Form submitted" "Email a user"', array( 'comment_posted', 'form_submitted' ), array( 'email_user' ), array( 'comment_posted', 'form_submitted' ) ),
 			'action name is not a trigger' => array( '"Create a podcast episode" on every new comment', array(), array( 'podcast_create_episode' ), array( 'comment_posted' ) ),
+			'only a trigger'               => array( 'Every week', array(), array(), array( 'schedule_weekly' ) ),
+			'only an action'               => array( 'Email me', array(), array(), array(), array( 'email_user' ) ),
 			'unknown IDs are ignored'      => array( 'Email me about each comment', array( 'nope' ), array( 'nope' ), array( 'comment_posted' ), array( 'email_user' ) ),
 		);
 	}
@@ -98,6 +100,20 @@ class Planner_Test extends BaseTestCase {
 		$this->assertSame( 'keywords', $plan['source'] );
 		$this->assertSame( $expected, $plan['flows'][0]['triggers'] );
 		$this->assertSame( $steps ?? $actions, array_column( $plan['flows'][0]['steps'], 'type' ) );
+	}
+
+	/**
+	 * Without AI, the reply to what is missing fills only that half.
+	 */
+	public function test_fills_the_missing_half_without_ai() {
+		$flow = array( 'triggers' => array() ) + self::current();
+		$flow = Planner::plan( 'every week', array(), $flow )['flows'][0];
+		$this->assertSame( array( 'schedule_weekly' ), $flow['triggers'] );
+		$this->assertSame( array( 'webhook' ), array_column( $flow['steps'], 'type' ) );
+
+		$flow = Planner::plan( 'email me', array(), array( 'steps' => array() ) + self::current() )['flows'][0];
+		$this->assertSame( array( 'form_submitted' ), $flow['triggers'] );
+		$this->assertSame( array( 'email_user' ), array_column( $flow['steps'], 'type' ) );
 	}
 
 	/**

@@ -421,7 +421,7 @@ class REST_Controller {
 	}
 
 	/**
-	 * Suggest a short name for a flow: AI when available, else the first trigger's label.
+	 * Suggest a short name for a flow: AI when available, else its default name.
 	 *
 	 * @param WP_REST_Request $request Request.
 	 * @return \WP_REST_Response
@@ -432,7 +432,7 @@ class REST_Controller {
 		if ( $flow && $flow['steps'] ) {
 			$name = Planner::suggest_name( $flow );
 			if ( '' === $name ) {
-				$name = Triggers\Post_Triggers::label( $flow['triggers'][0], $flow, Catalog::trigger( $flow['triggers'][0] )['label'] );
+				$name = Flow_Store::default_name( $flow );
 			}
 		}
 		return rest_ensure_response( array( 'name' => $name ) );

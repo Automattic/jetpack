@@ -1,16 +1,40 @@
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
+import { __ } from '@wordpress/i18n';
 import { fetchIntegrations, fetchIntegrationStatus, fetchSetup } from './api';
 import { actionOf, triggerOf } from './shortcuts';
 import type { Catalog, Flow, Integration, PluginInfo, SetupItem } from './types';
 
 /** One thing that a flow needs from the person before it can run. */
 export type SetupStep = { key: string } & (
+	| { kind: 'half'; field: 'triggers' | 'steps'; question: string }
 	| { kind: 'plugin'; plugin: PluginInfo; labels: string[] }
 	| Extract< SetupItem, { kind: 'question' | 'note' } >
 	| ( Extract< SetupItem, { kind: 'connect' } > & { integration: Integration } )
 );
 
 const CHECK_DELAY = 300;
+
+/** The trigger or the first action, while the flow has only the other. */
+function missingHalf( { triggers, steps }: Flow ): SetupStep[] {
+	if ( ! triggers.length === ! steps.length ) {
+		return [];
+	}
+	return [
+		triggers.length
+			? {
+					key: 'half:steps',
+					kind: 'half',
+					field: 'steps',
+					question: __( 'What should be the first action?', 'jetpack-flow-pkg' ),
+				}
+			: {
+					key: 'half:triggers',
+					kind: 'half',
+					field: 'triggers',
+					question: __( 'What should trigger the flow?', 'jetpack-flow-pkg' ),
+				},
+	];
+}
 
 /** Plugins that the flow needs but the site lacks. */
 function missingPlugins( flow: Flow, catalog: Catalog ): SetupStep[] {
@@ -53,7 +77,7 @@ export function useSetup( flow: Flow, catalog: Catalog | null ) {
 	const requested = useRef( new Set< string >() );
 
 	useEffect( () => {
-		if ( ! catalog || ! flow.triggers.length || ! flow.steps.length ) {
+		if ( ! catalog || ! ( flow.triggers.length || flow.steps.length ) ) {
 			setChecked( null );
 			return undefined;
 		}
@@ -95,7 +119,9 @@ export function useSetup( flow: Flow, catalog: Catalog | null ) {
 		}
 	}, [ items, integrations ] );
 
-	const steps: SetupStep[] = catalog ? missingPlugins( flow, catalog ) : [];
+	const steps: SetupStep[] = catalog
+		? [ ...missingHalf( flow ), ...missingPlugins( flow, catalog ) ]
+		: [];
 	for ( const item of items ?? [] ) {
 		const configIn = ( { steps: list }: Flow ) =>
 			list.find( step => step.id === item.step_id )?.config;

@@ -60,7 +60,7 @@ export const planFlow = (
 				action,
 				connection,
 			} ) ),
-			...( flow.triggers.length ? { flow } : {} ),
+			...( flow.triggers.length || flow.steps.length ? { flow } : {} ),
 			...( focus ? { focus } : {} ),
 			...( question ? { question } : {} ),
 		},
