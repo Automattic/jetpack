@@ -11,20 +11,19 @@ import {
 	useState,
 } from '@wordpress/element';
 import { __, _x, sprintf } from '@wordpress/i18n';
-import { published } from '@wordpress/icons';
 import { store as noticesStore } from '@wordpress/notices';
 import {
 	Button,
 	Card,
 	Field,
 	Fieldset,
-	Icon,
 	Input,
 	Link,
 	Notice,
 	Radio,
 	RadioGroup,
 	Stack,
+	Text,
 	ValidityIndicator,
 } from '@wordpress/ui';
 /**
@@ -144,25 +143,35 @@ function ReplyToNudge( {
 		const href = `https://wordpress.com/domains/add/${ siteSlug }?redirect_to=${ encodeURIComponent(
 			window.location.href
 		) }`;
-		return createInterpolateElement(
-			__(
-				'Want replies at your own address, like hello@yoursite.com? <link>Get a domain</link>',
-				'jetpack-newsletter'
-			),
-			{ link: <Link href={ href } /> }
+		return (
+			<Text variant="body-sm" render={ <p /> }>
+				{ createInterpolateElement(
+					__(
+						'Want replies at your own address, like hello@yoursite.com? <link>Get a domain</link>',
+						'jetpack-newsletter'
+					),
+					{ link: <Link href={ href } /> }
+				) }
+			</Text>
 		);
 	}
 
 	// Email is sold on the registered domain; until WordPress.com sends it, the custom primary domain is the slug.
 	const domain = nudgeDomain || siteSlug;
 	const localPart = confirmedEmail.split( '@' )[ 0 ];
-	return createInterpolateElement(
-		sprintf(
-			/* translators: %s: a suggested email address on the site's own domain, e.g. hello@example.com. "Them" means newsletter replies, from the sentence before: "Confirmed. Replies go to this address." */
-			__( 'Prefer them at %s? <link>Add a mailbox</link>', 'jetpack-newsletter' ),
-			`${ localPart }@${ domain }`
-		),
-		{ link: <Link href={ `https://wordpress.com/email/${ domain }/purchase/${ siteSlug }` } /> }
+	return (
+		<Text variant="body-sm" render={ <p /> }>
+			{ createInterpolateElement(
+				sprintf(
+					/* translators: %s: a suggested email address on the site's own domain, e.g. hello@example.com. "Them" means newsletter replies, from the line before: "Confirmed. Replies go to this address." */
+					__( 'Prefer them at %s? <link>Add a mailbox</link>', 'jetpack-newsletter' ),
+					`${ localPart }@${ domain }`
+				),
+				{
+					link: <Link href={ `https://wordpress.com/email/${ domain }/purchase/${ siteSlug }` } />,
+				}
+			) }
+		</Text>
 	);
 }
 
@@ -506,18 +515,18 @@ export function EmailReplyToSettingsSection( {
 				</Notice.Root>
 			) }
 			{ ! pending && saved === 'custom' && isConfirmedInField && (
-				<p className="newsletter-reply-to__confirmed">
-					<Icon icon={ published } size={ 16 } />
-					<span>
-						<span>{ __( 'Confirmed. Replies go to this address.', 'jetpack-newsletter' ) }</span>{ ' ' }
-						<ReplyToNudge
-							// A saved custom address keeps its controls with the flag off; the upsell doesn't.
-							nudge={ ( scriptData?.customReplyToEnabled === true && status?.nudge ) || null }
-							nudgeDomain={ status?.nudge_domain ?? null }
-							confirmedEmail={ confirmedEmail }
-						/>
-					</span>
-				</p>
+				<>
+					<ValidityIndicator
+						type="valid"
+						message={ __( 'Confirmed. Replies go to this address.', 'jetpack-newsletter' ) }
+					/>
+					<ReplyToNudge
+						// A saved custom address keeps its controls with the flag off; the upsell doesn't.
+						nudge={ ( scriptData?.customReplyToEnabled === true && status?.nudge ) || null }
+						nudgeDomain={ status?.nudge_domain ?? null }
+						confirmedEmail={ confirmedEmail }
+					/>
+				</>
 			) }
 		</Stack>
 	);
