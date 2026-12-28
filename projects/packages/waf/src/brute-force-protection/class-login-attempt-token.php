@@ -112,6 +112,16 @@ class Brute_Force_Protection_Login_Attempt_Token {
 	}
 
 	/**
+	 * Drop every outstanding token for the current IP.
+	 */
+	public function drop_all() {
+		$transient_name = $this->transient_name();
+		if ( $transient_name ) {
+			$this->protection->delete_transient( $transient_name );
+		}
+	}
+
+	/**
 	 * Get the slot for the current IP's outstanding tokens.
 	 *
 	 * @return string|false

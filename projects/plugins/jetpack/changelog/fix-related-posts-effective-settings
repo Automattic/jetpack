@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Related Posts: Fix the block failing to display when Related Posts is enabled by default.

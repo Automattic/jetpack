@@ -212,7 +212,8 @@ export function FeatureItem( {
 		state.control.kind === 'module' &&
 		! getForcedReason( state ) &&
 		Boolean( getProtectPageUrl( state.control.module.module ) );
-	const statusLabel = migration ? null : getFeatureStatusLabel( state, linksToProtect );
+	// No badge for a plan lock: its note and disabled control already say it is off, and why.
+	const statusLabel = migration || locked ? null : getFeatureStatusLabel( state, linksToProtect );
 	// A card with details keeps its manage link in the modal; the stretched title would cover one here.
 	// A migration notice says the legacy settings no longer apply, so it gets no link either.
 	const settingsUrl =
@@ -230,6 +231,7 @@ export function FeatureItem( {
 			className={ clsx( styles[ 'feature-item' ], className, {
 				[ styles[ 'feature-item--static' ] ]: ! onOpen,
 				[ styles[ 'feature-item--connect' ] ]: ! state.pending && offersConnect( state ),
+				[ styles[ 'feature-item--stacked' ] ]: state.control.kind === 'free-product',
 			} ) }
 			data-feature={ feature.slug }
 		>

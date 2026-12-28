@@ -316,7 +316,7 @@ Options are:
 - `include`: Filter modules to only include those matching this [condition](https://webpack.js.org/configuration/module/#condition).
 - `exclude`: Filter modules to exclude those matching this [condition](https://webpack.js.org/configuration/module/#condition).
 - `includeNodeModules`: An array of module name prefixes to transpile. Usually each name should end with a `/`, as just "foo" would match "foobar" too.
-- `threadOpts`: Options to pass to [thread-loader](https://webpack.js.org/loaders/thread-loader/).
+- `threadOpts`: Options to pass to [thread-loader](https://github.com/webpack/thread-loader).
 - `babelOpts`: Options to pass to [babel-loader](https://www.npmjs.com/package/babel-loader). Note that the following defaults are applied:
   - `babelrc`: `false`.
   - `cacheDirectory`: `path.resolve( '.cache/babel` )`.

@@ -190,6 +190,22 @@ describe( 'useAnalytics', () => {
 		} );
 	} );
 
+	it( 'reports the connection status when the event fires, not at first render', () => {
+		connectionActions().setConnectionStatus( { isRegistered: false, isUserConnected: false } );
+		const { result } = renderHook( () => useAnalytics() );
+
+		// Registration succeeds, then the hand-off fails on the same click.
+		act( () => {
+			connectionActions().setConnectionStatus( { isRegistered: true } );
+		} );
+		result.current.recordEvent( 'jetpack_connection_registration_error' );
+
+		expect( mockRecordEvent.mock.calls[ 0 ][ 1 ] ).toMatchObject( {
+			is_site_connected: true,
+			is_user_connected: false,
+		} );
+	} );
+
 	// The connection package's initial state lists `{ name, slug }`; Backup's page keys them by slug.
 	it.each( [
 		[

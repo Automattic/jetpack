@@ -194,15 +194,6 @@ class Paypal_Payment_Buttons_Test extends TestCase {
 		$this->assertTrue( $flags[ PayPal_Payment_Buttons::SANDBOX_FLAG ] );
 	}
 
-	public function test_register_rest_routes_registers_nothing_while_the_flag_is_off() {
-		PayPal_Payment_Buttons::register_feature_flags();
-
-		$routes = $this->build_rest_routes();
-
-		$this->assertArrayNotHasKey( '/wpcom/v2/paypal/connection', $routes );
-		$this->assertArrayNotHasKey( '/wpcom/v2/paypal/buttons', $routes );
-	}
-
 	public function test_register_rest_routes_registers_the_routes_while_the_flag_is_on() {
 		PayPal_Payment_Buttons::register_feature_flags();
 		add_filter( self::FLAG_FILTER, '__return_true' );
@@ -211,6 +202,24 @@ class Paypal_Payment_Buttons_Test extends TestCase {
 
 		$this->assertArrayHasKey( '/wpcom/v2/paypal/connection', $routes );
 		$this->assertArrayHasKey( '/wpcom/v2/paypal/buttons', $routes );
+	}
+
+	/**
+	 * On WordPress.com the flag can turn on after the routes are registered.
+	 */
+	public function test_a_flag_turned_on_after_the_routes_are_registered_opens_them() {
+		PayPal_Payment_Buttons::register_feature_flags();
+		add_filter( self::FLAG_FILTER, '__return_false' );
+		$this->build_rest_routes();
+
+		remove_filter( self::FLAG_FILTER, '__return_false' );
+		add_filter( self::FLAG_FILTER, '__return_true' );
+		$this->log_in( 'administrator' );
+		$response = rest_get_server()->dispatch( new \WP_REST_Request( 'GET', '/wpcom/v2/paypal/connection' ) );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( '/wpcom/v2/paypal/connection', $response->get_matched_route() );
+		$this->assertArrayHasKey( 'partner_attribution_id', $response->get_data() );
 	}
 
 	/**
@@ -246,6 +255,72 @@ class Paypal_Payment_Buttons_Test extends TestCase {
 
 		$this->assertSame( 2, substr_count( $html, 'id="paypal-container-LEGACYTWICE"' ) );
 		$this->assertSame( 2, $this->count_render_calls( 'LEGACYTWICE' ) );
+	}
+
+	/**
+	 * Data provider for valid hosted button ids, as the editor has saved them.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_valid_hosted_button_ids() {
+		return array(
+			'plain'                  => array( 'AB-12_cd' ),
+			'padded with whitespace' => array( " AB-12_cd \n" ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_valid_hosted_button_ids
+	 *
+	 * @param string $hosted_button_id The saved id.
+	 */
+	#[DataProvider( 'provide_valid_hosted_button_ids' )]
+	public function test_a_legacy_single_button_posts_to_its_paypal_payment_page( $hosted_button_id ) {
+		$html = PayPal_Payment_Buttons::render_block(
+			array(
+				'buttonType'     => 'single',
+				'buttonText'     => 'Pay',
+				'hostedButtonId' => $hosted_button_id,
+			),
+			''
+		);
+
+		$this->assertStringContainsString( 'action="https://www.paypal.com/ncp/payment/AB-12_cd?at_code=', $html );
+		$this->assertStringContainsString( 'class="pp-AB-12_cd"', $html );
+	}
+
+	/**
+	 * Data provider for hosted button ids that do not match PayPal's id format.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_invalid_hosted_button_ids() {
+		return array(
+			'css breakout'   => array( 'x{}body{background:red!important}.y' ),
+			'path traversal' => array( '../../signin' ),
+			'space'          => array( 'ABC 123' ),
+			'semicolon'      => array( 'ABC;123' ),
+			'non-string'     => array( array( 'ABC123' ) ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_invalid_hosted_button_ids
+	 *
+	 * @param mixed $hosted_button_id The invalid id.
+	 */
+	#[DataProvider( 'provide_invalid_hosted_button_ids' )]
+	public function test_a_legacy_single_button_with_an_invalid_hosted_button_id_renders_nothing( $hosted_button_id ) {
+		$html = PayPal_Payment_Buttons::render_block(
+			array(
+				'buttonType'     => 'single',
+				'buttonText'     => 'Pay',
+				'hostedButtonId' => $hosted_button_id,
+			),
+			''
+		);
+
+		$this->assertEmpty( $html );
 	}
 
 	/**
@@ -3076,18 +3151,21 @@ class Paypal_Payment_Buttons_Test extends TestCase {
 	// --- Tracks events ---
 
 	/**
-	 * Log a viewer in.
+	 * Log a user in, a viewer by default.
 	 *
+	 * @param string $role The user's role.
 	 * @return int The user id.
 	 */
-	private function log_in() {
-		$user_id = username_exists( 'testviewer_payment_buttons' );
+	private function log_in( $role = 'subscriber' ) {
+		$user_login = "test{$role}_payment_buttons";
+
+		$user_id = username_exists( $user_login );
 		if ( ! $user_id ) {
 			$user_id = wp_insert_user(
 				array(
-					'user_login' => 'testviewer_payment_buttons',
+					'user_login' => $user_login,
 					'user_pass'  => wp_generate_password(),
-					'role'       => 'subscriber',
+					'role'       => $role,
 				)
 			);
 		}

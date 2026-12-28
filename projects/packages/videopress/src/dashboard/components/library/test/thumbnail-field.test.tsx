@@ -21,6 +21,7 @@ jest.mock( '../../../hooks/use-processing-progress', () => ( {
 
 const makeActions = ( overrides: Partial< UploadActions > = {} ): UploadActions => ( {
 	promoteLocal: jest.fn(),
+	cancelUpload: jest.fn(),
 	retryUpload: jest.fn(),
 	openVideoDetails: jest.fn(),
 	...overrides,
@@ -99,6 +100,35 @@ describe( 'ThumbnailField — grid Details access', () => {
 		} finally {
 			unsetSimpleSite();
 		}
+	} );
+
+	it( 'cancels an upload that is still sending bytes, but not one that is finishing', async () => {
+		const actions = makeActions();
+		const { unmount } = renderField(
+			<ThumbnailField
+				item={ item( {
+					id: 'upload-9',
+					type: 'local',
+					upload: { status: 'uploading', progress: 30 },
+				} ) }
+			/>,
+			actions
+		);
+		await userEvent.click( screen.getByRole( 'button', { name: 'Cancel' } ) );
+		expect( actions.cancelUpload ).toHaveBeenCalledWith( 'upload-9' );
+		unmount();
+
+		renderField(
+			<ThumbnailField
+				item={ item( {
+					id: 'upload-10',
+					type: 'local',
+					upload: { status: 'uploading', progress: 100 },
+				} ) }
+			/>,
+			actions
+		);
+		expect( screen.queryByRole( 'button', { name: 'Cancel' } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'offers Retry for a failed upload', async () => {

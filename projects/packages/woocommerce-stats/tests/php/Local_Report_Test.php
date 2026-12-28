@@ -1,6 +1,6 @@
 <?php
 /**
- * Tests for `orders.by_date` served from core's revenue stats.
+ * Tests for the reports served from core's stats routes.
  *
  * @package automattic/jetpack-woocommerce-stats
  */
@@ -9,12 +9,16 @@ namespace Automattic\Jetpack\WooCommerceStats;
 
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\WooCommerceStats\Report_Execution\Core_Customer_Stats_Handler;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Core_Report_Handler;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Core_Revenue_Stats_Handler;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Default_Reports;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Local_Report_Provider;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Provider_Setting;
+use Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Capability;
+use Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Definition;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Executor;
+use Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Handler;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Report_Registry;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -28,6 +32,7 @@ use WP_REST_Server;
 /**
  * Each test runs in its own process, since the WooCommerce stubs can't be unloaded.
  *
+ * @covers \Automattic\Jetpack\WooCommerceStats\Report_Execution\Core_Customer_Stats_Handler
  * @covers \Automattic\Jetpack\WooCommerceStats\Report_Execution\Core_Report_Handler
  * @covers \Automattic\Jetpack\WooCommerceStats\Report_Execution\Core_Revenue_Stats_Handler
  * @covers \Automattic\Jetpack\WooCommerceStats\Report_Execution\Local_Report_Provider
@@ -37,6 +42,7 @@ use WP_REST_Server;
  * @runTestsInSeparateProcesses
  * @preserveGlobalState disabled
  */
+#[CoversClass( Core_Customer_Stats_Handler::class )]
 #[CoversClass( Core_Report_Handler::class )]
 #[CoversClass( Core_Revenue_Stats_Handler::class )]
 #[CoversClass( Local_Report_Provider::class )]
@@ -49,7 +55,7 @@ class Local_Report_Test extends BaseTestCase {
 	/**
 	 * Fields the local handler serves.
 	 */
-	const FIELDS = 'orders_no,orders_value_net,orders_value_gross,total_sales,average_order_value,avg_items,coupons,refunds';
+	const FIELDS = 'orders_no,orders_value_net,orders_value_gross,total_sales,average_order_value,avg_items,coupons,refunds,total_items';
 
 	/**
 	 * Query params of each request that reached core.
@@ -123,6 +129,7 @@ class Local_Report_Test extends BaseTestCase {
 				'avg_items'           => '1.5',
 				'coupons'             => '4',
 				'refunds'             => '5',
+				'total_items'         => '6',
 				'date_start'          => '2026-10-01T00:00:00+00:00',
 				'date_end'            => '2026-10-02T23:59:59+00:00',
 			),
@@ -138,7 +145,7 @@ class Local_Report_Test extends BaseTestCase {
 		);
 		$this->assertNull( $data['data'][1]['average_order_value'] );
 		$this->assertNull( $data['data'][1]['avg_items'] );
-		$this->assertContains( 'total_items', $data['unsupported_fields'] );
+		$this->assertContains( 'total_items_refunded', $data['unsupported_fields'] );
 		$this->assertSame( 'local', $response->get_headers()['X-Jetpack-Report-Provider'] );
 		$this->assertSame( array(), $this->wpcom_requests );
 	}
@@ -164,6 +171,7 @@ class Local_Report_Test extends BaseTestCase {
 		$this->assertSame( $status, $response->get_status() );
 		if ( 422 === $status ) {
 			$this->assertSame( 'too_many_intervals', $response->get_data()['code'] );
+			$this->assertSame( 'source', $response->get_data()['data']['refusal'] );
 		}
 		$this->assertCount( $requests, $this->core_queries );
 	}
@@ -292,12 +300,13 @@ class Local_Report_Test extends BaseTestCase {
 	/**
 	 * @dataProvider data_unready_sites
 	 *
-	 * @param string $site   What the site lacks.
-	 * @param int    $status Expected status.
-	 * @param string $code   Expected error code.
+	 * @param string      $site    What the site lacks.
+	 * @param int         $status  Expected status.
+	 * @param string      $code    Expected error code.
+	 * @param string|null $refusal Expected refusal, null for an error that is not one.
 	 */
 	#[DataProvider( 'data_unready_sites' )]
-	public function test_answers_when_local_data_cannot_be_served( $site, $status, $code ) {
+	public function test_answers_when_local_data_cannot_be_served( $site, $status, $code, $refusal ) {
 		if ( 'analytics off' === $site ) {
 			$GLOBALS['woocommerce_stats_mock_analytics_off'] = true;
 		} elseif ( 'no core route' === $site ) {
@@ -331,19 +340,74 @@ class Local_Report_Test extends BaseTestCase {
 
 		$this->assertSame( $status, $response->get_status() );
 		$this->assertSame( $code, $response->get_data()['code'] );
+		$this->assertSame( $refusal, $response->get_data()['data']['refusal'] ?? null );
 		$this->assertSame( array(), $this->core_queries );
 	}
 
 	/**
-	 * @return array<string, array{0: string, 1: int, 2: string}>
+	 * @return array<string, array{0: string, 1: int, 2: string, 3: string|null}>
 	 */
 	public static function data_unready_sites() {
 		return array(
-			'analytics off'                        => array( 'analytics off', 503, 'local_unavailable' ),
-			'no core route'                        => array( 'no core route', 503, 'local_unavailable' ),
-			'an older WooCommerce'                 => array( 'an older WooCommerce', 503, 'local_unavailable' ),
-			'a reader without the WooCommerce cap' => array( 'a reader without the WooCommerce cap', 403, 'woocommerce_rest_cannot_view' ),
+			'analytics off'                        => array( 'analytics off', 503, 'local_unavailable', 'source' ),
+			'no core route'                        => array( 'no core route', 503, 'local_unavailable', 'source' ),
+			'an older WooCommerce'                 => array( 'an older WooCommerce', 503, 'local_unavailable', 'source' ),
+			'a reader without the WooCommerce cap' => array( 'a reader without the WooCommerce cap', 403, 'woocommerce_rest_cannot_view', null ),
 		);
+	}
+
+	/**
+	 * The story mocks read what the store serves from this file, so a change here reaches them.
+	 */
+	public function test_serves_the_reports_the_story_mocks_serve_locally() {
+		$reports  = wp_json_file_decode( dirname( __DIR__ ) . '/fixtures/local-reports.json', array( 'associative' => true ) );
+		$registry = new class() extends Report_Registry {
+			/**
+			 * What each local handler declares, by report id.
+			 *
+			 * @var array<string, array|null>
+			 */
+			public $local = array();
+
+			/**
+			 * The route of each report, by report id.
+			 *
+			 * @var array<string, string>
+			 */
+			public $routes = array();
+
+			/**
+			 * Notes the handlers of the `local` provider.
+			 *
+			 * @param string         $report_id Report id.
+			 * @param string         $provider  Provider name.
+			 * @param Report_Handler $handler   The handler.
+			 */
+			public function register_handler( $report_id, $provider, Report_Handler $handler ) {
+				if ( 'local' === $provider ) {
+					// @phan-suppress-next-line PhanAccessMethodInternal -- The test checks the handler's own declaration.
+					$this->local[ $report_id ] = $handler instanceof Report_Capability ? $handler->get_capability() : null;
+				}
+			}
+
+			/**
+			 * Notes the route of a report.
+			 *
+			 * @param Report_Definition $definition The report.
+			 */
+			public function register_report( Report_Definition $definition ) {
+				$this->routes[ $definition->id ] = $definition->routes[0];
+			}
+		};
+		Default_Reports::register( $registry );
+
+		$served = array();
+		foreach ( $registry->local as $report_id => $capability ) {
+			$served[ $registry->routes[ $report_id ] ] = $capability;
+		}
+		ksort( $served );
+
+		$this->assertSame( $served, $reports );
 	}
 
 	public function test_a_request_without_provider_still_goes_to_wordpress_com() {
@@ -417,31 +481,182 @@ class Local_Report_Test extends BaseTestCase {
 		$this->assertSame( array(), $this->wpcom_requests );
 	}
 
-	/**
-	 * Stand-in for core's revenue stats route, with its capability check.
-	 */
-	public function register_core_route() {
-		register_rest_route(
-			'wc-analytics',
-			'/reports/revenue/stats',
+	public function test_merges_the_customer_counts_of_each_run_by_interval() {
+		update_option( 'timezone_string', 'America/New_York' );
+		$first_hour  = array( '2026-11-01 00:00:00', '2026-11-01 00:59:59' );
+		$second_hour = array( '2026-11-01 01:00:00', '2026-11-01 01:59:59' );
+		$third_hour  = array( '2026-11-01 02:00:00', '2026-11-01 02:59:59' );
+		// Core lists the repeated hour once when it has orders, and twice when it has none.
+		$this->core_pages = array(
+			$this->customers_page( 3, array( array( $first_hour, 1 ), array( $second_hour, 0 ), array( $second_hour, 0 ), array( $third_hour, 2 ) ) ),
+			$this->customers_page( 7, array( array( $first_hour, 1 ), array( $second_hour, 4 ), array( $third_hour, 3 ) ) ),
+		);
+
+		$response = $this->get_local(
 			array(
-				'methods'             => 'GET',
-				'callback'            => array( $this, 'answer_as_core' ),
-				'permission_callback' => function () {
-					return current_user_can( 'view_woocommerce_reports' ) ? true : new \WP_Error( 'woocommerce_rest_cannot_view', 'Sorry, you cannot list resources.', array( 'status' => 403 ) );
-				},
+				'report_fields' => 'new_customers,returning_customers,total_customers',
+				'from'          => '2026-11-01T00:00:00',
+				'to'            => '2026-11-01T02:59:59',
+				'interval'      => 'hour',
+			),
+			'customers/by-date'
+		);
+		$data     = $response->get_data();
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame(
+			array(
+				'new_customers'       => '3',
+				'total_customers'     => '7',
+				'date_start'          => '2026-11-01T00:00:00-04:00',
+				'date_end'            => '2026-11-01T02:59:59-05:00',
+				'returning_customers' => '4',
+			),
+			$data['summary']
+		);
+		$this->assertSame(
+			array(
+				array( '2026-11-01 00', '1', '0', '1' ),
+				array( '2026-11-01 01', '0', '4', '4' ),
+				array( '2026-11-01 02', '2', '1', '3' ),
+			),
+			array_map(
+				static fn( $row ) => array( $row['time_interval'], $row['new_customers'], $row['returning_customers'], $row['total_customers'] ),
+				$data['data']
 			)
 		);
+		$this->assertContains( 'new_customer_sales', $data['unsupported_fields'] );
+		$this->assertNotContains( 'new_customers', $data['unsupported_fields'] );
+		$this->assertSame( 'customers.by_date@1', $response->get_headers()['X-Jetpack-Report-Contract'] );
+	}
+
+	/**
+	 * @dataProvider data_returning_customers
+	 *
+	 * @param array       $new_totals Core's totals for the new customers.
+	 * @param array       $all_totals Core's totals for every customer.
+	 * @param string|null $returning  The returning customers expected, or null for a refused answer.
+	 */
+	#[DataProvider( 'data_returning_customers' )]
+	public function test_takes_returning_customers_as_those_who_are_not_new( array $new_totals, array $all_totals, $returning ) {
+		$this->core_pages = array(
+			array( 'totals' => $new_totals ) + $this->customers_page( 0 ),
+			array( 'totals' => $all_totals ) + $this->customers_page( 0 ),
+		);
+
+		$response = $this->get_local( array( 'report_fields' => 'returning_customers' ), 'customers/by-date' );
+		$data     = $response->get_data();
+
+		$this->assertSame( null === $returning ? 502 : 200, $response->get_status() );
+		$this->assertSame( $returning, $data['summary']['returning_customers'] ?? null );
+	}
+
+	/**
+	 * @return array<string, array{0: array, 1: array, 2: string|null}>
+	 */
+	public static function data_returning_customers() {
+		return array(
+			'a first and a repeat order in the period' => array( array( 'total_customers' => 1 ), array( 'total_customers' => 1 ), '0' ),
+			'only a refund in the period'              => array( array( 'total_customers' => 0 ), array( 'total_customers' => 0 ), '0' ),
+			'no count of new customers'                => array( array(), array( 'total_customers' => 4 ), null ),
+			'no count of all customers'                => array( array( 'total_customers' => 4 ), array(), null ),
+		);
+	}
+
+	/**
+	 * @dataProvider data_customer_runs
+	 *
+	 * @param string $fields The `report_fields` param.
+	 * @param array  $runs   The `customer_type` of each request core should get, null for none.
+	 */
+	#[DataProvider( 'data_customer_runs' )]
+	public function test_runs_core_only_for_the_customer_counts_asked_for( $fields, array $runs ) {
+		$this->core_pages = array_fill( 0, 2, $this->customers_page( 1 ) );
+
+		$response = $this->get_local( array( 'report_fields' => $fields ), 'customers/by-date' );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( $runs, array_map( static fn( $query ) => $query['customer_type'] ?? null, $this->core_queries ) );
+		$this->assertSame( array_fill( 0, count( $runs ), 'none' ), array_column( $this->core_queries, 'refunds' ) );
+	}
+
+	/**
+	 * @return array<string, array{0: string, 1: array}>
+	 */
+	public static function data_customer_runs() {
+		return array(
+			'both types'         => array( 'new_customers,returning_customers', array( 'new', null ) ),
+			'only the returning' => array( 'returning_customers', array( 'new', null ) ),
+			'only the new'       => array( 'new_customers', array( 'new' ) ),
+			'only the total'     => array( 'total_customers', array( null ) ),
+		);
+	}
+
+	public function test_gives_orders_stats_the_date_type_its_route_drops() {
+		update_option( 'woocommerce_date_type', 'date_created' );
+		$this->core_pages = array( $this->customers_page( 1 ) );
+
+		$this->get_local(
+			array(
+				'report_fields' => 'total_customers',
+				'date_type'     => 'completed',
+			),
+			'customers/by-date'
+		);
+
+		$this->assertSame( 'date_completed', $this->core_queries[0]['date_type'] );
+		$this->assertFalse( has_filter( 'woocommerce_analytics_orders_stats_query_args' ) );
+	}
+
+	/**
+	 * Stand-ins for core's revenue and orders stats routes, with their capability check.
+	 */
+	public function register_core_route() {
+		foreach ( array( 'revenue', 'orders' ) as $report ) {
+			register_rest_route(
+				'wc-analytics',
+				"/reports/{$report}/stats",
+				array(
+					'methods'             => 'GET',
+					'callback'            => array( $this, "answer_as_core_{$report}" ),
+					'permission_callback' => function () {
+						return current_user_can( 'view_woocommerce_reports' ) ? true : new \WP_Error( 'woocommerce_rest_cannot_view', 'Sorry, you cannot list resources.', array( 'status' => 403 ) );
+					},
+				)
+			);
+		}
+	}
+
+	/**
+	 * Answer the revenue stats route.
+	 *
+	 * @param WP_REST_Request $request The core request.
+	 * @return WP_REST_Response
+	 */
+	public function answer_as_core_revenue( WP_REST_Request $request ) {
+		return $this->answer_as_core( $request->get_query_params() );
+	}
+
+	/**
+	 * Answer the orders stats route, which leaves `date_type` out of the query args it filters.
+	 *
+	 * @param WP_REST_Request $request The core request.
+	 * @return WP_REST_Response
+	 */
+	public function answer_as_core_orders( WP_REST_Request $request ) {
+		$args = array_diff_key( $request->get_query_params(), array( 'date_type' => true ) );
+
+		return $this->answer_as_core( apply_filters( 'woocommerce_analytics_orders_stats_query_args', $args ) );
 	}
 
 	/**
 	 * Answer the next core page, and record the query.
 	 *
-	 * @param WP_REST_Request $request The core request.
+	 * @param array $query Query args core reads.
 	 * @return WP_REST_Response
 	 */
-	public function answer_as_core( WP_REST_Request $request ) {
-		$this->core_queries[] = $request->get_query_params();
+	private function answer_as_core( array $query ) {
+		$this->core_queries[] = $query;
 		$page                 = $this->core_pages[ count( $this->core_queries ) - 1 ];
 
 		$response = new WP_REST_Response(
@@ -468,7 +683,7 @@ class Local_Report_Test extends BaseTestCase {
 
 		return array(
 			'response' => array( 'code' => 200 ),
-			'body'     => '{"summary":{"orders_no":"2","orders_value_net":"1","orders_value_gross":"1","total_sales":"1","average_order_value":"1","avg_items":"1","coupons":"0","refunds":"0"},"data":[]}',
+			'body'     => '{"summary":{"orders_no":"2","orders_value_net":"1","orders_value_gross":"1","total_sales":"1","average_order_value":"1","avg_items":"1","coupons":"0","refunds":"0","total_items":"0"},"data":[]}',
 			'headers'  => array(),
 		);
 	}
@@ -495,6 +710,33 @@ class Local_Report_Test extends BaseTestCase {
 				$intervals
 			),
 			'pages'     => $pages,
+		);
+	}
+
+	/**
+	 * A page of core's orders stats by hour, with only the distinct customers.
+	 *
+	 * @param int   $total Customers of the period.
+	 * @param array $hours Each `[ [ date_start, date_end ], customers ]`.
+	 * @return array
+	 */
+	private function customers_page( $total, array $hours = array() ) {
+		return array(
+			'totals'    => array( 'total_customers' => $total ),
+			'intervals' => array_map(
+				static function ( $hour ) {
+					list( $dates, $customers ) = $hour;
+
+					return array(
+						'interval'   => substr( $dates[0], 0, 13 ),
+						'date_start' => $dates[0],
+						'date_end'   => $dates[1],
+						'subtotals'  => array( 'total_customers' => $customers ),
+					);
+				},
+				$hours
+			),
+			'pages'     => 1,
 		);
 	}
 
@@ -534,12 +776,13 @@ class Local_Report_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Read `orders/by-date` from the local provider: October 2026 by day, the served fields, unless replaced.
+	 * Read a report from the local provider: October 2026 by day, the served orders fields, unless replaced.
 	 *
-	 * @param array $params Params replacing the defaults; null removes one.
+	 * @param array  $params Params replacing the defaults; null removes one.
+	 * @param string $route  Route below `analytics/reports/`.
 	 * @return WP_REST_Response
 	 */
-	private function get_local( array $params = array() ) {
+	private function get_local( array $params = array(), $route = 'orders/by-date' ) {
 		return $this->get_report(
 			$params + array(
 				'provider'      => 'local',
@@ -547,18 +790,20 @@ class Local_Report_Test extends BaseTestCase {
 				'from'          => '2026-10-01T00:00:00',
 				'to'            => '2026-10-02T23:59:59',
 				'interval'      => 'day',
-			)
+			),
+			$route
 		);
 	}
 
 	/**
-	 * Read `orders/by-date` through the proxy.
+	 * Read a report through the proxy.
 	 *
-	 * @param array $params Query params; null removes one.
+	 * @param array  $params Query params; null removes one.
+	 * @param string $route  Route below `analytics/reports/`.
 	 * @return WP_REST_Response
 	 */
-	private function get_report( array $params ) {
-		$request = new WP_REST_Request( 'GET', '/' . Api_Proxy_Controller::REST_NAMESPACE . '/proxy/v2/analytics/reports/orders/by-date' );
+	private function get_report( array $params, $route = 'orders/by-date' ) {
+		$request = new WP_REST_Request( 'GET', '/' . Api_Proxy_Controller::REST_NAMESPACE . '/proxy/v2/analytics/reports/' . $route );
 		$request->set_query_params( array_filter( $params, static fn( $value ) => null !== $value ) );
 
 		return rest_get_server()->dispatch( $request );

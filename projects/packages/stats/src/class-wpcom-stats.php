@@ -51,6 +51,11 @@ class WPCOM_Stats {
 	const REQUEST_TIMEOUT = 20;
 
 	/**
+	 * Code WordPress.com refuses data with when the site's plan does not cover it.
+	 */
+	private const PLAN_REFUSAL_CODE = 'jetpack_stats_requires_plan';
+
+	/**
 	 * The stats resource to fetch results for.
 	 *
 	 * @var string
@@ -851,6 +856,10 @@ class WPCOM_Stats {
 			}
 			// WordPress.com says why it refused, e.g. that the site's plan does not include a report.
 			$message = is_array( $data ) && is_string( $data['message'] ?? null ) && '' !== $data['message'] ? $data['message'] : 'Failed to fetch Stats from WPCOM';
+			if ( is_array( $data ) && self::PLAN_REFUSAL_CODE === $error_code ) {
+				$refusal = is_array( $data['data'] ?? null ) ? $data['data'] : array();
+				return new WP_Error( $error_code, $message, array_merge( $refusal, array( 'status' => $response_code ) ) );
+			}
 			return new WP_Error( 'stats_error', $message, array( 'status' => $response_code ) );
 		}
 

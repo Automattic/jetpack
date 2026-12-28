@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo } from 'react';
 import { getSubpage } from '../../../../../../_inc/runtime-contract';
-import { navigateOnBoostPage, settingsUrl } from '$lib/modern/routes';
+import { boostPageUrl, navigateOnBoostPage, settingsUrl } from '$lib/modern/routes';
 import type { Subpage } from '../../../../../../_inc/runtime-contract';
 import type { ReactNode } from 'react';
 
@@ -43,7 +43,7 @@ export function ModernNavigationProvider( { children }: { children: ReactNode } 
 					replace,
 					stillWants: () => ! from || getSubpage( window.location.hash ) === from,
 				} ),
-			settingsHref: settingsUrl(),
+			settingsHref: settingsUrl( boostPageUrl() ),
 		} ),
 		[]
 	);

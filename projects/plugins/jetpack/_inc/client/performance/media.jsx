@@ -71,17 +71,12 @@ class Media extends Component {
 		const shouldDisplayStorage =
 			hasVideoPressFeature && ! hasVideoPressUnlimitedStorage && null !== videoPressStorageUsed;
 
-		const bannerText =
-			! hasVideoPressFeature && null !== videoPressStorageUsed && 0 === videoPressStorageUsed
-				? __(
-						'1 free video available. Upgrade now to unlock more videos and 1TB of storage.',
-						'jetpack'
-					)
-				: __(
-						'You have used your free video. Upgrade now to unlock more videos and 1TB of storage.',
-						'jetpack',
-						/* dummy arg to avoid bad minification */ 0
-					);
+		// The free plan hosts 5 videos. The storage used can't tell how many of them are left, so
+		// the banner names the plan rather than a count.
+		const bannerText = __(
+			'The free plan includes 5 videos. Delete one to open a slot, or upgrade now to unlock more videos and 1TB of storage.',
+			'jetpack'
+		);
 
 		const videoPressSettings = (
 			<SettingsGroup

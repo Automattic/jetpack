@@ -5,7 +5,7 @@ import { createInterpolateElement } from '@wordpress/element';
 import { __, _x } from '@wordpress/i18n';
 import { close } from '@wordpress/icons';
 import { Link } from '@wordpress/ui';
-import * as cookie from 'cookie';
+import { parseCookie, stringifySetCookie } from 'cookie';
 import { useState, Component } from 'react';
 import ReactDOM from 'react-dom';
 import { FormFieldset } from 'components/forms';
@@ -20,11 +20,13 @@ const SSOSurveyNotice = () => {
 	const userId = userConnectionData?.currentUser?.wpcomUser?.ID;
 	const href = `https://wordpressdotcom.survey.fm/disable-sso-survey?initiated-from=jetpack&user-id=${ userId }`;
 	const [ hideNotice, setHideNotice ] = useState(
-		'dismissed' === cookie.parse( document.cookie )?.sso_disable
+		'dismissed' === parseCookie( document.cookie )?.sso_disable
 	);
 
 	const setSSOSurveyCookie = ( value, maxAge ) => {
-		document.cookie = cookie.serialize( 'sso_disable', value, {
+		document.cookie = stringifySetCookie( {
+			name: 'sso_disable',
+			value,
 			path: '/',
 			maxAge,
 		} );

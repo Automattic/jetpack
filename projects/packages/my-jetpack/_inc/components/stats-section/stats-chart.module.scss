@@ -9,7 +9,7 @@
 	position: relative;
 	box-sizing: border-box;
 
-	&[href] {
+	&.is-clickable {
 		cursor: var(--wpds-cursor-control);
 	}
 

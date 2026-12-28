@@ -10,6 +10,9 @@ export default function Edit() {
 		<Context.Consumer>
 			{ ( { selectedTab } ) => (
 				<div hidden={ selectedTab.id === 'premium' } className={ selectedTab.className }>
+					<div className="wp-premium-content-logged-out-view__header">
+						{ __( 'Free preview (Guest view)', 'jetpack' ) }
+					</div>
 					<InnerBlocks
 						allowedBlocks={ allowedInnerBlocks }
 						templateLock={ false }

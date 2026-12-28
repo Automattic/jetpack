@@ -369,19 +369,17 @@ class Podcast_Episode_Block {
 	 * `loading` and `sizes` for the square poster. The CSS crops covers with `object-fit: cover`,
 	 * so a landscape image fills the square by its height and needs a source wider than the box.
 	 * WordPress prepends `auto` to `sizes` on lazy images, and browsers then pick a source by the
-	 * box width alone, so landscape covers load eagerly to keep their wider `sizes`.
+	 * box width alone, so landscape covers load eagerly to keep their wider `sizes`. Other covers
+	 * leave `loading` to WordPress, which skips lazy loading for images near the top of the page.
 	 *
 	 * @param array $image_meta Attachment image metadata.
-	 * @return array{loading: string, sizes: string} Image attributes.
+	 * @return array{loading?: string, sizes: string} Image attributes.
 	 */
 	private static function poster_loading_and_sizes( $image_meta ) {
 		$width  = (int) ( $image_meta['width'] ?? 0 );
 		$height = (int) ( $image_meta['height'] ?? 0 );
 		if ( $height <= 0 || $width <= $height ) {
-			return array(
-				'loading' => 'lazy',
-				'sizes'   => '(max-width: 600px) 100vw, 160px',
-			);
+			return array( 'sizes' => '(max-width: 600px) 100vw, 160px' );
 		}
 
 		$ratio = $width / $height;
@@ -447,6 +445,14 @@ class Podcast_Episode_Block {
 		$alternate_enclosures = isset( $attributes['alternateEnclosures'] ) && is_array( $attributes['alternateEnclosures'] ) ? $attributes['alternateEnclosures'] : array();
 
 		// Drop incomplete rows up front so an all-empty list doesn't enqueue the seek script or emit a bare <ul>.
+		$people               = array_values(
+			array_filter(
+				$people,
+				static function ( $person ) {
+					return is_array( $person ) && isset( $person['name'] ) && is_string( $person['name'] ) && '' !== trim( $person['name'] );
+				}
+			)
+		);
 		$soundbites           = array_values(
 			array_filter(
 				$soundbites,
@@ -744,10 +750,7 @@ class Podcast_Episode_Block {
 						<ul class="jetpack-podcast-episode__people">
 							<?php
 							foreach ( $people as $person ) :
-								if ( ! is_array( $person ) || empty( $person['name'] ) ) {
-									continue;
-								}
-								$person_name = (string) $person['name'];
+								$person_name = $person['name'];
 								$person_role = isset( $person['role'] ) ? (string) $person['role'] : '';
 								$person_href = isset( $person['href'] ) ? esc_url_raw( $person['href'] ) : '';
 								$person_img  = isset( $person['img'] ) ? esc_url_raw( $person['img'] ) : '';

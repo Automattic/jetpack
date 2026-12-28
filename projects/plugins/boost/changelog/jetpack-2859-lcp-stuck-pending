@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Optimize LCP Images: Let you run the optimization again when an earlier one never finished.

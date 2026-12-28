@@ -47,12 +47,18 @@ export function CommissionFees( {
 	commission: number;
 	tab: 'overview' | 'payments';
 } ) {
-	const { upgradeUrl } = getPageData();
-	const { upgradeCommission, feeUpgradeUrl } = getOverviewState();
 	const onUpgradeClick = useCallback(
 		() => trackFeeUpgradeClick( tab, commission ),
 		[ tab, commission ]
 	);
+	const overviewState = getOverviewState();
+
+	if ( overviewState.isWpcomStaging ) {
+		return null;
+	}
+
+	const { upgradeUrl } = getPageData();
+	const { upgradeCommission, feeUpgradeUrl } = overviewState;
 
 	return (
 		<Text variant="body-sm">

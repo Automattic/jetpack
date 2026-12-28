@@ -148,12 +148,15 @@ export {
 	type ReportDataPolicy,
 } from './utils/report-data-policy';
 export {
+	getSectionDatePolicy,
+	getSurfaceDatePolicy,
+	type DataPolicyDeclaration,
+} from './utils/surface-date-policy';
+export {
 	applyStatsDatePolicy,
 	getPolicyDefaultPreset,
-	getSectionDatePolicy,
 	getStatsDatePolicy,
 	isDateLimitedPolicy,
-	isPlanDateLimitedSection,
 	isPresetLockedByPolicy,
 	OPEN_DATE_POLICY,
 	startsBeforePolicy,

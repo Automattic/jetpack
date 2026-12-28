@@ -25,7 +25,9 @@ class Custom_CSS extends \WP_REST_Posts_Controller {
 	/**
 	 * Base class
 	 */
-	use Import;
+	use Import {
+		import_permissions_callback as can_import;
+	}
 
 	/**
 	 * The Import ID add a new item to the schema.
@@ -46,6 +48,27 @@ class Custom_CSS extends \WP_REST_Posts_Controller {
 		parent::__construct( 'custom_css' );
 
 		$this->rest_base = 'custom-css';
+	}
+
+	/**
+	 * Ensure that the user can import and edit Additional CSS, as core requires for the Customizer.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return bool|WP_Error
+	 */
+	public function import_permissions_callback() {
+		$can_import = $this->can_import();
+
+		if ( true !== $can_import || \current_user_can( 'edit_css' ) ) {
+			return $can_import;
+		}
+
+		return new WP_Error(
+			'rest_forbidden',
+			\esc_html__( 'You are not allowed to edit Additional CSS.', 'jetpack-import' ),
+			array( 'status' => \rest_authorization_required_code() )
+		);
 	}
 
 	/**

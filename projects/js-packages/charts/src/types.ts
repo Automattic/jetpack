@@ -282,6 +282,13 @@ type LeaderboardEntryFields = {
 	 * after the overflow row. Folds into the overflow row when keeping it would leave no other row.
 	 */
 	pinned?: 'end';
+
+	/**
+	 * Starts a section, named as a level-3 heading. The row draws its label, value and change
+	 * without a bar and takes no `onClick`; the bars after it, up to the next heading, scale
+	 * against the largest of them.
+	 */
+	heading?: boolean;
 };
 
 export type LeaderboardEntry = LeaderboardEntryFields &

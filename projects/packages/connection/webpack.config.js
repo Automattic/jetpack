@@ -265,6 +265,7 @@ module.exports = [
 			'identity-crisis': './src/identity-crisis/_inc/admin.jsx',
 			'jetpack-users-connection': './src/js/jetpack-users-connection.js',
 			'jetpack-connection-delete-owner-notice': './src/js/delete-owner-notice.jsx',
+			'jetpack-connection-owner-demote-watcher': './src/js/owner-demote-watcher.js',
 			...ssoEntries,
 		},
 		plugins: [

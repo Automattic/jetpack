@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Show available Jetpack AI requests in the Jetpack connection menu of the dashboard header, on sites that also run the Jetpack plugin.

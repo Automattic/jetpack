@@ -40,7 +40,6 @@ export {
 	MetricTabsChartSkeleton,
 	type MetricTab,
 	type MetricTabDatum,
-	type MetricTabsChartProps,
 	type MetricTabsChartType,
 } from './metric-tabs-chart';
 export {

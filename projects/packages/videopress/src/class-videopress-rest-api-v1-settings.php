@@ -17,6 +17,12 @@ use WP_REST_Server;
  */
 class VideoPress_Rest_Api_V1_Settings {
 	/**
+	 * User meta key recording that this user dismissed the first-run onboarding modal.
+	 * Per user, so the dismissal holds in every browser (VIDP-424).
+	 */
+	const ONBOARDING_SEEN_META_KEY = 'videopress_onboarding_seen';
+
+	/**
 	 * Initializes the endpoints
 	 *
 	 * @return void
@@ -77,6 +83,45 @@ class VideoPress_Rest_Api_V1_Settings {
 				),
 			)
 		);
+
+		// Writes only the caller's own user meta, so any logged-in user may call it.
+		register_rest_route(
+			'videopress/v1',
+			'onboarding',
+			array(
+				'methods'             => WP_REST_Server::EDITABLE,
+				'callback'            => array( static::class, 'update_onboarding_seen' ),
+				'permission_callback' => function () {
+					return is_user_logged_in();
+				},
+				'args'                => array(
+					'seen' => array(
+						'description' => __( 'Whether the current user has dismissed the VideoPress onboarding modal', 'jetpack-videopress-pkg' ),
+						'type'        => 'boolean',
+						'required'    => true,
+					),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Records, or forgets, that the current user dismissed the onboarding modal.
+	 *
+	 * @param WP_REST_Request $request The request.
+	 * @return WP_REST_Response
+	 */
+	public static function update_onboarding_seen( WP_REST_Request $request ) {
+		$user_id = get_current_user_id();
+		$seen    = (bool) $request->get_param( 'seen' );
+
+		if ( $seen ) {
+			update_user_meta( $user_id, self::ONBOARDING_SEEN_META_KEY, true );
+		} else {
+			delete_user_meta( $user_id, self::ONBOARDING_SEEN_META_KEY );
+		}
+
+		return rest_ensure_response( array( 'seen' => $seen ) );
 	}
 
 	/**

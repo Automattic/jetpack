@@ -8,7 +8,7 @@
 namespace Automattic\Jetpack\WooCommerceStats\Report_Execution;
 
 /**
- * The `orders.by_date` fields core's revenue stats produce with WordPress.com's meaning.
+ * The `orders.by_date` fields core's revenue stats produce.
  *
  * @internal
  *
@@ -31,7 +31,8 @@ class Core_Revenue_Stats_Handler extends Core_Report_Handler {
 	protected $core_controller = 'Automattic\\WooCommerce\\Admin\\API\\Reports\\Revenue\\Stats\\Controller';
 
 	/**
-	 * Contract field => core field. `total_items` is left out: core's `num_items_sold` nets out refunded items.
+	 * Contract field => core field. `total_items` differs by source: core leaves out refunded items,
+	 * subtracting them on the day of the refund, and WordPress.com counts them.
 	 *
 	 * @var array<string, string|string[]>
 	 */
@@ -44,5 +45,6 @@ class Core_Revenue_Stats_Handler extends Core_Report_Handler {
 		'avg_items'           => array( 'avg_items_per_order', 'orders_count' ),
 		'coupons'             => 'coupons',
 		'refunds'             => 'refunds',
+		'total_items'         => 'num_items_sold',
 	);
 }

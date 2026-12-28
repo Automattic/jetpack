@@ -93,8 +93,8 @@ function get_widget_modules_response() {
 }
 
 /**
- * Add available widget modules to the page import map as dynamic dependencies,
- * so the client can `import()` them on demand.
+ * Add available widget modules and their shared toolkit to the page import map as dynamic
+ * dependencies, so the client can `import()` them on demand.
  *
  * @param array $boot_dependencies Boot dependencies for the page.
  * @return array Updated boot dependencies.
@@ -117,6 +117,12 @@ function add_widget_modules_to_boot_deps( $boot_dependencies ) {
 			);
 		}
 	}
+
+	// Already in the map through the widgets: named so the admin shell knows its snackbars are this page's.
+	$boot_dependencies[] = array(
+		'import' => 'dynamic',
+		'id'     => '@jetpack-premium-analytics/widgets-toolkit',
+	);
 
 	return $boot_dependencies;
 }

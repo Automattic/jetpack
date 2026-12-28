@@ -28,6 +28,7 @@ export interface PodcastSettings {
 	// Read-only: canonical category feed URL derived server-side via
 	// get_term_feed_link(). Never sent back in an update.
 	podcasting_feed_url: string;
+	podcasting_redirect_url: string;
 }
 
 // `podcasting_show_urls` is Partial because the server merges patches into the

@@ -130,6 +130,12 @@ function renderChapters( props: HarnessProps = {} ) {
 }
 
 const segments = () => screen.getAllByTestId( /^chapters-segment-/ );
+const suggestedSegments = () => screen.queryAllByTestId( /^chapters-suggested-segment-/ );
+const bounds = ( segment: HTMLElement ) => [
+	segment.textContent,
+	Math.round( parseFloat( segment.style.left ) ),
+	Math.round( parseFloat( segment.style.width ) ),
+];
 const markers = () => screen.queryAllByTestId( /^chapters-marker-/ );
 const addButton = () => screen.getByRole( 'button', { name: 'Add chapter at playhead' } );
 const isAriaDisabled = ( el: HTMLElement ) => el.getAttribute( 'aria-disabled' ) === 'true';
@@ -192,6 +198,48 @@ describe( 'Chapters editor (timeline strip + panel)', () => {
 			expect( middle.className ).toContain( 'vp-chapters__segment--selected' );
 			// The same press scrubbed the playhead to the click (200px → 12000ms).
 			expect( onSeek ).toHaveBeenCalledWith( 12000 );
+		} );
+	} );
+
+	describe( 'suggestions preview', () => {
+		it( 'shows how the video would divide, without markers or edits of its own', () => {
+			const onSeek = jest.fn();
+			renderChapters( {
+				onSeek,
+				suggestions: [
+					{ key: '20000', startMs: 20000, title: 'Suggested middle' },
+					{ key: '48000', startMs: 48000, title: 'Suggested end' },
+				],
+			} );
+
+			fireEvent.pointerDown( suggestedSegments()[ 0 ], {
+				button: 0,
+				pointerId: 1,
+				clientX: 400,
+			} );
+
+			expect( {
+				chapters: segments().map( bounds ),
+				suggested: suggestedSegments().map( bounds ),
+				markers: markers().length,
+				selected: segments().filter( segment => segment.className.includes( '--selected' ) ).length,
+				canUndo: screen.getByTestId( 'harness-can-undo' ).textContent,
+				seeks: onSeek.mock.calls,
+			} ).toEqual( {
+				chapters: [
+					[ 'Intro', 0, 167 ],
+					[ 'Middle', 167, 167 ],
+					[ 'End', 500, 300 ],
+				],
+				suggested: [
+					[ 'Suggested middle', 333, 167 ],
+					[ 'Suggested end', 800, 200 ],
+				],
+				markers: 2,
+				selected: 0,
+				canUndo: 'false',
+				seeks: [ [ 24000 ] ],
+			} );
 		} );
 	} );
 

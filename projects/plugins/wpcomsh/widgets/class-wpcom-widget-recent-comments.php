@@ -63,6 +63,10 @@ class WPCOM_Widget_Recent_Comments extends WP_Widget {
 			add_action( 'comment_post', array( $this, 'flush_cache' ) );
 			add_action( 'wp_set_comment_status', array( $this, 'flush_cache' ) );
 			add_action( 'transition_comment_status', array( $this, 'flush_cache' ) );
+
+			// Not save_post, which media doesn't fire. Attaching or detaching media only fires the second one.
+			add_action( 'clean_post_cache', array( $this, 'flush_cache_for_post' ), 10, 2 );
+			add_action( 'clean_attachment_cache', array( $this, 'flush_cache' ) );
 		}
 	}
 
@@ -118,7 +122,20 @@ class WPCOM_Widget_Recent_Comments extends WP_Widget {
 	 * Flush cache.
 	 */
 	public function flush_cache() {
-		wp_cache_set( 'recent-comments-cache-buster', time(), 'widget' );
+		wp_cache_set( 'recent-comments-cache-buster', microtime( true ), 'widget' );
+	}
+
+	/**
+	 * Flush the cache when a post of a type the widget can list changes.
+	 *
+	 * @param int     $post_id Post ID.
+	 * @param WP_Post $post    Post object.
+	 */
+	public function flush_cache_for_post( $post_id, $post ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
+		// Custom types aren't all registered until init finishes, so don't build the cached type list yet.
+		if ( ! did_action( 'wp_loaded' ) || isset( $this->get_allowed_post_types()[ $post->post_type ] ) ) {
+			$this->flush_cache();
+		}
 	}
 
 	/**
@@ -128,7 +145,7 @@ class WPCOM_Widget_Recent_Comments extends WP_Widget {
 		$cache_buster = wp_cache_get( 'recent-comments-cache-buster', 'widget' );
 
 		if ( $cache_buster === false ) {
-			$cache_buster = time();
+			$cache_buster = microtime( true );
 			wp_cache_add( 'recent-comments-cache-buster', $cache_buster, 'widget' );
 		}
 
@@ -154,25 +171,20 @@ class WPCOM_Widget_Recent_Comments extends WP_Widget {
 
 		$post_types = array_intersect( $post_types, array_keys( $this->get_allowed_post_types() ) );
 
-		// If we're dealing with a comment on an attachment page, base its display off of the parent post's status, but only if it has a parent.
-		if ( 'attachment' === $post->post_type ) {
-			if ( ! in_array( 'attachment', $post_types, true ) ) {
+		foreach ( array_merge( array( $post ), array_filter( array_map( 'get_post', get_post_ancestors( $post ) ) ) ) as $checked_post ) {
+			// Limit to comments on chosen types of content
+			if ( ! in_array( $checked_post->post_type, $post_types, true ) ) {
 				return false;
 			}
 
-			$parent_post = get_post( $post->post_parent );
-			if ( ! empty( $parent_post ) ) {
-				$post = $parent_post;
+			if ( ! empty( $checked_post->post_password ) || ! is_post_publicly_viewable( $checked_post ) ) {
+				return false;
 			}
-		}
 
-		// Limit to comments on chosen types of content
-		if ( ! in_array( $post->post_type, $post_types, true ) ) {
-			return false;
-		}
-
-		if ( ! empty( $post->post_password ) ) {
-			return false;
+			// Only media depends on the post it's attached to.
+			if ( 'attachment' !== $checked_post->post_type ) {
+				break;
+			}
 		}
 
 		// Hooray, all of our checks passed!
@@ -205,6 +217,15 @@ class WPCOM_Widget_Recent_Comments extends WP_Widget {
 		$instance['avatar_size'] = (int) $instance['avatar_size'] ? (int) $instance['avatar_size'] : 48;
 
 		$comments = wp_cache_get( $this->get_cache_key(), 'widget' );
+
+		// Nothing flushes the cache while the widget isn't in a sidebar, so check that the cached posts are still public.
+		foreach ( $comments ? $comments : array() as $comment ) {
+			$post = get_post( (int) $comment->comment_post_ID );
+			if ( ! $post || ! $this->is_post_public( $post, $instance['post_types'] ) ) {
+				$comments = false;
+				break;
+			}
+		}
 
 		if ( ! $comments ) {
 			$comments        = array();

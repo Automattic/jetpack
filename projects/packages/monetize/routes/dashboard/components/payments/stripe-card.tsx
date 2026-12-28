@@ -98,7 +98,7 @@ export default function StripeCard() {
 					intent="irreversible"
 					title={ __( 'Disconnect Stripe?', 'jetpack-monetize' ) }
 					description={ __(
-						'Once you disconnect payments from Stripe, new subscribers won’t be able to sign up and existing subscriptions will stop working.',
+						'Once you disconnect payments from Stripe, new subscribers won’t be able to sign up and existing subscriptions will stop working. Paid posts will stay locked. To unlock a post, edit it and remove the Paywall block, or set Audience to Everyone if it doesn’t have one.',
 						'jetpack-monetize'
 					) }
 					confirmButtonText={ __( 'Disconnect', 'jetpack-monetize' ) }

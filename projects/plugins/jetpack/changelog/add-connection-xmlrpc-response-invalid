@@ -1,0 +1,4 @@
+Significance: patch
+Type: enhancement
+
+Connection: Explain in Site Health when WordPress.com gets an unexpected response from the site, instead of offering a reconnect that cannot fix it.

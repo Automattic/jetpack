@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Images: Keep resized images at their chosen size after a site is transferred, instead of stretching them.

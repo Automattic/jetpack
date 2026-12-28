@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Site Editor: Make the back button open the default dashboard page when the address of the page to return to is not valid.

@@ -135,3 +135,29 @@ export const setPublishedWithEmailEnabledInSession = postId => ( {
 	type: 'SET_PUBLISHED_WITH_EMAIL_ENABLED_IN_SESSION',
 	postId,
 } );
+
+export const setAccessPreview = preview => ( { type: 'SET_ACCESS_PREVIEW', preview } );
+
+export const previewAccess =
+	( key, retry = false ) =>
+	async ( { select, dispatch } ) => {
+		if ( ! retry && select.getAccessPreview()?.key === key ) {
+			return;
+		}
+		const { id, ...data } = JSON.parse( key );
+		const request = { key, pending: true };
+		dispatch.setAccessPreview( request );
+		let rule;
+		try {
+			( { rule } = await apiFetch( {
+				path: `/wpcom/v2/newsletter-access/${ id }/preview`,
+				method: 'POST',
+				data,
+			} ) );
+		} catch {
+			// Unknown coverage must not be treated as an uncovered post.
+		}
+		if ( select.getAccessPreview() === request ) {
+			dispatch.setAccessPreview( { key, rule, error: rule === undefined } );
+		}
+	};

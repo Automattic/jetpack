@@ -12,7 +12,7 @@ import {
 	SwitchControl,
 	TextareaControl,
 } from '@wordpress/ui';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { useSavePlan } from '../../data/memberships';
 import { showSuccessSnackbar } from '../../data/notices';
 import { trackPaymentsEvent } from '../../data/tracking';
@@ -37,6 +37,8 @@ type Props = {
 	currencies: Pick< StripeStatus, 'defaultCurrency' | 'minimumAmounts' >;
 	/** Whether a new plan starts as a newsletter tier. */
 	startAsTier?: boolean;
+	/** Whether the site already has a paid newsletter tier. */
+	hasNewsletterTier?: boolean;
 	/** Called once the dialog should go. */
 	onClose: () => void;
 };
@@ -89,20 +91,29 @@ function PriceInput( { label, value, onChange, description, disabled }: PriceInp
 /**
  * Adds or edits a payment plan, including a newsletter tier's monthly and annual prices.
  *
- * @param props             - Component props.
- * @param props.plan        - The plan to edit, or null.
- * @param props.currencies  - The Stripe account's currencies.
- * @param props.startAsTier - Whether a new plan starts as a tier.
- * @param props.onClose     - Callback to close the dialog.
+ * @param props                   - Component props.
+ * @param props.plan              - The plan to edit, or null.
+ * @param props.currencies        - The Stripe account's currencies.
+ * @param props.startAsTier       - Whether a new plan starts as a tier.
+ * @param props.hasNewsletterTier - Whether the site already has a paid newsletter tier.
+ * @param props.onClose           - Callback to close the dialog.
  * @return The dialog.
  */
-export default function PlanDialog( { plan, currencies, startAsTier = false, onClose }: Props ) {
+export default function PlanDialog( {
+	plan,
+	currencies,
+	startAsTier = false,
+	hasNewsletterTier,
+	onClose,
+}: Props ) {
 	const isEditing = Boolean( plan );
 	const [ initial ] = useState( () => initialForm( plan, currencies, startAsTier ) );
 	const [ form, setForm ] = useState< PlanForm >( initial );
 	const { mutate, isPending, isError, error } = useSavePlan();
 	const errors = validate( form, currencies );
 	const minimum = formatCurrency( minimumPrice( currencies, form.currency ), form.currency );
+	const showTierLiveNotice = ! isEditing && form.isTier;
+	const tierLiveNoticeId = useId();
 	const priceChanged =
 		isEditing &&
 		( form.price !== initial.price || ( form.isTier && form.annualPrice !== initial.annualPrice ) );
@@ -234,6 +245,17 @@ export default function PlanDialog( { plan, currencies, startAsTier = false, onC
 			: __( 'Add a payment plan', 'jetpack-monetize' );
 	}
 
+	let tierDescription;
+	if ( ! isEditing || ! form.isTier ) {
+		tierDescription =
+			isEditing && hasNewsletterTier === false
+				? __(
+						'Only paid newsletter tiers unlock full posts. To set one up, add a new payment plan and turn on Paid newsletter tier.',
+						'jetpack-monetize'
+					)
+				: __( 'Only paid newsletter tiers unlock full posts.', 'jetpack-monetize' );
+	}
+
 	const priceError = sprintf(
 		/* translators: %s: the smallest price allowed, e.g. $0.50. */
 		__( 'Enter a price of at least %s.', 'jetpack-monetize' ),
@@ -271,10 +293,21 @@ export default function PlanDialog( { plan, currencies, startAsTier = false, onC
 						/>
 						<SwitchControl
 							label={ __( 'Paid newsletter tier', 'jetpack-monetize' ) }
+							description={ tierDescription }
 							checked={ form.isTier }
 							onCheckedChange={ onTierChange }
 							disabled={ isEditing || isPending }
 						/>
+						{ showTierLiveNotice && (
+							<Notice.Root id={ tierLiveNoticeId } intent="info">
+								<Notice.Description>
+									{ __(
+										'Saving this tier makes it live right away, and visitors will see it when they subscribe.',
+										'jetpack-monetize'
+									) }
+								</Notice.Description>
+							</Notice.Root>
+						) }
 						{ form.isTier && (
 							<TextareaControl
 								label={ __( 'What subscribers get at this tier', 'jetpack-monetize' ) }
@@ -431,6 +464,7 @@ export default function PlanDialog( { plan, currencies, startAsTier = false, onC
 						onClick={ onSave }
 						disabled={ errors.length > 0 || isPending }
 						loading={ isPending }
+						aria-describedby={ showTierLiveNotice ? tierLiveNoticeId : undefined }
 					>
 						{ __( 'Save', 'jetpack-monetize' ) }
 					</Button>

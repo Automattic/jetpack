@@ -64,7 +64,8 @@ body.enable-search-modal .cover-modal.show-modal.search-modal.active {
 	.jetpack-instant-search__search-result-expanded__content,
 	.jetpack-instant-search__search-results-list,
 	.jetpack-instant-search__search-results-title,
-	.jetpack-instant-search__search-results-unused-query {
+	.jetpack-instant-search__search-results-unused-query,
+	.jetpack-instant-search__search-results-widen-scope-hint {
 		color: helper.$color-dark-text;
 	}
 
@@ -174,6 +175,12 @@ body.enable-search-modal .cover-modal.show-modal.search-modal.active {
 		&.is-selected {
 			color: helper.$color-dark-link-alt;
 		}
+	}
+
+	.jetpack-instant-search__search-results
+	.jetpack-instant-search__search-results-widen-scope
+	button.jetpack-instant-search__search-results-widen-scope-button {
+		color: helper.$color-dark-text-lighter;
 	}
 
 	.jetpack-instant-search__search-result-product-img--placeholder {

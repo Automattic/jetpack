@@ -292,6 +292,95 @@
 			return tmp.textContent;
 		}
 
+		// Formatting a caption or description may keep. Other tags are unwrapped to their text.
+		var allowedTags = [
+			'A',
+			'ABBR',
+			'B',
+			'BDI',
+			'BDO',
+			'BLOCKQUOTE',
+			'BR',
+			'CITE',
+			'CODE',
+			'DEL',
+			'EM',
+			'I',
+			'INS',
+			'KBD',
+			'LI',
+			'MARK',
+			'OL',
+			'P',
+			'Q',
+			'S',
+			'SMALL',
+			'SPAN',
+			'STRONG',
+			'SUB',
+			'SUP',
+			'U',
+			'UL',
+		];
+		var droppedTags = [ 'SCRIPT', 'STYLE', 'TEMPLATE' ];
+		var allowedAttributes = [ 'class', 'title', 'rel', 'target', 'lang', 'dir' ];
+
+		function isSafeUrl( url ) {
+			var link = document.createElement( 'a' );
+			link.href = url;
+			return [ 'http:', 'https:', 'mailto:' ].indexOf( link.protocol ) !== -1;
+		}
+
+		function copyAllowedNodes( source ) {
+			var fragment = document.createDocumentFragment();
+
+			Array.prototype.forEach.call( source.childNodes, function ( node ) {
+				if ( node.nodeType === Node.TEXT_NODE ) {
+					fragment.appendChild( document.createTextNode( node.nodeValue ) );
+					return;
+				}
+				if ( node.nodeType !== Node.ELEMENT_NODE || droppedTags.indexOf( node.tagName ) !== -1 ) {
+					return;
+				}
+				if ( allowedTags.indexOf( node.tagName ) === -1 ) {
+					fragment.appendChild( copyAllowedNodes( node ) );
+					return;
+				}
+
+				var el = document.createElement( node.tagName );
+				allowedAttributes.forEach( function ( name ) {
+					if ( node.hasAttribute( name ) ) {
+						el.setAttribute( name, node.getAttribute( name ) );
+					}
+				} );
+				// The editor's text colour format sets these inline; read back through the CSS parser.
+				if ( node.tagName === 'MARK' || node.tagName === 'SPAN' ) {
+					el.style.color = node.style.color;
+					el.style.backgroundColor = node.style.backgroundColor;
+				}
+				if (
+					node.tagName === 'A' &&
+					node.hasAttribute( 'href' ) &&
+					isSafeUrl( node.getAttribute( 'href' ) )
+				) {
+					el.setAttribute( 'href', node.getAttribute( 'href' ) );
+				}
+				el.appendChild( copyAllowedNodes( node ) );
+				fragment.appendChild( el );
+			} );
+
+			return fragment;
+		}
+
+		// Caption and description HTML comes from post authors, so only allowed formatting gets through.
+		function setSanitizedHTML( el, html ) {
+			// An inert document: nothing in it loads or runs while it is parsed.
+			var inert = document.implementation.createHTMLDocument( '' );
+			inert.body.innerHTML = html;
+			el.textContent = '';
+			el.appendChild( copyAllowedNodes( inert.body ) );
+		}
+
 		return {
 			closest: closest,
 			matches: matches,
@@ -303,6 +392,7 @@
 			getJSONAttribute: getJSONAttribute,
 			convertToPlainText: convertToPlainText,
 			stripHTML: stripHTML,
+			setSanitizedHTML: setSanitizedHTML,
 			emitEvent: emitEvent,
 			isTouch: isTouch,
 			prefersReducedMotion: prefersReducedMotion,
@@ -1131,8 +1221,8 @@
 
 			if ( caption || title || desc ) {
 				if ( caption ) {
-					captionMainElement.innerHTML = caption;
-					captionInfoExtraElement.innerHTML = caption;
+					domUtil.setSanitizedHTML( captionMainElement, caption );
+					domUtil.setSanitizedHTML( captionInfoExtraElement, caption );
 
 					domUtil.show( captionMainElement );
 					domUtil.show( captionInfoExtraElement );
@@ -1151,7 +1241,7 @@
 				}
 
 				if ( desc ) {
-					descriptionElement.innerHTML = desc;
+					domUtil.setSanitizedHTML( descriptionElement, desc );
 					domUtil.show( descriptionElement );
 
 					if ( ! title && ! caption ) {
@@ -1188,7 +1278,7 @@
 				return false;
 			}
 
-			var html = '';
+			var items = document.createDocumentFragment();
 
 			for ( var key in meta ) {
 				var val = meta[ key ];
@@ -1210,13 +1300,19 @@
 						break;
 				}
 
-				html += '<li><h5>' + jetpackCarouselStrings[ key ] + '</h5>' + val + '</li>';
+				var li = document.createElement( 'li' );
+				var label = document.createElement( 'h5' );
+				label.textContent = jetpackCarouselStrings[ key ];
+				li.appendChild( label );
+				// WordPress saves EXIF values through wp_kses_post(), so `&` arrives as `&amp;`.
+				li.appendChild( document.createTextNode( domUtil.stripHTML( val ) ) );
+				items.appendChild( li );
 			}
 
 			// Handle the UL element dynamically to ensure valid markup.
 			var ul = metaContainer.querySelector( 'ul.jp-carousel-image-exif' );
 
-			if ( html !== '' ) {
+			if ( items.hasChildNodes() ) {
 				// If there is data to display and the UL doesn't exist, create it.
 				if ( ! ul ) {
 					ul = document.createElement( 'ul' );
@@ -1230,7 +1326,8 @@
 						metaContainer.insertBefore( ul, metaContainer.firstChild );
 					}
 				}
-				ul.innerHTML = html;
+				ul.textContent = '';
+				ul.appendChild( items );
 				ul.style.removeProperty( 'display' );
 			} else if ( ul ) {
 				// If the data is empty but the UL exists in the DOM, remove it.
@@ -1709,18 +1806,22 @@
 			}
 		}
 
-		function getOriginalDimensions( el ) {
-			var size = el.getAttribute( 'data-orig-size' ) || '';
+		// Sizes are compared as numbers and written into the download link's HTML.
+		function toDimension( value ) {
+			var number = parseInt( value, 10 );
+			return number > 0 ? number : undefined;
+		}
 
-			if ( size ) {
-				var parts = size.split( ',' );
-				return { width: parseInt( parts[ 0 ], 10 ), height: parseInt( parts[ 1 ], 10 ) };
-			}
-			return {
-				width: el.getAttribute( 'data-original-width' ) || el.getAttribute( 'width' ) || undefined,
-				height:
-					el.getAttribute( 'data-original-height' ) || el.getAttribute( 'height' ) || undefined,
-			};
+		function getOriginalDimensions( el ) {
+			var size = el.getAttribute( 'data-orig-size' );
+			var parts = size
+				? size.split( ',' )
+				: [
+						el.getAttribute( 'data-original-width' ) || el.getAttribute( 'width' ),
+						el.getAttribute( 'data-original-height' ) || el.getAttribute( 'height' ),
+					];
+
+			return { width: toDimension( parts[ 0 ] ), height: toDimension( parts[ 1 ] ) };
 		}
 
 		function initCarouselSlides( items, startIndex ) {

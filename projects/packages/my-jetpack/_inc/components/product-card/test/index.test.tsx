@@ -1,5 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import ProductCard from '..';
+import { PageViewContext } from '../../../context/page-view-context';
+import useAnalytics from '../../../hooks/use-analytics';
 import type { MyJetpackModule } from '../../../types';
 
 let mockStatus = 'can_upgrade';
@@ -167,4 +169,28 @@ describe( 'ProductCard, for a product whose module the plan cannot run', () => {
 		expect( hrefOf( 'View' ) ).toBe( 'https://example.org/manage' );
 		expect( screen.queryByText( locked ) ).not.toBeInTheDocument();
 	} );
+} );
+
+it( 'records its load once, after the page view', () => {
+	const recordEvent = jest.mocked( jest.mocked( useAnalytics )().recordEvent );
+	recordEvent.mockClear();
+	const card = ( isPageViewRecorded: boolean ) => (
+		<PageViewContext.Provider value={ isPageViewRecorded }>
+			<ProductCard
+				slug="videopress"
+				name="VideoPress"
+				Description={ Description }
+				status="active"
+				admin
+			/>
+		</PageViewContext.Provider>
+	);
+	const { rerender } = render( card( false ) );
+	expect( recordEvent ).not.toHaveBeenCalled();
+
+	rerender( card( true ) );
+	rerender( card( true ) );
+	expect( recordEvent.mock.calls ).toEqual( [
+		[ 'jetpack_myjetpack_product_card_load', { product: 'videopress', status: 'active' } ],
+	] );
 } );

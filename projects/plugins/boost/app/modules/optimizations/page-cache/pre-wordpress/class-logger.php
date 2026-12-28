@@ -45,7 +45,7 @@ class Logger {
 		}
 
 		$instance          = new Logger();
-		$prepared_log_file = $instance->prepare_file();
+		$prepared_log_file = $instance->prepare_file( self::get_log_file() );
 		if ( $prepared_log_file instanceof Boost_Cache_Error ) {
 			return $prepared_log_file;
 		}
@@ -64,20 +64,26 @@ class Logger {
 	}
 
 	/**
-	 * Ensure that the log file exists, and if not, create it.
+	 * Ensure that the log file exists and starts with its header, and if not, create it again.
+	 *
+	 * @param string $log_file_path - The path to the log file.
+	 * @return bool|Boost_Cache_Error - true on success or Boost_Cache_Error on failure.
 	 */
-	private function prepare_file() {
-		$log_file = $this->get_log_file();
-		if ( file_exists( $log_file ) ) {
-			return true;
+	private function prepare_file( $log_file_path ) {
+		if ( file_exists( $log_file_path ) ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents, WordPress.PHP.NoSilencedErrors.Discouraged
+			$header = @file_get_contents( $log_file_path, false, null, 0, strlen( self::LOG_HEADER ) );
+			if ( $header === self::LOG_HEADER ) {
+				return true;
+			}
 		}
 
-		$directory = dirname( $log_file );
+		$directory = dirname( $log_file_path );
 		if ( ! Filesystem_Utils::create_directory( $directory ) ) {
 			return new Boost_Cache_Error( 'could-not-create-log-dir', 'Could not create boost cache log directory' );
 		}
 
-		return Filesystem_Utils::write_to_file( $log_file, self::LOG_HEADER );
+		return Filesystem_Utils::write_to_file( $log_file_path, self::LOG_HEADER );
 	}
 
 	/**
@@ -106,6 +112,15 @@ class Logger {
 	 * @param string $message - The message to write to the log file.
 	 */
 	public function log( $message ) {
+		// The log file name changes at midnight UTC, so a new file may need its header before this line is written.
+		$log_file_path     = self::get_log_file();
+		$prepared_log_file = $this->prepare_file( $log_file_path );
+
+		// The file isn't ready, so skip this line.
+		if ( $prepared_log_file instanceof Boost_Cache_Error ) {
+			return;
+		}
+
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash
 		$request_uri = htmlspecialchars( $_SERVER['REQUEST_URI'] ?? '<unknown request uri>', ENT_QUOTES, 'UTF-8' );
 
@@ -121,11 +136,11 @@ class Logger {
 				'msg'  => $message,
 				'uid'  => uniqid(), // Uniquely identify this log line.
 			),
-			JSON_UNESCAPED_SLASHES
+			JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP // Keep log lines free of markup.
 		);
 
 		// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
-		error_log( $line . PHP_EOL, 3, $this->get_log_file() );
+		error_log( $line . PHP_EOL, 3, $log_file_path );
 	}
 
 	/**

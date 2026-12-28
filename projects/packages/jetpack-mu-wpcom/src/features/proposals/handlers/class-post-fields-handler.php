@@ -148,6 +148,10 @@ class Post_Fields_Handler implements Proposal_Handler {
 				return new WP_Error( 'proposal_invalid_slug', sprintf( 'The slug for post %d is empty after sanitizing.', $post->ID ) );
 			}
 			if ( $slug !== $post->post_name ) {
+				$saved_as = self::unique_slug( $post, $slug );
+				if ( $saved_as !== $slug ) {
+					return new WP_Error( 'proposal_invalid_slug', sprintf( 'The slug "%1$s" is already used or reserved on this site, so WordPress would save post %2$d as "%3$s". Choose another slug.', $slug, $post->ID, $saved_as ) );
+				}
 				$change['fields']['post_name'] = array(
 					'from' => $post->post_name,
 					'to'   => $slug,
@@ -274,7 +278,12 @@ class Post_Fields_Handler implements Proposal_Handler {
 	 * @param array $item Stored item.
 	 */
 	public function targets( array $item ): array {
-		return array( 'post:' . $item['target']['post_id'] );
+		$targets = array( 'post:' . $item['target']['post_id'] );
+		if ( isset( $item['change']['fields']['post_name'] ) ) {
+			// Two changes to the same slug would leave WordPress to number one of them.
+			$targets[] = 'slug:' . $item['target']['post_type'] . ':' . $item['change']['fields']['post_name']['to'];
+		}
+		return $targets;
 	}
 
 	/**
@@ -313,6 +322,9 @@ class Post_Fields_Handler implements Proposal_Handler {
 		}
 
 		$conflicts = array();
+		if ( isset( $change['fields']['post_name'] ) && self::unique_slug( $post, $change['fields']['post_name']['to'] ) !== $change['fields']['post_name']['to'] ) {
+			$conflicts[] = self::conflict( $post_id, 'Another post now uses the proposed slug.' );
+		}
 		if ( isset( $change['featured_media'] ) && (int) get_post_thumbnail_id( $post ) !== (int) $change['featured_media']['from'] ) {
 			$conflicts[] = self::conflict( $post_id, 'The featured image changed.' );
 		}
@@ -408,6 +420,11 @@ class Post_Fields_Handler implements Proposal_Handler {
 		}
 
 		$failed = array();
+		// A post saved outside proposals can take the slug after the conflict check.
+		if ( isset( $result['slug'] ) && $result['slug'] !== $change['fields']['post_name']['to'] ) {
+			$result['changed'] = array_values( array_diff( $result['changed'], array( 'post_name' ) ) );
+			$failed[]          = 'post_name';
+		}
 
 		if ( isset( $change['featured_media'] ) ) {
 			$to = (int) $change['featured_media']['to'];
@@ -758,6 +775,16 @@ class Post_Fields_Handler implements Proposal_Handler {
 		$ids = array_values( array_unique( array_filter( array_map( 'intval', $ids ), static fn( $id ) => $id > 0 ) ) );
 		sort( $ids, SORT_NUMERIC );
 		return $ids;
+	}
+
+	/**
+	 * The slug WordPress would save for the post: the one given, or one with a suffix when it is taken or reserved.
+	 *
+	 * @param WP_Post $post Post.
+	 * @param string  $slug Sanitized slug.
+	 */
+	private static function unique_slug( WP_Post $post, string $slug ): string {
+		return wp_unique_post_slug( $slug, $post->ID, $post->post_status, $post->post_type, $post->post_parent );
 	}
 
 	/**

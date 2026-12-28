@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Record widget click events through the page hosting the widget, and show the WordPress Design System spinner while the dashboard tabs load.

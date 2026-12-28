@@ -52,7 +52,7 @@ export default function useGooglePhotosPickerSession( {
 		sessionId => {
 			const { signal } = controller.current;
 
-			return apiFetch( { path: `${ SESSION_PATH }/${ sessionId }`, signal } )
+			return apiFetch( { path: `${ SESSION_PATH }/${ encodeURIComponent( sessionId ) }`, signal } )
 				.then( session => {
 					if ( 'code' in session ) {
 						throw session;
@@ -128,7 +128,10 @@ export default function useGooglePhotosPickerSession( {
 	// Forget the session up front so a failed replacement can't leave the deleted one in use.
 	const deletePickerSession = useCallback( sessionId => {
 		setGooglePhotosPickerSession( null );
-		return apiFetch( { path: `${ SESSION_PATH }/${ sessionId }`, method: 'DELETE' } );
+		return apiFetch( {
+			path: `${ SESSION_PATH }/${ encodeURIComponent( sessionId ) }`,
+			method: 'DELETE',
+		} );
 	}, [] );
 
 	// Forget the previous account's session so a reconnect starts fresh.

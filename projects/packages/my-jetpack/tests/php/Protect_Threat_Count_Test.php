@@ -19,7 +19,8 @@ use WP_REST_Request;
 use WP_REST_Server;
 
 /**
- * The `threatCount` that GET /my-jetpack/v1/site/protect/data serves next to Scan's threats.
+ * The `threatCount`, `criticalThreatCount` and `storedLastChecked` that
+ * GET /my-jetpack/v1/site/protect/data serves next to Scan's threats.
  *
  * @package automattic/my-jetpack
  * @see \Automattic\Jetpack\My_Jetpack\Products\Protect::get_site_protect_data
@@ -137,11 +138,57 @@ class Protect_Threat_Count_Test extends TestCase {
 		$this->assertSame( 1, $data['criticalThreatCount'] );
 	}
 
+	/**
+	 * Who asks, the date of the stored status's last scan, and the date the endpoint then serves.
+	 *
+	 * @return array
+	 */
+	public static function provide_stored_scan_dates() {
+		return array(
+			'editor, scanned'            => array( 'editor', '2026-07-20T12:00:00+00:00', '2026-07-20 12:00:00' ),
+			'administrator, scanned'     => array( 'administrator', '2026-07-20T12:00:00+00:00', '2026-07-20 12:00:00' ),
+			'editor, not scanned'        => array( 'editor', null, null ),
+			'administrator, not scanned' => array( 'administrator', null, null ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_stored_scan_dates
+	 *
+	 * @param string      $role      The role of the user asking.
+	 * @param string|null $timestamp When the last scan in the stored status ran, or null before the first one finishes.
+	 * @param string|null $expected  The date served.
+	 */
+	#[DataProvider( 'provide_stored_scan_dates' )]
+	public function test_serves_the_stored_scan_date_when_the_refresh_fails( $role, $timestamp, $expected ) {
+		wp_get_current_user()->set_role( $role );
+		update_option( Current_Plan::SITE_PRODUCTS_OPTION, array( array( 'product_slug' => 'jetpack_scan' ) ) );
+		Plan::has_required_plan( true );
+		update_option(
+			Scan_Status::OPTION_NAME,
+			maybe_serialize(
+				(object) array(
+					'state'       => $timestamp ? 'idle' : 'scanning',
+					'most_recent' => $timestamp ? (object) array( 'timestamp' => $timestamp ) : null,
+					'threats'     => array(),
+				)
+			)
+		);
+		update_option( Scan_Status::OPTION_TIMESTAMP_NAME, time() - HOUR_IN_SECONDS );
+
+		$data = $this->get_data();
+
+		$this->assertNull( ( (array) $data['scanData'] )['last_checked'] );
+		$this->assertSame( 0, $data['threatCount'] );
+		$this->assertSame( $expected, $data['storedLastChecked'] );
+	}
+
 	public function test_is_null_without_a_stored_status() {
 		$data = $this->get_data();
 
 		$this->assertNull( $data['threatCount'] );
 		$this->assertNull( $data['criticalThreatCount'] );
+		$this->assertNull( $data['storedLastChecked'] );
 	}
 
 	/**
@@ -157,5 +204,6 @@ class Protect_Threat_Count_Test extends TestCase {
 
 		$this->assertNull( $data['threatCount'] );
 		$this->assertNull( $data['criticalThreatCount'] );
+		$this->assertNull( $data['storedLastChecked'] );
 	}
 }

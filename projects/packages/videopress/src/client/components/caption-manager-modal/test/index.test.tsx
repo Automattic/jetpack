@@ -122,6 +122,12 @@ jest.mock( '@wordpress/blocks', () => {
 	};
 } );
 
+jest.mock( '@wordpress/ui', () => ( {
+	Notice: {
+		Root: ( { children }: { children: React.ReactNode } ) => <div role="alert">{ children }</div>,
+		Description: ( { children }: { children: React.ReactNode } ) => <>{ children }</>,
+	},
+} ) );
 jest.mock( '@wordpress/components', () => ( {
 	Button: jest
 		.requireActual( '@wordpress/element' )
@@ -173,15 +179,14 @@ jest.mock( '@wordpress/components', () => ( {
 			{ renderProp( { openFileDialog: jest.fn() } ) }
 		</>
 	),
-	Modal: ( { children, title, onRequestClose } ) => (
-		<div role="dialog" aria-label={ title }>
+	Modal: ( { children, title, onRequestClose, className } ) => (
+		<div role="dialog" aria-label={ title } className={ className }>
 			<button aria-label="Close dialog" onClick={ onRequestClose }>
 				Close dialog
 			</button>
 			{ children }
 		</div>
 	),
-	Notice: ( { children } ) => <div role="alert">{ children }</div>,
 	SnackbarList: ( { notices, onRemove } ) => (
 		<div data-testid="snackbar-list">
 			{ notices.map( ( notice: { id: string; content: string } ) => (
@@ -1355,6 +1360,29 @@ describe( 'CaptionManagerModal', () => {
 		expect( uploadTrackForGuid ).not.toHaveBeenCalled();
 	} );
 
+	it( 'disables Publish while a notice shows and re-enables it once the cue is fixed', async () => {
+		const user = userEvent.setup();
+		render( <CaptionManagerModal { ...defaultProps } tracks={ [] } /> );
+
+		await user.click( screen.getByText( 'Add track' ) );
+		fireEvent.change( screen.getByLabelText( 'Language' ), { target: { value: 'en' } } );
+		await user.type( screen.getByLabelText( 'Cue text' ), 'Trail closed.' );
+		await user.clear( screen.getByLabelText( 'Cue start' ) );
+		await user.type( screen.getByLabelText( 'Cue start' ), '00:00:03.000' );
+		await user.clear( screen.getByLabelText( 'Cue end' ) );
+		await user.type( screen.getByLabelText( 'Cue end' ), '00:00:02.000' );
+		await user.click( screen.getByRole( 'button', { name: 'Publish' } ) );
+
+		expect( screen.getByRole( 'alert' ) ).toBeInTheDocument();
+		expect( screen.getByRole( 'button', { name: 'Publish' } ) ).toBeDisabled();
+
+		await user.clear( screen.getByLabelText( 'Cue end' ) );
+		await user.type( screen.getByLabelText( 'Cue end' ), '00:00:05.000' );
+
+		expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
+		expect( screen.getByRole( 'button', { name: 'Publish' } ) ).toBeEnabled();
+	} );
+
 	it( 'blocks publishing when subtitle cues overlap', async () => {
 		const user = userEvent.setup();
 		render( <CaptionManagerModal { ...defaultProps } tracks={ [] } /> );
@@ -1668,6 +1696,62 @@ describe( 'CaptionManagerModal', () => {
 
 		expect( screen.getByRole( 'alert' ) ).toHaveTextContent( /Accepted formats: \.vtt, \.srt/ );
 		expect( screen.queryByText( 'Upload track' ) ).not.toBeInTheDocument();
+	} );
+
+	describe( 'file drops outside the DropZone', () => {
+		const dispatchFileDrop = ( target: Element | Window, type: string, files: File[] ) => {
+			const event = new Event( type, { bubbles: true, cancelable: true } );
+			Object.defineProperty( event, 'dataTransfer', { value: { types: [ 'Files' ], files } } );
+			act( () => {
+				target.dispatchEvent( event );
+			} );
+			return event;
+		};
+		const subtitleFile = () => new File( [ 'WEBVTT' ], 'subs.vtt', { type: 'text/vtt' } );
+
+		it( 'accepts a subtitle file dropped on the modal frame', async () => {
+			render( <CaptionManagerModal { ...defaultProps } tracks={ [] } /> );
+			await waitFor( () =>
+				expect( screen.queryByText( /Loading subtitle tracks/ ) ).not.toBeInTheDocument()
+			);
+
+			dispatchFileDrop( screen.getByRole( 'dialog' ), 'drop', [ subtitleFile() ] );
+
+			expect( screen.getByText( 'Upload track' ) ).toBeInTheDocument();
+		} );
+
+		it( 'stops a file dropped outside the modal from opening the browser default', async () => {
+			render( <CaptionManagerModal { ...defaultProps } tracks={ [] } /> );
+
+			const event = dispatchFileDrop( document.body, 'drop', [ subtitleFile() ] );
+
+			expect( event.defaultPrevented ).toBe( true );
+			expect( screen.queryByText( 'Upload track' ) ).not.toBeInTheDocument();
+		} );
+
+		it( 'leaves a drop the DropZone already handled to the DropZone', async () => {
+			render( <CaptionManagerModal { ...defaultProps } tracks={ [] } /> );
+			const dialog = screen.getByRole( 'dialog' );
+			const handledInside = ( event: Event ) => event.preventDefault();
+			dialog.addEventListener( 'drop', handledInside );
+
+			dispatchFileDrop( dialog, 'drop', [ subtitleFile() ] );
+			dialog.removeEventListener( 'drop', handledInside );
+
+			expect( screen.queryByText( 'Upload track' ) ).not.toBeInTheDocument();
+		} );
+
+		it( 'does not intercept a drag that carries no files', async () => {
+			render( <CaptionManagerModal { ...defaultProps } tracks={ [] } /> );
+			const event = new Event( 'drop', { bubbles: true, cancelable: true } );
+			Object.defineProperty( event, 'dataTransfer', { value: { types: [ 'text/plain' ] } } );
+
+			act( () => {
+				document.body.dispatchEvent( event );
+			} );
+
+			expect( event.defaultPrevented ).toBe( false );
+		} );
 	} );
 
 	it( 'guards a file drop behind the discard prompt while cue edits are unsaved', async () => {

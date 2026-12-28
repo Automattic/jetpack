@@ -83,8 +83,12 @@ describe( 'ConnectScreenRequiredPlan', () => {
 		).toBeInTheDocument();
 	} );
 
-	// we have an acessibility breach into our loading state
-	it.todo( 'shows loading into button' );
+	it( 'keeps the login action named while the spinner is visible', () => {
+		render( <ConnectScreenRequiredPlan { ...requiredProps } buttonIsLoading /> );
+		expect(
+			screen.getByRole( 'button', { name: 'Log in to get started', busy: true } )
+		).toHaveAttribute( 'aria-disabled', 'true' );
+	} );
 
 	it( 'calls handleButtonClick into main button', async () => {
 		const user = userEvent.setup();

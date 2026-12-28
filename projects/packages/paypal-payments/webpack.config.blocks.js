@@ -1,5 +1,5 @@
 /**
- *WARNING: No ES6 modules here. Not transpiled! ****
+ * WARNING: No ES6 modules here. Not transpiled! ****
  */
 
 const path = require( 'path' );

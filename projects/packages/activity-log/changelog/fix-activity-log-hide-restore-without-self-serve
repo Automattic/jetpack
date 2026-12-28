@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Hide "Restore backup" on WordPress.com plans without self-serve backups.

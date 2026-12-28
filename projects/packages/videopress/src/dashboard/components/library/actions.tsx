@@ -9,6 +9,7 @@ import type { Action } from '@wordpress/dataviews';
 
 type Api = {
 	promoteLocal: ( id: string ) => void;
+	cancelUpload: ( id: string ) => void;
 	retryUpload: ( id: string ) => void;
 	deleteItems: ( items: VideoDeletionItem[] ) => void;
 	setPrivacy: ( items: VideoPrivacyItem[], privacy: LibraryItemPrivacy ) => void;
@@ -21,6 +22,13 @@ const isVideoPressIdle = ( item: LibraryItem ) =>
 	item.type === 'videopress' && item.upload.status === 'idle';
 
 const isLocalIdle = ( item: LibraryItem ) => item.type === 'local' && item.upload.status === 'idle';
+
+// Upload rows for files queued or sending bytes. Once every byte is sent the
+// server is creating the attachment, so those rows (progress 100) can't be cancelled.
+const isCancellableUpload = ( item: LibraryItem ) =>
+	item.id.startsWith( 'upload-' ) &&
+	item.upload.status === 'uploading' &&
+	item.upload.progress < 100;
 
 /**
  * Eligibility for a privacy action: the item must be an idle VideoPress video
@@ -146,6 +154,15 @@ export function buildLibraryActions( api: Api ): Action< LibraryItem >[] {
 			// with its own notice and row overlay.
 			callback: items => {
 				items.forEach( item => api.promoteLocal( item.id ) );
+			},
+		},
+		{
+			id: 'cancel-upload',
+			label: __( 'Cancel upload', 'jetpack-videopress-pkg' ),
+			supportsBulk: true,
+			isEligible: isCancellableUpload,
+			callback: items => {
+				items.forEach( item => api.cancelUpload( item.id ) );
 			},
 		},
 		{

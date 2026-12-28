@@ -357,7 +357,8 @@ function send(
 }
 
 /**
- * Whether a rejection is one our code already handled, surfaced again by a browser extension.
+ * Whether a rejection is a cancellation, or one our code already handled that a browser extension
+ * surfaced again.
  *
  * @param error   - The thrown value.
  * @param details - Its message, name and stack.
@@ -371,6 +372,12 @@ function isHandledElsewhere(
 ): boolean {
 	if ( source !== 'unhandledrejection' ) {
 		return false;
+	}
+
+	// The stack is taken where `abort()` ran, so an extension that re-raises the abort of a cancelled
+	// query leaves no frame of its own to check for.
+	if ( details.name === 'AbortError' ) {
+		return true;
 	}
 
 	if ( typeof error === 'object' && error !== null && ownRequestFailures.has( error ) ) {

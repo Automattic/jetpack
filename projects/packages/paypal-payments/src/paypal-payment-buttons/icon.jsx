@@ -1,7 +1,7 @@
 /**
  * WordPress dependencies
  */
-import { SVG, Path } from '@wordpress/components';
+import { SVG, Path } from '@wordpress/primitives';
 
 // Paths and fills from paypalobjects.com/paypal-ui/logos/svg/paypal-mark-color.svg.
 export default (

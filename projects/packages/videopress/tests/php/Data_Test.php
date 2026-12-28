@@ -117,9 +117,9 @@ class Data_Test extends BaseTestCase {
 
 		$mime_types = (array) $this->captured_query->query_vars['post_mime_type'];
 
-		// Local video query uses media_type=video which includes all video mime types.
-		$this->assertGreaterThan( 1, count( $mime_types ), 'Local video query should include multiple video mime types' );
-		$this->assertContains( 'video/mp4', $mime_types, 'Local video query should include video/mp4' );
+		// Core expands media_type=video to every video/* type, or (since WP 7.3) passes the bare "video" type.
+		$this->assertNotEmpty( wp_match_mime_types( $mime_types, 'video/mp4' ), 'Local video query should match video/mp4' );
+		$this->assertNotEmpty( wp_match_mime_types( $mime_types, 'video/webm' ), 'Local video query should match video/webm' );
 
 		// VideoPress videos are excluded via meta_query (no_videopress parameter).
 		$meta_query = $this->captured_query->meta_query;

@@ -1,3 +1,4 @@
+const { waitFor } = require( '@testing-library/react' );
 const $ = require( 'jquery' );
 
 const IDS = [ 1, 2, 3, 4, 5 ];
@@ -45,8 +46,10 @@ async function load( videoPressIds, apiFetch ) {
  */
 function apply() {
 	const event = new Event( 'submit', { bubbles: true, cancelable: true } );
+	/* eslint-disable testing-library/no-node-access -- the test dispatches its own submit event. */
 	Object.defineProperty( event, 'submitter', { value: document.getElementById( 'doaction' ) } );
 	document.getElementById( 'posts-filter' ).dispatchEvent( event );
+	/* eslint-enable testing-library/no-node-access */
 	return event;
 }
 
@@ -70,18 +73,22 @@ describe( 'media-library-bulk-delete', () => {
 		await load( [ 1 ], apiFetch );
 
 		expect( apply().defaultPrevented ).toBe( true );
-		await new Promise( resolve => setTimeout( resolve, 100 ) );
+		// The notice and the row removals finish independently, so wait for each.
+		await waitFor( () =>
+			expect( $( '#videopress-bulk-delete-notice' ).hasClass( 'notice-warning' ) ).toBe( true )
+		);
+		await waitFor( () =>
+			expect(
+				$( '#the-list tr' )
+					.map( ( i, row ) => row.id )
+					.get()
+			).toEqual( [ 'post-2' ] )
+		);
 
 		expect( apiFetch ).toHaveBeenCalledTimes( IDS.length + 1 );
 		expect( peak ).toBe( 3 );
-		expect(
-			$( '#the-list tr' )
-				.map( ( i, row ) => row.id )
-				.get()
-		).toEqual( [ 'post-2' ] );
 		expect( $( '#cb-select-2' ).prop( 'checked' ) ).toBe( true );
 		const $notice = $( '#videopress-bulk-delete-notice' );
-		expect( $notice.hasClass( 'notice-warning' ) ).toBe( true );
 		expect( $notice.text() ).toContain( 'Deleted 4 of 5. 1 failed:' );
 		expect( $notice.find( 'li' ).text() ).toBe( 'Video 2: WordPress.com said no.' );
 	} );

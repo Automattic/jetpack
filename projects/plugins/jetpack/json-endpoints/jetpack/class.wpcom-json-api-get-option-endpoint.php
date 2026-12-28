@@ -142,6 +142,11 @@ class WPCOM_JSON_API_Get_Option_Endpoint extends Jetpack_JSON_API_Endpoint {
 		}
 		$this->site_option = $query_args['site_option'] ?? false;
 
+		// Older VaultPress versions still add their private settings to the whitelist.
+		if ( 'vaultpress' === $this->option_name ) {
+			return new WP_Error( 'option_name_not_in_whitelist', __( 'You must specify a whitelisted option_name', 'jetpack' ) );
+		}
+
 		/**
 		 * Filter the list of options that are manageable via the JSON API.
 		 *
@@ -157,6 +162,9 @@ class WPCOM_JSON_API_Get_Option_Endpoint extends Jetpack_JSON_API_Endpoint {
 		}
 
 		$capability = $this->get_network_capability();
+		if ( $capability && $this->accepts_site_based_authentication() ) {
+			return new WP_Error( 'network_admin_required', __( 'Sorry, you are not allowed to access this option on this network.', 'jetpack' ), 403 );
+		}
 		if ( $capability && ! current_user_can( $capability ) ) {
 			return new WP_Error( 'network_admin_required', __( 'Sorry, you are not allowed to access this option on this network.', 'jetpack' ), 403 );
 		}
@@ -167,11 +175,12 @@ class WPCOM_JSON_API_Get_Option_Endpoint extends Jetpack_JSON_API_Endpoint {
 	 * The network capability a user needs for this request on multisite, if any.
 	 *
 	 * Site-scoped settings need only manage_options; network options and other writes need a network capability.
+	 * A site token speaks only for its own site, so it is refused whenever one is needed.
 	 *
 	 * @return string|null
 	 */
 	protected function get_network_capability() {
-		if ( ! is_multisite() || $this->accepts_site_based_authentication() ) {
+		if ( ! is_multisite() ) {
 			return null;
 		}
 		if ( $this->site_option ) {

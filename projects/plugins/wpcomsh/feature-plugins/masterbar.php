@@ -166,49 +166,6 @@ function wpcomsh_is_site_sticker_active( $sticker_name ) {
 }
 
 /**
- * Gets the Calypso Plugins marketplace URL to send a plugin-install.php request to.
- *
- * Only the bare page moves: themes open plugin-install.php?tab=plugin-information in a popup, which Calypso cannot load.
- *
- * @param bool $has_query Whether the request has a query string.
- *
- * @return string|null The Calypso URL, or null to stay in wp-admin.
- */
-function wpcomsh_get_plugin_install_calypso_url( $has_query ) {
-	if ( $has_query ) {
-		return null;
-	}
-
-	if ( ! class_exists( 'Automattic\Jetpack\Status' ) || get_option( 'wpcom_admin_interface' ) === 'wp-admin' ) {
-		return null;
-	}
-
-	if ( ! class_exists( 'Jetpack' ) || ! Jetpack::is_module_active( 'sso' ) ) {
-		return null;
-	}
-
-	return 'https://wordpress.com/plugins/' . ( new Automattic\Jetpack\Status() )->get_site_suffix();
-}
-
-/**
- * Redirects the Add New plugin screen to the Calypso Plugins marketplace.
- *
- * @return void
- */
-function wpcomsh_maybe_redirect_plugin_install_to_calypso() {
-	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only checks whether the request has a query.
-	$calypso_url = wpcomsh_get_plugin_install_calypso_url( ! empty( $_GET ) );
-
-	if ( null === $calypso_url ) {
-		return;
-	}
-
-	wp_safe_redirect( $calypso_url );
-	exit( 0 );
-}
-add_action( 'load-plugin-install.php', 'wpcomsh_maybe_redirect_plugin_install_to_calypso' );
-
-/**
  * Enable the mailbox in WPCOMSH sites.
  */
 add_filter( 'jetpack_show_wpcom_inbox_menu', '__return_true' );

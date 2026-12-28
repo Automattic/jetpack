@@ -2,33 +2,10 @@
 
 ## UI Components
 
-**Always use existing design system components instead of writing custom ones.**
-
-The Jetpack Search dashboard is actively migrating to standard WordPress components. When building UI, follow this priority order:
-
-### Priority 1: `@wordpress/ui`
-The primary component library for new Jetpack work. Use for:
-- `Button`, `Link`
-- `Notice.Root` / `Notice.Title` / `Notice.Description`
-- Tabs, dialogs, and layout primitives
-
-### Priority 2: `@wordpress/components`
-Fallback for anything not yet in `@wordpress/ui`:
-- `ToggleControl`, `TextareaControl`, `SelectControl`
-- `Tabs`, `TabPanel`
-- `Notice` (legacy)
-
-### Priority 3: `@automattic/jetpack-components`
-Jetpack-specific components (upsell cards, plan badges, etc.).
-
-### Never reinvent
-Do **not** create custom implementations of:
-- Tab bars → use `@wordpress/components` `Tabs` or `@wordpress/ui`
-- Buttons → use `@wordpress/ui` `Button`
-- Notices/alerts → use `@wordpress/ui` `Notice`
-- Toggles/checkboxes → use `@wordpress/components` `ToggleControl`
-
-When unsure which component to use, the `@wordpress/design-system-mcp` MCP is configured for this project — use it to look up the right component before building a custom one.
+The Jetpack Search dashboard is migrating to standard WordPress components. Follow the
+`wp-package-ui` and `wp-package-theme` skills in `.agents/skills/` for choosing components and
+design tokens. Use `@automattic/jetpack-components` only for Jetpack-specific pieces such as
+upsell cards and plan badges.
 
 ## Data access
 

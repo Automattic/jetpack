@@ -40,7 +40,7 @@ class Publicize_Setup {
 	/**
 	 * Whether to load the Publicize module.
 	 *
-	 * @since $$next-version$$ Made public for the Social dashboard availability check.
+	 * @since 0.91.4 Made public for the Social dashboard availability check.
 	 *
 	 * @return bool
 	 */

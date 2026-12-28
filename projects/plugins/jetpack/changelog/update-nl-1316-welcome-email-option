@@ -1,0 +1,4 @@
+Significance: minor
+Type: enhancement
+
+Newsletter: Add a "Send a welcome email" option when adding or importing subscribers, off by default on private, Coming Soon, and staging sites.

@@ -44,6 +44,7 @@ export * from './components/icons/index.tsx';
 export { default as ThemeProvider } from './components/theme-provider/index.tsx';
 export { default as Text, H3, Title } from './components/text/index.tsx';
 export { default as QRCode } from './components/qr-code/index.tsx';
+export * from './components/bundle-pricing-table/index.tsx';
 export { default as Button } from './components/button/index.tsx';
 export type { ButtonProps } from './components/button/types.ts';
 export { default as LoadingPlaceholder } from './components/loading-placeholder/index.tsx';

@@ -178,6 +178,57 @@ class BruteForceProtectionLoginAttemptTokenTest extends WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * Verify that a block from Protect drops the saved login attempts and other answers keep them.
+	 *
+	 * @dataProvider protect_answer_data_provider
+	 *
+	 * @param array|null $answer   Protect's answer, or null when the request fails.
+	 * @param bool       $survives Whether a saved login attempt is still accepted afterwards.
+	 */
+	#[DataProvider( 'protect_answer_data_provider' )]
+	public function test_protect_answer_decides_whether_saved_login_attempts_survive( $answer, $survives ) {
+		$protection = $this->protection();
+		$_POST[ Brute_Force_Protection_Login_Attempt_Token::FIELD_NAME ] = $this->render_token_for_protection( $protection );
+
+		$this->answer_protect_call( $protection, $answer );
+
+		$this->assertSame( $survives, ( new Brute_Force_Protection_Login_Attempt_Token( $protection ) )->consume() );
+	}
+
+	/**
+	 * Protect answers, and whether saved login attempts survive them.
+	 *
+	 * @return array
+	 */
+	public static function protect_answer_data_provider(): array {
+		return array(
+			'soft block'    => array(
+				array(
+					'status'            => 'blocked',
+					'seconds_remaining' => 600,
+				),
+				false,
+			),
+			'hard block'    => array(
+				array(
+					'status'            => 'blocked-hard',
+					'seconds_remaining' => 600,
+				),
+				false,
+			),
+			'request fails' => array( null, true ),
+			'error answer'  => array( array( 'error' => 'Invalid API Key' ), true ),
+			'ok answer'     => array(
+				array(
+					'status'            => 'ok',
+					'seconds_remaining' => 600,
+				),
+				true,
+			),
+		);
+	}
+
+	/**
 	 * Verify that a form Protect is not asking to solve math for receives a token, allow-listed IPs included.
 	 *
 	 * @dataProvider approved_form_data_provider
@@ -432,6 +483,29 @@ class BruteForceProtectionLoginAttemptTokenTest extends WorDBless\BaseTestCase {
 		$this->assertSame( 1, preg_match( '/value="([a-f0-9]{32})"/', $html, $matches ) );
 
 		return $matches[1];
+	}
+
+	/**
+	 * Run a Protect API call that receives the given answer.
+	 *
+	 * @param Brute_Force_Protection $protection Brute Force Protection instance.
+	 * @param array|null             $answer     Decoded answer body, or null for a failed request.
+	 */
+	private function answer_protect_call( $protection, $answer ) {
+		$respond = static function () use ( $answer ) {
+			if ( null === $answer ) {
+				return new WP_Error( 'http_request_failed', 'Request failed.' );
+			}
+
+			return array(
+				'body'     => wp_json_encode( $answer, JSON_UNESCAPED_SLASHES ),
+				'response' => array( 'code' => 200 ),
+			);
+		};
+
+		add_filter( 'pre_http_request', $respond );
+		$protection->protect_call( 'failed_attempt' );
+		remove_filter( 'pre_http_request', $respond );
 	}
 
 	/**

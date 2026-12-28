@@ -17,7 +17,7 @@ use Automattic\Jetpack\Status\Host;
  */
 class Podcast {
 
-	const PACKAGE_VERSION = '2.3.2';
+	const PACKAGE_VERSION = '2.4.0';
 
 	/**
 	 * Whether the class has been initialized.
@@ -96,7 +96,7 @@ class Podcast {
 	 * @return string[]
 	 */
 	public static function add_episode_post_state( $post_states, $post ) {
-		$category_id = (int) get_option( 'podcasting_category_id', 0 );
+		$category_id = Settings::resolve_category_id();
 		if ( $category_id > 0 && has_category( $category_id, $post ) ) {
 			$post_states['jetpack_podcast_episode'] = __( 'Podcast episode', 'jetpack-podcast' );
 		}

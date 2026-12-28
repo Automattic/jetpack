@@ -16,11 +16,12 @@ import { useAddSubscribersMutation } from '../../data/use-add-subscribers-mutati
 import { isJobInProgress, isJobStale, useImportJobs } from '../../data/use-import-jobs';
 import { useNewsletterCategories } from '../../data/use-newsletter-categories';
 import { useResetImportMutation } from '../../data/use-reset-import-mutation';
+import { useWelcomeEmailDefault } from '../../data/use-welcome-email-default';
 import { extractEmailsFromCsv } from '../../lib/csv-parse';
 import { recordTracksEvent } from '../../lib/tracks';
 import './add-subscribers-modal.scss';
-import type { ImportJob } from '../../data/types';
-import type { JSX } from 'react';
+import type { ImportJob, WelcomeEmailDefault } from '../../data/types';
+import type { JSX, KeyboardEvent } from 'react';
 
 type Props = {
 	isOpen: boolean;
@@ -69,8 +70,7 @@ function isAcceptedCsvFile( file: File ): boolean {
 type TabValue = 'manual' | 'upload' | 'substack';
 
 /**
- * Consent + large-import notice shown under both the manual and CSV entry forms, mirroring the copy
- * Calypso shows on its own Add Subscribers flow.
+ * Consent + large-import review notice shown under both the manual and CSV entry forms.
  *
  * @return Two-paragraph notice.
  */
@@ -84,7 +84,7 @@ function ImportConsentNotice(): JSX.Element {
 		>
 			<Text variant="body-sm">
 				{ __(
-					'Imports of more than 10,000 subscribers will go through a manual review before being added to your site.',
+					'Large subscriber imports may need a manual review. During the review, new imports and newsletter emails are paused.',
 					'jetpack-newsletter'
 				) }
 			</Text>
@@ -168,17 +168,22 @@ function CategoriesField( {
 		[ idByName, onChange ]
 	);
 
+	// Memoized because FormTokenField reopens a focused list whenever it gets a new `value` array.
+	const selectedNames = useMemo(
+		() =>
+			selectedIds
+				.map( id => nameById.get( id ) )
+				.filter( ( name ): name is string => typeof name === 'string' ),
+		[ selectedIds, nameById ]
+	);
+
 	// Only offer the picker when the feature is on and there's at least one category to pick.
 	if ( ! data?.enabled || categories.length === 0 ) {
 		return null;
 	}
 
-	const selectedNames = selectedIds
-		.map( id => nameById.get( id ) )
-		.filter( ( name ): name is string => typeof name === 'string' );
-
 	return (
-		<Stack direction="column" gap="sm">
+		<Stack direction="column" gap="sm" onKeyDown={ keepDialogOpenOnListEscape }>
 			<ToggleControl
 				__nextHasNoMarginBottom
 				label={ __( 'Add these subscribers to specific categories', 'jetpack-newsletter' ) }
@@ -190,7 +195,9 @@ function CategoriesField( {
 				<FormTokenField
 					__next40pxDefaultSize
 					__nextHasNoMarginBottom
-					__experimentalShowHowTo={ false }
+					__experimentalExpandOnFocus
+					className="jetpack-newsletter__categories-input"
+					help=""
 					label={ __( 'Categories', 'jetpack-newsletter' ) }
 					placeholder={ __( 'Type to add categories', 'jetpack-newsletter' ) }
 					value={ selectedNames }
@@ -200,6 +207,78 @@ function CategoriesField( {
 				/>
 			) : null }
 		</Stack>
+	);
+}
+
+/**
+ * FormTokenField only preventDefaults Escape, which Dialog ignores, so stop it here while the
+ * category list is open to close just the list.
+ *
+ * @param event - Key event bubbling up from the token field.
+ */
+function keepDialogOpenOnListEscape( event: KeyboardEvent< HTMLDivElement > ): void {
+	const isListOpen = ( event.target as HTMLElement ).getAttribute( 'aria-expanded' ) === 'true';
+	if ( event.key === 'Escape' && isListOpen ) {
+		event.stopPropagation();
+	}
+}
+
+/**
+ * Why the welcome email is off by default, or null when it's on.
+ *
+ * @param reason - The reason WP.com gave for the site's default.
+ * @return Help text, or null.
+ */
+function getWelcomeEmailOffReason( reason: WelcomeEmailDefault[ 'reason' ] ): string | null {
+	switch ( reason ) {
+		case 'coming_soon':
+			return __( 'Off by default while your site is in Coming Soon mode.', 'jetpack-newsletter' );
+		case 'private':
+			return __( 'Off by default while your site is private.', 'jetpack-newsletter' );
+		case 'staging':
+			return __( 'Off by default on staging sites.', 'jetpack-newsletter' );
+		default:
+			return null;
+	}
+}
+
+type WelcomeEmailFieldProps = {
+	// The user's choice, or undefined until they change the toggle.
+	value: boolean | undefined;
+	onChange: ( next: boolean ) => void;
+	disabled: boolean;
+};
+
+/**
+ * "Send a welcome email" toggle, preselected from the site's default. Hidden when the default
+ * can't be loaded, which leaves the choice to WP.com as before.
+ *
+ * @param props          - Component props.
+ * @param props.value    - The user's choice, if any.
+ * @param props.onChange - Change handler.
+ * @param props.disabled - Whether editing is blocked.
+ * @return Toggle, or null.
+ */
+function WelcomeEmailField( {
+	value,
+	onChange,
+	disabled,
+}: WelcomeEmailFieldProps ): JSX.Element | null {
+	const { data } = useWelcomeEmailDefault( true );
+
+	if ( ! data ) {
+		return null;
+	}
+
+	return (
+		<ToggleControl
+			__nextHasNoMarginBottom
+			label={ __( 'Send a welcome email', 'jetpack-newsletter' ) }
+			help={ getWelcomeEmailOffReason( data.reason ) ?? undefined }
+			checked={ value ?? data.send_welcome_email }
+			onChange={ onChange }
+			disabled={ disabled }
+		/>
 	);
 }
 
@@ -408,6 +487,7 @@ type AddTabProps = {
 function ManualTab( { mutation, importInProgress, onClose }: AddTabProps ): JSX.Element {
 	const [ value, setValue ] = useState( '' );
 	const [ categoryIds, setCategoryIds ] = useState< number[] >( [] );
+	const [ sendWelcomeEmail, setSendWelcomeEmail ] = useState< boolean | undefined >();
 
 	// Submit button reflects the *live* value so the user never has to wait to submit — typing one
 	// valid email enables the CTA right away.
@@ -438,17 +518,18 @@ function ManualTab( { mutation, importInProgress, onClose }: AddTabProps ): JSX.
 			return;
 		}
 		mutation.mutate(
-			{ emails: valid, categories: categoryIds },
+			{ emails: valid, categories: categoryIds, sendWelcomeEmail },
 			{
 				onSuccess: () => {
 					setValue( '' );
 					setBlurredValue( '' );
 					setCategoryIds( [] );
+					setSendWelcomeEmail( undefined );
 					onClose();
 				},
 			}
 		);
-	}, [ categoryIds, mutation, onClose, valid ] );
+	}, [ categoryIds, mutation, onClose, sendWelcomeEmail, valid ] );
 
 	return (
 		<Stack direction="column" gap="md">
@@ -468,6 +549,11 @@ function ManualTab( { mutation, importInProgress, onClose }: AddTabProps ): JSX.
 			<CategoriesField
 				selectedIds={ categoryIds }
 				onChange={ setCategoryIds }
+				disabled={ importInProgress }
+			/>
+			<WelcomeEmailField
+				value={ sendWelcomeEmail }
+				onChange={ setSendWelcomeEmail }
 				disabled={ importInProgress }
 			/>
 			<ImportConsentNotice />
@@ -590,6 +676,7 @@ function UploadTab( { mutation, importInProgress, onClose }: AddTabProps ): JSX.
 	const [ emails, setEmails ] = useState< string[] >( [] );
 	const [ readError, setReadError ] = useState< string | null >( null );
 	const [ categoryIds, setCategoryIds ] = useState< number[] >( [] );
+	const [ sendWelcomeEmail, setSendWelcomeEmail ] = useState< boolean | undefined >();
 
 	const handleFile = useCallback( ( file: File ) => {
 		// Drag-and-drop can deliver any file type, so enforce the same allow-list the picker
@@ -625,12 +712,13 @@ function UploadTab( { mutation, importInProgress, onClose }: AddTabProps ): JSX.
 			return;
 		}
 		mutation.mutate(
-			{ emails, categories: categoryIds },
+			{ emails, categories: categoryIds, sendWelcomeEmail },
 			{
 				onSuccess: () => {
 					setEmails( [] );
 					setFileName( null );
 					setCategoryIds( [] );
+					setSendWelcomeEmail( undefined );
 					if ( fileInputRef.current ) {
 						fileInputRef.current.value = '';
 					}
@@ -638,7 +726,7 @@ function UploadTab( { mutation, importInProgress, onClose }: AddTabProps ): JSX.
 				},
 			}
 		);
-	}, [ categoryIds, mutation, onClose, emails ] );
+	}, [ categoryIds, mutation, onClose, emails, sendWelcomeEmail ] );
 
 	return (
 		<Stack direction="column" gap="md">
@@ -669,6 +757,11 @@ function UploadTab( { mutation, importInProgress, onClose }: AddTabProps ): JSX.
 			<CategoriesField
 				selectedIds={ categoryIds }
 				onChange={ setCategoryIds }
+				disabled={ importInProgress }
+			/>
+			<WelcomeEmailField
+				value={ sendWelcomeEmail }
+				onChange={ setSendWelcomeEmail }
 				disabled={ importInProgress }
 			/>
 			<ImportConsentNotice />

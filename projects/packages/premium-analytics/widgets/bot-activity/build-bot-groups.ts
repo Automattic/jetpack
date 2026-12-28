@@ -17,7 +17,7 @@ function groupLabel( key: string ): string {
 		case 'search_engines':
 			return __( 'Search engines', 'jetpack-premium-analytics-pkg' );
 		case 'other_known':
-			return __( 'Other known bots', 'jetpack-premium-analytics-pkg' );
+			return __( 'Identified bots', 'jetpack-premium-analytics-pkg' );
 		case 'unidentified':
 			return __( 'Unidentified bots', 'jetpack-premium-analytics-pkg' );
 		default:
@@ -26,17 +26,8 @@ function groupLabel( key: string ): string {
 	}
 }
 
-/**
- * The rows of the Bot activity list: one per group, in the template's order, each
- * opening onto its top bots, with the comparison period's figures when there are any.
- *
- * @param groups - The groups of the `bot-activity` template.
- * @return The rows.
- */
-export function buildBotGroupRows(
-	groups: readonly StatsBotActivityComparisonGroup[]
-): LeaderboardRowInput[] {
-	return groups.map( group => ( {
+function groupRow( group: StatsBotActivityComparisonGroup ): LeaderboardRowInput {
+	return {
 		id: group.key,
 		label: groupLabel( group.key ),
 		value: group.requests,
@@ -48,5 +39,54 @@ export function buildBotGroupRows(
 			value: bot.requests,
 			previousValue: bot.previousValue,
 		} ) ),
-	} ) );
+	};
+}
+
+function sectionRows(
+	id: string,
+	label: string,
+	groups: readonly StatsBotActivityComparisonGroup[]
+): LeaderboardRowInput[] {
+	if ( ! groups.length ) {
+		return [];
+	}
+	const sum = ( values: number[] ) => values.reduce( ( total, value ) => total + value, 0 );
+	// A group missing from the comparison period had no requests then.
+	const hasPrevious = groups.some( group => group.previousValue !== undefined );
+
+	return [
+		{
+			id: `section/${ id }`,
+			label,
+			value: sum( groups.map( group => group.requests ) ),
+			previousValue: hasPrevious
+				? sum( groups.map( group => group.previousValue ?? 0 ) )
+				: undefined,
+			heading: true,
+		},
+		...[ ...groups ].sort( ( a, b ) => b.requests - a.requests ).map( groupRow ),
+	];
+}
+
+/**
+ * The rows of the Bot activity list: an AI section, then one for every other group, each
+ * headed by its total and listing its groups by requests. A group opens onto its top bots,
+ * and every row carries the comparison period's figures when there are any.
+ *
+ * @param groups - The groups of the `bot-activity` template.
+ * @return The rows.
+ */
+export function buildBotGroupRows(
+	groups: readonly StatsBotActivityComparisonGroup[]
+): LeaderboardRowInput[] {
+	const isAi = ( group: StatsBotActivityComparisonGroup ) => group.key.startsWith( 'ai_' );
+
+	return [
+		...sectionRows( 'ai', __( 'AI', 'jetpack-premium-analytics-pkg' ), groups.filter( isAi ) ),
+		...sectionRows(
+			'other',
+			__( 'Other', 'jetpack-premium-analytics-pkg' ),
+			groups.filter( group => ! isAi( group ) )
+		),
+	];
 }

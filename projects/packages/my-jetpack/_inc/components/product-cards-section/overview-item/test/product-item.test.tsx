@@ -14,9 +14,14 @@ let mockProductsLoading = false;
 let mockModules: Record< string, Partial< MyJetpackModule > > = {};
 let mockModulesLoaded = true;
 let mockForcedOffReason: string | null = null;
+let mockSlug: string | undefined;
+let mockFreeProductSlug: string | undefined;
+const mockStartForFree = jest.fn();
 
 jest.mock( '../../../../data/products/use-product', () => () => ( {
 	detail: {
+		slug: mockSlug,
+		pricingForUi: { wpcomFreeProductSlug: mockFreeProductSlug },
 		name: mockName,
 		status: mockStatus,
 		statusWithoutAccount: mockStatusWithoutAccount,
@@ -30,6 +35,10 @@ jest.mock( '../../../../data/products/use-products-by-ownership', () => () => ( 
 	data: { ownedProducts: [ 'jetpack-ai', 'videopress' ] },
 } ) );
 jest.mock( '../use-overview-load-event', () => () => undefined );
+jest.mock( '../../../../data/products/use-start-search-for-free', () => () => ( {
+	start: mockStartForFree,
+	isBusy: false,
+} ) );
 jest.mock( '../use-status-action', () =>
 	jest.fn( ( _slug: string, label: string ) => ( {
 		action: { label, onClick: jest.fn() },
@@ -247,5 +256,38 @@ describe( 'ProductOverviewItem, for a product the plan cannot run', () => {
 			'jetpack_myjetpack_product_card_add_click',
 			{ product: 'videopress' }
 		);
+	} );
+} );
+
+describe( 'ProductOverviewItem, for Search where the host sells its upgrade', () => {
+	const hostUrl = 'https://wordpress.com/checkout/example.com/jetpack_search';
+
+	beforeEach( () => {
+		mockName = 'Search';
+		mockSlug = 'search';
+		mockFreeProductSlug = 'jetpack_search_free';
+		mockStatus = 'needs_plan';
+		mockStatusWithoutAccount = undefined;
+		mockHostPurchaseUrl = hostUrl;
+		mockModules = { search: { module: 'search', available: false, override: false } };
+		mockModulesLoaded = true;
+		mockProductsLoading = false;
+		mockForcedOffReason = null;
+		mockStartForFree.mockClear();
+	} );
+
+	afterEach( () => {
+		mockSlug = undefined;
+		mockFreeProductSlug = undefined;
+	} );
+
+	it( 'offers Start for free and the host’s Upgrade, unlocked', async () => {
+		render( <ProductOverviewItem slug="search" admin actionLabel="Customize search" /> );
+
+		await userEvent.click( screen.getByRole( 'button', { name: 'Start for free' } ) );
+
+		expect( mockStartForFree ).toHaveBeenCalledTimes( 1 );
+		expect( screen.getByRole( 'link', { name: 'Upgrade' } ) ).toHaveAttribute( 'href', hostUrl );
+		expect( screen.queryByText( 'Not included in your plan' ) ).not.toBeInTheDocument();
 	} );
 } );

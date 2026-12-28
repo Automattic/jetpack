@@ -680,9 +680,25 @@ class SchemaBuilderTest extends TestCase {
 	/**
 	 * Crediting the site's own Person as author references the publisher node
 	 * rather than adding it a second time.
+	 *
+	 * @dataProvider provide_site_person_identifiers
+	 * @param string $previous_identifier Previously saved identifier.
+	 * @param string $identifier Identifier to save.
+	 * @param string $expected_id Expected publisher and author ID.
 	 */
-	public function test_article_authors_filter_does_not_duplicate_site_person() {
-		Schema_Settings::update( array( 'siteRepresents' => 'person' ) );
+	#[DataProvider( 'provide_site_person_identifiers' )]
+	public function test_article_authors_filter_does_not_duplicate_site_person( $previous_identifier, $identifier, $expected_id ) {
+		add_filter( 'home_url', static fn() => 'https://example.test/' );
+		Schema_Settings::update( array( 'person' => array( 'identifier' => $previous_identifier ) ) );
+		Schema_Settings::update(
+			array(
+				'siteRepresents' => 'person',
+				'person'         => array(
+					'name'       => 'Site Owner',
+					'identifier' => $identifier,
+				),
+			)
+		);
 		add_filter(
 			'jetpack_seo_schema_article_authors',
 			static function () {
@@ -698,8 +714,23 @@ class SchemaBuilderTest extends TestCase {
 
 		$doc = $this->emit_document( $this->make_post( array( 'post_author' => $this->make_user()->ID ) ) );
 
-		$this->assertSame( array( '@id' => Schema_Node_Ids::site_person() ), $this->node_of_type( $doc, 'Article' )['author'] );
-		$this->assertCount( 1, array_filter( $doc['@graph'], static fn( $node ) => Schema_Node_Ids::site_person() === ( $node['@id'] ?? '' ) ) );
+		$article = $this->node_of_type( $doc, 'Article' );
+		$this->assertSame( array( '@id' => $expected_id ), $article['author'] );
+		$this->assertSame( array( '@id' => $expected_id ), $article['publisher'] );
+		$this->assertSame( $expected_id, $this->node_of_type( $doc, 'Person' )['@id'] );
+		$this->assertCount( 1, array_filter( $doc['@graph'], static fn( $node ) => 'Person' === ( $node['@type'] ?? '' ) ) );
+	}
+
+	/**
+	 * @return array<string, array{string, string, string}>
+	 */
+	public static function provide_site_person_identifiers() {
+		$custom = 'https://jane.example/about/#person';
+		return array(
+			'default' => array( '', '', 'https://example.test/#person' ),
+			'custom'  => array( '', $custom, $custom ),
+			'cleared' => array( $custom, '', 'https://example.test/#person' ),
+		);
 	}
 
 	/**
@@ -975,6 +1006,30 @@ class SchemaBuilderTest extends TestCase {
 		$website = $this->node_of_type( $doc, 'WebSite' );
 		$this->assertIsArray( $website, 'Expected a WebSite node in the graph.' );
 		$this->assertSame( Schema_Node_Ids::site_person(), $website['publisher']['@id'] );
+	}
+
+	/** The custom site Person identifier must resolve as the publisher in both page graphs. */
+	public function test_custom_site_person_identifier_is_used_in_publisher_references() {
+		$this->set_site_name( 'Jane Rivera' );
+		$identifier = 'https://jane.example/about/#person';
+		Schema_Settings::update(
+			array(
+				'siteRepresents' => 'person',
+				'person'         => array( 'identifier' => ' ' . $identifier . ' ' ),
+			)
+		);
+
+		$home = $this->emit_front_page_document();
+		$this->assertSame( $identifier, $this->node_of_type( $home, 'Person' )['@id'] );
+		$this->assertSame( array( '@id' => $identifier ), $this->node_of_type( $home, 'WebSite' )['publisher'] );
+
+		$author  = $this->make_user( array( 'display_name' => 'Guest Author' ) );
+		$article = $this->emit_document( $this->make_post( array( 'post_author' => $author->ID ) ) );
+		$nodes   = array_column( $article['@graph'], null, '@id' );
+		$schema  = $this->node_of_type( $article, 'Article' );
+		$this->assertSame( array( '@id' => $identifier ), $schema['publisher'] );
+		$this->assertSame( 'Jane Rivera', $nodes[ $identifier ]['name'] );
+		$this->assertSame( 'Guest Author', $nodes[ $schema['author']['@id'] ]['name'] );
 	}
 
 	/**

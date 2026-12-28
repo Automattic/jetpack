@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Caption Manager: Use the shared notice component for the playback and validation messages.

@@ -8,6 +8,7 @@ export const ProductManagementContext = createContext( {
 	productType: PRODUCT_TYPE_PAYMENT_PLAN,
 	selectedProductIds: [],
 	setSelectedProductIds: () => {},
+	canManageProducts: false,
 } );
 
 export const useProductManagementContext = () => useContext( ProductManagementContext );

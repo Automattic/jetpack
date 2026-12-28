@@ -1,4 +1,5 @@
 import { getLaunchSiteUrl } from '../../../../common/launch-site-url.ts';
+import type { AgentTeaserOffer } from '../agent-teaser/agent-teaser-banner.tsx';
 import type { DifmOffer } from '../difm-offer/difm-offer-banner.tsx';
 import type {
 	AboutPageDraft,
@@ -69,6 +70,8 @@ export interface LaunchpadData {
 	difm_offer?: DifmOffer | null;
 	// Whether the launch task's CTA says "Publish" instead of "Launch".
 	use_publish_copy?: boolean;
+	// The WordPress Agent banner under the task list, or null when it must not show.
+	agent_teaser?: AgentTeaserOffer | null;
 	// Whether the server has latched the list as done.
 	list_completed?: boolean;
 	// Whether the next tailoring is for an AI-built site.

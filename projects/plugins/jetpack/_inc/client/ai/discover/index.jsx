@@ -5,9 +5,10 @@
  * opens it in the side panel beside the catalog (skill-panel.jsx).
  */
 
+import { speak } from '@wordpress/a11y';
 import { getScrollContainer } from '@wordpress/dom';
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import { closeSmall, search } from '@wordpress/icons';
 import {
 	ButtonLink,
@@ -54,8 +55,8 @@ const getSuggestion = () => ( {
 } );
 export const CATALOG_URL = 'https://agentskills.wordpress.com/';
 
-// How long the search box must sit still before a search is recorded.
-const SEARCH_SETTLE_MS = 1000;
+// How long the search box must sit still before its result count is announced and recorded.
+export const SEARCH_SETTLE_MS = 1000;
 
 /**
  * Scroll the page back to its top: AdminPage's scrolling middle, or the window.
@@ -89,11 +90,15 @@ function inCategory( skills, key ) {
  * @return {object} Component markup.
  */
 export default function Discover() {
-	const { skills: catalog, isLoading } = useCatalog();
+	const { skills: catalog, isLoading, failure } = useCatalog();
 	const showWordPressAgent = useIsWordPressAgentAvailable();
 	const [ category, setCategory ] = useState( ALL );
 	const [ query, setQuery ] = useState( '' );
 	const searchRef = useRef( null );
+	const emptyTitleRef = useRef( null );
+	const toolbarUsedRef = useRef( false );
+	// Announce only a failure this view waited for, not one it found on mount.
+	const loadsHereRef = useRef( isLoading );
 
 	// The toolbar sticks just under the hub's tab strip, not on top of it.
 	const rootRef = useRef( null );
@@ -106,6 +111,10 @@ export default function Discover() {
 	const clearSearch = useCallback( () => {
 		setQuery( '' );
 		searchRef.current?.focus();
+	}, [] );
+
+	const markToolbarUsed = useCallback( () => {
+		toolbarUsedRef.current = true;
 	}, [] );
 
 	// Firefox leaves a search box's text on Escape; clear it as other browsers do.
@@ -205,29 +214,64 @@ export default function Discover() {
 			: inCategory( searched, category );
 	}
 
-	// One event per search, once typing settles; the text itself is never sent.
+	// Once a search settles, changes category or is cleared, announce the count, and record a
+	// search but never its text. A loading or empty catalog has no count to give.
 	const resultCount = matching.length;
+	const hasCatalog = catalog.length > 0;
+	const wasSearching = useRef( false );
 	useEffect( () => {
-		if ( ! needle ) {
+		if ( isLoading || ! hasCatalog || ! ( needle || wasSearching.current ) ) {
 			return;
 		}
-		const timer = setTimeout(
-			() => recordAiHubEvent( EVENTS.DISCOVER_SEARCHED, { results: resultCount, category } ),
-			SEARCH_SETTLE_MS
-		);
+		const panelAtStart = lastOpenRef.current;
+		const timer = setTimeout( () => {
+			wasSearching.current = !! needle;
+			// A panel that opened or closed meanwhile moved focus, which is read instead.
+			if ( lastOpenRef.current === panelAtStart ) {
+				speak(
+					resultCount
+						? sprintf(
+								/* translators: %d: how many skills match the search. */
+								_n( '%d skill found.', '%d skills found.', resultCount, 'jetpack' ),
+								resultCount
+							)
+						: __( 'No skills found.', 'jetpack' )
+				);
+			}
+			if ( needle ) {
+				recordAiHubEvent( EVENTS.DISCOVER_SEARCHED, { results: resultCount, category } );
+			}
+		}, SEARCH_SETTLE_MS );
 		return () => clearTimeout( timer );
-	}, [ needle, resultCount, category ] );
+	}, [ needle, resultCount, category, isLoading, hasCatalog ] );
 
-	const hasFailed = ! isLoading && ! catalog.length;
+	// Nothing loaded: the catalog link leads, and there is nothing to search or filter.
+	// Not while loading: useToolbarOffset finds the toolbar only on mount.
+	const isCatalogEmpty = ! isLoading && ! catalog.length;
+	// Offline Mode fetches nothing, so an empty catalog there is expected, not a failure.
+	const isOffline = window?.jetpackAiSettings?.isOfflineMode === true;
+	const hasFailed = isCatalogEmpty && ! isOffline;
 	useEffect( () => {
 		if ( hasFailed ) {
-			recordAiHubEvent( EVENTS.DISCOVER_LOAD_FAILED );
+			recordAiHubEvent( EVENTS.DISCOVER_LOAD_FAILED, { reason: failure } );
 		}
-	}, [ hasFailed ] );
+	}, [ hasFailed, failure ] );
 
 	let emptyTitle = __( 'No skills match', 'jetpack' );
-	if ( ! catalog.length ) {
+	let emptyDescription = __(
+		'Tell us what you need, or browse everything in the public catalog.',
+		'jetpack'
+	);
+	if ( isCatalogEmpty && isOffline ) {
+		emptyTitle = __( 'Skills load once Offline Mode is off', 'jetpack' );
+		emptyDescription = __( 'Until then, browse everything in the public catalog.', 'jetpack' );
+	} else if ( isCatalogEmpty ) {
 		emptyTitle = __( 'Skills couldn’t be loaded', 'jetpack' );
+		// Only a reload asks again, and the site holds a failure for FAILURE_CACHE_TTL.
+		emptyDescription = __(
+			'Reload the page in a few minutes, or browse everything in the public catalog.',
+			'jetpack'
+		);
 	} else if ( trimmed ) {
 		emptyTitle = sprintf(
 			/* translators: %s: what the user searched for. */
@@ -235,6 +279,28 @@ export default function Discover() {
 			trimmed
 		);
 	}
+
+	// A failed load removes the toolbar: focus the message if focus went with it, otherwise announce it.
+	useEffect( () => {
+		if ( ! hasFailed || ! loadsHereRef.current ) {
+			return;
+		}
+		const doc = rootRef.current?.ownerDocument;
+		const lost = ! doc?.activeElement || doc.activeElement === doc.body;
+		// A focused heading is read whatever the screen reader's settings; a live region spoken with it is dropped.
+		if ( toolbarUsedRef.current && lost && emptyTitleRef.current ) {
+			emptyTitleRef.current.focus();
+			return;
+		}
+		speak(
+			sprintf(
+				/* translators: 1: why skills aren't listed, e.g. "Skills couldn’t be loaded". 2: what to do next. */
+				__( '%1$s. %2$s', 'jetpack' ),
+				emptyTitle,
+				emptyDescription
+			)
+		);
+	}, [ hasFailed, emptyTitle, emptyDescription ] );
 
 	const renderCard = ( item, headingLevel ) => (
 		<SkillCard
@@ -254,8 +320,27 @@ export default function Discover() {
 		[ send ]
 	);
 
+	// Each empty state's catalog link counts apart from the others.
+	let linkType = 'discover';
+	if ( hasFailed ) {
+		linkType = 'discover_failed';
+	} else if ( isCatalogEmpty ) {
+		linkType = 'discover_offline';
+	}
 	const recordLink = link => () =>
-		recordAiHubEvent( EVENTS.LINK_CLICK, { link_type: 'discover', link } );
+		recordAiHubEvent( EVENTS.LINK_CLICK, { link_type: linkType, link } );
+
+	const catalogLink = (
+		<ButtonLink
+			href={ CATALOG_URL }
+			openInNewTab
+			variant={ isCatalogEmpty ? 'solid' : 'outline' }
+			tone={ isCatalogEmpty ? 'brand' : 'neutral' }
+			onClick={ recordLink( 'catalog' ) }
+		>
+			{ __( 'Browse the full catalog', 'jetpack' ) }
+		</ButtonLink>
+	);
 
 	return (
 		<div className="jetpack-ai-discover" ref={ rootRef }>
@@ -279,39 +364,41 @@ export default function Discover() {
 
 			<SkillsBanner />
 
-			<div className="jetpack-ai-discover__toolbar">
-				<CategoryFilter value={ category } counts={ counts } onChange={ handleCategory } />
-				<InputControl
-					ref={ searchRef }
-					className="jetpack-ai-discover__search"
-					type="search"
-					label={ __( 'Search skills', 'jetpack' ) }
-					hideLabelFromVision
-					placeholder={ __( 'Search skills', 'jetpack' ) }
-					value={ query }
-					onValueChange={ setQuery }
-					onKeyDown={ handleSearchKeyDown }
-					prefix={
-						<InputLayout.Slot className="jetpack-ai-discover__search-icon">
-							<Icon icon={ search } size={ 20 } />
-						</InputLayout.Slot>
-					}
-					suffix={
-						query ? (
-							<InputLayout.Slot padding="minimal">
-								<IconButton
-									icon={ closeSmall }
-									label={ __( 'Clear search', 'jetpack' ) }
-									variant="minimal"
-									tone="neutral"
-									size="compact"
-									onClick={ clearSearch }
-								/>
+			{ ! isCatalogEmpty && (
+				<div className="jetpack-ai-discover__toolbar" onFocus={ markToolbarUsed }>
+					<CategoryFilter value={ category } counts={ counts } onChange={ handleCategory } />
+					<InputControl
+						ref={ searchRef }
+						className="jetpack-ai-discover__search"
+						type="search"
+						label={ __( 'Search skills', 'jetpack' ) }
+						hideLabelFromVision
+						placeholder={ __( 'Search skills', 'jetpack' ) }
+						value={ query }
+						onValueChange={ setQuery }
+						onKeyDown={ handleSearchKeyDown }
+						prefix={
+							<InputLayout.Slot className="jetpack-ai-discover__search-icon">
+								<Icon icon={ search } size={ 20 } />
 							</InputLayout.Slot>
-						) : null
-					}
-				/>
-			</div>
+						}
+						suffix={
+							query ? (
+								<InputLayout.Slot padding="minimal">
+									<IconButton
+										icon={ closeSmall }
+										label={ __( 'Clear search', 'jetpack' ) }
+										variant="minimal"
+										tone="neutral"
+										size="compact"
+										onClick={ clearSearch }
+									/>
+								</InputLayout.Slot>
+							) : null
+						}
+					/>
+				</div>
+			) }
 
 			{ /* Unfiltered, a row per category; a filter or a search shows one grid. */ }
 			{ matching.length > 0 && ! isNarrowed && (
@@ -340,36 +427,24 @@ export default function Discover() {
 			{ ! isLoading && matching.length === 0 && (
 				<EmptyState.Root className="jetpack-ai-discover__empty">
 					<EmptyState.Icon icon={ search } />
-					<EmptyState.Title>{ emptyTitle }</EmptyState.Title>
-					<EmptyState.Description>
-						{ catalog.length
-							? __(
-									'Tell us what you need, or browse everything in the public catalog.',
-									'jetpack'
-								)
-							: __(
-									'Try again later, or browse everything in the public catalog.',
-									'jetpack',
-									/* dummy arg to avoid bad minification */ 0
-								) }
-					</EmptyState.Description>
+					<EmptyState.Title
+						ref={ emptyTitleRef }
+						className="jetpack-ai-discover__empty-title"
+						tabIndex={ -1 }
+					>
+						{ emptyTitle }
+					</EmptyState.Title>
+					<EmptyState.Description>{ emptyDescription }</EmptyState.Description>
 					<EmptyState.Actions>
+						{ isCatalogEmpty && catalogLink }
 						<SendToAgentMenu
-							variant="solid"
+							variant={ isCatalogEmpty ? 'outline' : 'solid' }
 							size="default"
 							triggerText={ __( 'Suggest a skill', 'jetpack' ) }
 							onSend={ suggestFromEmpty }
 							showWordPressAgent={ false }
 						/>
-						<ButtonLink
-							href={ CATALOG_URL }
-							openInNewTab
-							variant="outline"
-							tone="neutral"
-							onClick={ recordLink( 'catalog' ) }
-						>
-							{ __( 'Browse the full catalog', 'jetpack' ) }
-						</ButtonLink>
+						{ ! isCatalogEmpty && catalogLink }
 					</EmptyState.Actions>
 				</EmptyState.Root>
 			) }

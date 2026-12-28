@@ -2,11 +2,6 @@
 	"name": "automattic/js-api",
 	"description": "Jetpack API Library.",
 	"license": "GPL-2.0-or-later",
-	"require": {},
-	"scripts": {
-		"test-js": "pnpm run test",
-		"test-js-coverage": "pnpm run test-coverage"
-	},
 	"repositories": [
 		{
 			"type": "path",
@@ -17,10 +12,14 @@
 		}
 	],
 	"extra": {
-		"mirror-repo": "Automattic/jetpack-api",
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/jetpack-api/compare/v${old}...v${new}"
 		},
+		"mirror-repo": "Automattic/jetpack-api",
 		"npmjs-autopublish": true
+	},
+	"scripts": {
+		"test-js": "pnpm run test",
+		"test-js-coverage": "pnpm run test-coverage"
 	}
 }

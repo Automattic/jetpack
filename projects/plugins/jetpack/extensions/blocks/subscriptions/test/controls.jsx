@@ -53,15 +53,10 @@ jest.mock( '@automattic/jetpack-shared-extension-utils', () => ( {
 	} ),
 } ) );
 
-// Mock @automattic/jetpack-script-data functions used by the controls.
-jest.mock( '@automattic/jetpack-script-data', () => {
-	const isSimpleSite = jest.fn().mockReturnValue( false );
-	const getAdminUrl = jest.fn( path => `https://admin.example.com/${ path }` );
-	return {
-		isSimpleSite,
-		getAdminUrl,
-	};
-} );
+jest.mock( '@automattic/jetpack-script-data', () => ( {
+	...jest.requireActual( '@automattic/jetpack-script-data' ),
+	getAdminUrl: jest.fn( path => `https://admin.example.com/${ path }` ),
+} ) );
 
 const setButtonBackgroundColor = jest.fn();
 const setGradient = jest.fn();
@@ -315,6 +310,15 @@ describe( 'Inspector controls', () => {
 			expect( setAttributes ).toHaveBeenCalledWith( {
 				buttonOnNewLine: true,
 			} );
+		} );
+
+		test( 'does not render the success message setting', async () => {
+			const user = userEvent.setup();
+			render( <SubscriptionsInspectorControls { ...defaultProps } /> );
+			await user.click( screen.getByRole( 'button', { name: 'Settings' } ) );
+
+			expect( screen.getByLabelText( 'Input placeholder text' ) ).toBeInTheDocument();
+			expect( screen.queryByLabelText( 'Success message' ) ).not.toBeInTheDocument();
 		} );
 
 		describe( 'Pre-select newsletter categories', () => {

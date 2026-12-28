@@ -1,34 +1,19 @@
 {
 	"name": "automattic/jetpack-licensing",
 	"description": "Everything needed to manage Jetpack licenses client-side.",
-	"type": "jetpack-library",
 	"license": "GPL-2.0-or-later",
+	"type": "jetpack-library",
 	"require": {
 		"php": ">=7.4",
 		"automattic/jetpack-connection": "@dev"
 	},
 	"require-dev": {
 		"automattic/jetpack-test-environment": "@dev",
-		"yoast/phpunit-polyfills": "^4.0.0",
-		"automattic/phpunit-select-config": "@dev"
+		"automattic/phpunit-select-config": "@dev",
+		"yoast/phpunit-polyfills": "^4.0.0"
 	},
 	"suggest": {
 		"automattic/jetpack-autoloader": "Allow for better interoperability with other plugins that use this package."
-	},
-	"autoload": {
-		"files": [
-			"actions.php"
-		],
-		"classmap": [
-			"src/"
-		]
-	},
-	"scripts": {
-		"phpunit": [
-			"phpunit-select-config phpunit.#.xml.dist --colors=always"
-		],
-		"test-php": "@composer phpunit",
-		"test-php-coverage": "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\""
 	},
 	"repositories": [
 		{
@@ -41,14 +26,29 @@
 	],
 	"minimum-stability": "dev",
 	"prefer-stable": true,
+	"autoload": {
+		"classmap": [
+			"src/"
+		],
+		"files": [
+			"actions.php"
+		]
+	},
 	"extra": {
-		"mirror-repo": "Automattic/jetpack-licensing",
-		"textdomain": "jetpack-licensing",
+		"branch-alias": {
+			"dev-trunk": "4.1.x-dev"
+		},
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/jetpack-licensing/compare/v${old}...v${new}"
 		},
-		"branch-alias": {
-			"dev-trunk": "4.1.x-dev"
-		}
+		"mirror-repo": "Automattic/jetpack-licensing",
+		"textdomain": "jetpack-licensing"
+	},
+	"scripts": {
+		"phpunit": [
+			"phpunit-select-config phpunit.#.xml.dist --colors=always"
+		],
+		"test-php": "@composer phpunit",
+		"test-php-coverage": "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\""
 	}
 }

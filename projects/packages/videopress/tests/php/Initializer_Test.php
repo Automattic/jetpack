@@ -7,6 +7,7 @@
 
 namespace Automattic\Jetpack;
 
+use Automattic\Jetpack\VideoPress\Abilities\VideoPress_Abilities;
 use Automattic\Jetpack\VideoPress\Admin_UI as VideoPress_Admin_UI;
 use Automattic\Jetpack\VideoPress\Initializer as VideoPress_Initializer;
 use Automattic\Jetpack\VideoPress\Utils;
@@ -382,6 +383,22 @@ class Initializer_Test extends BaseTestCase {
 			$routes_after,
 			'Active-module VideoPress route should register on rest_api_init via the active_initialization deferral block.'
 		);
+	}
+
+	/**
+	 * Runs in a separate process for the same reasons as the test above.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_abilities_start_when_videopress_is_active() {
+		require_once __DIR__ . '/mocks/class-jetpack-videopress-plugin.php';
+
+		VideoPress_Initializer::init();
+
+		$this->assertNotFalse( has_action( 'wp_abilities_api_init', array( VideoPress_Abilities::class, 'register_abilities' ) ) );
 	}
 
 	/**

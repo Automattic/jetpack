@@ -4,7 +4,6 @@ import { store as noticesStore } from '@wordpress/notices';
 import { useCallback } from 'react';
 import { QUERY_ACTIVATE_SEARCH_FREE_KEY, REST_API_SITE_PRODUCTS_ENDPOINT } from '../constants';
 import useSimpleMutation from '../use-simple-mutation';
-import type { MutateCallback } from '../use-simple-mutation';
 
 // WordPress.com holds a short lock while it grants the product, so a concurrent click gets this
 // back instead of a refusal. Retried once rather than surfaced as a failure.
@@ -20,6 +19,8 @@ type ActivateSearchFreeError = {
 
 type RunOptions = {
 	onSuccess?: () => void;
+	// Nothing was granted: checkout or a notice has taken over.
+	onError?: () => void;
 	checkoutRedirect?: string;
 };
 
@@ -41,49 +42,47 @@ const useActivateSearchFreeProduct = ( {
 } ) => {
 	const { createErrorNotice } = useDispatch( noticesStore );
 
-	const { mutate, isPending } = useSimpleMutation( {
+	const { mutateAsync, isPending } = useSimpleMutation< void, ActivateSearchFreeError >( {
 		name: QUERY_ACTIVATE_SEARCH_FREE_KEY,
 		query: {
 			path: `${ REST_API_SITE_PRODUCTS_ENDPOINT }/search/activate-free`,
 			method: 'POST',
 			data: { source: 'my-jetpack' },
 		},
+		options: {
+			// The mutation's own retry, so it stays pending through the wait.
+			retry: ( failureCount, error ) => failureCount < 1 && error?.code === IN_PROGRESS_CODE,
+			retryDelay: RETRY_DELAY_MS,
+		},
 	} );
 
 	const run = useCallback(
-		( { onSuccess, checkoutRedirect }: RunOptions = {} ) => {
-			const attempt = ( retryOnLock = true ) => {
-				( mutate as MutateCallback )( undefined, {
-					onSuccess: () => onSuccess?.(),
-					onError: ( error: ActivateSearchFreeError ) => {
-						if ( retryOnLock && error?.code === IN_PROGRESS_CODE ) {
-							setTimeout( () => attempt( false ), RETRY_DELAY_MS );
-							return;
-						}
-
-						/*
-						 * Only our own handler sets this flag, so an error without it never
-						 * reached the handler — a stale nonce, a gateway error. Checkout needs
-						 * neither, so fall back rather than dead-end on someone else's error.
-						 */
-						const data = error?.data;
-						if ( ! data || ! ( 'checkout_fallback' in data ) || data.checkout_fallback ) {
-							sendToCheckout( null, checkoutRedirect );
-							return;
-						}
-
+		( { onSuccess, onError, checkoutRedirect }: RunOptions = {} ) => {
+			// Not `mutate()` callbacks: those never run once the component unmounts, as when its window closes.
+			mutateAsync().then(
+				() => onSuccess?.(),
+				( error: ActivateSearchFreeError ) => {
+					/*
+					 * Only our own handler sets this flag, so an error without it never
+					 * reached the handler — a stale nonce, a gateway error. Checkout needs
+					 * neither, so fall back rather than dead-end on someone else's error.
+					 */
+					const data = error?.data;
+					if ( ! data || ! ( 'checkout_fallback' in data ) || data.checkout_fallback ) {
+						sendToCheckout( null, checkoutRedirect );
+					} else {
 						createErrorNotice(
 							error?.message ||
 								__( 'Jetpack Search could not be activated.', 'jetpack-my-jetpack' ),
 							{ type: 'snackbar' }
 						);
-					},
-				} );
-			};
+					}
 
-			attempt();
+					onError?.();
+				}
+			);
 		},
-		[ createErrorNotice, mutate, sendToCheckout ]
+		[ createErrorNotice, mutateAsync, sendToCheckout ]
 	);
 
 	return { run, isPending };

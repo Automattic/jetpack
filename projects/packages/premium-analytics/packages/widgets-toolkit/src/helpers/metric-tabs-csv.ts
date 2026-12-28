@@ -2,6 +2,7 @@
  * Internal dependencies
  */
 import { formatCsvDate, type CsvColumn } from './build-csv';
+import { hasSeries } from './metric-tab-has-series';
 import type { MetricTab } from '../components/metric-tabs-chart/metric-tabs-chart';
 
 export type MetricTabsCsvRow = {
@@ -35,7 +36,7 @@ export function metricTabsToCsv(
 	options: MetricTabsCsvOptions
 ): { rows: MetricTabsCsvRow[]; columns: CsvColumn< MetricTabsCsvRow >[] } {
 	const { zone, withTime, dateLabel } = options;
-	const exported = tabs.filter( tab => ! tab.unavailable && ! tab.seriesUnavailable );
+	const exported = tabs.filter( tab => hasSeries( tab ) );
 	const valuesByTime = exported.map(
 		tab =>
 			new Map(

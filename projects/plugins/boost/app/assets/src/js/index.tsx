@@ -7,8 +7,8 @@ import { waitForSlots } from '$lib/modern/mode';
 /**
  * Render the modern app once the chassis has created its slots.
  *
- * The root lives in the Settings slot and portals the sub-page into the other
- * chassis mount, so one provider tree spans both and Settings is never remounted.
+ * The root lives in the Settings slot and portals the sub-page and the top notice
+ * into the other chassis mounts, so one provider tree spans them all and Settings is never remounted.
  */
 async function renderModern() {
 	const slots = await waitForSlots();
@@ -17,7 +17,7 @@ async function renderModern() {
 	// See https://react.dev/reference/react/StrictMode#enabling-strict-mode-for-a-part-of-the-app
 	WPElement.createRoot( slots.settings ).render(
 		<StrictMode>
-			<ModernApp subpageSlot={ slots.subpage } />
+			<ModernApp subpageSlot={ slots.subpage } topNoticeSlot={ slots.topNotice } />
 		</StrictMode>
 	);
 }

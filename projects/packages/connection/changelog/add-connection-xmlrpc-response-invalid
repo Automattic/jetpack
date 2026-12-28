@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Site Health: Explain when WordPress.com gets an unexpected response from the site, instead of offering a reconnect that cannot fix it.

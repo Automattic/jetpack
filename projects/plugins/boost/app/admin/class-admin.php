@@ -91,7 +91,7 @@ class Admin {
 	/**
 	 * Ready Boost's routes and page data while another dashboard's page is open, without the screen ID alias.
 	 *
-	 * Skips admin_init()'s premium feature refresh, since a guest must not write options; Boost's own page load still runs it.
+	 * Refreshes the cached plan only when My Jetpack reports a different one, and leaves Cloud CSS activation to Boost's own page load.
 	 *
 	 * @since 4.9.0
 	 *
@@ -105,7 +105,9 @@ class Admin {
 		}
 		$this->register_wp_build();
 
-		// On the host page the shell removes these again; the guest endpoint runs them.
+		// On the host page the shell removes these again; the guest endpoint, which a menu hover also requests, runs them.
+		// Runs before DataSync adds the page data at the default priority, so that data reads the refreshed plan.
+		add_action( 'admin_enqueue_scripts', array( Premium_Features::class, 'refresh_if_contradicted' ), 1 );
 		$this->add_enqueue_hooks();
 		// Boost's own page attaches the DataSync state when it renders the page body, which the guest endpoint doesn't print.
 		Data_Sync::get_instance( JETPACK_BOOST_DATASYNC_NAMESPACE )->attach_to_plugin( 'jetpack-boost-admin', 'admin_enqueue_scripts' );

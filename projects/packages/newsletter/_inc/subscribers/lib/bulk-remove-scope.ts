@@ -2,36 +2,68 @@ import { formatNumber } from '@automattic/number-formatters';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import type { SubscribersFilter } from '../data/types';
 
+type FilterField = {
+	label: string;
+	elements: Array< { label: string; value: SubscribersFilter } >;
+};
+
+/**
+ * The list's filterable fields, keyed by DataViews field id, with the label of each filter value.
+ *
+ * @return Field labels and their filter values.
+ */
+export function getFilterLabels(): Record<
+	'plan' | 'subscription_status' | 'source',
+	FilterField
+> {
+	return {
+		plan: {
+			label: __( 'Subscription type', 'jetpack-newsletter' ),
+			elements: [
+				{ label: __( 'Paid', 'jetpack-newsletter' ), value: 'paid' },
+				{ label: __( 'Comp', 'jetpack-newsletter' ), value: 'comp' },
+				{ label: __( 'Free', 'jetpack-newsletter' ), value: 'free' },
+			],
+		},
+		subscription_status: {
+			label: __( 'Email subscription', 'jetpack-newsletter' ),
+			elements: [
+				{ label: __( 'Subscribed', 'jetpack-newsletter' ), value: 'email_subscriber' },
+				{ label: __( 'Not subscribed', 'jetpack-newsletter' ), value: 'reader_subscriber' },
+				{ label: __( 'Not confirmed', 'jetpack-newsletter' ), value: 'unconfirmed_subscriber' },
+				{
+					label: __( 'Not sending (any reason)', 'jetpack-newsletter' ),
+					value: 'blocked_subscriber',
+				},
+			],
+		},
+		source: {
+			label: __( 'Source', 'jetpack-newsletter' ),
+			elements: [ { label: __( 'Imported', 'jetpack-newsletter' ), value: 'imported' } ],
+		},
+	};
+}
+
 /**
  * Describe one list filter the way the table's filter chip reads, e.g. "Subscription type is
- * Paid". Uses the same labels as the table's fields.
+ * Paid".
  *
  * @param filter - Filter value.
  * @return Description, or null for `all` and unknown values.
  */
 export function describeFilter( filter: SubscribersFilter | string ): string | null {
-	const type = __( 'Subscription type', 'jetpack-newsletter' );
-	const status = __( 'Email subscription', 'jetpack-newsletter' );
-	const labels: Record< string, [ string, string ] > = {
-		paid: [ type, __( 'Paid', 'jetpack-newsletter' ) ],
-		comp: [ type, __( 'Comp', 'jetpack-newsletter' ) ],
-		free: [ type, __( 'Free', 'jetpack-newsletter' ) ],
-		email_subscriber: [ status, __( 'Subscribed', 'jetpack-newsletter' ) ],
-		reader_subscriber: [ status, __( 'Not subscribed', 'jetpack-newsletter' ) ],
-		unconfirmed_subscriber: [ status, __( 'Not confirmed', 'jetpack-newsletter' ) ],
-		blocked_subscriber: [ status, __( 'Not sending (any reason)', 'jetpack-newsletter' ) ],
-		imported: [ __( 'Source', 'jetpack-newsletter' ), __( 'Imported', 'jetpack-newsletter' ) ],
-	};
-	const label = labels[ filter ];
-	if ( ! label ) {
-		return null;
+	for ( const field of Object.values( getFilterLabels() ) ) {
+		const element = field.elements.find( ( { value } ) => value === filter );
+		if ( element ) {
+			return sprintf(
+				// translators: %1$s: field name, e.g. "Subscription type". %2$s: value, e.g. "Paid".
+				__( '%1$s is %2$s', 'jetpack-newsletter' ),
+				field.label,
+				element.label
+			);
+		}
 	}
-	return sprintf(
-		// translators: %1$s: field name, e.g. "Subscription type". %2$s: value, e.g. "Paid".
-		__( '%1$s is %2$s', 'jetpack-newsletter' ),
-		label[ 0 ],
-		label[ 1 ]
-	);
+	return null;
 }
 
 /**

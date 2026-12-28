@@ -13,7 +13,7 @@ const Status: FC = () => {
 		return (
 			<div>
 				{ __(
-					"An error occurred while optimizing your Cornerstone Page's LCP. Please try again.",
+					'An error occurred while optimizing your Cornerstone Pages’ LCP. Please try again.',
 					'jetpack-boost'
 				) }
 			</div>
@@ -25,7 +25,7 @@ const Status: FC = () => {
 		return (
 			<div>
 				{ __(
-					"Click the optimize button to start optimizing your Cornerstone Page's LCP.",
+					'Click the optimize button to start optimizing your Cornerstone Pages’ LCP.',
 					'jetpack-boost'
 				) }
 			</div>
@@ -36,7 +36,7 @@ const Status: FC = () => {
 		return (
 			<div className={ styles.pending }>
 				<span>
-					{ __( "Jetpack Boost is optimizing your Cornerstone Page's LCP…", 'jetpack-boost' ) }
+					{ __( 'Jetpack Boost is optimizing your Cornerstone Pages’ LCP…', 'jetpack-boost' ) }
 				</span>
 				<Progress.Root
 					className={ styles.progress }

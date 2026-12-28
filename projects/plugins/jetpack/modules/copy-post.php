@@ -193,7 +193,7 @@ class Jetpack_Copy_Post {
 	}
 
 	/**
-	 * Copy a post's content, terms, featured image, post format, and Likes and sharing settings onto another post.
+	 * Copy a post's content, terms, featured image, post format, Likes and sharing settings, and SEO metadata onto another post.
 	 *
 	 * @param WP_Post $source_post    Post to copy.
 	 * @param int     $target_post_id Post to copy onto.
@@ -205,6 +205,7 @@ class Jetpack_Copy_Post {
 			'update_featured_image'  => $this->update_featured_image( $source_post, $target_post_id ),
 			'update_post_format'     => $this->update_post_format( $source_post, $target_post_id ),
 			'update_likes_sharing'   => $this->update_likes_sharing( $source_post, $target_post_id ),
+			'update_seo_meta'        => $this->update_seo_meta( $source_post, $target_post_id ),
 			'update_post_type_terms' => $this->update_post_type_terms( $source_post, $target_post_id ),
 		);
 	}
@@ -344,6 +345,34 @@ class Jetpack_Copy_Post {
 			'likes'   => $likes_result,
 			'sharing' => $sharing_result,
 		);
+	}
+
+	/**
+	 * Update the target post's Jetpack SEO metadata.
+	 *
+	 * @param WP_Post $source_post    Post object to be copied.
+	 * @param int     $target_post_id Target post ID.
+	 * @return array Array with the results of each update action.
+	 */
+	protected function update_seo_meta( $source_post, $target_post_id ) {
+		$meta_keys = array(
+			'advanced_seo_description',
+			'jetpack_seo_html_title',
+			'jetpack_seo_noindex',
+			'jetpack_seo_schema_type',
+		);
+
+		$results = array();
+		foreach ( $meta_keys as $meta_key ) {
+			$value = get_post_meta( $source_post->ID, $meta_key, true );
+			if ( '' !== $value && false !== $value ) {
+				$results[ $meta_key ] = update_post_meta( $target_post_id, $meta_key, wp_slash( $value ) );
+			} else {
+				$results[ $meta_key ] = null;
+			}
+		}
+
+		return $results;
 	}
 
 	/**

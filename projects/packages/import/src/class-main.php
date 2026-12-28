@@ -20,7 +20,7 @@ class Main {
 	 *
 	 * @var string
 	 */
-	const PACKAGE_VERSION = '0.10.3';
+	const PACKAGE_VERSION = '0.10.4';
 
 	/**
 	 * A list of all the routes.

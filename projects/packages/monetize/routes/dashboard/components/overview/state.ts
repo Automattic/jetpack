@@ -11,6 +11,7 @@ export interface OverviewState {
 	upgradeCommission: number;
 	/** Where the fee's upgrade link goes, when not the page's upgrade link. */
 	feeUpgradeUrl: string;
+	isWpcomStaging: boolean;
 }
 
 const NONE: OverviewState = {
@@ -19,6 +20,7 @@ const NONE: OverviewState = {
 	hasSimplePayments: false,
 	upgradeCommission: 0,
 	feeUpgradeUrl: '',
+	isWpcomStaging: false,
 };
 
 /**

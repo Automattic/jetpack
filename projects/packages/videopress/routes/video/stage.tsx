@@ -36,6 +36,7 @@ import { useUpload } from '../../src/dashboard/hooks/use-upload';
 import { useUploadUnloadGuard } from '../../src/dashboard/hooks/use-upload-unload-guard';
 import { useInvalidateVideo, useVideo } from '../../src/dashboard/hooks/use-video';
 import { isChaptersEditorEnabled } from '../../src/dashboard/utils/chapters-editor';
+import { getVideoPressPlanAccess } from '../../src/dashboard/utils/plan-access';
 import { isTrimCutEnabled } from '../../src/dashboard/utils/trim-cut';
 import { uploadToLibraryItem } from '../../src/dashboard/utils/upload-to-library-item';
 import './style.scss';
@@ -346,6 +347,9 @@ const Editor = ( {
 							allowDownloads={ values.allowDownloads }
 							shareMenuDisabledForSite={ shareMenuDisabled }
 							downloadDisabledForSite={ downloadDisabled }
+							showPlanChangeNotice={
+								video.privacy === 'private' && getVideoPressPlanAccess() === false
+							}
 							onChange={ update }
 						/>
 						<RatingCard value={ values.rating } onChange={ onRatingChange } />

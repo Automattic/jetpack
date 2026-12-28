@@ -6,14 +6,7 @@ import { getSectionOrder } from '@jetpack-premium-analytics/data';
 import { Icon, IconButton, Menu } from '@jetpack-premium-analytics/externals';
 import { safeHttpUrl } from '@jetpack-premium-analytics/ui';
 import { __ } from '@wordpress/i18n';
-import {
-	cancelCircleFilled,
-	chevronUpDown,
-	cog,
-	comment,
-	moreVertical,
-	pencil,
-} from '@wordpress/icons';
+import { close, chevronUpDown, cog, comment, moreVertical, pencil } from '@wordpress/icons';
 import { Link as RouteLink, useLinkProps } from '@wordpress/route';
 import { Fragment, useCallback, useState, type ReactNode } from 'react';
 /**
@@ -228,11 +221,7 @@ export function StatsOptionsMenu( {
 					</Menu.Item>
 				),
 				canSwitchOff && (
-					<Menu.Item
-						key="switch-off"
-						prefix={ <Icon icon={ cancelCircleFilled } /> }
-						onClick={ openSwitchOff }
-					>
+					<Menu.Item key="switch-off" prefix={ <Icon icon={ close } /> } onClick={ openSwitchOff }>
 						<Menu.ItemLabel>
 							{ __( 'Switch off the preview', 'jetpack-premium-analytics-pkg' ) }
 						</Menu.ItemLabel>

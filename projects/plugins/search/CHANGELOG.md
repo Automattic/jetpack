@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [9.1.0] - 2026-12-18
+### Added
+- Instant Search: Let a scoped search offer a wider scope when it finds nothing, for sites that configure one. [#56116]
+
+### Changed
+- Admin menu: Draw a smaller Jetpack menu icon on WordPress 7.2 and later, so it sits better beside the new line icons, and center it vertically in the folded and mobile menus. [#55594]
+- Connection: Let any connected administrator transfer connection ownership, not only the current owner. [#55900]
+- Instant Search: Describe the results by their sort order, instead of always as "popular", when the search box is empty. Products sorted by relevance are still shown as popular. [#55984]
+- My Jetpack: Compare free and paid Social features alongside Jetpack Pro when available. [#56157]
+- Stats: Limit Stats abilities for AI agents to the last 30 days on sites without full Stats history. [#56143]
+
+### Fixed
+- Connection: Improve the security of requests to WordPress.com. [#56328]
+- My Jetpack: Keep the "Popular upgrade" label white when other styles change paragraph colors. [#56154]
+- My Jetpack: Show an error with a Reload button when the Overview can't load the site's features. [#56182]
+- My Jetpack: Show consistent discount percentages and billing periods when comparing upgrade offers. [#56254]
+
 ## [9.0.0] - 2026-12-10
 ### Security
 - Classic and Inline Search: Only search post types that are searchable when a search is filtered by post type. [#55997]
@@ -521,6 +538,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 [1.1.0-beta]: https://github.com/Automattic/jetpack-search-plugin/compare/1.0.0...1.1.0-beta
 [1.2.0-beta]: https://github.com/Automattic/jetpack-search-plugin/compare/1.1.0...1.2.0-beta
+[9.1.0]: https://github.com/Automattic/jetpack-search-plugin/compare/9.0.0...9.1.0
 [9.0.0]: https://github.com/Automattic/jetpack-search-plugin/compare/8.0.0...9.0.0
 [8.0.0]: https://github.com/Automattic/jetpack-search-plugin/compare/7.1.0...8.0.0
 [7.1.0]: https://github.com/Automattic/jetpack-search-plugin/compare/7.0.1...7.1.0

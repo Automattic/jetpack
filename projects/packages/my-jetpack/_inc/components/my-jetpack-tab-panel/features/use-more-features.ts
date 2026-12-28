@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { moduleSwitchKey, useRequestedSwitches } from '../../../data/requested-switch-state';
 import { getHiddenFeatures } from '../../../data/utils/get-my-jetpack-window-state';
 import { getFeatureModuleSlug, useFeaturesNeedsAccount, withAccountNeeded } from './feature-state';
-import { PRODUCT_MODULES } from './mappings';
+import { MODULE_UPGRADE_FEATURES, PRODUCT_MODULES } from './mappings';
 import { getFeatureUnavailableReason, getModuleAvailability } from './module-availability';
 import { compareModulesByName, hasSearch, moduleFields, rankBy, searchTerms } from './search';
 import { useAllJetpackModules } from './use-all-jetpack-modules';
@@ -27,13 +27,15 @@ export type MoreFeaturesGroup = {
  * @param requested    - Switch key to the value asked of it, for a switch still in flight.
  * @param needsAccount - Whether the site has no connected owner and the current admin is not linked.
  * @param groups       - The filter pills its heading puts it under, such as Security.
+ * @param upgrade      - Where the plan that includes the module is sold, when a main feature sells it.
  * @return The module's state.
  */
 export function getModuleFeatureState(
 	$module: MyJetpackModule,
 	requested: Record< string, boolean >,
 	needsAccount = false,
-	groups: string[] = []
+	groups: string[] = [],
+	upgrade?: MainFeature[ 'upgrade' ]
 ): FeatureState {
 	const asked = requested[ moduleSwitchKey( $module.module ) ];
 
@@ -45,6 +47,7 @@ export function getModuleFeatureState(
 			plans: [],
 			groups,
 			essential: false,
+			...( upgrade && { upgrade } ),
 		} as MainFeature,
 		status: ( asked ?? $module.activated ) ? 'active' : 'inactive',
 		isSwitching: asked !== undefined,
@@ -160,7 +163,8 @@ export function groupMoreFeatures(
 				$module,
 				requested,
 				needsAccount,
-				index === undefined ? undefined : groups[ index ].groups
+				index === undefined ? undefined : groups[ index ].groups,
+				features.find( ( { slug } ) => slug === MODULE_UPGRADE_FEATURES[ $module.module ] )?.upgrade
 			)
 		);
 	}

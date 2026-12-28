@@ -1,3 +1,4 @@
+import { getPriceDescription, getProductPrice } from '@automattic/jetpack-components/product-price';
 import { useProductCheckoutWorkflow } from '@automattic/jetpack-connection';
 import { __ } from '@wordpress/i18n';
 import { useCallback } from 'react';
@@ -9,52 +10,23 @@ import useInstallPlugins from '../../data/products/use-install-plugins';
 import useProduct from '../../data/products/use-product';
 import { ProductCamelCase } from '../../data/types';
 import { getMyJetpackWindowInitialState } from '../../data/utils/get-my-jetpack-window-state';
-import { tierPricePerMonth } from '../../data/utils/prepare-product-data';
 import useAnalytics from '../../hooks/use-analytics';
 import useMyJetpackConnection from '../../hooks/use-my-jetpack-connection';
 import { getConnectUrl, recommendationsFrom } from '../../utils/connect-url';
 import { hostSellsNothing } from '../../utils/host-sells-nothing';
 
 const parsePricingData = ( pricingForUi: ProductCamelCase[ 'pricingForUi' ] ) => {
-	const { tiers, wpcomFreeProductSlug, introductoryOffer } = pricingForUi || {};
-	if ( tiers ) {
-		const {
-			discountPrice,
-			fullPrice,
-			currencyCode,
-			wpcomProductSlug,
-			quantity,
-			introductoryOffer: tierIntroOffer,
-		} = tiers.upgraded;
-		const hasDiscount = discountPrice && discountPrice !== fullPrice;
-		const eligibleForIntroDiscount = ! tierIntroOffer?.reason;
-		return {
-			wpcomFreeProductSlug,
-			wpcomProductSlug: ! quantity ? wpcomProductSlug : `${ wpcomProductSlug }:-q-${ quantity }`,
-			discountPrice:
-				hasDiscount && eligibleForIntroDiscount ? tierPricePerMonth( discountPrice ) : null,
-			fullPrice: tierPricePerMonth( fullPrice ),
-			currencyCode: currencyCode ?? 'USD',
-		};
-	}
-
-	const {
-		discountPrice,
-		discountPricePerMonth,
-		fullPrice,
-		fullPricePerMonth,
-		currencyCode,
-		wpcomProductSlug,
-	} = pricingForUi || {};
-	const hasDiscount = discountPrice && discountPrice !== fullPrice;
-	const eligibleForIntroDiscount = ! introductoryOffer?.reason;
+	const { tiers, wpcomFreeProductSlug } = pricingForUi || {};
+	const pricing = tiers?.upgraded ?? pricingForUi;
+	const { wpcomProductSlug, currencyCode } = pricing || {};
+	const quantity = tiers?.upgraded?.quantity;
+	const { price, offPrice } = pricing ? getProductPrice( pricing ) : {};
 	return {
 		wpcomFreeProductSlug,
-		wpcomProductSlug,
-		discountPrice:
-			// Only display discount if site is elgible
-			hasDiscount && eligibleForIntroDiscount ? discountPricePerMonth : null,
-		fullPrice: fullPricePerMonth,
+		wpcomProductSlug: quantity ? `${ wpcomProductSlug }:-q-${ quantity }` : wpcomProductSlug,
+		discountPrice: offPrice,
+		fullPrice: price,
+		legend: pricing && getPriceDescription( pricing ),
 		currencyCode: currencyCode ?? 'USD',
 	};
 };

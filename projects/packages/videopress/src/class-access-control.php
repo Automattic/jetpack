@@ -193,21 +193,24 @@ class Access_Control {
 	 * @return array
 	 */
 	private function check_block_level_access( $restriction_details, $guid, $embedded_post_id, $selected_plan_id, $post_admits_visitor ) {
-		// Plans come from the stored block; null means no Paid Content block wraps the guid.
-		$required_plan_ids = $this->get_required_plan_ids_for_guid( $embedded_post_id, $guid );
+		// Plans come from the stored blocks; null means no Paid Content block wraps the guid.
+		$required_plan_id_sets = $this->get_required_plan_id_sets_for_guid( $embedded_post_id, $guid );
 
-		if ( $this->jetpack_subscriptions_available() && null !== $required_plan_ids ) {
+		if ( $this->jetpack_subscriptions_available() && null !== $required_plan_id_sets ) {
 			$prior_can_access    = $restriction_details['can_access'];
 			$restriction_details = $this->get_subscriber_only_restriction_details( $prior_can_access );
 
-			if ( empty( $required_plan_ids ) ) {
-				$restriction_details['can_access'] = false;
-			} else {
-				$can_view = $this->block_gate_grants_access( $required_plan_ids, $embedded_post_id );
-
-				// A block grant also requires the post-level decision.
-				$restriction_details['can_access'] = $post_admits_visitor && $can_view;
+			// Every gating block must admit the visitor; one that configures no plan admits no one.
+			$can_view = ! empty( $required_plan_id_sets );
+			foreach ( $required_plan_id_sets as $required_plan_ids ) {
+				if ( empty( $required_plan_ids ) || ! $this->block_gate_grants_access( $required_plan_ids, $embedded_post_id ) ) {
+					$can_view = false;
+					break;
+				}
 			}
+
+			// A block grant also requires the post-level decision.
+			$restriction_details['can_access'] = $post_admits_visitor && $can_view;
 		}
 
 		return $this->filter_video_restriction_details(
@@ -327,11 +330,25 @@ class Access_Control {
 	const GUID_CACHE_EXPIRATION = 12 * HOUR_IN_SECONDS;
 
 	/**
+	 * Prefix of the per-post GUID list's transient. Change it to drop lists saved by earlier versions.
+	 *
+	 * @var string
+	 */
+	private const GUID_CACHE_KEY_PREFIX = 'videopress_guids_v2_';
+
+	/**
 	 * Maximum number of synced-pattern (wp_block) refs resolved per scan.
 	 *
 	 * @var int
 	 */
 	const MAX_PATTERN_REFS = 20;
+
+	/**
+	 * Maximum number of synced-pattern refs looked up per scan, readable or not.
+	 *
+	 * @var int
+	 */
+	const MAX_PATTERN_LOOKUPS = 100;
 
 	/**
 	 * Blocks that choose their videos when they render, so the stored post content never names them.
@@ -358,7 +375,7 @@ class Access_Control {
 		}
 
 		$post_id       = absint( $post_id );
-		$transient_key = "videopress_guids_{$post_id}";
+		$transient_key = self::GUID_CACHE_KEY_PREFIX . $post_id;
 
 		// Check if already cached.
 		$cached_guids = get_transient( $transient_key );
@@ -458,7 +475,7 @@ class Access_Control {
 		$missing = array_diff( $guids, $cached );
 		if ( $missing && self::is_serving_page_of( $post_id ) ) {
 			set_transient(
-				"videopress_guids_{$post_id}",
+				self::GUID_CACHE_KEY_PREFIX . $post_id,
 				array_values( array_merge( $cached, $missing ) ),
 				self::GUID_CACHE_EXPIRATION
 			);
@@ -472,6 +489,11 @@ class Access_Control {
 	 * @return bool
 	 */
 	private static function is_serving_page_of( $post_id ) {
+		// A submission handled before the page renders, such as a form's, can render content of other pages.
+		if ( doing_action( 'template_redirect' ) && 'POST' === strtoupper( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ?? '' ) ) ) ) {
+			return false;
+		}
+
 		if ( is_singular() ) {
 			return get_queried_object_id() === $post_id;
 		}
@@ -489,7 +511,17 @@ class Access_Control {
 	 * @return array Array of VideoPress GUIDs found.
 	 */
 	private static function collect_guids_from_content( $content, &$visited_refs ) {
-		$guids = self::collect_guids_from_blocks( parse_blocks( $content ), $visited_refs );
+		return array_merge( self::collect_guids_from_blocks( parse_blocks( $content ), $visited_refs ), self::collect_guids_from_markup( $content ) );
+	}
+
+	/**
+	 * Collect VideoPress GUIDs from the URLs and legacy shortcodes in markup.
+	 *
+	 * @param string $content The markup to scan.
+	 * @return array Array of VideoPress GUIDs found.
+	 */
+	private static function collect_guids_from_markup( $content ) {
+		$guids = array();
 
 		// Scan for VideoPress URLs (oEmbed, core/embed, core/video sources).
 		if ( preg_match_all( '#https?://[^\s"\'<>)]+#i', $content, $matches ) ) {
@@ -533,29 +565,11 @@ class Access_Control {
 		$guids = array();
 
 		foreach ( $blocks as $block ) {
-			$block_name  = $block['blockName'] ?? null;
-			$attrs       = isset( $block['attrs'] ) && is_array( $block['attrs'] ) ? $block['attrs'] : array();
-			$attr_guid   = $attrs['guid'] ?? null;
-			$attr_videos = $attrs['videos'] ?? null;
-			$attr_ref    = $attrs['ref'] ?? null;
-
-			// A VideoPress video block with a GUID.
-			if ( 'videopress/video' === $block_name && is_string( $attr_guid ) ) {
-				$guids[] = $attr_guid;
-			}
-
-			// A VideoPress playlist block: each entry carries its own GUID.
-			if ( 'videopress/playlist' === $block_name && is_array( $attr_videos ) ) {
-				foreach ( $attr_videos as $entry ) {
-					if ( is_array( $entry ) && isset( $entry['guid'] ) && is_string( $entry['guid'] ) ) {
-						$guids[] = $entry['guid'];
-					}
-				}
-			}
+			$guids = array_merge( $guids, self::collect_guids_from_block_attrs( $block ) );
 
 			// A synced pattern: resolve the wp_block ref, which parse_blocks() leaves unexpanded.
-			if ( 'core/block' === $block_name ) {
-				$pattern_content = self::resolve_synced_pattern_content( $attr_ref, $visited_refs );
+			if ( 'core/block' === ( $block['blockName'] ?? null ) ) {
+				$pattern_content = self::resolve_synced_pattern_content( $block['attrs']['ref'] ?? null, $visited_refs );
 				if ( '' !== $pattern_content ) {
 					$guids = array_merge( $guids, self::collect_guids_from_content( $pattern_content, $visited_refs ) );
 				}
@@ -571,177 +585,193 @@ class Access_Control {
 	}
 
 	/**
+	 * Collect the VideoPress GUIDs a block names in its own attributes: a video block's GUID, or a playlist's entries.
+	 *
+	 * @param array $block A parsed block.
+	 * @return array Array of VideoPress GUIDs found.
+	 */
+	private static function collect_guids_from_block_attrs( $block ) {
+		$block_name = $block['blockName'] ?? null;
+		$attrs      = isset( $block['attrs'] ) && is_array( $block['attrs'] ) ? $block['attrs'] : array();
+
+		if ( 'videopress/video' === $block_name && isset( $attrs['guid'] ) && is_string( $attrs['guid'] ) ) {
+			return array( $attrs['guid'] );
+		}
+
+		$guids = array();
+		if ( 'videopress/playlist' === $block_name && isset( $attrs['videos'] ) && is_array( $attrs['videos'] ) ) {
+			foreach ( $attrs['videos'] as $entry ) {
+				if ( is_array( $entry ) && isset( $entry['guid'] ) && is_string( $entry['guid'] ) ) {
+					$guids[] = $entry['guid'];
+				}
+			}
+		}
+
+		return $guids;
+	}
+
+	/**
 	 * Load the content of the synced pattern a core/block ref points to, once per scan.
 	 *
 	 * Mirrors render_block_core_block()'s constraints: only published, unlocked wp_block posts.
+	 * Only refs that resolve count toward MAX_PATTERN_REFS.
 	 *
 	 * @param mixed $ref          The block's `ref` attribute.
-	 * @param array $visited_refs Accumulator of wp_block ref ids already resolved, keyed by id.
-	 * @return string The pattern content, or an empty string when the ref does not resolve.
+	 * @param array $visited_refs Accumulator of wp_block ref ids already looked up, keyed by id, true when readable.
+	 * @return string The pattern content, or an empty string when the ref does not resolve or the budget is spent.
 	 */
 	private static function resolve_synced_pattern_content( $ref, &$visited_refs ) {
 		$ref = is_scalar( $ref ) ? absint( $ref ) : 0;
-		if ( ! $ref || isset( $visited_refs[ $ref ] ) || count( $visited_refs ) >= self::MAX_PATTERN_REFS ) {
-			return '';
-		}
-		$visited_refs[ $ref ] = true;
-
-		$pattern = get_post( $ref );
-		if (
-			! $pattern instanceof WP_Post
-			|| 'wp_block' !== $pattern->post_type
-			|| 'publish' !== $pattern->post_status
-			|| ! empty( $pattern->post_password )
-		) {
+		if ( ! $ref || isset( $visited_refs[ $ref ] ) || self::pattern_budget_spent( $visited_refs ) ) {
 			return '';
 		}
 
-		return (string) $pattern->post_content;
+		$pattern  = get_post( $ref );
+		$readable = $pattern instanceof WP_Post
+			&& 'wp_block' === $pattern->post_type
+			&& 'publish' === $pattern->post_status
+			&& empty( $pattern->post_password );
+
+		$visited_refs[ $ref ] = $readable;
+
+		return $readable ? (string) $pattern->post_content : '';
 	}
 
 	/**
-	 * Determine whether blocks hold one that picks its videos at render time, which the stored content cannot name.
+	 * Determine whether a scan may resolve no more synced patterns.
 	 *
-	 * @param array $blocks       Parsed blocks.
-	 * @param array $visited_refs Accumulator of wp_block ref ids already resolved, keyed by id.
+	 * @param array $visited_refs Accumulator of wp_block ref ids already looked up, keyed by id, true when readable.
 	 * @return bool
 	 */
-	private static function blocks_hold_dynamic_videos( $blocks, &$visited_refs ) {
-		foreach ( $blocks as $block ) {
-			$block_name = $block['blockName'] ?? null;
-
-			if ( in_array( $block_name, self::DYNAMIC_VIDEO_BLOCKS, true ) ) {
-				return true;
-			}
-
-			if ( 'core/block' === $block_name ) {
-				$pattern_content = self::resolve_synced_pattern_content( $block['attrs']['ref'] ?? null, $visited_refs );
-				if ( '' !== $pattern_content && self::blocks_hold_dynamic_videos( parse_blocks( $pattern_content ), $visited_refs ) ) {
-					return true;
-				}
-			}
-
-			if ( ! empty( $block['innerBlocks'] ) && is_array( $block['innerBlocks'] ) && self::blocks_hold_dynamic_videos( $block['innerBlocks'], $visited_refs ) ) {
-				return true;
-			}
-		}
-
-		return false;
+	private static function pattern_budget_spent( $visited_refs ) {
+		return count( array_filter( $visited_refs ) ) >= self::MAX_PATTERN_REFS || count( $visited_refs ) >= self::MAX_PATTERN_LOOKUPS;
 	}
 
 	/**
-	 * Read the plan ids gating a video guid from the Paid Content block that wraps it in the stored post.
+	 * Read the plan ids gating a video guid from the Paid Content blocks in the stored post and its synced patterns.
 	 *
 	 * Playback is authorized outside any render, so the post's blocks are re-parsed here.
 	 *
 	 * @param int    $embedded_post_id The post the video is embedded in.
 	 * @param string $guid             The video guid.
 	 *
-	 * @return int[]|null Plan ids that gate the guid, an empty array when it is wrapped in a premium-content
-	 *                    block that configures no plan, or null when no premium-content block gates it.
+	 * @return int[][]|null One plan id list per premium-content block gating the guid, each of which must admit
+	 *                      the visitor (a list is empty when its block configures no plan), or null when none gates it.
 	 */
-	private function get_required_plan_ids_for_guid( $embedded_post_id, $guid ) {
+	private function get_required_plan_id_sets_for_guid( $embedded_post_id, $guid ) {
 		$embedded_post_id = (int) $embedded_post_id;
 		if ( ! $embedded_post_id ) {
 			return null;
 		}
 
 		$post = get_post( $embedded_post_id );
-		if ( ! $post || false === strpos( (string) $post->post_content, 'wp:premium-content/container' ) ) {
-			return null;
-		}
-
-		$blocks   = parse_blocks( $post->post_content );
-		$plan_ids = $this->find_gating_plan_ids( $blocks, $guid );
-		if ( null !== $plan_ids ) {
-			return $plan_ids;
-		}
-
-		// A guid the content does not embed may come from a paywalled dynamic block, so fail closed on its plans.
-		$dynamic_plan_ids = $this->find_dynamic_gating_plan_ids( $blocks );
-		if ( null === $dynamic_plan_ids ) {
+		if ( ! $post || ! preg_match( '#wp:(premium-content/container|block|core/block)\b#', (string) $post->post_content ) ) {
 			return null;
 		}
 
 		$visited_refs = array();
-		return in_array( $guid, self::collect_guids_from_content( $post->post_content, $visited_refs ), true ) ? null : $dynamic_plan_ids;
+		$budget_spent = false;
+		$blocks       = self::expand_synced_patterns( parse_blocks( $post->post_content ), $visited_refs, $budget_spent );
+		$embeds       = array();
+		$pickers      = array();
+		$this->collect_enclosing_plan_id_sets( $blocks, $guid, array(), $embeds, $pickers );
+
+		// The page shows an embed outside every paywall to everyone.
+		if ( in_array( array(), $embeds, true ) ) {
+			return null;
+		}
+
+		// A pattern past the budget may gate the guid; an empty plan list admits no one.
+		if ( $budget_spent ) {
+			return array( array() );
+		}
+
+		// Any paywalled dynamic block may have picked a guid the content does not embed, so fail closed on all of them.
+		$enclosing_sets = $embeds ? $embeds : $pickers;
+
+		return $enclosing_sets ? array_merge( ...$enclosing_sets ) : null;
 	}
 
 	/**
-	 * Find the innermost premium-content/container block holding a block that picks its videos at render time.
+	 * Attach each synced pattern's parsed blocks as the inner blocks of the core/block that references it.
 	 *
-	 * @param array $blocks Parsed blocks (parse_blocks() output or an innerBlocks array).
-	 *
-	 * @return int[]|null Plan ids of that container (possibly empty), or null when no container holds one.
+	 * @param array $blocks       Parsed blocks.
+	 * @param array $visited_refs Accumulator of wp_block ref ids already looked up, keyed by id, true when readable.
+	 * @param bool  $budget_spent Set when a ref is left unread because the budget is spent.
+	 * @return array The blocks, with synced patterns expanded.
 	 */
-	private function find_dynamic_gating_plan_ids( $blocks ) {
-		foreach ( $blocks as $block ) {
-			if ( ! empty( $block['innerBlocks'] ) && is_array( $block['innerBlocks'] ) ) {
-				$found = $this->find_dynamic_gating_plan_ids( $block['innerBlocks'] );
-				if ( null !== $found ) {
-					return $found;
+	private static function expand_synced_patterns( $blocks, &$visited_refs, &$budget_spent ) {
+		foreach ( $blocks as $i => $block ) {
+			if ( 'core/block' === ( $block['blockName'] ?? null ) ) {
+				$ref                         = $block['attrs']['ref'] ?? null;
+				$pattern_content             = self::resolve_synced_pattern_content( $ref, $visited_refs );
+				$blocks[ $i ]['innerBlocks'] = '' === $pattern_content ? array() : parse_blocks( $pattern_content );
+
+				$ref = is_scalar( $ref ) ? absint( $ref ) : 0;
+				if ( $ref && ! isset( $visited_refs[ $ref ] ) ) {
+					$budget_spent = true;
 				}
 			}
 
-			if ( 'premium-content/container' === ( $block['blockName'] ?? null ) ) {
-				$visited_refs = array();
-				if ( self::blocks_hold_dynamic_videos( $block['innerBlocks'] ?? array(), $visited_refs ) ) {
-					return $this->extract_plan_ids( $block['attrs'] ?? array() );
-				}
+			if ( ! empty( $blocks[ $i ]['innerBlocks'] ) && is_array( $blocks[ $i ]['innerBlocks'] ) ) {
+				$blocks[ $i ]['innerBlocks'] = self::expand_synced_patterns( $blocks[ $i ]['innerBlocks'], $visited_refs, $budget_spent );
 			}
 		}
 
-		return null;
+		return $blocks;
 	}
 
 	/**
-	 * Recursively locate the premium-content/container block that wraps the given guid and return its plan ids.
+	 * Collect the plan ids of every paywall around each embed of the guid and around each block that picks its videos at render time.
 	 *
-	 * @param array  $blocks Parsed blocks (parse_blocks() output or an innerBlocks array).
-	 * @param string $guid   The video guid to match.
+	 * Everyone sees a paywall's logged-out view, so that view adds no plan.
 	 *
-	 * @return int[]|null Plan ids of the wrapping premium-content block (possibly an empty array when it
-	 *                    configures none), or null when no premium-content block wraps the guid.
+	 * @param array   $blocks    Parsed blocks, with synced patterns expanded.
+	 * @param string  $guid      The video guid.
+	 * @param int[][] $enclosing Plan ids of the paywalls around $blocks, outermost first.
+	 * @param array   $embeds    Accumulator: the enclosing plan id lists of each embed of the guid.
+	 * @param array   $pickers   Accumulator: the enclosing plan id lists of each paywalled block that picks videos at render time.
 	 */
-	private function find_gating_plan_ids( $blocks, $guid ) {
+	private function collect_enclosing_plan_id_sets( $blocks, $guid, $enclosing, &$embeds, &$pickers ) {
 		foreach ( $blocks as $block ) {
-			if ( empty( $block['blockName'] ) ) {
-				continue;
+			$block_name = $block['blockName'] ?? null;
+
+			if ( self::block_embeds_guid( $block, $guid ) ) {
+				$embeds[] = $enclosing;
 			}
 
-			// Descend first so the innermost container, the one directly gating the video, wins.
-			if ( ! empty( $block['innerBlocks'] ) && is_array( $block['innerBlocks'] ) ) {
-				$found = $this->find_gating_plan_ids( $block['innerBlocks'], $guid );
-				if ( null !== $found ) {
-					return $found;
+			if ( $enclosing && in_array( $block_name, self::DYNAMIC_VIDEO_BLOCKS, true ) ) {
+				$pickers[] = $enclosing;
+			}
+
+			$inner_blocks = isset( $block['innerBlocks'] ) && is_array( $block['innerBlocks'] ) ? $block['innerBlocks'] : array();
+			foreach ( $inner_blocks as $inner_block ) {
+				$inner_enclosing = $enclosing;
+				if ( 'premium-content/container' === $block_name && 'premium-content/logged-out-view' !== ( $inner_block['blockName'] ?? null ) ) {
+					$inner_enclosing[] = $this->extract_plan_ids( $block['attrs'] ?? array() );
 				}
-			}
-
-			if (
-				is_string( $block['blockName'] ) && 'premium-content/container' === $block['blockName']
-				&& $this->container_gates_guid( $block, $guid )
-			) {
-				return $this->extract_plan_ids( $block['attrs'] ?? array() );
+				$this->collect_enclosing_plan_id_sets( array( $inner_block ), $guid, $inner_enclosing, $embeds, $pickers );
 			}
 		}
-
-		return null;
 	}
 
 	/**
-	 * Determine whether a premium-content/container block wraps the given guid.
+	 * Determine whether a block itself, not its inner blocks, embeds the guid in any form the per-post GUID scan recognises.
 	 *
-	 * Uses the same scan as the per-post GUID cache, so every embed form it recognises counts.
-	 *
-	 * @param array  $block A parsed premium-content/container block.
+	 * @param array  $block A parsed block.
 	 * @param string $guid  The video guid to match.
 	 *
 	 * @return bool
 	 */
-	private function container_gates_guid( $block, $guid ) {
-		$visited_refs = array();
+	private static function block_embeds_guid( $block, $guid ) {
+		$inner_content = isset( $block['innerContent'] ) && is_array( $block['innerContent'] ) ? $block['innerContent'] : array();
+		$own_markup    = get_comment_delimited_block_content(
+			$block['blockName'] ?? null,
+			isset( $block['attrs'] ) && is_array( $block['attrs'] ) ? $block['attrs'] : array(),
+			implode( '', array_filter( $inner_content, 'is_string' ) )
+		);
 
-		return in_array( $guid, self::collect_guids_from_content( serialize_blocks( array( $block ) ), $visited_refs ), true );
+		return in_array( $guid, array_merge( self::collect_guids_from_block_attrs( $block ), self::collect_guids_from_markup( $own_markup ) ), true );
 	}
 
 	/**
@@ -787,7 +817,7 @@ class Access_Control {
 		}
 
 		// Try fast lookup from cache.
-		$transient_key = "videopress_guids_{$embedded_post_id}";
+		$transient_key = self::GUID_CACHE_KEY_PREFIX . $embedded_post_id;
 		$cached_guids  = get_transient( $transient_key );
 
 		if ( false !== $cached_guids ) {

@@ -45,7 +45,7 @@ const meta = {
 		docs: {
 			description: {
 				component:
-					'The "Bot activity" widget of the AI tab. Ranks the bots that requested the site in six groups, from AI training to unidentified bots, over the dashboard date range; a group opens onto its bots. The groups and their order come from the bot-activity template; the widget only labels them.',
+					'The "Bot activity" widget of the AI tab. Ranks the bots that requested the site over the dashboard date range, in an AI section and an Other section, each headed by its total and listing its groups by requests; a group opens onto its bots. The groups come from the bot-activity template; the widget labels and sections them.',
 			},
 		},
 	},

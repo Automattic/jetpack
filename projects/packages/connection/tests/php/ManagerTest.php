@@ -105,6 +105,7 @@ class ManagerTest extends TestCase {
 		unset( $this->manager );
 		unset( $this->tokens );
 		Constants::clear_constants();
+		remove_all_filters( 'pre_http_request' );
 	}
 
 	/**
@@ -1214,9 +1215,38 @@ class ManagerTest extends TestCase {
 	}
 
 	/**
-	 * Test updating the connection owner when remote call to wpcom succeeds.
+	 * Who signs a connection owner change: the current user, or the site.
+	 *
+	 * @return array
 	 */
-	public function test_update_connection_owner_with_successful_wpcom_request() {
+	public static function provide_owner_change_signers() {
+		return array(
+			'current user' => array( null ),
+			'site'         => array( 0 ),
+		);
+	}
+
+	/**
+	 * Test updating the connection owner when remote call to wpcom succeeds, and the change is tracked.
+	 *
+	 * @dataProvider provide_owner_change_signers
+	 *
+	 * @param int|null $signer_id Who signs the change.
+	 */
+	#[DataProvider( 'provide_owner_change_signers' )]
+	public function test_update_connection_owner_with_successful_wpcom_request( $signer_id ) {
+		Jetpack_Options::update_option( 'tos_agreed', true );
+		$tracked = array();
+		add_filter(
+			'pre_http_request',
+			function ( $response, $args, $url ) use ( &$tracked ) {
+				$tracked[] = $url;
+				return array( 'response' => array( 'code' => 200 ) );
+			},
+			10,
+			3
+		);
+
 		$admin_id = wp_insert_user(
 			array(
 				'user_login' => 'admin',
@@ -1240,9 +1270,10 @@ class ManagerTest extends TestCase {
 		$this->manager->method( 'update_connection_owner_wpcom' )
 			->willReturn( true );
 
-		$result = $this->manager->update_connection_owner( $admin_id );
+		$result = $this->manager->update_connection_owner( $admin_id, $signer_id );
 
 		$this->assertTrue( $result );
+		$this->assertCount( 1, preg_grep( '/set_connection_owner_success/', $tracked ) );
 	}
 
 	/**

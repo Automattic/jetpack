@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Newsletter: Fix the newsletter categories description, which said posts outside the selected categories are not emailed.

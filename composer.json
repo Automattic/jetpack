@@ -1,11 +1,14 @@
 {
 	"name": "automattic/jetpack-monorepo",
 	"description": "Monorepo for the Jetpack ecosystem",
-	"homepage": "https://jetpack.com/",
-	"type": "wordpress-plugin",
 	"license": "GPL-2.0-or-later",
+	"type": "wordpress-plugin",
+	"homepage": "https://jetpack.com/",
 	"support": {
 		"issues": "https://github.com/Automattic/jetpack/issues"
+	},
+	"require": {
+		"ext-json": "*"
 	},
 	"require-dev": {
 		"automattic/jetpack-codesniffer": "@dev",
@@ -22,10 +25,55 @@
 		"sirbrillig/phpcs-changed": "^3.1.0",
 		"squizlabs/php_codesniffer": "^3.6.2 || ^4.0.0"
 	},
+	"repositories": [
+		{
+			"type": "path",
+			"url": "projects/packages/*",
+			"options": {
+				"monorepo": true
+			}
+		},
+		{
+			"type": "vcs",
+			"url": "https://github.com/Automattic/PHP_CodeSniffer"
+		}
+	],
+	"minimum-stability": "dev",
+	"prefer-stable": true,
+	"config": {
+		"allow-plugins": {
+			"dealerdirect/phpcodesniffer-composer-installer": true
+		},
+		"sort-packages": true,
+		"use-github-api": false
+	},
 	"scripts": {
+		"post-install-cmd": [
+			"cd tools/php-test-env && composer install"
+		],
+		"post-update-cmd": [
+			"cd tools/php-test-env && composer update"
+		],
+		"php:autofix": [
+			"printf '\\e[37;41m`composer php:autofix` is deprecated. Use `composer phpcs:fix` instead.\\e[0m\\n'",
+			"@phpcs:fix"
+		],
+		"php:changed": [
+			"printf '\\e[37;41m`composer php:changed` is deprecated. Use `composer phpcs:changed` instead.\\e[0m\\n'",
+			"@phpcs:changed"
+		],
 		"php:lint": [
 			"printf '\\e[30;43m`composer php:lint` now lints. If you want to run phpcs, use `composer phpcs:lint`.\\e[0m\\n'",
 			"tools/parallel-lint.sh"
+		],
+		"php:lint:errors": [
+			"printf '\\e[37;41m`composer php:lint:errors` is deprecated. Use `composer phpcs:lint:errors` instead.\\e[0m\\n'",
+			"@phpcs:lint:errors"
+		],
+		"php:requirelist": [
+			"printf '\\e[37;41m`composer php:requirelist` is deprecated. Use `composer phpcs:lint:required` and/or `composer phpcs:fix:required` instead.\\e[0m\\n'",
+			"@phpcs:fix:required",
+			"@phpcs:lint:required"
 		],
 		"phpcs:changed": [
 			"Composer\\Config::disableProcessTimeout",
@@ -52,72 +100,25 @@
 		"phpcs:lint:required": [
 			"@phpcs:lint --filter=tools/class-jetpack-phpcs-exclude-filter.php"
 		],
-		"php:autofix": [
-			"printf '\\e[37;41m`composer php:autofix` is deprecated. Use `composer phpcs:fix` instead.\\e[0m\\n'",
-			"@phpcs:fix"
-		],
-		"php:changed": [
-			"printf '\\e[37;41m`composer php:changed` is deprecated. Use `composer phpcs:changed` instead.\\e[0m\\n'",
-			"@phpcs:changed"
-		],
-		"php:lint:errors": [
-			"printf '\\e[37;41m`composer php:lint:errors` is deprecated. Use `composer phpcs:lint:errors` instead.\\e[0m\\n'",
-			"@phpcs:lint:errors"
-		],
-		"php:requirelist": [
-			"printf '\\e[37;41m`composer php:requirelist` is deprecated. Use `composer phpcs:lint:required` and/or `composer phpcs:fix:required` instead.\\e[0m\\n'",
-			"@phpcs:fix:required",
-			"@phpcs:lint:required"
-		],
 		"test-js": [
 			"cd tools/cli && pnpm test",
 			"cd tools/performance && pnpm test:unit",
-			"cd tools/port-verification && pnpm test"
-		],
-		"post-install-cmd": [
-			"cd tools/php-test-env && composer install"
-		],
-		"post-update-cmd": [
-			"cd tools/php-test-env && composer update"
+			"cd tools/port-verification && pnpm test",
+			"node --test tools/partner-scripts.test.mjs"
 		]
 	},
 	"scripts-descriptions": {
+		"php:autofix": "DEPRECATED. Use `composer phpcs:fix` instead.",
+		"php:changed": "DEPRECATED. Use `composer phpcs:changed` instead.",
 		"php:lint": "Run PHP's linter (`php -l`).",
+		"php:lint:errors": "DEPRECATED. Use `composer phpcs:lint:errors` instead.",
+		"php:requirelist": "DEPRECATED. Use `composer phpcs:lint:required` and/or `composer phpcs:fix:required` instead.",
 		"phpcs:changed": "Run phpcs over git changes only. One or more files must be specified.",
 		"phpcs:compatibility": "Run PHPCompatibility checks. One or more files or directories must be specified.",
 		"phpcs:fix": "Run phpcbf (phpcs's auto-fixer).",
 		"phpcs:fix:required": "Run phpcbf on files that are not excluded by bin/phpcs-excludelist.json.",
 		"phpcs:lint": "Run phpcs.",
 		"phpcs:lint:errors": "Run phpcs, exiting with failure only if errors were encountered.",
-		"phpcs:lint:required": "Run phpcs on files that are not excluded by bin/phpcs-excludelist.json.",
-		"php:autofix": "DEPRECATED. Use `composer phpcs:fix` instead.",
-		"php:changed": "DEPRECATED. Use `composer phpcs:changed` instead.",
-		"php:lint:errors": "DEPRECATED. Use `composer phpcs:lint:errors` instead.",
-		"php:requirelist": "DEPRECATED. Use `composer phpcs:lint:required` and/or `composer phpcs:fix:required` instead."
-	},
-	"repositories": [
-		{
-			"type": "path",
-			"url": "projects/packages/*",
-			"options": {
-				"monorepo": true
-			}
-		},
-		{
-			"type": "vcs",
-			"url": "https://github.com/Automattic/PHP_CodeSniffer"
-		}
-	],
-	"minimum-stability": "dev",
-	"prefer-stable": true,
-	"config": {
-		"allow-plugins": {
-			"dealerdirect/phpcodesniffer-composer-installer": true
-		},
-		"sort-packages": true,
-		"use-github-api": false
-	},
-	"require": {
-		"ext-json": "*"
+		"phpcs:lint:required": "Run phpcs on files that are not excluded by bin/phpcs-excludelist.json."
 	}
 }

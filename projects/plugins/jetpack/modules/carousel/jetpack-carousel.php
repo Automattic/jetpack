@@ -378,24 +378,18 @@ class Jetpack_Carousel {
 	 * @since 11.3
 	 */
 	public function filter_gallery_block_render( $block_content, $block ) {
-		global $post;
-
 		if ( empty( $block['blockName'] ) || ! in_array( $block['blockName'], array( 'core/gallery', 'jetpack/tiled-gallery' ), true ) ) {
 			return $block_content;
 		}
 
 		$this->enqueue_assets();
 
-		if ( ! $post instanceof WP_Post ) {
-			return $block_content;
-		}
-
 		$blog_id = (int) get_current_blog_id();
 
 		$extra_data = array(
 			'data-carousel-extra' => array(
 				'blog_id'   => $blog_id,
-				'permalink' => get_permalink( $post->ID ),
+				'permalink' => $this->get_container_permalink(),
 			),
 		);
 
@@ -1057,7 +1051,6 @@ class Jetpack_Carousel {
 	 * @return string
 	 */
 	public function add_data_to_container( $html ) {
-		global $post;
 		if (
 			class_exists( 'Jetpack_AMP_Support' )
 			&& Jetpack_AMP_Support::is_amp_request()
@@ -1065,35 +1058,50 @@ class Jetpack_Carousel {
 			return $html;
 		}
 
-		if ( $post instanceof WP_Post ) {
-			$blog_id = (int) get_current_blog_id();
+		$blog_id = (int) get_current_blog_id();
 
-			$extra_data = array(
-				'data-carousel-extra' => array(
-					'blog_id'   => $blog_id,
-					'permalink' => get_permalink( $post->ID ),
-				),
-			);
+		$extra_data = array(
+			'data-carousel-extra' => array(
+				'blog_id'   => $blog_id,
+				'permalink' => $this->get_container_permalink(),
+			),
+		);
 
-			/**
-			 * Filter the data added to the Gallery container.
-			 *
-			 * @module carousel
-			 *
-			 * @since 1.6.0
-			 *
-			 * @param array $extra_data Array of data about the site and the post.
-			 */
-			$extra_data = apply_filters( 'jp_carousel_add_data_to_container', $extra_data );
-			foreach ( (array) $extra_data as $data_key => $data_values ) {
-				$html = str_replace( '<div ', '<div ' . esc_attr( $data_key ) . "='" . esc_attr( wp_json_encode( $data_values, JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) ) . "' ", $html );
-				$html = str_replace( '<ul class="wp-block-gallery', '<ul ' . esc_attr( $data_key ) . "='" . esc_attr( wp_json_encode( $data_values, JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) ) . "' class=\"wp-block-gallery", $html );
-				$html = str_replace( '<ul class="blocks-gallery-grid', '<ul ' . esc_attr( $data_key ) . "='" . esc_attr( wp_json_encode( $data_values, JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) ) . "' class=\"blocks-gallery-grid", $html );
-				$html = preg_replace( '/\<figure([^>]*)class="(wp-block-gallery[^"]*?has-nested-images.*?)"/', '<figure ' . esc_attr( $data_key ) . "='" . esc_attr( wp_json_encode( $data_values, JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) ) . "' $1 class=\"$2\"", $html );
-			}
+		/**
+		 * Filter the data added to the Gallery container.
+		 *
+		 * @module carousel
+		 *
+		 * @since 1.6.0
+		 *
+		 * @param array $extra_data Array of data about the site and the post.
+		 */
+		$extra_data = apply_filters( 'jp_carousel_add_data_to_container', $extra_data );
+		foreach ( (array) $extra_data as $data_key => $data_values ) {
+			$html = str_replace( '<div ', '<div ' . esc_attr( $data_key ) . "='" . esc_attr( wp_json_encode( $data_values, JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) ) . "' ", $html );
+			$html = str_replace( '<ul class="wp-block-gallery', '<ul ' . esc_attr( $data_key ) . "='" . esc_attr( wp_json_encode( $data_values, JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) ) . "' class=\"wp-block-gallery", $html );
+			$html = str_replace( '<ul class="blocks-gallery-grid', '<ul ' . esc_attr( $data_key ) . "='" . esc_attr( wp_json_encode( $data_values, JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) ) . "' class=\"blocks-gallery-grid", $html );
+			$html = preg_replace( '/\<figure([^>]*)class="(wp-block-gallery[^"]*?has-nested-images.*?)"/', '<figure ' . esc_attr( $data_key ) . "='" . esc_attr( wp_json_encode( $data_values, JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) ) . "' $1 class=\"$2\"", $html );
 		}
 
 		return $html;
+	}
+
+	/**
+	 * Gets the URL of the post the gallery belongs to, or of the current page when there is no post.
+	 *
+	 * A Front Page template on a site with no published posts renders without a global post.
+	 *
+	 * @return string
+	 */
+	private function get_container_permalink() {
+		global $post;
+
+		if ( $post instanceof WP_Post ) {
+			return (string) get_permalink( $post->ID );
+		}
+
+		return get_pagenum_link( 1, false );
 	}
 
 	/**

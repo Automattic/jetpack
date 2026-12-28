@@ -634,10 +634,25 @@ export function getUserFriendlyError( err ) {
  * Whether an API error says the payment no longer exists at PayPal.
  *
  * @param {object} err - The apiFetch error.
- * @return {boolean} True for a 404.
+ * @return {boolean} True for a 404 other than rest_no_route.
  */
 export function isNotFound( err ) {
-	return err?.code === 'paypal_api_resource_not_found' || err?.data?.status === 404;
+	return (
+		err?.code === 'paypal_api_resource_not_found' ||
+		( err?.data?.status === 404 && err?.code !== 'rest_no_route' )
+	);
+}
+
+const PAYPAL_UNAVAILABLE = 'platform_production_not_enabled';
+
+/**
+ * Whether an API error says WordPress.com has turned live PayPal off.
+ *
+ * @param {object} err - The apiFetch error.
+ * @return {boolean} True for the refusal, directly or as the platform error code.
+ */
+export function isPayPalUnavailable( err ) {
+	return err?.code === PAYPAL_UNAVAILABLE || err?.data?.platform_error_code === PAYPAL_UNAVAILABLE;
 }
 
 /**

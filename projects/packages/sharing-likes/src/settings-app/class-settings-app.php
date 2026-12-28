@@ -54,6 +54,13 @@ final class Settings_App {
 	private static $original_screen_id = null;
 
 	/**
+	 * The real `$pagenow` while it is aliased.
+	 *
+	 * @var string|null
+	 */
+	private static $original_pagenow = null;
+
+	/**
 	 * Hook the loader.
 	 */
 	public static function init(): void {
@@ -154,7 +161,9 @@ final class Settings_App {
 	}
 
 	/**
-	 * Show wp-build's generated enqueue check the page ID it expects.
+	 * Show wp-build's generated enqueue check the page ID and file it expects.
+	 *
+	 * The check also matches `$pagenow`, and this screen is options-general.php, not admin.php.
 	 */
 	public static function alias_screen_id(): void {
 		$screen = get_current_screen();
@@ -164,6 +173,9 @@ final class Settings_App {
 
 		self::$original_screen_id = $screen->id;
 		$screen->id               = self::WP_BUILD_PAGE;
+
+		self::$original_pagenow = $GLOBALS['pagenow'] ?? null;
+		$GLOBALS['pagenow']     = self::WP_BUILD_PAGE . '.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- restored by restore_screen_id().
 	}
 
 	/**
@@ -177,6 +189,13 @@ final class Settings_App {
 
 		$screen->id               = self::$original_screen_id;
 		self::$original_screen_id = null;
+
+		if ( null === self::$original_pagenow ) {
+			unset( $GLOBALS['pagenow'] );
+		} else {
+			$GLOBALS['pagenow'] = self::$original_pagenow; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- puts back the value alias_screen_id() replaced.
+		}
+		self::$original_pagenow = null;
 	}
 
 	/**

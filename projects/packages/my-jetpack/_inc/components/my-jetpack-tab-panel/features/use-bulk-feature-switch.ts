@@ -126,16 +126,15 @@ export function useBulkFeatureSwitch() {
 			let failedSlugs: string[] = [];
 
 			try {
-				// A read already in flight would land after this request and undo what it returns.
-				await queryClient.cancelQueries( { queryKey: QUERY_KEY } );
-
-				const { state, failed } = await queueActivationRequest( () =>
-					apiFetch< BulkResponse >( {
+				const { state, failed } = await queueActivationRequest( async () => {
+					// See requestPluginSwitch() for why this waits for the request's turn.
+					await queryClient.cancelQueries( { queryKey: QUERY_KEY } );
+					return apiFetch< BulkResponse >( {
 						path: '/wpcom/v2/my-jetpack/site/features/bulk',
 						method: 'POST',
 						data: { active, modules: slugsOf( 'module' ), plugins: slugsOf( 'plugin' ) },
-					} )
-				);
+					} );
+				} );
 
 				queryClient.setQueryData( QUERY_KEY, state );
 				syncPageStateWithFeatures( state );

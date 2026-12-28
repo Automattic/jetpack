@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Media: Keep the original image when a restored image is edited again, so it can always be restored.

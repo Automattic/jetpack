@@ -15,11 +15,11 @@ import { useCallback, useState, useEffect } from 'react';
  */
 import { MyJetpackRoutes } from '../../../constants';
 import useProduct from '../../../data/products/use-product';
+import useAdminShellScreenReturn from '../../../hooks/use-admin-shell-screen-return';
 import useAnalytics from '../../../hooks/use-analytics';
 import { useGoBack } from '../../../hooks/use-go-back';
 import useMyJetpackConnection from '../../../hooks/use-my-jetpack-connection';
 import useMyJetpackNavigate from '../../../hooks/use-my-jetpack-navigate';
-import { connectionScreenRoute, productsFrom } from '../../../utils/connect-url';
 import GoBackLink from '../../go-back-link';
 import LoadingBlock from '../../loading-block';
 import { ProductInterstitialMyJetpack } from '../../product-interstitial-modal';
@@ -84,15 +84,7 @@ export default function () {
 		'jetpack-ai-product-page-content-feedback-link'
 	);
 
-	// isRegistered works as a flag to know if the page can link to a post creation or not
-	const ctaURL = isRegistered
-		? 'post-new.php?use_ai_block=1&_wpnonce=' + window?.jetpackAi?.nonce
-		: '#' + connectionScreenRoute( productsFrom( 'jetpack-ai' ) );
-	const newPostCta = __( 'Create new post', 'jetpack-my-jetpack' );
-	const installCta = __(
-		'Connect to Jetpack to start using the AI Assistant',
-		'jetpack-my-jetpack'
-	);
+	const ctaURL = 'post-new.php?use_ai_block=1&_wpnonce=' + window?.jetpackAi?.nonce;
 
 	const showRenewalNotice = isOverLimit && hasPaidTier;
 	const showUpgradeNotice = isOverLimit && isFree;
@@ -186,12 +178,14 @@ export default function () {
 
 	const onNoticeClose = useCallback( () => setShowNotice( false ), [] );
 
-	useEffect( () => {
+	const recordView = useCallback( () => {
 		recordEvent( 'jetpack_ai_myjetpack_product_page_view', {
 			current_tier_slug: currentTier?.slug || '',
 			requests_count: allTimeRequests,
 		} );
 	}, [ allTimeRequests, currentTier?.slug, recordEvent ] );
+	useEffect( recordView, [ recordView ] );
+	useAdminShellScreenReturn( recordView );
 
 	useEffect( () => {
 		setShowNotice( showRenewalNotice || showUpgradeNotice );
@@ -356,13 +350,16 @@ export default function () {
 											'jetpack-my-jetpack'
 										) }
 									</div>
-									<Button
-										className={ styles[ 'product-interstitial__usage-videos-link' ] }
-										icon={ plus }
-										href={ ctaURL }
-									>
-										{ isRegistered ? newPostCta : installCta }
-									</Button>
+									{ /* Only a user who can't connect the site reaches this page unregistered, and outside offline mode Jetpack blocks don't load until it connects. */ }
+									{ isRegistered && (
+										<Button
+											className={ styles[ 'product-interstitial__usage-videos-link' ] }
+											icon={ plus }
+											href={ ctaURL }
+										>
+											{ __( 'Create new post', 'jetpack-my-jetpack' ) }
+										</Button>
+									) }
 								</div>
 							</div>
 

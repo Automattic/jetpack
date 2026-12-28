@@ -226,9 +226,8 @@ class Feedback {
 	protected $fields = array();
 
 	/**
-	 * Static cache for feedback fields.
-	 *
-	 * This is used to avoid recomputing the feedback fields for the same post ID.
+	 * Feedback objects already loaded, keyed by blog ID and then post ID, since on multisite
+	 * another site can have a response with the same post ID.
 	 *
 	 * @var array
 	 */
@@ -402,13 +401,14 @@ class Feedback {
 			return null;
 		}
 
-		if ( isset( self::$feedback_fields[ $feedback_post->ID ] ) ) {
-			return self::$feedback_fields[ $feedback_post->ID ];
+		$blog_id = get_current_blog_id();
+		if ( isset( self::$feedback_fields[ $blog_id ][ $feedback_post->ID ] ) ) {
+			return self::$feedback_fields[ $blog_id ][ $feedback_post->ID ];
 		}
 
 		$instance = new self();
 		$instance->load_from_post( $feedback_post );
-		self::$feedback_fields[ $feedback_post->ID ] = $instance;
+		self::$feedback_fields[ $blog_id ][ $feedback_post->ID ] = $instance;
 		return $instance;
 	}
 

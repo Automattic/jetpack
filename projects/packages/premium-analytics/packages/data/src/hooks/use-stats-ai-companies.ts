@@ -2,7 +2,6 @@
  * Internal dependencies
  */
 import { mergeStatsAiCompaniesComparisonRows } from '../processing/stats';
-import { withEdgeComparisonWindow } from '../queries/edge-window';
 import { statsAiCompaniesQuery } from '../queries/stats-ai-companies-query';
 import { useEdgeScope, withEdgeScope } from './use-edge-scope';
 import { useStatsReport } from './use-stats-report';
@@ -17,7 +16,7 @@ export function useStatsAiCompanies( params: ReportParams, options?: UseStatsOpt
 		StatsReportParams,
 		StatsAiCompaniesReport,
 		StatsAiCompanyComparison
-	>( statsAiCompaniesQuery, withEdgeComparisonWindow( scope.params ), 'ai-companies', {
+	>( statsAiCompaniesQuery, scope.params, 'ai-companies', {
 		...options,
 		enabled: options?.enabled !== false && scope.isReady,
 		mergeComparisonRows: mergeStatsAiCompaniesComparisonRows,

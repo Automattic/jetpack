@@ -11,6 +11,7 @@ import {
 	WidgetRoot,
 	WidgetState,
 	describeError,
+	useElementSize,
 	useSeriesStyles,
 	useWidgetRootContext,
 	type ReportParamsFieldAttributes,
@@ -30,6 +31,9 @@ import type {
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
 import type { RequestSource } from './use-requests-by-source';
 import type { ComponentProps } from 'react';
+
+// Room under the totals, the gap above the chart included, below which the chart's tooltip is clipped.
+const MIN_CHART_ROOM = 96;
 
 type RequestsBySourceRenderAttributes = RequestsBySourceAttributes &
 	Partial< ReportParamsFieldAttributes >;
@@ -130,6 +134,10 @@ function RequestsBySourceInner( { chartType, interval }: RequestsBySourceInnerPr
 		[]
 	);
 	const emphasizedLabel = sources.find( source => source.key === emphasizedKey )?.label ?? null;
+	const [ setBodyRef, { height: bodyHeight } ] = useElementSize< HTMLDivElement >();
+	const [ setTotalsRef, { height: totalsHeight } ] = useElementSize< HTMLUListElement >();
+	// Show the chart until the body can be measured.
+	const showsChart = bodyHeight === 0 || bodyHeight - totalsHeight >= MIN_CHART_ROOM;
 
 	return (
 		<div className={ styles.root }>
@@ -156,8 +164,8 @@ function RequestsBySourceInner( { chartType, interval }: RequestsBySourceInnerPr
 						: undefined
 				}
 			>
-				<div className={ styles.body }>
-					<ul className={ styles.totals }>
+				<div ref={ setBodyRef } className={ styles.body }>
+					<ul ref={ setTotalsRef } className={ styles.totals }>
 						{ sources.map( ( source, index ) => (
 							<SourceTotal
 								key={ source.key }
@@ -170,29 +178,29 @@ function RequestsBySourceInner( { chartType, interval }: RequestsBySourceInnerPr
 							/>
 						) ) }
 					</ul>
-					<div className={ styles.chartArea }>
-						{ chartType === 'bar' ? (
-							<ComparativeBarChart
-								className={ styles.chart }
-								series={ series }
-								layout="stacked"
-								showLegend={ false }
-								emphasizedSeries={ emphasizedLabel }
-								dataFormat={ HEADLINE_COUNT_FORMAT }
-								tickResolution={ period }
-								compactWhenShort
-							/>
-						) : (
-							<StackedAreaChart
-								className={ styles.chart }
-								series={ series }
-								dataFormat={ HEADLINE_COUNT_FORMAT }
-								tickResolution={ period }
-								emphasizedSeries={ emphasizedLabel }
-								compactWhenShort
-							/>
-						) }
-					</div>
+					{ showsChart && (
+						<div className={ styles.chartArea }>
+							{ chartType === 'bar' ? (
+								<ComparativeBarChart
+									series={ series }
+									layout="stacked"
+									showLegend={ false }
+									emphasizedSeries={ emphasizedLabel }
+									dataFormat={ HEADLINE_COUNT_FORMAT }
+									tickResolution={ period }
+									compactWhenShort
+								/>
+							) : (
+								<StackedAreaChart
+									series={ series }
+									dataFormat={ HEADLINE_COUNT_FORMAT }
+									tickResolution={ period }
+									emphasizedSeries={ emphasizedLabel }
+									compactWhenShort
+								/>
+							) }
+						</div>
+					) }
 				</div>
 			</WidgetState>
 		</div>

@@ -59,6 +59,13 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 	const LAUNCH_TASK_IDS = array( 'site_launched', 'blog_launched', 'woo_launch_site', 'link_in_bio_launched', 'videopress_launched' );
 
 	/**
+	 * First blog ID whose launch task completes when the site was public from creation: the original no-guidance
+	 * cutoff, fixed so that moving or removing `WPCOM_LAUNCHPAD_NO_GUIDANCE_CUTOFF_BLOG_ID` can't complete older
+	 * sites' launch tasks, which also latches `OPTION_COMPLETED`.
+	 */
+	const LAUNCHED_AT_CREATION_MIN_BLOG_ID = 258712000;
+
+	/**
 	 * Tasks the AI Launchpad marks complete on CTA click, because their real signal is unreachable from wp-admin.
 	 *
 	 * Server-side allowlist so the complete-task route can only tick these ids. Mirrored client-side in model.ts.
@@ -254,8 +261,7 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 	 * WordPress.com only writes `launch-status` for a site created private or coming soon, as `unlaunched`, and flips
 	 * it to `launched` at launch. A public site without it never had anything to launch.
 	 *
-	 * Limited to sites created past the no-guidance cutoff, so the launch task of an older site doesn't flip to done
-	 * (and report a completion) on deploy.
+	 * Limited to sites from `LAUNCHED_AT_CREATION_MIN_BLOG_ID`.
 	 *
 	 * @return bool
 	 */
@@ -270,7 +276,7 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 
 		$blog_id = function_exists( 'get_wpcom_blog_id' ) ? get_wpcom_blog_id() : false;
 
-		return $blog_id && wpcom_launchpad_is_past_no_guidance_cutoff( $blog_id );
+		return $blog_id && (int) $blog_id >= self::LAUNCHED_AT_CREATION_MIN_BLOG_ID;
 	}
 
 	/**
@@ -340,15 +346,22 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 					'permission_callback' => array( $this, 'can_read' ),
 					'args'                => array(
 						// Testing aid: render the full task catalog so every task can be exercised from one site.
-						'all_tasks' => array(
+						'all_tasks'    => array(
 							'description' => 'Return the full task catalog instead of the tailored list (testing aid).',
 							'type'        => 'boolean',
 							'default'     => false,
 						),
-						'start'     => array(
+						'start'        => array(
 							'description' => 'The screen Site Setup opens on: `ai-tool` for "Which AI do you use?".',
 							'type'        => 'string',
 							'enum'        => array( 'ai-tool' ),
+						),
+						// Computing the offer enters the user in the WordPress Agent experiment, so only Site Setup, which
+						// shows the banner, asks for it; the Dashboard reads this endpoint too.
+						'agent_teaser' => array(
+							'description' => 'Whether to include the WordPress Agent banner\'s offer.',
+							'type'        => 'boolean',
+							'default'     => false,
 						),
 					),
 				),
@@ -661,9 +674,9 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 		$all_tasks = $request instanceof WP_REST_Request && $request->get_param( 'all_tasks' );
 
 		// The client shows the wizard when there is no AI output and ?all_tasks=1 is off (decideInitialView()
-		// in js/lib/orchestration.ts). The banner never renders there, so skip the offer and its ExPlat
-		// assignment: a user who sees only the wizard must not count as exposed. The list reads this endpoint
-		// again once the wizard finishes, and that read carries the offer.
+		// in js/lib/orchestration.ts). The banners never render there, so the offers, and the ExPlat assignments
+		// they make, are skipped while it shows. The list reads this endpoint again once the wizard finishes, and
+		// that read carries the offers.
 		$shows_wizard      = ! is_array( $ai_output ) && ! $all_tasks;
 		$starts_on_ai_tool = $request instanceof WP_REST_Request && 'ai-tool' === $request->get_param( 'start' );
 
@@ -686,6 +699,10 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 		}
 
 		$this->maybe_mark_completed();
+
+		// A completed list hides the banners too, so it skips the agent's offer; the DIFM offer's read is left
+		// as it was.
+		$offers_agent = ! $shows_wizard && ! get_option( self::OPTION_COMPLETED ) && $request instanceof WP_REST_Request && $request->get_param( 'agent_teaser' );
 
 		$inferred_input = null;
 		if ( $shows_wizard && current_user_can( 'manage_options' ) ) {
@@ -738,6 +755,8 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 			'difm_offer'         => $shows_wizard ? null : AI_Launchpad_Difm_Offer::get_offer(),
 			// Whether the launch task's CTA says "Publish" instead of "Launch".
 			'use_publish_copy'   => $use_publish_copy,
+			// The WordPress Agent teaser banner, or null when it must not show or the read did not ask for it.
+			'agent_teaser'       => $offers_agent ? AI_Launchpad_Agent_Teaser::get_offer() : null,
 			// The goals step's experiment variation, assigned only when the wizard opens on its own first step.
 			'goals_variation'    => $assigns_goals_variation ? AI_Launchpad_Bring_Your_AI_Tool::get_variation() : null,
 			// Where Back leads from a `start=ai-tool` Site Setup; built here from an allowlisted origin.
@@ -2080,7 +2099,7 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 		$calypso_path = null;
 		if ( ! $active ) {
 			// Installed-but-inactive activates from the plugins list; not-installed installs from the plugin search.
-			// On Simple both become WooCommerce in Add Plugins (Classic) or on Calypso (Default).
+			// On Simple both become WooCommerce in Add Plugins.
 			$wp_admin_path = $in_progress
 				? admin_url( 'plugins.php?plugin_status=inactive' )
 				: admin_url( 'plugin-install.php?s=woocommerce&tab=search&type=term' );

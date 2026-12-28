@@ -60,6 +60,7 @@ describe( 'useUploadIntake', () => {
 			videoCountKnown: true,
 			limit: 1,
 			isAtLimit: false,
+			isIneligible: false,
 		};
 	} );
 

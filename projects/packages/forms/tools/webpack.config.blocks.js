@@ -15,6 +15,7 @@ const sharedWebpackConfig = {
 	devtool: jetpackWebpackConfig.devtool,
 	entry: {
 		editor: './src/blocks/contact-form/editor.ts',
+		'editor-inactive': './src/blocks/contact-form/editor-inactive.jsx',
 		'ai-form-plugin': {
 			import: './src/blocks/contact-form/plugins/ai-form-generation.ts',
 			dependOn: 'editor',

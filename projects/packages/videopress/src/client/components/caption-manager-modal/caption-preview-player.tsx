@@ -1,7 +1,7 @@
 /**
  * External dependencies
  */
-import { CheckboxControl, Notice } from '@wordpress/components';
+import { CheckboxControl } from '@wordpress/components';
 import {
 	forwardRef,
 	useCallback,
@@ -11,6 +11,7 @@ import {
 	useState,
 } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
+import { Notice } from '@wordpress/ui';
 import { addQueryArgs } from '@wordpress/url';
 import debugFactory from 'debug';
 /**
@@ -83,6 +84,8 @@ const NO_CUE_RANGES: CueRange[] = [];
 
 type CaptionPreviewPlayerProps = CaptionPreviewProps & {
 	cueRanges?: CueRange[];
+	/** Reports whether the playback-token warning is showing. */
+	onNoticeChange?: ( isShowing: boolean ) => void;
 };
 
 /**
@@ -102,6 +105,7 @@ type CaptionPreviewPlayerProps = CaptionPreviewProps & {
  * @param props.isPrivate          - Whether the video is private, so the embed needs a playback token.
  * @param props.previewAspectRatio - Aspect ratio (`W / H`) to size the frame.
  * @param props.cueRanges          - Pre-parsed cue ranges for the active-cue overlay.
+ * @param props.onNoticeChange     - Reports whether the playback-token warning is showing.
  * @param ref                      - Imperative playback controls.
  * @return The preview panel.
  */
@@ -113,6 +117,7 @@ function CaptionPreviewPlayer(
 		isPrivate,
 		previewAspectRatio,
 		cueRanges = NO_CUE_RANGES,
+		onNoticeChange,
 	}: CaptionPreviewPlayerProps,
 	ref: ForwardedRef< CaptionPreviewPlayerHandle >
 ): ReactElement {
@@ -350,6 +355,11 @@ function CaptionPreviewPlayer(
 	// Hold the embed back until the playback-token fetch for a private video settles.
 	const isAwaitingPlaybackToken = !! isPrivate && playbackToken === null;
 	const hasPlaybackTokenError = !! isPrivate && playbackToken === '';
+	const isShowingTokenNotice = hasPlaybackTokenError && ! nativePreviewSrc;
+	useEffect( () => {
+		onNoticeChange?.( isShowingTokenNotice );
+	}, [ isShowingTokenNotice, onNoticeChange ] );
+	useEffect( () => () => onNoticeChange?.( false ), [ onNoticeChange ] );
 	const videoPressPreviewUrl =
 		nativePreviewSrc || isAwaitingPlaybackToken
 			? ''
@@ -393,13 +403,15 @@ function CaptionPreviewPlayer(
 
 	return (
 		<aside className="videopress-caption-manager__preview">
-			{ hasPlaybackTokenError && ! nativePreviewSrc && (
-				<Notice status="warning" isDismissible={ false }>
-					{ __(
-						'This private video may not play because its access token could not be loaded. Close and reopen to try again.',
-						'jetpack-videopress-pkg'
-					) }
-				</Notice>
+			{ isShowingTokenNotice && (
+				<Notice.Root intent="warning">
+					<Notice.Description>
+						{ __(
+							'This private video may not play because its access token could not be loaded. Close and reopen to try again.',
+							'jetpack-videopress-pkg'
+						) }
+					</Notice.Description>
+				</Notice.Root>
 			) }
 			<div
 				className="videopress-caption-manager__video"

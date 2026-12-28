@@ -7,6 +7,8 @@
 
 use Automattic\Jetpack\Extensions\Blogroll;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/blogroll/blogroll.php';
 
@@ -242,6 +244,8 @@ class Blogroll_Test extends \WP_UnitTestCase {
 	#[DataProvider( 'provide_gated_posts' )]
 	public function test_gated_content( $access, $content, $expected ) {
 		require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships.php';
+		// Cached by post ID, which can repeat across tests and bring an earlier post's access level.
+		\Jetpack_Memberships::clear_post_access_level_cache();
 		add_filter( 'the_content', 'Automattic\Jetpack\Extensions\Subscriptions\add_paywall', 8 );
 
 		$pattern_id = self::factory()->post->create(
@@ -307,5 +311,30 @@ class Blogroll_Test extends \WP_UnitTestCase {
 		ob_start();
 		Blogroll\print_opml_link();
 		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Outside single posts and pages, the WordPress.com subscribe form's `source` is the home URL.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_wpcom_form_source() {
+		define( 'IS_WPCOM', true );
+		// load_assets() reads an unqualified FEATURE_NAME, which only resolves to a global constant another block defines.
+		define( 'FEATURE_NAME', 'blogroll' );
+		$GLOBALS['wp']->request = 'category/news';
+
+		$form = new WP_HTML_Tag_Processor( Blogroll\load_assets( array(), '' ) );
+		$form->next_tag(
+			array(
+				'tag_name'     => 'input',
+				'match_offset' => 2,
+			)
+		);
+		$this->assertSame( 'source', $form->get_attribute( 'name' ) );
+		$this->assertSame( 'http://example.org/', $form->get_attribute( 'value' ) );
 	}
 }

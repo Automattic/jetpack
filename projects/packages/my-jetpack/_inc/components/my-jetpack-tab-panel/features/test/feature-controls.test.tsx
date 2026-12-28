@@ -1,6 +1,8 @@
 import { getUserConnectionUrl } from '@automattic/jetpack-connection';
-import { render, screen } from '@testing-library/react';
+import CONNECTION_STORE from '@automattic/jetpack-connection/state/store-id';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { dispatch, select } from '@wordpress/data';
 import useAnalytics from '../../../../hooks/use-analytics';
 import { leavePageFor, reloadPage } from '../../../../utils/reload-page';
 import { CONNECT_INTENT_STORAGE_KEY } from '../connect-resume';
@@ -15,6 +17,8 @@ import type { MyJetpackModule } from '../../../../types';
 import type { FeatureState } from '../feature-state';
 
 const mockRun = jest.fn< Promise< boolean >, [ unknown ] >( () => Promise.resolve( true ) );
+const mockStartForFree = jest.fn();
+let mockStartingForFree = false;
 const mockSetModuleActive = jest.fn();
 
 jest.mock( '../../../../utils/reload-page', () => ( {
@@ -42,6 +46,11 @@ jest.mock( '../use-main-features', () => ( {
 		isBusy: mockBusy,
 	} ),
 	useInstallError: ( plugin: string ) => ( plugin ? mockInstallError : null ),
+} ) );
+
+jest.mock( '../../../../data/products/use-start-search-for-free', () => () => ( {
+	start: mockStartForFree,
+	isBusy: mockStartingForFree,
 } ) );
 
 jest.mock( '../../../module-toggle', () => ( {
@@ -101,6 +110,8 @@ beforeEach( () => {
 	mockManageUrl = undefined;
 	mockBusy = false;
 	mockInstallError = null;
+	mockStartForFree.mockClear();
+	mockStartingForFree = false;
 } );
 
 const countControls = () =>
@@ -371,6 +382,55 @@ describe( 'FeatureAction', () => {
 } );
 
 describe( 'FeatureModalActions', () => {
+	it( 'opens the AI Hub even when the editor tools are inactive', () => {
+		const manage_url = '/wp-admin/admin.php?page=jetpack-ai';
+		const feature = buildFeature( { slug: 'jetpack-ai', manage_url } );
+		render( <FeatureModalActions state={ buildState( { kind: 'none' }, { feature } ) } /> );
+
+		expect( screen.getByRole( 'link', { name: 'Open' } ) ).toHaveAttribute( 'href', manage_url );
+	} );
+
+	it.each( [
+		[ 'Connect, for an unconnected admin whose page is missing', false, [], 'Connect' ],
+		[ 'Open, for a connected admin', true, [ 'jetpack-podcast' ], 'Open' ],
+	] )( 'offers %s', ( _, isUserConnected, availableAdminPages, offered ) => {
+		const previousData = window.JetpackScriptData;
+		const previousStatus = (
+			select( CONNECTION_STORE ) as unknown as { getConnectionStatus: () => object }
+		 ).getConnectionStatus();
+		const connection = dispatch( CONNECTION_STORE ) as unknown as {
+			setConnectionStatus: ( status: object ) => void;
+		};
+		window.JetpackScriptData = {
+			myJetpack: { availableAdminPages },
+		} as unknown as typeof previousData;
+		connection.setConnectionStatus( { isRegistered: true, isUserConnected } );
+		try {
+			const manage_url = '/wp-admin/admin.php?page=jetpack-podcast';
+			render(
+				<FeatureModalActions
+					state={ buildState(
+						{ kind: 'module', module: $module },
+						{ status: 'active', feature: buildFeature( { manage_url } ) }
+					) }
+				/>
+			);
+
+			expect( screen.queryAllByRole( 'link', { name: 'Open' } ) ).toHaveLength(
+				offered === 'Open' ? 1 : 0
+			);
+			expect( screen.queryAllByRole( 'button', { name: /^Connect/ } ) ).toHaveLength(
+				offered === 'Connect' ? 1 : 0
+			);
+			expect( screen.getByRole( 'button', { name: 'Deactivate Boost' } ) ).toBeInTheDocument();
+		} finally {
+			window.JetpackScriptData = previousData;
+			act( () => {
+				connection.setConnectionStatus( previousStatus );
+			} );
+		}
+	} );
+
 	it( 'offers Upgrade in the header beside the switch', () => {
 		render(
 			<FeatureModalActions
@@ -1242,6 +1302,7 @@ describe( 'a feature the plan lacks', () => {
 			expect( upgradeHref() ).toBe( url || null );
 			expect( screen.queryByRole( 'button', { name: 'Install' } ) ).not.toBeInTheDocument();
 			expect( screen.queryByText( notSupported, { exact: false } ) ).not.toBeInTheDocument();
+			expect( screen.queryByText( 'Unavailable' ) ).not.toBeInTheDocument();
 		}
 	);
 
@@ -1296,6 +1357,49 @@ describe( 'a feature the plan lacks', () => {
 		).not.toBeInTheDocument();
 	} );
 
+	it.each< [ string, FeatureState[ 'control' ], FeatureState[ 'status' ], boolean ] >( [
+		[
+			'hidden beside Install',
+			{ kind: 'install-plugin', plugin: 'jetpack-videopress' },
+			'inactive',
+			false,
+		],
+		[
+			'hidden beside Activate',
+			{ kind: 'plugin', plugin: 'jetpack-videopress' },
+			'inactive',
+			false,
+		],
+		[
+			'kept where the plugin can’t be installed',
+			{ kind: 'install-plugin', plugin: 'jetpack-videopress', blocked: 'disabled' },
+			'inactive',
+			true,
+		],
+		[
+			'kept beside the running plugin',
+			{ kind: 'plugin', plugin: 'jetpack-videopress' },
+			'active',
+			true,
+		],
+	] )( 'the module’s limitation is %s', ( _where, control, status, shown ) => {
+		const state = buildState( control, {
+			feature: videoPress( jetpackUpgrade ),
+			moduleUnavailableReason: notSupported,
+			status,
+		} );
+		render(
+			<>
+				<FeatureItem state={ state } onOpen={ jest.fn() } />
+				<FeatureDelivery state={ state } />
+			</>
+		);
+
+		expect( screen.queryAllByText( `Jetpack module: ${ notSupported }` ) ).toHaveLength(
+			shown ? 2 : 0
+		);
+	} );
+
 	it.each( [
 		[ 'a plan-driven feature', planDriven ],
 		[ 'a module the plan cannot run', unsupportedModule ],
@@ -1322,5 +1426,59 @@ describe( 'a feature the plan lacks', () => {
 			'jetpack_myjetpack_features_upgrade_click',
 			{ feature: 'videopress', target: 'host' }
 		);
+	} );
+} );
+
+describe( 'Search where the host sells its upgrade', () => {
+	const hostUrl = 'https://wordpress.com/checkout/example.com/jetpack_search';
+	const state = buildState(
+		{ kind: 'free-product' },
+		{
+			feature: buildFeature( {
+				slug: 'search',
+				name: 'Search',
+				plugin: 'jetpack-search',
+				plugin_name: 'Jetpack Search',
+				setup_note: 'To start using it, choose a plan next, including a free one.',
+				upgrade: { path: '', name: 'Jetpack Search', url: hostUrl },
+			} ),
+		}
+	);
+
+	it.each( [ 'card', 'modal' ] as const )(
+		'offers Start for free beside Upgrade in the %s',
+		async origin => {
+			render(
+				origin === 'card' ? (
+					<FeatureAction state={ state } />
+				) : (
+					<FeatureModalActions state={ state } />
+				)
+			);
+
+			await userEvent.click( screen.getByRole( 'button', { name: 'Start for free' } ) );
+
+			expect( mockStartForFree ).toHaveBeenCalledTimes( 1 );
+			expect( screen.queryByRole( 'switch' ) ).not.toBeInTheDocument();
+			expect( screen.queryByRole( 'button', { name: 'Install' } ) ).not.toBeInTheDocument();
+			expect( screen.getByRole( 'link', { name: /Upgrade/ } ) ).toHaveAttribute( 'href', hostUrl );
+		}
+	);
+
+	it( 'is disabled while starting', () => {
+		mockStartingForFree = true;
+		render( <FeatureAction state={ state } /> );
+
+		const button = screen.getByRole( 'button', { name: 'Activating…' } );
+		expect( button ).toHaveAttribute( 'aria-busy', 'true' );
+		expect( button ).toHaveAttribute( 'aria-disabled', 'true' );
+	} );
+
+	it( 'states the terms in the details window instead of the install path’s notes', () => {
+		render( <FeatureDelivery state={ state } /> );
+
+		expect( screen.getByText( /you agree to our/i ) ).toBeInTheDocument();
+		expect( screen.queryByText( /Installing adds the free/ ) ).not.toBeInTheDocument();
+		expect( screen.queryByText( /choose a plan next/ ) ).not.toBeInTheDocument();
 	} );
 } );

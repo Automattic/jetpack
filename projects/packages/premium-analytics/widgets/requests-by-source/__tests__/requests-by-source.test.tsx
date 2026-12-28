@@ -74,6 +74,10 @@ describe( 'RequestsBySource', () => {
 		mockAreaCharts.length = 0;
 	} );
 
+	afterEach( () => {
+		jest.restoreAllMocks();
+	} );
+
 	it( 'shows each source with its total and its share of every request', () => {
 		mockUseStatsEdgeBotRequests.mockReturnValue(
 			requestsResult( { human: 600, ai: 250, other: 100, blocked: 50 } )
@@ -177,6 +181,26 @@ describe( 'RequestsBySource', () => {
 		expect( markerOf( 'Human' ) ).toHaveStyle( { opacity: String( DIMMED_SERIES_OPACITY ) } );
 		expect( markerOf( 'Blocked' ) ).toHaveStyle( { opacity: String( DIMMED_SERIES_OPACITY ) } );
 		expect( screen.getByRole( 'button', { name: /Human/ } ) ).not.toHaveAttribute( 'style' );
+	} );
+
+	it.each( [
+		[ 'drops the chart when the tile leaves too little room under the totals', 165, false ],
+		[ 'keeps the chart when the tile leaves room for it', 166, true ],
+	] )( '%s', ( _, bodyHeight, showsChart ) => {
+		// jsdom does no layout: the totals list is 70px, every other box the body's height.
+		jest.spyOn( HTMLElement.prototype, 'getBoundingClientRect' ).mockImplementation( function (
+			this: HTMLElement
+		) {
+			return { width: 800, height: this.tagName === 'UL' ? 70 : bodyHeight } as DOMRect;
+		} );
+		mockUseStatsEdgeBotRequests.mockReturnValue(
+			requestsResult( { human: 600, ai: 250, other: 100, blocked: 50 } )
+		);
+
+		renderWidget( { from: '2026-11-01', to: '2026-11-07', interval: 'day' } );
+
+		expect( screen.getAllByRole( 'listitem' ) ).toHaveLength( 4 );
+		expect( Boolean( screen.queryByTestId( 'area-chart' ) ) ).toBe( showsChart );
 	} );
 
 	it( 'shows the shared empty state rather than an empty chart', () => {

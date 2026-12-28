@@ -9,7 +9,7 @@ $breakpoints: ("sm": "(max-width: 599px)", "md": "(min-width: 600px) and (max-wi
 	$columns: map.get($cols-sizes, #{$breakpoint});
 
 	@media #{$media} {
-		@content($columns);
+		@content ($columns);
 	}
 }
 

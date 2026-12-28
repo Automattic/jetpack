@@ -1125,6 +1125,10 @@ class Brute_Force_Protection {
 			$response['expire'] = time() + $response['seconds_remaining'];
 			$this->set_transient( $transient_name, $response, $response['seconds_remaining'] );
 			$this->delete_transient( 'brute_use_math' );
+
+			if ( 'blocked' === $response['status'] || 'blocked-hard' === $response['status'] ) {
+				( new Brute_Force_Protection_Login_Attempt_Token( $this ) )->drop_all();
+			}
 		} else { // Fallback to Math Captcha if no response from API host.
 			$this->set_transient( 'brute_use_math', 1, 600 );
 			$response['status'] = 'ok';

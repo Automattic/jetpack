@@ -654,12 +654,16 @@ class Protect extends Hybrid_Product {
 		}
 
 		$threat_count = self::get_threat_count();
+		// No count means no stored status, a malformed one, or a Protect package too old to read it, so don't read it here.
+		$stored_status = null === $threat_count ? null : Protect_Status::get_cached_status();
 
 		return rest_ensure_response(
 			array(
 				'scanData'            => self::filter_scan_data_by_capability( $scan_data ),
 				'threatCount'         => $threat_count,
-				'criticalThreatCount' => null === $threat_count ? null : self::get_critical_threat_count(),
+				'criticalThreatCount' => self::get_critical_threat_count( $stored_status ),
+				// Date of the last check in the stored status the counts use; scanData has no date when fetching a fresh status fails.
+				'storedLastChecked'   => $stored_status->last_checked ?? null,
 				'wafConfig'           => array_merge(
 					self::filter_waf_config_by_capability( $waf_config ),
 					array(
@@ -690,11 +694,11 @@ class Protect extends Hybrid_Product {
 	 *
 	 * Worked out here because users without `manage_options` get no threat IDs to leave fixed threats out with.
 	 *
+	 * @param object|null $status The stored Protect status.
 	 * @return int|null Null when Protect is too old to tell, or has no stored status yet.
 	 */
-	private static function get_critical_threat_count() {
-		$status = Protect_Status::get_cached_status();
-		$open   = null === $status ? null : self::get_open_threats( $status );
+	private static function get_critical_threat_count( $status ) {
+		$open = null === $status ? null : self::get_open_threats( $status );
 		return null === $open ? null : self::count_critical( $open );
 	}
 

@@ -8,6 +8,7 @@ import {
 	WidgetDashboardWithWidget as WidgetDashboardWithWidgetStory,
 	widgetDashboardWithWidgetArgTypes,
 	withinWidgetCanvas,
+	withMockedSite,
 	withWidgetCanvas,
 	WOO_REPORT_PATHS,
 	type WidgetDashboardWithWidgetControls,
@@ -83,7 +84,8 @@ function NewVsReturningCustomerDashboardStory( {
 const meta = {
 	title: 'Packages/WooCommerce Stats/Widgets/NewVsReturningCustomer',
 	component: NewVsReturningCustomerRender,
-	tags: [ 'autodocs' ],
+	tags: [ 'autodocs', 'mocked-site' ],
+	beforeEach: withMockedSite,
 	argTypes: storyControlArgTypes,
 	parameters: {
 		docs: {
@@ -151,6 +153,14 @@ export const ErrorRetryable: Story = {
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
 	...forceWooReportState( CUSTOMERS_REPORT_PATH, 'error-retryable' ),
+};
+
+export const NeedsConnection: Story = {
+	render: renderNewVsReturningCustomerWidget,
+	args: { withComparison: false },
+	tags: [ '!autodocs' ],
+	decorators: [ withWidgetCanvas ],
+	...forceWooReportState( CUSTOMERS_REPORT_PATH, 'needs-connection' ),
 };
 
 export const WidgetDashboardWithWidget: DashboardStory = {

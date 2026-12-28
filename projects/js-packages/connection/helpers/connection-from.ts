@@ -45,8 +45,11 @@ export const CONNECTION_FROM = {
 	jetpackAiHubNoticeSite: 'jetpack_ai_hub_notice_site',
 	jetpackAiHubNoticeReconnect: 'jetpack_ai_hub_notice_reconnect',
 	jetpackProtectDashboardMonitor: 'jetpack_protect_dashboard_monitor',
+	jetpackNewsletterEmailDesign: 'jetpack_newsletter_email_design',
 	// Sent by this package's PHP notice to a user about to delete the connection owner.
 	deleteConnectionOwnerNotice: 'delete_connection_owner_notice',
+	// Sent by this package's PHP notice to a user about to demote the connection owner.
+	demoteConnectionOwnerNotice: 'demote_connection_owner_notice',
 	// Sent by this package's PHP "Connect your account" link on every page except Connectors.
 	connectionNoticeOwnerError: 'connection_notice_owner_error',
 	// "Connect separately" on the new Safe Mode screen, in the admin notice, the My Jetpack window and the Connectors card.

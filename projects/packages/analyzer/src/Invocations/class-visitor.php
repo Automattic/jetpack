@@ -35,28 +35,29 @@ class Visitor extends NodeVisitorAbstract {
 			}
 		} elseif ( $node instanceof Node\Expr\FuncCall ) {
 			// TODO - args.
-			if ( $node->name instanceof Node\Expr\Variable ) {
-				$function_name = '$' . Utils::maybe_stringify( $node->name->name );
-			} elseif ( $node->name instanceof Node\Expr\ArrayDimFetch ) {
-				$function_name = $this->getArrayToken( $node->name );
-			} elseif ( $node->name instanceof Node\Expr\Closure ) {
+			$callee = $node->name;
+			if ( $callee instanceof Node\Expr\Variable ) {
+				$function_name = '$' . Utils::maybe_stringify( $callee->name );
+			} elseif ( $callee instanceof Node\Expr\ArrayDimFetch ) {
+				$function_name = $this->getArrayToken( $callee );
+			} elseif ( $callee instanceof Node\Expr\Closure ) {
 				$function_name = 'Anonymous Closure';
-			} elseif ( $node->name instanceof Node\Expr\New_ ) {
-				$this->enterNode( $node->name );
-				$function_name = 'new ' . Utils::node_to_class_name( $node->name->class );
-			} elseif ( $node->name instanceof Node\Expr\PropertyFetch ) {
-				$function_name = $node->name->var->name . '->' . $node->name->name->name;
-			} elseif ( $node->name instanceof Node\Expr\FuncCall ) {
-				$this->enterNode( $node->name );
-				$function_name = $node->name->name;
-			} elseif ( $node->name instanceof Node\Expr\MethodCall ) {
-				$this->enterNode( $node->name );
-				$function_name = $node->name->var->name . '->' . $node->name->name->name;
-			} elseif ( $node->name instanceof Node\Expr\Include_ ) {
+			} elseif ( $callee instanceof Node\Expr\New_ ) {
+				$this->enterNode( $callee );
+				$function_name = 'new ' . Utils::node_to_class_name( $callee->class );
+			} elseif ( $callee instanceof Node\Expr\PropertyFetch ) {
+				$function_name = $callee->var->name . '->' . $callee->name->name;
+			} elseif ( $callee instanceof Node\Expr\FuncCall ) {
+				$this->enterNode( $callee );
+				$function_name = $callee->name;
+			} elseif ( $callee instanceof Node\Expr\MethodCall ) {
+				$this->enterNode( $callee );
+				$function_name = $callee->var->name . '->' . $callee->name->name;
+			} elseif ( $callee instanceof Node\Expr\Include_ ) {
 				// calls like this: ( require "$root_dir/modules.php" )( $root_dir ).
 				$function_name = ''; // do nothing :shrug:.
 			} else {
-				$function_name = implode( '\\', $node->name->getParts() );
+				$function_name = implode( '\\', $callee->getParts() );
 			}
 
 			$out = new Function_Call( $this->file_path, $node->getLine(), $function_name );

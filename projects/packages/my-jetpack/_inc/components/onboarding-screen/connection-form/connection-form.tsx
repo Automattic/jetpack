@@ -8,16 +8,21 @@ import { Button, Spinner, Notice } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
 import { useCallback, useEffect } from 'react';
 import useAnalytics from '../../../hooks/use-analytics';
+import { useMyJetpackConnectionTracking } from '../../../hooks/use-connection-error-tracking';
 import preventWidows from '../../../utils/prevent-widows';
 import styles from './styles.module.scss';
 
 const ConnectionForm = () => {
+	const { recordEvent } = useAnalytics();
+	const tracking = useMyJetpackConnectionTracking( recordEvent );
 	const { userIsConnecting, siteIsRegistering, handleRegisterSite, registrationError } =
-		useConnection( { from: 'jetpack-onboarding' } );
+		useConnection( {
+			from: 'jetpack-onboarding',
+			...tracking,
+			trackingPlacement: 'onboarding',
+		} );
 
 	const isConnecting = userIsConnecting || siteIsRegistering;
-
-	const { recordEvent } = useAnalytics();
 
 	const onClickConnect = useCallback( () => {
 		recordEvent( 'jetpack_my_jetpack_onboarding_click' );

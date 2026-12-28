@@ -1,8 +1,8 @@
 import { groupThreats, parseThreatIds } from '../group-threats';
 import type { ScanThreat } from '../types';
 
-const threat = ( id: number, status: ScanThreat[ 'status' ] ) =>
-	( { id, status, title: `Threat ${ id }` } ) as ScanThreat;
+const threat = ( id: number, status: ScanThreat[ 'status' ], originalId?: number ) =>
+	( { id, status, originalId, title: `Threat ${ id }` } ) as ScanThreat;
 
 const ids = ( threats: ScanThreat[] ) => threats.map( item => String( item.id ) );
 
@@ -58,6 +58,26 @@ describe( 'groupThreats', () => {
 			[ '5' ],
 			{ active, ignored: [ threat( 5, 'ignored' ) ], history: null },
 			{ active: [], fixed: [], ignored: [ '5' ], notFound: [], pending: [] },
+		],
+		[
+			'finds a fixed threat by the id it had while active, unless that id is active again',
+			[ '7', '1' ],
+			{
+				active,
+				ignored: undefined,
+				history: [ threat( 20, 'fixed', 7 ), threat( 7, 'fixed', 30 ), threat( 21, 'fixed', 1 ) ],
+			},
+			{ active: [ '1' ], fixed: [ '20' ], ignored: [], notFound: [], pending: [] },
+		],
+		[
+			'leaves an original id pending when the active list failed to load, since the threat may still be open',
+			[ '7' ],
+			{
+				active: null,
+				ignored: undefined,
+				history: [ threat( 20, 'fixed', 7 ), threat( 7, 'fixed', 30 ) ],
+			},
+			{ active: [], fixed: [], ignored: [], notFound: [], pending: [ '7' ] },
 		],
 	] )( '%s', ( _name, requested, sources, expected ) => {
 		const groups = groupThreats( requested, sources );

@@ -1057,6 +1057,41 @@ class Jetpack_REST_API_endpoints_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Test that the custom reply-to can only be saved once an address is confirmed.
+	 *
+	 * @param string $confirmed_email Stored confirmed address.
+	 * @param int    $status          Expected response status.
+	 * @param string $saved           Expected reply-to option afterwards.
+	 * @dataProvider provider_custom_reply_to
+	 */
+	#[DataProvider( 'provider_custom_reply_to' )]
+	public function test_setting_custom_reply_to_requires_confirmed_email( $confirmed_email, $status, $saved ) {
+		$user = $this->create_and_get_user( 'administrator' );
+		$user->add_cap( 'jetpack_activate_modules' );
+		wp_set_current_user( $user->ID );
+		Jetpack::update_active_modules( array( 'subscriptions' ) );
+		update_option( 'jetpack_subscriptions_reply_to', 'author' );
+		update_option( 'jetpack_subscriptions_reply_to_email', $confirmed_email );
+
+		$response = $this->create_and_get_request( 'settings', array( 'jetpack_subscriptions_reply_to' => 'custom' ), 'POST' );
+
+		$this->assertResponseStatus( $status, $response );
+		$this->assertSame( $saved, get_option( 'jetpack_subscriptions_reply_to' ) );
+	}
+
+	/**
+	 * Confirmed address states for the custom reply-to.
+	 *
+	 * @return array
+	 */
+	public static function provider_custom_reply_to() {
+		return array(
+			'no confirmed address' => array( '', 400, 'author' ),
+			'confirmed address'    => array( 'replies@example.com', 200, 'custom' ),
+		);
+	}
+
+	/**
 	 * Test that an arg with array type can be saved.
 	 *
 	 * @since 4.4.0
@@ -1083,6 +1118,65 @@ class Jetpack_REST_API_endpoints_Test extends WP_UnitTestCase {
 
 		$response = $this->create_and_get_request( 'settings', array(), 'POST', array( 'show' => array( 'post', 'page' ) ) );
 		$this->assertResponseStatus( 200, $response );
+	}
+
+	public function test_overlay_rules_save_merged_and_refuse_switching_off_both_triggers() {
+		$user = $this->create_and_get_user( 'administrator' );
+		wp_set_current_user( $user->ID );
+		Jetpack::update_active_modules( array( 'subscriptions' ) );
+
+		$response = $this->create_and_get_request( 'settings', array( 'jetpack_subscribe_overlay_rules' => array( 'dismiss_wait' => 'week' ) ), 'POST' );
+		$this->assertResponseStatus( 200, $response );
+		$this->assertSame(
+			array(
+				'delay'        => 0,
+				'scroll'       => null,
+				'dismiss_wait' => 'week',
+			),
+			get_option( 'jetpack_subscribe_overlay_rules' )
+		);
+
+		$response = $this->create_and_get_request( 'settings', array( 'jetpack_subscribe_overlay_rules' => array( 'delay' => '' ) ), 'POST' );
+		$this->assertResponseStatus( 400, $response );
+	}
+
+	public function test_pop_up_rules_save_against_the_pop_up_defaults() {
+		$user = $this->create_and_get_user( 'administrator' );
+		wp_set_current_user( $user->ID );
+		Jetpack::update_active_modules( array( 'subscriptions' ) );
+
+		$response = $this->create_and_get_request( 'settings', array( 'jetpack_subscribe_modal_rules' => array( 'delay' => '' ) ), 'POST' );
+		$this->assertResponseStatus( 200, $response );
+		$this->assertSame(
+			array(
+				'delay'        => null,
+				'scroll'       => 50,
+				'dismiss_wait' => 'day',
+			) + Automattic\Jetpack\Modules\Subscriptions\Subscribe_Form_Rules::WHERE_DEFAULTS,
+			get_option( 'jetpack_subscribe_modal_rules' )
+		);
+	}
+
+	public function test_floating_button_can_toggle_other_pages_without_losing_its_terms() {
+		$user = $this->create_and_get_user( 'administrator' );
+		wp_set_current_user( $user->ID );
+		Jetpack::update_active_modules( array( 'subscriptions' ) );
+
+		$key   = 'jetpack_subscribe_floating_button_rules';
+		$terms = array(
+			array(
+				'taxonomy' => 'category',
+				'mode'     => 'include',
+				'ids'      => array( self::factory()->category->create() ),
+			),
+		);
+		update_option( $key, array( 'terms' => $terms ) );
+		foreach ( array( true, false ) as $show ) {
+			$response = $this->create_and_get_request( 'settings', array( $key => array( 'show_on_other_pages' => $show ) ), 'POST' );
+			$this->assertResponseStatus( 200, $response );
+			$this->assertSame( $show, get_option( $key )['show_on_other_pages'] );
+			$this->assertSame( $terms, get_option( $key )['terms'] );
+		}
 	}
 
 	public function test_saving_the_button_style_keeps_the_sharing_label_backslashes() {

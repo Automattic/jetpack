@@ -242,4 +242,52 @@ class VideoPress_Rest_Api_V1_Settings_Test extends BaseTestCase {
 
 		delete_option( 'videopress_download_disabled' );
 	}
+
+	/**
+	 * Dispatches a POST to the onboarding endpoint as the current user.
+	 *
+	 * @param bool $seen Whether the modal was dismissed.
+	 * @return \WP_REST_Response The response object.
+	 */
+	private function update_onboarding_seen( bool $seen ) {
+		$request = new WP_REST_Request( 'POST', '/videopress/v1/onboarding' );
+		$request->set_param( 'seen', $seen );
+
+		return $this->server->dispatch( $request );
+	}
+
+	/**
+	 * Saving the dismissal stores it on the current user, and clearing removes it.
+	 */
+	public function test_onboarding_dismissal_is_stored_in_user_meta() {
+		$key = VideoPress_Rest_Api_V1_Settings::ONBOARDING_SEEN_META_KEY;
+
+		$response = $this->update_onboarding_seen( true );
+		$this->assertEquals( 200, $response->get_status() );
+		$this->assertTrue( (bool) get_user_meta( $this->user_id, $key, true ) );
+
+		$response = $this->update_onboarding_seen( false );
+		$this->assertEquals( 200, $response->get_status() );
+		$this->assertFalse( (bool) get_user_meta( $this->user_id, $key, true ) );
+	}
+
+	/**
+	 * One user's dismissal must not change another user's meta.
+	 */
+	public function test_onboarding_dismissal_does_not_touch_other_users() {
+		$key      = VideoPress_Rest_Api_V1_Settings::ONBOARDING_SEEN_META_KEY;
+		$other_id = wp_insert_user(
+			array(
+				'user_login' => 'test_other',
+				'user_pass'  => 'password',
+				'user_email' => 'other@example.com',
+				'role'       => 'editor',
+			)
+		);
+		update_user_meta( $other_id, $key, true );
+
+		$this->update_onboarding_seen( false );
+
+		$this->assertTrue( (bool) get_user_meta( $other_id, $key, true ) );
+	}
 }

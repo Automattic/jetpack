@@ -507,6 +507,81 @@ class REST_Endpoints_Test extends TestCase {
 	}
 
 	/**
+	 * A failed check of the registration endpoint during restore leaves the existing site connection in place.
+	 *
+	 * @dataProvider provide_failed_restore_preflights
+	 *
+	 * @param array|\WP_Error $reply         The reply to the check.
+	 * @param string          $expected_code The error code restore must return.
+	 */
+	#[DataProvider( 'provide_failed_restore_preflights' )]
+	public function test_site_restore_checks_registration_before_disconnecting( $reply, $expected_code ) {
+		Jetpack_Options::update_options(
+			array(
+				'id'                           => self::BLOG_ID,
+				'blog_token'                   => self::BLOG_TOKEN,
+				'fallback_no_verify_ssl_certs' => 1,
+			)
+		);
+		Jetpack_Options::delete_option( array( 'master_user', 'user_tokens' ) );
+		$this->reset_connection_status();
+		$attempts = array();
+		$respond  = static function ( $response, $args ) use ( &$attempts, $reply ) {
+			$attempts[] = array( $args['method'], $args['sslverify'], $args['timeout'] );
+			return $reply;
+		};
+		add_filter( 'pre_http_request', $respond, 10, 2 );
+		add_filter( 'jetpack_connection_disconnect_site_wpcom_offline_mode', '__return_true' );
+		try {
+			$result = ( new Manager() )->restore();
+		} finally {
+			remove_filter( 'pre_http_request', $respond );
+			remove_filter( 'jetpack_connection_disconnect_site_wpcom_offline_mode', '__return_true' );
+		}
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( $expected_code, $result->get_error_code() );
+		$this->assertSame( self::BLOG_ID, Jetpack_Options::get_option( 'id' ) );
+		$this->assertSame( self::BLOG_TOKEN, Jetpack_Options::get_option( 'blog_token' ) );
+		$this->assertSame( array( array( 'HEAD', true, 15 ) ), $attempts );
+	}
+
+	/**
+	 * Replies to the restore check that must stop restore, and the error each returns.
+	 *
+	 * @return array
+	 */
+	public static function provide_failed_restore_preflights() {
+		return array(
+			'transport error'     => array( new \WP_Error( 'http_request_failed', 'Certificate verification failed.' ), 'register_http_request_failed' ),
+			'service unavailable' => array(
+				array(
+					'headers'  => array(),
+					'body'     => '',
+					'response' => array( 'code' => 503 ),
+				),
+				'wpcom_5??',
+			),
+			'rate limited'        => array(
+				array(
+					'headers'  => array(),
+					'body'     => '',
+					'response' => array( 'code' => 429 ),
+				),
+				'wpcom_bad_response',
+			),
+			'no status'           => array(
+				array(
+					'headers'  => array(),
+					'body'     => '',
+					'response' => array( 'code' => false ),
+				),
+				'wpcom_bad_response',
+			),
+		);
+	}
+
+	/**
 	 * A non-admin without `jetpack_connect_user` still cannot use `connection/reconnect`.
 	 */
 	public function test_connection_reconnect_rejects_non_admin_without_connect_user() {
@@ -2092,6 +2167,18 @@ class REST_Endpoints_Test extends TestCase {
 	public static function intercept_register_request( $response, $args, $url ) {
 		if ( ! str_contains( $url, 'jetpack.register' ) ) {
 			return $response;
+		}
+
+		// WordPress.com answers a HEAD request to the registration endpoint with 405.
+		if ( 'HEAD' === $args['method'] ) {
+			return array(
+				'headers'  => new CaseInsensitiveDictionary( array( 'allow' => 'POST' ) ),
+				'body'     => '',
+				'response' => array(
+					'code'    => 405,
+					'message' => 'Method Not Allowed',
+				),
+			);
 		}
 
 		return self::get_register_request_mock_response();

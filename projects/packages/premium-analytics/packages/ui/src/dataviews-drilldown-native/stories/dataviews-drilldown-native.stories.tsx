@@ -527,7 +527,7 @@ export const LongGroupTitleWithThumbnail: Story = {
 		docs: {
 			description: {
 				story:
-					'The same over-long label, rendered the way the report pages render theirs: a thumbnail beside the text. The label wraps beside the thumbnail, as it does in the Authors and Referrers reports.',
+					'The same over-long label, rendered the way the report pages render theirs: a thumbnail beside the text. The label ellipsizes beside the thumbnail, as it does in the Authors and Referrers reports.',
 			},
 		},
 	},

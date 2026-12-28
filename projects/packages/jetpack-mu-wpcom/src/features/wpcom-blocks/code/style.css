@@ -4,7 +4,7 @@
 	flex-direction: column;
 	gap: 10px;
 
-	/* stylelint-disable @stylistic/max-line-length */
+	/* stylelint-disable @stylistic/scss/max-line-length */
 
 	/*
 	 * Solarized color palette
@@ -28,7 +28,7 @@
 	 * cyan      #2aa198  6/6 cyan      37 #00afaf 60 -35 -05  42 161 152 175  74  63
 	 * green     #859900  2/2 green     64 #5f8700 60 -20  65 133 153   0  68 100  60
 	 */
-	/* stylelint-enable @stylistic/max-line-length */
+	/* stylelint-enable @stylistic/scss/max-line-length */
 
 	/*
 	 * A theme.json file can provide defaults like this:

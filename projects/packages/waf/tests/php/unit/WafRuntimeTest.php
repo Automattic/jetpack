@@ -386,30 +386,50 @@ final class WafRuntimeTest extends PHPUnit\Framework\TestCase {
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
 	public function testBlockOnIpBlockListDoesNotRequireWordPress() {
-		$tmp_dir   = sys_get_temp_dir();
-		$log_file  = tempnam( $tmp_dir, 'waf-block-log-' );
-		$prior_log = ini_get( 'error_log' );
-		$log       = '';
-
-		define( 'JETPACK_WAF_DIR', $tmp_dir );
-		define( 'JETPACK_WAF_WPCONFIG', $tmp_dir . '/wp-config-does-not-exist.php' );
-		define( 'JETPACK_WAF_MODE', 'silent' );
-
 		$this->assertFalse( defined( 'ABSPATH' ), 'This test is only meaningful without WordPress loaded.' );
 
 		$_SERVER['REMOTE_ADDR'] = '10.0.0.1';
 
-		ini_set( 'error_log', $log_file ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- Captures the block log so it does not pollute the test output.
-
-		try {
-			$this->runtime->block( 'block', '-1', 'ip block list' );
-			$log = (string) file_get_contents( $log_file );
-		} finally {
-			ini_set( 'error_log', $prior_log ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- Restores the value captured above.
-			unlink( $log_file );
-		}
+		$log = $this->block_in_silent_mode( '-1', 'ip block list' );
 
 		$this->assertStringContainsString( 'Jetpack WAF Blocked Request', $log, 'The request should still be blocked and logged.' );
+	}
+
+	/**
+	 * The rule ID is escaped like the reason before it is output.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function testBlockEscapesRuleId() {
+		$log = $this->block_in_silent_mode( '<b>1</b>', 'reason' );
+
+		$this->assertStringContainsString( '&lt;b&gt;1&lt;\/b&gt;', $log );
+		$this->assertStringNotContainsString( '<b>', $log );
+	}
+
+	/**
+	 * Integer rule IDs keep their type in the shared block log.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function testBlockKeepsIntegerRuleIdInBlocklog() {
+		define( 'JETPACK_WAF_SHARE_DATA', true );
+		$blocklog = sys_get_temp_dir() . '/waf-blocklog.php';
+		if ( file_exists( $blocklog ) ) {
+			unlink( $blocklog );
+		}
+
+		$this->block_in_silent_mode( 100003, 'reason' );
+		$contents = (string) file_get_contents( $blocklog );
+		unlink( $blocklog );
+
+		$this->assertStringContainsString( '{"rule_id":100003,', $contents );
 	}
 
 	/**
@@ -503,5 +523,33 @@ final class WafRuntimeTest extends PHPUnit\Framework\TestCase {
 			'IPv6, same address spelled differently'    => array( false, '2001:db8::5', '2001:DB8:0::5' ),
 			'IPv6, CIDR'                                => array( true, '2001:db8::5', '2001:db8::/32' ),
 		);
+	}
+
+	/**
+	 * Block in silent mode and return what was written to the error log.
+	 *
+	 * @param int|string $rule_id Rule ID.
+	 * @param string     $reason  Reason.
+	 *
+	 * @return string
+	 */
+	private function block_in_silent_mode( $rule_id, $reason ) {
+		$tmp_dir   = sys_get_temp_dir();
+		$log_file  = tempnam( $tmp_dir, 'waf-block-log-' );
+		$prior_log = ini_get( 'error_log' );
+
+		define( 'JETPACK_WAF_DIR', $tmp_dir );
+		define( 'JETPACK_WAF_WPCONFIG', $tmp_dir . '/wp-config-does-not-exist.php' );
+		define( 'JETPACK_WAF_MODE', 'silent' );
+
+		ini_set( 'error_log', $log_file ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- Captures the block log so it does not pollute the test output.
+
+		try {
+			$this->runtime->block( 'block', $rule_id, $reason );
+			return (string) file_get_contents( $log_file );
+		} finally {
+			ini_set( 'error_log', $prior_log ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- Restores the value captured above.
+			unlink( $log_file );
+		}
 	}
 }

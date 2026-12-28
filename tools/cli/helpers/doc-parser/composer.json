@@ -1,18 +1,18 @@
 {
 	"name": "automattic/jetpack-doc-parser",
 	"description": "A parser for Jetpack Monorepo to gather inline documentation.",
-	"type": "jetpack-library",
 	"license": "GPL-2.0-or-later",
+	"type": "jetpack-library",
 	"require": {
 		"php": ">=8.2",
 		"nikic/php-parser": "^5.4.0",
 		"phpstan/phpdoc-parser": "^2.0"
 	},
+	"minimum-stability": "dev",
+	"prefer-stable": true,
 	"autoload": {
 		"classmap": [
 			"src/"
 		]
-	},
-	"minimum-stability": "dev",
-	"prefer-stable": true
+	}
 }

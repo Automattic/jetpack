@@ -12,6 +12,7 @@ import { setMockRouteSearch } from '../../../../../../tests/js/route-test-utils'
 import { WIDGET_ROW_LIMIT } from '../../../constants/rows';
 import { describeError } from '../../../helpers/describe-error';
 import { formatLegendLabels } from '../../../helpers/format-legend-labels';
+import { TrackingPageProvider } from '../../../hooks/use-widget-tracking';
 import { WidgetRootContext, type WidgetRootContextValue } from '../../widget-root';
 import { Leaderboard, type LeaderboardStatus } from '../leaderboard';
 import type { LeaderboardRowInput } from '../build-leaderboard-chart-data';
@@ -215,18 +216,21 @@ describe( 'Leaderboard', () => {
 			value: hidden.reduce( ( sum, row ) => sum + row.value, 0 ),
 			children: hidden,
 		} );
+		const record = jest.fn();
 		const renderRows = ( rows: LeaderboardRowInput[] ) => (
-			<Leaderboard
-				rows={ rows }
-				status={ READY }
-				maxRows={ 2 }
-				overflowRow={ overflowRow }
-				drillDown={ {
-					backLabel: 'All rows',
-					backAriaLabel: 'View all rows',
-					rowAriaLabel: row => `View ${ row.label }`,
-				} }
-			/>
+			<TrackingPageProvider surface="dashboard" record={ record }>
+				<Leaderboard
+					rows={ rows }
+					status={ READY }
+					maxRows={ 2 }
+					overflowRow={ overflowRow }
+					drillDown={ {
+						backLabel: 'All rows',
+						backAriaLabel: 'View all rows',
+						rowAriaLabel: row => `View ${ row.label }`,
+					} }
+				/>
+			</TrackingPageProvider>
 		);
 		const { rerender } = renderLeaderboard( renderRows( buildRows( 1 ) ) );
 
@@ -236,6 +240,10 @@ describe( 'Leaderboard', () => {
 
 		await userEvent.click( screen.getByRole( 'button', { name: 'View 4 more' } ) );
 
+		expect( record ).toHaveBeenCalledWith( 'jetpack_premium_analytics_widget_drill_down', {
+			surface: 'dashboard',
+			overflow: true,
+		} );
 		expect( screen.getByText( 'Row 2' ) ).toBeVisible();
 		expect( screen.queryByText( 'Row 0' ) ).not.toBeInTheDocument();
 

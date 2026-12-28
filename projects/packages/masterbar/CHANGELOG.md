@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.30.10] - 2026-12-21
+### Changed
+- Update package dependencies. [#56457]
+
+## [0.30.9] - 2026-12-16
+### Changed
+- Update package dependencies. [#55217]
+
+### Removed
+- Admin menu: Remove the jetpack_masterbar_upsell_nudge filter. [#55893]
+
 ## [0.30.8] - 2026-12-11
 ### Changed
 - Update dependencies. [#56025]
@@ -726,6 +737,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notifications: Change Icon [#37676]
 - Updated package dependencies. [#37669] [#37706]
 
+[0.30.10]: https://github.com/Automattic/jetpack-masterbar/compare/v0.30.9...v0.30.10
+[0.30.9]: https://github.com/Automattic/jetpack-masterbar/compare/v0.30.8...v0.30.9
 [0.30.8]: https://github.com/Automattic/jetpack-masterbar/compare/v0.30.7...v0.30.8
 [0.30.7]: https://github.com/Automattic/jetpack-masterbar/compare/v0.30.6...v0.30.7
 [0.30.6]: https://github.com/Automattic/jetpack-masterbar/compare/v0.30.5...v0.30.6

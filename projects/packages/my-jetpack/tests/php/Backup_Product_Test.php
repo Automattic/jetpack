@@ -7,6 +7,7 @@ use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\My_Jetpack\Products\Anti_Spam;
 use Automattic\Jetpack\My_Jetpack\Products\Backup;
 use Automattic\Jetpack\Redirect;
+use Automattic\Jetpack\Status\Cache as StatusCache;
 use Jetpack_Options;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
@@ -14,6 +15,8 @@ use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use WorDBless\Options as WorDBless_Options;
 use WorDBless\Users as WorDBless_Users;
+
+require_once __DIR__ . '/stubs/wpcom-site-has-feature.php';
 
 /**
  * Unit tests for the REST API endpoints.
@@ -78,6 +81,59 @@ class Backup_Product_Test extends TestCase {
 	}
 
 	/**
+	 * @param array $stored The stored plan's active features.
+	 */
+	private function set_up_jetpack_plan( $stored ) {
+		( new Tokens() )->update_blog_token( 'key.secret' );
+		( new Tokens() )->update_user_token( self::$user_id, 'test.test.' . self::$user_id, true );
+		Jetpack_Options::update_option( 'id', 123 );
+		activate_plugins( 'jetpack/jetpack.php' );
+		deactivate_plugins( Backup::get_installed_plugin_filename() );
+		update_option( 'jetpack_active_plan', array( 'features' => array( 'active' => $stored ) ) );
+		// Signing requests needs an absolute API base.
+		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
+		Constants::set_constant( 'JETPACK__API_VERSION', 1 );
+	}
+
+	/**
+	 * The Backup link asks WordPress.com only when the site is online; offline it follows the stored plan.
+	 *
+	 * @dataProvider provide_manage_url_lookups
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @param bool  $offline       Whether Jetpack is offline.
+	 * @param array $stored        The stored plan's active features.
+	 * @param bool  $makes_request Whether an HTTP request is expected.
+	 * @param bool  $in_admin      Whether Manage should open wp-admin.
+	 */
+	#[DataProvider( 'provide_manage_url_lookups' )]
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_manage_url_checks_wordpress_com_only_when_online( $offline, $stored, $makes_request, $in_admin ) {
+		add_filter( 'jetpack_offline_mode', $offline ? '__return_true' : '__return_false' );
+		$this->set_up_jetpack_plan( $stored );
+		add_filter( 'pre_http_request', array( $this, 'fail_any_request' ) );
+		$before = did_filter( 'pre_http_request' );
+
+		$url = Backup::get_manage_url();
+
+		$this->assertSame( $makes_request, did_filter( 'pre_http_request' ) > $before );
+		$this->assertSame( $in_admin ? admin_url( 'admin.php?page=jetpack-backup' ) : Redirect::get_url( 'my-jetpack-manage-backup' ), $url );
+	}
+
+	/**
+	 * @return array
+	 */
+	public static function provide_manage_url_lookups() {
+		return array(
+			'offline without Backup on record' => array( true, array(), false, false ),
+			'offline with Backup on record'    => array( true, array( 'backups' ), false, true ),
+			'online without Backup on record'  => array( false, array(), true, false ),
+		);
+	}
+
+	/**
 	 * On the Jetpack plugin, Manage opens the wp-admin dashboard only once the stored plan registers it.
 	 *
 	 * @runInSeparateProcess
@@ -98,12 +154,7 @@ class Backup_Product_Test extends TestCase {
 	#[PreserveGlobalState( false )]
 	#[DataProvider( 'provide_manage_urls' )]
 	public function test_manage_url_follows_the_plan( $stored, $wpcom, $refreshed, $dashboard, $missed, $in_admin, $holds_off, $shared = false, $after = false ) {
-		( new Tokens() )->update_blog_token( 'key.secret' );
-		( new Tokens() )->update_user_token( self::$user_id, 'test.test.' . self::$user_id, true );
-		Jetpack_Options::update_option( 'id', 123 );
-		activate_plugins( 'jetpack/jetpack.php' );
-		deactivate_plugins( Backup::get_installed_plugin_filename() );
-		update_option( 'jetpack_active_plan', array( 'features' => array( 'active' => $stored ) ) );
+		$this->set_up_jetpack_plan( $stored );
 		set_transient( Wpcom_Products::MY_JETPACK_PURCHASES_TRANSIENT_KEY, array(), HOUR_IN_SECONDS );
 		set_transient(
 			Product::MY_JETPACK_SITE_FEATURES_TRANSIENT_KEY,
@@ -114,9 +165,6 @@ class Backup_Product_Test extends TestCase {
 			),
 			HOUR_IN_SECONDS
 		);
-		// Signing the refresh needs an absolute API base.
-		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
-		Constants::set_constant( 'JETPACK__API_VERSION', 1 );
 		add_filter(
 			'pre_http_request',
 			static function () use ( $refreshed ) {
@@ -158,16 +206,138 @@ class Backup_Product_Test extends TestCase {
 	 *
 	 * @dataProvider provide_stored_plans
 	 *
-	 * @param array $plan     The stored plan.
-	 * @param array $products The stored products.
-	 * @param bool  $expected Whether a Backup plan is on record.
+	 * @param array $plan             The stored plan.
+	 * @param array $products         The stored products.
+	 * @param bool  $expected         Whether a Backup plan, current or expired, is on record.
+	 * @param bool  $expected_current Whether a current Backup plan is on record.
 	 */
 	#[DataProvider( 'provide_stored_plans' )]
-	public function test_has_plan_on_record( $plan, $products, $expected ) {
+	public function test_has_plan_on_record( $plan, $products, $expected, $expected_current ) {
 		update_option( 'jetpack_active_plan', $plan );
 		update_option( 'jetpack_site_products', $products );
 
 		$this->assertSame( $expected, Backup::has_plan_on_record() );
+		$this->assertSame( $expected_current, Backup::has_plan_on_record( false ) );
+	}
+
+	/**
+	 * On WordPress.com, a plan with daily backups owns Backup even without a paid Backup plan.
+	 *
+	 * @dataProvider provide_wpcom_ownership
+	 *
+	 * @param string   $host     The host: 'simple' or 'atomic'.
+	 * @param string[] $features The site's active features.
+	 * @param bool     $expected Whether the site owns Backup.
+	 */
+	#[DataProvider( 'provide_wpcom_ownership' )]
+	public function test_is_owned_on_wpcom_follows_daily_backups( $host, $features, $expected ) {
+		$no_standalone = static function ( $plugins ) {
+			return array_diff_key( $plugins, array_flip( Backup::$plugin_filename ) );
+		};
+		add_filter( 'all_plugins', $no_standalone );
+		Jetpack_Options::update_option( 'active_modules', array() );
+		if ( 'simple' === $host ) {
+			Constants::set_constant( 'IS_WPCOM', true );
+			$GLOBALS['my_jetpack_test_site_features'] = $features;
+		} else {
+			Constants::set_constant( 'ATOMIC_SITE_ID', 123 );
+			Constants::set_constant( 'ATOMIC_CLIENT_ID', 123 );
+			Constants::set_constant( 'WPCOMSH__PLUGIN_FILE', '/tmp/wpcomsh/wpcomsh.php' );
+			// The feature lookup fails here, so the stored plan has to answer.
+			update_option( 'jetpack_active_plan', array( 'features' => array( 'active' => $features ) ) );
+		}
+		StatusCache::clear();
+
+		$owned = Backup::is_owned();
+		remove_filter( 'all_plugins', $no_standalone );
+		$this->assertSame( $expected, $owned );
+	}
+
+	/**
+	 * Data provider for test_is_owned_on_wpcom_follows_daily_backups.
+	 *
+	 * @return array
+	 */
+	public static function provide_wpcom_ownership() {
+		return array(
+			'atomic, Personal or Premium' => array( 'atomic', array( 'backups' ), true ),
+			'atomic, no backups'          => array( 'atomic', array(), false ),
+			'simple, Personal or Premium' => array( 'simple', array( 'backups' ), true ),
+			'simple, no backups'          => array( 'simple', array(), false ),
+		);
+	}
+
+	/**
+	 * Whether the site has a paid Backup plan follows the host's identifying feature, in the site features, the available bundles and the purchases.
+	 *
+	 * @dataProvider provide_site_features
+	 *
+	 * @param string   $host     The host: 'self-hosted', 'simple' or 'atomic'.
+	 * @param string[] $features The site's active features.
+	 * @param string   $plan     The product slug of the site's plan purchase, '' for none.
+	 * @param bool     $expected Whether the site has a paid Backup plan.
+	 */
+	#[DataProvider( 'provide_site_features' )]
+	public function test_has_paid_plan_for_product_follows_the_hosts_identifying_feature( $host, $features, $plan, $expected ) {
+		if ( 'simple' === $host ) {
+			Constants::set_constant( 'IS_WPCOM', true );
+			$GLOBALS['my_jetpack_test_site_features'] = $features;
+		} elseif ( 'atomic' === $host ) {
+			Constants::set_constant( 'ATOMIC_SITE_ID', 123 );
+			Constants::set_constant( 'ATOMIC_CLIENT_ID', 123 );
+			Constants::set_constant( 'WPCOMSH__PLUGIN_FILE', '/tmp/wpcomsh/wpcomsh.php' );
+		}
+		StatusCache::clear();
+		set_transient(
+			Product::MY_JETPACK_SITE_FEATURES_TRANSIENT_KEY,
+			array(
+				'active'    => $features,
+				'available' => (object) array(
+					'backups'            => array( 'personal-bundle', 'business-bundle' ),
+					'backups-self-serve' => array( 'business-bundle' ),
+				),
+			),
+			HOUR_IN_SECONDS
+		);
+		update_option(
+			'jetpack_active_plan',
+			array(
+				'product_slug' => $plan,
+				'features'     => array( 'active' => $features ),
+			)
+		);
+		set_transient(
+			Wpcom_Products::MY_JETPACK_PURCHASES_TRANSIENT_KEY,
+			$plan ? array(
+				(object) array(
+					'product_slug'  => $plan,
+					'expiry_status' => 'active',
+				),
+			) : array(),
+			HOUR_IN_SECONDS
+		);
+
+		$this->assertSame( $expected, Backup::has_paid_plan_for_product() );
+
+		delete_transient( Wpcom_Products::MY_JETPACK_PURCHASES_TRANSIENT_KEY );
+	}
+
+	/**
+	 * Site features and the plan purchase per host.
+	 *
+	 * @return array
+	 */
+	public static function provide_site_features() {
+		return array(
+			'self-hosted, backups'         => array( 'self-hosted', array( 'backups' ), '', true ),
+			'self-hosted, no backups'      => array( 'self-hosted', array(), '', false ),
+			'atomic, Personal or Premium'  => array( 'atomic', array( 'backups' ), '', false ),
+			'atomic, Personal purchase'    => array( 'atomic', array( 'backups' ), 'personal-bundle', false ),
+			'atomic, Business purchase'    => array( 'atomic', array( 'backups', 'backups-self-serve' ), 'business-bundle', true ),
+			'simple, Personal or Premium'  => array( 'simple', array( 'backups' ), '', false ),
+			'simple, Personal purchase'    => array( 'simple', array( 'backups' ), 'personal-bundle', false ),
+			'simple, Business or Commerce' => array( 'simple', array( 'backups', 'backups-self-serve' ), 'business-bundle', true ),
+		);
 	}
 
 	/**
@@ -199,8 +369,9 @@ class Backup_Product_Test extends TestCase {
 		);
 
 		return array(
-			'nothing'                     => array( $free, array(), false ),
-			'a feature of a current plan' => array( array( 'features' => array( 'active' => array( 'backups' ) ) ), array(), true ),
+			'nothing'                     => array( $free, array(), false, false ),
+			'a feature of a current plan' => array( array( 'features' => array( 'active' => array( 'backups' ) ) ), array(), true, true ),
+			'a current Backup product'    => array( $free, array( array( 'product_slug' => 'jetpack_backup_t1_yearly' ) ), true, true ),
 			'an expired Backup product'   => array(
 				$free,
 				array(
@@ -210,15 +381,16 @@ class Backup_Product_Test extends TestCase {
 					),
 				),
 				true,
+				false,
 			),
-			'an expired Security bundle'  => array( self::expired_bundle( 'jetpack_security_t1_yearly' ), array(), true ),
-			'an expired Starter bundle'   => array( self::expired_bundle( 'jetpack_starter_yearly' ), array(), true ),
-			'an expired t0 Security plan' => array( self::expired_bundle( 'jetpack_security_t0_yearly' ), array(), true ),
-			'an expired yearly Pro'       => array( self::expired_bundle( 'jetpack_pro_yearly' ), array(), true ),
-			'an expired two-year Pro'     => array( self::expired_bundle( 'jetpack_pro_bi_yearly' ), array(), true ),
-			'an expired legacy plan'      => array( self::expired_bundle( 'jetpack_business_monthly' ), array(), true ),
-			'an expired Growth bundle'    => array( self::expired_bundle( 'jetpack_growth_yearly' ), array(), false ),
-			'another product'             => array( $free, array( array( 'product_slug' => 'jetpack_scan' ) ), false ),
+			'an expired Security bundle'  => array( self::expired_bundle( 'jetpack_security_t1_yearly' ), array(), true, false ),
+			'an expired Starter bundle'   => array( self::expired_bundle( 'jetpack_starter_yearly' ), array(), true, false ),
+			'an expired t0 Security plan' => array( self::expired_bundle( 'jetpack_security_t0_yearly' ), array(), true, false ),
+			'an expired yearly Pro'       => array( self::expired_bundle( 'jetpack_pro_yearly' ), array(), true, false ),
+			'an expired two-year Pro'     => array( self::expired_bundle( 'jetpack_pro_bi_yearly' ), array(), true, false ),
+			'an expired legacy plan'      => array( self::expired_bundle( 'jetpack_business_monthly' ), array(), true, false ),
+			'an expired Growth bundle'    => array( self::expired_bundle( 'jetpack_growth_yearly' ), array(), false, false ),
+			'another product'             => array( $free, array( array( 'product_slug' => 'jetpack_scan' ) ), false, false ),
 		);
 	}
 
@@ -251,6 +423,10 @@ class Backup_Product_Test extends TestCase {
 		remove_filter( 'deprecated_function_trigger_error', '__return_false' );
 		remove_filter( 'jetpack_backup_page_provided_by_host', '__return_true' );
 		Constants::clear_constants();
+		StatusCache::clear();
+		unset( $GLOBALS['my_jetpack_test_site_features'] );
+		delete_transient( Product::MY_JETPACK_SITE_FEATURES_TRANSIENT_KEY );
+		Product::reset_site_features_cache();
 		WorDBless_Options::init()->clear_options();
 		WorDBless_Users::init()->clear_all_users();
 	}

@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+REST API: Prevent a fatal error when a request passes an array for a parameter that expects one of a fixed set of values.

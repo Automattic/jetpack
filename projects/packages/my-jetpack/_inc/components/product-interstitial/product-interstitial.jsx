@@ -2,6 +2,7 @@
  * External dependencies
  */
 import { AdminPage, Col, Container, TermsOfService } from '@automattic/jetpack-components';
+import { BundlePricingTable } from '@automattic/jetpack-components/bundle-pricing-table';
 import { getMyJetpackUrl } from '@automattic/jetpack-script-data';
 import { __, sprintf } from '@wordpress/i18n';
 import { ButtonLink } from '@wordpress/ui';
@@ -14,7 +15,9 @@ import { MyJetpackRoutes } from '../../constants';
 import useActivatePlugins from '../../data/products/use-activate-plugins';
 import useBundleOffer from '../../data/products/use-bundle-offer';
 import useProduct from '../../data/products/use-product';
+import useAdminShellScreenReturn from '../../hooks/use-admin-shell-screen-return';
 import useAnalytics from '../../hooks/use-analytics';
+import { useMyJetpackConnectionTracking } from '../../hooks/use-connection-error-tracking';
 import { useGoBack } from '../../hooks/use-go-back';
 import useMyJetpackConnection from '../../hooks/use-my-jetpack-connection';
 import useMyJetpackNavigate from '../../hooks/use-my-jetpack-navigate';
@@ -89,10 +92,13 @@ export default function ProductInterstitial( {
 	const { recordEvent } = useAnalytics();
 	const { onClickGoBack, backTo } = useGoBack( { slug, fallback: MyJetpackRoutes.Features } );
 	const myJetpackCheckoutUri = getFeatureCheckoutReturnUrl() || getMyJetpackUrl();
+	const tracking = useMyJetpackConnectionTracking( recordEvent );
 	const { siteIsRegistering, handleRegisterSite } = useMyJetpackConnection( {
 		skipUserConnection: true,
 		redirectUri,
 		from: productsFrom( slug ),
+		...tracking,
+		trackingPlacement: 'product_interstitial',
 	} );
 	const showBundledTOS =
 		! hideTOS &&
@@ -108,9 +114,11 @@ export default function ProductInterstitial( {
 		sprintf( __( 'Get %s', 'jetpack-my-jetpack' ), bundleName ),
 	];
 
-	useEffect( () => {
+	const recordView = useCallback( () => {
 		recordEvent( 'jetpack_myjetpack_product_interstitial_view', { product: slug } );
 	}, [ recordEvent, slug ] );
+	useEffect( recordView, [ recordView ] );
+	useAdminShellScreenReturn( recordView );
 
 	const getProductSlugForTrackEvent = useCallback(
 		( isFree = false ) => {
@@ -212,6 +220,45 @@ export default function ProductInterstitial( {
 		]
 	);
 
+	const compareBundle =
+		slug === 'scan' &&
+		( isBundleOfferResolving ||
+			( offeredBundle === 'pro' && bundleDetail?.pricingForUi?.available === true ) );
+
+	const productCard = (
+		<ProductDetailCard
+			slug={ slug }
+			trackButtonClick={ trackProductOrBundleClick }
+			onClick={ installsPlugin ? clickHandler : undefined }
+			className={ isUpgradableByBundle ? styles.container : null }
+			supportingInfo={ supportingInfo }
+			preferProductName={ preferProductName }
+			ctaButtonLabel={ ctaButtonLabel }
+			asPricingHeader={ compareBundle }
+			hideTOS={ compareBundle || hideTOS || showBundledTOS }
+			quantity={ quantity }
+			highlightLastFeature={ highlightLastFeature }
+			isFetching={ isActivating || siteIsRegistering }
+			isFetchingSuccess={ isSuccess }
+		/>
+	);
+
+	const bundleCard = (
+		<ProductDetailCard
+			slug={ offeredBundle }
+			trackButtonClick={ trackProductOrBundleClick }
+			onClick={ clickHandler }
+			className={ isUpgradableByBundle ? styles.container : null }
+			asPricingHeader={ compareBundle }
+			hideTOS={ compareBundle || hideTOS || showBundledTOS }
+			quantity={ quantity }
+			highlightLastFeature={ highlightLastFeature }
+			isFetching={ isActivating }
+			isFetchingSuccess={ isSuccess }
+			isUpsell={ true }
+		/>
+	);
+
 	return (
 		<>
 			{ showHeading && <InterstitialHeading name={ productName } /> }
@@ -232,69 +279,62 @@ export default function ProductInterstitial( {
 					) : null
 				}
 			>
-				<Container horizontalSpacing={ 3 } horizontalGap={ 3 }>
-					<Col>
-						<Container
-							className={ ! isUpgradableByBundle ? styles.container : null }
-							horizontalSpacing={ 0 }
-							horizontalGap={ 0 }
-							fluid
-						>
-							<Col sm={ 4 } md={ showSidebar ? 4 : 8 } lg={ showSidebar ? 7 : 12 }>
-								<ProductDetailCard
-									slug={ slug }
-									trackButtonClick={ trackProductOrBundleClick }
-									onClick={ installsPlugin ? clickHandler : undefined }
-									className={ isUpgradableByBundle ? styles.container : null }
-									supportingInfo={ supportingInfo }
-									preferProductName={ preferProductName }
-									ctaButtonLabel={ ctaButtonLabel }
-									hideTOS={ hideTOS || showBundledTOS }
-									quantity={ quantity }
-									highlightLastFeature={ highlightLastFeature }
-									isFetching={ isActivating || siteIsRegistering }
-									isFetchingSuccess={ isSuccess }
-								/>
-							</Col>
-							{ showSidebar && (
-								<Col
-									sm={ 4 }
-									md={ 4 }
-									lg={ 5 }
-									className={ clsx( styles.imageContainer, imageContainerClassName ) }
-								>
-									{ isBundleOfferResolving && (
-										<ProductDetailCardSkeleton
-											className={ isUpgradableByBundle ? styles.container : null }
-										/>
-									) }
-									{ ! isBundleOfferResolving && bundle && offeredBundle && (
-										<ProductDetailCard
-											slug={ offeredBundle }
-											trackButtonClick={ trackProductOrBundleClick }
-											onClick={ clickHandler }
-											className={ isUpgradableByBundle ? styles.container : null }
-											hideTOS={ hideTOS || showBundledTOS }
-											quantity={ quantity }
-											highlightLastFeature={ highlightLastFeature }
-											isFetching={ isActivating }
-											isFetchingSuccess={ isSuccess }
-											isUpsell={ true }
-										/>
-									) }
-									{ ! isBundleOfferResolving && ! offeredBundle && children }
+				{ compareBundle ? (
+					<Container
+						className={ styles.interstitialContainer }
+						horizontalSpacing={ 3 }
+						horizontalGap={ 2 }
+					>
+						<Col>
+							<BundlePricingTable
+								title={ detail.longDescription }
+								features={ detail.features.map( name => ( { name } ) ) }
+								isLoading={ isBundleOfferResolving }
+								bundleFeatures={ bundleDetail?.features }
+								productHeader={ productCard }
+								bundleHeader={ bundleCard }
+							/>
+						</Col>
+					</Container>
+				) : (
+					<Container horizontalSpacing={ 3 } horizontalGap={ 3 }>
+						<Col>
+							<Container
+								className={ ! isUpgradableByBundle ? styles.container : null }
+								horizontalSpacing={ 0 }
+								horizontalGap={ 0 }
+								fluid
+							>
+								<Col sm={ 4 } md={ showSidebar ? 4 : 8 } lg={ showSidebar ? 7 : 12 }>
+									{ productCard }
 								</Col>
+								{ showSidebar && (
+									<Col
+										sm={ 4 }
+										md={ 4 }
+										lg={ 5 }
+										className={ clsx( styles.imageContainer, imageContainerClassName ) }
+									>
+										{ isBundleOfferResolving && (
+											<ProductDetailCardSkeleton
+												className={ isUpgradableByBundle ? styles.container : null }
+											/>
+										) }
+										{ ! isBundleOfferResolving && bundle && offeredBundle && bundleCard }
+										{ ! isBundleOfferResolving && ! offeredBundle && children }
+									</Col>
+								) }
+							</Container>
+						</Col>
+						<Col>
+							{ showBundledTOS && (
+								<div className={ styles[ 'tos-container' ] }>
+									<TermsOfService multipleButtons={ bundledTosLabels } />
+								</div>
 							) }
-						</Container>
-					</Col>
-					<Col>
-						{ showBundledTOS && (
-							<div className={ styles[ 'tos-container' ] }>
-								<TermsOfService multipleButtons={ bundledTosLabels } />
-							</div>
-						) }
-					</Col>
-				</Container>
+						</Col>
+					</Container>
+				) }
 			</AdminPage>
 		</>
 	);

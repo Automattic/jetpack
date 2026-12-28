@@ -467,7 +467,7 @@ describe( 'FeatureModal Free column', () => {
 			/>
 		);
 
-	it( 'keeps Install, Upgrade and plans with a module note when the standalone plugin is missing', () => {
+	it( 'keeps Install, Upgrade and plans when the standalone plugin is missing', () => {
 		const state = resolveFeatureState(
 			{
 				...feature,
@@ -502,7 +502,6 @@ describe( 'FeatureModal Free column', () => {
 		expect( screen.getByRole( 'button', { name: 'Install' } ) ).toBeVisible();
 		expect( screen.getByRole( 'link', { name: 'Upgrade to Search' } ) ).toBeVisible();
 		expect( screen.getByRole( 'link', { name: 'Jetpack Complete' } ) ).toBeVisible();
-		expect( screen.getByText( 'Jetpack module: Requires a Search plan' ) ).toBeVisible();
 		expect( screen.getByText( 'Inactive' ) ).toBeVisible();
 	} );
 
@@ -653,13 +652,54 @@ describe( 'FeatureModal Free column', () => {
 	} );
 
 	it.each( [
+		[ 'Included with Jetpack Forms', 'Jetpack Forms' ],
+		[ 'Included with your plan', '' ],
+	] )( 'lists everything under "%s" for a site that pays for it', ( heading, includedWith ) => {
+		const state = modalState( [ 'Unlimited forms' ] );
+		Object.assign( state.feature, {
+			included: true,
+			included_with: includedWith,
+			paid_highlights: [ 'Secure file uploads' ],
+			included_highlights: [ 'Unlimited forms', 'Secure file uploads' ],
+			// An owned badge must not name the heading: a WordPress.com plan marks bundles owned too.
+			plans: [ { slug: 'backup', name: 'VaultPress Backup', owned: true } ],
+		} );
+		renderModal( state );
+
+		expect( screen.getByRole( 'heading', { name: heading } ) ).toBeInTheDocument();
+		expect( screen.getByText( 'Unlimited forms' ) ).toBeInTheDocument();
+		expect( screen.getByText( 'Secure file uploads' ) ).toBeInTheDocument();
+		expect( screen.queryByRole( 'heading', { name: 'Free' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'heading', { name: 'With a paid plan' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByText( /Included in/ ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'lists no tiers when the host lists nothing as included', () => {
+		const state = modalState( [ 'Unlimited forms' ] );
+		Object.assign( state.feature, { included: true, included_highlights: [] } );
+		renderModal( state );
+
+		expect( screen.queryByRole( 'heading', { name: 'Free' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'heading', { name: /^Included with/ } ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'keeps the free tier for a site whose purchase lapsed', () => {
+		const state = modalState( [ 'Unlimited forms' ] );
+		state.feature.included = true;
+		renderModal( state );
+
+		expect( screen.getByRole( 'heading', { name: 'Free' } ) ).toBeInTheDocument();
+		expect( screen.queryByRole( 'heading', { name: /^Included with/ } ) ).not.toBeInTheDocument();
+	} );
+
+	it.each( [
 		[ 'its own plans', 'https://example.com/plans' ],
 		[ 'nothing', '' ],
 	] )(
 		'shows only what the plan lacks for a feature it locks, where the host sells %s',
 		( _answer, url ) => {
 			const state = {
-				...modalState( [ 'Host one video' ] ),
+				...modalState( [ 'Host 5 videos' ] ),
 				status: 'inactive',
 				control: { kind: 'plan' },
 			} as FeatureState;
@@ -668,7 +708,7 @@ describe( 'FeatureModal Free column', () => {
 			renderModal( state );
 
 			expect( screen.queryByRole( 'heading', { name: 'Free' } ) ).not.toBeInTheDocument();
-			expect( screen.queryByText( 'Host one video' ) ).not.toBeInTheDocument();
+			expect( screen.queryByText( 'Host 5 videos' ) ).not.toBeInTheDocument();
 			expect( screen.getByRole( 'heading', { name: 'With an upgrade' } ) ).toBeInTheDocument();
 			expect( screen.getByText( 'Host unlimited videos' ) ).toBeInTheDocument();
 			const upgrade = screen.queryByRole( 'link', { name: 'Upgrade to WordPress.com' } );

@@ -17,3 +17,4 @@ export const accessOptions = {
 		label: __( 'Paid subscribers', 'jetpack' ),
 	},
 };
+export const MANUAL_ACCESS = '_jetpack_newsletter_access_manual';

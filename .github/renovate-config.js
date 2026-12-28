@@ -29,21 +29,6 @@ const versions = Object.fromEntries(
 	)
 );
 
-// We don't have a yaml parser when this is being processed, so hack it with regexes instead.
-const workspaceYaml = fs.readFileSync( path.join( monorepoBase, 'pnpm-workspace.yaml' ), 'utf8' );
-const minimumReleaseAge = workspaceYaml.match( /^minimumReleaseAge: (\d+)$/m )[ 1 ];
-const minimumReleaseAgeExcludes = [];
-
-const exclusions = workspaceYaml
-	.match( /^minimumReleaseAgeExclude:\n(\n|[ \t][^\n]+\n)+/m )[ 0 ]
-	.matchAll( /^[ \t]+- \x27?([^\x27\n]+)\x27?$/gm );
-for ( const exclude of exclusions ) {
-	// Ignore any versioned excludes. They're probably for security updates, which Renovate already ignores its own minimumReleaseAge setting for.
-	if ( ! /.@/.test( exclude[ 1 ] ) ) {
-		minimumReleaseAgeExcludes.push( exclude[ 1 ] );
-	}
-}
-
 module.exports = {
 	branchPrefix: 'renovate/',
 	allowPlugins: true,
@@ -53,7 +38,6 @@ module.exports = {
 	exitCodeForErrors: true,
 	platform: 'github',
 	repositories: [ 'Automattic/jetpack' ],
-	minimumReleaseAge: `${ minimumReleaseAge } minutes`,
 	osvVulnerabilityAlerts: fs.readFileSync( '/tmp/.do-osv', 'utf8' ) !== 'false',
 
 	// Extra code to run before creating a commit.
@@ -98,12 +82,6 @@ module.exports = {
 				return monorepoPackages.sort();
 			} )(),
 			enabled: false,
-		},
-		// Minimum release age exclusions from pnpm-workspace.yaml.
-		{
-			matchDatasources: [ 'npm' ],
-			matchPackageNames: minimumReleaseAgeExcludes,
-			minimumReleaseAge: null,
 		},
 		// PHP non-dev deps need to work with the oldest PHP versions we support.
 		{

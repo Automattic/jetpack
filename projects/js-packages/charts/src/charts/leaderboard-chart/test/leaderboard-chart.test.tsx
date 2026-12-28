@@ -212,6 +212,23 @@ describe( 'LeaderboardChart', () => {
 		expect( screen.getAllByTestId( 'leaderboard-chart-bar' )[ 0 ].style.width ).toMatch( expected );
 	} );
 
+	it( 'draws a heading with its value and change but no bar, named as a heading', () => {
+		const data = [
+			{ id: 'ai', label: 'AI', currentValue: 30, previousValue: 20, heading: true },
+			{ id: 'search', label: 'AI search', currentValue: 30, previousValue: 20 },
+		] as LeaderboardEntry[];
+		render( <LeaderboardChart data={ data } withComparison withOverlayLabel /> );
+
+		const [ heading, row ] = screen.getAllByRole( 'listitem' );
+		expect(
+			within( heading ).getByRole( 'heading', { level: 3, name: 'AI' } )
+		).toBeInTheDocument();
+		expect( within( row ).queryByRole( 'heading' ) ).not.toBeInTheDocument();
+		expect( within( heading ).getByText( '+50%' ) ).toBeInTheDocument();
+		expect( within( heading ).queryByTestId( 'leaderboard-chart-bar' ) ).not.toBeInTheDocument();
+		expect( within( row ).getByTestId( 'leaderboard-chart-bar' ) ).toBeInTheDocument();
+	} );
+
 	it( 'shows custom label when provided', () => {
 		render(
 			<LeaderboardChart
@@ -908,6 +925,14 @@ describe( 'LeaderboardChart', () => {
 			expect( grid() ).not.toHaveStyle( { gridTemplateColumns: 'minmax(0, 1fr) repeat(4, auto)' } );
 			expect( screen.queryByText( '62$' ) ).not.toBeInTheDocument();
 			expect( screen.queryByText( '+195%' ) ).not.toBeInTheDocument();
+		} );
+
+		it( 'heads the label, the value and each figure column inside the grid, hidden from assistive tech', () => {
+			render( chart( { headings: { label: 'Sources', value: 'Views' } } ) );
+
+			const headings = within( grid() ).getByTestId( 'leaderboard-chart-headings' );
+			expect( headings ).toHaveAttribute( 'aria-hidden', 'true' );
+			expect( headings ).toHaveTextContent( 'SourcesViewsBlocked' );
 		} );
 
 		it( 'draws no figure without a column for it', () => {

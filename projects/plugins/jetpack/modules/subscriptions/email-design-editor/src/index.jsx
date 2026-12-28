@@ -15,6 +15,8 @@
 // module scope, and a filter added any later never sees them.
 // eslint-disable-next-line import/order
 import { STYLES_SIDEBAR_ID } from './styles-sidebar-labels';
+import { CONNECTION_FROM } from '@automattic/jetpack-connection/connection-from';
+import { getUserConnectionUrl } from '@automattic/jetpack-connection/get-user-connection-url';
 import { ExperimentalEmailEditor } from '@woocommerce/email-editor';
 import apiFetch from '@wordpress/api-fetch';
 import { useBlockProps } from '@wordpress/block-editor';
@@ -102,6 +104,9 @@ const PREFERENCES_STORE = 'core/preferences';
 // Where the package sends a test email, and where a newsletter blog has to send one instead.
 const TEST_SEND_PATH = '/woocommerce-email-editor/v1/send_preview_email';
 const TEST_SEND_TARGET = '/wpcom/v2/send-email-preview';
+
+const PERSONALIZATION_TAGS_PATH = '/woocommerce-email-editor/v1/personalization_tags';
+const PACKAGE_DEFAULT_TEMPLATE_LOOKUP = '/wp/v2/templates/lookup?slug=email-general';
 
 /**
  * Check that a URL the editor will navigate to is one the browser can navigate to.
@@ -254,6 +259,7 @@ export function buildPreloadMap( bundle, templateId ) {
 	const map = {
 		...templatePreloads( bundle, templateId ),
 		...globalStylesPreloads( bundle ),
+		...personalizationTagsPreloads( bundle, templateId ),
 	};
 
 	return Object.keys( map ).length > 0 ? map : null;
@@ -401,6 +407,54 @@ function templatePreloads( bundle, templateId ) {
 
 		map[ `/wp/v2/templates/${ templateId }` ] = record;
 		map[ `/wp/v2/templates/${ templateId }?context=edit` ] = record;
+		map[ `/wp/v2/templates/${ templateId }?context=view` ] = record;
+
+		// Before `core/editor` sets `currentPostType` to `wp_template`, `useContentValidation()`
+		// falls back to `slug=email-general` and then reads that template at view context. NL-872.
+		map[ PACKAGE_DEFAULT_TEMPLATE_LOOKUP ] = record;
+	}
+
+	return map;
+}
+
+/**
+ * The personalization tags the editor asks for from WooCommerce's namespace.
+ *
+ * WordPress.com does not register `woocommerce-email-editor/v1` on sites, so answering the
+ * initial `per_page=-1` request here prevents both its 404 and `fetchAllMiddleware`'s retry.
+ * An empty array is still preloaded so a blog with no tags does not hit the missing route. NL-872.
+ *
+ * @param {object} bundle     - The response from the bootstrap route.
+ * @param {string} templateId - The id of the template the editor opens.
+ * @return {object} Preload entries, empty when the bundle carries no personalization_tags array.
+ */
+function personalizationTagsPreloads( bundle, templateId ) {
+	const tags = bundle?.personalization_tags;
+
+	if ( ! Array.isArray( tags ) ) {
+		return {};
+	}
+
+	const collection = {
+		body: tags,
+		headers: {
+			'X-WP-Total': String( tags.length ),
+			'X-WP-TotalPages': '1',
+		},
+	};
+
+	const map = {
+		[ addQueryArgs( PERSONALIZATION_TAGS_PATH, { context: 'view', per_page: -1 } ) ]: collection,
+	};
+
+	if ( typeof templateId === 'string' && '' !== templateId ) {
+		map[
+			addQueryArgs( PERSONALIZATION_TAGS_PATH, {
+				context: 'view',
+				per_page: -1,
+				post_id: templateId,
+			} )
+		] = collection;
 	}
 
 	return map;
@@ -1235,7 +1289,7 @@ export function reportInactiveEmailDesign( bundle ) {
  * @param {*}      props.error - What the load threw.
  * @return {import('react').ReactElement} The error notice.
  */
-function LoadError( { error } ) {
+export function LoadError( { error } ) {
 	// WordPress.com's rollout rule refused the site, so reloading would not help. NL-1201.
 	if ( error?.code === 'email_editor_not_enabled' ) {
 		return (
@@ -1248,7 +1302,20 @@ function LoadError( { error } ) {
 	// This admin's own WordPress.com account isn't connected, which the proxy needs.
 	if ( error?.code === 'rest_unauthorized' ) {
 		return (
-			<Notice status="warning" isDismissible={ false }>
+			<Notice
+				status="warning"
+				isDismissible={ false }
+				actions={ [
+					{
+						label: __( 'Connect your WordPress.com account', 'jetpack' ),
+						url: getUserConnectionUrl( {
+							from: CONNECTION_FROM.jetpackNewsletterEmailDesign,
+							redirect_url: window.location.href,
+						} ),
+						variant: 'primary',
+					},
+				] }
+			>
 				{ __( 'Connect your WordPress.com account to edit the email design.', 'jetpack' ) }
 			</Notice>
 		);

@@ -358,96 +358,50 @@ class Client {
 	}
 
 	/**
-	 * Wrapper for wp_remote_request().  Turns off SSL verification for certain SSL errors.
-	 * This is lame, but many, many, many hosts have misconfigured SSL.
-	 *
-	 * When Jetpack is registered, the jetpack_fallback_no_verify_ssl_certs option is set to the current time if:
-	 * 1. a certificate error is found AND
-	 * 2. not verifying the certificate works around the problem.
-	 *
-	 * The option is checked on each request.
+	 * Wrapper for wp_remote_request() that keeps the clock offset used for signing up to date.
 	 *
 	 * @internal
 	 *
 	 * @param string  $url the request URL.
 	 * @param array   $args request arguments.
-	 * @param boolean $set_fallback whether to allow flagging this request to use a fallback certficate override.
+	 * @param boolean $set_fallback Whether to always update the clock offset from a valid response.
 	 * @return array|WP_Error WP HTTP response on success
 	 * @phan-return _WP_Remote_Response_Array|WP_Error
 	 */
 	public static function _wp_remote_request( $url, $args, $set_fallback = false ) { // phpcs:ignore PSR2.Methods.MethodDeclaration.Underscore
-		$fallback = \Jetpack_Options::get_option( 'fallback_no_verify_ssl_certs' );
-		if ( false === $fallback ) {
-			\Jetpack_Options::update_option( 'fallback_no_verify_ssl_certs', 0 );
-		}
+		self::init_legacy_fallback_option();
 
 		/**
-		 * SSL verification (`sslverify`) for the JetpackClient remote request
-		 * defaults to off, use this filter to force it on.
-		 *
-		 * Return `true` to ENABLE SSL verification, return `false`
-		 * to DISABLE SSL verification.
+		 * Formerly forced certificate verification on; certificates are now always verified.
+		 * Returning `true` still skips the clock offset update, a leftover of the old behaviour.
 		 *
 		 * @since 1.7.0
 		 * @since-jetpack 3.6.0
+		 * @since 9.23.0 No longer changes certificate verification.
 		 *
-		 * @param bool Whether to force `sslverify` or not.
+		 * @param bool Legacy: whether to force certificate verification.
 		 */
 		if ( apply_filters( 'jetpack_client_verify_ssl_certs', false ) ) {
 			return wp_remote_request( $url, $args );
 		}
 
-		if ( (int) $fallback ) {
-			// We're flagged to fallback.
-			$args['sslverify'] = false;
-		}
-
 		$response = wp_remote_request( $url, $args );
-
-		if (
-			! $set_fallback                                     // We're not allowed to set the flag on this request, so whatever happens happens.
-			||
-			isset( $args['sslverify'] ) && ! $args['sslverify'] // No verification - no point in doing it again.
-			||
-			! is_wp_error( $response )                          // Let it ride.
-		) {
-			self::set_time_diff( $response, $set_fallback );
-			return $response;
-		}
-
-		// At this point, we're not flagged to fallback and we are allowed to set the flag on this request.
-
-		$message = $response->get_error_message();
-
-		// Is it an SSL Certificate verification error?
-		if (
-			false === strpos( $message, '14090086' ) // OpenSSL SSL3 certificate error.
-			&&
-			false === strpos( $message, '1407E086' ) // OpenSSL SSL2 certificate error.
-			&&
-			false === strpos( $message, 'error setting certificate verify locations' ) // cURL CA bundle not found.
-			&&
-			false === strpos( $message, 'Peer certificate cannot be authenticated with' ) // cURL CURLE_SSL_CACERT: CA bundle found, but not helpful
-			// Different versions of curl have different error messages
-			// this string should catch them all.
-			&&
-			false === strpos( $message, 'Problem with the SSL CA cert' ) // cURL CURLE_SSL_CACERT_BADFILE: probably access rights.
-		) {
-			// No, it is not.
-			return $response;
-		}
-
-		// Redo the request without SSL certificate verification.
-		$args['sslverify'] = false;
-		$response          = wp_remote_request( $url, $args );
-
-		if ( ! is_wp_error( $response ) ) {
-			// The request went through this time, flag for future fallbacks.
-			\Jetpack_Options::update_option( 'fallback_no_verify_ssl_certs', time() );
-			self::set_time_diff( $response, $set_fallback );
-		}
+		self::set_time_diff( $response, $set_fallback );
 
 		return $response;
+	}
+
+	/**
+	 * Save `0` to the retired certificate fallback option when it is missing or non-zero.
+	 *
+	 * The Jetpack plugin sends a blocking certificate test request on admin pages while the option is missing.
+	 * A non-zero value makes an older copy of this class skip certificate checks on every request.
+	 */
+	private static function init_legacy_fallback_option() {
+		$value = \Jetpack_Options::get_option( 'fallback_no_verify_ssl_certs' );
+		if ( false === $value || $value ) {
+			\Jetpack_Options::update_option( 'fallback_no_verify_ssl_certs', 0 );
+		}
 	}
 
 	/**
@@ -693,20 +647,12 @@ class Client {
 			return array();
 		}
 
-		$fallback = \Jetpack_Options::get_option( 'fallback_no_verify_ssl_certs' );
-		if ( false === $fallback ) {
-			\Jetpack_Options::update_option( 'fallback_no_verify_ssl_certs', 0 );
-		}
-		/** This filter is documented in `_wp_remote_request()` above. */
-		$force_verify = apply_filters( 'jetpack_client_verify_ssl_certs', false );
+		self::init_legacy_fallback_option();
 
 		$responses = array();
 		$queued    = array();
 		foreach ( $signed as $key => $request ) {
 			$args = $request['request'];
-			if ( ! $force_verify && (int) $fallback ) {
-				$args['sslverify'] = false;
-			}
 
 			// A filter that throws fails its own request, as it would that request sent alone.
 			try {

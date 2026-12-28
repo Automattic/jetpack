@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Premium Analytics: Stop offering a retry in Traffic widgets when a retry can't load the data.

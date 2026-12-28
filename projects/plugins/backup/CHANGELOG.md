@@ -4,6 +4,32 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [4.3] - 2026-12-21
+### Added
+- Connection: Warn when the site cannot verify WordPress.com's SSL certificate, and stop recommending a reconnect that cannot fix a failed request. [#56301]
+
+### Changed
+- Admin menu: Draw the Jetpack menu icon on WordPress 7.2 and later as an outline with filled bolts, at the same size as the new line icons. [#56283]
+- Connection: Show the site as disconnected on the Connectors card as soon as disconnecting it succeeds. [#55911]
+- Connection: When the connection owner is no longer an administrator, hand the connection to another connected administrator where the site allows it. [#55840]
+- My Jetpack: Show what your plan includes in a feature's details on the Features tab, instead of free and paid tiers, when you already pay for it. [#55691]
+
+### Fixed
+- Abilities: Stop asking WordPress.com for the site's plan each time abilities load, which sent repeated requests on sites using plugins like Elementor. [#56485]
+- Sync: Stop the plugin and theme file editors from emptying a file when WordPress reverts a rejected edit. [#56386]
+
+## [4.2] - 2026-12-17
+### Changed
+- Admin menu: Draw a smaller Jetpack menu icon on WordPress 7.2 and later, so it sits better beside the new line icons, and center it vertically in the folded and mobile menus. [#55594]
+- Connection: Let any connected administrator transfer connection ownership, not only the current owner. [#55900]
+- My Jetpack: Compare free and paid Social features alongside Jetpack Pro when available. [#56157]
+
+### Fixed
+- Connection: Improve the security of requests to WordPress.com. [#56328]
+- My Jetpack: Show an error with a Reload button when the Overview can't load the site's features. [#56182]
+- My Jetpack: Show consistent discount percentages and billing periods when comparing upgrade offers. [#56253]
+- My Jetpack: Show Jetpack Pro alongside Backup in the pricing table and keep the "Popular upgrade" label readable. [#56154]
+
 ## [4.1] - 2026-12-10
 ### Added
 - Connection: Note that moving a Jetpack plan is an additional step when transferring connection ownership, and link to the support doc on transferring a plan. [#54527]
@@ -555,6 +581,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Use `absoluteRuntime` in babel JS build to avoid module not found errors.
 
 [2.2-beta]: https://github.com/Automattic/jetpack-backup-plugin/compare/2.1...2.2-beta
+[4.3]: https://github.com/Automattic/jetpack-backup-plugin/compare/4.2...4.3
+[4.2]: https://github.com/Automattic/jetpack-backup-plugin/compare/4.1...4.2
 [4.1]: https://github.com/Automattic/jetpack-backup-plugin/compare/4.0...4.1
 [4.0]: https://github.com/Automattic/jetpack-backup-plugin/compare/3.9...4.0
 [3.9]: https://github.com/Automattic/jetpack-backup-plugin/compare/3.8...3.9

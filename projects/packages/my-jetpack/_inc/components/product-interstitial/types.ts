@@ -3,7 +3,7 @@
  */
 export interface FeatureTier {
 	included: boolean;
-	label: string;
+	label?: string;
 }
 
 export interface ProductFeature {

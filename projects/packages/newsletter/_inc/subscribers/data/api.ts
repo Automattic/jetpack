@@ -18,6 +18,7 @@ import type {
 	SubscribersFilter,
 	SubscribersQueryParams,
 	SubscribersResponse,
+	WelcomeEmailDefault,
 } from './types';
 
 /**
@@ -35,6 +36,16 @@ function normalizeSubscriber< T extends Subscriber >( subscriber: RawSubscriber<
 	const display_name: string = String( subscriber.display_name ?? '' );
 
 	return { ...subscriber, display_name } as T;
+}
+
+/**
+ * WP.com's list and bulk remove routes take `all` for no filter.
+ *
+ * @param filters - Active filters.
+ * @return The filters, or `['all']` when there are none.
+ */
+function withAll( filters: SubscribersFilter[] ): SubscribersFilter[] {
+	return filters.length ? filters : [ 'all' ];
 }
 
 /**
@@ -57,10 +68,8 @@ export function fetchSubscribers( params: SubscribersQueryParams ): Promise< Sub
 		queryArgs.search = params.search;
 	}
 
-	const filters = params.filters?.length ? params.filters : [ 'all' ];
-
 	const baseUrl = addQueryArgs( '/wpcom/v2/subscribers/list', queryArgs );
-	const filterQuery = filters
+	const filterQuery = withAll( params.filters )
 		.map( filter => `filters[]=${ encodeURIComponent( filter ) }` )
 		.join( '&' );
 
@@ -123,7 +132,7 @@ export function startBulkRemove( {
 		path: '/wpcom/v2/subscribers/bulk-remove',
 		method: 'POST',
 		data: {
-			filters: filters.length ? filters : [ 'all' ],
+			filters: withAll( filters ),
 			search,
 			expected_count: expectedCount,
 			cancel_paid: true,
@@ -132,18 +141,14 @@ export function startBulkRemove( {
 }
 
 /**
- * Fetch a bulk removal's progress. Without a job id, WP.com returns the running removal, or else
- * the latest one from the last 30 days, or `{ job: null }`. `enabled` says whether the site can
- * start a removal.
+ * Fetch the running bulk removal, or else the latest one from the last 30 days, or `{ job: null }`.
+ * `enabled` says whether the site can start a removal.
  *
- * @param jobId - Job to read, or undefined for the current one.
  * @return The job, or null, and whether removal is turned on for the site.
  */
-export function fetchBulkRemoveStatus( jobId?: number ): Promise< BulkRemoveStatusResponse > {
+export function fetchBulkRemoveStatus(): Promise< BulkRemoveStatusResponse > {
 	return apiFetch< BulkRemoveStatusResponse >( {
-		path: jobId
-			? addQueryArgs( '/wpcom/v2/subscribers/bulk-remove/status', { job_id: jobId } )
-			: '/wpcom/v2/subscribers/bulk-remove/status',
+		path: '/wpcom/v2/subscribers/bulk-remove/status',
 		method: 'GET',
 	} );
 }
@@ -170,18 +175,27 @@ export function sendBounceConfirmation(
  * an async job — no invitation email is sent; WP.com emails a "Subscriber import completed"
  * summary when the job finishes.
  *
- * @param emails     - Email addresses to import.
- * @param categories - Newsletter category ids to opt the imported subscribers into. Omitted from
- *                   the payload when empty, matching Calypso's behavior when the picker is off.
+ * @param emails           - Email addresses to import.
+ * @param categories       - Newsletter category ids to opt the imported subscribers into. Omitted
+ *                         from the payload when empty, matching Calypso's behavior when the picker
+ *                         is off.
+ * @param sendWelcomeEmail - Whether WP.com emails the new subscribers a welcome email. Omitted when
+ *                         undefined, so WP.com applies the site's default.
  * @return WP.com response carrying the import job id.
  */
 export function addSubscribers(
 	emails: string[],
-	categories: number[] = []
+	categories: number[] = [],
+	sendWelcomeEmail?: boolean
 ): Promise< AddSubscribersResponse > {
-	const data: { emails: string[]; categories?: number[] } = { emails };
+	const data: { emails: string[]; categories?: number[]; send_welcome_email?: boolean } = {
+		emails,
+	};
 	if ( categories.length > 0 ) {
 		data.categories = categories;
+	}
+	if ( sendWelcomeEmail !== undefined ) {
+		data.send_welcome_email = sendWelcomeEmail;
 	}
 
 	return apiFetch< AddSubscribersResponse >( {
@@ -202,6 +216,19 @@ export function addSubscribers(
 export function fetchNewsletterCategories(): Promise< NewsletterCategoriesData > {
 	return apiFetch< NewsletterCategoriesData >( {
 		path: '/wpcom/v2/newsletter-categories',
+		method: 'GET',
+	} );
+}
+
+/**
+ * Fetch whether adding subscribers sends them a welcome email by default, and why. WP.com turns it
+ * off for private, Coming Soon and staging sites.
+ *
+ * @return The default and its reason.
+ */
+export function fetchWelcomeEmailDefault(): Promise< WelcomeEmailDefault > {
+	return apiFetch< WelcomeEmailDefault >( {
+		path: '/wpcom/v2/subscribers/welcome-email-default',
 		method: 'GET',
 	} );
 }

@@ -44,8 +44,9 @@ type ReportDataPolicyStoryArgs = {
 	intervals: IntervalType[];
 	comparison: boolean;
 	upsellDescription: string;
-	upgradeUrl: string;
-	supportUrl: string;
+	linkUrl: string;
+	actionLabel: string;
+	actionUrl: string;
 };
 
 /**
@@ -59,8 +60,9 @@ function ReportDataPolicyStory( {
 	intervals,
 	comparison,
 	upsellDescription,
-	upgradeUrl,
-	supportUrl,
+	linkUrl,
+	actionLabel,
+	actionUrl,
 }: ReportDataPolicyStoryArgs ) {
 	// Storybook has no `wp.components` global, so the menu would open under the pinned header.
 	useEnableWpCompatOverlaySlot();
@@ -79,9 +81,15 @@ function ReportDataPolicyStory( {
 	const upsell = useMemo(
 		() =>
 			upsellDescription
-				? { period: { description: upsellDescription, supportUrl, upgradeUrl } }
+				? {
+						period: {
+							description: upsellDescription,
+							linkUrl,
+							action: actionLabel && actionUrl ? { label: actionLabel, url: actionUrl } : undefined,
+						},
+					}
 				: {},
-		[ upsellDescription, supportUrl, upgradeUrl ]
+		[ upsellDescription, linkUrl, actionLabel, actionUrl ]
 	);
 	const reportScope = useMemo(
 		() => reportScopeFromDatePolicy( datePolicyFromDataPolicy( policy, timeZone ), upsell ),
@@ -130,8 +138,9 @@ const meta: Meta< typeof ReportDataPolicyStory > = {
 		intervals: [ ...INTERVAL_TYPES ],
 		comparison: false,
 		upsellDescription: 'See more than the last 30 days of this report. <link>Learn more</link>',
-		upgradeUrl: 'https://example.com/plans',
-		supportUrl: 'https://example.com/support',
+		linkUrl: 'https://example.com/support',
+		actionLabel: 'Get more history',
+		actionUrl: 'https://example.com/more-history',
 	},
 	argTypes: {
 		period: {
@@ -152,13 +161,16 @@ const meta: Meta< typeof ReportDataPolicyStory > = {
 		},
 		upsellDescription: {
 			description:
-				'Not part of the policy: the sentence beside the locked periods, where `<link>` wraps the support link. Blank renders no notice.',
+				'Not part of the policy: the sentence beside the locked periods, where `<link>` wraps its link. Blank renders no notice.',
 		},
-		upgradeUrl: {
-			description: 'Where the Upgrade button leads. Blank omits the button.',
+		linkUrl: {
+			description: 'Where the link of the sentence leads. Blank omits the link.',
 		},
-		supportUrl: {
-			description: 'Where the support link leads. Blank omits the link.',
+		actionLabel: {
+			description: 'The label of the action under the sentence. Blank omits the action.',
+		},
+		actionUrl: {
+			description: 'Where the action leads. Blank omits the action.',
 		},
 	},
 };

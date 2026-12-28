@@ -688,21 +688,10 @@ class Backup_Abilities_Test extends BaseTestCase {
 			$this->markTestSkipped( 'Abilities API not available in this test environment.' );
 		}
 
-		if ( ! is_dir( WP_PLUGIN_DIR . '/jetpack' ) ) {
-			mkdir( WP_PLUGIN_DIR . '/jetpack', 0777, true );
-		}
-		file_put_contents( WP_PLUGIN_DIR . '/jetpack/jetpack.php', "<?php\n/**\n * Plugin Name: Jetpack\n */\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-		wp_cache_delete( 'plugins', 'plugins' );
-		activate_plugin( 'jetpack/jetpack.php' );
+		$this->activate_mock_jetpack_plugin();
 		\Jetpack_Options::update_option( 'active_modules', array() );
-		set_transient(
-			\Automattic\Jetpack\My_Jetpack\Product::MY_JETPACK_SITE_FEATURES_TRANSIENT_KEY,
-			array(
-				'active'    => array( 'backups' ),
-				'available' => array(),
-			),
-			HOUR_IN_SECONDS
-		);
+		update_option( 'jetpack_active_plan', array( 'features' => array( 'active' => array( 'backups' ) ) ) );
+		$http_requests = $this->count_http_requests();
 
 		$this->ensure_site_category();
 		$this->simulate_doing_abilities_init();
@@ -711,6 +700,72 @@ class Backup_Abilities_Test extends BaseTestCase {
 		foreach ( array_keys( Backup_Abilities::get_abilities() ) as $slug ) {
 			$this->assertTrue( wp_has_ability( $slug ), "Ability {$slug} must register for a plan holder with the backup module off." );
 		}
+		$this->assertSame( 0, $http_requests->count, 'Registering must not ask WordPress.com.' );
+	}
+
+	/**
+	 * Without a current plan the abilities stay out, and deciding that asks WordPress.com nothing.
+	 */
+	public function test_register_bails_without_a_current_plan_and_without_asking_wpcom(): void {
+		if ( ! function_exists( 'wp_register_ability' ) || ! function_exists( 'wp_has_ability' ) ) {
+			$this->markTestSkipped( 'Abilities API not available in this test environment.' );
+		}
+
+		// A connected site with nothing cached, where a plan lookup would reach WordPress.com.
+		( new \Automattic\Jetpack\Connection\Tokens() )->update_blog_token( 'test.test' );
+		\Jetpack_Options::update_option( 'id', 123 );
+		\Automattic\Jetpack\My_Jetpack\Product::reset_site_features_cache();
+		\Automattic\Jetpack\My_Jetpack\Wpcom_Products::reset_purchases_cache();
+
+		$this->activate_mock_jetpack_plugin();
+		update_option(
+			'jetpack_site_products',
+			array(
+				array(
+					'product_slug' => 'jetpack_backup_t1_yearly',
+					'expired'      => true,
+				),
+			)
+		);
+		$http_requests = $this->count_http_requests();
+
+		$this->ensure_site_category();
+		$this->simulate_doing_abilities_init();
+		Backup_Abilities::register_abilities();
+
+		foreach ( array_keys( Backup_Abilities::get_abilities() ) as $slug ) {
+			$this->assertFalse( wp_has_ability( $slug ), "Ability {$slug} must not register for an expired Backup plan." );
+		}
+		$this->assertSame( 0, $http_requests->count, 'Registering must not ask WordPress.com.' );
+	}
+
+	/**
+	 * Install and activate a stub Jetpack plugin, which ships Backup.
+	 */
+	private function activate_mock_jetpack_plugin(): void {
+		if ( ! is_dir( WP_PLUGIN_DIR . '/jetpack' ) ) {
+			mkdir( WP_PLUGIN_DIR . '/jetpack', 0777, true );
+		}
+		file_put_contents( WP_PLUGIN_DIR . '/jetpack/jetpack.php', "<?php\n/**\n * Plugin Name: Jetpack\n */\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		wp_cache_delete( 'plugins', 'plugins' );
+		activate_plugin( 'jetpack/jetpack.php' );
+	}
+
+	/**
+	 * Fail every outgoing HTTP request for the rest of the test, counting them.
+	 *
+	 * @return object With a `count` property.
+	 */
+	private function count_http_requests() {
+		$counter = (object) array( 'count' => 0 );
+		add_filter(
+			'pre_http_request',
+			static function () use ( $counter ) {
+				++$counter->count;
+				return new \WP_Error( 'http_request_failed', 'Outgoing requests are not expected here.' );
+			}
+		);
+		return $counter;
 	}
 
 	public function test_can_view_backups_allows_admin(): void {

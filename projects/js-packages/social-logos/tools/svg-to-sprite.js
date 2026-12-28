@@ -8,8 +8,6 @@ const destSpriteFilename = `${ destSpriteDir }/social-logos.svg`;
 const fs = require( 'fs' );
 const path = require( 'path' );
 const process = require( 'process' );
-const { glob } = require( 'glob' );
-const svgstore = require( 'svgstore' );
 
 // Start in the right folder.
 const rootDir = __dirname + '/..';
@@ -19,16 +17,23 @@ process.chdir( rootDir );
 fs.mkdirSync( destSpriteDir, { recursive: true } );
 
 // Generate SVG.
-const sprites = svgstore( { inline: true } );
-const files = glob.sync( svgDir + '/*.svg' ).sort();
+const sprites = [];
+const files = fs.globSync( svgDir + '/*.svg' ).sort();
 for ( const file of files ) {
-	sprites.add( path.basename( file, '.svg' ), fs.readFileSync( file, 'utf8' ) );
+	// Convert `<svg>` with a `viewBox` to a `<symbol>`.
+	const id = path.basename( file, '.svg' );
+	const svg = fs.readFileSync( file, 'utf8' ).trim();
+	const symbolText = svg.replace(
+		/^<svg\s(?:[^>]*\s)?(viewBox="[^">]*")(?:\s[^>]*)?>(.*)<\/svg>$/s,
+		( _, viewBox, content ) => `<symbol id="${ id }" ${ viewBox }>${ content }</symbol>`
+	);
+	if ( symbolText === svg ) {
+		throw Error( `Failed to convert ${ file }` );
+	}
+	sprites.push( symbolText );
 }
 
-const svgText = sprites
-	.toString()
-	// Make SVG more conformant.
-	.replace( '<svg><defs/>', '<svg xmlns="http://www.w3.org/2000/svg">' );
+const svgText = `<svg xmlns="http://www.w3.org/2000/svg">${ sprites.join( '' ) }</svg>`;
 
 fs.writeFileSync( destSpriteFilename, svgText, 'utf8' );
 

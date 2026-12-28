@@ -1,5 +1,6 @@
-import { Dropdown, MenuItem, NavigableMenu, Path, SVG, ToolbarGroup } from '@wordpress/components';
+import { Dropdown, MenuItem, NavigableMenu, ToolbarGroup } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
+import { Path, SVG } from '@wordpress/primitives';
 import { AD_FORMATS } from './constants';
 
 const label = __( 'Pick an ad format', 'jetpack' );

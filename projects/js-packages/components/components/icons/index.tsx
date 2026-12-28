@@ -1,4 +1,4 @@
-import { Path, SVG, G, Polygon } from '@wordpress/components';
+import { Path, SVG, G, Polygon } from '@wordpress/primitives';
 import clsx from 'clsx';
 import { SocialLogo } from 'social-logos';
 import 'social-logos/colors.css';

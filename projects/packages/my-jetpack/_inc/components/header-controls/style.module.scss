@@ -83,6 +83,20 @@
 	font-size: var(--wpds-typography-font-size-sm);
 }
 
+.usage-note {
+	color: var(--wpds-color-foreground-content-neutral-weak);
+}
+
+.meter {
+	inline-size: 100%;
+}
+
+.meter-track {
+	block-size: 6px;
+	// Visible on the popover's white: the meter empties, so the track shows.
+	background-color: var(--wpds-color-background-interactive-neutral-weak-active);
+}
+
 .plan-links {
 	margin-block-start: var(--wpds-dimension-gap-xs);
 }

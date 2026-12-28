@@ -1,3 +1,7 @@
+## [3.4.5] - 2026-12-16
+### Changed
+- Clean up build dependencies. [#56177]
+
 ## [3.4.4] - 2026-12-04
 ### Changed
 - Update package dependencies. [#55621] [#55623]
@@ -375,6 +379,7 @@
 
 - Build: Refactored (aligned build system with Gridicons).
 
+[3.4.5]: https://github.com/Automattic/social-logos/compare/v3.4.4...v3.4.5
 [3.4.4]: https://github.com/Automattic/social-logos/compare/v3.4.3...v3.4.4
 [3.4.3]: https://github.com/Automattic/social-logos/compare/v3.4.2...v3.4.3
 [3.4.2]: https://github.com/Automattic/social-logos/compare/v3.4.1...v3.4.2

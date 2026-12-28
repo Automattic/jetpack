@@ -209,6 +209,7 @@ jest.mock( '@automattic/jetpack-analytics', () => ( {
 } ) );
 
 jest.mock( '@automattic/jetpack-script-data', () => ( {
+	...jest.requireActual( '@automattic/jetpack-script-data' ),
 	getSiteType: () => 'jetpack',
 } ) );
 
@@ -360,6 +361,19 @@ function renderedTheErrorState() {
 	return tree.type !== undefined && tree.props?.children?.type !== MockEmailEditor;
 }
 
+/**
+ * Render the error the mount produced with this file's copy of React.
+ *
+ * The isolated tree's components would call hooks on the isolated React, which this `render()` never set up.
+ *
+ * @return {object} The `render()` result.
+ */
+function renderLoadError() {
+	const { LoadError } = jest.requireActual( '../src/index' );
+
+	return render( <LoadError { ...mockRender.mock.calls[ 0 ][ 0 ].props } /> );
+}
+
 describe( 'Email design editor entry point', () => {
 	beforeEach( () => {
 		document.body.innerHTML = `<div id="${ ELEMENT_ID }"></div>`;
@@ -493,7 +507,7 @@ describe( 'Email design editor entry point', () => {
 			window.JetpackEmailDesignEditor = pageData();
 
 			await loadEntryPoint();
-			const { container } = render( mockRender.mock.calls[ 0 ][ 0 ] );
+			const { container } = renderLoadError();
 
 			expect( container ).toHaveTextContent( text );
 			expect( container ).not.toHaveTextContent( /reload the page/ );
@@ -501,6 +515,29 @@ describe( 'Email design editor entry point', () => {
 				'jetpack_newsletter_email_design_load_error',
 				{ site_type: 'jetpack', reason: code }
 			);
+		} );
+
+		it( 'offers a connect link that returns to this screen when the account is not connected', async () => {
+			mockApiFetch.mockRejectedValue( {
+				code: 'rest_unauthorized',
+				message: 'Refused.',
+				data: { status: 401 },
+			} );
+			window.JetpackEmailDesignEditor = pageData();
+			window.JetpackScriptData = { site: { admin_url: 'https://example.org/wp-admin/' } };
+
+			await loadEntryPoint();
+			renderLoadError();
+			delete window.JetpackScriptData;
+
+			const href = new URL(
+				screen.getByRole( 'link', { name: 'Connect your WordPress.com account' } ).href
+			);
+
+			expect( href.origin + href.pathname ).toBe( 'https://example.org/wp-admin/admin.php' );
+			expect( href.searchParams.get( 'connect_url_redirect' ) ).toBe( '1' );
+			expect( href.searchParams.get( 'from' ) ).toBe( 'jetpack_newsletter_email_design' );
+			expect( href.searchParams.get( 'redirect_after_auth' ) ).toBe( window.location.href );
 		} );
 
 		it( 'shows an error when the bundle carries no template id', async () => {
@@ -963,9 +1000,13 @@ describe( 'Email design editor entry point', () => {
 			expect( preloadedMap() ).not.toHaveProperty( '/wp/v2/templates' );
 		} );
 
-		it( 'preloads nothing when the bundle carries neither half', async () => {
+		it( 'preloads nothing when the bundle carries no preloadable records', async () => {
 			mockApiFetch.mockResolvedValue(
-				bootstrapBundle( { templates: undefined, global_styles: undefined } )
+				bootstrapBundle( {
+					templates: undefined,
+					global_styles: undefined,
+					personalization_tags: undefined,
+				} )
 			);
 			window.JetpackEmailDesignEditor = pageData();
 
@@ -1034,8 +1075,12 @@ describe( 'Email design editor entry point', () => {
 			} );
 		} );
 
-		it( 'installs nothing when the bundle sends an empty collection', () => {
-			const empty = bootstrapBundle( { templates: [], global_styles: undefined } );
+		it( 'installs nothing when the bundle sends an empty template collection', () => {
+			const empty = bootstrapBundle( {
+				templates: [],
+				global_styles: undefined,
+				personalization_tags: undefined,
+			} );
 
 			expect( buildPreloadMap( empty, templateId ) ).toBeNull();
 		} );
@@ -1048,6 +1093,98 @@ describe( 'Email design editor entry point', () => {
 				'/wp/v2/templates?context=edit',
 				'/wp/v2/templates?context=view',
 			] );
+		} );
+
+		it( 'preloads the template at view context and answers the package default lookup', () => {
+			const bundle = bootstrapBundle();
+			const map = buildPreloadMap( bundle, templateId );
+			const expected = { body: bundle.templates[ 0 ], headers: { Allow: 'GET' } };
+
+			expect( map[ `/wp/v2/templates/${ templateId }?context=view` ] ).toEqual( expected );
+			expect( map[ '/wp/v2/templates/lookup?slug=email-general' ] ).toEqual( expected );
+		} );
+
+		describe( 'preloading personalization tags from the bundle', () => {
+			const tags = [
+				{
+					name: 'Like Button URL',
+					token: '[like-button-url]',
+					category: 'Links',
+					attributes: [],
+					valueToInsert: '[like-button-url]',
+					postTypes: [],
+				},
+				{
+					name: 'Unsubscribe URL',
+					token: '[unsubscribe-url]',
+					category: 'Links',
+					attributes: [],
+					valueToInsert: '[unsubscribe-url]',
+					postTypes: [],
+				},
+			];
+
+			const encodedTemplateId = encodeURIComponent( templateId );
+
+			it( 'preloads personalization tags for the template post id and without one', () => {
+				const map = buildPreloadMap(
+					bootstrapBundle( { personalization_tags: tags } ),
+					templateId
+				);
+				const expected = {
+					body: tags,
+					headers: {
+						'X-WP-Total': '2',
+						'X-WP-TotalPages': '1',
+					},
+				};
+
+				expect(
+					map[
+						`/woocommerce-email-editor/v1/personalization_tags?context=view&per_page=-1&post_id=${ encodedTemplateId }`
+					]
+				).toEqual( expected );
+				expect(
+					map[ '/woocommerce-email-editor/v1/personalization_tags?context=view&per_page=-1' ]
+				).toEqual( expected );
+			} );
+
+			it( 'preloads an empty personalization_tags array so the client does not hit a missing route', () => {
+				const map = buildPreloadMap(
+					bootstrapBundle( {
+						templates: undefined,
+						global_styles: undefined,
+						personalization_tags: [],
+					} ),
+					templateId
+				);
+
+				expect(
+					map[
+						`/woocommerce-email-editor/v1/personalization_tags?context=view&per_page=-1&post_id=${ encodedTemplateId }`
+					]
+				).toEqual( {
+					body: [],
+					headers: {
+						'X-WP-Total': '0',
+						'X-WP-TotalPages': '1',
+					},
+				} );
+			} );
+
+			it.each( [
+				[ 'absent', undefined ],
+				[ 'not an array', 'nope' ],
+			] )( 'omits personalization tag preloads when the key is %s', ( _label, value ) => {
+				const map = buildPreloadMap(
+					bootstrapBundle( { personalization_tags: value } ),
+					templateId
+				);
+
+				expect( Object.keys( map ).some( k => k.includes( 'personalization_tags' ) ) ).toBe(
+					false
+				);
+			} );
 		} );
 	} );
 

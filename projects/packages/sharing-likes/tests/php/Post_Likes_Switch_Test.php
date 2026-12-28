@@ -9,11 +9,15 @@ declare( strict_types = 1 );
 
 namespace Automattic\Jetpack\Sharing_Likes;
 
+use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Sharing_Likes\Hooked_Blocks\Template_Placements;
+use Automattic\Jetpack\Sharing_Likes\Settings\Section_Environment;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use WorDBless\BaseTestCase;
 
 require_once __DIR__ . '/lib/trait-post-switch-helpers.php';
+require_once __DIR__ . '/lib/trait-section-environment.php';
 
 /**
  * @covers \Automattic\Jetpack\Sharing_Likes\Post_Likes_Switch
@@ -22,6 +26,17 @@ require_once __DIR__ . '/lib/trait-post-switch-helpers.php';
 class Post_Likes_Switch_Test extends BaseTestCase {
 
 	use Post_Switch_Helpers;
+	use Section_Environment;
+
+	/**
+	 * Option value standing in for the test post's ID.
+	 */
+	private const THIS_POST = 'this post';
+
+	private const SIMPLE         = 'Simple';
+	private const JETPACK        = 'Jetpack, no modules';
+	private const JETPACK_LIKES  = 'Jetpack, Likes module on';
+	private const JETPACK_BLOCKS = 'Jetpack, connected, Blocks module on';
 
 	/**
 	 * Start every case from a published post and the extra post types.
@@ -37,6 +52,12 @@ class Post_Likes_Switch_Test extends BaseTestCase {
 	 */
 	public function tear_down() {
 		$this->tear_down_post_switch();
+		$this->tear_down_site();
+		Constants::clear_constants();
+
+		foreach ( array( 'disabled_likes', 'disabled_reblogs', 'sharing-options', 'show_on_front', 'page_on_front', Template_Placements::OPTIONS[ Template_Placements::FEATURE_LIKES ] ) as $option ) {
+			delete_option( $option );
+		}
 
 		parent::tear_down();
 	}
@@ -201,5 +222,94 @@ class Post_Likes_Switch_Test extends BaseTestCase {
 
 		$this->assertTrue( Post_Likes_Switch::update_value( true, get_post( $this->post_id ) ) );
 		$this->assertFalse( Post_Likes_Switch::update_value( true, get_post( $this->post_id ) ) );
+	}
+
+	/**
+	 * Stored switch, options, post fields, and whether visitors see a Like button.
+	 *
+	 * @return array<string, array{0: mixed, 1: array<string, mixed>, 2: array<string, string>, 3: bool, 4?: string}>
+	 */
+	public static function provide_like_buttons(): array {
+		$switched_to_block = array(
+			'disabled_likes'   => 1,
+			'disabled_reblogs' => 1,
+		);
+		$like_block        = array( 'post_content' => '<!-- wp:jetpack/like /-->' );
+		$before_2019       = array( 'post_modified_gmt' => '2019-02-22 00:40:42' );
+		$shown_on          = static function ( $show ): array {
+			return array( 'sharing-options' => array( 'global' => array( 'show' => $show ) ) );
+		};
+
+		return array(
+			'legacy Likes on'                           => array( null, array(), array(), true ),
+			'password protected'                        => array( null, array(), array( 'post_password' => 'secret' ), false ),
+			'Likes switched off on the post'            => array( '0', array(), array(), false ),
+			'Like block placed by hand, switched off'   => array( '0', array(), $like_block, true ),
+			'Like block hooked'                         => array( null, $switched_to_block, array(), true ),
+			'Reblog still on'                           => array( null, array( 'disabled_likes' => 1 ), array(), false ),
+			'switch stored as an array'                 => array( array( '1' ), array( 'disabled_likes' => 1 ), array(), false ),
+			// Before the rule changed, the switch inverted the sitewide setting; only Simple kept that.
+			'switched on, last edited before 2019'      => array( '1', array(), $before_2019, false ),
+			'Jetpack, switched on, edited before 2019'  => array( '1', array(), $before_2019, true, self::JETPACK_LIKES ),
+			// Jetpack and Atomic switch to the Like block by turning the module off.
+			'Jetpack, Likes module off'                 => array( null, array(), array(), false, self::JETPACK ),
+			'Jetpack, module off, block placed by hand' => array( null, array(), $like_block, true, self::JETPACK ),
+			'Jetpack, module off, Like block hooked'    => array( null, array(), array(), true, self::JETPACK_BLOCKS ),
+			'post type left out of the Likes display'   => array( null, $shown_on( array( 'page' ) ), array(), false ),
+			// The plugin maps the stored keyword with a loose `switch`.
+			'malformed `true` display setting'          => array( null, $shown_on( true ), array(), true ),
+			'static front page, archives left out'      => array(
+				null,
+				$shown_on( array( 'page' ) ) + array(
+					'show_on_front' => 'page',
+					'page_on_front' => self::THIS_POST,
+				),
+				array( 'post_type' => 'page' ),
+				false,
+			),
+		);
+	}
+
+	/**
+	 * On a block theme whose template placements put the Like block after the content.
+	 *
+	 * @param mixed                 $switched Stored `switch_like_status`, or null for none.
+	 * @param array<string, mixed>  $options  Options to store.
+	 * @param array<string, string> $fields   Post fields.
+	 * @param bool                  $expected Whether visitors see a Like button.
+	 * @param string                $site     One of the site constants.
+	 * @dataProvider provide_like_buttons
+	 */
+	#[DataProvider( 'provide_like_buttons' )]
+	public function test_post_shows_like_button( $switched, array $options, array $fields, bool $expected, string $site = self::SIMPLE ): void {
+		$this->set_up_site();
+		$this->given_block_theme();
+		if ( self::SIMPLE === $site ) {
+			Constants::set_constant( 'IS_WPCOM', true );
+			// Modules::is_active() is true under the real IS_WPCOM, which the Constants override doesn't reach.
+			$this->given_modules( array( 'likes' ) );
+		} elseif ( self::JETPACK_LIKES === $site ) {
+			$this->given_modules( array( 'likes' ) );
+		} elseif ( self::JETPACK_BLOCKS === $site ) {
+			$this->given_connection( true );
+			$this->given_modules( array( 'blocks' ) );
+		}
+		Template_Placements::update( Template_Placements::FEATURE_LIKES, array( Template_Placements::AFTER_CONTENT ) );
+		foreach ( $options as $name => $value ) {
+			update_option( $name, self::THIS_POST === $value ? $this->post_id : $value );
+		}
+		if ( null !== $switched ) {
+			update_post_meta( $this->post_id, 'switch_like_status', $switched );
+		}
+		$post = clone get_post( $this->post_id );
+		foreach ( $fields as $field => $value ) {
+			$post->$field = $value;
+		}
+
+		$this->assertSame( $expected, Post_Likes_Switch::post_shows_like_button( $post ) );
+		// Reader requests reach many blogs, so reading must not add a missing option.
+		foreach ( array( 'disabled_likes', 'sharing-options' ) as $option ) {
+			$this->assertSame( $options[ $option ] ?? false, get_option( $option ), $option );
+		}
 	}
 }

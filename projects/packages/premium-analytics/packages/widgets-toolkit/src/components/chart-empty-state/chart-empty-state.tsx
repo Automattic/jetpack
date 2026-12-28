@@ -15,9 +15,14 @@ export type EmptyStateAction =
 
 export type ChartEmptyStateProps = {
 	/**
-	 * Defaults to the `search` magnifier when omitted.
+	 * Defaults to the `search` magnifier when omitted. `null` draws none.
 	 */
-	icon?: React.ComponentProps< typeof Icon >[ 'icon' ];
+	icon?: React.ComponentProps< typeof Icon >[ 'icon' ] | null;
+
+	/**
+	 * A few words over the description.
+	 */
+	title?: string;
 
 	/**
 	 * @default "We couldn’t find results for this time period."
@@ -32,15 +37,19 @@ export type ChartEmptyStateProps = {
  */
 export function ChartEmptyState( {
 	icon = search,
+	title,
 	text = __( 'We couldn’t find results for this time period.', 'jetpack-premium-analytics-pkg' ),
 	action,
 }: ChartEmptyStateProps ) {
 	return (
 		<div className={ styles.root }>
 			<EmptyState.Root className={ styles.container }>
-				<EmptyState.Visual className={ styles.icon }>
-					<Icon size={ 40 } icon={ icon } />
-				</EmptyState.Visual>
+				{ icon && (
+					<EmptyState.Visual className={ styles.icon }>
+						<Icon size={ 40 } icon={ icon } />
+					</EmptyState.Visual>
+				) }
+				{ title && <div className={ styles.title }>{ title }</div> }
 				<EmptyState.Description>{ text }</EmptyState.Description>
 				{ action && (
 					<EmptyState.Actions>

@@ -1,6 +1,25 @@
 import type { ReactNode } from 'react';
 
+export type ProductPricing = {
+	fullPrice: number;
+	discountPrice?: number;
+	couponDiscount?: number | null;
+	productTerm?: string;
+	currencyCode: string;
+	fullPricePerMonth?: number;
+	discountPricePerMonth?: number;
+	introductoryOffer?: {
+		reason?: unknown;
+		intervalUnit?: string | null;
+		intervalCount?: number | null;
+		transitionAfterRenewalCount?: number | null;
+	} | null;
+};
+
 export type ProductPriceProps = {
+	/** Catalog amounts before monthly display rounding. */
+	pricing?: ProductPricing | null;
+
 	/**
 	 * Product price.
 	 */
@@ -10,6 +29,11 @@ export type ProductPriceProps = {
 	 * Product price with discount.
 	 */
 	offPrice?: number;
+
+	/**
+	 * Percentage calculated before rounding prices for display, e.g. 40 for 40% off.
+	 */
+	discountPercentage?: number;
 
 	/**
 	 * Product currency code.

@@ -387,6 +387,32 @@ class Waf_Runner {
 				throw new File_System_Exception( 'Failed creating WAF file directory: ' . JETPACK_WAF_DIR );
 			}
 		}
+
+		self::protect_waf_directory();
+	}
+
+	/**
+	 * Keep visitors out of the WAF directory on servers that read `.htaccess`. Its files must also be safe without this.
+	 *
+	 * @since 0.33.3
+	 *
+	 * @return void
+	 */
+	public static function protect_waf_directory() {
+		global $wp_filesystem;
+
+		$files = array(
+			'.htaccess' => "<IfModule mod_authz_core.c>\n\tRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n\tOrder allow,deny\n\tDeny from all\n</IfModule>\n",
+			'index.php' => "<?php\n// Silence is golden.\n",
+		);
+
+		foreach ( $files as $name => $contents ) {
+			$path = self::get_waf_file_path( $name );
+			// A failed write can leave an empty file.
+			if ( ! $wp_filesystem->size( $path ) ) {
+				$wp_filesystem->put_contents( $path, $contents );
+			}
+		}
 	}
 
 	/**

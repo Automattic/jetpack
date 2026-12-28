@@ -60,11 +60,6 @@ class AI_Launchpad_Difm_Offer {
 	);
 
 	/**
-	 * Calypso's englishLocales, in its slug format.
-	 */
-	const ENGLISH_LOCALES = array( 'en', 'en-gb' );
-
-	/**
 	 * The offer for the current user and site, or null when the banner must not show.
 	 *
 	 * The user is assigned to the experiment only after every other check passes, so an
@@ -132,7 +127,7 @@ class AI_Launchpad_Difm_Offer {
 
 		return self::has_eligible_plan()
 			&& self::is_recent_site( $now )
-			&& self::is_english_user()
+			&& wpcom_is_english_user()
 			&& ! wpcom_has_blog_sticker( 'a4a-is-dev-site', $blog_id )
 			&& ! wpcom_has_blog_sticker( 'difm-lite-in-progress', $blog_id )
 			&& ! self::is_dismissed();
@@ -191,35 +186,20 @@ class AI_Launchpad_Difm_Offer {
 	}
 
 	/**
-	 * Whether the user's interface language is English, in Calypso's slug format.
+	 * Whether the user dismissed this offer, or the one `$preference` records, on any surface. Fails closed
+	 * when the preferences are unreadable.
 	 *
-	 * WordPress.com stores slugs such as `en` and `en-gb`; core stores `en_US` and `en_GB`. Both map
-	 * onto Calypso's set, where `en` is US English.
-	 *
+	 * @param string $preference The Calypso preference that records the dismissal; this offer's by default.
 	 * @return bool
 	 */
-	private static function is_english_user() {
-		$slug = str_replace( '_', '-', strtolower( (string) get_user_locale() ) );
-		if ( 'en-us' === $slug ) {
-			$slug = 'en';
-		}
-
-		return in_array( $slug, self::ENGLISH_LOCALES, true );
-	}
-
-	/**
-	 * Whether the user dismissed the offer on any surface. Fails closed when the preferences are unreadable.
-	 *
-	 * @return bool
-	 */
-	private static function is_dismissed() {
+	public static function is_dismissed( $preference = self::DISMISSED_PREFERENCE ) {
 		if ( ! function_exists( 'get_user_attribute' ) ) {
 			return true;
 		}
 
 		$preferences = get_user_attribute( get_current_user_id(), 'calypso_preferences' );
 
-		return is_array( $preferences ) && ! empty( $preferences[ self::DISMISSED_PREFERENCE ] );
+		return is_array( $preferences ) && ! empty( $preferences[ $preference ] );
 	}
 
 	/**

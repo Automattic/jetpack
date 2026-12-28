@@ -1,4 +1,4 @@
-import { JETPACK_AI_SPARKLES } from '../../products-table-view/icons/jetpack-ai';
+import { JETPACK_AI_SPARKLES } from '../../product-icons/jetpack-ai';
 
 // Jetpack AI's sparkles cropped to a 24px glyph; `@wordpress/icons` has none.
 export const aiSparkles = (

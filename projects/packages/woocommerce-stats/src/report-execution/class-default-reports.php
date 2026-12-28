@@ -11,8 +11,8 @@ use Automattic\Jetpack\WooCommerceStats\Analytics_Dashboard;
 use Automattic\Jetpack\WooCommerceStats\Api_Proxy_Controller;
 
 /**
- * Registers the reports WordPress.com serves, and on a WooCommerce site the local handler of
- * `orders.by_date`, on `Report_Registry::REGISTER_ACTION`.
+ * Registers the reports WordPress.com serves, and on a WooCommerce site the local handlers of
+ * `customers.by_date` and `orders.by_date`, on `Report_Registry::REGISTER_ACTION`.
  *
  * @since 0.3.3
  */
@@ -40,6 +40,36 @@ class Default_Reports {
 		'product_net_revenue'      => 'currency',
 		'cogs_amount'              => 'currency',
 		'profit_margin'            => 'currency',
+	);
+
+	/**
+	 * Summary fields of `customers.by_date`, from WordPress.com's customers report.
+	 */
+	private const CUSTOMERS_BY_DATE_FIELDS = array(
+		'total_customers'                        => 'number',
+		'new_customers'                          => 'number',
+		'returning_customers'                    => 'number',
+		'total_orders'                           => 'number',
+		'total_net_sales'                        => 'currency',
+		'total_gross_sales'                      => 'currency',
+		'total_discounts'                        => 'currency',
+		'total_refunds'                          => 'currency',
+		'total_average_order_value'              => 'currency',
+		'total_avg_items_per_order'              => 'average',
+		'new_customer_orders'                    => 'number',
+		'new_customer_sales'                     => 'currency',
+		'new_customer_gross_sales'               => 'currency',
+		'new_customer_discounts'                 => 'currency',
+		'new_customer_refunds'                   => 'currency',
+		'new_customer_avg_order_value'           => 'currency',
+		'new_customer_avg_items_per_order'       => 'average',
+		'returning_customer_orders'              => 'number',
+		'returning_customer_sales'               => 'currency',
+		'returning_customer_gross_sales'         => 'currency',
+		'returning_customer_discounts'           => 'currency',
+		'returning_customer_refunds'             => 'currency',
+		'returning_customer_avg_order_value'     => 'currency',
+		'returning_customer_avg_items_per_order' => 'average',
 	);
 
 	/**
@@ -98,10 +128,12 @@ class Default_Reports {
 		$registry->register_handler( Report_Registry::ANY_REPORT, 'wpcom', new Wpcom_Forward_Handler( new Api_Proxy_Controller() ) );
 		if ( Analytics_Dashboard::is_woocommerce_available() ) {
 			$registry->register_provider( 'local', new Local_Report_Provider() );
+			$registry->register_handler( 'customers.by_date', 'local', new Core_Customer_Stats_Handler() );
 			$registry->register_handler( 'orders.by_date', 'local', new Core_Revenue_Stats_Handler() );
 		}
 
 		$contracts = array(
+			'customers.by_date'  => new Report_Definition( 'customers.by_date', 1, array( self::ROUTES['customers.by_date'] ), self::CUSTOMERS_BY_DATE_FIELDS, array( 'orders' ), self::ORDER_SEMANTICS ),
 			'orders.by_date'     => new Report_Definition( 'orders.by_date', 1, array( self::ROUTES['orders.by_date'] ), self::ORDERS_BY_DATE_FIELDS, array( 'orders' ), self::ORDER_SEMANTICS ),
 			'sessions.by_device' => new Report_Definition( 'sessions.by_device', 1, array( self::ROUTES['sessions.by_device'] ), self::SESSIONS_BY_DEVICE_FIELDS, array( 'sessions' ), array( 'timezone' => 'site' ) ),
 		);

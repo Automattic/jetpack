@@ -3,129 +3,83 @@
  */
 import { fetchReportCustomersByDate } from '../../api/report-customers-by-date-fetch';
 import { safeParseFloat, safeParseInt } from '../../utils/parsing';
-import { withBucketStamps } from '../utils';
+import { withBucketStamps, type BucketBounds } from '../utils';
+import type { ReportMeta } from '../../fetch-report';
 import type { Override } from '../../utils/types';
 
 type ReportsCustomersByDateResponse = Awaited< ReturnType< typeof fetchReportCustomersByDate > >;
-type RawCustomersByDateSummary = ReportsCustomersByDateResponse[ 'summary' ];
-type RawCustomersByDateItem = ReportsCustomersByDateResponse[ 'data' ][ number ];
 
-type SanitizedCustomersByDateSummary = Override<
-	RawCustomersByDateSummary,
-	{
-		total_net_sales: number;
-		total_gross_sales: number;
-		total_discounts: number;
-		total_refunds: number;
-		total_orders: number;
-		total_average_order_value: number;
-		total_avg_items_per_order: number;
-		total_customers: number;
-		new_customers: number;
-		returning_customers: number;
-		new_customer_sales: number;
-		new_customer_gross_sales: number;
-		new_customer_discounts: number;
-		new_customer_refunds: number;
-		new_customer_orders: number;
-		new_customer_avg_order_value: number;
-		new_customer_avg_items_per_order: number;
-		returning_customer_sales: number;
-		returning_customer_gross_sales: number;
-		returning_customer_discounts: number;
-		returning_customer_refunds: number;
-		returning_customer_orders: number;
-		returning_customer_avg_order_value: number;
-		returning_customer_avg_items_per_order: number;
-		// Add computed field for compatibility
-		customers: number;
-	}
->;
+// The summary and the rows name some of the same figures differently, such as `total_orders` and `orders_count`.
+const COUNT_FIELDS = [
+	'new_customer_orders',
+	'new_customers',
+	'orders_count',
+	'returning_customer_orders',
+	'returning_customers',
+	'total_customers',
+	'total_orders',
+] as const;
+const AMOUNT_FIELDS = [
+	'net_sales',
+	'new_customer_avg_items_per_order',
+	'new_customer_avg_order_value',
+	'new_customer_discounts',
+	'new_customer_gross_sales',
+	'new_customer_net_sales',
+	'new_customer_refunds',
+	'new_customer_sales',
+	'returning_customer_avg_items_per_order',
+	'returning_customer_avg_order_value',
+	'returning_customer_discounts',
+	'returning_customer_gross_sales',
+	'returning_customer_net_sales',
+	'returning_customer_refunds',
+	'returning_customer_sales',
+	'total_average_order_value',
+	'total_avg_items_per_order',
+	'total_discounts',
+	'total_gross_sales',
+	'total_net_sales',
+	'total_refunds',
+] as const;
 
-type SanitizedCustomersByDateItem = Override<
-	RawCustomersByDateItem,
-	{
-		total_customers: number;
-		new_customers: number;
-		returning_customers: number;
-		orders_count: number;
-		new_customer_orders: number;
-		returning_customer_orders: number;
-		net_sales: number;
-		new_customer_net_sales: number;
-		returning_customer_net_sales: number;
-		// Add computed field for compatibility
-		customers: number;
-	}
->;
+type CustomersField = ( typeof COUNT_FIELDS )[ number ] | ( typeof AMOUNT_FIELDS )[ number ];
 
-export type SanitizedCustomersByDateResponse = {
-	summary: SanitizedCustomersByDateSummary;
-	data: SanitizedCustomersByDateItem[];
+type CustomersMetrics = Record< CustomersField, number > & {
+	/** `total_customers` under the name Store performance reads. */
+	customers: number;
 };
 
-function sanitizeCustomerByDateItem(
-	item: RawCustomersByDateItem,
-	zone: string
-): SanitizedCustomersByDateItem {
-	const totalCustomers = safeParseInt( item.total_customers );
-	return {
-		...withBucketStamps( item, zone ),
-		total_customers: totalCustomers,
-		new_customers: safeParseInt( item.new_customers ),
-		returning_customers: safeParseInt( item.returning_customers ),
-		orders_count: safeParseInt( item.orders_count ),
-		new_customer_orders: safeParseInt( item.new_customer_orders ),
-		returning_customer_orders: safeParseInt( item.returning_customer_orders ),
-		net_sales: safeParseFloat( item.net_sales ),
-		new_customer_net_sales: safeParseFloat( item.new_customer_net_sales ),
-		returning_customer_net_sales: safeParseFloat( item.returning_customer_net_sales ),
-		// Add alias for compatibility with chart builder
-		customers: totalCustomers,
-	};
-}
+/** A field the serving source does not produce stays absent, so it never reads as 0. */
+type Sanitized< TRow > = Override< TRow, Partial< CustomersMetrics > >;
 
-function sanitizeCustomerByDateSummary(
-	summary: RawCustomersByDateSummary,
-	zone: string
-): SanitizedCustomersByDateSummary {
-	// safeParseFloat/safeParseInt fall back to 0 for missing fields (e.g. an
-	// empty-range response with an empty `summary`), so the widget reaches its
-	// empty state instead of charting NaN values.
-	const totalCustomers = safeParseInt( summary.total_customers );
-	return {
-		...withBucketStamps( summary, zone ),
-		total_net_sales: safeParseFloat( summary.total_net_sales ),
-		total_gross_sales: safeParseFloat( summary.total_gross_sales ),
-		total_discounts: safeParseFloat( summary.total_discounts ),
-		total_refunds: safeParseFloat( summary.total_refunds ),
-		total_orders: safeParseInt( summary.total_orders ),
-		total_average_order_value: safeParseFloat( summary.total_average_order_value ),
-		total_avg_items_per_order: safeParseFloat( summary.total_avg_items_per_order ),
-		total_customers: totalCustomers,
-		new_customers: safeParseInt( summary.new_customers ),
-		returning_customers: safeParseInt( summary.returning_customers ),
-		new_customer_sales: safeParseFloat( summary.new_customer_sales ),
-		new_customer_gross_sales: safeParseFloat( summary.new_customer_gross_sales ),
-		new_customer_discounts: safeParseFloat( summary.new_customer_discounts ),
-		new_customer_refunds: safeParseFloat( summary.new_customer_refunds ),
-		new_customer_orders: safeParseInt( summary.new_customer_orders ),
-		new_customer_avg_order_value: safeParseFloat( summary.new_customer_avg_order_value ),
-		new_customer_avg_items_per_order: safeParseFloat( summary.new_customer_avg_items_per_order ),
-		returning_customer_sales: safeParseFloat( summary.returning_customer_sales ),
-		returning_customer_gross_sales: safeParseFloat( summary.returning_customer_gross_sales ),
-		returning_customer_discounts: safeParseFloat( summary.returning_customer_discounts ),
-		returning_customer_refunds: safeParseFloat( summary.returning_customer_refunds ),
-		returning_customer_orders: safeParseInt( summary.returning_customer_orders ),
-		returning_customer_avg_order_value: safeParseFloat(
-			summary.returning_customer_avg_order_value
-		),
-		returning_customer_avg_items_per_order: safeParseFloat(
-			summary.returning_customer_avg_items_per_order
-		),
-		// Add alias for compatibility with chart builder
-		customers: totalCustomers,
-	};
+export type SanitizedCustomersByDateResponse = {
+	summary: Sanitized< ReportsCustomersByDateResponse[ 'summary' ] >;
+	data: Sanitized< ReportsCustomersByDateResponse[ 'data' ][ number ] >[];
+	meta?: ReportMeta;
+};
+
+function sanitizeCustomersRow<
+	TRow extends BucketBounds & Partial< Record< CustomersField, string > >,
+>( row: TRow, zone: string ): Sanitized< TRow > {
+	const metrics: Partial< CustomersMetrics > = {};
+
+	for ( const field of COUNT_FIELDS ) {
+		if ( row[ field ] !== undefined ) {
+			metrics[ field ] = safeParseInt( row[ field ] );
+		}
+	}
+	for ( const field of AMOUNT_FIELDS ) {
+		if ( row[ field ] !== undefined ) {
+			metrics[ field ] = safeParseFloat( row[ field ] );
+		}
+	}
+	if ( metrics.total_customers !== undefined ) {
+		metrics.customers = metrics.total_customers;
+	}
+
+	// Every metric the raw row carries is replaced by its parsed value.
+	return { ...withBucketStamps( row, zone ), ...metrics } as Sanitized< TRow >;
 }
 
 export const sanitizeReportCustomersByDateResponse = (
@@ -133,7 +87,8 @@ export const sanitizeReportCustomersByDateResponse = (
 	zone: string
 ): SanitizedCustomersByDateResponse => {
 	return {
-		summary: sanitizeCustomerByDateSummary( response.summary, zone ),
-		data: response.data.map( item => sanitizeCustomerByDateItem( item, zone ) ),
+		summary: sanitizeCustomersRow( response.summary, zone ),
+		data: response.data.map( item => sanitizeCustomersRow( item, zone ) ),
+		meta: response.meta,
 	};
 };

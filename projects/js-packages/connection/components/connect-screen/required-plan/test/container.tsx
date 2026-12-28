@@ -38,6 +38,11 @@ describe( 'ConnectScreenRequiredPlan container', () => {
 		connectionState.connectError = false;
 	} );
 
+	it( 'forwards the introductory billing period to the pricing card', () => {
+		render( <ConnectScreenRequiredPlan { ...props } priceDetails="First month only" /> );
+		expect( screen.getByText( 'First month only' ) ).toBeInTheDocument();
+	} );
+
 	it( 'explains a failed hand-off to WordPress.com', () => {
 		connectionState.connectError = { name: 'Api404Error' };
 		render( <ConnectScreenRequiredPlan { ...props } /> );

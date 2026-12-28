@@ -1,11 +1,12 @@
 /**
  * Overview view: the opening column (connect actions and two skills), usage meter, activity log
- * and documentation links. Shown as the landing tab while the
- * internal-testing gate is on.
+ * and documentation links. The landing tab on every host.
  */
 
 import { AiIcon, getRedirectUrl } from '@automattic/jetpack-components';
+import { formatNumber } from '@automattic/number-formatters';
 import { speak } from '@wordpress/a11y';
+import { gmdateI18n } from '@wordpress/date';
 import { useEffect } from '@wordpress/element';
 import { sprintf, __ } from '@wordpress/i18n';
 import { connection, list, payment, starEmpty, tool } from '@wordpress/icons';
@@ -23,30 +24,38 @@ import { getActivityLogDescription, onActivityLogClick } from '../activity-log';
 import NavRow from '../components/nav-row';
 import { EVENTS, recordAiHubEvent } from '../tracks';
 import SkillsHero from './skills-hero';
-import { normalizeUsage, useAiUsage } from './use-ai-usage';
+import { anchorDateToUtc, normalizeUsage, useAiUsage } from './use-ai-usage';
 
 import './style.scss';
 
-// Redirect-service sources for the documentation rows. All four are
-// registered and resolving.
+const USAGE_DOC_SLUG = 'jetpack-ai-hub-overview-docs-billing';
+
+// Redirect-service sources for the documentation rows; the `wpcom*` values
+// replace a row's link and words on WordPress.com sites.
 const DOC_LINKS = [
 	{
 		slug: 'jetpack-ai-hub-overview-docs-mcp-guide',
 		title: __( 'MCP integration guide', 'jetpack' ),
 		description: __( 'Connect an AI agent to your site.', 'jetpack' ),
 		icon: connection,
+		wpcomSlug: 'jetpack-ai-hub-overview-docs-mcp-guide-wpcom',
 	},
 	{
 		slug: 'jetpack-ai-hub-overview-docs-features',
 		title: __( 'AI features overview', 'jetpack' ),
 		description: __( 'Everything Jetpack AI can do on your site.', 'jetpack' ),
 		icon: starEmpty,
+		wpcomSlug: 'jetpack-ai-hub-overview-docs-features-wpcom',
+		wpcomDescription: __( 'The AI tools available on WordPress.com.', 'jetpack' ),
 	},
 	{
-		slug: 'jetpack-ai-hub-overview-docs-billing',
+		slug: USAGE_DOC_SLUG,
 		title: __( 'Usage & upgrades', 'jetpack' ),
 		description: __( 'How requests, plans, and upgrades work.', 'jetpack' ),
 		icon: payment,
+		wpcomSlug: 'jetpack-ai-hub-overview-docs-billing-wpcom',
+		wpcomTitle: __( 'AI credits', 'jetpack' ),
+		wpcomDescription: __( 'How monthly AI credits and top-ups work.', 'jetpack' ),
 	},
 	{
 		slug: 'jetpack-ai-hub-overview-docs-mcp-tools',
@@ -54,6 +63,7 @@ const DOC_LINKS = [
 		title: __( 'Available MCP capabilities', 'jetpack' ),
 		description: __( 'What a connected agent can read and change.', 'jetpack' ),
 		icon: tool,
+		wpcomSlug: 'jetpack-ai-hub-overview-docs-mcp-tools-wpcom',
 	},
 ];
 
@@ -141,11 +151,11 @@ function RequestsMeter( { usage } ) {
 				aria-hidden={ srSummary ? 'true' : undefined }
 			>
 				<Text render={ <p /> } variant="heading-xl" className="jetpack-ai-overview__requests-value">
-					{ hasNumbers ? usage.requestsAvailable : '—' }
+					{ hasNumbers ? formatNumber( usage.requestsAvailable ) : '—' }
 				</Text>
 				{ hasNumbers && (
 					<Text render={ <p /> } variant="body-md" className="jetpack-ai-overview__muted">
-						{ usage.requestsLimit }
+						{ formatNumber( usage.requestsLimit ) }
 					</Text>
 				) }
 			</Stack>
@@ -168,19 +178,75 @@ function RequestsMeter( { usage } ) {
 }
 
 /**
- * The requests card, free plans only: a paid plan has nothing to meter, so no card. With an
- * upgrade URL it is an upsell with the Upgrade button; without one, the plain readout. Loading
- * stays inside the card and errors replace it, so the rest of the Overview renders at once.
+ * The line under a paid plan's readout: when its count starts over, or that the limit is reached.
  *
- * @param {object} props            - Component props.
- * @param {string} props.upgradeUrl - Upgrade destination (shared with the MCP upsell).
- * @param {string} [props.planName] - Purchase name granting AI ("WordPress.com Business");
- *                                  only steers the loading-shape guess below.
+ * @param {object} usage - Normalized usage from normalizeUsage().
+ * @return {string} The line, or '' when there is nothing to add.
+ */
+function fairUsageNote( usage ) {
+	const resetsOn = anchorDateToUtc( usage.resetsOn );
+	const day =
+		resetsOn && ! Number.isNaN( Date.parse( resetsOn ) ) ? gmdateI18n( 'M j', resetsOn ) : null;
+	if ( ! day ) {
+		return usage.isOverLimit ? __( 'Limit reached', 'jetpack' ) : '';
+	}
+	if ( usage.isOverLimit ) {
+		return sprintf(
+			/* translators: %s is a short date, e.g. "Jan 1". */
+			__( 'Limit reached · resets %s', 'jetpack' ),
+			day
+		);
+	}
+	return sprintf(
+		/* translators: %s is a short date, e.g. "Jan 1". */
+		__( 'Resets %s', 'jetpack' ),
+		day
+	);
+}
+
+/**
+ * A paid plan's readout: the requests meter against its fair-usage limit, then when the count starts over.
+ *
+ * @param {object} props       - Component props.
+ * @param {object} props.usage - Normalized usage from normalizeUsage().
  * @return {object} Component markup.
  */
-function UsageCard( { upgradeUrl, planName } ) {
-	const { isLoading, data, error } = useAiUsage();
+function FairUsage( { usage } ) {
+	const note = fairUsageNote( usage );
+
+	return (
+		<>
+			<RequestsMeter usage={ usage } />
+			{ note && (
+				<Text render={ <p /> } variant="body-sm" className="jetpack-ai-overview__muted">
+					{ note }
+				</Text>
+			) }
+		</>
+	);
+}
+
+/**
+ * The requests card, for free plans and, off WordPress.com, paid ones with a fair-usage limit.
+ * With an upgrade URL a free plan's card is an upsell with the Upgrade button; otherwise it is
+ * the plain readout. Loading stays inside the card and errors replace it, so the rest of the
+ * Overview renders at once.
+ *
+ * @param {object}  props               - Component props.
+ * @param {string}  props.upgradeUrl    - Upgrade destination (shared with the MCP upsell).
+ * @param {?string} [props.planName]    - Purchase name granting AI ("WordPress.com Business"),
+ *                                      null when unknown; only steers the loading-shape guess below.
+ * @param {object}  props.usageState    - { isLoading, data, error } from useAiUsage().
+ * @param {boolean} [props.isWpcomSite] - Whether the site is hosted on WordPress.com.
+ * @return {object} Component markup.
+ */
+function UsageCard( { upgradeUrl, planName, usageState, isWpcomSite } ) {
+	const { isLoading, data, error } = usageState;
 	const usage = normalizeUsage( data );
+	// Not on WordPress.com, as in the My Jetpack header.
+	const showFairUsage =
+		usage.isUnlimited && ! isWpcomSite && usage.requestsCount !== null && usage.requestsLimit > 0;
+	const hasCard = usage.isFree || showFairUsage;
 	const hasNumbers = usage.requestsAvailable !== null && usage.requestsLimit > 0;
 	// The upsell copy is a pitch for the button, so it only shows when an
 	// upgrade can actually be offered; otherwise the plain two-cell card
@@ -188,12 +254,11 @@ function UsageCard( { upgradeUrl, planName } ) {
 	const showUpsell = usage.showUpgrade && !! upgradeUrl;
 	// Out of requests, the pitch hardens from "before you run out" to "you ran out".
 	const isDepleted = hasNumbers && usage.requestsAvailable === 0;
-	// Whether to hold the upsell shape while the fetch is in flight. The likely
-	// outcome for a site that already names a paid plan is no card at all, so
-	// only the expected-free case gets a placeholder — a skeleton that vanishes
-	// would be a resize for nothing.
-	const expectUpsell = !! upgradeUrl && ! planName;
-	const srSummary = usageSummary( usage );
+	// Whether to hold the upsell shape while the fetch is in flight. Only a site
+	// known to have no plan gets a placeholder: one that then vanishes is a resize for nothing.
+	const expectUpsell = !! upgradeUrl && planName !== null && ! planName;
+	const { heading: upsellHeading, pitch: upsellPitch } = upsellCopy( isDepleted, isWpcomSite );
+	const srSummary = hasCard ? usageSummary( usage ) : '';
 
 	// A live region that mounts with its text already inside it is not reliably
 	// announced, and removing one announces nothing at all — so the region lives
@@ -215,11 +280,11 @@ function UsageCard( { upgradeUrl, planName } ) {
 	}, [ isLoading, error, srSummary, expectUpsell ] );
 
 	// Nothing to show while the fetch is in flight on an expected-paid site,
-	// and nothing after it on any paid site.
+	// and nothing after it on a site that gets no card.
 	if ( isLoading && ! expectUpsell ) {
 		return null;
 	}
-	if ( ! isLoading && ! error && ! usage.isFree ) {
+	if ( ! isLoading && ! error && ! hasCard ) {
 		return null;
 	}
 	// A notice already draws its own box, so it stands alone rather than
@@ -258,25 +323,10 @@ function UsageCard( { upgradeUrl, planName } ) {
 								<AiIcon size={ 20 } color="currentColor" />
 							</div>
 							<Text render={ <h2 /> } variant="heading-lg">
-								{ isDepleted
-									? __( 'You’ve used all your requests', 'jetpack' )
-									: __(
-											'Upgrade Jetpack AI',
-											'jetpack',
-											/* dummy arg to avoid bad minification */ 0
-										) }
+								{ upsellHeading }
 							</Text>
 							<Text render={ <p /> } variant="body-md" className="jetpack-ai-overview__muted">
-								{ isDepleted
-									? __(
-											'Upgrade to keep drafting, rewriting, and illustrating without leaving the editor.',
-											'jetpack'
-										)
-									: __(
-											'Draft, rewrite, and illustrate posts without leaving the editor. Upgrade before you run out.',
-											'jetpack',
-											/* dummy arg to avoid bad minification */ 0
-										) }
+								{ upsellPitch }
 							</Text>
 						</div>
 						{ /* The usage-cell primitive: eyebrow pinned top, readout
@@ -293,7 +343,7 @@ function UsageCard( { upgradeUrl, planName } ) {
 				{ ! isLoading && ! showUpsell && (
 					<div className="jetpack-ai-overview__usage jetpack-ai-overview__fade-in">
 						<div className="jetpack-ai-overview__usage-cell">
-							<RequestsMeter usage={ usage } />
+							{ showFairUsage ? <FairUsage usage={ usage } /> : <RequestsMeter usage={ usage } /> }
 						</div>
 					</div>
 				) }
@@ -303,13 +353,52 @@ function UsageCard( { upgradeUrl, planName } ) {
 }
 
 /**
+ * The upsell's heading and pitch for the host and the requests left.
+ *
+ * @param {boolean} isDepleted  - Whether every free request is used.
+ * @param {boolean} isWpcomSite - Whether the site is hosted on WordPress.com.
+ * @return {object} { heading, pitch }
+ */
+function upsellCopy( isDepleted, isWpcomSite ) {
+	if ( isWpcomSite ) {
+		return isDepleted
+			? {
+					heading: __( 'You’ve used all your requests', 'jetpack' ),
+					pitch: __( 'Upgrade your WordPress.com plan for unlimited requests.', 'jetpack' ),
+				}
+			: {
+					heading: __( 'Upgrade your plan', 'jetpack' ),
+					pitch: __(
+						'A paid WordPress.com plan gives you unlimited requests. Upgrade before you run out.',
+						'jetpack'
+					),
+				};
+	}
+	return isDepleted
+		? {
+				heading: __( 'You’ve used all your requests', 'jetpack' ),
+				pitch: __(
+					'Upgrade to keep drafting, rewriting, and illustrating without leaving the editor.',
+					'jetpack'
+				),
+			}
+		: {
+				heading: __( 'Upgrade Jetpack AI', 'jetpack' ),
+				pitch: __(
+					'Draft, rewrite, and illustrate posts without leaving the editor. Upgrade before you run out.',
+					'jetpack'
+				),
+			};
+}
+
+/**
  * Overview view.
  *
  * @param {object}   props                       - Component props.
  * @param {string}   [props.activityLogUrl]      - URL for the site's activity log; row hidden without it.
  * @param {boolean}  [props.activityLogFiltered] - Whether the activity-log link opens filtered to AI agent actions.
  * @param {string}   [props.upgradeUrl]          - Upgrade destination for the usage card.
- * @param {string}   [props.planName]            - Purchase name granting AI, from the page data.
+ * @param {?string}  [props.planName]            - Purchase name granting AI, from the page data; null when unknown.
  * @param {boolean}  [props.showActivityLog]     - Whether the activity-log row applies; it needs MCP.
  * @param {boolean}  [props.canLoadUsage]        - Whether the usage endpoint can answer for this
  *                                               site; when it cannot, usage is neither shown nor asked for.
@@ -330,8 +419,23 @@ export default function AiOverview( {
 } ) {
 	const recordLinkClick = ( linkType, slug ) => () =>
 		recordAiHubEvent( EVENTS.LINK_CLICK, { link_type: linkType, link: slug } );
+	const usageState = useAiUsage( canLoadUsage );
+	const isWpcomSite = window?.jetpackAiSettings?.isSelfHosted === false;
 	// Nothing to say about usage while the notice says why AI is unavailable.
-	const usageCard = canLoadUsage && <UsageCard upgradeUrl={ upgradeUrl } planName={ planName } />;
+	const usageCard = canLoadUsage && (
+		<UsageCard
+			upgradeUrl={ upgradeUrl }
+			planName={ planName }
+			usageState={ usageState }
+			isWpcomSite={ isWpcomSite }
+		/>
+	);
+	// The WordPress.com credits guide is for paid plans, so its row waits for usage data that is not free.
+	const hasNonFreeUsage = !! usageState.data && ! normalizeUsage( usageState.data ).isFree;
+	const hideUsageDoc = isWpcomSite && ! hasNonFreeUsage;
+	const docLinks = DOC_LINKS.filter(
+		( { slug } ) => ! ( hideUsageDoc && slug === USAGE_DOC_SLUG )
+	);
 	return (
 		<Stack direction="column" gap="3xl">
 			{ /* On a free plan the upgrade card comes before the skills, while
@@ -365,13 +469,13 @@ export default function AiOverview( {
 				{ /* One card, a row per guide, split by the weak stroke as the
 				     Discover list is. The rows pad themselves, as above. */ }
 				<Card.Root className="jetpack-ai-overview__row-card jetpack-ai-overview__docs">
-					{ DOC_LINKS.map( ( { slug, title, description, icon } ) => (
+					{ docLinks.map( ( { slug, icon, wpcomSlug, wpcomTitle, wpcomDescription, ...row } ) => (
 						<NavRow
 							key={ slug }
 							icon={ icon }
-							title={ title }
-							description={ description }
-							href={ getRedirectUrl( slug ) }
+							title={ ( isWpcomSite && wpcomTitle ) || row.title }
+							description={ ( isWpcomSite && wpcomDescription ) || row.description }
+							href={ getRedirectUrl( ( isWpcomSite && wpcomSlug ) || slug ) }
 							onClick={ recordLinkClick( 'docs', slug ) }
 							tone="neutral"
 							external

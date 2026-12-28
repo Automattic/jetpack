@@ -208,9 +208,6 @@ describe( 'MoreFeatures', () => {
 					<MoreFeatures groups={ groups } selection={ selection } jetpack="active" isList />
 				</QueryClientProvider>
 			);
-			expect( screen.queryByText( 'Jetpack module: Unavailable in Offline mode' ) !== null ).toBe(
-				! override
-			);
 			expect( screen.queryByText( /by your host or site administrator/ ) ).not.toBeInTheDocument();
 			expect( screen.queryByText( 'Inactive' ) !== null ).toBe( ! override );
 			expect( screen.queryByText( 'Unavailable' ) !== null ).toBe( !! override );

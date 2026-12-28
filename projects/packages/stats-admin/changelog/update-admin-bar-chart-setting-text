@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+REST API: Describe the admin bar setting as a chart of daily views for the last 7 days.

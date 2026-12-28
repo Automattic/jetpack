@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.4] - 2026-12-17
+### Security
+- Require the edit_css capability to import custom CSS.
+- Skip protected meta keys and filter meta values for users without the unfiltered_html capability.
+
 ## [0.10.3] - 2026-12-07
 ### Changed
 - Internal updates.
@@ -221,6 +226,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Fixed various imported resources hierarchies [#29012]
 
+[0.10.4]: https://github.com/Automattic/jetpack-import/compare/v0.10.3...v0.10.4
 [0.10.3]: https://github.com/Automattic/jetpack-import/compare/v0.10.2...v0.10.3
 [0.10.2]: https://github.com/Automattic/jetpack-import/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/Automattic/jetpack-import/compare/v0.10.0...v0.10.1

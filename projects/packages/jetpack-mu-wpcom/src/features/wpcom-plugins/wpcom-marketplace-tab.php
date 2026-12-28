@@ -220,7 +220,7 @@ function wpcom_marketplace_has_update( $slug ) {
 }
 
 /**
- * A card as core's install status should see it: no newer than what this site can update to.
+ * A card as core should see it: no newer than what this site can update to, and needing only what it lacks.
  *
  * Core takes an older installed copy with no update entry as stale update data and reruns
  * wp_update_plugins() on every call, once per card; products updated from elsewhere never get one.
@@ -234,6 +234,18 @@ function wpcom_marketplace_for_core( array $card ) {
 
 	if ( '' !== $installed && version_compare( (string) ( $card['version'] ?? '' ), $installed, '>' ) && ! wpcom_marketplace_has_update( $slug ) ) {
 		$card['version'] = $installed;
+	}
+
+	// An installed product keeps them all: core's Activate button checks that each one is active.
+	if ( ! empty( $card['requires_plugins'] ) && ! wpcom_marketplace_is_installed( $card ) ) {
+		$card['requires_plugins'] = array_values(
+			array_filter(
+				$card['requires_plugins'],
+				function ( $dependency ) {
+					return ! wpcom_marketplace_is_installed( array( 'slug' => $dependency ) );
+				}
+			)
+		);
 	}
 
 	return $card;
@@ -597,10 +609,11 @@ function wpcom_marketplace_intro() {
 function wpcom_marketplace_render_table() {
 	global $wp_list_table;
 
-	echo '<form id="plugin-filter" method="post">';
+	// Live search empties the form, so its own results keep the count this wrapper hides.
+	echo '<form id="plugin-filter" method="post"><div class="wpcom-marketplace-list">';
 	if ( is_object( $wp_list_table ) && method_exists( $wp_list_table, 'display' ) ) {
 		$wp_list_table->display();
 	}
-	echo '</form>';
+	echo '</div></form>';
 }
 add_action( 'install_plugins_' . WPCOM_MARKETPLACE_TAB, 'wpcom_marketplace_render_table' );

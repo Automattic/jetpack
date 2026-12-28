@@ -64,6 +64,14 @@ class Dashboard_Threats_Test extends BaseTestCase {
 				array( 'extension', 'type' ),
 				'core',
 			),
+			'original id is kept'            => array(
+				array(
+					'id'          => 225665206,
+					'original_id' => 448027905,
+				),
+				array( 'originalId' ),
+				448027905,
+			),
 			'no extension is null'           => array(
 				array(),
 				array( 'extension' ),

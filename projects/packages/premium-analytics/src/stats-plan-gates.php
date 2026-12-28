@@ -175,6 +175,20 @@ function has_jetpack_stats_commercial_purchase() {
 }
 
 /**
+ * Whether a self-hosted site's cached plan opens the advanced modules, as WordPress.com does for sites connected since the free limits launched.
+ *
+ * @since 0.23.0
+ *
+ * @return bool
+ */
+function has_jetpack_stats_advanced_modules() {
+	$plan   = get_option( Current_Plan::PLAN_OPTION );
+	$active = $plan['features']['active'] ?? null;
+
+	return is_array( $active ) && in_array( 'stats-advanced-modules', $active, true );
+}
+
+/**
  * Whether a self-hosted site's cached plan or products include any Jetpack Stats product, free or PWYW included.
  *
  * @since 0.14.0
@@ -207,7 +221,7 @@ function has_jetpack_stats_product() {
 const STATS_UPGRADE_BANNER_TIERS = array( STATS_TIER_JETPACK_FREE, STATS_TIER_LEGACY_FREE, STATS_TIER_LEGACY_BASIC );
 
 /**
- * Whether the dashboard offers a paid Stats plan: the tier gets the upgrade banner, the site has no Stats PWYW, and the site first opened the dashboard at least 30 days ago.
+ * Whether the dashboard offers a paid Stats plan: the tier gets the upgrade banner and still locks the advanced modules, the site has no Stats PWYW, and the site first opened the dashboard at least 30 days ago.
  *
  * @since 0.14.0
  *
@@ -226,6 +240,11 @@ function offers_free_site_upgrade( $tier ) {
 		return false;
 	}
 
+	// The banner sells the advanced modules, so it stops once they are open.
+	if ( ! array_intersect( STATS_ADVANCED_FEATURES, get_locked_stats_features( $tier ) ) ) {
+		return false;
+	}
+
 	$first_visit = get_dashboard_first_visit();
 
 	return null !== $first_visit && time() - $first_visit >= 30 * DAY_IN_SECONDS;
@@ -237,12 +256,12 @@ function offers_free_site_upgrade( $tier ) {
 const STATS_COMMERCIAL_FEATURES = array( 'authors', 'search-terms', 'videos', 'utm', 'devices', 'regions-cities' );
 
 /**
- * The features gated on legacy-free sites and on self-hosted sites without a commercial purchase.
+ * The features gated on legacy-free sites and on self-hosted sites with neither a commercial purchase nor the advanced modules.
  */
 const STATS_ADVANCED_FEATURES = array( 'utm', 'devices', 'regions-cities' );
 
 /**
- * The features a tier locks.
+ * The features a tier locks on this site.
  *
  * @since 0.13.0
  *
@@ -252,8 +271,13 @@ const STATS_ADVANCED_FEATURES = array( 'utm', 'devices', 'regions-cities' );
 function get_locked_stats_features( $tier ) {
 	switch ( $tier ) {
 		case STATS_TIER_LEGACY_FREE:
-		case STATS_TIER_JETPACK_FREE:
 			return STATS_ADVANCED_FEATURES;
+		case STATS_TIER_JETPACK_FREE:
+			$locked = array();
+			if ( ! has_jetpack_stats_advanced_modules() ) {
+				$locked = array_merge( $locked, STATS_ADVANCED_FEATURES );
+			}
+			return $locked;
 		case STATS_TIER_PAID:
 			return STATS_COMMERCIAL_FEATURES;
 		case STATS_TIER_LEGACY_BASIC:
@@ -658,7 +682,7 @@ function maybe_invalidate_stats_caches() {
 }
 
 /**
- * Refreshes a self-hosted site's cached plan on the dashboard when it is empty or a checkout just returned.
+ * Refreshes a self-hosted site's cached plan on the dashboard when it is empty, over a day old, or a checkout just returned.
  *
  * Script data is final once printed, so the gates can only change before it.
  *
@@ -683,6 +707,9 @@ function maybe_refresh_jetpack_plan() {
 		$transient = EMPTY_PLAN_REFRESH_TRANSIENT;
 		$ttl       = 15 * MINUTE_IN_SECONDS;
 	} else {
+		if ( method_exists( Current_Plan::class, 'refresh_if_stale' ) ) {
+			Current_Plan::refresh_if_stale( array( 'timeout' => 5 ) );
+		}
 		return;
 	}
 

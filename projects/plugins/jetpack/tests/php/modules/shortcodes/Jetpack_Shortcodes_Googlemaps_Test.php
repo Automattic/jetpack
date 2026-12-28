@@ -37,22 +37,37 @@ class Jetpack_Shortcodes_Googlemaps_Test extends WP_UnitTestCase {
 			'non_amp'         => array(
 				'[googlemaps https://mapsengine.google.com/map/embed?mid=zbBhkou4wwtE.kUmp8K6QJ7SA&amp;w=640&amp;h=480]',
 				true,
-				'<div class="googlemaps"><iframe width="640" height="480" frameborder="0" scrolling="no" marginheight="0" marginwidth="0" sandbox="allow-popups allow-scripts allow-same-origin" src="https://mapsengine.google.com/map/embed?mid=zbBhkou4wwtE.kUmp8K6QJ7SA"></iframe></div>',
+				'<div class="googlemaps"><iframe title="Google Maps" width="640" height="480" frameborder="0" scrolling="no" marginheight="0" marginwidth="0" sandbox="allow-popups allow-scripts allow-same-origin" src="https://mapsengine.google.com/map/embed?mid=zbBhkou4wwtE.kUmp8K6QJ7SA"></iframe></div>',
 			),
 			'amp'             => array(
 				'[googlemaps https://mapsengine.google.com/map/embed?mid=zbBhkou4wwtE.kUmp8K6QJ7SA&amp;w=640&amp;h=480]',
 				false,
-				'<div class="googlemaps"><iframe width="640" height="480" frameborder="0" scrolling="no" marginheight="0" marginwidth="0" src="https://mapsengine.google.com/map/embed?mid=zbBhkou4wwtE.kUmp8K6QJ7SA"></iframe></div>',
+				'<div class="googlemaps"><iframe title="Google Maps" width="640" height="480" frameborder="0" scrolling="no" marginheight="0" marginwidth="0" src="https://mapsengine.google.com/map/embed?mid=zbBhkou4wwtE.kUmp8K6QJ7SA"></iframe></div>',
 			),
 			'align_attribute' => array(
 				'[googlemaps https://mapsengine.google.com/map/embed?mid=zbBhkou4wwtE.kUmp8K6QJ7SA align="center"]',
 				false,
-				'<div class="googlemaps aligncenter"><iframe width="425" height="350" frameborder="0" scrolling="no" marginheight="0" marginwidth="0" src="https://mapsengine.google.com/map/embed?mid=zbBhkou4wwtE.kUmp8K6QJ7SA"></iframe></div>',
+				'<div class="googlemaps aligncenter"><iframe title="Google Maps" width="425" height="350" frameborder="0" scrolling="no" marginheight="0" marginwidth="0" src="https://mapsengine.google.com/map/embed?mid=zbBhkou4wwtE.kUmp8K6QJ7SA"></iframe></div>',
+			),
+			'title_attribute' => array(
+				'[googlemaps https://mapsengine.google.com/map/embed?mid=zbBhkou4wwtE.kUmp8K6QJ7SA title="Map showing Langley, BC"]',
+				false,
+				'<div class="googlemaps"><iframe title="Map showing Langley, BC" width="425" height="350" frameborder="0" scrolling="no" marginheight="0" marginwidth="0" src="https://mapsengine.google.com/map/embed?mid=zbBhkou4wwtE.kUmp8K6QJ7SA"></iframe></div>',
+			),
+			'blank_title'     => array(
+				'[googlemaps https://mapsengine.google.com/map/embed?mid=zbBhkou4wwtE.kUmp8K6QJ7SA title="&nbsp;"]',
+				false,
+				'<div class="googlemaps"><iframe title="Google Maps" width="425" height="350" frameborder="0" scrolling="no" marginheight="0" marginwidth="0" src="https://mapsengine.google.com/map/embed?mid=zbBhkou4wwtE.kUmp8K6QJ7SA"></iframe></div>',
+			),
+			'wrapped_title'   => array(
+				"[googlemaps https://mapsengine.google.com/map/embed?mid=zbBhkou4wwtE.kUmp8K6QJ7SA title=\"Line one<br />\nline two\"]",
+				false,
+				'<div class="googlemaps"><iframe title="Line one line two" width="425" height="350" frameborder="0" scrolling="no" marginheight="0" marginwidth="0" src="https://mapsengine.google.com/map/embed?mid=zbBhkou4wwtE.kUmp8K6QJ7SA"></iframe></div>',
 			),
 			'percent_width'   => array(
 				'[googlemaps https://mapsengine.google.com/map/embed?mid=zbBhkou4wwtE.kUmp8K6QJ7SA&amp;w=100%&amp;h=450]',
 				false,
-				'<div class="googlemaps"><iframe width="100%" height="450" frameborder="0" scrolling="no" marginheight="0" marginwidth="0" src="https://mapsengine.google.com/map/embed?mid=zbBhkou4wwtE.kUmp8K6QJ7SA"></iframe></div>',
+				'<div class="googlemaps"><iframe title="Google Maps" width="100%" height="450" frameborder="0" scrolling="no" marginheight="0" marginwidth="0" src="https://mapsengine.google.com/map/embed?mid=zbBhkou4wwtE.kUmp8K6QJ7SA"></iframe></div>',
 			),
 		);
 	}
@@ -210,6 +225,7 @@ class Jetpack_Shortcodes_Googlemaps_Test extends WP_UnitTestCase {
 			'other source attribute'     => array( '<iframe data-src="https://example.com/" src="' . $url . '"></iframe>', $default ),
 			'new embed URL'              => array( '<iframe src="https://www.google.com/maps/embed?pb=1"></iframe>', '[googlemaps https://www.google.com/maps/embed?pb=1&amp;w=425&amp;h=350]' ),
 			'Google URL in another host' => array( '<iframe src="https://maps.google.com/maps?q=www.google.com/a?b"></iframe>', '[googlemaps https://maps.google.com/maps?q=www.google.com/a?b&amp;w=425&amp;h=350]' ),
+			'title'                      => array( '<iframe title="Map &quot;[1]&quot; &amp; more" src="' . $url . '"></iframe><br /><small><a title="Not this" href="' . $url . '">View larger</a></small>', '[googlemaps ' . $url . '&amp;w=425&amp;h=350 title="Map \x22\x5b1\x5d\x22 &amp; more"]' ),
 			'another site'               => array( '<iframe src="https://example.com/maps.google.com"></iframe>', '<iframe src="https://example.com/maps.google.com"></iframe>' ),
 		);
 	}

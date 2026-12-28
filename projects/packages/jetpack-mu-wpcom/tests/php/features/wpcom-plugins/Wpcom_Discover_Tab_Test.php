@@ -330,9 +330,11 @@ class Wpcom_Discover_Tab_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Only sites whose plan can't install plugins get the banner, on every tab, and checkout brings them back.
+	 * Only sites whose plan can't install plugins get the banner, on every tab, and checkout brings them
+	 * back to the tab. WordPress.com picks the plans page or checkout with Personal, for an A/B test.
 	 *
 	 * @param bool $can_install Whether the site's plan installs plugins.
+	 * @param bool $to_checkout Whether the banner goes straight to checkout.
 	 * @dataProvider provide_plans
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
@@ -340,8 +342,9 @@ class Wpcom_Discover_Tab_Test extends \WorDBless\BaseTestCase {
 	#[DataProvider( 'provide_plans' )]
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_upgrade_banner_on_every_tab_only_on_plans_without_plugins( $can_install ) {
+	public function test_upgrade_banner_on_every_tab_only_on_plans_without_plugins( $can_install, $to_checkout ) {
 		Functions\when( 'wpcom_site_has_feature' )->justReturn( $can_install );
+		add_filter( 'wpcom_plugins_upgrade_to_checkout', $to_checkout ? '__return_true' : '__return_false' );
 
 		wpcom_discover_banner_start( WP_Screen::get( 'plugin-install' ) );
 		apply_filters( 'install_plugins_tabs', array_fill_keys( array( WPCOM_DISCOVER_TAB, 'featured', 'search' ), '' ) );
@@ -354,15 +357,20 @@ class Wpcom_Discover_Tab_Test extends \WorDBless\BaseTestCase {
 			return;
 		}
 
+		$GLOBALS['tab'] = 'featured'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The tab being drawn.
+
 		ob_start();
 		wpcom_discover_banner();
 		$banner = ob_get_clean();
 
 		preg_match( '/href="([^"]+)"/', $banner, $href );
-		wp_parse_str( (string) wp_parse_url( html_entity_decode( $href[1] ), PHP_URL_QUERY ), $query );
+		$url  = html_entity_decode( $href[1] );
+		$site = wp_parse_url( home_url(), PHP_URL_HOST );
+		wp_parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $query );
 
-		$this->assertSame( WPCOM_DISCOVER_PLAN, $query['plan'] );
-		$this->assertStringContainsString( 'tab=' . WPCOM_DISCOVER_TAB, $query['redirect_to'] );
+		$this->assertStringStartsWith( $to_checkout ? "https://wordpress.com/checkout/{$site}/personal-bundle?" : "https://wordpress.com/plans/{$site}?", $url );
+		$this->assertStringContainsString( 'tab=featured', $query['redirect_to'] );
+		$this->assertSame( $to_checkout, str_contains( $banner, 'Personal plan' ) );
 	}
 
 	/**
@@ -372,8 +380,9 @@ class Wpcom_Discover_Tab_Test extends \WorDBless\BaseTestCase {
 	 */
 	public static function provide_plans() {
 		return array(
-			'free plan'     => array( false ),
-			'Personal plan' => array( true ),
+			'free plan'              => array( false, false ),
+			'free plan, to checkout' => array( false, true ),
+			'Personal plan'          => array( true, false ),
 		);
 	}
 }

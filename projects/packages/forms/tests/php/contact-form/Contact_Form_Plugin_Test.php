@@ -847,6 +847,196 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 		$this->assertNotEquals( 'form_id_mismatch_post', $result->get_error_code(), 'A non-post source must not be bound to a post id.' );
 	}
 
+	/**
+	 * A submission without a token renders the post it names as that post, whatever page receives it.
+	 *
+	 * @dataProvider data_provider_submission_receiving_page
+	 *
+	 * @param string $receiver         'another' post's page, the requested post's 'own' page, or 'ajax' for admin-ajax.php.
+	 * @param bool   $page_in_url      Whether page 2 comes from the URL, as opposed to the submitted fields.
+	 * @param string $content          The requested post's content.
+	 * @param int    $expected_page    The page the content filters should run on.
+	 * @param string $expected_content The content they should receive.
+	 */
+	#[DataProvider( 'data_provider_submission_receiving_page' )]
+	public function test_process_form_without_jwt_renders_content_as_the_requested_post( $receiver, $page_in_url, $content, $expected_page, $expected_content ) {
+		global $post, $page, $wp_query;
+
+		wp_set_current_user( 0 );
+		$current_id   = $this->create_published_post( 'Current page.' );
+		$requested_id = $this->create_published_post( $content );
+		$receiver_id  = array(
+			'another' => $current_id,
+			'own'     => $requested_id,
+			'ajax'    => null,
+		)[ $receiver ];
+		$post         = $receiver_id ? get_post( $receiver_id ) : null;
+		$page         = null;
+
+		$seen = array();
+		add_filter(
+			'the_content',
+			function ( $content ) use ( &$seen ) {
+				$seen[] = array( get_the_ID(), $GLOBALS['page'], $content );
+				return $content;
+			},
+			1
+		);
+
+		$_POST      = array(
+			'contact-form-id'   => (string) $requested_id,
+			'contact-form-hash' => 'abcdef',
+		);
+		$main_query = $wp_query;
+		$wp_query   = new \WP_Query();
+		if ( $receiver_id ) {
+			$wp_query->is_single         = true;
+			$wp_query->is_singular       = true;
+			$wp_query->queried_object    = get_post( $receiver_id );
+			$wp_query->queried_object_id = $receiver_id;
+		}
+		if ( $page_in_url ) {
+			$wp_query->set( 'page', 2 );
+		} else {
+			$_POST['page'] = '2';
+		}
+		$loops    = did_action( 'the_post' );
+		$result   = Contact_Form_Plugin::init()->process_form_submission();
+		$wp_query = $main_query;
+
+		$this->assertSame( array( array( $requested_id, $expected_page, $expected_content ) ), $seen );
+		$this->assertSame( 'form_not_found', $result->get_error_code() );
+		$this->assertSame( $receiver_id, $post->ID ?? null, 'The current post should be restored.' );
+		$this->assertNull( $page, 'The current page number should be restored.' );
+		$this->assertSame( $loops, did_action( 'the_post' ), 'Core would read the restored, empty loop globals.' );
+	}
+
+	/**
+	 * Data provider for test_process_form_without_jwt_renders_content_as_the_requested_post.
+	 *
+	 * @return array
+	 */
+	public static function data_provider_submission_receiving_page() {
+		return array(
+			'another post, page submitted'        => array( 'another', false, 'First page.<!--nextpage-->Second page.', 2, 'Second page.' ),
+			'another post, its URL on page 2'     => array( 'another', true, 'First page.<!--nextpage-->Second page.', 1, 'First page.' ),
+			'its own post, URL on page 2'         => array( 'own', true, 'First page.<!--nextpage-->Second page.', 2, 'Second page.' ),
+			'its own unsplit post, URL on page 2' => array( 'own', true, 'Only page.', 1, 'Only page.' ),
+			'admin-ajax.php, page submitted'      => array( 'ajax', false, 'First page.<!--nextpage-->Second page.', 2, 'Second page.' ),
+		);
+	}
+
+	/**
+	 * A loop in the requested post's content leaves the current post's loop state usable afterwards.
+	 */
+	public function test_process_form_without_jwt_after_a_loop_in_the_content() {
+		global $post, $page, $wp_query;
+
+		wp_set_current_user( 0 );
+		$current_id   = $this->create_published_post( 'Current page.' );
+		$requested_id = $this->create_published_post( 'Requested post.' );
+		$listed_id    = $this->create_published_post( 'Listed post.' );
+		$post         = get_post( $current_id );
+		$page         = null;
+		$main_query   = $wp_query;
+		$wp_query     = new \WP_Query();
+
+		// What a Query Loop block does while it renders.
+		add_filter(
+			'the_content',
+			function ( $content ) use ( $listed_id ) {
+				setup_postdata( get_post( $listed_id ) );
+				return $content;
+			}
+		);
+
+		$_POST = array(
+			'contact-form-id'   => (string) $requested_id,
+			'contact-form-hash' => 'abcdef',
+		);
+		Contact_Form_Plugin::init()->process_form_submission();
+		$wp_query = $main_query;
+
+		$this->assertSame( $current_id, $post->ID );
+		$this->assertSame( 'Current page.', get_the_content() );
+	}
+
+	/**
+	 * A submission without a token reaches only the forms the requested post shows the visitor.
+	 *
+	 * @dataProvider data_provider_form_position
+	 *
+	 * @param string $content  The post content, where GATE marks the end of what the visitor may see.
+	 * @param string $expected The expected result code; check_spam means the form accepted the submission.
+	 */
+	#[DataProvider( 'data_provider_form_position' )]
+	public function test_process_form_without_jwt_respects_gated_content( $content, $expected ) {
+		global $post, $page;
+
+		wp_set_current_user( 0 );
+		$requested_id = $this->create_published_post( $content );
+		add_filter( 'jetpack_contact_form_is_spam', array( $this, 'return_error_for_test' ) );
+
+		// The form as a visitor with access loaded it.
+		$post                        = get_post( $requested_id );
+		$page                        = 1;
+		Contact_Form::$forms         = array();
+		Contact_Form::$forms_context = array();
+		apply_filters( 'the_content', $content );
+		$hash = array_key_first( Contact_Form::$forms );
+
+		Contact_Form::$forms         = array();
+		Contact_Form::$forms_context = array();
+		$post                        = null;
+		$page                        = null;
+		add_filter(
+			'the_content',
+			function ( $content ) use ( $requested_id ) {
+				return get_the_ID() === $requested_id ? strstr( $content, 'GATE', true ) : $content;
+			},
+			8
+		);
+
+		$_POST  = array(
+			'contact-form-id'       => (string) $requested_id,
+			'contact-form-hash'     => $hash,
+			"g{$requested_id}-name" => 'Test User',
+		);
+		$result = Contact_Form_Plugin::init()->process_form_submission();
+
+		$this->assertSame( $expected, $result->get_error_code() );
+	}
+
+	/**
+	 * Data provider for test_process_form_without_jwt_respects_gated_content.
+	 *
+	 * @return array
+	 */
+	public static function data_provider_form_position() {
+		$form = '[contact-form][contact-field label=Name type=name /][/contact-form]';
+
+		return array(
+			'form above the gate' => array( $form . 'GATE', 'check_spam' ),
+			'form below the gate' => array( 'GATE' . $form, 'form_not_found' ),
+		);
+	}
+
+	/**
+	 * Create a published post.
+	 *
+	 * @param string $content The post content.
+	 * @return int The post ID.
+	 */
+	private function create_published_post( $content ) {
+		return wp_insert_post(
+			array(
+				'post_title'   => 'Test post',
+				'post_content' => $content,
+				'post_status'  => 'publish',
+			)
+		);
+	}
+
 	public function test_process_form_with_deleted_parent_post() {
 		$post_id = $this->setup_token_test( null, 'Test User' );
 

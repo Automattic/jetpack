@@ -7,6 +7,9 @@
 
 // phpcs:disable VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
 
+use Automattic\Jetpack\Connection\Manager as Connection_Manager;
+use Automattic\Jetpack\Waf\Brute_Force_Protection\Brute_Force_Protection;
+
 /**
  * Clear cache after other post process actions are complete.
  *
@@ -504,6 +507,42 @@ function wpcomsh_woa_post_process_activate_jetpack_modules( $args, $assoc_args )
 	}
 }
 
-// Add this action for all three operation types to ensure modules are always activated
 add_action( 'wpcomsh_woa_post_transfer', 'wpcomsh_woa_post_process_activate_jetpack_modules', 10, 2 );
 add_action( 'wpcomsh_woa_post_reset', 'wpcomsh_woa_post_process_activate_jetpack_modules', 10, 2 );
+
+/**
+ * Request a Login Protection key after Atomic seeds the active module list.
+ */
+function wpcomsh_woa_post_process_ensure_protect_key() {
+	try {
+		if ( ! ( is_plugin_active( 'jetpack/jetpack.php' ) || is_plugin_active( 'jetpack-dev/jetpack.php' ) )
+			|| is_plugin_active( 'bruteprotect/bruteprotect.php' )
+			// @phan-suppress-next-line PhanUndeclaredClassReference -- The WAF class is supplied by Jetpack.
+			|| ! is_callable( array( Brute_Force_Protection::class, 'instance' ) )
+			|| ! ( new Connection_Manager() )->is_connected()
+			|| ! in_array( 'protect', (array) get_option( 'jetpack_active_modules' ), true ) ) {
+			return;
+		}
+
+		// @phan-suppress-next-line PhanUndeclaredClassMethod -- The Jetpack WAF factory was checked above.
+		$protect = Brute_Force_Protection::instance();
+		if ( ! is_callable( array( $protect, 'get_protect_key' ) ) || get_site_option( 'jetpack_protect_key' ) ) {
+			return;
+		}
+
+		$protect->get_protect_key();
+		if ( get_site_option( 'jetpack_protect_key' ) ) {
+			return;
+		}
+		$reason = 'key-not-stored';
+	} catch ( Throwable ) {
+		$reason = 'provisioning-threw';
+	}
+
+	$message = 'Failed to provision a Jetpack Login Protection key after site setup.';
+	WP_CLI::warning( $message );
+	WPCOMSH_Log::unsafe_direct_log( 'wp wpcomsh: ' . $message, array( 'reason' => $reason ) );
+}
+// Request the key before another callback can end the CLI command.
+add_action( 'wpcomsh_woa_post_transfer', 'wpcomsh_woa_post_process_ensure_protect_key', 5 );
+add_action( 'wpcomsh_woa_post_reset', 'wpcomsh_woa_post_process_ensure_protect_key', 5 );

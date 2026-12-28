@@ -194,4 +194,19 @@ describe( 'generateApiQueryString', () => {
 
 		expect( queryString ).not.toContain( 'highlight_filter_stopwords' );
 	} );
+
+	test.each( [
+		[ 'sends no group_id for the current site', { group_id: '__NO_GROUP__' }, null ],
+		[ 'sends the group_id for a wider group', { group_id: 'hub' }, 'hub' ],
+	] )( '%s', ( _, staticFilters, expected ) => {
+		const queryString = generateApiQueryString( {
+			aggregations: {},
+			filter: {},
+			staticFilters,
+			query: 'roadmap',
+			sort: 'relevance',
+		} );
+
+		expect( new URLSearchParams( queryString ).get( 'group_id' ) ).toBe( expected );
+	} );
 } );

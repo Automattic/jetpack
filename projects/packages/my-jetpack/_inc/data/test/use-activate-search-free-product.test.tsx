@@ -97,6 +97,31 @@ describe( 'useActivateSearchFreeProduct', () => {
 		expect( sendToCheckout ).not.toHaveBeenCalled();
 	} );
 
+	it.each( [
+		[ 'reports a grant', true ],
+		[ 'falls back to checkout', false ],
+	] )( '%s that settles after the component unmounts', async ( _name, granted ) => {
+		let settle: () => void = () => undefined;
+		mockApiFetch.mockReturnValue(
+			new Promise( ( resolve, reject ) => {
+				settle = () => ( granted ? resolve( { success: true } ) : reject( {} ) );
+			} )
+		);
+		const onSuccess = jest.fn();
+		const onError = jest.fn();
+
+		const { result, unmount } = renderActivateHook();
+		act( () => result.current.run( { onSuccess, onError } ) );
+		await flushPromises();
+		unmount();
+		settle();
+
+		await waitFor( () =>
+			expect( granted ? onSuccess : sendToCheckout ).toHaveBeenCalledTimes( 1 )
+		);
+		expect( onError ).toHaveBeenCalledTimes( granted ? 0 : 1 );
+	} );
+
 	it( 'retries once when WordPress.com is already granting the product', async () => {
 		jest.useFakeTimers();
 		mockApiFetch
@@ -112,11 +137,14 @@ describe( 'useActivateSearchFreeProduct', () => {
 		const { result } = renderActivateHook();
 		act( () => result.current.run( { onSuccess } ) );
 
-		await flushPromises();
-		act( () => jest.runOnlyPendingTimers() );
-		await flushPromises();
+		await act( () => jest.advanceTimersByTimeAsync( 1000 ) );
+		// Still pending through the wait, or a second click would start a second grant.
+		expect( mockApiFetch ).toHaveBeenCalledTimes( 1 );
+		expect( result.current.isPending ).toBe( true );
 
+		await act( () => jest.advanceTimersByTimeAsync( 1000 ) );
 		expect( mockApiFetch ).toHaveBeenCalledTimes( 2 );
+		expect( onSuccess ).toHaveBeenCalledTimes( 1 );
 		expect( createErrorNotice ).not.toHaveBeenCalled();
 		jest.useRealTimers();
 	} );

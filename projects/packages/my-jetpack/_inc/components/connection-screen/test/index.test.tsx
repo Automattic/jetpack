@@ -28,6 +28,13 @@ jest.mock(
 	() => () => 'admin.php?page=my-jetpack'
 );
 jest.mock( '../../close-link', () => () => null );
+const mockTrackingCallback = jest.fn();
+jest.mock( '../../../hooks/use-connection-error-tracking', () => ( {
+	useMyJetpackConnectionTracking: () => ( {
+		trackingCallback: mockTrackingCallback,
+		trackingContext: 'my-jetpack',
+	} ),
+} ) );
 
 const renderedFrom = () => mockConnectScreen.mock.lastCall[ 0 ].from;
 
@@ -84,6 +91,16 @@ describe( 'ConnectionScreen', () => {
 		expect( mockConnectScreen.mock.lastCall[ 0 ] ).toMatchObject( {
 			from: 'my_jetpack_header',
 			skipPricingPage: true,
+		} );
+	} );
+
+	it( 'reports registration failures as the My Jetpack connection screen', () => {
+		render( <ConnectionScreen /> );
+
+		expect( mockConnectScreen.mock.lastCall[ 0 ] ).toMatchObject( {
+			trackingCallback: mockTrackingCallback,
+			trackingContext: 'my-jetpack',
+			trackingPlacement: 'connection_screen',
 		} );
 	} );
 } );

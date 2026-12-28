@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.10.3] - 2026-12-18
+### Fixed
+- Page Cache: Fix expired cache files piling up on some servers. [#56340]
+
+## [4.10.2] - 2026-12-17
+### Fixed
+- Admin shell: Open the Boost dashboard, not Getting Started, when you switch to Boost from another Jetpack dashboard after buying a plan that includes Boost. [#56226]
+- Critical CSS: Keep serving manual Critical CSS after a site's first upgrade from the free plan, until automatic Critical CSS is turned on, without offering an upgrade. [#56226]
+- Dashboard: Load the Boost page faster on plans that include priority support, by skipping the plan features lookup when the plan hasn't changed. [#56226]
+- Fix an error that prevented deleting Jetpack Boost while WooCommerce was active. [#56211]
+
+## [4.10.1] - 2026-12-15
+### Security
+- Concatenate JS/CSS: Fix combined CSS and JavaScript files failing to load on some servers after the check for how to serve them passed by mistake.
+- Page Cache: Improve how debug log files are written. [#56186]
+
+### Fixed
+- Activity Log: Fix a loop that could flood the database with writes when the Activity Log is first switched on. [#54756]
+- Activity Log: Fix an issue that could prevent deleting Boost or turn Activity Log back on during removal. [#56156]
+- Concatenate JS: Fix script errors that could stop features from loading, such as the WooCommerce Checkout block. [#55999]
+
 ## [4.10.0] - 2026-12-07
 ### Security
 - Page Cache: Fix how a refreshed cached page is restored.
@@ -1186,6 +1207,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - First public alpha release
 
+[4.10.3]: https://github.com/Automattic/jetpack-boost-production/compare/4.10.2...4.10.3
+[4.10.2]: https://github.com/Automattic/jetpack-boost-production/compare/4.10.1...4.10.2
+[4.10.1]: https://github.com/Automattic/jetpack-boost-production/compare/4.10.0...4.10.1
 [4.10.0]: https://github.com/Automattic/jetpack-boost-production/compare/4.10.0-beta...4.10.0
 [4.9.0]: https://github.com/Automattic/jetpack-boost-production/compare/4.8.2...4.9.0
 [4.8.2]: https://github.com/Automattic/jetpack-boost-production/compare/4.8.1...4.8.2

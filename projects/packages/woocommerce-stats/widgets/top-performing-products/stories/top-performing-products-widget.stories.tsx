@@ -8,6 +8,7 @@ import {
 	WidgetDashboardWithWidget as WidgetDashboardWithWidgetStory,
 	widgetDashboardWithWidgetArgTypes,
 	withinWidgetCanvas,
+	withMockedSite,
 	withStoryRouter,
 	withWidgetCanvas,
 	WOO_REPORT_PATHS,
@@ -84,7 +85,8 @@ function TopPerformingProductsDashboardStory( {
 const meta = {
 	title: 'Packages/WooCommerce Stats/Widgets/TopPerformingProducts',
 	component: TopPerformingProductsRender,
-	tags: [ 'autodocs' ],
+	tags: [ 'autodocs', 'mocked-site' ],
+	beforeEach: withMockedSite,
 	argTypes: storyControlArgTypes,
 	parameters: {
 		docs: {

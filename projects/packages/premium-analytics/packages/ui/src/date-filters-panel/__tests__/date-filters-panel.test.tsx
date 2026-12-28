@@ -244,9 +244,12 @@ describe( 'DateFiltersPanel', () => {
 					lockedIntervals: [],
 					upsell: {
 						description: 'Upgrade to see more.',
-						supportUrl: 'https://example.com/help',
-						upgradeUrl: 'https://example.com/plans',
-						onUpgradeClick,
+						linkUrl: 'https://example.com/help',
+						action: {
+							label: 'Upgrade',
+							url: 'https://example.com/plans',
+							onClick: onUpgradeClick,
+						},
 					},
 				} }
 			>
@@ -287,9 +290,12 @@ describe( 'DateFiltersPanel', () => {
 					lockedIntervals: [ 'week' ],
 					intervalUpsell: {
 						description: 'Group your charts by week.',
-						supportUrl: '',
-						upgradeUrl: 'https://example.com/plans',
-						onUpgradeClick,
+						linkUrl: '',
+						action: {
+							label: 'Upgrade',
+							url: 'https://example.com/plans',
+							onClick: onUpgradeClick,
+						},
 					},
 				} }
 			>

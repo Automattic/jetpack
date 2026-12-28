@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import apiFetch from '@wordpress/api-fetch';
+import { queueActivationRequest } from '../../../../data/queue-activation-request';
 import {
 	clearRequestedSwitch,
 	pluginSwitchKey,
@@ -9,7 +10,12 @@ import {
 import { reloadPage } from '../../../../utils/reload-page';
 import { useFeatureStates } from '../feature-state';
 import { useBulkFeatureSwitch } from '../use-bulk-feature-switch';
-import { useFeaturePlugin, useInstallError, useMainFeatures } from '../use-main-features';
+import {
+	QUERY_KEY as FEATURES_KEY,
+	useFeaturePlugin,
+	useInstallError,
+	useMainFeatures,
+} from '../use-main-features';
 import type { ReactNode } from 'react';
 
 jest.mock( '@wordpress/api-fetch' );
@@ -453,6 +459,48 @@ describe( 'useFeaturePlugin', () => {
 
 		await act( async () => settleModules() );
 		await waitFor( () => expect( result.current.bulk.isRunning ).toBe( false ) );
+	} );
+
+	it.each( [
+		[ 'a plugin switch', 'plugin' ],
+		[ 'a bulk switch', 'bulk' ],
+	] )( 'drops a read started by a request queued ahead of %s', async ( _, kind ) => {
+		let finishRead!: ( state: MainFeaturesState ) => void;
+		mockApiFetch.mockImplementation( ( { method }: { method?: string } ) => {
+			if ( method !== 'POST' ) {
+				return new Promise( resolve => ( finishRead = resolve ) );
+			}
+			return Promise.resolve( kind === 'bulk' ? { state: akismetOff, failed: [] } : akismetOff );
+		} );
+		const client = new QueryClient();
+		client.setQueryData( FEATURES_KEY, pageState );
+		const { result } = renderHook(
+			() => ( {
+				states: useFeatureStates( useMainFeatures() ).states,
+				plugin: useFeaturePlugin( 'akismet', 'Akismet' ),
+				bulk: useBulkFeatureSwitch(),
+			} ),
+			{ wrapper: wrapper( client ) }
+		);
+		let release!: () => void;
+		queueActivationRequest( () => new Promise< void >( resolve => ( release = resolve ) ) );
+		queueActivationRequest( async () => {
+			client.invalidateQueries( { queryKey: FEATURES_KEY } );
+		} );
+
+		await act( async () => {
+			const switching: Promise< unknown > =
+				kind === 'bulk'
+					? result.current.bulk.run( result.current.states.slice( 0, 1 ), false )
+					: result.current.plugin.run( 'deactivate' );
+			// Let anything the click does at once happen before the queue moves on.
+			await new Promise( resolve => setTimeout( resolve ) );
+			release();
+			await switching;
+			finishRead( pageState );
+		} );
+
+		expect( client.getQueryData( FEATURES_KEY ) ).toEqual( akismetOff );
 	} );
 
 	it( 'leaves a feature that is still being switched alone when another answers', async () => {

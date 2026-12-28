@@ -9,6 +9,13 @@ use WorDBless\BaseTestCase;
  * Tests for the Password_Detection class.
  */
 class Password_Detection_Test extends BaseTestCase {
+	/**
+	 * The redirects made by submit_code().
+	 *
+	 * @var string[]
+	 */
+	private $redirects = array();
+
 	public function test_login_form_password_detection_does_not_ask_validation_service_if_user_doesnt_require_protection(): void {
 		$validation_service_mock = $this->createMock( Validation_Service::class );
 		$validation_service_mock->expects( $this->never() )
@@ -338,58 +345,36 @@ class Password_Detection_Test extends BaseTestCase {
 	 * @param int $failed_attempts Wrong codes entered before the correct one.
 	 */
 	#[DataProvider( 'failed_attempts_below_limit_data_provider' )]
-	public function test_render_page_checks_2fa_code_successfully( int $failed_attempts ): void {
-		$_GET['token']            = 'my_cool_token';
-		$_POST['verify']          = '1';
-		$_POST['user_input']      = '123456';
-		$_POST['_wpnonce_verify'] = wp_create_nonce( 'verify_action' );
+	public function test_render_page_sends_a_correct_code_back_to_the_login_page( int $failed_attempts ): void {
+		$this->store_code( '123456' );
+		set_transient( Config::PREFIX . '_failed_attempts_my_cool_token_123456', $failed_attempts );
+		set_site_transient( Config::PREFIX . '_failed_attempts_user_123', $failed_attempts );
 
+		$this->assertTrue( $this->submit_code( '123456' ) );
+		$this->assertFalse( get_transient( Config::PREFIX . '_my_cool_token' ), 'The code should be used up.' );
+		$this->assertFalse( get_transient( Config::PREFIX . '_failed_attempts_my_cool_token_123456' ) );
+		$this->assertSame( $failed_attempts, get_site_transient( Config::PREFIX . '_failed_attempts_user_123' ), 'The user counter should wait for the login.' );
+		$this->assertIsArray( get_transient( Config::PREFIX . '_verified_login_123' ) );
+	}
+
+	public function test_render_page_carries_the_original_login_request_to_the_login_page(): void {
 		set_transient(
 			Config::PREFIX . '_my_cool_token',
 			array(
-				'user_id'   => 123,
-				'auth_code' => '123456',
+				'user_id'       => 123,
+				'auth_code'     => '123456',
+				'requests'      => 1,
+				'redirect_to'   => 'http://example.org/wp-admin/post.php?post=1&action=edit',
+				'interim_login' => true,
 			)
 		);
-		set_transient( Config::PREFIX . '_failed_attempts_my_cool_token_123456', $failed_attempts );
-		set_site_transient( Config::PREFIX . '_failed_attempts_user_123', $failed_attempts );
-		set_site_transient( Email_Service::get_user_email_count_key( 123 ), 2 );
 
-		$user            = new \WP_User();
-		$user->ID        = 123;
-		$user->user_pass = 'pw';
-		$user->add_cap( 'publish_posts' );
+		$this->submit_code( '123456' );
 
-		$sut = $this->createPartialMock( Password_Detection::class, array( 'load_user', 'render_content' ) );
-		$sut->expects( $this->exactly( 3 ) )
-			->method( 'load_user' )
-			->with( 123 )
-			->willReturn( $user );
-		$sut->expects( $this->once() )
-			->method( 'render_content' )
-			->with( $user, 'my_cool_token' );
-
-		$calls        = 0;
-		$call_counter = function () use ( &$calls ) {
-			++$calls;
-			return false;
-		};
-
-		add_filter( 'send_auth_cookies', $call_counter );
-
-		$sut->render_page();
-
-		remove_filter( 'send_auth_cookies', $call_counter );
-
-		$this->assertSame( 1, $calls, 'send_auth_cookies filter should have been called once' );
-		$this->assertFalse( get_transient( Config::PREFIX . '_failed_attempts_my_cool_token_123456' ) );
-		$this->assertFalse( get_site_transient( Config::PREFIX . '_failed_attempts_user_123' ) );
-		$this->assertFalse( get_site_transient( Email_Service::get_user_email_count_key( 123 ) ) );
-
-		unset( $_GET['token'] );
-		unset( $_POST['verify'] );
-		unset( $_POST['user_input'] );
-		unset( $_POST['_wpnonce_verify'] );
+		$this->assertSame(
+			'http://example.org/wp-login.php?redirect_to=http%3A%2F%2Fexample.org%2Fwp-admin%2Fpost.php%3Fpost%3D1%26action%3Dedit&account-protection=verified&interim-login=1',
+			$this->redirects[0]
+		);
 	}
 
 	public static function failed_attempts_below_limit_data_provider(): array {
@@ -585,41 +570,6 @@ class Password_Detection_Test extends BaseTestCase {
 		);
 	}
 
-	public function test_render_content_links_to_the_users_dashboard_after_verification(): void {
-		set_transient(
-			Config::PREFIX . '_success_123',
-			array(
-				'code'    => 'auth_code_success',
-				'message' => 'Verified.',
-			)
-		);
-
-		$dashboard_url = static function ( $url, $user_id, $path ) {
-			return "http://example.org/site-two/wp-admin/{$path}?user={$user_id}";
-		};
-		add_filter( 'user_dashboard_url', $dashboard_url, 10, 3 );
-
-		$user             = new \WP_User();
-		$user->ID         = 123;
-		$user->user_email = 'john.doe@example.com';
-
-		$sut = $this->getMockBuilder( Password_Detection::class )
-			->onlyMethods( array( 'exit' ) )
-			->getMock();
-
-		$sut->expects( $this->once() )
-			->method( 'exit' );
-
-		ob_start();
-		$sut->render_content( $user, 'my_cool_token' );
-		$output = ob_get_clean();
-
-		remove_filter( 'user_dashboard_url', $dashboard_url, 10 );
-
-		$this->assertStringContainsString( 'href="http://example.org/site-two/wp-admin/profile.php#password?user=123"', $output );
-		$this->assertStringContainsString( 'href="http://example.org/site-two/wp-admin/?user=123"', $output );
-	}
-
 	public function test_render_content_shows_transient_error_if_set(): void {
 		$error = array(
 			'code'    => 'error',
@@ -684,13 +634,13 @@ class Password_Detection_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Submit a code on the verification page of user 123 and count the logins it causes.
+	 * Submit a code on the verification page of user 123.
 	 *
 	 * @param string $code       The submitted code.
 	 * @param bool   $lock_taken Whether the attempt lock can be taken.
-	 * @return int
+	 * @return bool Whether the code was accepted.
 	 */
-	private function submit_code( string $code, bool $lock_taken = true ): int {
+	private function submit_code( string $code, bool $lock_taken = true ): bool {
 		$_GET['token']            = 'my_cool_token';
 		$_POST['verify']          = '1';
 		$_POST['user_input']      = $code;
@@ -701,26 +651,27 @@ class Password_Detection_Test extends BaseTestCase {
 		$user->user_pass = 'pw';
 		$user->add_cap( 'publish_posts' );
 
-		$sut = $this->createPartialMock( Password_Detection::class, array( 'load_user', 'render_content', 'acquire_attempt_lock', 'release_attempt_lock' ) );
+		$sut = $this->createPartialMock( Password_Detection::class, array( 'load_user', 'render_content', 'redirect_and_exit', 'set_verified_login_cookie', 'acquire_attempt_lock', 'release_attempt_lock' ) );
 		$sut->method( 'load_user' )->willReturn( $user );
-		$sut->expects( $this->once() )->method( 'render_content' );
 		$sut->method( 'acquire_attempt_lock' )->willReturn( $lock_taken );
 		$sut->expects( $this->exactly( $lock_taken ? 1 : 0 ) )->method( 'release_attempt_lock' );
-
-		$logins        = 0;
-		$login_counter = function () use ( &$logins ) {
-			++$logins;
-			return false;
-		};
-		add_filter( 'send_auth_cookies', $login_counter );
+		$redirects = array();
+		$sut->method( 'redirect_and_exit' )->willReturnCallback(
+			function ( $url ) use ( &$redirects ) {
+				$redirects[] = $url;
+			}
+		);
 		delete_transient( Config::PREFIX . '_error_123' );
 
 		$sut->render_page();
 
-		remove_filter( 'send_auth_cookies', $login_counter );
 		unset( $_GET['token'], $_POST['verify'], $_POST['user_input'], $_POST['_wpnonce_verify'] );
 
-		return $logins;
+		$this->redirects = $redirects;
+		foreach ( $redirects as $redirect ) {
+			$this->assertStringContainsString( 'account-protection=verified', $redirect );
+		}
+		return array() !== $redirects;
 	}
 
 	/**
@@ -747,7 +698,7 @@ class Password_Detection_Test extends BaseTestCase {
 		$this->assertSame( 'auth_code_attempt_limit_exceeded', get_transient( Config::PREFIX . '_error_123' )['code'] );
 		$this->assertSame( 1, get_site_transient( Config::PREFIX . '_failed_attempts_user_123' ) );
 
-		$this->assertSame( 0, $this->submit_code( '123456' ), 'The correct code should not log the user in once the limit is reached.' );
+		$this->assertFalse( $this->submit_code( '123456' ), 'The correct code should not be accepted once the limit is reached.' );
 		$this->assertSame( 'auth_code_attempt_limit_exceeded', get_transient( Config::PREFIX . '_error_123' )['code'] );
 	}
 
@@ -755,13 +706,13 @@ class Password_Detection_Test extends BaseTestCase {
 		set_transient( Config::PREFIX . '_failed_attempts_my_cool_token_123456', Config::PASSWORD_DETECTION_FAILED_ATTEMPT_LIMIT );
 		$this->store_code( '654321' );
 
-		$this->assertSame( 1, $this->submit_code( '654321' ) );
+		$this->assertTrue( $this->submit_code( '654321' ) );
 	}
 
 	public function test_render_page_does_not_check_a_code_while_another_is_being_checked(): void {
 		$this->store_code( '123456' );
 
-		$this->assertSame( 0, $this->submit_code( '123456', false ), 'The correct code should not log the user in without the lock.' );
+		$this->assertFalse( $this->submit_code( '123456', false ), 'The correct code should not be accepted without the lock.' );
 		$this->assertSame( 'auth_code_not_checked', get_transient( Config::PREFIX . '_error_123' )['code'] );
 
 		$this->submit_code( '837467', false );
@@ -984,11 +935,61 @@ class Password_Detection_Test extends BaseTestCase {
 		$this->assertSame( 'email_request_limit_exceeded', get_transient( Config::PREFIX . '_error_1' )['code'] );
 	}
 
+	/**
+	 * @dataProvider provide_wordpress_addresses
+	 *
+	 * @param string $siteurl The WordPress Address, where wp-login.php is.
+	 */
+	#[DataProvider( 'provide_wordpress_addresses' )]
+	public function test_verification_redirect_uses_wordpress_address( string $siteurl ): void {
+		$return_siteurl = static function () use ( $siteurl ) {
+			return $siteurl;
+		};
+		$location       = '';
+		$catch_redirect = static function ( $url ) use ( &$location ) {
+			$location = $url;
+			return false;
+		};
+		add_filter( 'pre_option_siteurl', $return_siteurl );
+		add_filter( 'wp_redirect', $catch_redirect );
+		add_filter( 'check_password', '__return_true' );
+
+		$user            = new \WP_User();
+		$user->ID        = 1;
+		$user->user_pass = 'pw';
+		$user->add_cap( 'publish_posts' );
+
+		$validation_service = $this->createStub( Validation_Service::class );
+		$validation_service->method( 'is_leaked_password' )->willReturn( true );
+		$email_service = $this->createStub( Email_Service::class );
+		$email_service->method( 'generate_auth_code' )->willReturn( '123456' );
+		$email_service->method( 'api_send_auth_email' )->willReturn( true );
+
+		$sut = $this->createPartialMock( Password_Detection::class, array( 'exit' ) );
+		$sut->expects( $this->once() )->method( 'exit' );
+		$sut->__construct( $email_service, $validation_service );
+		$sut->login_form_password_detection( $user, 'pw' );
+
+		remove_filter( 'pre_option_siteurl', $return_siteurl );
+		remove_filter( 'wp_redirect', $catch_redirect );
+		remove_filter( 'check_password', '__return_true' );
+		remove_all_filters( 'allowed_redirect_hosts' );
+
+		$this->assertStringStartsWith( $siteurl . '/wp-login.php?action=password-detection&token=', $location );
+	}
+
+	public static function provide_wordpress_addresses(): array {
+		return array(
+			'subdirectory'   => array( 'http://example.org/test1' ),
+			'different host' => array( 'http://wp.example.org' ),
+		);
+	}
+
 	public function test_render_page_stops_accepting_codes_after_too_many_wrong_tries_for_user(): void {
 		$this->store_code( '123456' );
 		set_site_transient( Config::PREFIX . '_failed_attempts_user_123', Config::PASSWORD_DETECTION_USER_FAILED_ATTEMPT_LIMIT );
 
-		$this->assertSame( 0, $this->submit_code( '123456' ) );
+		$this->assertFalse( $this->submit_code( '123456' ) );
 		$this->assertSame( 'auth_code_user_attempt_limit_exceeded', get_transient( Config::PREFIX . '_error_123' )['code'] );
 	}
 }

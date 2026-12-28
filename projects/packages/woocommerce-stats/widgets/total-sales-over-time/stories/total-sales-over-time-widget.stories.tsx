@@ -8,6 +8,7 @@ import {
 	WidgetDashboardWithWidget as WidgetDashboardWithWidgetStory,
 	widgetDashboardWithWidgetArgTypes,
 	withinWidgetCanvas,
+	withMockedSite,
 	withWidgetCanvas,
 	WOO_REPORT_PATHS,
 	type WidgetDashboardWithWidgetControls,
@@ -91,7 +92,8 @@ function TotalSalesOverTimeDashboardStory( {
 const meta = {
 	title: 'Packages/WooCommerce Stats/Widgets/TotalSalesOverTime',
 	component: TotalSalesOverTimeRender,
-	tags: [ 'autodocs' ],
+	tags: [ 'autodocs', 'mocked-site' ],
+	beforeEach: withMockedSite,
 	argTypes: storyControlArgTypes,
 	parameters: {
 		docs: {
@@ -157,6 +159,14 @@ export const ErrorRetryable: Story = {
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
 	...forceWooReportState( ORDERS_REPORT_PATH, 'error-retryable' ),
+};
+
+export const NeedsConnection: Story = {
+	render: renderTotalSalesOverTimeWidget,
+	args: { withComparison: false, chartType: 'line' },
+	tags: [ '!autodocs' ],
+	decorators: [ withWidgetCanvas ],
+	...forceWooReportState( ORDERS_REPORT_PATH, 'needs-connection' ),
 };
 
 export const WidgetDashboardWithWidget: DashboardStory = {

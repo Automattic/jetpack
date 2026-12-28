@@ -226,6 +226,10 @@ class Waf_Standalone_Bootstrap {
 			if ( ! $wp_filesystem->mkdir( JETPACK_WAF_DIR ) ) {
 				throw new File_System_Exception( 'Failed creating WAF standalone bootstrap file directory: ' . JETPACK_WAF_DIR );
 			}
+			// An earlier bootstrap may have loaded an older runner.
+			if ( method_exists( Waf_Runner::class, 'protect_waf_directory' ) ) {
+				Waf_Runner::protect_waf_directory();
+			}
 		}
 
 		if ( ! $wp_filesystem->put_contents( $bootstrap_file, $code ) ) {

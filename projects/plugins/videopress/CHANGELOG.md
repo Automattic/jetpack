@@ -4,6 +4,28 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## 4.1 - 2026-12-18
+### Added
+- Add abilities that let AI agents read and update videos, set posters, and read and change the VideoPress settings. [#56243]
+
+### Changed
+- Admin menu: Draw a smaller Jetpack menu icon on WordPress 7.2 and later, so it sits better beside the new line icons, and center it vertically in the folded and mobile menus. [#55594]
+- Connection: Let any connected administrator transfer connection ownership, not only the current owner. [#55900]
+- My Jetpack: Compare free and paid Social features alongside Jetpack Pro when available. [#56157]
+- Readme: the free plan has 5 videos and 1 GB. [#56093]
+- Update dependencies. [#56045]
+- Update package dependencies. [#55217]
+
+### Fixed
+- Connection: Improve the security of requests to WordPress.com. [#56328]
+- My Jetpack: Keep the "Popular upgrade" label white when other styles change paragraph colors. [#56154]
+- My Jetpack: Show an error with a Reload button when the Overview can't load the site's features. [#56182]
+- My Jetpack: Show consistent discount percentages and billing periods when comparing upgrade offers. [#56254]
+- Only show the "finish your video upload" notice when someone tries to save or publish during an upload, and stop "Save draft" from saving the post before the video is uploaded. [#56262]
+- Private videos: Count a video as part of a page only when the page itself displays it. [#56328]
+- Private videos: Harden Paid Content plan checks. [#56328]
+- Save a video's rating on the site when its details had no rating before. [#56243]
+
 ## 4.0 - 2026-12-10
 ### Added
 - Connection: Tell administrators when the connection owner is no longer an administrator, and let them take over the connection where the site allows it. [#55726]

@@ -96,8 +96,10 @@ it( 'waits for modules and ignores image guide and object ordering in refresh co
 	expect( fetchMock ).not.toHaveBeenCalled();
 } );
 
-it( 'selects available cloud CSS over local CSS and gates generation requests offline', () => {
-	const { result, rerender } = renderHook( useScoreRefreshState, {
+it( 'waits for manual Critical CSS generation while Cloud CSS is available but off', async () => {
+	window.jetpack_boost_ds!.critical_css_state = { nonce: 'css-nonce', value: undefined };
+	fetchMock.mockResolvedValue( { status: 'success', JSON: { status: 'pending', updated: 1 } } );
+	const { result } = renderHook( useScoreRefreshState, {
 		wrapper,
 		initialProps: {
 			cloud_css: { active: false, available: true },
@@ -105,13 +107,26 @@ it( 'selects available cloud CSS over local CSS and gates generation requests of
 			lcp: { active: false, available: true },
 		},
 	} );
-	expect( result.current.isPending ).toBe( false );
-	expect( fetchMock ).not.toHaveBeenCalled();
+	expect( result.current.isPending ).toBe( true );
+	await waitFor( () => expect( fetchMock ).toHaveBeenCalledTimes( 1 ) );
+	await waitFor( () => expect( result.current.config ).toBeDefined() );
+	await act( async () => {
+		queryClient.setQueryData( [ 'critical_css_state' ], { status: 'generated', updated: 2 } );
+	} );
+	await waitFor( () => expect( result.current.isPending ).toBe( false ) );
+	expect( JSON.parse( result.current.config! )[ 1 ] ).toBe( 2 );
+} );
+
+it( 'stays pending and does not request generation state on an offline site', () => {
 	Object.defineProperty( globalThis, 'Jetpack_Boost', { value: { site: { online: false } } } );
-	rerender( {
-		cloud_css: { active: false, available: false },
-		critical_css: { active: true, available: true },
-		lcp: { active: true, available: true },
+	window.jetpack_boost_ds!.critical_css_state = { nonce: 'css-nonce', value: undefined };
+	const { result } = renderHook( useScoreRefreshState, {
+		wrapper,
+		initialProps: {
+			cloud_css: { active: false, available: false },
+			critical_css: { active: true, available: true },
+			lcp: { active: true, available: true },
+		},
 	} );
 	expect( result.current ).toEqual( { config: undefined, isPending: true } );
 	expect( fetchMock ).not.toHaveBeenCalled();

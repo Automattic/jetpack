@@ -92,7 +92,7 @@ Playwright runs headless by default (i.e. browser is not visible). When developi
 pnpm test:run --ui
 ```
 
-To run in debug mode, use the `--debug` flag. Debug mode uses a headed browser and opens the [Playwright inspector](https://playwright.dev/docs/inspector/).
+To run in debug mode, use the `--debug` flag. Debug mode uses a headed browser and opens the [Playwright inspector](https://playwright.dev/docs/debug#playwright-inspector).
 
 ```bash
 pnpm test:run --debug

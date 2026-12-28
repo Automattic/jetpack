@@ -30,6 +30,38 @@ export type BaseReportParams = {
 	date_type?: DateType;
 };
 
+/**
+ * What a report shows in place of its data.
+ */
+export type ReportMessage = {
+	/**
+	 * Names the icon, as `jpa/lock`.
+	 */
+	icon?: string;
+
+	/**
+	 * A few words beside the icon.
+	 */
+	title?: string;
+
+	/**
+	 * A word or two in a badge.
+	 */
+	badge?: string;
+
+	/**
+	 * Why the data is not shown.
+	 */
+	description: string;
+
+	/**
+	 * One action under the description.
+	 */
+	action?:
+		| { label: string; href: string; openInNewTab?: boolean }
+		| { label: string; onClick: () => void };
+};
+
 /** The report params of the dashboard, as far as the store reports read them. */
 export type ReportParams = BaseReportParams & {
 	compare_from?: string;

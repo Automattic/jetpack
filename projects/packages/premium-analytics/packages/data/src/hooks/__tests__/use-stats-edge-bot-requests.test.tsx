@@ -96,8 +96,7 @@ describe( 'useStatsEdgeBotRequests', () => {
 		expect( result.current.primary.data ).toBeUndefined();
 	} );
 
-	it( 'leaves the days the rollup has no rows for yet out of the comparison period too', () => {
-		// The rollup has no rows for 25 and 26 Nov yet, and 90 days is past what the raw table serves.
+	it( 'asks for the comparison period as chosen, since the endpoint has every day up to today', () => {
 		jest.useFakeTimers().setSystemTime( new Date( '2026-11-26T12:00:00Z' ) );
 
 		renderHook(
@@ -118,7 +117,7 @@ describe( 'useStatsEdgeBotRequests', () => {
 			.findAll()
 			.map( query => query.queryKey[ 5 ] as { start?: string; end?: string } );
 		expect( requested ).toContainEqual(
-			expect.objectContaining( { start: '2026-05-31', end: '2026-08-27' } )
+			expect.objectContaining( { start: '2026-05-31', end: '2026-08-29' } )
 		);
 	} );
 } );

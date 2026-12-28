@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { decodeEntities } from '@wordpress/html-entities';
 import { __, _n, _x, sprintf } from '@wordpress/i18n';
 import { ButtonLink, Notice, Stack } from '@wordpress/ui';
+import { AgentTeaserBanner, type AgentTeaserOffer } from '../agent-teaser/agent-teaser-banner.tsx';
 import { DifmOfferBanner, type DifmOffer } from '../difm-offer/difm-offer-banner.tsx';
 import { createAboutPage } from '../lib/about-page.ts';
 import { fireConfetti } from '../lib/confetti.ts';
@@ -11,6 +12,7 @@ import { createContactPage } from '../lib/contact-page.ts';
 import { createEventsPage } from '../lib/events-page.ts';
 import { createFirstPostDraft } from '../lib/first-post.ts';
 import { createGalleryPage } from '../lib/gallery-page.ts';
+import { readPath } from '../lib/orchestration.ts';
 import { createPortfolioPiece } from '../lib/portfolio-piece.ts';
 import {
 	contextFromInferred,
@@ -146,6 +148,10 @@ export function TailoredList( {
 	const [ usePublishCopy, setUsePublishCopy ] = useState(
 		() => initialData?.use_publish_copy ?? false
 	);
+	// The WordPress Agent banner under the task list; null when the server withholds it or the user dismisses it.
+	const [ agentTeaser, setAgentTeaser ] = useState< AgentTeaserOffer | null >(
+		() => initialData?.agent_teaser ?? null
+	);
 	// Set once the server latches the list as done (here or elsewhere): celebrate, then hand off to the Dashboard.
 	const [ allDone, setAllDone ] = useState( false );
 
@@ -163,6 +169,7 @@ export function TailoredList( {
 			setOutput( initialData.ai_output?.payload ?? null );
 			setDifmOffer( initialData.difm_offer ?? null );
 			setUsePublishCopy( initialData.use_publish_copy ?? false );
+			setAgentTeaser( initialData.agent_teaser ?? null );
 			if ( initialData.site ) {
 				setSiteUrl( initialData.site.url ?? null );
 				setSiteTitle( initialData.site.title ?? null );
@@ -185,7 +192,7 @@ export function TailoredList( {
 
 			let data: LaunchpadData | null = null;
 			try {
-				data = await apiFetch< LaunchpadData >( { path: '/wpcom/v2/ai-launchpad' } );
+				data = await apiFetch< LaunchpadData >( { path: readPath( '' ) } );
 			} catch {
 				// Read failed; fall back to the in-memory result below.
 			}
@@ -203,6 +210,7 @@ export function TailoredList( {
 			}
 			setDifmOffer( data?.difm_offer ?? null );
 			setUsePublishCopy( data?.use_publish_copy ?? false );
+			setAgentTeaser( data?.agent_teaser ?? null );
 
 			let nextOutput: TailoredOutput | null = null;
 			let nextTasks: EnrichedTask[] = [];
@@ -523,6 +531,9 @@ export function TailoredList( {
 				) }
 				{ difmOffer && ! allDone && (
 					<DifmOfferBanner offer={ difmOffer } onDismiss={ () => setDifmOffer( null ) } />
+				) }
+				{ agentTeaser && ! allDone && (
+					<AgentTeaserBanner offer={ agentTeaser } onDismiss={ () => setAgentTeaser( null ) } />
 				) }
 			</Stack>
 		</Layout>

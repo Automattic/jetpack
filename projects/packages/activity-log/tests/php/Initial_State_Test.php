@@ -9,6 +9,7 @@ namespace Automattic\Jetpack\Activity_Log;
 
 use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Status\Cache as Status_Cache;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class Initial_State_Test extends TestCase {
@@ -118,5 +119,33 @@ class Initial_State_Test extends TestCase {
 		);
 
 		$this->assertSame( $template, $this->get_rendered_state()['jetpackStatus']['backupUrlTemplate'] );
+	}
+
+	/**
+	 * @dataProvider provide_can_restore_cases
+	 */
+	#[DataProvider( 'provide_can_restore_cases' )]
+	public function test_can_restore_needs_self_serve_backups_on_wordpress_com( $host, $features, $expected ) {
+		require_once __DIR__ . '/mocks/wpcom-features-mock.php';
+		if ( 'simple' === $host ) {
+			Constants::set_constant( 'IS_WPCOM', true );
+		} elseif ( 'atomic' === $host ) {
+			Constants::set_constant( 'ATOMIC_SITE_ID', 1 );
+			Constants::set_constant( 'ATOMIC_CLIENT_ID', 2 );
+			Constants::set_constant( 'WPCOMSH__PLUGIN_FILE', '/wpcomsh/wpcomsh.php' );
+		}
+		Status_Cache::clear();
+		$GLOBALS['activity_log_test_wpcom_features'] = $features;
+
+		$this->assertSame( $expected, $this->get_rendered_state()['jetpackStatus']['canRestore'] );
+	}
+
+	public static function provide_can_restore_cases() {
+		return array(
+			'self-hosted'                 => array( 'self-hosted', array(), true ),
+			'atomic, Personal or Premium' => array( 'atomic', array( 'backups' ), false ),
+			'atomic, Business'            => array( 'atomic', array( 'backups', 'backups-self-serve' ), true ),
+			'simple, Personal or Premium' => array( 'simple', array( 'backups' ), false ),
+		);
 	}
 }

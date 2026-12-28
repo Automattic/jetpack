@@ -362,13 +362,15 @@ class AI_Launchpad_REST_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * A site created public past the no-guidance cutoff has no launch to do, so its launch task renders completed.
-	 * Runs in a separate process so IS_ATOMIC and the cutoff constant do not leak.
+	 * A site created public from the fixed blog ID on has no launch to do, so its launch task renders completed,
+	 * whatever the no-guidance cutoff says. Runs in a separate process so IS_ATOMIC and the cutoff constant do not
+	 * leak.
 	 *
 	 * @param string      $launch_task_id The persisted launch task id.
 	 * @param string|null $launch_status  The `launch-status` option, or null to leave it unset.
 	 * @param string      $blog_public    The `blog_public` option.
 	 * @param int         $coming_soon    The `wpcom_public_coming_soon` option.
+	 * @param int         $blog_id        The WordPress.com blog ID.
 	 * @param int|null    $cutoff         WPCOM_LAUNCHPAD_NO_GUIDANCE_CUTOFF_BLOG_ID, or null to leave it undefined.
 	 * @param bool        $expected       Whether the launch task renders completed.
 	 * @dataProvider provide_launched_at_creation_states
@@ -378,12 +380,12 @@ class AI_Launchpad_REST_Test extends \WorDBless\BaseTestCase {
 	#[DataProvider( 'provide_launched_at_creation_states' )]
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_launch_task_on_a_site_launched_at_creation( $launch_task_id, $launch_status, $blog_public, $coming_soon, $cutoff, $expected ) {
+	public function test_launch_task_on_a_site_launched_at_creation( $launch_task_id, $launch_status, $blog_public, $coming_soon, $blog_id, $cutoff, $expected ) {
 		define( 'IS_ATOMIC', true );
 		if ( null !== $cutoff ) {
 			define( 'WPCOM_LAUNCHPAD_NO_GUIDANCE_CUTOFF_BLOG_ID', $cutoff );
 		}
-		update_option( 'jetpack_options', array( 'id' => 200 ) );
+		update_option( 'jetpack_options', array( 'id' => $blog_id ) );
 		update_option( 'blog_public', $blog_public );
 		update_option( 'wpcom_public_coming_soon', $coming_soon );
 		if ( null === $launch_status ) {
@@ -406,14 +408,16 @@ class AI_Launchpad_REST_Test extends \WorDBless\BaseTestCase {
 	 */
 	public static function provide_launched_at_creation_states() {
 		return array(
-			'site_launched, created public' => array( 'site_launched', null, '1', 0, 200, true ),
-			'blog_launched, created public' => array( 'blog_launched', null, '1', 0, 200, true ),
-			'empty launch-status'           => array( 'site_launched', '', '1', 0, 200, true ),
-			'created unlaunched'            => array( 'site_launched', 'unlaunched', '1', 0, 200, false ),
-			'private'                       => array( 'site_launched', null, '-1', 0, 200, false ),
-			'coming soon'                   => array( 'site_launched', null, '0', 1, 200, false ),
-			'created before the cutoff'     => array( 'site_launched', null, '1', 0, 201, false ),
-			'no cutoff defined'             => array( 'site_launched', null, '1', 0, null, false ),
+			'site_launched, created public' => array( 'site_launched', null, '1', 0, 258712000, 258712000, true ),
+			'blog_launched, created public' => array( 'blog_launched', null, '1', 0, 258712000, 258712000, true ),
+			'empty launch-status'           => array( 'site_launched', '', '1', 0, 258712000, 258712000, true ),
+			'created unlaunched'            => array( 'site_launched', 'unlaunched', '1', 0, 258712000, 258712000, false ),
+			'private'                       => array( 'site_launched', null, '-1', 0, 258712000, 258712000, false ),
+			'coming soon'                   => array( 'site_launched', null, '0', 1, 258712000, 258712000, false ),
+			'cutoff moved to 1, older site' => array( 'site_launched', null, '1', 0, 258711999, 1, false ),
+			'cutoff moved to 1, newer site' => array( 'site_launched', null, '1', 0, 258712000, 1, true ),
+			'no cutoff defined, newer site' => array( 'site_launched', null, '1', 0, 258712000, null, true ),
+			'no cutoff defined, older site' => array( 'site_launched', null, '1', 0, 258711999, null, false ),
 		);
 	}
 
@@ -1356,44 +1360,23 @@ class AI_Launchpad_REST_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * On a Simple site, plugin CTAs (the WooCommerce install task's and a catalog task's) lead where its Plugins
-	 * menu does: Add Plugins on Classic, Calypso on Default. Runs in a separate process so IS_WPCOM does not leak.
+	 * On a Simple site, plugin CTAs (the WooCommerce install task's and a catalog task's) lead to Add Plugins.
+	 * Runs in a separate process so IS_WPCOM does not leak.
 	 *
-	 * @param string $admin_interface The `wpcom_admin_interface` option.
-	 * @param string $woocommerce     Expected WooCommerce CTA, with `{add_plugins}` and `{site}` placeholders.
-	 * @param string $custom_plugin   Expected install_custom_plugin CTA, with the same placeholders.
-	 * @dataProvider provide_simple_plugin_ctas
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 */
-	#[DataProvider( 'provide_simple_plugin_ctas' )]
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_get_routes_plugin_ctas_by_admin_interface_on_simple( $admin_interface, $woocommerce, $custom_plugin ) {
+	public function test_get_routes_plugin_ctas_to_add_plugins_on_simple() {
 		define( 'IS_WPCOM', true );
-		update_option( 'wpcom_admin_interface', $admin_interface );
 		$this->seed_ai_output_with_tasks( array( 'install_custom_plugin', 'site_launched' ), 'sell' );
 
 		$paths = $this->rendered_paths();
 
-		$placeholders = array(
-			'{add_plugins}' => admin_url( 'plugins.php?page=wpcom-install-plugin' ),
-			'{site}'        => rawurlencode( wpcom_get_site_slug() ),
-		);
-		$this->assertSame( strtr( $woocommerce, $placeholders ), $paths['install_woocommerce'] );
-		$this->assertSame( strtr( $custom_plugin, $placeholders ), $paths['install_custom_plugin'] );
-	}
-
-	/**
-	 * Admin interfaces and their CTAs for test_get_routes_plugin_ctas_by_admin_interface_on_simple.
-	 *
-	 * @return array
-	 */
-	public static function provide_simple_plugin_ctas() {
-		return array(
-			'Classic' => array( 'wp-admin', '{add_plugins}&s=woocommerce&tab=search&type=term', '{add_plugins}' ),
-			'Default' => array( 'calypso', '/plugins/woocommerce/{site}', '/plugins/{site}#install-plugin' ),
-		);
+		$add_plugins = admin_url( 'plugins.php?page=wpcom-install-plugin' );
+		$this->assertSame( $add_plugins . '&s=woocommerce&tab=search&type=term', $paths['install_woocommerce'] );
+		$this->assertSame( $add_plugins, $paths['install_custom_plugin'] );
 	}
 
 	/**

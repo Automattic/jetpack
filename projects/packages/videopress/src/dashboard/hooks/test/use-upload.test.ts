@@ -284,3 +284,38 @@ it( 'ignores callbacks from a failed attempt after the same upload is retried', 
 	await succeed( 1 );
 	expect( result.current.completedUploads[ id ] ).toBe( '101' );
 } );
+
+it( 'cancels a pending upload so it never starts', async () => {
+	const { result } = renderHook( useUpload, { wrapper: createTestWrapper() } );
+	const first = await start( result );
+	const second = await start( result );
+	act( () => result.current.cancelUpload( second ) );
+	expect( result.current.uploadQueue.map( item => item.id ) ).toEqual( [ first ] );
+	await succeed();
+	expect( mockUploader ).toHaveBeenCalledTimes( 1 );
+	expect( result.current.uploadQueue.map( item => item.id ) ).toEqual( [ first ] );
+} );
+
+it( 'aborts the active transport, drops the item, and starts the next queued upload', async () => {
+	const { result } = renderHook( useUpload, { wrapper: createTestWrapper() } );
+	const first = await start( result );
+	await start( result );
+	const signal = mockUploader.mock.calls[ 0 ][ 0 ].signal as AbortSignal;
+	expect( signal.aborted ).toBe( false );
+	await act( async () => result.current.cancelUpload( first ) );
+	expect( signal.aborted ).toBe( true );
+	expect( result.current.uploadQueue ).toHaveLength( 1 );
+	expect( mockUploader ).toHaveBeenCalledTimes( 2 );
+	// A late success from the cancelled transport must not complete the removed item.
+	await act( async () => callbacks( 0 ).onSuccess( media, file() ) );
+	expect( result.current.completedUploads[ first ] ).toBeUndefined();
+} );
+
+it( 'does not cancel an upload once every byte is sent', async () => {
+	const { result } = renderHook( useUpload, { wrapper: createTestWrapper() } );
+	const id = await start( result );
+	act( () => callbacks().onProgress( 10, 10 ) );
+	act( () => result.current.cancelUpload( id ) );
+	expect( result.current.uploadQueue[ 0 ] ).toMatchObject( { id, progress: 1 } );
+	expect( mockUploader.mock.calls[ 0 ][ 0 ].signal?.aborted ).toBe( false );
+} );

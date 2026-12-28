@@ -12,8 +12,11 @@ import { waitFor } from '../utils/wait-for';
 
 jest.mock( '../utils/wait-for' );
 jest.mock( '@wordpress/api-fetch' );
-jest.mock( '@wordpress/data/build/select' );
-jest.mock( '@wordpress/data/build/dispatch' );
+jest.mock( '@wordpress/data', () => ( {
+	...jest.requireActual( '@wordpress/data' ),
+	select: jest.fn(),
+	dispatch: jest.fn(),
+} ) );
 
 const ANY_CONNECTION_ERROR = Promise.reject( 'Any connection error' );
 

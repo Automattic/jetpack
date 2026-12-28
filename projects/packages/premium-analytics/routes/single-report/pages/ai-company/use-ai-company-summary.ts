@@ -42,8 +42,8 @@ function edgeHistoryParams( siteDay: number ): ReportParams {
 
 /**
  * Resolve an AI company's name and bots from its URL key, over the page's window. A company the window
- * misses is named from the edge history, and one the history misses too (outside the top companies, or
- * newer than the rollup) keeps its key: the widgets show its data either way.
+ * misses is named from the edge history, and one the history misses too (outside the top companies)
+ * keeps its key: the widgets show its data either way.
  *
  * @param companyKey - The company key, as the URL carries it.
  * @return The resolved company summary.

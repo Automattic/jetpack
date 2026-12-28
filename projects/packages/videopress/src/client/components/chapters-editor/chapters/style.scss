@@ -61,6 +61,20 @@ $vp-chapters-warning: var(--vp-warning, #b26200);
 		background: color-mix(in srgb, #{$vp-chapters-accent} 12%, transparent);
 		box-shadow: inset 0 0 0 1px $vp-chapters-accent;
 	}
+
+	// An AI suggestion on offer, dashed like its row in the panel. It leaves
+	// its end edge to the next segment, so neighbors share one boundary.
+	&--suggested {
+		box-sizing: border-box;
+		border: var(--wpds-border-width-xs) dashed var(--wpds-color-stroke-surface-neutral-strong);
+		border-inline-end-width: 0;
+		background: repeating-linear-gradient(135deg, transparent 0 5px, var(--wpds-color-stroke-surface-neutral) 5px 6px);
+		cursor: default;
+
+		&:last-child {
+			border-inline-end-width: var(--wpds-border-width-xs);
+		}
+	}
 }
 
 .vp-chapters__segment-title {
@@ -320,4 +334,53 @@ input[type="text"].vp-chapters__row-title {
 	// the scroll surface) set `visible` on the panel root instead of
 	// reaching into this internal class.
 	overflow-y: var(--vp-chapters-panel-list-overflow, auto);
+}
+
+// AI chapter suggestions: a dashed edge where the creator's own rows have a
+// solid one, so nothing reads as committed until accepted.
+.vp-chapters-suggestions {
+	margin-block-end: var(--wpds-dimension-gap-lg);
+}
+
+.vp-chapters-suggestions__summary {
+	padding: var(--wpds-dimension-padding-md);
+	border: var(--wpds-border-width-xs) solid var(--wpds-color-stroke-surface-neutral);
+	border-radius: var(--wpds-border-radius-lg);
+}
+
+.vp-chapters-suggestions__rows {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.vp-chapters-suggestions__row {
+	margin: 0;
+	padding-block: var(--wpds-dimension-padding-xs);
+	padding-inline: var(--wpds-dimension-padding-sm);
+	border-inline-start: 3px dashed var(--wpds-color-stroke-surface-neutral-strong);
+	background: var(--wpds-color-background-surface-neutral-weak);
+}
+
+// Wraps instead of truncating: the creator reads a title to decide on it.
+.vp-chapters-suggestions__row-text {
+	flex: 1;
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+
+	// Lines the time up with the title above it.
+	.vp-chapters__row-time {
+		padding-inline: var(--wpds-dimension-padding-xs);
+		margin-inline-start: calc(-1 * var(--wpds-dimension-padding-xs));
+	}
+}
+
+// Focused only by script: a ring here would point at nothing to press.
+.vp-chapters-suggestions-root:focus {
+	outline: none;
+}
+
+.vp-chapters-suggestions__empty {
+	margin-inline: auto;
+	padding-block: var(--wpds-dimension-padding-3xl);
 }

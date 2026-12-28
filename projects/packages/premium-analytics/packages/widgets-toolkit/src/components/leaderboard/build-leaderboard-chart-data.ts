@@ -79,6 +79,11 @@ export type LeaderboardRowInput = {
 	 * leave no other row, when it folds in too.
 	 */
 	pinned?: 'end';
+	/**
+	 * Heads a section: a bold row with no bar and no action, whose rows below scale their bars
+	 * against each other, up to the next heading.
+	 */
+	heading?: boolean;
 };
 
 /**
@@ -165,12 +170,15 @@ export function buildLeaderboardChartData(
 
 	return visible.map( row => ( {
 		id: row.id,
-		...buildLeaderboardRow( {
-			label: row.label,
-			media: row.media ?? NO_MEDIA,
-			action: resolveAction( row, detailSearch, drillDown ),
-			variant,
-		} ),
+		// The chart's plain label, which it styles as a heading.
+		...( row.heading
+			? { label: row.label, heading: true }
+			: buildLeaderboardRow( {
+					label: row.label,
+					media: row.media ?? NO_MEDIA,
+					action: resolveAction( row, detailSearch, drillDown ),
+					variant,
+				} ) ),
 		currentValue: row.value,
 		previousValue: row.previousValue,
 		figures: row.figures,

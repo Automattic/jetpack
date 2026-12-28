@@ -7,10 +7,13 @@
 
 namespace Automattic\Jetpack_Boost\Tests\Modules\Optimizations\Lcp;
 
+use Automattic\Jetpack\WP_JS_Data_Sync\Data_Sync;
 use Automattic\Jetpack_Boost\Lib\Storage_Post_Type;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Lcp\Lcp;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Lcp\LCP_Optimize_Bg_Image;
+use Automattic\Jetpack_Boost\Modules\Optimizations\Lcp\LCP_State;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Lcp\LCP_Storage;
+use Automattic\Jetpack_Boost\REST_API\Endpoints\Update_LCP;
 use WorDBless\BaseTestCase;
 
 /**
@@ -36,6 +39,7 @@ class LCP_Storage_Test extends BaseTestCase {
 	public function tear_down() {
 		remove_filter( 'posts_pre_query', array( $this, 'emulate_name_query' ), 10 );
 		\WorDBless\Posts::init()->clear_all_posts();
+		delete_option( 'jetpack_boost_ds_lcp_state' );
 		parent::tear_down();
 	}
 
@@ -244,5 +248,130 @@ class LCP_Storage_Test extends BaseTestCase {
 				),
 			)
 		);
+	}
+
+	public function test_overlapping_callbacks_keep_each_others_pages() {
+		$this->save_pending_pages( array( 'page_a', 'page_b' ) );
+
+		$state = $this->send_overlapped_callback(
+			array( 'page_a' ),
+			static function ( $database ) {
+				$database['pages'][1]['status'] = 'success';
+				return $database;
+			}
+		);
+
+		$this->assertSame( array( 'success', 'success' ), array_column( $state['pages'], 'status' ) );
+		$this->assertSame( 'analyzed', $state['status'] );
+	}
+
+	public function test_a_page_added_during_a_callback_stays_pending_without_its_report() {
+		$this->save_pending_pages( array( 'page_a' ) );
+
+		$state = $this->send_overlapped_callback(
+			array( 'page_a', 'page_b' ),
+			static function ( $database ) {
+				$database['pages'][] = array(
+					'key'    => 'page_b',
+					'url'    => 'https://example.com/page_b',
+					'status' => 'pending',
+				);
+				return $database;
+			}
+		);
+
+		$this->assertSame( array( 'success', 'pending' ), array_column( $state['pages'], 'status' ) );
+		$this->assertSame( array( 'page_a' ), $this->get_stored_keys() );
+	}
+
+	public function test_a_callback_stores_reports_only_for_pages_in_the_state() {
+		$this->save_pending_pages( array( 'page_a' ) );
+
+		$this->send_callback( array( 'page_a' ) );
+		$this->send_callback( array( 'removed_page' ) );
+
+		$this->assertSame( array( 'page_a' ), $this->get_stored_keys() );
+	}
+
+	/**
+	 * Send a callback while another request changes the stored state.
+	 *
+	 * @param string[] $keys   The keys of the pages the cloud analyzed.
+	 * @param callable $change Receives the stored state and returns the changed one.
+	 * @return array The final state.
+	 */
+	private function send_overlapped_callback( $keys, $change ) {
+		// WorDBless never serves a stale option, so read this one through core's cache and a stand-in database row.
+		$option   = 'jetpack_boost_ds_lcp_state';
+		$database = get_option( $option );
+		$query    = static function ( $results, $sql ) use ( $option, &$database ) {
+			return false !== strpos( $sql, 'SELECT option_value' ) && false !== strpos( $sql, "'$option'" )
+				? array( (object) array( 'option_value' => maybe_serialize( $database ) ) )
+				: $results;
+		};
+		$overlap  = static function () use ( $change, &$database ) {
+			$database = $change( $database );
+		};
+		$options  = \WorDBless\Options::init();
+		remove_filter( 'alloptions', array( $options, 'get_all_options' ), 10 );
+		add_filter( 'wordbless_wpdb_query_results', $query, 10, 2 );
+		add_action( 'save_post_jb_store_lcp', $overlap );
+
+		$this->send_callback( $keys );
+
+		remove_action( 'save_post_jb_store_lcp', $overlap );
+		remove_filter( 'wordbless_wpdb_query_results', $query, 10 );
+		add_filter( 'alloptions', array( $options, 'get_all_options' ), 10 );
+
+		return ( new LCP_State() )->get();
+	}
+
+	/**
+	 * @return string[] The keys of the pages with a stored report.
+	 */
+	private function get_stored_keys() {
+		return array_values( wp_list_pluck( \WorDBless\Posts::init()->posts, 'post_name' ) );
+	}
+
+	/**
+	 * @param string[] $keys The keys of the pages.
+	 */
+	private function save_pending_pages( $keys ) {
+		( new Lcp() )->register_data_sync( Data_Sync::get_instance( JETPACK_BOOST_DATASYNC_NAMESPACE ) );
+
+		$pages = array();
+		foreach ( $keys as $key ) {
+			$pages[] = array(
+				'key' => $key,
+				'url' => 'https://example.com/' . $key,
+			);
+		}
+		( new LCP_State() )->prepare_request()->set_pages( $pages )->save();
+	}
+
+	/**
+	 * @param string[] $keys The keys of the pages the cloud analyzed.
+	 */
+	private function send_callback( $keys ) {
+		$data = array();
+		foreach ( $keys as $key ) {
+			$data[] = array(
+				'key'     => $key,
+				'success' => true,
+				'reports' => array( array( 'type' => 'img' ) ),
+			);
+		}
+		$request = new \WP_REST_Request( 'POST' );
+		$request->set_body_params(
+			array(
+				'success' => true,
+				'data'    => $data,
+			)
+		);
+
+		// The endpoint logs a rejected key, which PHPUnit would report as output.
+		$error_log = ini_set( 'error_log', '/dev/null' ); // phpcs:ignore WordPress.PHP.IniSet.Risky
+		( new Update_LCP() )->response( $request );
+		ini_set( 'error_log', $error_log ); // phpcs:ignore WordPress.PHP.IniSet.Risky
 	}
 }

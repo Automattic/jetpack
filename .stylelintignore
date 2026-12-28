@@ -1,11 +1,3 @@
-# Ignore everything
-**/*
-# Unignore directories.
-!**/*/
-# Unignore css and scss files too.
-!**/*.css
-!**/*.scss
-
 # Ignore minifed CSS
 **/*.min.css
 

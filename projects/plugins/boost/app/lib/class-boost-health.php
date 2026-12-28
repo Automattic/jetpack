@@ -3,7 +3,6 @@
 namespace Automattic\Jetpack_Boost\Lib;
 
 use Automattic\Jetpack_Boost\Lib\Critical_CSS\Critical_CSS_State;
-use Automattic\Jetpack_Boost\Modules\Optimizations\Cloud_CSS\Cloud_CSS;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Critical_CSS\Critical_CSS;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Page_Cache;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Boost_Cache;
@@ -67,7 +66,7 @@ class Boost_Health {
 	 * @return bool True if regeneration is needed, false otherwise.
 	 */
 	public static function critical_css_needs_regeneration() {
-		if ( Cloud_CSS::is_available() || ! self::is_critical_css_enabled() ) {
+		if ( ! Critical_CSS::is_available() || ! self::is_critical_css_enabled() ) {
 			return false;
 		}
 

@@ -534,15 +534,45 @@ function wpcom_discover_needs_plan() {
 }
 
 /**
- * Calypso's plans page with the Personal plan picked, coming back to this tab once paid.
+ * Whether the banner sells WPCOM_DISCOVER_PLAN straight from checkout, instead of on Calypso's plans page.
+ *
+ * @return bool
+ */
+function wpcom_discover_upgrades_to_checkout() {
+	/**
+	 * Filters whether the Add Plugins upgrade banner goes straight to checkout with the Personal plan.
+	 *
+	 * WordPress.com's Add Plugins screen on Simple sites answers it for an A/B test.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param bool $to_checkout Whether it does. Default false: Calypso's plans page.
+	 */
+	return (bool) apply_filters( 'wpcom_plugins_upgrade_to_checkout', false );
+}
+
+/**
+ * Where the banner sells a plan, coming back once paid to the tab it was clicked on.
  *
  * Checkout only comes back to an address on the host Calypso knows the site by.
  *
  * @return string
  */
 function wpcom_discover_upgrade_url() {
+	global $tab;
+
 	$site = (string) wp_parse_url( home_url(), PHP_URL_HOST );
-	$back = set_url_scheme( wpcom_marketplace_url( array( 'tab' => WPCOM_DISCOVER_TAB ) ), 'https' );
+	$back = set_url_scheme( wpcom_marketplace_url( array( 'tab' => $tab ? (string) $tab : WPCOM_DISCOVER_TAB ) ), 'https' );
+
+	if ( wpcom_discover_upgrades_to_checkout() ) {
+		return wpcom_marketplace_url(
+			array(
+				'redirect_to'     => $back,
+				'checkoutBackUrl' => $back,
+			),
+			sprintf( 'https://wordpress.com/checkout/%s/%s', rawurlencode( $site ), WPCOM_DISCOVER_PLAN )
+		);
+	}
 
 	return wpcom_marketplace_url(
 		array(
@@ -617,14 +647,18 @@ function wpcom_discover_banner_assets() {
 function wpcom_discover_banner() {
 	global $tab;
 
+	$personal = wpcom_discover_upgrades_to_checkout();
+
 	printf(
 		'<div class="wpcom-plugins-upsell" data-tab="%1$s"><img class="wpcom-plugins-upsell__logo" src="%2$s" alt="WordPress.com" width="120" height="18"><h2 class="wpcom-plugins-upsell__title">%3$s</h2><p class="wpcom-plugins-upsell__description">%4$s</p><a class="wpcom-plugins-upsell__button" href="%5$s">%6$s</a></div>',
 		esc_attr( (string) $tab ),
 		esc_url( plugins_url( 'images/wpcom-logo.svg', __FILE__ ) ),
-		esc_html__( 'Plugins need a paid plan', 'jetpack-mu-wpcom' ),
-		esc_html__( 'Add new features or connect your favorite tools with thousands of plugins — available on all paid WordPress.com plans.', 'jetpack-mu-wpcom' ),
+		$personal ? esc_html__( 'Plugins need a Personal plan', 'jetpack-mu-wpcom' ) : esc_html__( 'Plugins need a paid plan', 'jetpack-mu-wpcom' ),
+		$personal
+			? esc_html__( 'Add new features or connect your favorite tools with thousands of plugins — available on the WordPress.com Personal plan.', 'jetpack-mu-wpcom' )
+			: esc_html__( 'Add new features or connect your favorite tools with thousands of plugins — available on all paid WordPress.com plans.', 'jetpack-mu-wpcom' ),
 		esc_url( wpcom_discover_upgrade_url() ),
-		esc_html__( 'See plans', 'jetpack-mu-wpcom' )
+		$personal ? esc_html__( 'Upgrade now', 'jetpack-mu-wpcom' ) : esc_html__( 'See plans', 'jetpack-mu-wpcom' )
 	);
 }
 

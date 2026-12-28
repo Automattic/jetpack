@@ -64,7 +64,7 @@ class Jetpack_Top_Posts_Helper {
 		 *
 		 * @module stats
 		 *
-		 * @since $$next-version$$
+		 * @since 16.5.1
 		 *
 		 * @param array      $categories Category IDs or slugs. Default empty.
 		 * @param int|string $period     Period of days to draw stats from, or 'all-time'.
@@ -77,7 +77,7 @@ class Jetpack_Top_Posts_Helper {
 		 *
 		 * @module stats
 		 *
-		 * @since $$next-version$$
+		 * @since 16.5.1
 		 *
 		 * @param array      $tags   Tag IDs or slugs. Default empty.
 		 * @param int|string $period Period of days to draw stats from, or 'all-time'.
@@ -227,7 +227,7 @@ class Jetpack_Top_Posts_Helper {
 		 *
 		 * @module stats
 		 *
-		 * @since $$next-version$$
+		 * @since 16.5.1
 		 *
 		 * @param array      $top_posts   Posts, each an array as passed to `jetpack_top_posts_item_title`.
 		 * @param int|string $period      Period of days to draw stats from, or 'all-time'.

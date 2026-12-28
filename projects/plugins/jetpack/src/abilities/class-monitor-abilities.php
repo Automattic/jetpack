@@ -2,7 +2,7 @@
 /**
  * Jetpack Monitor Abilities Registration.
  *
- * @deprecated $$next-version$$
+ * @deprecated 16.5.1
  * The class now lives within the Downtime monitoring module directory.
  *
  * @package automattic/jetpack
@@ -15,4 +15,4 @@ if ( ! defined( 'ABSPATH' ) ) {
 // A stale autoloader classmap can still send Monitor_Abilities here right after an upgrade.
 require_once JETPACK__PLUGIN_DIR . 'modules/monitor/abilities/class-monitor-abilities.php';
 
-_deprecated_file( 'src/abilities/class-monitor-abilities.php', 'jetpack-$$next-version$$', 'modules/monitor/abilities/class-monitor-abilities.php' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+_deprecated_file( 'src/abilities/class-monitor-abilities.php', 'jetpack-16.5.1', 'modules/monitor/abilities/class-monitor-abilities.php' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped

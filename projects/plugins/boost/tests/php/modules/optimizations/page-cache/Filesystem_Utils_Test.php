@@ -3,6 +3,7 @@
 namespace Automattic\Jetpack_Boost\Tests\Modules\Optimizations\Page_Cache;
 
 use Automattic\Jetpack_Boost\Jetpack_Boost;
+use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Garbage_Collection;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Boost_Cache;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Boost_Cache_Error;
 use Automattic\Jetpack_Boost\Modules\Optimizations\Page_Cache\Pre_WordPress\Boost_Cache_Utils;
@@ -624,6 +625,74 @@ class Filesystem_Utils_Test extends TestCase {
 		$plain_file = $this->boost_cache_dir . '/cache/example.test/page/' . Filesystem_Utils::get_request_filename( '/page/', $parameters );
 		$this->assertFalse( Filesystem_Utils::restore_file( $plain_file ) );
 		$this->assertSame( '<html>plain</html>', $plain_host->read( '/page/', $parameters ) );
+	}
+
+	/**
+	 * @dataProvider provide_garbage_collection_hosts
+	 */
+	#[DataProvider( 'provide_garbage_collection_hosts' )]
+	public function test_garbage_collection_sweeps_only_the_expected_host_folders( $host, $sapi, $cron, $expected ) {
+		$files = array();
+		foreach ( array( 'example.test', 'other.test' ) as $folder ) {
+			$dir = $this->boost_cache_dir . "/cache/$folder";
+			mkdir( $dir, 0755, true );
+			$files[ $folder ] = "$dir/page.html.rebuild.html";
+			touch( $files[ $folder ], time() - HOUR_IN_SECONDS - 1 );
+		}
+
+		Functions\when( 'php_sapi_name' )->justReturn( $sapi );
+		Functions\when( 'wp_doing_cron' )->justReturn( $cron );
+		$saved_host = $_SERVER['HTTP_HOST'] ?? null;
+		try {
+			if ( null === $host ) {
+				unset( $_SERVER['HTTP_HOST'] );
+			} else {
+				$_SERVER['HTTP_HOST'] = $host;
+			}
+			Garbage_Collection::garbage_collect();
+			$this->assertSame( $expected, array_keys( array_filter( $files, 'file_exists' ) ) );
+		} finally {
+			if ( null === $saved_host ) {
+				unset( $_SERVER['HTTP_HOST'] );
+			} else {
+				$_SERVER['HTTP_HOST'] = $saved_host;
+			}
+		}
+	}
+
+	public static function provide_garbage_collection_hosts() {
+		$both = array( 'example.test', 'other.test' );
+		return array(
+			'CGI cron with no host'           => array( null, 'cgi-fcgi', true, array() ),
+			'CGI cron with an empty host'     => array( '', 'cgi-fcgi', true, array() ),
+			'web request with the host unset' => array( null, 'cgi-fcgi', false, $both ),
+			'web request without a host'      => array( '', 'cgi-fcgi', false, $both ),
+			'command line without a host'     => array( '', 'cli', false, array() ),
+			'cron with a plain host'          => array( 'example.test', 'cgi-fcgi', true, array( 'other.test' ) ),
+			'cron with an invalid host'       => array( 'example.test.', 'cgi-fcgi', true, $both ),
+		);
+	}
+
+	public function test_hostless_cron_sweeps_only_files_older_than_the_one_off_cutoff() {
+		$dir    = $this->boost_cache_dir . '/cache/example.test';
+		$cutoff = time() - 60;
+		mkdir( $dir, 0755, true );
+		touch( "$dir/older.html.rebuild.html", $cutoff - 30 );
+		touch( "$dir/newer.html.rebuild.html", $cutoff + 30 );
+
+		Functions\when( 'php_sapi_name' )->justReturn( 'cgi-fcgi' );
+		Functions\when( 'wp_doing_cron' )->justReturn( true );
+		$saved_host = $_SERVER['HTTP_HOST'] ?? null;
+		try {
+			unset( $_SERVER['HTTP_HOST'] );
+			Garbage_Collection::garbage_collect( $cutoff );
+			$this->assertFileDoesNotExist( "$dir/older.html.rebuild.html" );
+			$this->assertFileExists( "$dir/newer.html.rebuild.html" );
+		} finally {
+			if ( null !== $saved_host ) {
+				$_SERVER['HTTP_HOST'] = $saved_host;
+			}
+		}
 	}
 
 	/**

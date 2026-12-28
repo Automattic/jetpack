@@ -6,12 +6,15 @@ import { wpcomFetch } from '../../../data/wpcom-fetch';
 import EarningsCard, { CommissionFees } from '../earnings-card';
 
 let mockFeeUpgradeUrl = '';
+let mockIsWpcomStaging: boolean | undefined;
 
-jest.mock( '../state', () => ( {
-	getOverviewState: () => ( { upgradeCommission: 0.02, feeUpgradeUrl: mockFeeUpgradeUrl } ),
-} ) );
 jest.mock( '../../../data/state', () => ( {
 	getPageData: () => ( { upgradeUrl: 'https://example.com/upgrade', tracks: true } ),
+	getSectionState: () => ( {
+		upgradeCommission: 0.02,
+		feeUpgradeUrl: mockFeeUpgradeUrl,
+		...( mockIsWpcomStaging !== undefined ? { isWpcomStaging: mockIsWpcomStaging } : {} ),
+	} ),
 } ) );
 jest.mock( '../../../data/wpcom-fetch', () => ( { wpcomFetch: jest.fn() } ) );
 jest.mock( '../../../data/tracking' );
@@ -43,6 +46,17 @@ describe( 'EarningsCard', () => {
 } );
 
 describe( 'CommissionFees', () => {
+	beforeEach( () => {
+		mockIsWpcomStaging = undefined;
+	} );
+
+	it( 'hides the fee notice on a WordPress.com staging site', () => {
+		mockIsWpcomStaging = true;
+		const { container } = render( <CommissionFees commission={ 0.1 } tab="overview" /> );
+
+		expect( container ).toBeEmptyDOMElement();
+	} );
+
 	it.each( [
 		[ 'above', 0.04, '', 'https://example.com/upgrade' ],
 		[ 'equal to', 0.02, '', null ],

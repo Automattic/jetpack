@@ -91,4 +91,20 @@
 .jetpack-subscribe-affirmation-loading {
 	background: colors.$gray-400;
 	color: colors.$gray-400;
+
+	@media (prefers-reduced-motion: no-preference) {
+		animation: jetpack-subscribe-affirmation-pulse 1.6s ease-in-out infinite;
+	}
+}
+
+@keyframes jetpack-subscribe-affirmation-pulse {
+
+	0%,
+	100% {
+		opacity: 0.5;
+	}
+
+	50% {
+		opacity: 1;
+	}
 }

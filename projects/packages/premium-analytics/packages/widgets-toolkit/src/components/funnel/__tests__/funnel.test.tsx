@@ -76,6 +76,12 @@ describe( 'Funnel', () => {
 		expect( screen.getByText( 'No conversion data in this period.' ) ).toBeInTheDocument();
 	} );
 
+	it( 'stands in a bar per step while the steps load', () => {
+		renderFunnel( <Funnel steps={ [] } status={ { isLoading: true } } /> );
+
+		expect( screen.getAllByTestId( 'skeleton-funnel-step' ) ).toHaveLength( 4 );
+	} );
+
 	it( 'offers a Retry bound to refetch when the widget passes no error of its own', async () => {
 		const refetch = jest.fn();
 		renderFunnel( <Funnel steps={ [] } status={ { isLoading: false, isError: true, refetch } } /> );

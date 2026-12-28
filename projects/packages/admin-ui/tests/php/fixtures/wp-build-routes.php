@@ -1,6 +1,6 @@
 <?php
 /**
- * Stand-in for the route and page helpers wp-build generates for the test guest, `guest-page`.
+ * Stand-in for the route and page helpers wp-build generates for the test guest, `guest-page`, and host, `host-page`.
  *
  * @package automattic/jetpack-admin-ui
  */
@@ -56,4 +56,13 @@ function jetpack_shell_test_register_guest_page_wp_admin_route( $path, $content_
  */
 function jetpack_shell_test_get_guest_page_wp_admin_routes() {
 	return $GLOBALS['jetpack_shell_test_guest_page_wp_admin_routes'] ?? array();
+}
+
+/**
+ * The host page's registered routes.
+ *
+ * @return array[]
+ */
+function jetpack_shell_test_get_host_page_wp_admin_routes() {
+	return $GLOBALS['jetpack_shell_test_host_page_wp_admin_routes'] ?? array();
 }

@@ -8,6 +8,7 @@
 use Automattic\Jetpack\Help_Center\Help_Center;
 use Automattic\Jetpack\Help_Center\WP_REST_Help_Center_Support_Activity;
 use Automattic\Jetpack\Help_Center\Wpcom_Request_Client;
+use Automattic\Jetpack\Status\Cache as Status_Cache;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -54,8 +55,7 @@ class Help_Center_Data_Test extends \WorDBless\BaseTestCase {
 			remove_filter( $hook, $callback );
 		}
 		$this->temporary_filters = array();
-
-		delete_transient( $this->get_help_label_cache_key() );
+		Status_Cache::clear();
 
 		// The Help_Center constructor registers hooks against $this. Without this,
 		// each test would leak duplicate callbacks into later tests in the session.
@@ -84,18 +84,6 @@ class Help_Center_Data_Test extends \WorDBless\BaseTestCase {
 	private function add_temporary_filter( string $hook, $callback ): void {
 		add_filter( $hook, $callback );
 		$this->temporary_filters[] = array( $hook, $callback );
-	}
-
-	/**
-	 * @param string $variation Variation the experiment should report.
-	 */
-	private function force_label_variation( string $variation ): void {
-		$this->add_temporary_filter(
-			'wpcom_help_center_get_help_label_variation',
-			static function () use ( $variation ) {
-				return $variation;
-			}
-		);
 	}
 
 	private static function remove_help_center_hooks( Help_Center $instance ): void {
@@ -219,112 +207,13 @@ class Help_Center_Data_Test extends \WorDBless\BaseTestCase {
 		$this->assertSame( 'help', $node->meta['icon'] );
 	}
 
-	public function test_help_center_data_carries_the_entry_label_for_the_treatment() {
-		$this->force_label_variation( 'treatment' );
-
-		$data = $this->help_center->get_help_center_data( 'gutenberg' );
-
-		$this->assertSame( 'Get Help', $data['entryLabel'] );
-		$this->assertSame(
-			array( Help_Center::GET_HELP_EXPERIMENT => Help_Center::GET_HELP_VARIATION ),
-			$data['experimentVariations']
-		);
-	}
-
-	public function test_an_unresolved_assignment_is_not_cached_as_the_control() {
-		$help_center = $this->help_center_with_assignment_response( new \WP_Error( 'http_request_failed', 'timeout' ) );
-
-		$data = $help_center->get_help_center_data( 'gutenberg' );
-
-		$this->assertArrayNotHasKey( 'entryLabel', $data );
-		// Caching the failure would keep the user out of the experiment for an hour.
-		$this->assertFalse( get_transient( $this->get_help_label_cache_key() ) );
-
-		self::remove_help_center_hooks( $help_center );
-	}
-
-	public function test_a_resolved_assignment_is_cached() {
-		$help_center = $this->help_center_with_assignment_response(
-			array(
-				'response' => array( 'code' => 200 ),
-				'body'     => wp_json_encode(
-					array( 'variations' => array( Help_Center::GET_HELP_EXPERIMENT => Help_Center::GET_HELP_VARIATION ) ),
-					JSON_UNESCAPED_SLASHES
-				),
-			)
-		);
-
-		$data = $help_center->get_help_center_data( 'gutenberg' );
-
-		$this->assertSame( 'Get Help', $data['entryLabel'] );
-		$this->assertSame( '1', (string) get_transient( $this->get_help_label_cache_key() ) );
-
-		self::remove_help_center_hooks( $help_center );
-	}
-
-	/**
-	 * @return string
-	 */
-	private function get_help_label_cache_key(): string {
-		return 'help-center-get-help-label-' . $this->user_id . '-' . Help_Center::GET_HELP_EXPERIMENT;
-	}
-
-	/**
-	 * A Help Center whose ExPlat assignment request returns the given response.
-	 *
-	 * @param mixed $response What the request client returns.
-	 * @return Help_Center
-	 */
-	private function help_center_with_assignment_response( $response ): Help_Center {
-		$client = new class( $response ) implements Wpcom_Request_Client {
-			/**
-			 * @var mixed
-			 */
-			private $response;
-
-			/**
-			 * @param mixed $response What request() returns.
-			 */
-			public function __construct( $response ) {
-				$this->response = $response;
-			}
-
-			public function is_user_connected() {
-				return true;
-			}
-
-			// phpcs:disable Generic.CodeAnalysis.UnusedFunctionParameter, VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable -- The stub answers every request the same way.
-			public function request(
-				$path,
-				$version = '2',
-				$args = array(),
-				$body = null,
-				$base_api_path = 'wpcom'
-			) {
-				return $this->response;
-			}
-			// phpcs:enable Generic.CodeAnalysis.UnusedFunctionParameter, VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
-		};
-
-		return new Help_Center( $client );
-	}
-
-	public function test_help_center_data_omits_the_experiment_variation_for_the_control() {
-		$this->force_label_variation( 'control' );
-
-		$data = $this->help_center->get_help_center_data( 'gutenberg' );
-
-		$this->assertArrayNotHasKey( 'entryLabel', $data );
-		$this->assertArrayNotHasKey( 'experimentVariations', $data );
-	}
-
 	public function test_admin_bar_help_node_is_absent_for_logged_out_users() {
 		wp_set_current_user( 0 );
 
 		$this->assertNull( $this->render_help_center_admin_bar_node() );
 	}
 
-	public function test_admin_bar_help_node_is_icon_only_by_default() {
+	public function test_admin_bar_help_node_is_icon_only() {
 		$node = $this->render_help_center_admin_bar_node();
 
 		$this->assertNotNull( $node );
@@ -332,20 +221,6 @@ class Help_Center_Data_Test extends \WorDBless\BaseTestCase {
 		$this->assertSame( '', $node->meta['menu_title'] );
 		$this->assertSame( 'Help Center', $node->meta['title'] );
 		$this->assertStringNotContainsString( 'has-help-entry-label', $node->meta['class'] );
-	}
-
-	public function test_admin_bar_help_node_shows_the_label_for_the_treatment() {
-		$this->force_label_variation( 'treatment' );
-
-		$node = $this->render_help_center_admin_bar_node();
-
-		$this->assertStringContainsString(
-			'<span class="help-center-entry-label" aria-hidden="true"><span>Get Help</span></span>',
-			$node->title
-		);
-		$this->assertSame( 'Get Help', $node->meta['menu_title'] );
-		$this->assertStringContainsString( 'has-help-entry-label', $node->meta['class'] );
-		$this->assertSame( 'Get Help', $node->meta['title'] );
 	}
 
 	/**
@@ -368,6 +243,67 @@ class Help_Center_Data_Test extends \WorDBless\BaseTestCase {
 			return $wp_admin_bar->get_node( 'help-center' );
 		} finally {
 			$GLOBALS['current_screen'] = null;
+		}
+	}
+
+	public function test_admin_bar_help_node_links_to_the_help_page_off_woa_sites() {
+		$this->assertSame( 'https://wordpress.com/help?help-center=home', $this->render_help_center_admin_bar_node()->href );
+	}
+
+	public function test_admin_bar_help_node_links_to_the_help_center_window_on_woa_sites() {
+		Status_Cache::set( 'is_woa_site', true );
+
+		$this->assertSame(
+			'https://wordpress.com/widgets/help-center/?siteId=' . get_current_blog_id(),
+			$this->render_help_center_admin_bar_node()->href
+		);
+	}
+
+	public function test_admin_bar_help_node_links_to_the_help_page_for_unconnected_woa_users() {
+		Status_Cache::set( 'is_woa_site', true );
+		$this->add_temporary_filter( 'is_jetpack_site', '__return_true' );
+
+		$this->assertSame( 'https://wordpress.com/help?help-center=home', $this->render_help_center_admin_bar_node()->href );
+	}
+
+	public function test_woa_sites_load_the_light_bundle_with_its_config() {
+		Status_Cache::set( 'is_woa_site', true );
+		set_transient(
+			'help-center-asset-wp-admin-embed.asset.json',
+			array(
+				'dependencies' => array(),
+				'version'      => 'test-version',
+			),
+			HOUR_IN_SECONDS
+		);
+
+		try {
+			set_current_screen( 'dashboard' );
+			$this->help_center->enqueue_wp_admin_scripts();
+
+			// The in-place app must not load: WordPress.com runs the only Help Center.
+			$this->assertStringContainsString(
+				'help-center-wp-admin-embed.min.js',
+				wp_scripts()->registered['help-center']->src
+			);
+			$this->assertFalse( $this->help_center->opens_help_center_in_place() );
+
+			$inline  = implode( '', (array) wp_scripts()->get_data( 'help-center', 'before' ) );
+			$site_id = get_current_blog_id();
+			$this->assertStringContainsString(
+				'window.helpCenterEmbed = {"url":"' . Help_Center::EMBED_URL . '",'
+				. '"fallbackUrl":"' . Help_Center::EMBED_URL . '?siteId=' . $site_id . '",'
+				. '"siteId":' . $site_id . ',"sectionName":"wp-admin",',
+				$inline
+			);
+			$this->assertStringNotContainsString( 'helpCenterData', $inline );
+		} finally {
+			$GLOBALS['current_screen'] = null;
+			delete_transient( 'help-center-asset-wp-admin-embed.asset.json' );
+			wp_dequeue_script( 'help-center' );
+			wp_deregister_script( 'help-center' );
+			wp_dequeue_style( 'help-center-wp-admin-embed-style' );
+			wp_deregister_style( 'help-center-wp-admin-embed-style' );
 		}
 	}
 

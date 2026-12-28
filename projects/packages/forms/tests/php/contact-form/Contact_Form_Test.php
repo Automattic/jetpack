@@ -1355,6 +1355,15 @@ class Contact_Form_Test extends BaseTestCase {
 	}
 
 	/**
+	 * The e2e waits on this init: hydration's first pass resets empty inputs.
+	 */
+	public function test_rendered_form_marks_hydration() {
+		$html = apply_shortcodes( "[contact-form][contact-field label='Name' type='name' required='1'/][/contact-form]" );
+
+		$this->assertStringContainsString( 'data-wp-init="callbacks.markFormReady"', $html );
+	}
+
+	/**
 	 * Tests that the field attributes remain the same when no escaping is necessary.
 	 *
 	 * @author tonykova
@@ -2956,6 +2965,7 @@ class Contact_Form_Test extends BaseTestCase {
 
 		$this->assertNotEmpty( $jwt, 'JWT should not be empty' );
 		$this->assertIsString( $jwt, 'JWT should be a string' );
+		$this->assertStringNotContainsString( 'hello@email.com', \Automattic\Jetpack\JWT::urlsafe_b64_decode( explode( '.', $jwt )[1] ), 'Attributes must not be readable in the token' );
 
 		$form_copy = Contact_Form::get_instance_from_jwt( $jwt );
 
@@ -5116,6 +5126,85 @@ class Contact_Form_Test extends BaseTestCase {
 
 		$this->assertStringContainsString( 'NAME&#x5b;lab_marker&#x5d;', $html, 'The field should still hold the posted value.' );
 		$this->assertStringNotContainsString( 'LAB_MARKER_RAN', $html );
+	}
+
+	/**
+	 * The current URL a form prints must not let the_content's do_shortcode() run a shortcode from the request path.
+	 *
+	 * @dataProvider data_provider_current_url_prints
+	 *
+	 * @param bool $ajax          Whether no-reload submission is on.
+	 * @param bool $after_submit  Whether to render the reloaded "sent" view.
+	 * @param bool $template_part Whether the form sits in a template part, so it posts to the current URL.
+	 * @param bool $logged_in     Whether a user is logged in, so the referer field is printed.
+	 */
+	#[DataProvider( 'data_provider_current_url_prints' )]
+	public function test_current_url_does_not_run_shortcodes( $ajax, $after_submit, $template_part, $logged_in ) {
+		$runs = 0;
+		add_shortcode(
+			'lab_marker',
+			function () use ( &$runs ) {
+				++$runs;
+				return 'LAB_MARKER_RAN';
+			}
+		);
+		add_filter( 'jetpack_forms_enable_ajax_submission', $ajax ? '__return_true' : '__return_false' );
+
+		$content     = "[contact-field label='Name' type='name'/]";
+		$request_uri = $_SERVER['REQUEST_URI'] ?? null;
+		$_POST       = array();
+		// esc_url() leaves brackets alone in a relative URL whose path has a double slash.
+		$_SERVER['REQUEST_URI'] = '/category//[lab_marker]/?preview=1&pagename=contact';
+		if ( $template_part ) {
+			$GLOBALS['grunion_block_template_part_id'] = 'theme//footer';
+		}
+		if ( $logged_in ) {
+			wp_set_current_user( (int) $this->post->post_author );
+		}
+		if ( $after_submit ) {
+			Contact_Form::parse( array(), $content );
+			$_GET                        = array(
+				'contact-form-id'   => Contact_Form::$last->get_attribute( 'id' ),
+				'contact-form-sent' => 1,
+				'contact-form-hash' => Contact_Form::$last->hash,
+			);
+			Contact_Form::$last          = null;
+			Contact_Form::$forms_context = array();
+		}
+
+		$rendered = '';
+		$html     = '';
+		try {
+			$rendered = Contact_Form::parse( array(), $content );
+			$html     = do_shortcode( $rendered );
+		} finally {
+			unset( $GLOBALS['grunion_block_template_part_id'] );
+			wp_set_current_user( 0 );
+			if ( null === $request_uri ) {
+				unset( $_SERVER['REQUEST_URI'] );
+			} else {
+				$_SERVER['REQUEST_URI'] = $request_uri;
+			}
+		}
+
+		$this->assertStringContainsString( '/category//&#x5b;lab_marker&#x5d;/', $rendered, 'The form should still print the current URL.' );
+		$this->assertSame( 0, $runs, 'A shortcode in the request path ran.' );
+		$this->assertStringNotContainsString( 'LAB_MARKER_RAN', $html );
+	}
+
+	/**
+	 * Data provider for the places a form prints the current URL.
+	 *
+	 * @return array[]
+	 */
+	public static function data_provider_current_url_prints() {
+		return array(
+			'Back link, no-reload view'        => array( true, false, false, false ),
+			'Back link, reloaded view'         => array( false, true, false, false ),
+			'Back link, noscript view'         => array( true, true, false, false ),
+			'form action, template part'       => array( false, false, true, false ),
+			'referer field, logged-in visitor' => array( false, false, false, true ),
+		);
 	}
 
 	/**

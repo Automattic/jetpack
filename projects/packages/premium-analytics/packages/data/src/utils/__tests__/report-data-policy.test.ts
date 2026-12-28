@@ -17,7 +17,7 @@ jest.mock(
 	() => jest.requireActual( '../../../../../tests/js/script-data-test-utils' ).mockJetpackScriptData
 );
 
-const upsell = { description: 'Upgrade.', supportUrl: '', upgradeUrl: '/plans' };
+const upsell = { description: 'Upgrade.', linkUrl: '' };
 const TODAY = '2026-10-15T00:00:00.000Z';
 
 beforeEach( () => {

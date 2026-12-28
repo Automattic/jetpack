@@ -12,7 +12,7 @@ class Declarations extends PersistentList {
 	private $parser;
 
 	function __construct() {
-		$this->parser = ( new ParserFactory() )->create( ParserFactory::PREFER_PHP7 );
+		$this->parser = ( new ParserFactory() )->createForNewestSupportedVersion();
 		parent::__construct();
 	}
 
@@ -69,7 +69,7 @@ class Declarations extends PersistentList {
 
 		$source = file_get_contents( $file_path );
 		try {
-			$ast = $this->parser->parse( $source );
+			$ast = $this->parser->parse( $source ) ?? array();
 		} catch ( \Error | \RuntimeException $error ) {
 			echo "Parse error: {$error->getMessage()}\n";
 			return;

@@ -11,6 +11,8 @@ const VIDEO_PAGE: ReportPageRecord = {
 	preferences_scope: 'jetpack-premium-analytics/video-detail',
 	default_layout: [ { uuid: 'embeds', type: 'jpa/video-detail-embeds' } ],
 	sections: [],
+	data_policy: null,
+	policy_message: null,
 };
 
 const POST_PAGE: ReportPageRecord = {

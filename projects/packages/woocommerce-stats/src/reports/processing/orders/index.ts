@@ -4,32 +4,41 @@
 import { fetchReportOrders } from '../../api/report-orders-fetch';
 import { safeParseFloat, safeParseInt } from '../../utils/parsing';
 import { withBucketStamps } from '../utils';
+import type { ReportMeta } from '../../fetch-report';
 import type { Override } from '../../utils/types';
 
 type ReportsOrdersByDateResponse = Awaited< ReturnType< typeof fetchReportOrders > >;
 type RawOrdersReportDataItem = ReportsOrdersByDateResponse[ 'data' ][ number ];
-type SanitizedOrdersByDateItem = Override<
-	RawOrdersReportDataItem,
-	{
-		/** Null for a period with no orders, which has no average. */
-		average_order_value: number | null;
-		avg_items: number | null;
-		cogs_amount: number;
-		coupons: number;
-		orders_no: number;
-		orders_value_gross: number;
-		orders_value_net: number;
-		paid_orders_count: number;
-		paid_net_sales: number;
-		product_net_revenue: number;
-		profit_margin: number;
-		refunds: number;
-		total_items: number;
-		total_sales: number;
-		unpaid_orders_count: number;
-		unpaid_net_sales: number;
-	}
->;
+const COUNT_FIELDS = [
+	'orders_no',
+	'paid_orders_count',
+	'total_items',
+	'unpaid_orders_count',
+] as const;
+const AMOUNT_FIELDS = [
+	'cogs_amount',
+	'coupons',
+	'orders_value_gross',
+	'orders_value_net',
+	'paid_net_sales',
+	'product_net_revenue',
+	'profit_margin',
+	'refunds',
+	'total_sales',
+	'unpaid_net_sales',
+] as const;
+
+type OrdersMetrics = Record<
+	( typeof COUNT_FIELDS )[ number ] | ( typeof AMOUNT_FIELDS )[ number ],
+	number
+> & {
+	/** Null for a period with no orders, which has no average. */
+	average_order_value: number | null;
+	avg_items: number | null;
+};
+
+/** A field the serving source does not produce stays absent, so it never reads as 0. */
+type SanitizedOrdersByDateItem = Override< RawOrdersReportDataItem, Partial< OrdersMetrics > >;
 
 // WordPress.com answers an average over no orders with 0 on one endpoint and null on another.
 function averageOverOrders( value: unknown, ordersNo: number ): number | null {
@@ -40,32 +49,32 @@ function sanitizeOrderItem(
 	item: RawOrdersReportDataItem,
 	zone: string
 ): SanitizedOrdersByDateItem {
-	const ordersNo = safeParseInt( item.orders_no );
+	const metrics: Partial< OrdersMetrics > = {};
 
-	return {
-		...withBucketStamps( item, zone ),
-		average_order_value: averageOverOrders( item.average_order_value, ordersNo ),
-		avg_items: averageOverOrders( item.avg_items, ordersNo ),
-		cogs_amount: safeParseFloat( item.cogs_amount ),
-		coupons: safeParseInt( item.coupons ),
-		orders_no: ordersNo,
-		orders_value_gross: safeParseFloat( item.orders_value_gross ),
-		orders_value_net: safeParseFloat( item.orders_value_net ),
-		paid_orders_count: safeParseInt( item.paid_orders_count ),
-		paid_net_sales: safeParseFloat( item.paid_net_sales ),
-		product_net_revenue: safeParseFloat( item.product_net_revenue ),
-		profit_margin: safeParseFloat( item.profit_margin ),
-		refunds: safeParseFloat( item.refunds ),
-		total_items: safeParseInt( item.total_items ),
-		total_sales: safeParseFloat( item.total_sales ),
-		unpaid_orders_count: safeParseInt( item.unpaid_orders_count ),
-		unpaid_net_sales: safeParseFloat( item.unpaid_net_sales ),
-	};
+	for ( const field of COUNT_FIELDS ) {
+		if ( item[ field ] !== undefined ) {
+			metrics[ field ] = safeParseInt( item[ field ] );
+		}
+	}
+	for ( const field of AMOUNT_FIELDS ) {
+		if ( item[ field ] !== undefined ) {
+			metrics[ field ] = safeParseFloat( item[ field ] );
+		}
+	}
+	for ( const field of [ 'average_order_value', 'avg_items' ] as const ) {
+		if ( item[ field ] !== undefined ) {
+			metrics[ field ] = averageOverOrders( item[ field ], metrics.orders_no ?? 0 );
+		}
+	}
+
+	// Every metric the raw row carries is replaced by its parsed value.
+	return { ...withBucketStamps( item, zone ), ...metrics } as SanitizedOrdersByDateItem;
 }
 
 type SanitizedOrdersByDateResponse = {
 	summary: SanitizedOrdersByDateItem;
 	data: SanitizedOrdersByDateItem[];
+	meta?: ReportMeta;
 };
 
 /**
@@ -79,5 +88,6 @@ export const sanitizeReportOrdersResponse = (
 	return {
 		summary: sanitizeOrderItem( response.summary, zone ),
 		data: response.data.map( item => sanitizeOrderItem( item, zone ) ),
+		meta: response.meta,
 	};
 };

@@ -10,12 +10,14 @@ import { Notice, Stack } from '@wordpress/ui';
 import {
 	accessOptions,
 	META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS,
+	META_NAME_FOR_POST_TIER_ID_SETTINGS,
 } from '../../shared/memberships/constants';
 import { getNewsletterOverviewText } from '../../shared/memberships/newsletter-copy';
 import { useSetSendEmail } from '../../shared/memberships/settings';
 import SubscribersAffirmation, {
 	getCurrentTierName,
 } from '../../shared/memberships/subscribers-affirmation';
+import { usePaywallAccess } from '../../shared/memberships/use-paywall-access';
 import { store as membershipProductsStore } from '../../store/membership-products';
 import paywallBlockMetadata from '../paywall/block.json';
 import type { JSX } from 'react';
@@ -81,6 +83,7 @@ export default function NewsletterOverview( {
 	const setSendEmail = useSetSendEmail();
 	const { closePublishSidebar } = useDispatch( editorStore );
 
+	const { inherited, tier, message } = usePaywallAccess();
 	const {
 		isPublished,
 		isAlreadySent,
@@ -117,7 +120,11 @@ export default function NewsletterOverview( {
 				hasPaywall: select( blockEditorStore )
 					.getBlocks()
 					.some( block => block.name === paywallBlockMetadata.name ),
-				tierName: getCurrentTierName( accessLevel, meta, getNewsletterTierProducts() ),
+				tierName: getCurrentTierName(
+					accessLevel,
+					inherited ? { [ META_NAME_FOR_POST_TIER_ID_SETTINGS ]: tier } : meta,
+					getNewsletterTierProducts()
+				),
 				// Store references only: a new array here would fail useSelect's equality check
 				// and re-render on every editor change, so derived lists are built below.
 				categoriesEnabled: getNewsletterCategoriesEnabled(),
@@ -125,7 +132,7 @@ export default function NewsletterOverview( {
 				postCategories: ( getEditedPostAttribute( 'categories' ) ?? EMPTY_ARRAY ) as number[],
 			};
 		},
-		[ accessLevel ]
+		[ accessLevel, inherited, tier ]
 	);
 
 	const categoryNames = categoriesEnabled
@@ -177,6 +184,15 @@ export default function NewsletterOverview( {
 						'jetpack'
 					) }
 				</p>
+				{ settingsLink }
+			</div>
+		);
+	}
+
+	if ( message && ! isPublished && ! isAlreadySent ) {
+		return (
+			<div className="jetpack-newsletter-overview">
+				<p>{ message }</p>
 				{ settingsLink }
 			</div>
 		);

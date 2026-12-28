@@ -164,6 +164,26 @@ describe( 'useTrafficChart', () => {
 		}
 	);
 
+	it.each( [
+		[ 'views and visitors', 'views' ],
+		[ 'likes and comments', 'likes' ],
+	] )( 'reports the error of a failed %s request', async ( _, failingField ) => {
+		const refusal = { error: 'jetpack_stats_requires_plan', data: { status: 403 } };
+		mockApiFetch.mockImplementation( ( { path = '' }: { path?: string } ) => {
+			if ( path.includes( failingField ) ) {
+				return Promise.reject( refusal );
+			}
+			return Promise.resolve(
+				path.includes( 'views' ) ? VIEWS_VISITORS_RESPONSE : LIKES_COMMENTS_RESPONSE
+			);
+		} );
+
+		const { result } = renderHook( () => useTrafficChart( RANGE, 'month' ), { wrapper } );
+
+		await waitFor( () => expect( result.current.isError ).toBe( true ) );
+		expect( result.current.error ).toBe( refusal );
+	} );
+
 	it( 'tells the CSV when an offline range change keeps the previous range on screen', async () => {
 		const { result, rerender } = renderHook( range => useTrafficChart( range, 'month' ), {
 			wrapper,

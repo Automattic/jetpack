@@ -26,6 +26,7 @@ use Automattic\Jetpack\Search\Plan;
 use Automattic\Jetpack\SEO\Content_Gate;
 use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Status\Host;
+use Automattic\Jetpack\Status\Visitor;
 use Jetpack_Options;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -398,9 +399,32 @@ JS;
 			'locale'    => get_locale(),
 		);
 
+		// Logged-in viewers only: a cached public page would give one viewer's value to everyone.
+		// `method_exists()` covers another plugin loading an older jetpack-status.
+		$visitor = new Visitor();
+		if ( is_user_logged_in() && method_exists( $visitor, 'is_tracking_automattician' ) ) {
+			$config['isA11n'] = $visitor->is_tracking_automattician();
+		}
+
 		$current_post = self::get_current_post_context();
 		if ( null !== $current_post ) {
 			$config['currentPost'] = $current_post;
+		}
+
+		/**
+		 * Filter the display overrides for the public Site Chat frontend.
+		 *
+		 * Only `emptyViewHeading` is supported: the plain-text heading of the empty chat.
+		 *
+		 * @since 16.6
+		 *
+		 * @param array $display Display overrides. Default empty.
+		 */
+		$display = apply_filters( 'jetpack_site_chat_display_config', array() );
+		$heading = is_array( $display ) ? ( $display['emptyViewHeading'] ?? '' ) : '';
+		$heading = is_string( $heading ) ? sanitize_text_field( $heading ) : '';
+		if ( '' !== $heading ) {
+			$config['display'] = array( 'emptyViewHeading' => $heading );
 		}
 
 		return $config;

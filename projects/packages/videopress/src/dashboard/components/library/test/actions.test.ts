@@ -16,6 +16,7 @@ jest.mock( '@wordpress/i18n', () => ( {
 
 const makeApi = () => ( {
 	promoteLocal: jest.fn(),
+	cancelUpload: jest.fn(),
 	retryUpload: jest.fn(),
 	deleteItems: jest.fn(),
 	setPrivacy: jest.fn(),
@@ -24,6 +25,46 @@ const makeApi = () => ( {
 } );
 
 describe( 'buildLibraryActions', () => {
+	it( 'offers Cancel only for uploads still sending bytes', () => {
+		const api = makeApi();
+		const action = buildLibraryActions( api ).find( candidate => candidate.id === 'cancel-upload' );
+		const queued = item( {
+			id: 'upload-1',
+			type: 'local',
+			upload: { status: 'uploading', progress: 0 },
+		} );
+		const sending = item( {
+			id: 'upload-2',
+			type: 'local',
+			upload: { status: 'uploading', progress: 99 },
+		} );
+		const finalizing = item( {
+			id: 'upload-3',
+			type: 'local',
+			upload: { status: 'uploading', progress: 100 },
+		} );
+		const failed = item( {
+			id: 'upload-4',
+			type: 'local',
+			upload: { status: 'failed', progress: 0 },
+		} );
+
+		expect( action?.label ).toBe( 'Cancel upload' );
+		expect( action?.isEligible?.( queued ) ).toBe( true );
+		expect( action?.isEligible?.( sending ) ).toBe( true );
+		expect( action?.isEligible?.( finalizing ) ).toBe( false );
+		expect( action?.isEligible?.( failed ) ).toBe( false );
+		expect(
+			action?.isEligible?.( item( { id: '7', upload: { status: 'idle', progress: 0 } } ) )
+		).toBe( false );
+
+		if ( action && 'callback' in action ) {
+			action.callback( [ queued, sending ], { registry: {} } );
+		}
+		expect( api.cancelUpload ).toHaveBeenCalledWith( 'upload-1' );
+		expect( api.cancelUpload ).toHaveBeenCalledWith( 'upload-2' );
+	} );
+
 	it( 'passes the previous privacy settings with the selected videos', () => {
 		const api = makeApi();
 		const action = buildLibraryActions( api ).find(

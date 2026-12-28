@@ -930,6 +930,27 @@ const VideoPressEdit = CoreVideoEdit =>
 			const displayCoreVideoBlock =
 				renderCoreVideoAndLoadingBlocks && ! isUploading && ! isFetchingVideo;
 
+			// Plain core videos skip the wrapper divs, which would break the theme's `> .alignwide` selectors.
+			if (
+				renderCoreVideoAndLoadingBlocks &&
+				! guid &&
+				! isUploading &&
+				! isFetchingVideo &&
+				! fallback
+			) {
+				const coreVideo = <CoreVideoEdit { ...this.props } />;
+				return resumableUploadEnabled ? (
+					<VideoPressBlockProvider
+						onFilesSelected={ filesSelected }
+						onMediaItemSelected={ mediaItemSelected }
+					>
+						{ coreVideo }
+					</VideoPressBlockProvider>
+				) : (
+					coreVideo
+				);
+			}
+
 			// In order for the media placeholder to keep its state for error messages, we need to keep the CoreVideoEdit component in the tree during file uploads.
 			// Keep this section separate so the CoreVideoEdit stays in the tree, once we have a video, we don't need it anymore.
 			const coreVideoFragment = (

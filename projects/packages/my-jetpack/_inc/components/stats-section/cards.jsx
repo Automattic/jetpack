@@ -197,7 +197,7 @@ const StatsCards = ( {
 				metricIcon={ getMetricIcon( selectedMetric ) }
 			/>
 
-			<ul className={ clsx( styles[ 'cards-list' ], styles[ 'my-jetpack-stats-cards' ] ) }>
+			<div className={ clsx( styles[ 'cards-list' ], styles[ 'my-jetpack-stats-cards' ] ) }>
 				<CountComparisonCard
 					heading={ __( 'Views', 'jetpack-my-jetpack' ) }
 					srText={ createStatSRText(
@@ -209,7 +209,6 @@ const StatsCards = ( {
 					icon={ <Icon icon={ eye } /> }
 					count={ counts?.views }
 					previousCount={ previousCounts?.views }
-					as="li"
 					isSelected={ selectedMetric === 'views' }
 					onClick={ handleViewsClick }
 				/>
@@ -224,7 +223,6 @@ const StatsCards = ( {
 					icon={ <Icon icon={ people } /> }
 					count={ counts?.visitors }
 					previousCount={ previousCounts?.visitors }
-					as="li"
 					isSelected={ selectedMetric === 'visitors' }
 					onClick={ handleVisitorsClick }
 				/>
@@ -239,7 +237,6 @@ const StatsCards = ( {
 					icon={ <Icon icon={ starEmpty } /> }
 					count={ counts?.likes }
 					previousCount={ previousCounts?.likes }
-					as="li"
 					isSelected={ selectedMetric === 'likes' }
 					onClick={ handleLikesClick }
 				/>
@@ -254,11 +251,10 @@ const StatsCards = ( {
 					icon={ <Icon icon={ commentContent } /> }
 					count={ counts?.comments }
 					previousCount={ previousCounts?.comments }
-					as="li"
 					isSelected={ selectedMetric === 'comments' }
 					onClick={ handleCommentsClick }
 				/>
-			</ul>
+			</div>
 		</div>
 	);
 };

@@ -109,6 +109,7 @@ const defaultPostData = {
 	url: 'https://example.com/post',
 	image: 'https://example.com/image.jpg',
 	excerpt: 'Test excerpt',
+	isManualExcerpt: true,
 	media: [],
 	message: '',
 };

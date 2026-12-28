@@ -13,7 +13,7 @@
             "dist": {
                 "type": "path",
                 "url": "projects/packages/ignorefile",
-                "reference": "6d1b1e15365780047585426afd3f89213643c36e"
+                "reference": "1509c8103793e69b12ef19cdaaa97f298ee41eed"
             },
             "require": {
                 "php": ">=7.4"
@@ -24,13 +24,13 @@
             },
             "type": "library",
             "extra": {
-                "mirror-repo": "Automattic/ignorefile",
+                "branch-alias": {
+                    "dev-trunk": "4.0.x-dev"
+                },
                 "changelogger": {
                     "link-template": "https://github.com/Automattic/ignorefile/compare/v${old}...v${new}"
                 },
-                "branch-alias": {
-                    "dev-trunk": "4.0.x-dev"
-                }
+                "mirror-repo": "Automattic/ignorefile"
             },
             "autoload": {
                 "classmap": [
@@ -62,7 +62,7 @@
             "dist": {
                 "type": "path",
                 "url": "projects/packages/codesniffer",
-                "reference": "5420f6e368250c0176ae7e6f1a44d15249a4662e"
+                "reference": "3a032fa0c83f0ac22c770c087f6f8dbf68b6d5e4"
             },
             "require": {
                 "automattic/vipwpcs": "^3.0",
@@ -80,22 +80,22 @@
             },
             "type": "phpcodesniffer-standard",
             "extra": {
-                "mirror-repo": "Automattic/jetpack-codesniffer",
+                "branch-alias": {
+                    "dev-trunk": "10.0.x-dev"
+                },
                 "changelogger": {
                     "link-template": "https://github.com/Automattic/jetpack-codesniffer/compare/v${old}...v${new}"
                 },
-                "branch-alias": {
-                    "dev-trunk": "10.0.x-dev"
-                }
+                "mirror-repo": "Automattic/jetpack-codesniffer"
             },
             "autoload": {
+                "psr-4": {
+                    "Automattic\\Jetpack\\Codesniffer\\": "src/",
+                    "Automattic\\Jetpack\\Sniffs\\": "Jetpack/Sniffs"
+                },
                 "classmap": [
                     "hacks/"
-                ],
-                "psr-4": {
-                    "Automattic\\Jetpack\\Sniffs\\": "Jetpack/Sniffs",
-                    "Automattic\\Jetpack\\Codesniffer\\": "src/"
-                }
+                ]
             },
             "autoload-dev": {
                 "psr-4": {
@@ -136,7 +136,7 @@
             "dist": {
                 "type": "path",
                 "url": "projects/packages/phan-plugins",
-                "reference": "81ab4c58db69d1b7a1567da09a4f5b5c1f4354f2"
+                "reference": "adfd377058c85f79eebca0ffbf540fbb74d51629"
             },
             "require": {
                 "phan/phan": "5.5.2",
@@ -192,7 +192,7 @@
             "dist": {
                 "type": "path",
                 "url": "projects/packages/phpcs-filter",
-                "reference": "d62eea28b8209ac4fe5811e2e9f54002d86b5bf9"
+                "reference": "fb6afdde500c71912cbdb7af23ddfacca23983a1"
             },
             "require": {
                 "automattic/ignorefile": "@dev",

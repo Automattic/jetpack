@@ -118,8 +118,8 @@ describe( 'chartIntervalAttributeField with no extension', () => {
 		const user = userEvent.setup();
 		const intervalUpsell = {
 			description: 'Group your charts by week.',
-			supportUrl: '',
-			upgradeUrl: 'https://example.com/plans',
+			linkUrl: '',
+			action: { label: 'Upgrade', url: 'https://example.com/plans' },
 		};
 		render(
 			<ReportScopeProvider

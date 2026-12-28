@@ -165,6 +165,21 @@ class Sidebar_Open_Preservation {
 	 * @return bool
 	 */
 	private function should_preserve_sidebar_open_state(): bool {
-		return null !== Agents_Manager::get_active_variant();
+		$variant = Agents_Manager::get_active_variant();
+		if ( null === $variant ) {
+			return false;
+		}
+
+		/**
+		 * Filters whether the open sidebar is pre-rendered for the active variant.
+		 *
+		 * An integration whose variant mounts no app to reconcile the pre-rendered shell returns false.
+		 *
+		 * @since $$next-version$$
+		 *
+		 * @param bool   $should_pre_render Whether to pre-render the open sidebar. Default true.
+		 * @param string $variant           The active variant.
+		 */
+		return (bool) apply_filters( 'agents_manager_should_pre_render_sidebar', true, $variant );
 	}
 }

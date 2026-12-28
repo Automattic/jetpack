@@ -1,6 +1,7 @@
 import apiFetch from '@wordpress/api-fetch';
 import domReady from '@wordpress/dom-ready';
 import { addQueryArgs } from '@wordpress/url';
+import { ICON_MARKUP, decodeAttributeValue, safeUrl, sanitizeMarkup } from './sanitize';
 import '../css/jetpack-admin-jitm.scss';
 
 domReady( function() {
@@ -46,6 +47,17 @@ domReady( function() {
         });
     };
 
+    const createElement = function(tag, attributes, ...children) {
+        const element = document.createElement(tag);
+        Object.entries(attributes).forEach(function([name, value]) {
+            if (null !== value && undefined !== value) {
+                element.setAttribute(name, decodeAttributeValue(String(value)));
+            }
+        });
+        element.append(...children);
+        return element;
+    };
+
     const templates = {
         default: function(envelope) {
             const EXTERNAL_LINK_ICON = `
@@ -63,77 +75,112 @@ domReady( function() {
                     </g>
                 </svg>`;
 
-            let html =
-                '<div class="jitm-card jitm-banner ' +
-                (envelope.CTA.message ? 'has-call-to-action' : '') +
-                ' is-upgrade-premium ' +
-                envelope.content.classes +
-                '" data-stats_url="' +
-                envelope.jitm_stats_url +
-                '">';
-            html += '<div class="jitm-banner__background"></div>';
-            html += '<div class="jitm-banner__content">';
-            html += '<div class="jitm-banner__icon-plan">' + envelope.content.icon + '</div>';
-            html += '<div class="jitm-banner__info">';
-            html += '<div class="jitm-banner__title">' + envelope.content.message + '</div>';
-            if (envelope.content.description && envelope.content.description !== '') {
-                html += '<div class="jitm-banner__description">' + envelope.content.description;
-                if (envelope.content.list.length > 0) {
-                    html += '<ul class="banner__list">';
-                    for (let i = 0; i < envelope.content.list.length; i++) {
-                        let text = envelope.content.list[i].item;
+            const checkmarkIcon = sanitizeMarkup(CHECKMARK_ICON, ICON_MARKUP);
+            const externalLinkIcon = sanitizeMarkup(EXTERNAL_LINK_ICON, ICON_MARKUP);
+            const content = envelope.content;
+            const card = createElement('div', {
+                class: 'jitm-card jitm-banner is-upgrade-premium',
+                'data-stats_url': envelope.jitm_stats_url,
+            });
+            if (envelope.CTA.message) {
+                card.classList.add('has-call-to-action');
+            }
+            card.classList.add(...String(content.classes ?? '').split(/\s+/).filter(Boolean));
 
-                        if (envelope.content.list[i].url) {
-                            text =
-                                '<a href="' +
-                                envelope.content.list[i].url +
-                                '" target="_blank" rel="noopener noreferrer" data-module="' +
-                                envelope.feature_class +
-                                '" data-jptracks-name="nudge_item_click" data-jptracks-prop="jitm-' +
-                                envelope.id +
-                                '">' +
-                                text +
-                                EXTERNAL_LINK_ICON +
-                                '</a>';
+            const info = createElement(
+                'div',
+                { class: 'jitm-banner__info' },
+                createElement('div', { class: 'jitm-banner__title' }, sanitizeMarkup(content.message))
+            );
+            if (content.description && content.description !== '') {
+                const description = createElement(
+                    'div',
+                    { class: 'jitm-banner__description' },
+                    sanitizeMarkup(content.description)
+                );
+                if (content.list.length > 0) {
+                    const list = createElement('ul', { class: 'banner__list' });
+                    content.list.forEach(function(entry) {
+                        let text = sanitizeMarkup(entry.item);
+
+                        if (entry.url) {
+                            text = createElement(
+                                'a',
+                                {
+                                    href: safeUrl(entry.url),
+                                    target: '_blank',
+                                    rel: 'noopener noreferrer',
+                                    'data-module': envelope.feature_class,
+                                    'data-jptracks-name': 'nudge_item_click',
+                                    'data-jptracks-prop': 'jitm-' + envelope.id,
+                                },
+                                text,
+                                externalLinkIcon.cloneNode(true)
+                            );
                         }
 
-                        html += '<li>' + CHECKMARK_ICON + text + '</li>';
-                    }
+                        list.append(createElement('li', {}, checkmarkIcon.cloneNode(true), text));
+                    });
+                    description.append(list);
                 }
-                html += '</div>';
+                info.append(description);
             }
-            html += '</div>';
-            html += '</div>';
 
-            html += '<div class="jitm-banner__buttons_container">';
+            card.append(
+                createElement('div', { class: 'jitm-banner__background' }),
+                createElement(
+                    'div',
+                    { class: 'jitm-banner__content' },
+                    createElement('div', { class: 'jitm-banner__icon-plan' }, sanitizeMarkup(content.icon, ICON_MARKUP)),
+                    info
+                )
+            );
+
+            const buttons = createElement('div', { class: 'jitm-banner__buttons_container' });
 
             if (envelope.activate_module) {
-                html += '<div class="jitm-banner__action" id="jitm-banner__activate">';
-                html +=
-                    '<a href="#" data-module="' +
-                    envelope.activate_module +
-                    '" data-settings_link="' +
-                    envelope.module_settings_link +
-                    '" type="button" class="jitm-button is-compact is-primary" data-jptracks-name="nudge_click" data-jptracks-prop="jitm-' +
-                    envelope.id +
-                    '-activate_module" data-jitm-path="' +
-                    envelope.message_path +
-                    '">' +
-                    window.jitm_config.activate_module_text +
-                    '</a>';
-                html += '</div>';
+                buttons.append(
+                    createElement(
+                        'div',
+                        { class: 'jitm-banner__action', id: 'jitm-banner__activate' },
+                        createElement(
+                            'a',
+                            {
+                                href: '#',
+                                'data-module': envelope.activate_module,
+                                'data-settings_link': envelope.module_settings_link || null,
+                                type: 'button',
+                                class: 'jitm-button is-compact is-primary',
+                                'data-jptracks-name': 'nudge_click',
+                                'data-jptracks-prop': 'jitm-' + envelope.id + '-activate_module',
+                                'data-jitm-path': envelope.message_path,
+                            },
+                            sanitizeMarkup(window.jitm_config.activate_module_text)
+                        )
+                    )
+                );
                 if (envelope.module_settings_link) {
-                    html +=
-                        '<div class="jitm-banner__action" id="jitm-banner__settings" style="display:none;">';
-                    html +=
-                        '<a href="' +
-                        envelope.module_settings_link +
-                        '" type="button" class="jitm-button is-compact is-primary" data-jptracks-name="nudge_click" data-jptracks-prop="jitm-' +
-                        envelope.id +
-                        '-settings_link">' +
-                        window.jitm_config.settings_module_text +
-                        '</a>';
-                    html += '</div>';
+                    buttons.append(
+                        createElement(
+                            'div',
+                            {
+                                class: 'jitm-banner__action',
+                                id: 'jitm-banner__settings',
+                                style: 'display:none;',
+                            },
+                            createElement(
+                                'a',
+                                {
+                                    href: safeUrl(envelope.module_settings_link),
+                                    type: 'button',
+                                    class: 'jitm-button is-compact is-primary',
+                                    'data-jptracks-name': 'nudge_click',
+                                    'data-jptracks-prop': 'jitm-' + envelope.id + '-settings_link',
+                                },
+                                sanitizeMarkup(window.jitm_config.settings_module_text)
+                            )
+                        )
+                    );
                 }
             }
             if (envelope.CTA.message) {
@@ -146,47 +193,44 @@ domReady( function() {
 
                 const ajaxAction = envelope.CTA.ajax_action;
                 const externalLink = envelope.CTA.newWindow && !ajaxAction;
-
-                html += '<div class="jitm-banner__action">';
-                html +=
-                    '<a href="' +
-                    (envelope.CTA.hasOwnProperty('link') && envelope.CTA.link.length
-                        ? envelope.CTA.link
-                        : envelope.url) +
-                    '" target="' +
-                    (externalLink ? '_blank' : '_self') +
-                    '" rel="noopener noreferrer" title="' +
-                    envelope.CTA.message +
-                    '" data-module="' +
-                    envelope.feature_class +
-                    '" type="button" class="' +
-                    ctaClasses +
-                    '" data-jptracks-name="nudge_click" data-jptracks-prop="jitm-' +
-                    envelope.id +
-                    '" data-jitm-path="' +
-                    envelope.message_path +
-                    '" ' +
-                    (ajaxAction ? 'data-ajax-action="' + ajaxAction + '"' : '') +
-                    '>' +
-                    envelope.CTA.message +
-                    (externalLink ? EXTERNAL_LINK_ICON : '') +
-                    '</a>';
-                html += '</div>';
+                const ctaLink = createElement(
+                    'a',
+                    {
+                        href: safeUrl(
+                            envelope.CTA.hasOwnProperty('link') && envelope.CTA.link.length
+                                ? envelope.CTA.link
+                                : envelope.url
+                        ),
+                        target: externalLink ? '_blank' : '_self',
+                        rel: 'noopener noreferrer',
+                        'data-module': envelope.feature_class,
+                        type: 'button',
+                        class: ctaClasses,
+                        'data-jptracks-name': 'nudge_click',
+                        'data-jptracks-prop': 'jitm-' + envelope.id,
+                        'data-jitm-path': envelope.message_path,
+                        'data-ajax-action': ajaxAction || null,
+                    },
+                    sanitizeMarkup(envelope.CTA.message),
+                    externalLink ? externalLinkIcon.cloneNode(true) : ''
+                );
+                ctaLink.setAttribute('title', ctaLink.textContent.trim());
+                buttons.append(createElement('div', { class: 'jitm-banner__action' }, ctaLink));
             }
 
-            html += '</div>';
+            card.append(buttons);
 
             if (envelope.is_dismissible) {
-                html +=
-                    '<a href="#" data-module="' +
-                    envelope.feature_class +
-                    '" class="jitm-banner__dismiss"></a>';
+                card.append(
+                    createElement('a', {
+                        href: '#',
+                        'data-module': envelope.feature_class,
+                        class: 'jitm-banner__dismiss',
+                    })
+                );
             }
-            html += '</div>';
 
-            const template = document.createElement('div');
-            template.innerHTML = html;
-            return template.firstChild;
+            return card;
         },
     };
 
@@ -294,7 +338,7 @@ domReady( function() {
                 fetch(
                     window.jitm_config.api_root +
                     'jetpack/v4/module/' +
-                    activateButton.dataset.module +
+                    encodeURIComponent(activateButton.dataset.module) +
                     '/active',
                     {
                         method: 'POST',
@@ -311,8 +355,8 @@ domReady( function() {
                         activateButton.setAttribute('disabled', true);
 
                         if (activateButton.dataset.settings_link) {
-                            const settingsEl = document.getElementById('jitm-banner__settings');
-                            const activateEl = document.getElementById('jitm-banner__activate');
+                            const settingsEl = templateEl.querySelector('.jitm-banner__buttons_container > #jitm-banner__settings');
+                            const activateEl = templateEl.querySelector('.jitm-banner__buttons_container > #jitm-banner__activate');
 
                             if (settingsEl) settingsEl.style.display = 'block';
                             if (activateEl) activateEl.style.display = 'none';

@@ -244,7 +244,7 @@ describe( 'RecommendationActions', () => {
 
 describe( 'PriceComponent', () => {
 	const yearly = { currencyCode: 'USD', fullPrice: 120, discountPrice: 120 };
-	const tenDollars = /^\$10\.00\s*\/month, billed yearly$/;
+	const tenDollars = /^\$10\.00\s*\/month, paid yearly$/;
 
 	it.each( [
 		[ 'single-price, catalog failed', false, {}, /^$/ ],

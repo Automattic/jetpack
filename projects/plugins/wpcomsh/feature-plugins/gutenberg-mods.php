@@ -310,13 +310,14 @@ add_filter( 'gutenberg_use_widgets_block_editor', '__return_false', 100 );
 function wpcom_safecss_filter_attr_allow_css_rgba( $allow_css, $css_test_string ) {
 	if ( false === $allow_css ) {
 		// Allow rgb and rgba values with numbers, commas, percents, dividers and decimal numbers in the following parenthesis only.
-		$css_test_string = preg_replace(
-			'/\b(?:rgb[a]?)\((?:[\.]?\d+[\.\s\,\%\/]*\d*){0,4}\)/',
-			'',
-			$css_test_string
-		);
+		$css_test_string = preg_replace( '/\brgba?\([\d.\s,%\/]*\)/', '', $css_test_string );
 
-		$allow_css = ! preg_match( '%[\\\(&=}]|/\*%', $css_test_string );
+		// On a PCRE error there is nothing to check, so keep core's decision.
+		if ( null === $css_test_string ) {
+			return $allow_css;
+		}
+
+		$allow_css = 0 === preg_match( '%[\\\(&=}]|/\*%', $css_test_string );
 	}
 
 	return $allow_css;

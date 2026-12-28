@@ -9,6 +9,7 @@
 import restApi from '@automattic/jetpack-api';
 import { getSiteData, isSimpleSite } from '@automattic/jetpack-script-data';
 import apiFetch from '@wordpress/api-fetch';
+import type { PaywallState, ReplyToStatus } from './types';
 
 let apiInitialized = false;
 
@@ -122,6 +123,7 @@ async function updateSettingsViaWpcomApi(
 export interface Category {
 	id: number;
 	name: string;
+	parent?: number;
 }
 
 /**
@@ -155,11 +157,11 @@ async function fetchCategoriesViaWpcomApi( blogId: number ): Promise< Category[]
 		const result = ( await apiFetch( {
 			path: `/rest/v1.1/sites/${ blogId }/taxonomies/category/terms?page=${ page }&number=100`,
 			method: 'GET',
-		} ) ) as { terms?: Array< { ID: number; name: string } >; found?: number };
+		} ) ) as { terms?: Array< { ID: number; name: string; parent: number } >; found?: number };
 
 		const terms = result.terms || [];
 		// WordPress.com API returns ID (uppercase), normalize to id (lowercase)
-		allCategories.push( ...terms.map( term => ( { id: term.ID, name: term.name } ) ) );
+		allCategories.push( ...terms.map( ( { ID, name, parent } ) => ( { id: ID, name, parent } ) ) );
 
 		// Check if there are more pages
 		const found = result.found || 0;
@@ -189,7 +191,7 @@ async function fetchCategoriesViaWpApi(): Promise< Category[] > {
 		} ) ) as Response;
 
 		const categories: Category[] = await result.json();
-		allCategories.push( ...categories.map( cat => ( { id: cat.id, name: cat.name } ) ) );
+		allCategories.push( ...categories.map( ( { id, name, parent } ) => ( { id, name, parent } ) ) );
 
 		// Check if there are more pages
 		const totalPages = parseInt( result.headers.get( 'X-WP-TotalPages' ) || '1', 10 );
@@ -242,4 +244,149 @@ async function createCategoryViaWpApi( name: string ): Promise< Category > {
 	} ) ) as { id: number; name: string };
 
 	return { id: category.id, name: category.name };
+}
+
+const REPLY_TO_PATH = '/wpcom/v2/newsletter/reply-to';
+
+/**
+ * Fetch the custom reply-to state. On Simple, wp-admin's apiFetch middleware adds the site to the path.
+ *
+ * @return {Promise<ReplyToStatus>} The reply-to state.
+ */
+export async function fetchReplyToStatus(): Promise< ReplyToStatus > {
+	return apiFetch< ReplyToStatus >( { path: REPLY_TO_PATH } );
+}
+
+/**
+ * Email a confirmation link to the address, or resend it.
+ *
+ * @param {string} email - The address to confirm.
+ * @return {Promise<ReplyToStatus>} The reply-to state, now pending.
+ */
+export async function sendReplyToConfirmation( email: string ): Promise< ReplyToStatus > {
+	return apiFetch< ReplyToStatus >( {
+		path: `${ REPLY_TO_PATH }/confirmation`,
+		method: 'POST',
+		data: { email },
+	} );
+}
+
+/**
+ * Cancel the pending confirmation so its link stops working.
+ *
+ * @return {Promise<ReplyToStatus>} The reply-to state, with nothing pending.
+ */
+export async function cancelReplyToConfirmation(): Promise< ReplyToStatus > {
+	return apiFetch< ReplyToStatus >( { path: `${ REPLY_TO_PATH }/confirmation`, method: 'DELETE' } );
+}
+
+/**
+ * Fetch a taxonomy's terms: the first 100, those matching a search, or the ones with given IDs.
+ *
+ * @param {string}   restBase     - The taxonomy's REST base, e.g. `tags`.
+ * @param {object}   query        - What to fetch.
+ * @param {string}   query.search - Text the term names contain.
+ * @param {number[]} query.ids    - Term IDs.
+ * @return {Promise<Category[]>} Matching terms.
+ */
+export async function fetchTerms(
+	restBase: string,
+	query: { search?: string; ids?: number[] } = {}
+): Promise< Category[] > {
+	const limit = 100;
+	if ( query.ids && query.ids.length > limit ) {
+		const requests = [];
+		for ( let i = 0; i < query.ids.length; i += limit ) {
+			requests.push( fetchTerms( restBase, { ...query, ids: query.ids.slice( i, i + limit ) } ) );
+		}
+		return ( await Promise.all( requests ) ).flat();
+	}
+	const params = new URLSearchParams( { per_page: String( limit ), _fields: 'id,name' } );
+	if ( query.search ) {
+		params.set( 'search', query.search );
+	}
+	if ( query.ids ) {
+		params.set( 'include', query.ids.join( ',' ) );
+	}
+	const terms = ( await apiFetch( { path: `/wp/v2/${ restBase }?${ params }` } ) ) as Category[];
+	return terms.map( term => ( { id: term.id, name: term.name } ) );
+}
+
+/** A taxonomy the subscribe form rules can use, with the labels the Edit rules dialog shows. */
+export type RuleTaxonomy = {
+	slug: string;
+	restBase: string;
+	hierarchical: boolean;
+	name: string;
+	allItems: string;
+	searchItems: string;
+};
+
+type RestTaxonomy = {
+	slug: string;
+	rest_base: string;
+	hierarchical: boolean;
+	name: string;
+	labels?: { all_items?: string; search_items?: string };
+	visibility?: { public?: boolean };
+};
+
+/**
+ * Fetch the public taxonomies on posts, which Subscribe_Form_Rules::is_usable_taxonomy() accepts.
+ *
+ * @return {Promise<RuleTaxonomy[]>} The taxonomies.
+ */
+export async function fetchRuleTaxonomies(): Promise< RuleTaxonomy[] > {
+	const taxonomies = ( await apiFetch( {
+		path: '/wp/v2/taxonomies?type=post&context=edit',
+	} ) ) as Record< string, RestTaxonomy >;
+
+	return (
+		Object.values( taxonomies )
+			// Post formats follow the theme, not the post's subject, so they make poor rules.
+			.filter( taxonomy => taxonomy.visibility?.public && 'post_format' !== taxonomy.slug )
+			.map( taxonomy => ( {
+				slug: taxonomy.slug,
+				restBase: taxonomy.rest_base,
+				hierarchical: taxonomy.hierarchical,
+				name: taxonomy.name,
+				allItems: taxonomy.labels?.all_items ?? taxonomy.name,
+				searchItems: taxonomy.labels?.search_items ?? taxonomy.name,
+			} ) )
+	);
+}
+
+/**
+ * Save paywall rules independently of other Newsletter settings.
+ *
+ * @param payload          - Settings update.
+ * @param payload.revision - Last saved revision.
+ * @param payload.rules    - Ordered rules to save.
+ * @return The saved rules, revision and conflicts.
+ */
+export async function savePaywallRules( {
+	revision,
+	rules,
+}: Pick< PaywallState, 'revision' | 'rules' > ): Promise< PaywallState > {
+	const data = { jetpack_paywall_rules: { revision, rules } };
+	const blogId = getBlogId();
+	if ( isSimpleSite() && blogId ) {
+		// Simple normalizes parsed errors and drops the server's conflict details.
+		const response = await apiFetch( {
+			path: `/rest/v1.4/sites/${ blogId }/settings`,
+			method: 'POST',
+			data,
+			parse: false,
+		} ).catch( async error => {
+			if ( typeof error?.json !== 'function' ) {
+				throw error;
+			}
+			const body = await error.json();
+			throw Object.assign( new Error( body.message ), { status: error.status, response: body } );
+		} );
+		const body = await response.json();
+		return ( body.updated ?? body ).jetpack_paywall_rules;
+	}
+	const result = await updateSettings( data );
+	return result.jetpack_paywall_rules as PaywallState;
 }

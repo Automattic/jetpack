@@ -8,6 +8,7 @@ import {
 	WidgetDashboardWithWidget as WidgetDashboardWithWidgetStory,
 	widgetDashboardWithWidgetArgTypes,
 	withinWidgetCanvas,
+	withMockedSite,
 	withStoryRouter,
 	withWidgetCanvas,
 	WOO_REPORT_PATHS,
@@ -80,7 +81,8 @@ function VisitorsByLocationDashboardStory( {
 const meta = {
 	title: 'Packages/WooCommerce Stats/Widgets/VisitorsByLocation',
 	component: VisitorsByLocationRender,
-	tags: [ 'autodocs' ],
+	tags: [ 'autodocs', 'mocked-site' ],
+	beforeEach: withMockedSite,
 	argTypes: storyControlArgTypes,
 	parameters: {
 		docs: {

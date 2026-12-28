@@ -59,7 +59,6 @@ final class Stats_Settings {
 	 * @var string[]
 	 */
 	private const BANNER_PLUGINS = array(
-		'arqam360-consent-privacy-pdplgdpr'       => 'Arqam360 Cookie Consent Banner',
 		'beautiful-and-responsive-cookie-consent' => 'Beautiful Cookie Consent Banner',
 		'clickio-consent'                         => 'Clickio Consent',
 		'complianz-gdpr'                          => 'Complianz',

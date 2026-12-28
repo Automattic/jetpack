@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+WooCommerce: Limit plugin installs and activations during store setup on trial plans to the payment and tax plugins that setup uses.

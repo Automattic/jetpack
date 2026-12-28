@@ -11,7 +11,7 @@ body.jetpack_page_jetpack-ai {
 
 	// The layout lets the Col wrapping the tab strip shrink to the viewport, so
 	// the sticky strip lifts once you scroll past it. Keep it content-height.
-	.jp-admin-page__page.jp-admin-page__page > :not(:first-child):not(.jetpack-footer) > :has(> .jp-admin-page-tabs) {
+	.jp-admin-page__page > :not(:first-child):not(.jetpack-footer) > :has(> .jp-admin-page-tabs) {
 		flex: 0 0 auto;
 		min-height: auto;
 	}
@@ -308,8 +308,8 @@ body.jetpack_page_jetpack-ai {
 	cursor: help;
 }
 
-// The tab badge sits inline after the tab label; the Tabs.Tab button provides
-// no gap between its children, so give the badge its own start margin.
+// The badge follows the AI features heading in a row with no gap, so it brings
+// its own start margin.
 .jetpack-ai-admin__tab-badge {
 	margin-inline-start: 8px;
 }

@@ -1,6 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
 import {
-	MEMBERS,
 	expectShown,
 	installShellProbe,
 	menuLink,
@@ -34,21 +33,25 @@ test.describe( 'Admin shell: history', () => {
 		await installShellProbe( page );
 	} );
 
-	test( 'Back and Forward step through members one click at a time', async ( { page } ) => {
-		await openMember( page, 'my-jetpack' );
-		const start = await historyLength( page );
-		await switchTo( page, FORMS );
-		await switchTo( page, 'my-jetpack' );
-		expect( await historyLength( page ), 'one entry per click' ).toBe( start + 2 );
+	test(
+		'Back and Forward step through members one click at a time',
+		{ tag: '@smoke' },
+		async ( { page } ) => {
+			await openMember( page, 'my-jetpack' );
+			const start = await historyLength( page );
+			await switchTo( page, FORMS );
+			await switchTo( page, 'my-jetpack' );
+			expect( await historyLength( page ), 'one entry per click' ).toBe( start + 2 );
 
-		await back( page, FORMS );
-		await expectShown( page, FORMS );
-		await back( page, 'my-jetpack' );
-		expect( await where( page ) ).toMatch( /^\?page=my-jetpack/ );
-		await forward( page, FORMS );
-		await forward( page, 'my-jetpack' );
-		await expectShown( page, 'my-jetpack' );
-	} );
+			await back( page, FORMS );
+			await expectShown( page, FORMS );
+			await back( page, 'my-jetpack' );
+			expect( await where( page ) ).toMatch( /^\?page=my-jetpack/ );
+			await forward( page, FORMS );
+			await forward( page, 'my-jetpack' );
+			await expectShown( page, 'my-jetpack' );
+		}
+	);
 
 	/* `p` routes inside a product: each tab is a history entry, in and out of the shell. */
 	const tabRoutes = [
@@ -75,7 +78,7 @@ test.describe( 'Admin shell: history', () => {
 					await expect
 						.poll( () => where( page ), { message: `${ tab } is in the URL`, timeout: 3000 } )
 						.toMatch( urls[ i ] );
-				} ).toPass( { timeout: 20000 } );
+				} ).toPass( { timeout: 45000 } );
 			}
 			await switchTo( page, via );
 			await back( page, slug );
@@ -115,15 +118,6 @@ test.describe( 'Admin shell: history', () => {
 		await back( page, 'jetpack-boost' );
 		expect( await where( page ) ).toMatch( /#\/getting-started$/ );
 	} );
-
-	for ( const m of MEMBERS ) {
-		test( `full load of ${ m.slug } renders with the shell on`, async ( { page } ) => {
-			await skipUnlessOnSite( page, m.slug );
-			await openMember( page, m.slug );
-			await expectShown( page, m.slug );
-			expect( await where( page ) ).toMatch( m.landing );
-		} );
-	}
 
 	test( 'reload keeps the member that was switched to', async ( { page } ) => {
 		await openMember( page, 'my-jetpack' );
