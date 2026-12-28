@@ -139,6 +139,23 @@ describe( 'useStatsSettings', () => {
 		expect( mockEdited().stats_options?.roles ).toEqual( [ 'administrator', 'editor', 'author' ] );
 	} );
 
+	it( 'waits for a save queued while it waits, past one the site refuses', async () => {
+		const { result } = renderHook( () => useStatsSettings() );
+		let settled = false;
+
+		result.current.saveChange( { admin_bar: false } ).catch( () => undefined );
+		result.current.waitForSaves().then( () => ( settled = true ) );
+		result.current.saveChange( { roles: [ 'administrator', 'editor' ] } );
+		await sent();
+		mockSite.saves[ 0 ].reject( new Error( 'refused' ) );
+		await sent();
+		expect( settled ).toBe( false );
+
+		mockSite.saves[ 1 ].resolve();
+		await sent();
+		expect( settled ).toBe( true );
+	} );
+
 	it( 'puts back the stored value of a change the site refuses', async () => {
 		const { result } = renderHook( () => useStatsSettings() );
 

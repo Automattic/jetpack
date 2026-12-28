@@ -62,7 +62,7 @@ function toSite( values: Partial< StatsSettings >, site: SiteSettings | undefine
  * The Stats settings, read from core's site settings entity and saved as each change is made.
  *
  * @param offered - The settings the site offers, which are the ones the settings must hold.
- * @return The settings, and the action that saves a change.
+ * @return The settings, the action that saves a change, and a wait for the queued saves.
  */
 export function useStatsSettings( offered: readonly ( keyof StatsSettings )[] = ALL_SETTINGS ) {
 	// The site settings entity has no ID.
@@ -125,6 +125,19 @@ export function useStatsSettings( offered: readonly ( keyof StatsSettings )[] = 
 		[ edit, offered, registry, saveEntityRecord ]
 	);
 
+	/**
+	 * Wait until no save is queued, including ones queued while waiting.
+	 *
+	 * @return Resolves once the last queued save settles, whether or not the site accepted it.
+	 */
+	const waitForSaves = useCallback( async () => {
+		let last: Promise< unknown > | undefined;
+		while ( last !== queue.current ) {
+			last = queue.current;
+			await last.catch( () => undefined );
+		}
+	}, [] );
+
 	const settings = useMemo( () => toSettings( editedRecord, offered ), [ editedRecord, offered ] );
 
 	return {
@@ -132,5 +145,6 @@ export function useStatsSettings( offered: readonly ( keyof StatsSettings )[] = 
 		// The route answers `null` for a stored value its schema refuses.
 		isError: site.status === 'ERROR' || ( site.hasResolved && ! settings ),
 		saveChange,
+		waitForSaves,
 	};
 }

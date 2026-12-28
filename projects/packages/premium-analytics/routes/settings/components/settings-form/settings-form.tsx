@@ -124,7 +124,7 @@ export function SettingsForm(): JSX.Element | null {
 		[ cardGroups ]
 	);
 
-	const { settings, isError, saveChange } = useStatsSettings( offeredSettings );
+	const { settings, isError, saveChange, waitForSaves } = useStatsSettings( offeredSettings );
 	const trackEvent = useTrackEvent();
 	const { createSuccessNotice, createErrorNotice } = useDispatch( 'core/notices' );
 
@@ -154,10 +154,12 @@ export function SettingsForm(): JSX.Element | null {
 				type: 'snackbar',
 			} );
 			if ( 'ai_tab' in edits ) {
+				// Reloading with a change still queued would lose it behind the leave-page prompt.
+				await waitForSaves();
 				reloadPage();
 			}
 		},
-		[ createErrorNotice, createSuccessNotice, saveChange, settings, trackEvent ]
+		[ createErrorNotice, createSuccessNotice, saveChange, settings, trackEvent, waitForSaves ]
 	);
 
 	if ( cardGroups.length === 0 ) {
