@@ -1,5 +1,6 @@
 import { createBlock } from '@wordpress/blocks';
 import { registerPlugin } from '@wordpress/plugins';
+import lazyEdit from '../../shared/lazy-edit';
 import { registerJetpackBlockFromMetadata } from '../../shared/register-jetpack-block';
 import { blockContainsPremiumBlock, blockHasParentPremiumBlock } from './_inc/premium';
 import RemoveBlockKeepContent from './_inc/remove-block-keep-content';
@@ -8,7 +9,6 @@ import metadata from './block.json';
 import { name as buttonsBlockName, settings as buttonsBlockSettings } from './buttons/.';
 import deprecatedV1 from './deprecated/v1';
 import deprecatedV2 from './deprecated/v2';
-import edit from './edit';
 import {
 	name as loggedOutViewBlockName,
 	settings as loggedOutViewBlockSettings,
@@ -22,6 +22,8 @@ import {
 	name as subscriberViewBlockName,
 	settings as subscriberViewBlockSettings,
 } from './subscriber-view/.';
+
+const edit = lazyEdit( () => import( './edit' ) );
 
 /**
  * Check if the given blocks are transformable to premium-content block

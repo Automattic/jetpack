@@ -1,10 +1,12 @@
 import { createBlock } from '@wordpress/blocks';
+import lazyEdit from '../../shared/lazy-edit';
 import { registerJetpackBlockFromMetadata } from '../../shared/register-jetpack-block';
 import metadata from './block.json';
 import { URL_REGEX, CUSTOM_URL_REGEX } from './constants';
 import deprecated from './deprecated';
-import edit from './edit';
 import save from './save';
+
+const edit = lazyEdit( () => import( './edit' ) );
 
 registerJetpackBlockFromMetadata( metadata, {
 	edit,

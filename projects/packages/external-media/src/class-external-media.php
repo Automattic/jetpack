@@ -123,6 +123,7 @@ class External_Media {
 		return array(
 			'wpcomBlogId'    => $blog_id,
 			'pluginBasePath' => plugins_url( '', Constants::get_constant( 'JETPACK__PLUGIN_FILE' ) ),
+			'assetsUrl'      => plugins_url( 'build/', self::BASE_FILE ),
 			'ai-assistant'   => array(
 				'is-enabled' => apply_filters( 'jetpack_ai_enabled', $jetpack_ai_enabled ),
 			),

@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Fix the include_count option when collecting a post's media.

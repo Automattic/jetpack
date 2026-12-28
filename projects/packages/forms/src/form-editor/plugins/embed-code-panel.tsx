@@ -11,8 +11,6 @@ import { getEmbedCode, getShortcode } from '../../blocks/shared/util/embed-codes
 import { CopyCodeRow } from './copy-code-row';
 import type { JSX } from 'react';
 
-export const EMBED_CODE_PANEL_PLUGIN = 'jetpack-form-embed-code-panel';
-
 /**
  * Embed Code Panel component.
  *

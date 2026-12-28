@@ -15,16 +15,9 @@ import uploadFilesIndividually, { isFileSelection } from '../../shared/upload-fi
 import metadata from './block.json';
 import { ALLOWED_MEDIA_TYPES, LAYOUT_STYLES } from './constants';
 import { TiledGalleryBlockControls, TiledGalleryInspectorControls } from './controls';
+import { defaultColumnsNumber } from './default-columns-number';
 import Layout from './layout';
 import { hasSameColumnShape } from './layout/utils';
-
-const DEFAULT_COLUMNS_COUNT = 3;
-
-export function defaultColumnsNumber( attributes ) {
-	return attributes.images.length > 0
-		? Math.min( DEFAULT_COLUMNS_COUNT, attributes.images.length )
-		: DEFAULT_COLUMNS_COUNT;
-}
 
 export const pickRelevantMediaFiles = image => {
 	const imageProps = pick( image, [ [ 'alt' ], [ 'id' ], [ 'link' ] ] );

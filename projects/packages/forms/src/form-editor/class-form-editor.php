@@ -232,6 +232,25 @@ class Form_Editor {
 				'version'      => $asset['version'],
 			)
 		);
+
+		// The script loads the form panels from here when a form opens.
+		wp_add_inline_script(
+			self::SCRIPT_HANDLE,
+			'window.jetpackFormsEditor = ' . wp_json_encode(
+				array( 'assetsUrl' => self::get_assets_url() ),
+				JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+			) . ';',
+			'before'
+		);
+	}
+
+	/**
+	 * Get the URL of the folder that holds the form editor's scripts.
+	 *
+	 * @return string URL with a trailing slash.
+	 */
+	private static function get_assets_url() {
+		return trailingslashit( Assets::normalize_path( plugins_url( '../../dist/form-editor', __FILE__ ) ) );
 	}
 
 	/**
@@ -310,9 +329,7 @@ class Form_Editor {
 					 * rewrites the script URL auto-detection reads. Derived the
 					 * same way register_script() resolves the script URL above.
 					 */
-					'assetsUrl'          => trailingslashit(
-						Assets::normalize_path( plugins_url( '../../dist/form-editor', __FILE__ ) )
-					),
+					'assetsUrl'          => self::get_assets_url(),
 				),
 				JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
 			) . ';',

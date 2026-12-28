@@ -1,3 +1,4 @@
+import '../../shared/public-path';
 import { isUserConnected } from '@automattic/jetpack-shared-extension-utils';
 import { useBlockEditContext } from '@wordpress/block-editor';
 import { useState } from '@wordpress/element';

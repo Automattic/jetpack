@@ -21,12 +21,12 @@ import { __ } from '@wordpress/i18n';
 /**
  * Internal dependencies
  */
+import lazyEdit from '../../shared/lazy-edit';
 import { VideoPressBlockContext } from './components';
 import deprecatedV1 from './deprecated/v1';
 import deprecatedV2 from './deprecated/v2';
 import deprecatedV3 from './deprecated/v3';
 import deprecatedV4 from './deprecated/v4';
-import withVideoPressEdit from './edit';
 import withVideoPressSave from './save';
 import { pickGUIDFromUrl, isVideoPressBlockBasedOnAttributes } from './utils';
 import addV6TransformSupport from './v6-transform';
@@ -369,7 +369,9 @@ const addVideoPressSupport = ( settings, name ) => {
 				reusable: false,
 			},
 
-			edit: withVideoPressEdit( edit ),
+			edit: lazyEdit( () =>
+				import( './edit' ).then( module => ( { default: module.default( edit ) } ) )
+			),
 
 			save: withVideoPressSave( save ),
 

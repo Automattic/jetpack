@@ -1,3 +1,8 @@
+jest.mock( '../../../shared/lazy-edit', () => load => {
+	const LazyEdit = () => null;
+	LazyEdit.load = load;
+	return LazyEdit;
+} );
 jest.mock( '../use-save-cookie-consent-settings', () => ( {
 	useSaveCookieConsentSettings: jest.fn(),
 } ) );
@@ -33,10 +38,10 @@ describe( 'Cookie Consent editor registration', () => {
 		expect( block.edit ).toBe( CookieConsentPreview );
 	} );
 
-	it( 'allows editing and insertion of a single banner in the Site Editor', () => {
+	it( 'allows editing and insertion of a single banner in the Site Editor', async () => {
 		const { block, edit } = loadEditor( 'site-editor' );
 
 		expect( block ).toMatchObject( { supports: { inserter: true, multiple: false } } );
-		expect( block.edit ).toBe( edit );
+		expect( ( await block.edit.load() ).default.name ).toBe( edit.name );
 	} );
 } );

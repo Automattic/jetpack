@@ -1045,4 +1045,47 @@ class Functions_OpenGraph_Test extends Jetpack_Attachment_TestCase {
 		delete_option( 'site_icon' );
 		StatusCache::clear();
 	}
+
+	/**
+	 * The short locale map must say the same as the full GlotPress list, for every WordPress locale.
+	 */
+	public function test_facebook_locale_map_matches_glotpress() {
+		require_once JETPACK__GLOTPRESS_LOCALES_PATH;
+		$expected = array();
+		$actual   = array();
+		foreach ( GP_Locales::locales() as $locale ) {
+			if ( ! empty( $locale->wp_locale ) ) {
+				$match                          = GP_Locales::by_field( 'wp_locale', $locale->wp_locale );
+				$expected[ $locale->wp_locale ] = $match->facebook_locale ?? '';
+				$actual[ $locale->wp_locale ]   = jetpack_og_get_facebook_locale( $locale->wp_locale );
+			}
+		}
+
+		$this->assertSame( $expected, $actual );
+		$this->assertSame( '', jetpack_og_get_facebook_locale( 'xx_XX' ) );
+	}
+
+	/**
+	 * Open Graph and Twitter tags describe the same post, so its media is analyzed once.
+	 */
+	public function test_post_media_is_analyzed_once_per_page() {
+		require_once JETPACK__PLUGIN_DIR . 'enhanced-open-graph.php';
+		$post_id  = self::factory()->post->create( array( 'post_content' => "<p>Hi</p>\nhttps://www.youtube.com/watch?v=dQw4w9WgXcQ\n" ) );
+		$analyses = 0;
+		$count    = function ( $summary ) use ( &$analyses ) {
+			++$analyses;
+			return $summary;
+		};
+		add_filter( 'jetpack_media_summary_output', $count );
+		$this->go_to( get_permalink( $post_id ) );
+
+		$tags = array();
+		enhanced_og_image( $tags );
+		enhanced_og_gallery( $tags );
+		enhanced_og_video( $tags );
+		\Automattic\Jetpack\Post_Media\Twitter_Cards::twitter_cards_tags( $tags );
+		remove_filter( 'jetpack_media_summary_output', $count );
+
+		$this->assertSame( 1, $analyses );
+	}
 }

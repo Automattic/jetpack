@@ -31,8 +31,6 @@ import type { Block } from '@wordpress/blocks';
 import type { JSX } from 'react';
 import './form-pre-publish-panel.scss';
 
-export const JETPACK_FORM_PRE_PUBLISH_PANEL = 'jetpack-form-pre-publish';
-
 /**
  * A single settings summary row displayed in the pre-publish panel.
  * Uses the same structure as WordPress's PostPanelRow component

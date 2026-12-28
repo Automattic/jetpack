@@ -1,4 +1,5 @@
 import { TabPanel } from '@wordpress/components';
+import { Suspense } from 'react';
 import styles from './styles.module.scss';
 import { LinkPreviewData } from './types';
 import { PreviewTab, usePreviewTabs } from './use-preview-tabs';
@@ -30,7 +31,9 @@ export function LinkPreviewTabs( { initialTabName, ...props }: LinkPreviewTabsPr
 			{ ( tab: PreviewTab ) => {
 				return (
 					<div className={ styles[ 'link-preview-tab' ] }>
-						<tab.preview { ...props } />
+						<Suspense fallback={ null }>
+							<tab.preview { ...props } />
+						</Suspense>
 					</div>
 				);
 			} }

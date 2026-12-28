@@ -38,13 +38,13 @@ class Util {
 		add_action( 'gutenberg_render_block_core_template_part_file', '\Automattic\Jetpack\Forms\ContactForm\Util::grunion_contact_form_set_block_template_part_id_global' );
 		add_action( 'gutenberg_render_block_core_template_part_none', '\Automattic\Jetpack\Forms\ContactForm\Util::grunion_contact_form_set_block_template_part_id_global' );
 
-		add_filter( 'render_block', '\Automattic\Jetpack\Forms\ContactForm\Util::grunion_contact_form_unset_block_template_part_id_global', 10, 2 );
+		add_filter( 'render_block_core/template-part', '\Automattic\Jetpack\Forms\ContactForm\Util::grunion_contact_form_unset_block_template_part_id_global', 10, 2 );
 		add_filter( 'widget_block_content', '\Automattic\Jetpack\Forms\ContactForm\Util::grunion_contact_form_filter_widget_block_content', 1, 3 );
 
 		// Suspend the block_template global while core/post-content renders, so forms in the post
 		// body are attributed to the post (and gated on the author), not to the template.
 		add_filter( 'pre_render_block', '\Automattic\Jetpack\Forms\ContactForm\Util::grunion_contact_form_suspend_block_template_id_in_post_content', 10, 2 );
-		add_filter( 'render_block', '\Automattic\Jetpack\Forms\ContactForm\Util::grunion_contact_form_restore_block_template_id_after_post_content', 10, 2 );
+		add_filter( 'render_block_core/post-content', '\Automattic\Jetpack\Forms\ContactForm\Util::grunion_contact_form_restore_block_template_id_after_post_content', 10, 2 );
 
 		// Registered at bootstrap, not on `init`, so has_editor_feature_flag() is right for callers
 		// that run earlier (#48080). Paid-plan flags stay in Contact_Form_Block::register_feature().
@@ -291,7 +291,7 @@ class Util {
 	 * Restores the block_template global once a core/post-content block has finished rendering.
 	 *
 	 * Counterpart to grunion_contact_form_suspend_block_template_id_in_post_content(). Hooked on
-	 * `render_block`; returns the block content unchanged.
+	 * `render_block_core/post-content`; returns the block content unchanged.
 	 *
 	 * @param string $content Rendered block content.
 	 * @param array  $block   The full block, including name and attributes.

@@ -931,11 +931,7 @@ class Jetpack_Gutenberg {
 			$screen_base    = $current_screen ? $current_screen->base : null;
 		}
 
-		$modules = array();
-		if ( class_exists( 'Jetpack_Core_API_Module_List_Endpoint' ) ) {
-			$module_list_endpoint = new Jetpack_Core_API_Module_List_Endpoint();
-			$modules              = $module_list_endpoint->get_modules();
-		}
+		$modules = self::get_modules_for_editor();
 
 		// WordPress.com Simple can load this class without the plugin's autoloaded classes.
 		$available_blocks = class_exists( Unavailable_Blocks::class )
@@ -1026,6 +1022,44 @@ class Jetpack_Gutenberg {
 	}
 
 	/**
+	 * Which modules are on, plus the one module setting that editor scripts read.
+	 *
+	 * The complete list in the REST API also reads every setting of every module, and asks WordPress.com
+	 * for some of them. The `jetpack-modules` store fetches that list when a script asks for it.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return array[] Module data, keyed by module slug.
+	 */
+	public static function get_modules_for_editor() {
+		// WordPress.com Simple loads this class without the module endpoints.
+		if ( ! class_exists( 'Jetpack_Core_API_Module_List_Endpoint' ) ) {
+			return array();
+		}
+
+		$is_offline = ( new Status() )->is_offline_mode();
+		$is_ready   = $is_offline || Jetpack::is_connection_ready();
+		$active     = $is_ready ? Jetpack::get_active_modules() : array();
+		$modules    = array();
+		foreach ( Jetpack::get_available_modules() as $slug ) {
+			$activated = in_array( $slug, $active, true );
+			if ( $activated && $is_offline ) {
+				$activated = empty( Jetpack::get_module( $slug )['requires_connection'] );
+			}
+			$modules[ $slug ] = array( 'activated' => $activated );
+		}
+
+		if ( isset( $modules['seo-tools'] ) ) {
+			$modules['seo-tools']['options'] = array_intersect_key(
+				Jetpack_Core_Json_Api_Endpoints::prepare_options_for_response( 'seo-tools' ),
+				array( 'ai_seo_enhancer_enabled' => true )
+			);
+		}
+
+		return $modules;
+	}
+
+	/**
 	 * Block feature names in the `no-post-editor` preset (extensions/index.json): blocks
 	 * whose editor bundle is usable outside the post editor, so they appear in front-end
 	 * block editors such as P2. These must never be deferred (see self::$lazy_blocks and
@@ -1055,6 +1089,10 @@ class Jetpack_Gutenberg {
 	 */
 	public static function load_independent_blocks() {
 		if ( self::should_load() ) {
+			if ( self::can_defer_registration() ) {
+				Blocks::defer_registration();
+			}
+
 			/**
 			 * Look for files that match our list of available Jetpack Gutenberg extensions (blocks and plugins).
 			 * If available, load them.
@@ -1373,6 +1411,36 @@ class Jetpack_Gutenberg {
 		}
 
 		return false;
+	}
+
+	/**
+	 * Whether blocks can wait to be registered until a page renders them.
+	 *
+	 * True on front-end pages, and on the WordPress admin screens below, which never edit or list blocks.
+	 * Any other admin screen can host an editor, so it keeps the complete list of blocks.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return bool
+	 */
+	public static function can_defer_registration() {
+		if ( is_admin() ) {
+			$screens   = array( 'index.php', 'edit.php', 'edit-comments.php', 'edit-tags.php', 'plugins.php', 'plugin-install.php', 'themes.php', 'upload.php', 'users.php', 'profile.php', 'tools.php', 'update-core.php', 'options-general.php', 'options-writing.php', 'options-reading.php', 'options-discussion.php', 'options-media.php', 'options-permalink.php' );
+			$can_defer = in_array( $GLOBALS['pagenow'] ?? '', $screens, true );
+		} else {
+			$can_defer = ! self::is_block_editor_context();
+		}
+
+		/**
+		 * Filter whether Jetpack registers its blocks only when a page renders them.
+		 *
+		 * @module blocks
+		 *
+		 * @since $$next-version$$
+		 *
+		 * @param bool $can_defer False to register every block on each request.
+		 */
+		return (bool) apply_filters( 'jetpack_defer_block_registration', $can_defer );
 	}
 
 	/**

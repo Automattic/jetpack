@@ -1,7 +1,7 @@
 import { __ } from '@wordpress/i18n';
+import lazyEdit from '../../shared/lazy-edit';
 import { registerJetpackBlockFromMetadata } from '../../shared/register-jetpack-block';
 import metadata from './block.json';
-import edit from './edit';
 import avatar1 from './example-avatars/avatar1.jpg';
 import avatar2 from './example-avatars/avatar2.jpg';
 import avatar3 from './example-avatars/avatar3.jpg';
@@ -9,6 +9,8 @@ import save from './save';
 
 import './editor.scss';
 import './style.scss';
+
+const edit = lazyEdit( () => import( './edit' ) );
 
 const blockSettings = {
 	edit,

@@ -1,18 +1,24 @@
-import {
-	BlueskyLinkPreview,
-	FacebookLinkPreview,
-	GoogleSearchPreview,
-	LinkedInLinkPreview,
-	MastodonLinkPreview,
-	ThreadsLinkPreview,
-	TumblrLinkPreview,
-	TwitterLinkPreview,
-} from '@automattic/social-previews';
 import { __, _x } from '@wordpress/i18n';
-import { useMemo } from 'react';
+import { lazy, useMemo } from 'react';
 import { SocialLogo } from 'social-logos';
 import { LinkPreviewData, LinkPreviewPlatform } from './types';
 import type { TabPanel } from '@wordpress/components';
+
+const lazyPreview = ( name: keyof typeof import( './previews' ) ) =>
+	lazy( () =>
+		import( './previews' ).then( previews => ( {
+			default: previews[ name ] as React.ComponentType< LinkPreviewData & { jobTitle?: string } >,
+		} ) )
+	);
+
+const BlueskyLinkPreview = lazyPreview( 'BlueskyLinkPreview' );
+const FacebookLinkPreview = lazyPreview( 'FacebookLinkPreview' );
+const GoogleSearchPreview = lazyPreview( 'GoogleSearchPreview' );
+const LinkedInLinkPreview = lazyPreview( 'LinkedInLinkPreview' );
+const MastodonLinkPreview = lazyPreview( 'MastodonLinkPreview' );
+const ThreadsLinkPreview = lazyPreview( 'ThreadsLinkPreview' );
+const TumblrLinkPreview = lazyPreview( 'TumblrLinkPreview' );
+const TwitterLinkPreview = lazyPreview( 'TwitterLinkPreview' );
 
 export type PreviewTab = React.ComponentProps< typeof TabPanel >[ 'tabs' ][ number ] & {
 	name: LinkPreviewPlatform;

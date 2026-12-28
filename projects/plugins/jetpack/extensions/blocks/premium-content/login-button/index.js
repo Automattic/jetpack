@@ -1,9 +1,11 @@
 import { __ } from '@wordpress/i18n';
 import { button as icon } from '@wordpress/icons';
+import lazyEdit from '../../../shared/lazy-edit';
 import attributes from './attributes';
 import deprecatedV1 from './deprecated/v1';
-import edit from './edit';
 import save from './save';
+
+const edit = lazyEdit( () => import( './edit' ) );
 
 const name = 'premium-content/login-button';
 

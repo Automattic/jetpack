@@ -44,6 +44,53 @@ class Contact_Form_Block_Test extends BaseTestCase {
 	}
 
 	/**
+	 * WordPress runs these hooks for every block on a page, and most pages have no form.
+	 */
+	public function test_registering_blocks_adds_no_work_to_other_blocks() {
+		foreach ( array( 'render_block', 'render_block_data' ) as $hook ) {
+			remove_all_filters( $hook );
+		}
+
+		Contact_Form_Block::register_block();
+		Contact_Form_Block::register_child_blocks();
+
+		$this->assertFalse( has_filter( 'render_block' ) );
+		$this->assertFalse( has_filter( 'render_block_data' ) );
+	}
+
+	/**
+	 * A Custom HTML block gets a wrapper inside a form, and only there.
+	 */
+	public function test_html_block_is_wrapped_inside_a_form_only() {
+		remove_all_filters( 'render_block_data' );
+		add_filter( 'render_block_core/html', array( Contact_Form_Block::class, 'render_wrapped_html_block' ), 10, 2 );
+		$html = '<!-- wp:html --><b>Hi</b><!-- /wp:html -->';
+
+		Contact_Form_Block::pre_render_contact_form( null, array( 'blockName' => 'jetpack/contact-form' ) );
+		remove_filter( 'jetpack_button_default_element', array( Contact_Form_Block::class, 'submit_button_element' ) );
+		$form   = parse_blocks( "<!-- wp:jetpack/contact-form --><div>$html</div><!-- /wp:jetpack/contact-form -->" )[0];
+		$parent = new WP_Block( $form );
+		$inner  = apply_filters( 'render_block_data', $form['innerBlocks'][0], $form['innerBlocks'][0], $parent );
+
+		$this->assertSame( '<div><b>Hi</b></div>', ( new WP_Block( $inner ) )->render() );
+		$this->assertSame( '<b>Hi</b>', do_blocks( $html ) );
+	}
+
+	/**
+	 * A field that is hidden everywhere prints nothing.
+	 */
+	public function test_field_hidden_everywhere_prints_nothing() {
+		Contact_Form_Block::register_child_blocks();
+		register_block_type( 'jetpack/field-pear', array( 'render_callback' => fn() => 'shown' ) );
+		$hidden = '{"metadata":{"blockVisibility":false}}';
+
+		$this->assertSame( 'shown', do_blocks( '<!-- wp:jetpack/field-pear /-->' ) );
+		$this->assertSame( '', do_blocks( "<!-- wp:jetpack/field-pear $hidden /-->" ) );
+
+		unregister_block_type( 'jetpack/field-pear' );
+	}
+
+	/**
 	 * The value a Button block inside a form falls back to.
 	 */
 	public function test_submit_button_element_is_a_submit_button() {

@@ -51,8 +51,9 @@ await jest.unstable_mockModule( '../../../../src/form-editor/plugins/copy-code-r
 } ) );
 
 // Import component after mocks
-const { EmbedCodePanel, EMBED_CODE_PANEL_PLUGIN } =
+const { EmbedCodePanel } =
 	await import( '../../../../src/form-editor/plugins/embed-code-panel.tsx' );
+const { EMBED_CODE_PANEL_PLUGIN } = await import( '../../../../src/form-editor/plugins/lazy.tsx' );
 
 describe( 'EmbedCodePanel', () => {
 	beforeEach( () => {

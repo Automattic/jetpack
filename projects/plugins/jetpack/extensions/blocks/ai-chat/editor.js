@@ -4,13 +4,15 @@ import {
 } from '@automattic/jetpack-shared-extension-utils';
 import { registerBlockType } from '@wordpress/blocks';
 import AiDisabledEdit from '../../shared/components/ai-disabled-edit';
+import lazyEdit from '../../shared/lazy-edit';
 import { registerJetpackBlockFromMetadata } from '../../shared/register-jetpack-block';
 import metadata from './block.json';
-import edit from './edit';
 import save from './save';
 
 import './editor.scss';
 import './components/feedback/style.scss';
+
+const edit = lazyEdit( () => import( './edit' ) );
 
 const availability = getJetpackExtensionAvailability( 'ai-chat' );
 

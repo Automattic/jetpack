@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Do not wait again for the Stats asset server after it failed to answer.

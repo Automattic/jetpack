@@ -252,6 +252,11 @@ declare global {
 		jetpackMenuBadges?: {
 			setCount: ( menuSlug: string, count: number ) => void;
 		};
+		/** Set by Form_Editor::enqueue_editor_bundle(). */
+		jetpackFormsEditor?: {
+			/** Build-dir URL webpack prepends to code loaded on demand; see form-editor/public-path.ts. */
+			assetsUrl?: string;
+		};
 		/** Set by Form_Editor::enqueue_welcome_guide(); absent off the form editor. */
 		jetpackFormsWelcomeGuide?: {
 			isEligible: boolean;

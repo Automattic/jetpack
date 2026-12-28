@@ -9,6 +9,7 @@ const webpack = jetpackWebpackConfig.webpack;
 const RemoveAssetWebpackPlugin = require( '@automattic/remove-asset-webpack-plugin' );
 const jsdom = require( 'jsdom' );
 const CopyBlockEditorAssetsPlugin = require( './copy-block-editor-assets' );
+const KeepEditorStylesInEntryPlugin = require( './keep-editor-styles-in-entry-plugin' );
 const StaticSiteGeneratorPlugin = require( './static-site-generator-webpack-plugin' );
 
 /**
@@ -268,7 +269,11 @@ module.exports = [
 				},
 			],
 		},
-		plugins: [ ...sharedWebpackConfig.plugins, new CopyBlockEditorAssetsPlugin() ],
+		plugins: [
+			...sharedWebpackConfig.plugins,
+			new CopyBlockEditorAssetsPlugin(),
+			new KeepEditorStylesInEntryPlugin( name => /^editor(-|$)/.test( name ) ),
+		],
 	},
 	// Components configuration
 	{

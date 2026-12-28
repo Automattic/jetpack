@@ -13,6 +13,12 @@
 	},
 	"license": "GPL-2.0-or-later",
 	"author": "Automattic",
+	"sideEffects": [
+		"./src/logo-generator/store/index.ts",
+		"./build/logo-generator/store/index.js",
+		"*.css",
+		"*.scss"
+	],
 	"type": "module",
 	"exports": {
 		".": {

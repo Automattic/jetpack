@@ -7,22 +7,24 @@
  * It also locks the form block to prevent it from being moved or removed.
  */
 
+// Must run before any code loads on demand. See public-path.ts.
+import './public-path.ts';
 import { createBlock, cloneBlock } from '@wordpress/blocks';
 import { subscribe, select, dispatch } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
 import { getPlugin, registerPlugin, unregisterPlugin } from '@wordpress/plugins';
 import { store as preferencesStore } from '@wordpress/preferences';
 import { FORM_POST_TYPE } from '../blocks/shared/util/constants.js';
-import { EmbedCodePanel, EMBED_CODE_PANEL_PLUGIN } from './plugins/embed-code-panel';
 import {
+	EmbedCodePanel,
+	EMBED_CODE_PANEL_PLUGIN,
 	FormPostPublishPanel,
 	FORM_POST_PUBLISH_PANEL_PLUGIN,
-} from './plugins/form-post-publish-panel';
-import {
 	FormPrePublishPanel,
 	JETPACK_FORM_PRE_PUBLISH_PANEL,
-} from './plugins/form-pre-publish-panel';
-import { HeaderActions, HEADER_ACTIONS_PLUGIN } from './plugins/header-actions';
+	HeaderActions,
+	HEADER_ACTIONS_PLUGIN,
+} from './plugins/lazy.tsx';
 import {
 	activateBlockCategoryOverrides,
 	deactivateBlockCategoryOverrides,

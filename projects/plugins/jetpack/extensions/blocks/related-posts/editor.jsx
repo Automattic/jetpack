@@ -1,10 +1,12 @@
 import { InnerBlocks, useBlockProps } from '@wordpress/block-editor';
+import lazyEdit from '../../shared/lazy-edit';
 import { registerJetpackBlockFromMetadata } from '../../shared/register-jetpack-block';
 import metadata from './block.json';
 import { default as deprecated } from './deprecated';
-import edit from './edit';
 
 import './style.scss';
+
+const edit = lazyEdit( () => import( './edit' ) );
 
 registerJetpackBlockFromMetadata( metadata, {
 	edit,

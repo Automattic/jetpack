@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Let bundles leave out the logo generator and Markdown converters when they do not use them.

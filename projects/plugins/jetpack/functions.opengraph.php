@@ -301,21 +301,9 @@ function jetpack_og_tags() {
 		}
 	}
 
-	// Try to add OG locale tag if the WP->FB data mapping exists.
-	if ( defined( 'JETPACK__GLOTPRESS_LOCALES_PATH' ) && file_exists( JETPACK__GLOTPRESS_LOCALES_PATH ) ) {
-		require_once JETPACK__GLOTPRESS_LOCALES_PATH;
-		$_locale = get_locale();
-
-		// We have to account for w.org vs WP.com locale divergence.
-		if ( defined( 'IS_WPCOM' ) && IS_WPCOM ) {
-			$gp_locale = GP_Locales::by_field( 'slug', $_locale );
-		} else {
-			$gp_locale = GP_Locales::by_field( 'wp_locale', $_locale );
-		}
-	}
-
-	if ( isset( $gp_locale->facebook_locale ) && ! empty( $gp_locale->facebook_locale ) ) {
-		$tags['og:locale'] = $gp_locale->facebook_locale;
+	$facebook_locale = jetpack_og_get_facebook_locale( get_locale() );
+	if ( '' !== $facebook_locale ) {
+		$tags['og:locale'] = $facebook_locale;
 	}
 
 	/**
@@ -1142,4 +1130,28 @@ function jetpack_add_fediverse_creator_open_graph_tag( $tags ) {
  */
 function jetpack_filter_fediverse_cards_output( $og_tag ) {
 	return ( str_contains( $og_tag, 'fediverse:' ) ) ? preg_replace( '/property="([^"]+)"/', 'name="\1"', $og_tag ) : $og_tag;
+}
+
+/**
+ * Get the Facebook locale for a site language.
+ *
+ * @since $$next-version$$
+ *
+ * @param string $locale WordPress locale, such as `pt_BR`.
+ * @return string Facebook locale, or an empty string when there is none.
+ */
+function jetpack_og_get_facebook_locale( $locale ) {
+	// WordPress.com identifies languages by GlotPress slug rather than by WordPress locale.
+	if ( defined( 'IS_WPCOM' ) && IS_WPCOM ) {
+		if ( ! defined( 'JETPACK__GLOTPRESS_LOCALES_PATH' ) || ! file_exists( JETPACK__GLOTPRESS_LOCALES_PATH ) ) {
+			return '';
+		}
+		require_once JETPACK__GLOTPRESS_LOCALES_PATH;
+		$gp_locale = GP_Locales::by_field( 'slug', $locale );
+		return $gp_locale->facebook_locale ?? '';
+	}
+
+	// The full GlotPress list creates an object for each of its languages, on every page.
+	$locales = require JETPACK__PLUGIN_DIR . '_inc/lib/facebook-locales.php';
+	return $locales[ $locale ] ?? '';
 }

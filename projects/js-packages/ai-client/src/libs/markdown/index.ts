@@ -8,8 +8,9 @@ import MarkdownToHTML, { fixes } from './markdown-to-html.ts';
  */
 import type { Fix as HTMLFix } from './markdown-to-html.ts';
 
-const defaultMarkdownConverter = new MarkdownToHTML();
-const defaultHTMLConverter = new HTMLToMarkdown();
+// Created on first use, so that bundles which use only one of them can leave the other out.
+let defaultMarkdownConverter: MarkdownToHTML | undefined;
+let defaultHTMLConverter: HTMLToMarkdown | undefined;
 
 export type RenderHTMLRules = Array< HTMLFix >;
 
@@ -22,10 +23,12 @@ const renderHTMLFromMarkdown = ( {
 	rules?: RenderHTMLRules;
 	extension?: boolean;
 } ) => {
+	defaultMarkdownConverter ??= new MarkdownToHTML();
 	return defaultMarkdownConverter.render( { content, rules, extension } );
 };
 
 const renderMarkdownFromHTML = ( { content }: { content: string } ) => {
+	defaultHTMLConverter ??= new HTMLToMarkdown();
 	return defaultHTMLConverter.render( { content } );
 };
 

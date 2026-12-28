@@ -1,8 +1,10 @@
 import { __ } from '@wordpress/i18n';
+import lazyEdit from '../../../shared/lazy-edit';
 import icon from '../_inc/icon.jsx';
 import deprecated from './deprecated';
-import edit from './edit';
 import save from './save';
+
+const edit = lazyEdit( () => import( './edit' ) );
 
 const name = 'premium-content/subscriber-view';
 const settings = {
