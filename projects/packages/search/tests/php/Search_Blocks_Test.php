@@ -7,7 +7,6 @@
 
 namespace Automattic\Jetpack\Search;
 
-use Automattic\Jetpack\Constants;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -1463,7 +1462,6 @@ class Search_Blocks_Test extends TestCase {
 			foreach ( array( true, false ) as $allowed ) {
 				$filter = $allowed ? '__return_true' : '__return_false';
 				add_filter( 'wp_supports_ai', $filter );
-				Constants::set_constant( 'WP_AI_SUPPORT', $allowed );
 				Search_Blocks::enqueue_editor_assets();
 
 				$scripts = wp_scripts()->get_data( $handle, 'before' );
@@ -1477,7 +1475,6 @@ class Search_Blocks_Test extends TestCase {
 		} finally {
 			remove_filter( 'wp_supports_ai', '__return_true' );
 			remove_filter( 'wp_supports_ai', '__return_false' );
-			Constants::clear_single_constant( 'WP_AI_SUPPORT' );
 			wp_deregister_script( $handle );
 			$cleanup();
 		}
