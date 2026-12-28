@@ -89,6 +89,23 @@ describe( 'FeatureDelivery', () => {
 	} );
 
 	it.each( [
+		[ 'says what an active feature without a page still needs', '', true ],
+		[ 'leaves that out where the feature has a page to open', '/wp-admin/admin.php?page=x', false ],
+	] )( '%s', ( _, manage_url, shown ) => {
+		const active = moduleState( false, 'active' );
+		render(
+			<FeatureDelivery
+				state={ {
+					...active,
+					feature: { ...active.feature, manage_url, setup_note: 'Launch your site first.' },
+				} }
+			/>
+		);
+
+		expect( screen.queryAllByText( 'Launch your site first.' ) ).toHaveLength( shown ? 1 : 0 );
+	} );
+
+	it.each( [
 		[ 'module', moduleState( false, 'active' ) ],
 		[ 'plugin', { ...installedPlugin, status: 'active' } as FeatureState ],
 	] )( 'says why an active %s waiting for an account offers Connect', ( _, state ) => {
