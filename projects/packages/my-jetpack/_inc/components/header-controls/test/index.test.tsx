@@ -462,14 +462,28 @@ describe( 'HeaderControls', () => {
 
 	it.each( [
 		[
-			'the free plan',
-			{ 'current-tier': { value: 0 }, 'requests-count': 17, 'requests-limit': 20 },
-			[ 'Available AI requests', '3 of 20' ],
+			'the free plan with a fifth left',
+			{ 'current-tier': { value: 0 }, 'requests-count': 16, 'requests-limit': 20 },
+			[ 'Available AI requests', '4 of 20' ],
+			4,
+			20,
+			'warning',
+		],
+		[
+			'the free plan just above a fifth left',
+			{ 'current-tier': { value: 0 }, 'requests-count': 15, 'requests-limit': 20 },
+			[ '5 of 20' ],
+			5,
+			20,
+			'success',
 		],
 		[
 			'the free plan with none left',
 			{ 'current-tier': { value: 0 }, 'requests-count': 20, 'requests-limit': 20 },
 			[ '0 of 20', 'No free requests left' ],
+			0,
+			20,
+			'warning',
 		],
 		[
 			'a tiered plan',
@@ -479,6 +493,9 @@ describe( 'HeaderControls', () => {
 				'usage-period': { 'requests-count': 132, 'next-start': '2027-01-01 00:00:00' },
 			},
 			[ '868 of 1,000', 'Resets Jan 1' ],
+			868,
+			1000,
+			'success',
 		],
 		[
 			'a tiered plan whose reset date carries an offset',
@@ -487,6 +504,9 @@ describe( 'HeaderControls', () => {
 				'usage-period': { 'requests-count': 132, 'next-start': '2027-01-01T00:00:00Z' },
 			},
 			[ 'Resets Jan 1' ],
+			868,
+			1000,
+			'success',
 		],
 		[
 			'a tiered plan at its limit',
@@ -495,8 +515,11 @@ describe( 'HeaderControls', () => {
 				'usage-period': { 'requests-count': 1000, 'next-start': '2027-01-01 00:00:00' },
 			},
 			[ '0 of 1,000', 'Limit reached · resets Jan 1' ],
+			0,
+			1000,
+			'warning',
 		],
-	] )( 'meters the AI requests of %s', async ( _, usage, lines ) => {
+	] )( 'meters the AI requests of %s', async ( _, usage, lines, available, limit, tone ) => {
 		mockAiUsage( usage );
 		render( <HeaderControls trackingContext="my-jetpack" /> );
 
@@ -505,6 +528,12 @@ describe( 'HeaderControls', () => {
 		for ( const line of lines ) {
 			await expect( within( dialog ).findByText( line ) ).resolves.toBeInTheDocument();
 		}
+		expect( within( dialog ).queryByRole( 'meter' ) ).not.toBeInTheDocument();
+		const meter = within( dialog ).getByRole( 'meter', { hidden: true } );
+		expect( meter ).toHaveValue( available );
+		expect( meter ).toHaveAttribute( 'aria-valuemax', String( limit ) );
+		// eslint-disable-next-line testing-library/no-node-access -- The fill has no role or text; its tone is only in its class.
+		expect( meter.querySelector( `[class*="__is-${ tone }"]` ) ).not.toBeNull();
 	} );
 
 	it.each( [
