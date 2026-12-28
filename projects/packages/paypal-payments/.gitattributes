@@ -6,11 +6,12 @@ dist/**           production-include
 # Files to exclude from the mirror repo, but included in the monorepo.
 # (see also entries in the monorepo root .gitattributes)
 # Remember to end all directories with `/**` to properly tag every file.
-webpack.config.blocks.js production-exclude
-/src/block/*.js          production-exclude
-/src/block/*.jsx         production-exclude
-/src/**/*.scss           production-exclude
-/src/**/*.jsx            production-exclude
-/src/paypal-payment-buttons/**/*.js production-exclude
-/docs/**                 production-exclude
-DEVELOPMENT.md           production-exclude
+webpack.config.blocks.js              production-exclude
+/src/block/*.js                       production-exclude
+/src/block/*.jsx                      production-exclude
+/src/block/*.png                      production-exclude
+/src/**/*.scss                        production-exclude
+/src/**/*.jsx                         production-exclude
+/src/paypal-payment-buttons/**/*.js   production-exclude
+/docs/**                              production-exclude
+DEVELOPMENT.md                        production-exclude

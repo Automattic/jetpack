@@ -8,3 +8,6 @@
 /build/**/*.map     production-exclude
 packages/**         production-exclude
 types/**            production-exclude
+
+# Keep docs in the mirror repo, but leave them out of its export archives.
+docs/ export-ignore
