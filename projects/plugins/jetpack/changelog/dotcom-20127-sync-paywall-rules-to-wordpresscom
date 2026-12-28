@@ -1,0 +1,5 @@
+Significance: patch
+Type: other
+Comment: Sync newsletter paywall rules and manual overrides. Include resolved access at publish when the feature flag is enabled.
+
+

@@ -272,6 +272,7 @@ class Jetpack_Sync_Options_Test extends Jetpack_Sync_TestBase {
 			'jetpack_gravatar_in_email'                    => false,
 			'jetpack_author_in_email'                      => false,
 			'jetpack_post_date_in_email'                   => false,
+			'jetpack_paywall_rules'                        => array(),
 			'wpcom_newsletter_categories'                  => array(),
 			'wpcom_newsletter_categories_enabled'          => false,
 			'wpcom_newsletter_send_default'                => true,

@@ -2369,6 +2369,108 @@ abstract class WPCOM_JSON_API_Endpoint {
 	}
 
 	/**
+	 * Check SEO permissions before deferred publishes and at write time for other requests.
+	 *
+	 * @param object $meta Metadata item.
+	 * @return WP_Error|null
+	 */
+	private function check_post_metadata( $meta ) {
+		if ( in_array( $meta->key ?? null, Jetpack_SEO_Posts::POST_META_KEYS_ARRAY, true ) && ! Jetpack_SEO_Utils::is_enabled_jetpack_seo() ) {
+			return new WP_Error( 'unauthorized', __( 'SEO tools are not enabled for this site.', 'jetpack' ), 403 );
+		}
+		return null;
+	}
+
+	/**
+	 * Preserve legacy coercion outside deferred newsletter publishes.
+	 *
+	 * @param object $meta     Metadata item.
+	 * @param bool   $deferred Whether the publish hooks are waiting for metadata.
+	 * @return WP_Error|null
+	 */
+	protected function prepare_post_metadata_item( $meta, $deferred ) {
+		if ( $deferred ) {
+			if ( 'true' === ( $meta->value ?? null ) || 'false' === ( $meta->value ?? null ) ) {
+				$meta->value = 'true' === $meta->value;
+			}
+			return null;
+		}
+
+		$error = $this->check_post_metadata( $meta );
+		if ( $error ) {
+			return $error;
+		}
+		if ( ! empty( $meta->value ) ) {
+			if ( 'true' == $meta->value ) { // phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual
+				$meta->value = true;
+			}
+			if ( 'false' == $meta->value ) { // phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual
+				$meta->value = false;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Sync needs the final newsletter metadata when wp_after_insert_post fires.
+	 *
+	 * @param array        $insert       Post fields.
+	 * @param WP_Post|null $before       Post before the update.
+	 * @param Closure|null $skip_sharing Filter for a request that disabled Publicize.
+	 * @param array|null   $metadata     Metadata to validate before deferring the publish hooks.
+	 * @return Closure|WP_Error|null Callback after saving metadata, a validation error, or null for normal hook timing.
+	 */
+	protected function defer_newsletter_publish( $insert, $before, $skip_sharing, $metadata ) {
+		$status = $insert['post_status'] ?? $before->post_status ?? null;
+		if ( empty( $metadata ) || ! in_array( $status, array( 'publish', 'future' ), true ) || 'publish' === ( $before->post_status ?? null )
+			|| 'post' !== ( $insert['post_type'] ?? $before->post_type ?? 'post' )
+			|| ( defined( 'IS_WPCOM' ) && IS_WPCOM ) || ! class_exists( 'Jetpack_Subscriptions', false ) ) {
+			return null;
+		}
+
+		require_once __DIR__ . '/modules/memberships/class-jetpack-memberships-paywall-rules.php';
+		if ( ! Jetpack_Memberships_Paywall_Rules::is_enabled() ) {
+			return null;
+		}
+
+		// Returning an SEO error after the insert would leave the publish hooks pending.
+		foreach ( (array) $metadata as $item ) {
+			$error = $this->check_post_metadata( (object) $item );
+			if ( $error ) {
+				return $error;
+			}
+		}
+
+		return static function ( $post_id, $metadata_saved = true ) use ( $before, $skip_sharing ) {
+			// A failed post check still needs the core hooks, but cannot authorize delivery.
+			$prevent_delivery = static function ( $flags, $post ) use ( $post_id ) {
+				if ( (int) $post_id === (int) $post->ID ) {
+					unset( $flags['newsletter_access'] );
+					$flags['send_subscription'] = false;
+					$flags['publicize_post']    = false;
+				}
+				return $flags;
+			};
+			if ( ! $metadata_saved ) {
+				add_filter( 'jetpack_published_post_flags', $prevent_delivery, PHP_INT_MAX, 2 );
+			}
+			if ( $skip_sharing ) {
+				add_filter( 'publicize_should_publicize_published_post', $skip_sharing, PHP_INT_MAX );
+			}
+			try {
+				wp_after_insert_post( $post_id, null !== $before, $before );
+			} finally {
+				if ( ! $metadata_saved ) {
+					remove_filter( 'jetpack_published_post_flags', $prevent_delivery, PHP_INT_MAX );
+				}
+				if ( $skip_sharing ) {
+					remove_filter( 'publicize_should_publicize_published_post', $skip_sharing, PHP_INT_MAX );
+				}
+			}
+		};
+	}
+
+	/**
 	 * Is the post type allowed?
 	 *
 	 * @param string $post_type Post type.

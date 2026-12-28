@@ -15,6 +15,8 @@ require_once JETPACK__PLUGIN_DIR . 'class.json-api-endpoints.php';
 class Json_Api_Update_Post_Endpoints_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 
+	private $original_publicize_ui;
+
 	/**
 	 * Inserts globals needed to initialize the endpoint.
 	 */
@@ -37,8 +39,14 @@ class Json_Api_Update_Post_Endpoints_Test extends WP_UnitTestCase {
 		parent::set_up();
 
 		$this->set_globals();
+		$this->original_publicize_ui = $GLOBALS['publicize_ui'] ?? null;
 
 		WPCOM_JSON_API::init()->token_details = array( 'blog_id' => $blog_id );
+	}
+
+	public function tear_down() {
+		$GLOBALS['publicize_ui'] = $this->original_publicize_ui;
+		parent::tear_down();
 	}
 
 	/**
@@ -73,6 +81,20 @@ class Json_Api_Update_Post_Endpoints_Test extends WP_UnitTestCase {
 		$this->assertEmpty( $updated_input );
 	}
 
+	private function mock_publicize_without_services() {
+		$GLOBALS['publicize_ui']            = new stdClass();
+		$GLOBALS['publicize_ui']->publicize = new class() {
+			/**
+			 * No services, so the endpoint writes no skip meta.
+			 *
+			 * @return array
+			 */
+			public function get_services() {
+				return array();
+			}
+		};
+	}
+
 	/**
 	 * Publishing with publicize=false must not flag the post for sharing, and must not affect later posts.
 	 *
@@ -87,18 +109,7 @@ class Json_Api_Update_Post_Endpoints_Test extends WP_UnitTestCase {
 
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 
-		$publicize_ui                       = $GLOBALS['publicize_ui'] ?? null;
-		$GLOBALS['publicize_ui']            = new stdClass();
-		$GLOBALS['publicize_ui']->publicize = new class() {
-			/**
-			 * No services, so the endpoint writes no skip meta.
-			 *
-			 * @return array
-			 */
-			public function get_services() {
-				return array();
-			}
-		};
+		$this->mock_publicize_without_services();
 
 		$should_publicize = array();
 		$record           = static function ( $new_status, $old_status, $post ) use ( &$should_publicize ) {
@@ -126,7 +137,6 @@ class Json_Api_Update_Post_Endpoints_Test extends WP_UnitTestCase {
 		);
 
 		remove_action( 'transition_post_status', $record, 10 );
-		$GLOBALS['publicize_ui'] = $publicize_ui;
 
 		$this->assertNotWPError( $response );
 		$this->assertSame(
@@ -152,7 +162,6 @@ class Json_Api_Update_Post_Endpoints_Test extends WP_UnitTestCase {
 
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 
-		$publicize_ui                       = $GLOBALS['publicize_ui'] ?? null;
 		$GLOBALS['publicize_ui']            = new stdClass();
 		$GLOBALS['publicize_ui']->publicize = new class() {
 			/**
@@ -246,7 +255,6 @@ class Json_Api_Update_Post_Endpoints_Test extends WP_UnitTestCase {
 
 		remove_filter( 'jetpack_published_post_flags', $record, 10 );
 		remove_action( 'transition_post_status', $nest, 10 );
-		$GLOBALS['publicize_ui'] = $publicize_ui;
 
 		$this->assertNotWPError( $responses[0] );
 		$this->assertNotWPError( $responses[1] );
@@ -273,6 +281,256 @@ class Json_Api_Update_Post_Endpoints_Test extends WP_UnitTestCase {
 			),
 			$skipped_at_publish
 		);
+	}
+
+	private function enable_newsletter_rules() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		Jetpack_Options::update_option( 'active_modules', array( 'subscriptions' ) );
+		require_once JETPACK__PLUGIN_DIR . 'modules/subscriptions.php';
+		require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/subscriptions/subscriptions.php';
+		new Jetpack_Subscriptions();
+		add_filter( 'jetpack_feature_flag_enabled_newsletter-paywall-rules', '__return_true' );
+		\Automattic\Jetpack\Extensions\Subscriptions\register_block();
+
+		$this->mock_publicize_without_services();
+	}
+
+	/**
+	 * @dataProvider provide_endpoint_classes_and_encodings
+	 *
+	 * @param string $class_name   Endpoint class.
+	 * @param string $content_type Request content type.
+	 */
+	#[DataProvider( 'provide_endpoint_classes_and_encodings' )]
+	public function test_rejected_seo_metadata_leaves_post_unpublished( $class_name, $content_type ) {
+		global $blog_id;
+
+		$this->enable_newsletter_rules();
+		add_filter( 'jetpack_disable_seo_tools', '__return_true' );
+		$post_id                             = self::factory()->post->create( array( 'post_status' => 'draft' ) );
+		$body                                = array(
+			'status'   => 'publish',
+			'metadata' => array(
+				array(
+					'key'   => 'advanced_seo_description',
+					'value' => 'Description',
+				),
+			),
+		);
+		WPCOM_JSON_API::init()->post_body    = 'application/json' === $content_type ? wp_json_encode( $body, JSON_UNESCAPED_SLASHES ) : http_build_query( $body );
+		WPCOM_JSON_API::init()->content_type = $content_type;
+		$result                              = $this->get_endpoint( $class_name )->callback( "/sites/$blog_id/posts/$post_id", $blog_id, $post_id );
+		$this->assertWPError( $result );
+		$this->assertSame( 'unauthorized', $result->get_error_code() );
+		$this->assertSame( 'draft', get_post_status( $post_id ) );
+	}
+
+	/**
+	 * @dataProvider provide_endpoint_classes_and_encodings
+	 *
+	 * @param string $class_name   Endpoint class.
+	 * @param string $content_type Request content type.
+	 */
+	#[DataProvider( 'provide_endpoint_classes_and_encodings' )]
+	public function test_legacy_metadata_handling_outside_newsletter_publishes( $class_name, $content_type ) {
+		global $blog_id;
+
+		$this->enable_newsletter_rules();
+		add_filter( 'jetpack_disable_seo_tools', '__return_true' );
+		foreach ( array( 'draft', 'publish' ) as $status ) {
+			if ( 'publish' === $status ) {
+				add_filter( 'jetpack_feature_flag_enabled_newsletter-paywall-rules', '__return_false', PHP_INT_MAX );
+			}
+			$post_id                             = self::factory()->post->create( array( 'post_status' => 'draft' ) );
+			$body                                = array(
+				'title'    => 'Legacy update',
+				'status'   => $status,
+				'metadata' => array(
+					array(
+						'key'   => 'legacy_boolean',
+						'value' => 'application/json' === $content_type ? true : 'true',
+					),
+					array(
+						'key'   => 'advanced_seo_description',
+						'value' => 'Description',
+					),
+				),
+			);
+			WPCOM_JSON_API::init()->post_body    = 'application/json' === $content_type ? wp_json_encode( $body, JSON_UNESCAPED_SLASHES ) : http_build_query( $body );
+			WPCOM_JSON_API::init()->content_type = $content_type;
+			$result                              = $this->get_endpoint( $class_name )->callback( "/sites/$blog_id/posts/$post_id", $blog_id, $post_id );
+			$this->assertWPError( $result );
+			$this->assertSame( 'unauthorized', $result->get_error_code() );
+			$this->assertSame( $status, get_post_status( $post_id ) );
+			$this->assertSame( 'Legacy update', get_post( $post_id )->post_title );
+			$this->assertSame( array( '' ), get_post_meta( $post_id, 'legacy_boolean', false ) );
+		}
+	}
+
+	/**
+	 * @dataProvider provide_endpoint_classes_and_encodings
+	 *
+	 * @param string $class_name   Endpoint class.
+	 * @param string $content_type Request content type.
+	 */
+	#[DataProvider( 'provide_endpoint_classes_and_encodings' )]
+	public function test_publish_flags_use_final_newsletter_metadata( $class_name, $content_type ) {
+		global $blog_id;
+
+		$this->enable_newsletter_rules();
+		update_option(
+			'jetpack_paywall_rules',
+			array(
+				array(
+					'id'      => 'news',
+					'access'  => 'subscribers',
+					'tier_id' => 0,
+				),
+			)
+		);
+		$events = array();
+		add_action(
+			'jetpack_published_post',
+			static function ( $post_id, $flags ) use ( &$events ) {
+				$events[] = array( $post_id, $flags['newsletter_access'], $flags['send_subscription'], apply_filters( 'publicize_should_publicize_published_post', true, get_post( $post_id ) ) );
+			},
+			10,
+			2
+		);
+
+		$draft_id  = self::factory()->post->create( array( 'post_status' => 'draft' ) );
+		$future_id = self::factory()->post->create(
+			array(
+				'post_status' => 'future',
+				'post_date'   => gmdate( 'Y-m-d H:i:s', time() + DAY_IN_SECONDS ),
+			)
+		);
+		foreach ( array( 0, $draft_id, $future_id ) as $post_id ) {
+			$body = array(
+				'title'     => 'Newsletter ' . $post_id,
+				'content'   => 'Hi',
+				'status'    => 'publish',
+				'publicize' => false,
+				'metadata'  => array(
+					array(
+						'key'   => '_jetpack_newsletter_access',
+						'value' => 'paid_subscribers',
+					),
+					array(
+						'key'   => '_jetpack_newsletter_tier_id',
+						'value' => '42',
+					),
+					array(
+						'key'   => '_jetpack_newsletter_access_manual',
+						'value' => 'application/json' === $content_type ? true : 'true',
+					),
+					array(
+						'key'   => '_jetpack_dont_email_post_to_subs',
+						'value' => 'application/json' === $content_type ? true : 'true',
+					),
+				),
+			);
+			if ( $future_id === $post_id ) {
+				unset( $body['status'] );
+				$body['date'] = gmdate( 'c', time() - HOUR_IN_SECONDS );
+			}
+			WPCOM_JSON_API::init()->post_body    = 'application/json' === $content_type ? wp_json_encode( $body, JSON_UNESCAPED_SLASHES ) : http_build_query( $body );
+			WPCOM_JSON_API::init()->content_type = $content_type;
+			$pattern                             = $post_id ? '/sites/%s/posts/%d' : '/sites/%s/posts/new';
+			$path                                = $post_id ? "/sites/$blog_id/posts/$post_id" : "/sites/$blog_id/posts/new";
+			$result                              = $this->get_endpoint( $class_name, $pattern )->callback( $path, $blog_id, $post_id );
+			$this->assertNotWPError( $result );
+			$this->assertCount( 1, $events );
+			list( $id, $access, $send, $publicize ) = array_pop( $events );
+			$this->assertSame( (int) $result['ID'], $id );
+			$this->assertSame( 'paid_subscribers', $access['access_level'] );
+			$this->assertSame( 42, $access['tier_id'] );
+			$this->assertFalse( $send );
+			$this->assertFalse( $publicize );
+		}
+	}
+
+	private function prepare_v1_2_publish_request() {
+		$this->enable_newsletter_rules();
+		$endpoint          = $this->get_endpoint( 'WPCOM_JSON_API_Update_Post_v1_2_Endpoint', '/sites/%s/posts/new' );
+		$api               = WPCOM_JSON_API::init();
+		$api->content_type = 'application/json';
+		$api->post_body    = wp_json_encode(
+			array(
+				'title'    => 'Newsletter with metadata',
+				'content'  => 'Hello',
+				'date'     => gmdate( 'c', time() - HOUR_IN_SECONDS ),
+				'status'   => 'publish',
+				'metadata' => array(
+					array(
+						'key'   => '_jetpack_newsletter_access_manual',
+						'value' => true,
+					),
+					array(
+						'key'   => '_jetpack_dont_email_post_to_subs',
+						'value' => true,
+					),
+					array(
+						'key'   => '_jetpack_newsletter_access',
+						'value' => 'paid_subscribers',
+					),
+				),
+			),
+			JSON_UNESCAPED_SLASHES
+		);
+		return $endpoint;
+	}
+
+	public function test_duplicate_v1_2_publish_does_not_repeat_after_insert_hooks() {
+		global $blog_id;
+
+		$endpoint = $this->prepare_v1_2_publish_request();
+		$first    = $endpoint->callback( "/sites/$blog_id/posts/new", $blog_id, 0 );
+		$this->assertNotWPError( $first );
+		$count  = did_action( 'wp_after_insert_post' );
+		$second = $endpoint->callback( "/sites/$blog_id/posts/new", $blog_id, 0 );
+		$this->assertNotWPError( $second );
+		$this->assertSame( $first['ID'], $second['ID'] );
+		$this->assertSame( $count, did_action( 'wp_after_insert_post' ) );
+		$this->assertSame( '1', get_post_meta( $first['ID'], '_jetpack_newsletter_access_manual', true ) );
+		$this->assertSame( '1', get_post_meta( $first['ID'], '_jetpack_dont_email_post_to_subs', true ) );
+	}
+
+	public function test_failed_post_check_finishes_publish_without_delivery() {
+		global $blog_id;
+
+		$endpoint = $this->prepare_v1_2_publish_request();
+		$api      = WPCOM_JSON_API::init();
+		add_action(
+			'wp_insert_post',
+			static function () {
+				wp_set_current_user( 0 );
+			}
+		);
+		$events = array();
+		add_action(
+			'jetpack_published_post',
+			static function ( $post_id, $flags ) use ( &$events ) {
+				$events[] = $flags;
+			},
+			10,
+			2
+		);
+		$query = $api->query;
+		try {
+			$api->query['context'] = 'edit';
+			$result                = $endpoint->callback( "/sites/$blog_id/posts/new", $blog_id, 0 );
+			$this->assertWPError( $result );
+			$this->assertSame( 'unauthorized', $result->get_error_code() );
+		} finally {
+			$api->query = $query;
+		}
+		$this->assertCount( 1, $events );
+		$flags = array_pop( $events );
+		$this->assertIsArray( $flags );
+		$this->assertFalse( $flags['send_subscription'] );
+		$this->assertFalse( $flags['publicize_post'] );
+		$this->assertArrayNotHasKey( 'newsletter_access', $flags );
 	}
 
 	/**

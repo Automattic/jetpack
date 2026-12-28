@@ -1347,6 +1347,117 @@ That was a cool video.';
 
 		$post_flags = $events[0]->args[1];
 		$this->assertTrue( $post_flags['send_subscription'] );
+		$this->assertArrayNotHasKey( 'newsletter_access', $post_flags );
+	}
+
+	private function enable_newsletter_rules() {
+		Jetpack_Options::update_option( 'active_modules', array( 'subscriptions' ) );
+		require_once JETPACK__PLUGIN_DIR . 'modules/subscriptions.php';
+		require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/subscriptions/subscriptions.php';
+		new Jetpack_Subscriptions();
+		add_filter( 'jetpack_feature_flag_enabled_newsletter-paywall-rules', '__return_true' );
+		\Automattic\Jetpack\Extensions\Subscriptions\register_block();
+		Jetpack_Memberships_Paywall_Rules::flush();
+		$this->server_event_storage->reset();
+	}
+
+	public function test_rest_publish_syncs_access_after_assigning_terms() {
+		$this->enable_newsletter_rules();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$post_id  = self::factory()->post->create( array( 'post_status' => 'draft' ) );
+		$category = self::factory()->category->create();
+		$rule     = array(
+			'id'         => 'news',
+			'categories' => array(
+				'mode'  => 'include',
+				'terms' => array( $category ),
+			),
+			'access'     => 'paid_subscribers',
+			'tier_id'    => 42,
+		);
+		update_option( 'jetpack_paywall_rules', array( $rule ) );
+		$this->assertSame( 'everybody', Jetpack_Memberships::get_post_access_level( $post_id ) );
+
+		$request = new WP_REST_Request( 'POST', "/wp/v2/posts/$post_id" );
+		$request->set_body_params(
+			array(
+				'status'     => 'publish',
+				'categories' => array( $category ),
+			)
+		);
+		$this->assertSame( 200, rest_do_request( $request )->get_status() );
+		delete_option( 'jetpack_paywall_rules' );
+		$this->sender->do_sync();
+
+		$flags = $this->server_event_storage->get_most_recent_event( 'jetpack_published_post' )->args[1];
+		$this->assertTrue( $flags['send_subscription'] );
+		$this->assertSame(
+			array(
+				'access_level' => 'paid_subscribers',
+				'tier_id'      => 42,
+				'rule_id'      => 'news',
+				'conflict'     => false,
+			),
+			$flags['newsletter_access']
+		);
+		$this->assertFalse( metadata_exists( 'post', $post_id, '_jetpack_newsletter_access' ) );
+	}
+
+	public function test_scheduled_publish_honors_manual_access_paywall_and_opt_out() {
+		$this->enable_newsletter_rules();
+		$post_id = self::factory()->post->create(
+			array(
+				'post_status'  => 'future',
+				'post_date'    => gmdate( 'Y-m-d H:i:s', time() + DAY_IN_SECONDS ),
+				'post_content' => '<!-- wp:jetpack/paywall /-->',
+				'meta_input'   => array(
+					'_jetpack_newsletter_access_manual' => true,
+					'_jetpack_newsletter_access'        => 'everybody',
+					'_jetpack_dont_email_post_to_subs'  => true,
+				),
+			)
+		);
+		update_option(
+			'jetpack_paywall_rules',
+			array(
+				array(
+					'id'      => 'paid',
+					'access'  => 'paid_subscribers',
+					'tier_id' => 42,
+				),
+			)
+		);
+		wp_publish_post( $post_id );
+		$this->sender->do_sync();
+
+		$flags = $this->server_event_storage->get_most_recent_event( 'jetpack_published_post' )->args[1];
+		$this->assertFalse( $flags['send_subscription'] );
+		$this->assertSame( 'subscribers', $flags['newsletter_access']['access_level'] );
+		$this->assertNull( $flags['newsletter_access']['rule_id'] );
+		$this->assertTrue( $this->server_replica_storage->get_metadata( 'post', $post_id, '_jetpack_newsletter_access_manual', true ) );
+	}
+
+	public function test_currency_conflict_prevents_automatic_mail() {
+		$this->enable_newsletter_rules();
+		add_filter( 'jetpack_is_connection_ready', '__return_true', PHP_INT_MAX );
+		$rules = array();
+		foreach ( array( 'USD', 'EUR' ) as $currency ) {
+			$plan_id = self::factory()->post->create( array( 'post_type' => 'jp_mem_plan' ) );
+			update_post_meta( $plan_id, 'jetpack_memberships_currency', $currency );
+			update_post_meta( $plan_id, 'jetpack_memberships_price', 10 );
+			$rules[] = array(
+				'id'      => strtolower( $currency ),
+				'access'  => 'paid_subscribers',
+				'tier_id' => $plan_id,
+			);
+		}
+		update_option( 'jetpack_paywall_rules', $rules );
+		self::factory()->post->create();
+		$this->sender->do_sync();
+
+		$flags = $this->server_event_storage->get_most_recent_event( 'jetpack_published_post' )->args[1];
+		$this->assertTrue( $flags['newsletter_access']['conflict'] );
+		$this->assertFalse( $flags['send_subscription'] );
 	}
 
 	public function test_sync_jetpack_published_post_should_set_set_send_subscription_to_false_for_post_type_other_than_post() {
