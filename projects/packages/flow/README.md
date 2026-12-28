@@ -20,6 +20,7 @@ A trigger only saves a run (`Run_Store`) and schedules it; `Runner` executes it 
 - A flow never starts itself, directly or through other flows.
 - Deleting the plugin deletes flows, runs, connections, options and scheduled tasks (`Flow::uninstall()`). Name new options and transients `jetpack_flow_*` so that it finds them, and add new post types and tasks there. Deactivating keeps the data.
 - WordPress's tools to export and erase personal data find runs, and payments that `Jetpack_Payments` remembers, by email address (`Privacy`). Anything else you store about visitors must be added there.
+- What a run carried, such as a visitor's name and email, is deleted once the run succeeds. A run that failed or was cancelled keeps it.
 - Runs are kept for 30 days. `Run_Store::search()` filters them for the Log tab (`/wp-json/jetpack-flow/v1/runs`) and for AI apps (`jetpack-flow/get-runs`).
 
 Actions report a temporary failure by returning a `WP_Error` whose data has the service's HTTP status in `remote_status`. Add triggers before `init` runs.

@@ -17,6 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Saves each run as a private post whose status is the state of the run.
  *
  * The data is `{ trigger, steps, payload, untrusted, chain, next, retries, log, collected }`; steps are copied so later edits cannot change a run.
+ * The payload is emptied once a run succeeds.
  */
 class Run_Store {
 

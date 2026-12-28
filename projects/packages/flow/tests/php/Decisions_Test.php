@@ -327,7 +327,7 @@ class Decisions_Test extends BaseTestCase {
 		$this->assertSame( array( 'succeeded', 'skipped', 'succeeded' ), array_column( $run['data']['log'], 'status' ) );
 		$this->assertSame( 'triage.team is billing', $run['data']['log'][1]['message'] );
 		$this->assertSame( 'sales', $run['data']['log'][0]['answers']['team'] );
-		$this->assertSame( 'sales sales ann@example.com', get_post( $run['data']['payload']['draft_id'] )->post_title );
+		$this->assertSame( 'sales sales ann@example.com', get_posts( array( 'post_status' => 'draft' ) )[0]->post_title );
 	}
 
 	/**

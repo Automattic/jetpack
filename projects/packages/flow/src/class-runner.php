@@ -247,6 +247,9 @@ class Runner {
 			// Only now, so that the next run picks up what a failed one collected.
 			update_post_meta( $run['flow_id'], Flow_Post_Type::META_COLLECTED, $collected + self::collected( $run['flow_id'] ) );
 		}
+		// It is about visitors, and only a run that failed still needs it, to find out why.
+		$run['data'] = array_merge( $run['data'], array_fill_keys( array( 'payload', 'untrusted' ), array() ) );
+		Run_Store::save_data( $run['id'], $run['data'] );
 		Run_Store::move( $run['id'], Run_Store::RUNNING, Run_Store::SUCCEEDED );
 	}
 

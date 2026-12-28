@@ -188,6 +188,33 @@ class Runner_Test extends BaseTestCase {
 	}
 
 	/**
+	 * What a run carried is about visitors, and only needed until it worked or to find out why it did not.
+	 */
+	public function test_only_failed_runs_keep_what_they_carried() {
+		$flow          = $this->flow( array( array( 'type' => 'probe' ), array( 'type' => 'probe' ) ) );
+		$busy          = new \WP_Error( 'http_error', 'Busy', array( 'remote_status' => 503 ) );
+		$this->results = array( array( 'reply' => 'Dear Ann' ), $busy, true, new \WP_Error( 'bad_config', 'Broken' ) );
+		$worked        = Runner::queue( $flow, 'schedule_daily', array( 'email' => 'ann@example.com' ) );
+		$failed        = Runner::queue( $flow, 'schedule_daily', array( 'email' => 'ann@example.com' ) );
+
+		Runner::run( $worked );
+		$this->assertSame( 'ann@example.com', Run_Store::query( array( 'p' => $worked ) )[0]['data']['payload']['email'], 'The retry needs it.' );
+		Runner::run( $worked );
+		Runner::run( $failed );
+
+		$this->assertSame( 'ann@example.com', end( $this->calls )['payload']['email'] );
+		$runs = array_column( Run_Store::query(), null, 'id' );
+		$run  = $runs[ $worked ];
+		$this->assertSame( Run_Store::SUCCEEDED, $run['status'] );
+		$this->assertSame( array(), $run['data']['payload'] );
+		$this->assertStringNotContainsStringIgnoringCase( 'ann', get_post_meta( $worked, Run_Store::META_DATA, true ) );
+		$this->assertSame( array( 'succeeded', 'retrying', 'succeeded' ), array_column( $run['data']['log'], 'status' ) );
+
+		$this->assertSame( Run_Store::FAILED, $runs[ $failed ]['status'] );
+		$this->assertSame( 'ann@example.com', $runs[ $failed ]['data']['payload']['email'] );
+	}
+
+	/**
 	 * Two flows that trigger each other must each run once.
 	 */
 	public function test_flows_cannot_loop() {
