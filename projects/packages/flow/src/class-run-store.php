@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Saves each run as a private post whose status is the state of the run.
  *
- * The data is `{ trigger, steps, payload, untrusted, chain, next, retries, log, collected }`; steps are copied so later edits cannot change a run.
+ * The data is `{ trigger, steps, payload, untrusted, chain, next, retries, log, collected, waited }`; steps are copied so later edits cannot change a run.
  * The payload is emptied once a run succeeds.
  */
 class Run_Store {
@@ -25,12 +25,13 @@ class Run_Store {
 	const META_DATA = '_jetpack_flow_run';
 
 	const QUEUED    = 'flow-queued';
+	const WAITING   = 'flow-waiting';
 	const RUNNING   = 'flow-running';
 	const SUCCEEDED = 'flow-succeeded';
 	const FAILED    = 'flow-failed';
 	const CANCELLED = 'flow-cancelled';
 
-	const STATUSES = array( self::QUEUED, self::RUNNING, self::SUCCEEDED, self::FAILED, self::CANCELLED );
+	const STATUSES = array( self::QUEUED, self::WAITING, self::RUNNING, self::SUCCEEDED, self::FAILED, self::CANCELLED );
 
 	/**
 	 * Register the private post type and its statuses. Runs hold personal data, so they stay out of export files.
@@ -82,6 +83,7 @@ class Run_Store {
 						'retries'   => 0,
 						'log'       => array(),
 						'collected' => array(),
+						'waited'    => 0,
 					)
 				),
 			),
@@ -238,13 +240,39 @@ class Run_Store {
 	}
 
 	/**
-	 * Take a queued run. The conditional update lets only one process win.
+	 * Take a queued run, or one whose wait is over. The conditional update lets only one process win.
 	 *
 	 * @param int $id Run ID.
 	 * @return bool
 	 */
 	public static function claim( $id ) {
-		return self::move( $id, self::QUEUED, self::RUNNING );
+		return self::move( $id, self::QUEUED, self::RUNNING ) || self::move( $id, self::WAITING, self::RUNNING );
+	}
+
+	/**
+	 * Waiting runs that go on before a time.
+	 *
+	 * @param int $before Timestamp.
+	 * @return array<int,int> When each goes on, by run ID.
+	 */
+	public static function due( $before ) {
+		$posts = get_posts(
+			array(
+				'post_type'              => self::POST_TYPE,
+				'post_status'            => self::WAITING,
+				'posts_per_page'         => -1,
+				'suppress_filters'       => true,
+				'update_post_meta_cache' => false,
+				'update_post_term_cache' => false,
+				'date_query'             => array(
+					array(
+						'column' => 'post_modified_gmt',
+						'before' => gmdate( 'Y-m-d H:i:s', $before ),
+					),
+				),
+			)
+		);
+		return array_map( static fn( $post ) => (int) strtotime( $post->post_modified_gmt . ' UTC' ), array_column( $posts, null, 'ID' ) );
 	}
 
 	/**
@@ -253,17 +281,19 @@ class Run_Store {
 	 * @param int    $id   Run ID.
 	 * @param string $from Expected status.
 	 * @param string $to   New status.
+	 * @param int    $time Modified time; the future one of a waiting run is when it goes on. Defaults to now.
 	 * @return bool
 	 */
-	public static function move( $id, $from, $to ) {
+	public static function move( $id, $from, $to, $time = 0 ) {
 		global $wpdb;
+		$gmt = gmdate( 'Y-m-d H:i:s', $time ? $time : time() );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- wp_update_post() cannot update conditionally.
 		$changed = $wpdb->update(
 			$wpdb->posts,
 			array(
 				'post_status'       => $to,
-				'post_modified'     => current_time( 'mysql' ),
-				'post_modified_gmt' => current_time( 'mysql', true ),
+				'post_modified'     => get_date_from_gmt( $gmt ),
+				'post_modified_gmt' => $gmt,
 			),
 			array(
 				'ID'          => $id,
@@ -313,6 +343,7 @@ class Run_Store {
 					'retries'   => 0,
 					'log'       => array(),
 					'collected' => array(),
+					'waited'    => 0,
 				),
 				is_array( $data ) ? $data : array()
 			),

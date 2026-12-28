@@ -421,6 +421,7 @@ class Catalog {
 			'post_to_url'                  => __( 'api, http, request, webhook', 'jetpack-flow-pkg' ),
 			'decide'                       => __( 'classify, route, judge, score, sort, if, condition, branch', 'jetpack-flow-pkg' ),
 			'continue_if'                  => __( 'filter, stop, condition, rule', 'jetpack-flow-pkg' ),
+			'wait'                         => __( 'delay, pause, later, sleep, timer, after days, reminder, follow up', 'jetpack-flow-pkg' ),
 			'woo_create_coupon'            => __( 'discount, voucher, promo code, sale', 'jetpack-flow-pkg' ),
 			'reply_to_comment'             => __( 'answer, respond, feedback', 'jetpack-flow-pkg' ),
 			'update_form_response'         => __( 'submission, entry, feedback, spam, delete', 'jetpack-flow-pkg' ),
@@ -995,6 +996,43 @@ class Catalog {
 				'description' => __( 'End the flow here unless the conditions of this step are met.', 'jetpack-flow-pkg' ),
 				'product'     => 'wordpress',
 				'fields'      => array(),
+				'available'   => true,
+			),
+			'wait'                   => array(
+				'label'       => __( 'Wait', 'jetpack-flow-pkg' ),
+				'description' => __( 'Pause the flow, then go on with the next step, for example to follow up a week later.', 'jetpack-flow-pkg' ),
+				'product'     => 'wordpress',
+				'fields'      => array(
+					$text(
+						'amount',
+						__( 'How long', 'jetpack-flow-pkg' ),
+						true,
+						'number',
+						array(
+							'default' => '1',
+							'fixed'   => true,
+							'min'     => 1,
+							'max'     => 365,
+							'format'  => 'whole number from 1 to 365',
+						)
+					),
+					$text(
+						'unit',
+						__( 'Unit', 'jetpack-flow-pkg' ),
+						true,
+						'select',
+						array(
+							'default' => 'days',
+							'options' => $opts(
+								array(
+									'minutes' => __( 'Minutes', 'jetpack-flow-pkg' ),
+									'hours'   => __( 'Hours', 'jetpack-flow-pkg' ),
+									'days'    => __( 'Days', 'jetpack-flow-pkg' ),
+								)
+							),
+						)
+					),
+				),
 				'available'   => true,
 			),
 			'collect_items'          => array(

@@ -43,7 +43,8 @@ class Examples_Test extends BaseTestCase {
 	public function test_tokens_have_a_value() {
 		$actions = Catalog::actions();
 		foreach ( Examples::all() as $example ) {
-			$given = Catalog::trigger_tokens( $example['triggers'] );
+			// Engine::queue_flow() adds the last two.
+			$given = array_merge( Catalog::trigger_tokens( $example['triggers'] ), array( 'site_name', 'site_url' ) );
 			foreach ( Flow_Store::sanitize_one( $example )['steps'] as $step ) {
 				preg_match_all( Engine::TOKEN, implode( ' ', $step['config'] ), $used );
 				$needed = array_merge( $used[1], array_column( $step['only_if'], 'value' ) );

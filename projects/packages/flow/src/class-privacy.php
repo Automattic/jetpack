@@ -122,7 +122,8 @@ class Privacy {
 				continue;
 			}
 			// A run that is going saves its data again after each step. Cancelling first keeps a waiting one from starting.
-			$stopped = Run_Store::RUNNING !== $run['status'] && ( Run_Store::QUEUED !== $run['status'] || Run_Store::move( $id, Run_Store::QUEUED, Run_Store::CANCELLED ) );
+			$pending = in_array( $run['status'], array( Run_Store::QUEUED, Run_Store::WAITING ), true );
+			$stopped = Run_Store::RUNNING !== $run['status'] && ( ! $pending || Run_Store::move( $id, $run['status'], Run_Store::CANCELLED ) );
 			if ( $stopped && Custom_Triggers::quietly( static fn() => wp_delete_post( $id, true ) ) ) {
 				++$deleted;
 			} else {

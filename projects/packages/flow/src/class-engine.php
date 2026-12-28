@@ -472,6 +472,10 @@ class Engine {
 				);
 				return true;
 
+			case 'wait':
+				// Runner pauses the run.
+				return true;
+
 			case 'continue_if':
 				// Runner checks the conditions, as it does for every step.
 				return true;

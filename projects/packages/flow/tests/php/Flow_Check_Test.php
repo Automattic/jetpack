@@ -99,6 +99,9 @@ class Flow_Check_Test extends BaseTestCase {
 				),
 				array( 'email' ),
 			),
+			'wait as it comes'    => array( 'wait', array(), array() ),
+			'wait too long'       => array( 'wait', array( 'amount' => '366' ), array( 'amount' ) ),
+			'wait not a number'   => array( 'wait', array( 'amount' => '1.5' ), array( 'amount' ) ),
 			'recipient from form' => array( 'email_user', $email + array( 'recipient_type' => 'trigger_email' ), array() ),
 		);
 	}

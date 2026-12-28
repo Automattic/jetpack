@@ -314,6 +314,9 @@ class Flow_Check {
 		switch ( $field['type'] ?? 'text' ) {
 			case 'select':
 				return in_array( $value, array_map( 'strval', array_column( $field['options'] ?? array(), 'value' ) ), true );
+			case 'number':
+				// Those of added services have no limits, and may take a value from another step.
+				return ! isset( $field['max'] ) || ctype_digit( $value ) && (int) $value >= $field['min'] && (int) $value <= $field['max'];
 			case 'user':
 				return (bool) get_userdata( (int) $value );
 			case 'role':

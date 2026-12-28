@@ -47,6 +47,10 @@ export const optionsFor = ( field: FieldDef, catalog: Catalog ) => {
 	return field.type === 'role' ? catalog.roles : field.options;
 };
 
+/** A number without limits is one of an added service, which can also be a value from another step. */
+const inputType = ( { type, max }: FieldDef ) =>
+	type === 'url' || type === 'time' || ( type === 'number' && max ) ? type : 'text';
+
 /** The settings of a trigger or action. */
 export function StepFields( { item, config, catalog, tokens, tokensNote, onChange }: Props ) {
 	const navigate = useNavigate();
@@ -153,7 +157,9 @@ export function StepFields( { item, config, catalog, tokens, tokensNote, onChang
 			<Input
 				{ ...noAutofill }
 				className={ field.type === 'time' ? 'jetpack-flow-time' : undefined }
-				type={ field.type === 'url' || field.type === 'time' ? field.type : 'text' }
+				type={ inputType( field ) }
+				min={ field.min }
+				max={ field.max }
 				value={ value( field.name, field.default ) }
 				onValueChange={ next => set( field.name, next ) }
 			/>

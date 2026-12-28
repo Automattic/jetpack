@@ -24,7 +24,7 @@ const DEFAULT_VIEW: View = {
 };
 
 /**
- * DataViews draws the inputs of a time filter only once the view has one. Runs are kept for 30 days, so this one hides nothing.
+ * DataViews draws the inputs of a time filter only once the view has one. A run can wait for up to a year, so this one hides next to nothing.
  *
  * @param view - View.
  * @return View with a time filter.
@@ -36,7 +36,7 @@ const withTimeFilter = ( view: View ): View =>
 				...view,
 				filters: [
 					...( view.filters ?? [] ),
-					{ field: 'created', operator: 'inThePast', value: { value: 30, unit: 'days' } },
+					{ field: 'created', operator: 'inThePast', value: { value: 12, unit: 'months' } },
 				],
 			};
 
@@ -46,7 +46,8 @@ const RUN_STATUSES: Record< Run[ 'status' ], Status > = {
 	succeeded: { label: __( 'Succeeded', 'jetpack-flow-pkg' ), intent: 'stable' },
 	failed: { label: __( 'Failed', 'jetpack-flow-pkg' ), intent: 'high' },
 	running: { label: __( 'Running', 'jetpack-flow-pkg' ), intent: 'informational' },
-	queued: { label: __( 'Waiting', 'jetpack-flow-pkg' ), intent: 'draft' },
+	queued: { label: __( 'Starting soon', 'jetpack-flow-pkg' ), intent: 'draft' },
+	waiting: { label: __( 'Waiting', 'jetpack-flow-pkg' ), intent: 'draft' },
 	cancelled: { label: __( 'Cancelled', 'jetpack-flow-pkg' ), intent: 'draft' },
 };
 
@@ -55,6 +56,7 @@ const STEP_STATUSES: Record< LogEntry[ 'status' ], Status > = {
 	failed: RUN_STATUSES.failed,
 	skipped: { label: __( 'Skipped', 'jetpack-flow-pkg' ), intent: 'draft' },
 	stopped: { label: __( 'Stopped here', 'jetpack-flow-pkg' ), intent: 'draft' },
+	waiting: RUN_STATUSES.waiting,
 	retrying: { label: __( 'Trying again', 'jetpack-flow-pkg' ), intent: 'medium' },
 };
 
@@ -273,7 +275,10 @@ function LogStage() {
 						<EmptyState.Root>
 							<EmptyState.Title>{ __( 'Nothing here', 'jetpack-flow-pkg' ) }</EmptyState.Title>
 							<EmptyState.Description>
-								{ __( 'Flows that ran in the past 30 days are listed here.', 'jetpack-flow-pkg' ) }
+								{ __(
+									'What flows did is listed here, for 30 days after they finish.',
+									'jetpack-flow-pkg'
+								) }
 							</EmptyState.Description>
 						</EmptyState.Root>
 					}

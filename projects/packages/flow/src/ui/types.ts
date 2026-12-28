@@ -5,6 +5,7 @@ export type FieldDef = {
 	label: string;
 	type:
 		| 'text'
+		| 'number'
 		| 'time'
 		| 'textarea'
 		| 'email'
@@ -17,6 +18,9 @@ export type FieldDef = {
 		| 'plugin';
 	required?: boolean;
 	default?: string;
+	/** Limits of a number. */
+	min?: number;
+	max?: number;
 	options?: Option[];
 	help?: string;
 	showIf?: Record< string, string | string[] >;
@@ -176,7 +180,7 @@ export type LogEntry = {
 	time: string;
 	step: string;
 	type: string;
-	status: 'succeeded' | 'skipped' | 'stopped' | 'retrying' | 'failed';
+	status: 'succeeded' | 'skipped' | 'stopped' | 'waiting' | 'retrying' | 'failed';
 	message: string;
 };
 
@@ -186,7 +190,7 @@ export type Run = {
 	flow_id: number;
 	/** Name of the flow at that time. */
 	name: string;
-	status: 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
+	status: 'queued' | 'waiting' | 'running' | 'succeeded' | 'failed' | 'cancelled';
 	trigger: string;
 	created: string;
 	log: LogEntry[];

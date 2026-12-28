@@ -1,4 +1,4 @@
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import { baseOf, isRepeatable, scheduleLabel } from './schedules';
 import { quoteTokens } from './tokens';
 import type { Recipients } from './prompt';
@@ -66,11 +66,33 @@ function recipientOf( step: Step, action: CatalogItem, recipients: Recipients ) 
 	return isReadable ? quoteTokens( value ) : '';
 }
 
+/** How long a wait step waits: "Wait 7 days". */
+function waitTitle( { amount, unit }: Step[ 'config' ] ) {
+	const count = Number( amount );
+	if ( ! ( count > 0 ) ) {
+		return '';
+	}
+	switch ( unit ) {
+		case 'minutes':
+			/* translators: %d: number of minutes. */
+			return sprintf( _n( 'Wait %d minute', 'Wait %d minutes', count, 'jetpack-flow-pkg' ), count );
+		case 'hours':
+			/* translators: %d: number of hours. */
+			return sprintf( _n( 'Wait %d hour', 'Wait %d hours', count, 'jetpack-flow-pkg' ), count );
+		default:
+			/* translators: %d: number of days. */
+			return sprintf( _n( 'Wait %d day', 'Wait %d days', count, 'jetpack-flow-pkg' ), count );
+	}
+}
+
 /** What a step does and, when it is known, to whom: "Send a Telegram message to Jane". */
 export function stepTitle( step: Step, catalog: Catalog, recipients: Recipients ) {
 	const action = actionOf( step, catalog );
 	if ( ! action ) {
 		return step.type;
+	}
+	if ( step.type === 'wait' ) {
+		return waitTitle( step.config ) || action.label;
 	}
 	const recipient = recipientOf( step, action, recipients );
 	return recipient

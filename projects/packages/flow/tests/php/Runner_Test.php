@@ -362,6 +362,119 @@ class Runner_Test extends BaseTestCase {
 	}
 
 	/**
+	 * A flow that starts with a wait step.
+	 *
+	 * @param string $amount How long.
+	 * @param string $unit   Unit.
+	 * @return array
+	 */
+	private function waiting_flow( $amount, $unit ) {
+		return $this->flow(
+			array(
+				array(
+					'type'   => 'wait',
+					'config' => compact( 'amount', 'unit' ),
+				),
+				array( 'type' => 'probe' ),
+			)
+		);
+	}
+
+	/**
+	 * A wait must hold back the next step, then go on with what the trigger gave.
+	 */
+	public function test_wait_pauses_the_run() {
+		$run_id = Runner::queue( $this->waiting_flow( '30', 'minutes' ), 'schedule_daily', array( 'email' => 'ann@example.com' ) );
+		wp_unschedule_hook( Runner::HOOK_RUN );
+		Runner::run( $run_id );
+
+		$run = Run_Store::get( $run_id );
+		$this->assertSame( Run_Store::WAITING, $run['status'] );
+		$this->assertSame( array( 'waiting' ), array_column( $run['data']['log'], 'status' ) );
+		$this->assertSame( array(), $this->calls );
+		$this->assertEqualsWithDelta( time() + 30 * MINUTE_IN_SECONDS, wp_next_scheduled( Runner::HOOK_RUN, array( $run_id ) ), 5 );
+
+		Runner::run( $run_id );
+
+		$run = Run_Store::get( $run_id );
+		$this->assertSame( Run_Store::SUCCEEDED, $run['status'] );
+		$this->assertSame( array( 'succeeded', 'succeeded' ), array_column( $run['data']['log'], 'status' ) );
+		$this->assertCount( 1, $this->calls );
+		$this->assertSame( 'ann@example.com', $this->calls[0]['payload']['email'] );
+	}
+
+	/**
+	 * Long waits stay out of WP-Cron until maintenance finds that they are nearly over, or already are.
+	 */
+	public function test_maintenance_plans_long_waits() {
+		$run_id = Runner::queue( $this->waiting_flow( '7', 'days' ), 'schedule_daily', array() );
+		wp_unschedule_hook( Runner::HOOK_RUN );
+		Runner::run( $run_id );
+		$next = static fn() => wp_next_scheduled( Runner::HOOK_RUN, array( $run_id ) );
+
+		Runner::maintain();
+		$this->assertFalse( $next() );
+		$this->assertSame( Run_Store::WAITING, Run_Store::get( $run_id )['status'] );
+
+		$soon = time() + HOUR_IN_SECONDS;
+		Run_Store::move( $run_id, Run_Store::WAITING, Run_Store::WAITING, $soon );
+		Runner::maintain();
+		$this->assertSame( $soon, $next() );
+
+		wp_unschedule_hook( Runner::HOOK_RUN );
+		Run_Store::move( $run_id, Run_Store::WAITING, Run_Store::WAITING, time() - DAY_IN_SECONDS );
+		Runner::maintain();
+		$this->assertEqualsWithDelta( time(), $next(), 5 );
+	}
+
+	/**
+	 * Switching the flow off must also stop what is still waiting.
+	 */
+	public function test_wait_ends_when_the_flow_is_off() {
+		$flow   = $this->waiting_flow( '1', 'days' );
+		$run_id = Runner::queue( $flow, 'schedule_daily', array() );
+		Runner::run( $run_id );
+		Flow_Store::set_enabled( $flow['id'], false );
+
+		Runner::run( $run_id );
+
+		$this->assertSame( Run_Store::CANCELLED, Run_Store::get( $run_id )['status'] );
+		$this->assertSame( array(), $this->calls );
+	}
+
+	/**
+	 * A run that starts while another waits must not collect the same items, and the older one must not set the time back.
+	 */
+	public function test_collects_once_when_runs_overlap() {
+		$flow   = $this->flow(
+			array(
+				array(
+					'id'     => 'collect',
+					'type'   => 'collect_items',
+					'config' => array( 'source' => 'posts' ),
+				),
+				array(
+					'type'   => 'wait',
+					'config' => array(
+						'amount' => '3',
+						'unit'   => 'days',
+					),
+				),
+			)
+		);
+		$mark   = static fn() => get_post_meta( $flow['id'], Flow_Post_Type::META_COLLECTED, true );
+		$run_id = Runner::queue( $flow, 'schedule_daily', array() );
+		Runner::run( $run_id );
+		$this->assertArrayHasKey( 'collect', $mark() );
+
+		$newer = array( 'collect' => time() + DAY_IN_SECONDS );
+		update_post_meta( $flow['id'], Flow_Post_Type::META_COLLECTED, $newer );
+		Runner::run( $run_id );
+
+		$this->assertSame( $newer, $mark() );
+	}
+
+	/**
 	 * Collecting goes on from the last run that worked, and stores a selection instead of the items.
 	 */
 	public function test_collects_since_the_last_run_that_worked() {

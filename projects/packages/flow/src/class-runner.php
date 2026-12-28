@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Queues runs, executes their steps, and retries temporary failures.
+ * Queues runs, executes their steps, pauses them, and retries temporary failures.
  */
 class Runner {
 
@@ -35,6 +35,20 @@ class Runner {
 	const STALE_AFTER = 15 * MINUTE_IN_SECONDS;
 
 	const KEEP_DAYS = 30;
+
+	/**
+	 * Longer waits get their cron event from maintain(), as WordPress loads all events on every request.
+	 */
+	const PLAN_AHEAD = 2 * HOUR_IN_SECONDS;
+
+	/**
+	 * Seconds in each unit of a wait step.
+	 */
+	const WAIT_UNITS = array(
+		'minutes' => MINUTE_IN_SECONDS,
+		'hours'   => HOUR_IN_SECONDS,
+		'days'    => DAY_IN_SECONDS,
+	);
 
 	/**
 	 * Flow IDs leading to the run in progress; empty outside a run.
@@ -201,6 +215,10 @@ class Runner {
 			$run['data'] = array_merge( $run['data'], array( 'payload' => Items::remove_selections( $payload ) ) );
 			Run_Store::save_data( $run['id'], $run['data'] );
 		}
+		$last = count( $run['data']['log'] ) - 1;
+		if ( 'waiting' === ( $run['data']['log'][ $last ]['status'] ?? '' ) ) {
+			$run['data']['log'][ $last ]['status'] = 'succeeded';
+		}
 		while ( isset( $steps[ $run['data']['next'] ] ) ) {
 			$step  = $steps[ $run['data']['next'] ];
 			$unmet = Conditions::unmet( $step['only_if'] ?? array(), $run['data']['payload'] );
@@ -231,6 +249,11 @@ class Runner {
 				return;
 			}
 
+			if ( 'wait' === $step['type'] ) {
+				self::wait( $run, $step );
+				return;
+			}
+
 			if ( 'collect_items' === $step['type'] ) {
 				$collected[ $step['id'] ] = (int) $result[ Items::TOKEN ]['until'];
 				$run['data']              = array_merge( $run['data'], array( 'collected' => $collected ) );
@@ -243,14 +266,56 @@ class Runner {
 			// Refreshes the modified time, which is how maintain() tells slow runs from dead ones.
 			Run_Store::move( $run['id'], Run_Store::RUNNING, Run_Store::RUNNING );
 		}
-		if ( $collected ) {
-			// Only now, so that the next run picks up what a failed one collected.
-			update_post_meta( $run['flow_id'], Flow_Post_Type::META_COLLECTED, $collected + self::collected( $run['flow_id'] ) );
-		}
+		// Only now, so that the next run picks up what a failed one collected.
+		self::keep_collected( $run );
 		// It is about visitors, and only a run that failed still needs it, to find out why.
 		$run['data'] = array_merge( $run['data'], array_fill_keys( array( 'payload', 'untrusted' ), array() ) );
 		Run_Store::save_data( $run['id'], $run['data'] );
 		Run_Store::move( $run['id'], Run_Store::RUNNING, Run_Store::SUCCEEDED );
+	}
+
+	/**
+	 * Pause a run at a wait step.
+	 *
+	 * @param array $run  Run.
+	 * @param array $step The wait step.
+	 * @return void
+	 */
+	private static function wait( $run, $step ) {
+		$until = time() + (int) $step['config']['amount'] * self::WAIT_UNITS[ $step['config']['unit'] ];
+		// The flow may start again before this run goes on, and must not collect the same items.
+		self::keep_collected( $run );
+
+		/* translators: %s: date and time. */
+		$message = sprintf( __( 'Until %s', 'jetpack-flow-pkg' ), wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $until ) );
+
+		$run['data']['log'][]   = array( 'message' => $message ) + self::log_entry( $step, 'waiting' );
+		$run['data']['waited']  = $until;
+		$run['data']['retries'] = 0;
+		++$run['data']['next'];
+		Run_Store::save_data( $run['id'], $run['data'] );
+		Run_Store::move( $run['id'], Run_Store::RUNNING, Run_Store::WAITING, $until );
+		if ( $until < time() + self::PLAN_AHEAD ) {
+			wp_schedule_single_event( $until, self::HOOK_RUN, array( $run['id'] ) );
+		}
+	}
+
+	/**
+	 * Remember up to when a run collected items, for the next one.
+	 *
+	 * @param array $run Run.
+	 * @return void
+	 */
+	private static function keep_collected( $run ) {
+		if ( ! $run['data']['collected'] ) {
+			return;
+		}
+		$times = self::collected( $run['flow_id'] );
+		foreach ( $run['data']['collected'] as $step_id => $time ) {
+			// A run that waited can end after a newer one.
+			$times[ $step_id ] = max( $time, $times[ $step_id ] ?? 0 );
+		}
+		update_post_meta( $run['flow_id'], Flow_Post_Type::META_COLLECTED, $times );
 	}
 
 	/**
@@ -278,8 +343,8 @@ class Runner {
 		);
 		return array(
 			'since' => (int) ( self::collected( $run['flow_id'] )[ $step['id'] ?? '' ] ?? 0 ),
-			// The start of the run, so that a retry collects the same.
-			'until' => (int) strtotime( $run['created'] ),
+			// The start of the run or the end of its wait, so that a retry collects the same.
+			'until' => $run['data']['waited'] ? $run['data']['waited'] : (int) strtotime( $run['created'] ),
 			'first' => $first[ $run['data']['trigger'] ] ?? WEEK_IN_SECONDS,
 		);
 	}
@@ -315,7 +380,7 @@ class Runner {
 	 * One line of a run's log.
 	 *
 	 * @param array          $step   Step.
-	 * @param string         $status succeeded, skipped, stopped, retrying or failed.
+	 * @param string         $status succeeded, skipped, stopped, waiting, retrying or failed.
 	 * @param \WP_Error|null $error  Error, if any.
 	 * @return array
 	 */
@@ -351,7 +416,7 @@ class Runner {
 	}
 
 	/**
-	 * Close runs that were cut off, requeue ones that lost their cron event, and delete old ones.
+	 * Close runs that were cut off, plan ones whose wait is nearly over, requeue ones that lost their cron event, and delete old ones.
 	 *
 	 * @return void
 	 */
@@ -373,14 +438,20 @@ class Runner {
 			self::fail( $run, Flow_Store::get( $run['flow_id'] ), new \WP_Error( 'interrupted', __( 'The run was interrupted, possibly by a server time limit.', 'jetpack-flow-pkg' ) ), $step );
 		}
 
-		$waiting = array(
+		$queued = array(
 			'post_status' => Run_Store::QUEUED,
 			'date_query'  => $stale,
 			'order'       => 'ASC',
 		);
-		foreach ( Run_Store::query( $waiting ) as $run ) {
+		foreach ( Run_Store::query( $queued ) as $run ) {
 			if ( ! wp_next_scheduled( self::HOOK_RUN, array( $run['id'] ) ) ) {
 				wp_schedule_single_event( time(), self::HOOK_RUN, array( $run['id'] ) );
+			}
+		}
+
+		foreach ( Run_Store::due( time() + self::PLAN_AHEAD ) as $id => $until ) {
+			if ( ! wp_next_scheduled( self::HOOK_RUN, array( $id ) ) ) {
+				wp_schedule_single_event( max( time(), $until ), self::HOOK_RUN, array( $id ) );
 			}
 		}
 

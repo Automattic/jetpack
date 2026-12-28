@@ -56,6 +56,7 @@ class Examples {
 				'days'   => $days,
 			)
 		);
+		$wait     = static fn( $amount, $unit = 'days' ) => $step( 'wait', compact( 'amount', 'unit' ) );
 		$when     = static fn( $value, $is, $to ) => array( compact( 'value', 'is', 'to' ) );
 
 		// Words in double braces, such as {{name}}, are replaced when a flow runs and must stay as they are.
@@ -471,6 +472,113 @@ class Examples {
 						__( 'Jetpack blocked {{blocked_count}} attempts to log in. The latest came from {{ip}}.', 'jetpack-flow-pkg' ),
 						$when( 'blocked_count', 'at_least', '10' )
 					),
+				),
+			),
+			'ask-review'        => array(
+				'name'     => __( 'Ask for a review a week after a purchase', 'jetpack-flow-pkg' ),
+				'triggers' => array( 'woo_product_purchased' ),
+				'steps'    => array(
+					$wait( '7' ),
+					$thank(
+						__( 'How do you like your order?', 'jetpack-flow-pkg' ),
+						/* translators: Keep the words in double braces as they are. */
+						__( "Hi {{name}},\n\nYou have had {{products}} for a week now. Would you leave a review? It helps other customers choose.\n\n{{site_url}}", 'jetpack-flow-pkg' )
+					),
+				),
+			),
+			'next-order'        => array(
+				'name'     => __( 'Bring customers back with a coupon', 'jetpack-flow-pkg' ),
+				'triggers' => array( 'woo_product_purchased' ),
+				'steps'    => array(
+					$wait( '30' ),
+					$coupon,
+					$thank(
+						/* translators: Keep the words in double braces as they are. */
+						__( 'A thank-you from {{site_name}}', 'jetpack-flow-pkg' ),
+						/* translators: Keep the words in double braces as they are. */
+						__( "Hi {{name}},\n\nThank you for your order last month. Here is 10% off your next one: {{coupon_code}}", 'jetpack-flow-pkg' )
+					),
+				),
+			),
+			'subscriber-series' => array(
+				'name'     => __( 'Welcome new subscribers with a series of emails', 'jetpack-flow-pkg' ),
+				'triggers' => array( 'newsletter_subscribed' ),
+				'steps'    => array(
+					$thank(
+						/* translators: Keep the words in double braces as they are. */
+						__( 'Welcome to {{site_name}}', 'jetpack-flow-pkg' ),
+						__( "Hi,\n\nThank you for subscribing. Over the next week, we will send you two more emails to help you get started.", 'jetpack-flow-pkg' )
+					),
+					$wait( '3' ),
+					$thank(
+						__( 'A good place to start', 'jetpack-flow-pkg' ),
+						/* translators: Keep the words in double braces as they are. */
+						__( "Hi,\n\nNew here? Have a look around, starting with our latest posts: {{site_url}}", 'jetpack-flow-pkg' )
+					),
+					$wait( '4' ),
+					$thank(
+						__( 'What would you like to read about?', 'jetpack-flow-pkg' ),
+						__( "Hi,\n\nYou have been with us for a week. Which topics would you like more of? Just reply to this email.", 'jetpack-flow-pkg' )
+					),
+				),
+			),
+			'course-reminder'   => array(
+				'name'     => __( 'Encourage learners to keep going', 'jetpack-flow-pkg' ),
+				'triggers' => array( 'sensei_course_enrolled' ),
+				'steps'    => array(
+					$wait( '3' ),
+					$thank(
+						/* translators: Keep the words in double braces as they are. */
+						__( 'How is {{course_title}} going?', 'jetpack-flow-pkg' ),
+						/* translators: Keep the words in double braces as they are. */
+						__( "Hi {{name}},\n\nA little every day goes a long way. Pick up where you left off: {{course_url}}", 'jetpack-flow-pkg' )
+					),
+				),
+			),
+			'member-check-in'   => array(
+				'name'     => __( 'Check in with members after a month', 'jetpack-flow-pkg' ),
+				'triggers' => array( 'jetpack_subscription_started' ),
+				'steps'    => array(
+					$wait( '30' ),
+					$thank(
+						__( 'How is your first month?', 'jetpack-flow-pkg' ),
+						/* translators: Keep the words in double braces as they are. */
+						__( "Hi {{name}},\n\nYou joined a month ago. Is there anything we could do better? Just reply to this email.", 'jetpack-flow-pkg' )
+					),
+				),
+			),
+			'form-follow-up'    => array(
+				'name'     => __( 'Remember to follow up on form submissions', 'jetpack-flow-pkg' ),
+				'triggers' => array( 'form_submitted' ),
+				'steps'    => array(
+					$wait( '2' ),
+					$email_me(
+						/* translators: Keep the words in double braces as they are. */
+						__( 'Did you answer {{name}}?', 'jetpack-flow-pkg' ),
+						/* translators: Keep the words in double braces as they are. */
+						__( "{{name}} ({{email}}) wrote two days ago:\n\n{{message}}", 'jetpack-flow-pkg' )
+					),
+				),
+			),
+			'donation-year'     => array(
+				'name'     => __( 'Thank donors again after a year', 'jetpack-flow-pkg' ),
+				'triggers' => array( 'jetpack_donation_received' ),
+				'steps'    => array(
+					$wait( '365' ),
+					$thank(
+						__( 'A year ago, you helped us', 'jetpack-flow-pkg' ),
+						/* translators: Keep the words in double braces as they are. */
+						__( "Hi {{name}},\n\nA year ago today, you donated to {{site_name}}. Thank you, it still makes a difference. See what we have been up to: {{site_url}}", 'jetpack-flow-pkg' )
+					),
+				),
+			),
+			'share-again'       => array(
+				'name'     => __( 'Share posts again after a month', 'jetpack-flow-pkg' ),
+				'triggers' => array( 'post_published' ),
+				'steps'    => array(
+					$wait( '30' ),
+					/* translators: Keep the words in double braces as they are. */
+					$step( 'social_share', array( 'message' => __( 'In case you missed it: {{post_title}}', 'jetpack-flow-pkg' ) ) ),
 				),
 			),
 		);

@@ -10,6 +10,7 @@ namespace Automattic\Jetpack\Flow;
 use Automattic\Jetpack\Flow\Triggers\Jetpack_Payments;
 use PHPUnit\Framework\Attributes\Before;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use WorDBless\BaseTestCase;
 
 /**
@@ -135,9 +136,14 @@ class Privacy_Test extends BaseTestCase {
 
 	/**
 	 * A waiting run must not send anything after the erasure, and one that is going would save its data again.
+	 *
+	 * @dataProvider provide_pending_statuses
+	 *
+	 * @param string $status Status of the waiting run.
 	 */
-	public function test_erases_waiting_runs_and_reports_the_one_that_is_going() {
-		$waiting = self::save_run( array( 'email' => self::ANN ), Run_Store::QUEUED );
+	#[DataProvider( 'provide_pending_statuses' )]
+	public function test_erases_waiting_runs_and_reports_the_one_that_is_going( $status ) {
+		$waiting = self::save_run( array( 'email' => self::ANN ), $status );
 		$going   = self::save_run( array( 'email' => self::ANN ), Run_Store::RUNNING );
 
 		$erased = $this->request( 'eraser', self::ANN )[0];
@@ -147,6 +153,18 @@ class Privacy_Test extends BaseTestCase {
 		$this->assertTrue( $erased['items_removed'] );
 		$this->assertTrue( $erased['items_retained'] );
 		$this->assertCount( 1, $erased['messages'] );
+	}
+
+	/**
+	 * Statuses of runs that still have steps to run.
+	 *
+	 * @return array<string,string[]>
+	 */
+	public static function provide_pending_statuses() {
+		return array(
+			'queued'  => array( Run_Store::QUEUED ),
+			'waiting' => array( Run_Store::WAITING ),
+		);
 	}
 
 	/**
