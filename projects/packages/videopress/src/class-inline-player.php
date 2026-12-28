@@ -77,6 +77,7 @@ class Inline_Player {
 			array(
 				'autoplay'            => false,
 				'controls'            => true,
+				'showTitle'           => true,
 				'loop'                => false,
 				'muted'               => false,
 				// On by default, as in Utils::get_video_press_url().
@@ -117,6 +118,10 @@ class Inline_Player {
 			// Embed pages default to the current player skin; match them.
 			'chrome'          => 'v2',
 		);
+
+		if ( ! self::to_bool( $attributes['showTitle'] ) ) {
+			$options['title'] = false;
+		}
 
 		if ( (int) $attributes['at'] > 0 ) {
 			$options['at'] = (int) $attributes['at'];
@@ -174,6 +179,7 @@ class Inline_Player {
 			'autoPlay'        => 'autoplay',
 			'autoplay'        => 'autoplay',
 			'controls'        => 'controls',
+			'title'           => 'showTitle',
 			'loop'            => 'loop',
 			'muted'           => 'muted',
 			'playsinline'     => 'playsinline',
