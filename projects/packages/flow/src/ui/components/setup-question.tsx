@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { Button, Stack, Text } from '@wordpress/ui';
+import { Button, Field, Stack, Text } from '@wordpress/ui';
 import { findByName } from '../suggestions';
 import { loadRecipients } from '../use-recipients';
 import { InstructionsDialog } from './instructions-dialog';
@@ -77,13 +77,15 @@ function Recipients( {
 					) ) }
 				</Stack>
 			) }
-			<SuggestInput
-				label={ label }
-				placeholder={ label }
-				load={ load }
-				value={ value }
-				onChange={ onChange }
-			/>
+			<Field.Root>
+				<SuggestInput
+					label={ label }
+					placeholder={ label }
+					load={ load }
+					value={ value }
+					onChange={ onChange }
+				/>
+			</Field.Root>
 			{ connection && options?.length === 0 && (
 				<Text variant="body-sm">{ __( 'Nobody to choose from yet.', 'jetpack-flow-pkg' ) }</Text>
 			) }

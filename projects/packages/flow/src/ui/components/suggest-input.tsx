@@ -13,13 +13,13 @@ type Props = {
 	/** A typed name turns into the value it stands for when leaving the input. */
 	byName?: boolean;
 	placeholder?: string;
-	/** Name of the input, when no field around it names it. */
+	/** Name of the input, when the field around it has no label. */
 	label?: string;
 	value: string;
 	onChange: ( value: string ) => void;
 };
 
-/** A value to type, or to find by its name. */
+/** A value to type, or to find by its name. Must be inside a Field.Root. */
 export function SuggestInput( {
 	of,
 	load,
