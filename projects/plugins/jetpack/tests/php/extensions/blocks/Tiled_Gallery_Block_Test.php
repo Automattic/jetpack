@@ -9,6 +9,7 @@ require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/tiled-gallery/tiled-galler
 
 use Automattic\Jetpack\Extensions\Tiled_Gallery;
 use PHPUnit\Framework\Attributes\CoversMethod;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Tiled Gallery Block tests.
@@ -126,5 +127,54 @@ class Tiled_Gallery_Block_Test extends WP_UnitTestCase {
 		);
 
 		$this->assertSame( 2000, max( $this->srcset_widths( $rendered ) ) );
+	}
+
+	/**
+	 * Images get the dimensions of the file they show, so the browser can reserve their space.
+	 *
+	 * @dataProvider provide_image_dimensions
+	 *
+	 * @param string $class_name Block class name, which sets the layout.
+	 * @param string $file       File name the img src points at.
+	 * @param int    $width      Expected width attribute.
+	 * @param int    $height     Expected height attribute.
+	 */
+	#[DataProvider( 'provide_image_dimensions' )]
+	public function test_render_adds_image_dimensions( $class_name, $file, $width, $height ) {
+		$rendered = Tiled_Gallery::render(
+			array( 'className' => $class_name ),
+			$this->gallery_markup( $file, 2048, 1365 )
+		);
+
+		$this->assertStringContainsString( ' width="' . $width . '" height="' . $height . '"', $rendered );
+	}
+
+	/**
+	 * Data provider for test_render_adds_image_dimensions.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_image_dimensions() {
+		return array(
+			'original upload'                  => array( 'is-style-rectangular', 'photo.jpg', 2048, 1365 ),
+			'intermediate size'                => array( 'is-style-rectangular', 'photo-1024x683.jpg', 1024, 683 ),
+			'square layout crops to a square'  => array( 'is-style-square', 'photo.jpg', 1365, 1365 ),
+			'circle layout with a small image' => array( 'is-style-circle', 'photo-1024x683.jpg', 683, 683 ),
+		);
+	}
+
+	/**
+	 * Core only lazy loads images that have dimensions, including those served by the image CDN.
+	 */
+	public function test_rendered_images_are_lazy_loaded_by_core() {
+		$markup = str_replace(
+			' src="' . self::UPLOADS . 'photo.jpg"',
+			' src="https://i0.wp.com/example.org/wp-content/uploads/2026/07/photo.jpg?ssl=1"',
+			$this->gallery_markup( 'photo.jpg', 2048, 1365 )
+		);
+
+		$rendered = Tiled_Gallery::render( array( 'className' => 'is-style-rectangular' ), $markup );
+
+		$this->assertStringContainsString( ' loading="lazy"', wp_filter_content_tags( $rendered, 'the_content' ) );
 	}
 }
