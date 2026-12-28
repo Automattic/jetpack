@@ -1,3 +1,9 @@
+// The design's banner has no outline. A transparent border keeps the
+// notice's size, and its edge in forced colors.
+.ai-launchpad-agent-teaser {
+	border-color: transparent;
+}
+
 // The design system's notice, with the demo's still where its icon would be:
 // in the first column, beside the title, the description and the button.
 .ai-launchpad-agent-teaser__image {
