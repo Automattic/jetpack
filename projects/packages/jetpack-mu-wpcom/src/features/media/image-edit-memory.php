@@ -32,7 +32,6 @@ function jetpack_wpcom_image_edits_fit_in_memory( $attachment_id, $edits, $size,
 
 	// Each time a PNG is opened, decoding takes a second buffer: 3 bytes a pixel, or 4 with transparency.
 	$is_png = 'image/png' === get_post_mime_type( $attachment_id );
-	$copies = $is_png && $is_reopened ? 2 : 1;
 	$pixels = $is_png ? 1.7 * $width * $height : 0;
 
 	foreach ( $edits as $edit ) {
@@ -51,7 +50,11 @@ function jetpack_wpcom_image_edits_fit_in_memory( $attachment_id, $edits, $size,
 			$height *= $edit['height'] / 100;
 		}
 
-		$pixels = max( $pixels, $before + $copies * $width * $height );
+		$pixels = max( $pixels, $before + $width * $height );
+	}
+
+	if ( $is_png && $is_reopened ) {
+		$pixels = max( $pixels, 2.7 * $width * $height );
 	}
 
 	// PHP rounds each row up to 4 KB, hence the 10%. The 32 MB is for the file, sub-sizes and the rest of the request.

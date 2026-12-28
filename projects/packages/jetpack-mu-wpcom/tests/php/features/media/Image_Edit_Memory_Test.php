@@ -83,17 +83,18 @@ class Image_Edit_Memory_Test extends \WorDBless\BaseTestCase {
 		);
 
 		return array(
-			'large crop'              => array( 12000, 'image/jpeg', array( $crop( 97 ) ), false ),
-			'small crop'              => array( 12000, 'image/jpeg', array( $crop( 20 ) ), true ),
-			'rotation'                => array( 12000, 'image/jpeg', array( $rotate( 90 ) ), false ),
-			'rotation, then crop'     => array( 12000, 'image/jpeg', array( $rotate( 90 ), $crop( 20 ) ), false ),
-			'crop, then rotation'     => array( 12000, 'image/jpeg', array( $crop( 20 ), $rotate( 90 ) ), true ),
-			'flip'                    => array( 12000, 'image/jpeg', array( $flip ), true ),
-			'too large to open'       => array( 17000, 'image/jpeg', array( $crop( 1 ) ), false ),
-			'JPEG that fits'          => array( 9500, 'image/jpeg', array( $rotate( 90 ) ), true ),
-			'slanted, so larger'      => array( 9500, 'image/jpeg', array( $rotate( 45 ) ), false ),
-			'PNG, reopened over REST' => array( 9500, 'image/png', array( $rotate( 90 ) ), false, true ),
-			'PNG too large to decode' => array( 12000, 'image/png', array( $crop( 1 ) ), false ),
+			'large crop'                => array( 12000, 'image/jpeg', array( $crop( 97 ) ), false ),
+			'small crop'                => array( 12000, 'image/jpeg', array( $crop( 20 ) ), true ),
+			'rotation'                  => array( 12000, 'image/jpeg', array( $rotate( 90 ) ), false ),
+			'rotation, then crop'       => array( 12000, 'image/jpeg', array( $rotate( 90 ), $crop( 20 ) ), false ),
+			'crop, then rotation'       => array( 12000, 'image/jpeg', array( $crop( 20 ), $rotate( 90 ) ), true ),
+			'flip'                      => array( 12000, 'image/jpeg', array( $flip ), true ),
+			'too large to open'         => array( 17000, 'image/jpeg', array( $crop( 1 ) ), false ),
+			'JPEG that fits'            => array( 9500, 'image/jpeg', array( $rotate( 90 ) ), true ),
+			'slanted, so larger'        => array( 9500, 'image/jpeg', array( $rotate( 45 ) ), false ),
+			'PNG, reopened over REST'   => array( 9500, 'image/png', array( $rotate( 90 ) ), false, true ),
+			'PNG rotated, then cropped' => array( 9500, 'image/png', array( $rotate( 90 ), $crop( 20 ) ), true ),
+			'PNG too large to decode'   => array( 12000, 'image/png', array( $crop( 1 ) ), false ),
 		);
 	}
 
