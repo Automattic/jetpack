@@ -36,10 +36,10 @@
 	},
 	"devDependencies": {
 		"@automattic/jetpack-webpack-config": "workspace:*",
-		"@babel/core": "7.29.16",
-		"jest": "30.5.2",
-		"webpack": "5.114.1",
-		"webpack-cli": "7.2.1"
+		"@babel/core": "catalog:",
+		"jest": "catalog:",
+		"webpack": "catalog:",
+		"webpack-cli": "catalog:"
 	},
 	"peerDependencies": {
 		"@babel/core": "^7.0.0",

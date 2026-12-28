@@ -22,9 +22,9 @@
 	},
 	"dependencies": {
 		"@automattic/jetpack-config": "workspace:*",
-		"@wordpress/url": "5.2.0"
+		"@wordpress/url": "catalog:"
 	},
 	"devDependencies": {
-		"jest": "30.5.2"
+		"jest": "catalog:"
 	}
 }

@@ -1,0 +1,17 @@
+[packages/a8c-mc-stats, packages/account-protection, packages/activity-log, packages/admin-ui, packages/ads, packages/agents-manager, packages/announcements, packages/assets, packages/autoloader, packages/backup, packages/backup-helper-script-manager, packages/blaze, packages/block-delimiter, packages/blocks, packages/boost-core, packages/boost-speed-score, packages/changelogger, packages/classic-theme-helper, packages/codesniffer, packages/comments, packages/composer-plugin, packages/connection, packages/constants, packages/cookie-consent, packages/device-detection, packages/error, packages/explat, packages/external-connections, packages/external-media, packages/feature-flags, packages/forms, packages/google-analytics, packages/help-center, packages/ignorefile, packages/image-cdn, packages/import, packages/ip, packages/jetpack-mu-wpcom, packages/jitm, packages/jwt, packages/knowledge, packages/licensing, packages/logo, packages/masterbar, packages/menu-badges, packages/monetize, packages/monitor, packages/my-jetpack, packages/newsletter, packages/password-checker, packages/patchwork-redefine-exit, packages/paypal-payments, packages/phan-plugins, packages/phpcs-filter, packages/plans, packages/plugin-deactivation, packages/plugins-installer, packages/podcast, packages/post-list, packages/post-media, packages/premium-analytics, packages/protect, packages/protect-models, packages/protect-status, packages/publicize, packages/redirect, packages/roles, packages/rtc, packages/scheduled-updates, packages/schema, packages/search, packages/seo, packages/sharing-likes, packages/stats, packages/stats-admin, packages/status, packages/stub-generator, packages/sync, packages/test-environment, packages/transport-helper, packages/videopress, packages/waf, packages/woocommerce-stats, packages/wp-abilities, packages/wp-build-polyfills, packages/wp-js-data-sync, packages/yoast-promo, plugins/automattic-for-agencies-client, plugins/backup, plugins/boost, plugins/mu-wpcom-plugin, plugins/paypal-payment-buttons, plugins/premium-analytics, plugins/protect, plugins/search, plugins/social, plugins/starter-plugin, plugins/stats, plugins/vaultpress, plugins/wpcomsh]
+Significance: patch
+Type: changed
+Comment: Use the shared PHPUnit configuration.
+
+
+[plugins/jetpack]
+Significance: patch
+Type: other
+Comment: Use the shared PHPUnit configuration.
+
+
+[packages/phpunit-select-config]
+Significance: minor
+Type: added
+
+Use a standard PHPUnit configuration when the project does not have its own.

@@ -41,7 +41,6 @@ use Automattic\Jetpack\SEO\Initializer as Jetpack_SEO_Initializer;
 use Automattic\Jetpack\SEO\Seo_Tools as Jetpack_SEO_Tools;
 use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Status\Host;
-use Automattic\Jetpack\Status\Visitor;
 use Automattic\Jetpack\Sync\Actions as Sync_Actions;
 use Automattic\Jetpack\Sync\Health;
 use Automattic\Jetpack\Sync\Sender;
@@ -1299,72 +1298,6 @@ class Jetpack {
 	}
 
 	/**
-	 * Redirect edit post links to Calypso.
-	 *
-	 * @deprecated since 13.9
-	 *
-	 * @param string $default_url Post edit URL.
-	 * @param int    $post_id Post ID.
-	 *
-	 * @return string
-	 */
-	public function point_edit_post_links_to_calypso( $default_url, $post_id ) {
-		_deprecated_function( __METHOD__, '13.9' );
-
-		$post = get_post( $post_id );
-
-		if ( empty( $post ) ) {
-			return $default_url;
-		}
-
-		$post_type = $post->post_type;
-
-		// Mapping the allowed CPTs on WordPress.com to corresponding paths in Calypso.
-		// https://en.support.wordpress.com/custom-post-types/.
-		$allowed_post_types = array(
-			'post',
-			'page',
-			'jetpack-portfolio',
-			'jetpack-testimonial',
-		);
-
-		if ( ! in_array( $post_type, $allowed_post_types, true ) ) {
-			return $default_url;
-		}
-
-		return Redirect::get_url(
-			'calypso-edit-' . $post_type,
-			array(
-				'path' => $post_id,
-			)
-		);
-	}
-
-	/**
-	 * Redirect edit comment links to Calypso.
-	 *
-	 * @deprecated since 13.9
-	 *
-	 * @param string $url Comment edit URL.
-	 *
-	 * @return string
-	 */
-	public function point_edit_comment_links_to_calypso( $url ) {
-		_deprecated_function( __METHOD__, '13.9' );
-
-		// Take the `query` key value from the URL, and parse its parts to the $query_args. `amp;c` matches the comment ID.
-		$query_args = null;
-		wp_parse_str( wp_parse_url( $url, PHP_URL_QUERY ), $query_args );
-
-		return Redirect::get_url(
-			'calypso-edit-comment',
-			array(
-				'path' => $query_args['amp;c'],
-			)
-		);
-	}
-
-	/**
 	 * Extend Sync callables with Jetpack Plugin functions.
 	 *
 	 * @param array $callables list of callables.
@@ -1986,21 +1919,6 @@ class Jetpack {
 			return self::get_connected_user_email( $master_user_id );
 		}
 		return '';
-	}
-
-	/**
-	 * Gets current user IP address.
-	 *
-	 * @param  bool $check_all_headers Check all headers? Default is `false`.
-	 *
-	 * @deprecated Jetpack 10.6
-	 *
-	 * @return string                  Current user IP address.
-	 */
-	public static function current_user_ip( $check_all_headers = false ) {
-		_deprecated_function( __METHOD__, 'jetpack-10.6', 'Automattic\\Jetpack\\Status\\Visitor::get_ip' );
-
-		return ( new Visitor() )->get_ip( $check_all_headers );
 	}
 
 	/**
@@ -5029,122 +4947,6 @@ endif;
 	/* Client API */
 
 	/**
-	 * Verify the onboarding token.
-	 *
-	 * @deprecated since 13.9
-	 *
-	 * @param array  $token_data Token data.
-	 * @param string $token Token value.
-	 * @param string $request_data JSON-encoded request data.
-	 *
-	 * @return mixed
-	 */
-	public static function verify_onboarding_token( $token_data, $token, $request_data ) {
-		_deprecated_function( __METHOD__, '13.9' );
-		// Default to a blog token.
-		$token_type = 'blog';
-
-		// Let's see if this is onboarding. In such case, use user token type and the provided user id.
-		if ( isset( $request_data ) || ! empty( $_GET['onboarding'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- no site changes, if caller is changing the site the nonce should be verified there.
-			if ( ! empty( $_GET['onboarding'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- no site changes.
-				$jpo = $_GET; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- no site changes.
-			} else {
-				$jpo = json_decode( $request_data, true );
-			}
-
-			$jpo_token = ! empty( $jpo['onboarding']['token'] ) ? $jpo['onboarding']['token'] : null;
-			$jpo_user  = ! empty( $jpo['onboarding']['jpUser'] ) ? $jpo['onboarding']['jpUser'] : null;
-
-			if (
-				isset( $jpo_user )
-				&& isset( $jpo_token )
-				&& is_email( $jpo_user )
-				&& ctype_alnum( $jpo_token )
-				&& isset( $_GET['rest_route'] ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- no site changes.
-				&& self::validate_onboarding_token_action(
-					$jpo_token,
-					wp_unslash( $_GET['rest_route'] ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- no site changes.
-				)
-			) {
-				$jp_user = get_user_by( 'email', $jpo_user );
-				if ( $jp_user instanceof \WP_User ) {
-					wp_set_current_user( $jp_user->ID );
-					$user_can = is_multisite()
-						? current_user_can_for_site( get_current_blog_id(), 'manage_options' )
-						: current_user_can( 'manage_options' );
-					if ( $user_can ) {
-						$token_type              = 'user';
-						$token->external_user_id = $jp_user->ID;
-					}
-				}
-			}
-
-			$token_data['type']    = $token_type;
-			$token_data['user_id'] = $token->external_user_id;
-		}
-
-		return $token_data;
-	}
-
-	/**
-	 * Create a random secret for validating onboarding payload
-	 *
-	 * @deprecated since 13.9
-	 * @return string Secret token
-	 */
-	public static function create_onboarding_token() {
-		_deprecated_function( __METHOD__, '13.9' );
-		$token = Jetpack_Options::get_option( 'onboarding' );
-		if ( false === ( $token ) ) {
-			$token = wp_generate_password( 32, false );
-			Jetpack_Options::update_option( 'onboarding', $token );
-		}
-
-		return $token;
-	}
-
-	/**
-	 * Remove the onboarding token
-	 *
-	 * @deprecated since 13.9
-	 * @return bool True on success, false on failure
-	 */
-	public static function invalidate_onboarding_token() {
-		_deprecated_function( __METHOD__, '13.9' );
-		return Jetpack_Options::delete_option( 'onboarding' );
-	}
-
-	/**
-	 * Validate an onboarding token for a specific action
-	 *
-	 * @deprecated since 13.9
-	 *
-	 * @param string $token Onboarding token.
-	 * @param string $action Action name.
-	 *
-	 * @return boolean True if token/action pair is accepted, false if not
-	 */
-	public static function validate_onboarding_token_action( $token, $action ) {
-		_deprecated_function( __METHOD__, '13.9' );
-		// Compare tokens, bail if tokens do not match.
-		if ( ! hash_equals( $token, Jetpack_Options::get_option( 'onboarding' ) ) ) {
-			return false;
-		}
-
-		// List of valid actions we can take.
-		$valid_actions = array(
-			'/jetpack/v4/settings',
-		);
-
-		// Only allow valid actions.
-		if ( ! in_array( $action, $valid_actions, true ) ) {
-			return false;
-		}
-
-		return true;
-	}
-
-	/**
 	 * Checks to see if the URL is using SSL to connect with Jetpack
 	 *
 	 * @param bool $force_recheck Force SSL recheck.
@@ -5481,20 +5283,6 @@ endif;
 	}
 
 	/**
-	 * Check if the redirect is encoded.
-	 *
-	 * @deprecated 13.4
-	 *
-	 * @param string $redirect_url Redirect URL.
-	 *
-	 * @return bool If redirect has been encoded.
-	 */
-	public static function is_redirect_encoded( $redirect_url ) {
-		_deprecated_function( __METHOD__, 'jetpack-13.4' );
-		return preg_match( '/https?%3A%2F%2F/i', $redirect_url ) > 0;
-	}
-
-	/**
 	 * Add all wordpress.com environments to the safe redirect allowed list.
 	 *
 	 * To be used with a filter of allowed domains for a redirect.
@@ -5711,22 +5499,6 @@ endif;
 		}
 
 		return $src;
-	}
-
-	/**
-	 * Maybe inlines a stylesheet.
-	 *
-	 * @deprecated since 11.7.
-	 *
-	 * @param string $tag The tag that would link to the external asset.
-	 * @param string $handle The registered handle of the script in question.
-	 *
-	 * @return string
-	 */
-	public static function maybe_inline_style( $tag, $handle ) { //phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
-		_deprecated_function( __METHOD__, '11.7', 'wp_maybe_inline_styles' );
-
-		return $tag;
 	}
 
 	/**

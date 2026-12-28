@@ -31,21 +31,21 @@
 	],
 	"dependencies": {
 		"@automattic/jetpack-premium-analytics-sdk": "workspace:*",
-		"@wordpress/element": "10.2.0",
-		"@wordpress/i18n": "7.2.0",
-		"@wordpress/icons": "21.0.0",
-		"@wordpress/widget-primitives": "0.12.0",
-		"react": "19.3.0",
-		"react-dom": "19.3.0"
+		"@wordpress/element": "catalog:",
+		"@wordpress/i18n": "catalog:",
+		"@wordpress/icons": "catalog:",
+		"@wordpress/widget-primitives": "catalog:",
+		"react": "catalog:",
+		"react-dom": "catalog:"
 	},
 	"devDependencies": {
 		"@automattic/jetpack-wp-build-polyfills": "workspace:*",
-		"@babel/core": "7.29.16",
-		"@types/react": "19.3.3",
-		"@typescript/native-preview": "7.0.0-dev.20260707.2",
-		"@wordpress/browserslist-config": "7.2.0",
-		"@wordpress/build": "0.28.0",
-		"typescript": "6.0.3"
+		"@babel/core": "catalog:",
+		"@types/react": "catalog:",
+		"@typescript/native-preview": "catalog:",
+		"@wordpress/browserslist-config": "catalog:",
+		"@wordpress/build": "catalog:",
+		"typescript": "catalog:"
 	},
 	"wpPlugin": {
 		"name": "jetpack_ads",

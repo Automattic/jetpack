@@ -19,17 +19,17 @@
 		"test-coverage": "pnpm run test --coverage"
 	},
 	"dependencies": {
-		"@actions/core": "3.0.1",
-		"@actions/github": "9.1.1",
-		"@slack/web-api": "7.15.1",
-		"glob": "14.0.6",
+		"@actions/core": "catalog:",
+		"@actions/github": "catalog:",
+		"@slack/web-api": "catalog:",
+		"glob": "catalog:",
 		"minimatch": "11.0.10",
 		"xml2js": "0.6.2"
 	},
 	"devDependencies": {
-		"jest": "30.5.2",
-		"rollup-plugin-license": "3.7.1",
-		"tsdown": "0.23.10",
+		"jest": "catalog:",
+		"rollup-plugin-license": "catalog:",
+		"tsdown": "catalog:",
 		"undici": "8.12.2"
 	}
 }

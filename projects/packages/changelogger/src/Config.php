@@ -179,6 +179,31 @@ class Config {
 	}
 
 	/**
+	 * Get the shared changes directory, if this project is in a monorepo that has one.
+	 *
+	 * A shared change file covers every project one PR touches. The directory is recognized by the
+	 * marker file `.shared-changes`, so no project needs its own configuration.
+	 *
+	 * @since $$next-version$$
+	 * @return array{dir:string,slug:string}|null Directory, and this project's name within it.
+	 */
+	public static function sharedChanges() {
+		self::load();
+		if ( ! array_key_exists( 'shared-changes', self::$cache ) ) {
+			self::$cache['shared-changes'] = null;
+			$project                       = realpath( self::base() );
+			$root                          = $project ? dirname( $project, 3 ) : null;
+			if ( $root && file_exists( "$root/changelog/.shared-changes" ) ) {
+				self::$cache['shared-changes'] = array(
+					'dir'  => "$root/changelog",
+					'slug' => basename( dirname( $project ) ) . '/' . basename( $project ),
+				);
+			}
+		}
+		return self::$cache['shared-changes'];
+	}
+
+	/**
 	 * Get the link.
 	 *
 	 * @param string $old Old version number.

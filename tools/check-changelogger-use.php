@@ -173,6 +173,16 @@ while ( ( $line = fgets( $pipes[1] ) ) ) {
 	$line                  = trim( $line );
 	list( $status, $file ) = explode( "\t", $line, 2 );
 	$parts                 = explode( '/', $file, 5 );
+	if ( 'changelog' === $parts[0] && count( $parts ) === 2 && '.' !== $parts[1][0] && 'D' !== $status ) {
+		// A shared change file. Each section starts with a line naming its projects, like `[packages/foo, plugins/bar]`.
+		$contents = (string) shell_exec( sprintf( 'git show %s', escapeshellarg( "$head:$file" ) ) );
+		preg_match_all( '!^\\[([a-z-]+/[a-z0-9-]+(?:, *[a-z-]+/[a-z0-9-]+)*)\\]$!m', $contents, $m );
+		foreach ( preg_split( '/, */', implode( ',', $m[1] ), -1, PREG_SPLIT_NO_EMPTY ) as $slug ) {
+			debug( 'PR touches shared change file %s, so marking %s as having a change file.', $file, $slug );
+			$ok_projects[ $slug ] = true;
+		}
+		continue;
+	}
 	if ( count( $parts ) < 4 || 'projects' !== $parts[0] ) {
 		debug( 'Ignoring non-project file %s.', $file );
 		continue;

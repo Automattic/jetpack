@@ -7,8 +7,6 @@
 
 namespace Automattic\Jetpack\Waf;
 
-use Automattic\Jetpack\IP\Utils as IP_Utils;
-
 /**
  * Retrieves WAF stats.
  */
@@ -27,66 +25,11 @@ class Waf_Stats {
 		);
 	}
 
-	/**
-	 * Get IP allow list count
-	 *
-	 * @return int The number of valid IP addresses in the allow list
-	 *
-	 * @deprecated 0.20.1 Use Automattic\Jetpack\Waf\Waf_Blocklog_Manager API instead.
-	 */
-	public static function get_ip_allow_list_count() {
-		_deprecated_function( __METHOD__, 'waf-0.20.1', 'Automattic\Jetpack\Waf\Waf_Blocklog_Manager' );
-
-		$ip_allow_list = get_option( Waf_Rules_Manager::IP_ALLOW_LIST_OPTION_NAME );
-
-		if ( ! $ip_allow_list ) {
-			return 0;
-		}
-
-		$results = IP_Utils::get_ip_addresses_from_string( $ip_allow_list );
-
-		return count( $results );
-	}
-
-	/**
-	 * Get IP block list count
-	 *
-	 * @return int The number of valid IP addresses in the block list
-	 *
-	 * @deprecated 0.20.1 Use Automattic\Jetpack\Waf\Waf_Blocklog_Manager API instead.
-	 */
-	public static function get_ip_block_list_count() {
-		_deprecated_function( __METHOD__, 'waf-0.20.1', 'Automattic\Jetpack\Waf\Waf_Blocklog_Manager' );
-
-		$ip_block_list = get_option( Waf_Rules_Manager::IP_BLOCK_LIST_OPTION_NAME );
-
-		if ( ! $ip_block_list ) {
-			return 0;
-		}
-
-		$results = IP_Utils::get_ip_addresses_from_string( $ip_block_list );
-
-		return count( $results );
-	}
-
 	/** The global stats cache
 	 *
 	 * @var array|null
 	 */
 	public static $global_stats = null;
-
-	/**
-	 * Get Rules version
-	 *
-	 * @return bool|string False if value is not found. The current stored rules version if cache is found.
-	 *
-	 * @deprecated 0.12.3 Use Automattic\Jetpack\Waf\Waf_Stats::get_automatic_rules_last_updated() to version the rules instead.
-	 */
-	public static function get_rules_version() {
-		_deprecated_function( __METHOD__, 'waf-0.12.3', 'Automattic\Jetpack\Waf\Waf_Stats::get_automatic_rules_last_updated' );
-
-		return get_option( Waf_Rules_Manager::VERSION_OPTION_NAME );
-	}
 
 	/**
 	 * Get Automatic Rules last updated timestamp

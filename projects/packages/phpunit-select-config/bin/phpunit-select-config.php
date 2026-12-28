@@ -36,7 +36,40 @@ if ( ! class_exists( '\\PHPUnit\\Runner\\Version' ) ) {
 }
 array_shift( $argv );
 $pattern = array_shift( $argv );
-array_unshift( $argv, $GLOBALS['_composer_bin_dir'] . '/phpunit', '--configuration', str_replace( '#', $version, $pattern ) );
+$config  = str_replace( '#', $version, $pattern );
+if ( ! file_exists( $config ) && strpos( $pattern, '#' ) !== false ) {
+	// Use the newest config for an older major version. PHPUnit 10 changed the format, so don't cross that line.
+	for ( $v = $version - 1; $v >= ( $version >= 10 ? 10 : 1 ); $v-- ) {
+		if ( file_exists( str_replace( '#', (string) $v, $pattern ) ) ) {
+			$config = str_replace( '#', (string) $v, $pattern );
+			break;
+		}
+	}
+
+	// Without any config, a project with the standard layout gets the standard config.
+	if ( ! file_exists( $config ) && file_exists( 'tests/php/bootstrap.php' ) ) {
+		$has_tests = false;
+		foreach ( new RecursiveIteratorIterator( new RecursiveDirectoryIterator( 'tests/php' ) ) as $file ) {
+			if ( substr( $file, -8 ) === 'Test.php' ) {
+				$has_tests = true;
+				break;
+			}
+		}
+		$xml = strtr(
+			file_get_contents( __DIR__ . '/../config/phpunit.' . ( $version >= 10 ? 10 : 9 ) . '.xml' ),
+			array(
+				'@PROJECT@'   => htmlspecialchars( getcwd(), ENT_QUOTES ),
+				'@HAS_TESTS@' => $has_tests ? 'true' : 'false',
+			)
+		);
+		if ( ! is_dir( '.phpunit.cache' ) ) {
+			mkdir( '.phpunit.cache' );
+		}
+		$config = ".phpunit.cache/phpunit.$version.xml";
+		file_put_contents( $config, $xml );
+	}
+}
+array_unshift( $argv, $GLOBALS['_composer_bin_dir'] . '/phpunit', '--configuration', $config );
 
 // Handle pcov or xdebug being configured on the command line.
 foreach ( array( 'pcov', 'xdebug' ) as $ext ) {

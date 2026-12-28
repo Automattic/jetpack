@@ -1487,16 +1487,6 @@ class Contact_Form extends Contact_Form_Shortcode {
 	}
 
 	/**
-	 * Store shortcode content for recall later
-	 *  - used to recreate shortcode when user uses apply_shortcodes
-	 *
-	 * @deprecated 5.0.0
-	 */
-	public static function store_shortcode() {
-		_deprecated_function( __METHOD__, '5.0.0', 'Contact_Form_Plugin::store_shortcode()' );
-	}
-
-	/**
 	 * Toggle for printing the grunion.css stylesheet
 	 *
 	 * @param bool $style - the CSS style.
@@ -2586,31 +2576,6 @@ class Contact_Form extends Contact_Form_Shortcode {
 		}
 
 		return $compiled_form;
-	}
-
-	/**
-	 * Returns the JSON data for the form submission.
-	 *
-	 * @param int          $feedback_id - the feedback ID.
-	 * @param Contact_Form $form - the form. This parameter is deprecated and will be removed in the next version.
-	 *
-	 * @deprecated 5.1.0
-	 *
-	 * @return array $json_data
-	 */
-	public static function get_json_data( $feedback_id, $form = null ) {
-		_deprecated_function( __METHOD__, '5.1.0', 'Feedback::get( $feedback_id )->get_compiled_fields(\'ajax\', \'label|value\' )' );
-
-		if ( $form ) {
-			_deprecated_argument( __METHOD__, '5.1.0', '$form is deprecated' );
-		}
-
-		$response = Feedback::get( $feedback_id );
-		if ( ! $response ) {
-			return array();
-		}
-
-		return $response->get_compiled_fields( 'ajax', 'label|value' );
 	}
 
 	/**

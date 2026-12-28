@@ -341,20 +341,6 @@ class JITM {
 	}
 
 	/**
-	 * Is the current page a block editor page?
-	 *
-	 * @since 1.1.0
-	 * @since-jetpack 8.0.0
-	 *
-	 * @deprecated 3.1.0
-	 */
-	public function is_gutenberg_page() {
-		_deprecated_function( __METHOD__, '3.1.0' );
-		$current_screen = get_current_screen();
-		return ( method_exists( $current_screen, 'is_block_editor' ) && $current_screen->is_block_editor() );
-	}
-
-	/**
 	 * Get's the current message path for display of a JITM
 	 *
 	 * @return string The message path

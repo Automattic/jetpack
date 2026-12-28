@@ -99,42 +99,6 @@ function videopress_editor_view_js_templates() {
 \*/
 
 /**
- * Media Grid:
- * Filter out any videopress video posters that we've downloaded,
- * so that they don't seem to display twice.
- *
- * @param array $args Query variables.
- * @deprecated 11.4
- */
-function videopress_ajax_query_attachments_args( $args ) {
-	_deprecated_function( __METHOD__, 'jetpack-11.4' );
-	return Automattic\Jetpack\VideoPress\Attachment_Handler::ajax_query_attachments_args( $args );
-}
-
-/**
- * Media List:
- * Do the same as `videopress_ajax_query_attachments_args()` but for the list view.
- *
- * @param array $query WP_Query instance.
- * @deprecated 11.4
- */
-function videopress_media_list_table_query( $query ) {
-	_deprecated_function( __METHOD__, 'jetpack-11.4' );
-	return Automattic\Jetpack\VideoPress\Attachment_Handler::media_list_table_query( $query );
-}
-
-/**
- * Make sure that any Video that has a VideoPress GUID passes that data back.
- *
- * @param array $post Attachment data array.
- * @deprecated 11.4
- */
-function videopress_prepare_attachment_for_js( $post ) {
-	_deprecated_function( __METHOD__, 'jetpack-11.4' );
-	return Automattic\Jetpack\VideoPress\Attachment_Handler::prepare_attachment_for_js( $post );
-}
-
-/**
  * Wherever the Media Modal is deployed, also deploy our overrides.
  */
 function add_videopress_media_overrides() {

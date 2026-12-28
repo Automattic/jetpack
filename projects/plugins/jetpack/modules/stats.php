@@ -21,9 +21,7 @@ use Automattic\Jetpack\Redirect;
 use Automattic\Jetpack\Stats\Main as Stats;
 use Automattic\Jetpack\Stats\Options as Stats_Options;
 use Automattic\Jetpack\Stats\Post_Access;
-use Automattic\Jetpack\Stats\Tracking_Pixel as Stats_Tracking_Pixel;
 use Automattic\Jetpack\Stats\WPCOM_Stats;
-use Automattic\Jetpack\Stats\XMLRPC_Provider as Stats_XMLRPC;
 use Automattic\Jetpack\Stats_Admin\Admin_Bar as Stats_Admin_Bar;
 use Automattic\Jetpack\Stats_Admin\Admin_Post_List_Column;
 use Automattic\Jetpack\Stats_Admin\Dashboard as Stats_Dashboard;
@@ -97,116 +95,6 @@ function jetpack_is_dnt_enabled() {
 function stats_ignore_db_version( $version ) {
 	_deprecated_function( __FUNCTION__, 'jetpack-16.3', 'Automattic\Jetpack\Stats_Admin\Admin_Bar::ignore_db_version' );
 	return Stats_Admin_Bar::ignore_db_version( $version );
-}
-
-/**
- * Maps view_stats cap to read cap as needed.
- *
- * @deprecated 11.5
- *
- * @access public
- * @param mixed $caps Caps.
- * @param mixed $cap Cap.
- * @param mixed $user_id User ID.
- * @return array Possibly mapped capabilities for meta capability.
- */
-function stats_map_meta_caps( $caps, $cap, $user_id ) {
-	_deprecated_function( __METHOD__, 'jetpack-11.5', 'Automattic\Jetpack\Stats\Main::map_meta_caps' );
-	return Stats::map_meta_caps( $caps, $cap, $user_id );
-}
-
-/**
- * Stats Template Redirect.
- *
- * @deprecated 11.5
- * @access public
- * @return void
- */
-function stats_template_redirect() {
-	_deprecated_function( __METHOD__, 'jetpack-11.5', 'Automattic\Jetpack\Stats\Main::template_redirect' );
-	Stats::template_redirect();
-}
-
-/**
- * Stats Build View Data.
- *
- * @deprecated 11.5
- * @access public
- * @return array
- */
-function stats_build_view_data() {
-	_deprecated_function( __METHOD__, 'jetpack-11.5', 'Automattic\Jetpack\Stats\Tracking_Pixel::build_view_data' );
-	return Stats_Tracking_Pixel::build_view_data();
-}
-
-/**
- * Stats Get Options.
- *
- * @deprecated 11.5
- *
- * @access public
- * @return array
- */
-function stats_get_options() {
-	_deprecated_function( __METHOD__, 'jetpack-11.5', 'Automattic\Jetpack\Stats\Options::get_options' );
-	return Stats_Options::get_options();
-}
-
-/**
- * Get Stats Options.
- *
- * @deprecated 11.5
- *
- * @access public
- * @param mixed $option Option.
- * @return mixed|null
- */
-function stats_get_option( $option ) {
-	_deprecated_function( __METHOD__, 'jetpack-11.5', 'Automattic\Jetpack\Stats\Options::get_option' );
-	return Stats_Options::get_option( $option );
-}
-
-/**
- * Stats Set Options.
- *
- * @deprecated 11.5
- *
- * @access public
- * @param mixed $option Option.
- * @param mixed $value Value.
- * @return bool
- */
-function stats_set_option( $option, $value ) {
-	_deprecated_function( __METHOD__, 'jetpack-11.5', 'Automattic\Jetpack\Stats\Options::set_option' );
-	return Stats_Options::set_option( $option, $value );
-}
-
-/**
- * Stats Set Options.
- *
- * @deprecated 11.5
- *
- * @access public
- * @param mixed $options Options.
- * @return bool
- */
-function stats_set_options( $options ) {
-	_deprecated_function( __METHOD__, 'jetpack-11.5', 'Automattic\Jetpack\Stats\Options::set_options' );
-	return Stats_Options::set_options( $options );
-}
-
-/**
- * Stats Upgrade Options.
- *
- * @deprecated 11.5
- *
- * @access public
- * @param mixed $options Options.
- * @return array|bool
- */
-function stats_upgrade_options( $options ) {
-	_deprecated_function( __METHOD__, 'jetpack-11.5', 'Automattic\Jetpack\Stats\Options::upgrade_options' );
-	return Stats_Options::upgrade_options( $options );
 }
 
 /**
@@ -817,19 +705,6 @@ function stats_admin_bar_menu( &$wp_admin_bar ) {
 function stats_add_link_to_admin_bar_site_menu() {
 	_deprecated_function( __FUNCTION__, 'jetpack-16.3', 'Automattic\Jetpack\Stats_Admin\Admin_Bar::add_site_menu_link' );
 	Stats_Admin_Bar::add_site_menu_link();
-}
-
-/**
- * Stats Get Blog.
- *
- * @deprecated 11.5
- *
- * @access public
- * @return string
- */
-function stats_get_blog() {
-	_deprecated_function( __METHOD__, 'jetpack-11.5' );
-	return Stats_XMLRPC::init()->get_blog();
 }
 
 /**

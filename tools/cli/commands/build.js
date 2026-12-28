@@ -23,6 +23,7 @@ import formatDuration from '../helpers/format-duration.js';
 import { getInstallArgs, projectDir } from '../helpers/install.js';
 import { listProjectFiles } from '../helpers/list-project-files.js';
 import { coerceConcurrency } from '../helpers/normalizeArgv.js';
+import { expandCatalog, loadCatalog } from '../helpers/pnpm-catalog.js';
 import PrefixStream from '../helpers/prefix-stream.js';
 import { allProjects, allProjectsByType } from '../helpers/projectHelpers.js';
 import promptForProject from '../helpers/promptForProject.js';
@@ -760,17 +761,16 @@ async function buildProject( t ) {
 	// Update the changelog, if applicable.
 	if ( t.argv.forMirrors ) {
 		const changelogger = npath.resolve( 'projects/packages/changelogger/vendor/bin/changelogger' );
-		const changesDir = npath.resolve(
-			t.cwd,
-			composerJson.extra?.changelogger?.[ 'changes-dir' ] || 'changelog'
-		);
 		t.output( '\n=== Updating changelog ===\n\n' );
-		if (
-			await fs.readdir( changesDir ).then(
-				a => a.filter( f => ! f.startsWith( '.' ) ).length > 0,
-				() => false
-			)
-		) {
+		const { exitCode } = await t.execa(
+			npath.resolve( 'tools/has-change-entries.sh' ),
+			[ t.project ],
+			{ reject: false, stdio: [ 'ignore', 'inherit', 'inherit' ], buffer: false }
+		);
+		if ( exitCode > 1 ) {
+			throw new Error( `Failed to check ${ t.project } for change entries` );
+		}
+		if ( exitCode === 0 ) {
 			let prerelease = 'alpha';
 			if ( composerJson.extra?.[ 'dev-releases' ] ) {
 				const m = (
@@ -1116,12 +1116,14 @@ async function buildProject( t ) {
 		);
 	}
 
-	// Remove workspace refs and jetpack:src from package.json.
+	// Remove workspace and catalog refs and jetpack:src from package.json.
 	let packageJson;
 	if ( await fsExists( `${ buildDir }/package.json` ) ) {
 		packageJson = JSON.parse(
 			await fs.readFile( `${ buildDir }/package.json`, { encoding: 'utf8' } )
 		);
+
+		expandCatalog( packageJson, await loadCatalog( 'pnpm-workspace.yaml' ) );
 
 		const depTypes = [
 			'dependencies',

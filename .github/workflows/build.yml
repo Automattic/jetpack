@@ -131,8 +131,7 @@ jobs:
               if [[ "$SLUG" == packages/* ]]; then
                 SUBDIR=.
                 # Only deepen if it'll be a -alpha, i.e. it has changelog entries
-                CHANGES_DIR="$(jq -r '.extra.changelogger["changes-dir"] // "changelog"' composer.json)"
-                [[ -d "$CHANGES_DIR" && -n "$(ls -- "$CHANGES_DIR")" ]] || continue
+                "$BASE/tools/has-change-entries.sh" "$SLUG" || continue
               elif [[ "$SLUG" == js-packages/social-logos ]]; then
                 SUBDIR=./src/svg
               else

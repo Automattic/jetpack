@@ -20,3 +20,9 @@ the one for PHPUnit 10 `phpunit.10.xml.dist`, and so on.
 
 Then, instead of running `phpunit` directly, run `phpunit-select-config phpunit.#.xml.dist`. Any additional arguments to PHPUnit may follow.
 The `#` character in the filename-pattern will be replaced with the PHPUnit major version and passed as the `--configuration` argument to PHPUnit.
+
+If there is no file for the PHPUnit version in use, the newest one for an older version is used, as long as the format is compatible
+(PHPUnit 10 changed the format, so PHPUnit 10 and later never fall back to a configuration for PHPUnit 9 or earlier).
+
+If there is no configuration file at all and the project has a `tests/php/bootstrap.php`, a standard configuration is written to `.phpunit.cache/`
+and used. It runs every `*Test.php` in `tests/php`, and measures the coverage of `src`. Add your own files only if the project needs something else.

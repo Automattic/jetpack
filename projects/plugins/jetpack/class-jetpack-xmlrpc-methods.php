@@ -182,22 +182,6 @@ class Jetpack_XMLRPC_Methods {
 	}
 
 	/**
-	 * Filters the response of the remote_provision XMLRPC method
-	 *
-	 * @param array $response The response.
-	 * @param array $request An array containing at minimum a nonce key and a local_username key.
-	 *
-	 * @since 9.8.0
-	 * @deprecated since 13.9
-	 *
-	 * @return array
-	 */
-	public static function remote_provision_response( $response, $request ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
-		_deprecated_function( __METHOD__, '13.9' );
-		return $response;
-	}
-
-	/**
 	 * Runs Jetpack specific action in xmlrpc server events
 	 *
 	 * @param String  $action the action name, i.e., 'remote_authorize'.

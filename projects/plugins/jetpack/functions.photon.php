@@ -39,20 +39,6 @@ function jetpack_photon_parse_wpcom_query_args( $args, $image_url ) {
 }
 
 /**
- * Sets the scheme for a URL
- *
- * @deprecated 12.2 Use Automattic\Jetpack\Image_CDN\Image_CDN_Core::cdn_url_scheme instead.
- * @param string $url URL to set scheme.
- * @param string $scheme Scheme to use. Accepts http, https, network_path.
- *
- * @return string URL.
- */
-function jetpack_photon_url_scheme( $url, $scheme ) {
-	_deprecated_function( __FUNCTION__, 'jetpack-12.2', 'Automattic\Jetpack\Image_CDN\Image_CDN_Core::cdn_url_scheme' );
-	return Image_CDN_Core::cdn_url_scheme( $url, $scheme );
-}
-
-/**
  * Check to skip Photon for a known domain that shouldn't be Photonized.
  *
  * @deprecated 12.2 Use Automattic\Jetpack\Image_CDN\Image_CDN_Core::banned_domains instead.

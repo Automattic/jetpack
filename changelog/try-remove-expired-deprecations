@@ -1,0 +1,11 @@
+[packages/assets, packages/connection, packages/external-media, packages/forms, packages/jitm, packages/publicize, packages/stats, packages/sync, packages/waf]
+Significance: patch
+Type: removed
+
+Remove functions that have been deprecated for more than six months and are no longer used.
+
+[plugins/jetpack]
+Significance: patch
+Type: other
+
+Remove functions that have been deprecated for more than six months and are no longer used.

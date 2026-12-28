@@ -26,21 +26,21 @@
 		"extends @wordpress/browserslist-config"
 	],
 	"dependencies": {
-		"@automattic/calypso-color-schemes": "4.0.0",
-		"@automattic/color-studio": "4.1.0"
+		"@automattic/calypso-color-schemes": "catalog:",
+		"@automattic/color-studio": "catalog:"
 	},
 	"devDependencies": {
 		"@automattic/jetpack-webpack-config": "workspace:*",
 		"@automattic/remove-asset-webpack-plugin": "workspace:*",
-		"@babel/core": "7.29.16",
-		"@wordpress/browserslist-config": "7.2.0",
-		"autoprefixer": "10.4.20",
-		"glob": "14.0.6",
-		"postcss": "8.5.23",
-		"postcss-loader": "8.2.0",
-		"sass-embedded": "1.97.3",
-		"sass-loader": "16.0.5",
-		"webpack": "5.114.1",
-		"webpack-cli": "7.2.1"
+		"@babel/core": "catalog:",
+		"@wordpress/browserslist-config": "catalog:",
+		"autoprefixer": "catalog:",
+		"glob": "catalog:",
+		"postcss": "catalog:",
+		"postcss-loader": "catalog:",
+		"sass-embedded": "catalog:",
+		"sass-loader": "catalog:",
+		"webpack": "catalog:",
+		"webpack-cli": "catalog:"
 	}
 }

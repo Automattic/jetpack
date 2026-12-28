@@ -26,12 +26,12 @@
 	],
 	"devDependencies": {
 		"@automattic/jetpack-webpack-config": "workspace:*",
-		"@babel/core": "7.29.16",
-		"@wordpress/browserslist-config": "7.2.0",
-		"jest": "30.5.2",
-		"sass-embedded": "1.97.3",
-		"sass-loader": "16.0.5",
-		"webpack": "5.114.1",
-		"webpack-cli": "7.2.1"
+		"@babel/core": "catalog:",
+		"@wordpress/browserslist-config": "catalog:",
+		"jest": "catalog:",
+		"sass-embedded": "catalog:",
+		"sass-loader": "catalog:",
+		"webpack": "catalog:",
+		"webpack-cli": "catalog:"
 	}
 }

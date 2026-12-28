@@ -21,7 +21,7 @@
 		"test-coverage": "pnpm run test --coverage"
 	},
 	"devDependencies": {
-		"debug": "4.4.3",
-		"jest": "30.5.2"
+		"debug": "catalog:",
+		"jest": "catalog:"
 	}
 }

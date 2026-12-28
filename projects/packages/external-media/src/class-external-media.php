@@ -128,16 +128,4 @@ class External_Media {
 			),
 		);
 	}
-
-	/**
-	 * Check whether the environment supports the newer default size of elements, gradually introduced starting with WP 6.4.
-	 *
-	 * @since jetpack-14.0
-	 * @deprecated since 0.8.0
-	 * @return bool
-	 */
-	public static function site_supports_next_default_size() {
-		_deprecated_function( __METHOD__, 'jetpack-external-media-0.8.0' );
-		return true;
-	}
 }

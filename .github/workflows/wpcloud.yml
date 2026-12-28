@@ -65,7 +65,7 @@ jobs:
           cp -a projects/plugins/wpcomsh/bin /tmp/wpcomsh
           cp -a projects/plugins/wpcomsh/tests /tmp/wpcomsh
           # The test on WP Cloud won't use `phpunit-select-config`, so select config manually.
-          cp -aL projects/plugins/wpcomsh/phpunit.12.xml.dist /tmp/wpcomsh/phpunit.xml.dist
+          cp -aL projects/plugins/wpcomsh/phpunit.11.xml.dist /tmp/wpcomsh/phpunit.xml.dist
           tar --xz -cvvf wpcomsh.tar.xz -C /tmp/ wpcomsh
           echo "::endgroup::"
 

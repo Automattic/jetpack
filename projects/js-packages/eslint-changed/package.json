@@ -28,13 +28,13 @@
 		"test-coverage": "pnpm run test --coverage"
 	},
 	"dependencies": {
-		"chalk": "5.6.2",
+		"chalk": "catalog:",
 		"commander": "13.0.0",
-		"parse-diff": "0.8.1"
+		"parse-diff": "catalog:"
 	},
 	"devDependencies": {
 		"eslint": ">=7.0.0",
-		"jest": "30.5.2"
+		"jest": "catalog:"
 	},
 	"peerDependencies": {
 		"eslint": ">=7.0.0"

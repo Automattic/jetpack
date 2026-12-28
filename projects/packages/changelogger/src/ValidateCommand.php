@@ -110,12 +110,16 @@ EOF
 	/**
 	 * Validate a file.
 	 *
-	 * @param string $filename Filename.
+	 * @param string      $filename Filename.
+	 * @param string|null $slug For a shared change file, the project whose change to validate.
 	 */
-	public function validateFile( $filename ) {
+	public function validateFile( $filename, $slug = null ) {
 		try {
 			$diagnostics = null; // Make phpcs happy.
-			$data        = Utils::loadChangeFile( $filename, $diagnostics );
+			$data        = null === $slug ? Utils::loadChangeFile( $filename, $diagnostics ) : Utils::loadSharedChange( $filename, $slug, $diagnostics );
+			if ( null === $data ) {
+				return;
+			}
 			'@phan-var array{warnings:array{string,int}[],lines:array<string,int>} $diagnostics'; // No idea why Phan is getting confused about the type.
 		} catch ( LoadChangeFileException $ex ) {
 			$this->msg( 'error', $filename, $ex->fileLine, $ex->getMessage() );
@@ -203,7 +207,8 @@ EOF
 			$this->basedirRegex = '/(?!)/';
 		}
 
-		$files = $input->getArgument( 'files' );
+		$files  = $input->getArgument( 'files' );
+		$shared = $files ? null : Config::sharedChanges();
 		if ( ! $files ) {
 			$files = array();
 			foreach ( new \DirectoryIterator( Config::changesDir() ) as $file ) {
@@ -219,6 +224,9 @@ EOF
 			$file = preg_replace( $this->basedirRegex, '', $filename );
 			$output->writeln( "Checking $file...", OutputInterface::VERBOSITY_VERBOSE );
 			$this->validateFile( $filename );
+		}
+		foreach ( $shared ? glob( "{$shared['dir']}/*" ) : array() as $filename ) {
+			$this->validateFile( $filename, $shared['slug'] );
 		}
 
 		$output->writeln( sprintf( 'Found %d error(s) and %d warning(s)', $this->counts['error'], $this->counts['warning'] ), OutputInterface::VERBOSITY_VERBOSE );

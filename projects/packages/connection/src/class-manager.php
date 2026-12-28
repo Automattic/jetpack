@@ -939,22 +939,6 @@ class Manager {
 	 * Note that we are explicitly checking for the existence of the master_user option in order to account for cases where we don't have any user tokens (user-level connection) but the master_user option is set, which could be the result of a problematic user connection.
 	 *
 	 * @access public
-	 * @since 1.25.0
-	 * @deprecated 1.27.0
-	 *
-	 * @return bool
-	 */
-	public function is_userless() {
-		_deprecated_function( __METHOD__, '1.27.0', 'Automattic\\Jetpack\\Connection\\Manager::is_site_connection' );
-		return $this->is_site_connection();
-	}
-
-	/**
-	 * Returns true if the site is connected only at a site level.
-	 *
-	 * Note that we are explicitly checking for the existence of the master_user option in order to account for cases where we don't have any user tokens (user-level connection) but the master_user option is set, which could be the result of a problematic user connection.
-	 *
-	 * @access public
 	 * @since 1.27.0
 	 *
 	 * @return bool
@@ -2897,36 +2881,6 @@ class Manager {
 	}
 
 	/**
-	 * Adds a used nonce to a list of known nonces.
-	 *
-	 * @param int    $timestamp the current request timestamp.
-	 * @param string $nonce the nonce value.
-	 * @return bool whether the nonce is unique or not.
-	 *
-	 * @deprecated since 1.24.0
-	 * @see Nonce_Handler::add()
-	 */
-	public function add_nonce( $timestamp, $nonce ) {
-		_deprecated_function( __METHOD__, '1.24.0', 'Automattic\\Jetpack\\Connection\\Nonce_Handler::add' );
-		return ( new Nonce_Handler() )->add( $timestamp, $nonce );
-	}
-
-	/**
-	 * Cleans nonces that were saved when calling ::add_nonce.
-	 *
-	 * @todo Properly prepare the query before executing it.
-	 *
-	 * @param bool $all whether to clean even non-expired nonces.
-	 *
-	 * @deprecated since 1.24.0
-	 * @see Nonce_Handler::clean_all()
-	 */
-	public function clean_nonces( $all = false ) {
-		_deprecated_function( __METHOD__, '1.24.0', 'Automattic\\Jetpack\\Connection\\Nonce_Handler::clean_all' );
-		( new Nonce_Handler() )->clean_all( $all ? PHP_INT_MAX : ( time() - Nonce_Handler::LIFETIME ) );
-	}
-
-	/**
 	 * Sets the Connection custom capabilities.
 	 *
 	 * @param string[] $caps    Array of the user's capabilities.
@@ -3102,33 +3056,6 @@ class Manager {
 	 */
 	public function generate_secrets( $action, $user_id = false, $exp = 600 ) {
 		return ( new Secrets() )->generate( $action, $user_id, $exp );
-	}
-
-	/**
-	 * Returns two secret tokens and the end of life timestamp for them.
-	 *
-	 * @deprecated 1.24.0 Use Automattic\Jetpack\Connection\Secrets->get() instead.
-	 *
-	 * @param string $action  The action name.
-	 * @param int    $user_id The user identifier.
-	 * @return string|array an array of secrets or an error string.
-	 */
-	public function get_secrets( $action, $user_id ) {
-		_deprecated_function( __METHOD__, '1.24.0', 'Automattic\\Jetpack\\Connection\\Secrets->get' );
-		return ( new Secrets() )->get( $action, $user_id );
-	}
-
-	/**
-	 * Deletes secret tokens in case they, for example, have expired.
-	 *
-	 * @deprecated 1.24.0 Use Automattic\Jetpack\Connection\Secrets->delete() instead.
-	 *
-	 * @param string $action  The action name.
-	 * @param int    $user_id The user identifier.
-	 */
-	public function delete_secrets( $action, $user_id ) {
-		_deprecated_function( __METHOD__, '1.24.0', 'Automattic\\Jetpack\\Connection\\Secrets->delete' );
-		( new Secrets() )->delete( $action, $user_id );
 	}
 
 	/**
@@ -3364,35 +3291,6 @@ class Manager {
 		}
 
 		return ( new Secrets() )->verify( 'register', $registration_secret_1, (int) $registration_user_id );
-	}
-
-	/**
-	 * Perform the API request to validate the blog and user tokens.
-	 *
-	 * @deprecated 1.24.0 Use Automattic\Jetpack\Connection\Tokens->validate_tokens() instead.
-	 *
-	 * @param int|null $user_id ID of the user we need to validate token for. Current user's ID by default.
-	 *
-	 * @return array|false|WP_Error The API response: `array( 'blog_token_is_healthy' => true|false, 'user_token_is_healthy' => true|false )`.
-	 */
-	public function validate_tokens( $user_id = null ) {
-		_deprecated_function( __METHOD__, '1.24.0', 'Automattic\\Jetpack\\Connection\\Tokens->validate' );
-		return $this->get_tokens()->validate( $user_id );
-	}
-
-	/**
-	 * Verify a Previously Generated Secret.
-	 *
-	 * @deprecated 1.24.0 Use Automattic\Jetpack\Connection\Secrets->verify() instead.
-	 *
-	 * @param string $action   The type of secret to verify.
-	 * @param string $secret_1 The secret string to compare to what is stored.
-	 * @param int    $user_id  The user ID of the owner of the secret.
-	 * @return \WP_Error|string WP_Error on failure, secret_2 on success.
-	 */
-	public function verify_secrets( $action, $secret_1, $user_id ) {
-		_deprecated_function( __METHOD__, '1.24.0', 'Automattic\\Jetpack\\Connection\\Secrets->verify' );
-		return ( new Secrets() )->verify( $action, $secret_1, $user_id );
 	}
 
 	/**

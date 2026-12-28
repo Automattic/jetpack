@@ -29,9 +29,9 @@
 		"debug": "^4.3.2"
 	},
 	"devDependencies": {
-		"jest": "30.5.2",
-		"webpack": "5.114.1",
-		"webpack-cli": "7.2.1"
+		"jest": "catalog:",
+		"webpack": "catalog:",
+		"webpack-cli": "catalog:"
 	},
 	"peerDependencies": {
 		"webpack": "^5.104.1"

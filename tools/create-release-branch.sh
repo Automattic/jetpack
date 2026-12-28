@@ -128,8 +128,7 @@ if [[ -n "${ARGS[1]}" ]]; then
 else
 	# Prompt for the version.
 	$INTERACTIVE || die "Cannot prompt for a version when running in non-interactive mode!"
-	CHANGES_DIR="$PLUGIN_DIR/$(jq -r '.extra.changelogger["changes-dir"] // "changelog"' "$PLUGIN_DIR/composer.json")"
-	if [[ -d "$CHANGES_DIR" && "$(ls -- "$CHANGES_DIR")" ]]; then
+	if "$BASE"/tools/has-change-entries.sh "${PLUGIN_DIR#"$BASE"/projects/}"; then
 		PRERELEASE=$(cd "$PLUGIN_DIR" && alpha_tag composer.json 0)
 		VER=$(cd "$PLUGIN_DIR" && changelogger version next --default-first-version --prerelease="$PRERELEASE") || die "$VER"
 	else

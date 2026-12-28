@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Support change files that cover several projects of a monorepo.

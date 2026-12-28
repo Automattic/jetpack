@@ -128,8 +128,7 @@ init_changelogger
 
 # Check if the project being released has any changes.
 cd "$BASE/projects/$REL_SLUG"
-CHANGES_DIR="$(jq -r '.extra.changelogger["changes-dir"] // "changelog"' composer.json)"
-if [[ ! -d "$CHANGES_DIR" || -z "$(ls -- "$CHANGES_DIR")" ]]; then
+if ! "$BASE"/tools/has-change-entries.sh "$REL_SLUG"; then
 	proceed_p "Project $REL_SLUG has no changes." 'Do a release anyway?'
 	changelogger_add 'Internal updates.' '' --filename=force-a-release
 fi
@@ -166,8 +165,7 @@ fi
 for SLUG in "${TO_RELEASE[@]}"; do
 	cd "$BASE/projects/$SLUG"
 
-	CHANGES_DIR=$(jq -r '.extra.changelogger["changes-dir"] // "changelog"' composer.json)
-	if [[ ! -d "$CHANGES_DIR" || -z "$(ls -- "$CHANGES_DIR")" ]]; then
+	if ! "$BASE"/tools/has-change-entries.sh "$SLUG"; then
 		debug "Project $SLUG has no changes, skipping."
 		continue
 	fi
@@ -180,14 +178,7 @@ for SLUG in "${TO_RELEASE[@]}"; do
 	info "Processing $SLUG..."
 
 	# Avoid "There are no changes with content for this write. Proceed?" prompts and empty changelog entries.
-	ANY=false
-	for f in "$CHANGES_DIR"/*; do
-		if [[ -n $( sed -n -e '/^$/,$ { /[^ \t]/ p; }' "$f" ) ]]; then
-			ANY=true
-			break
-		fi
-	done
-	if ! $ANY; then
+	if ! "$BASE"/tools/has-change-entries.sh --with-text "$SLUG"; then
 		debug "  no changes with content, adding one"
 		changelogger_add 'Internal updates.' '' --filename=avoid-empty-changelog-entry
 	fi
@@ -255,8 +246,7 @@ for SLUG in "${TO_RELEASE[@]}"; do
 		for S in $( jq -r --arg slug "$SLUG" '.[$slug] // empty | .[]' <<<"$DEPTS" ); do
 			[[ "$S" == monorepo ]] && continue
 			cd "$BASE/projects/$S"
-			CHANGES_DIR=$(jq -r '.extra.changelogger["changes-dir"] // "changelog"' composer.json)
-			if [[ ! -d "$CHANGES_DIR" || -z "$(ls -- "$CHANGES_DIR")" ]]; then
+			if ! "$BASE"/tools/has-change-entries.sh "$S"; then
 				debug "    $S"
 				changelogger_add 'Update dependencies.' '' --filename=force-a-release
 			fi
@@ -270,8 +260,7 @@ for SLUG in "${TO_RELEASE[@]}"; do
 		for S in $( jq -r --arg slug "$SLUG" '.[$slug] // empty | .[]' <<<"$DEPTS" ); do
 			[[ "$S" == monorepo ]] && continue
 			cd "$BASE/projects/$S"
-			CHANGES_DIR=$(jq -r '.extra.changelogger["changes-dir"] // "changelog"' composer.json)
-			if [[ ! -d "$CHANGES_DIR" || -z "$(ls -- "$CHANGES_DIR")" ]]; then
+			if ! "$BASE"/tools/has-change-entries.sh "$S"; then
 				debug "    $S"
 				changelogger_add 'Update dependencies.' '' --filename=force-a-release
 			fi

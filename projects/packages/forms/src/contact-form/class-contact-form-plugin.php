@@ -3400,45 +3400,6 @@ class Contact_Form_Plugin {
 	}
 
 	/**
-	 * Prepares feedback post data for CSV export.
-	 *
-	 * @deprecated since 5.1.0
-	 *
-	 * @see get_export_feedback_data()
-	 * @param array $post_ids Post IDs to fetch the data for. These need to be Feedback posts.
-	 *
-	 * @return array
-	 */
-	public function get_export_data_for_posts( $post_ids ) {
-		_deprecated_function( __METHOD__, 'package-5.1.0', 'Contact_Form_Plugin::get_export_feedback_data()' );
-		return $this->get_export_feedback_data( $post_ids );
-	}
-
-	/**
-	 * Returns an array of [prefixed column name] => [translated column name], used on export.
-	 * Prefix indicates the position in which the column will be rendered:
-	 * - Negative numbers render BEFORE any form field/value column: -5, -3, -1...
-	 * - Positive values render AFTER any form field/value column: 1, 30, 93...
-	 *   Mind using high numbering on these ones as the prefix is used on regular inputs: 1_Name, 2_Email, etc
-	 *
-	 * @deprecated since 5.1.0
-	 *
-	 * @return array
-	 */
-	public function get_well_known_column_names() {
-		_deprecated_function( __METHOD__, 'package-5.1.0', 'Contact_Form_Plugin::get_export_column_names()' );
-		return array(
-			'-9_title'         => __( 'Title', 'jetpack-forms' ),
-			'-6_source'        => __( 'Source', 'jetpack-forms' ),
-			'-3_response_date' => __( 'Response Date', 'jetpack-forms' ),
-			'90_consent'       => _x( 'Consent', 'noun', 'jetpack-forms' ),
-			'93_ip_address'    => __( 'IP Address', 'jetpack-forms' ),
-			'94_country_code'  => __( 'Country code', 'jetpack-forms' ),
-			'95_browser'       => __( 'Browser', 'jetpack-forms' ),
-		);
-	}
-
-	/**
 	 * Extracts feedback entries based on POST data.
 	 *
 	 * @return array|null Column name => values, or null when the request is not a permitted export.
@@ -4480,32 +4441,6 @@ class Contact_Form_Plugin {
 			return 'publish';
 		}
 		return $current_status;
-	}
-
-	/**
-	 * Tracks when a feedback post status changes to 'spam' and stores the timestamp.
-	 * This allows us to accurately determine when spam was marked, independent of other post updates.
-	 *
-	 * @param string       $new_status The new post status.
-	 * @param string       $old_status The old post status.
-	 * @param WP_Post|null $post       The post object, when available.
-	 *
-	 * @deprecated since 7.5.0
-	 */
-	public function track_spam_status_change( $new_status, $old_status, ?WP_Post $post = null ) {
-		_deprecated_function( __METHOD__, 'package-jetpack-forms-7.5.0' );
-
-		if ( ! $post instanceof WP_Post ) {
-			// Some callers fire the action without a populated post object (e.g. failed get_post lookups).
-			return;
-		}
-
-		// Only track for feedback posts
-		if ( 'feedback' !== $post->post_type ) {
-			return;
-		}
-
-		$this->track_spam_status( $new_status, $old_status, $post->ID );
 	}
 
 	/**

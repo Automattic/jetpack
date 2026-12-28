@@ -21,11 +21,11 @@
 		"validate": "pnpm exec validate-es build/"
 	},
 	"dependencies": {
-		"@wordpress/i18n": "7.2.0"
+		"@wordpress/i18n": "catalog:"
 	},
 	"devDependencies": {
 		"@automattic/jetpack-webpack-config": "workspace:*",
-		"webpack": "5.114.1",
-		"webpack-cli": "7.2.1"
+		"webpack": "catalog:",
+		"webpack-cli": "catalog:"
 	}
 }

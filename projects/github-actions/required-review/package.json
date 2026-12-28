@@ -11,15 +11,15 @@
 		"test-coverage": "pnpm run test --coverage"
 	},
 	"dependencies": {
-		"@actions/core": "3.0.1",
-		"@actions/github": "9.1.1",
+		"@actions/core": "catalog:",
+		"@actions/github": "catalog:",
 		"error": "10.4.0",
-		"js-yaml": "5.4.1",
+		"js-yaml": "catalog:",
 		"picomatch": "4.0.4"
 	},
 	"devDependencies": {
-		"jest": "30.5.2",
-		"rollup-plugin-license": "3.7.1",
-		"tsdown": "0.23.10"
+		"jest": "catalog:",
+		"rollup-plugin-license": "catalog:",
+		"tsdown": "catalog:"
 	}
 }
