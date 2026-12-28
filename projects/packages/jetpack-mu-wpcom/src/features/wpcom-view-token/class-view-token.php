@@ -111,7 +111,6 @@ class View_Token {
 	 */
 	private static function key( int $blog_id ): string {
 		if ( Constants::is_true( 'IS_WPCOM' ) ) {
-			// @phan-suppress-next-line PhanUndeclaredFunction -- Defined in wpcom; remove once the wpcom stubs include it.
 			return function_exists( 'wpcom_view_token_key' ) ? (string) wpcom_view_token_key( $blog_id ) : '';
 		}
 		if ( ! class_exists( Tokens::class ) ) {

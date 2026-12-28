@@ -4,7 +4,7 @@
  * `bin/teamcity-builds/jetpack-stubs/stub-defs.php` and regenerate the stubs
  * by triggering the Jetpack Staging → Update WPCOM Stubs job in TeamCity.
  *
- * Stubs automatically generated from WordPress.com commit 277af46b485d4c2b28b31616588717705daafc6e.
+ * Stubs automatically generated from WordPress.com commit 78d96de226edce97a74ef63ea78fb064d3719331.
  */
 
 namespace {
@@ -1650,6 +1650,13 @@ namespace {
      * @return string
      */
     function wpcom_get_theme_showcase_url($stylesheet = '')
+    {
+    }
+    /**
+     * @param int $blog_id
+     * @return string
+     */
+    function wpcom_view_token_key($blog_id)
     {
     }
     class Jetpack_Fonts_Typekit
