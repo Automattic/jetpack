@@ -18,7 +18,7 @@ require_once ABSPATH . 'wp-admin/includes/image-edit.php';
 require_once Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/media/image-edit-memory.php';
 
 /**
- * Tests both editors with a 1 GB limit. A 12000x12000 bitmap takes about 550 MB.
+ * Tests both editors with 970 MB free. A 12000x12000 bitmap takes about 550 MB.
  */
 class Image_Edit_Memory_Test extends \WorDBless\BaseTestCase {
 
@@ -32,7 +32,7 @@ class Image_Edit_Memory_Test extends \WorDBless\BaseTestCase {
 	public function set_up() {
 		parent::set_up();
 		// Core raises the limit to this only from a lower one. Otherwise it uses the one PHP started with, often unlimited.
-		add_filter( 'image_memory_limit', fn() => '1024M' );
+		add_filter( 'image_memory_limit', fn() => (string) ( memory_get_usage() + 970 * MB_IN_BYTES ) );
 		$this->memory_limit = (string) ini_set( 'memory_limit', '512M' ); // phpcs:ignore WordPress.PHP.IniSet.memory_limit_Disallowed
 	}
 
