@@ -8,8 +8,9 @@ import * as Lint from '@codemirror/lint';
 import * as Search from '@codemirror/search';
 import * as State from '@codemirror/state';
 import * as View from '@codemirror/view';
-import { classHighlighter, highlightCode } from '@lezer/highlight';
+import { classHighlighter } from '@lezer/highlight';
 import { toBase64 } from '../common/base-64.ts';
+import { tokenize } from '../common/tokenize.ts';
 import { LanguageData } from './codemirror-language-data.ts';
 import * as languageUtils from './language-utils';
 import { WorkerAdmin } from './worker-admin.ts';
@@ -142,37 +143,14 @@ function EditCodeMirror( props: EditBlockProps ) {
 
 	const updateCode = React.useCallback(
 		( code: string ) => {
-			const tree = currentLanguageRef.current?.language.parser.parse( code ) ?? null;
-
-			let currentLine: Array< Attributes[ 'tokenizedLines' ][ number ][ number ] > = [];
-			const lines: Array< typeof currentLine > = [];
-
-			if ( tree !== null ) {
-				highlightCode(
-					code,
-					tree,
-					classHighlighter,
-					( codeSegment, classes ) => {
-						const encodedCode = toBase64( codeSegment );
-						if ( classes ) {
-							currentLine.push( [ encodedCode, classes ] );
-						} else {
-							currentLine.push( [ encodedCode ] );
-						}
-					},
-					() => {
-						lines.push( currentLine );
-						currentLine = [];
-					}
-				);
-				// Add the final line
-				lines.push( currentLine );
-			} else {
-				for ( const line of code.split( '\n' ) ) {
-					const encodedLine = toBase64( line );
-					lines.push( [ [ encodedLine ] ] );
-				}
-			}
+			const parser = currentLanguageRef.current?.language.parser;
+			const lines: Attributes[ 'tokenizedLines' ] = parser
+				? tokenize( code, parser ).map( line =>
+						line.map( ( [ text, classes ] ) =>
+							classes ? [ toBase64( text ), classes ] : [ toBase64( text ) ]
+						)
+					)
+				: code.split( '\n' ).map( line => [ [ toBase64( line ) ] ] );
 
 			guessLanguage( code );
 			setAttributes( {

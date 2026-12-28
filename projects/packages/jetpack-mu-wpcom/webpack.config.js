@@ -2,12 +2,14 @@ const path = require( 'path' );
 const jetpackWebpackConfig = require( '@automattic/jetpack-webpack-config/webpack' );
 const verbumConfig = require( './verbum.webpack.config.js' );
 const CodeMirrorLanguageDataPlugin = require( './webpack-plugins/codemirror-language-data-plugin.js' );
+const codeHighlightConfig = require( './webpack.config.code-highlight.js' );
 const moduleConfig = require( './webpack.config.modules.js' );
 
 module.exports = async () => {
 	return [
 		...verbumConfig,
 		moduleConfig,
+		codeHighlightConfig,
 		{
 			entry: {
 				'ai-assistant-banner': './src/features/ai-assistant-banner/js/ai-assistant-banner.js',
