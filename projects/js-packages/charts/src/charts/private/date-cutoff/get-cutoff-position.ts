@@ -10,6 +10,13 @@ const clampToRange = ( value: number, scale: DateScale ) => {
 	return Math.min( Math.max( value, Math.min( start, end ) ), Math.max( start, end ) );
 };
 
+export interface CutoffPosition {
+	/** The x position in SVG coordinates, kept within the plot. */
+	x: number;
+	/** Whether the date is after the axis ends, so the whole plot is before it. */
+	pastEnd: boolean;
+}
+
 /**
  * Where a date falls on a date axis, or null when it is before the axis starts.
  *
@@ -19,23 +26,29 @@ const clampToRange = ( value: number, scale: DateScale ) => {
  *
  * @param scale - The chart's x scale: a time scale, or a band scale over dates.
  * @param date  - The date to place.
- * @return The x position in SVG coordinates, kept within the plot.
+ * @return The position, or null when the date is before the axis starts.
  */
-export function getCutoffPosition( scale: DateScale | undefined, date: Date ): number | null {
+export function getCutoffPosition(
+	scale: DateScale | undefined,
+	date: Date
+): CutoffPosition | null {
 	const time = date.getTime();
 	if ( ! scale || ! Number.isFinite( time ) ) {
 		return null;
 	}
 
 	if ( ! scale.bandwidth || ! scale.step ) {
-		const [ domainStart ] = scale.domain() as Date[];
+		const [ domainStart, domainEnd ] = scale.domain() as Date[];
 		if ( ! ( domainStart instanceof Date ) || time <= domainStart.getTime() ) {
 			return null;
 		}
 		const position = scale( date );
 		return position === undefined || ! Number.isFinite( position )
 			? null
-			: clampToRange( position, scale );
+			: {
+					x: clampToRange( position, scale ),
+					pastEnd: domainEnd instanceof Date && time > domainEnd.getTime(),
+				};
 	}
 
 	const buckets = scale.domain();
@@ -53,10 +66,14 @@ export function getCutoffPosition( scale: DateScale | undefined, date: Date ): n
 		index + 1 < starts.length
 			? starts[ index + 1 ] - start
 			: start - ( starts[ index - 1 ] ?? start );
-	const fraction = length > 0 ? Math.min( Math.max( ( time - start ) / length, 0 ), 1 ) : 0;
+	const through = length > 0 ? ( time - start ) / length : 0;
+	const fraction = Math.min( Math.max( through, 0 ), 1 );
 	const step = scale.step();
 	// A step spans the bar and the gap around it, so a cut on a bucket's first day falls in the gap.
 	const bucketLeft = ( scale( buckets[ index ] as Date ) ?? 0 ) - ( step - scale.bandwidth() ) / 2;
 
-	return clampToRange( bucketLeft + fraction * step, scale );
+	return {
+		x: clampToRange( bucketLeft + fraction * step, scale ),
+		pastEnd: index === starts.length - 1 && through >= 1,
+	};
 }

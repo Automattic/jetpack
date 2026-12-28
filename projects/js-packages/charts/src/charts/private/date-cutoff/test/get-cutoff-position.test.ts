@@ -17,12 +17,20 @@ describe( 'getCutoffPosition', () => {
 		} );
 
 		it.each( [
-			[ 'part way into a month', '2026-11-11', 200 + ( 10 / 30 ) * 100 ],
-			[ 'on the first day of a month, in the gap before it', '2026-10-01', 100 ],
-			[ 'in the last month, measured by the month before', '2026-12-16', 300 + ( 15 / 30 ) * 100 ],
-			[ 'past the last month, at the plot edge', '2027-06-01', 400 ],
-		] )( 'places a date %s', ( _, day, expected ) => {
-			expect( getCutoffPosition( band, at( day ) ) ).toBeCloseTo( expected );
+			[ 'part way into a month', '2026-11-11', 200 + ( 10 / 30 ) * 100, false ],
+			[ 'on the first day of a month, in the gap before it', '2026-10-01', 100, false ],
+			[
+				'in the last month, measured by the month before',
+				'2026-12-16',
+				300 + ( 15 / 30 ) * 100,
+				false,
+			],
+			[ 'past the last month, at the plot edge', '2027-06-01', 400, true ],
+		] )( 'places a date %s', ( _, day, expected, pastEnd ) => {
+			const position = getCutoffPosition( band, at( day ) );
+
+			expect( position?.x ).toBeCloseTo( expected );
+			expect( position?.pastEnd ).toBe( pastEnd );
 		} );
 
 		it.each( [
@@ -51,10 +59,14 @@ describe( 'getCutoffPosition', () => {
 		} );
 
 		it.each( [
-			[ 'inside the domain', '2026-11-11', 100 ],
-			[ 'past the domain, at the plot edge', '2027-01-01', 300 ],
-		] )( 'places a date %s', ( _, day, expected ) => {
-			expect( getCutoffPosition( time, at( day ) ) ).toBeCloseTo( expected );
+			[ 'inside the domain', '2026-11-11', 100, false ],
+			[ 'on the domain end', '2026-12-01', 300, false ],
+			[ 'past the domain, at the plot edge', '2027-01-01', 300, true ],
+		] )( 'places a date %s', ( _, day, expected, pastEnd ) => {
+			const position = getCutoffPosition( time, at( day ) );
+
+			expect( position?.x ).toBeCloseTo( expected );
+			expect( position?.pastEnd ).toBe( pastEnd );
 		} );
 
 		it( 'draws nothing for a date on or before the domain start', () => {

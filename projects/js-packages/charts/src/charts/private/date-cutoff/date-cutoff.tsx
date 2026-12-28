@@ -17,13 +17,14 @@ interface DateCutoffProps {
  * @param root0       - Component props.
  * @param root0.date  - The first date with data.
  * @param root0.layer - Which part to draw.
- * @return The shade or the line, or null when the date is before the axis starts.
+ * @return The shade or the line, or null when there is nothing to draw.
  */
 export function DateCutoff( { date, layer }: DateCutoffProps ): JSX.Element | null {
 	const { xScale, margin, innerHeight } = useContext( DataContext );
 	const position = getCutoffPosition( xScale as Parameters< typeof getCutoffPosition >[ 0 ], date );
 
-	if ( position === null || ! innerHeight ) {
+	// Past the axis end the whole plot is shaded, and a line on the border would misplace the date.
+	if ( position === null || ! innerHeight || ( layer === 'line' && position.pastEnd ) ) {
 		return null;
 	}
 
@@ -35,15 +36,15 @@ export function DateCutoff( { date, layer }: DateCutoffProps ): JSX.Element | nu
 			className={ styles[ 'date-cutoff__shade' ] }
 			x={ rangeStart }
 			y={ top }
-			width={ Math.max( position - rangeStart, 0 ) }
+			width={ Math.max( position.x - rangeStart, 0 ) }
 			height={ innerHeight }
 			data-testid="date-cutoff-shade"
 		/>
 	) : (
 		<line
 			className={ styles[ 'date-cutoff__line' ] }
-			x1={ position }
-			x2={ position }
+			x1={ position.x }
+			x2={ position.x }
 			y1={ top }
 			y2={ top + innerHeight }
 			data-testid="date-cutoff-line"
