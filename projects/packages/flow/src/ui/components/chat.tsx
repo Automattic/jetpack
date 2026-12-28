@@ -21,8 +21,8 @@ export type ChatMessage = {
 
 type Props = {
 	messages: ChatMessage[];
-	/** What to say before the first message. */
-	hint: string;
+	/** What to say before the first message, if anything. */
+	hint?: string;
 	/** Names what follows the messages, to scroll to it when it changes. */
 	next?: string;
 	children?: ReactNode;
@@ -50,7 +50,7 @@ export function Chat( { messages, hint, next, children, footer }: Props ) {
 	return (
 		<aside className="jetpack-flow-chat" aria-label={ __( 'Flow assistant', 'jetpack-flow-pkg' ) }>
 			<div className="jetpack-flow-chat__messages" role="log" aria-live="polite">
-				{ messages.length === 0 && (
+				{ messages.length === 0 && hint && (
 					<Text className="jetpack-flow-chat__message is-assistant">{ hint }</Text>
 				) }
 				{ messages.map( message => (

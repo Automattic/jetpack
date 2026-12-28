@@ -117,7 +117,8 @@ export function FlowEditor( { flowId, exampleId }: Props ) {
 	const isFinished = guided && setup.isReady && ! planning && ! asking;
 
 	// A new flow starts with only the question; the first message opens the canvas and the chat.
-	const started = !! flowId || !! exampleId || messages.length > 0;
+	const [ isManual, setIsManual ] = useState( false );
+	const started = !! flowId || !! exampleId || isManual || messages.length > 0;
 
 	// The picked step may have been removed since.
 	const about = picked && catalog ? describeFocus( picked, flow, catalog ) : null;
@@ -650,6 +651,16 @@ export function FlowEditor( { flowId, exampleId }: Props ) {
 	if ( ! focus && next?.kind === 'half' ) {
 		promptLabel = next.question;
 	}
+	const hint =
+		flow.triggers.length || flow.steps.length
+			? __(
+					'Tell me what should change. To talk about one place only, pick a trigger, an action or a plus in the flow.',
+					'jetpack-flow-pkg'
+				)
+			: __(
+					'Tell me what should happen, or pick a trigger in the flow to start.',
+					'jetpack-flow-pkg'
+				);
 	const promptBox = (
 		<PromptBox
 			label={ promptLabel }
@@ -716,17 +727,7 @@ export function FlowEditor( { flowId, exampleId }: Props ) {
 						<Chat
 							messages={ messages }
 							next={ cardKey }
-							hint={
-								flow.triggers.length || flow.steps.length
-									? __(
-											'Tell me what should change. To talk about one place only, pick a trigger, an action or a plus in the flow.',
-											'jetpack-flow-pkg'
-										)
-									: __(
-											'Tell me what should happen, or pick a trigger in the flow to start.',
-											'jetpack-flow-pkg'
-										)
-							}
+							hint={ isManual ? undefined : hint }
 							footer={ promptBox }
 						>
 							{ next && (
@@ -786,13 +787,18 @@ export function FlowEditor( { flowId, exampleId }: Props ) {
 					{ catalog ? (
 						<>
 							{ promptBox }
-							<Button
-								variant="minimal"
-								tone="neutral"
-								onClick={ () => navigate( { href: '/examples' } ) }
-							>
-								{ __( 'Show me what’s possible?', 'jetpack-flow-pkg' ) }
-							</Button>
+							<Stack justify="center" gap="sm" wrap="wrap">
+								<Button
+									variant="minimal"
+									tone="neutral"
+									onClick={ () => navigate( { href: '/examples' } ) }
+								>
+									{ __( 'Show me what’s possible?', 'jetpack-flow-pkg' ) }
+								</Button>
+								<Button variant="minimal" tone="neutral" onClick={ () => setIsManual( true ) }>
+									{ __( 'Create manually', 'jetpack-flow-pkg' ) }
+								</Button>
+							</Stack>
 						</>
 					) : (
 						loading
