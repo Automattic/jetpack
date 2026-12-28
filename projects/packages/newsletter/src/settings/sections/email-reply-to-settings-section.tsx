@@ -92,48 +92,62 @@ function isSameEmail( a: string, b: string ): boolean {
 }
 
 /**
- * The sentence saying where replies go until a pending address is confirmed.
+ * Where replies go while a new address waits for confirmation, for the hint under the field.
+ *
+ * Kept apart from getPendingNoticeFallback(): choosing between two __() calls with a
+ * ternary gets merged by the minifier into one call the translation tools can't read.
  *
  * @param saved          - The saved reply-to option.
- * @param confirmedEmail - The previously confirmed address, if any.
- * @param inNotice       - Whether it follows "We sent a link to …" in the pending notice, not the hint under the field.
+ * @param confirmedEmail - The confirmed custom address, if any.
  * @return The sentence.
  */
-function getPendingFallback(
-	saved: ReplyToOption,
-	confirmedEmail: string,
-	inNotice = false
-): string {
+function getPendingFallback( saved: ReplyToOption, confirmedEmail: string ): string {
 	switch ( saved ) {
 		case 'author':
-			return inNotice
-				? __( 'Until you click it, replies go to the post author.', 'jetpack-newsletter' )
-				: __( 'Until then, replies go to the post author.', 'jetpack-newsletter' );
+			return __( 'Until then, replies go to the post author.', 'jetpack-newsletter' );
 		case 'no-reply':
-			return inNotice
-				? __( 'Until you click it, replies stay turned off.', 'jetpack-newsletter' )
-				: __( 'Until then, replies stay turned off.', 'jetpack-newsletter' );
+			return __( 'Until then, replies stay turned off.', 'jetpack-newsletter' );
 		case 'custom':
 			if ( ! confirmedEmail ) {
-				return inNotice
-					? __( 'Until you click it, replies aren’t delivered.', 'jetpack-newsletter' )
-					: __( 'Until then, replies aren’t delivered.', 'jetpack-newsletter' );
+				return __( 'Until then, replies aren’t delivered.', 'jetpack-newsletter' );
 			}
-			return inNotice
-				? sprintf(
-						/* translators: %s: the currently confirmed reply-to email address. "It" is the link in the confirmation email. */
-						__( 'Until you click it, replies go to %s.', 'jetpack-newsletter' ),
-						confirmedEmail
-					)
-				: sprintf(
-						/* translators: %s: the currently confirmed reply-to email address. */
-						__( 'Until then, replies go to %s.', 'jetpack-newsletter' ),
-						confirmedEmail
-					);
+			return sprintf(
+				/* translators: %s: the currently confirmed reply-to email address. */
+				__( 'Until then, replies go to %s.', 'jetpack-newsletter' ),
+				confirmedEmail
+			);
 		default:
-			return inNotice
-				? __( 'Until you click it, replies are posted as public comments.', 'jetpack-newsletter' )
-				: __( 'Until then, replies are posted as public comments.', 'jetpack-newsletter' );
+			return __( 'Until then, replies are posted as public comments.', 'jetpack-newsletter' );
+	}
+}
+
+/**
+ * Where replies go while a new address waits for confirmation, for the pending notice.
+ *
+ * @param saved          - The saved reply-to option.
+ * @param confirmedEmail - The confirmed custom address, if any.
+ * @return The sentence.
+ */
+function getPendingNoticeFallback( saved: ReplyToOption, confirmedEmail: string ): string {
+	switch ( saved ) {
+		case 'author':
+			return __( 'Until you click it, replies go to the post author.', 'jetpack-newsletter' );
+		case 'no-reply':
+			return __( 'Until you click it, replies stay turned off.', 'jetpack-newsletter' );
+		case 'custom':
+			if ( ! confirmedEmail ) {
+				return __( 'Until you click it, replies aren’t delivered.', 'jetpack-newsletter' );
+			}
+			return sprintf(
+				/* translators: %s: the currently confirmed reply-to email address. "It" is the link in the confirmation email. */
+				__( 'Until you click it, replies go to %s.', 'jetpack-newsletter' ),
+				confirmedEmail
+			);
+		default:
+			return __(
+				'Until you click it, replies are posted as public comments.',
+				'jetpack-newsletter'
+			);
 	}
 }
 
@@ -554,7 +568,7 @@ export function EmailReplyToSettingsSection( {
 							__( 'We sent a link to %s.', 'jetpack-newsletter' ),
 							pending.email
 						) }{ ' ' }
-						{ getPendingFallback( saved, confirmedEmail, true ) }
+						{ getPendingNoticeFallback( saved, confirmedEmail ) }
 					</Notice.Description>
 					<Notice.Actions>
 						<Notice.ActionButton disabled={ ! canResend } onClick={ handleResend }>
