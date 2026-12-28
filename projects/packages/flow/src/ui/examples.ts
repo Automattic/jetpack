@@ -41,6 +41,13 @@ function pluginOf( { requires, product, service }: CatalogItem, { plugins }: Cat
 	return service ? [] : [ { value: 'wordpress', label: 'WordPress' } ];
 }
 
+/** Plugins to suggest even on a site that does not have them. */
+const SUGGESTED_PLUGINS = [ 'jetpack', 'jetpack-protect', 'zero-bs-crm' ];
+
+/** Whether the site has the plugin of a trigger or action, active or not, or could use a suggestion. */
+const isRelevant = ( { requires, available }: CatalogItem, { plugins }: Catalog ) =>
+	available || plugins[ requires ]?.status !== 'missing' || SUGGESTED_PLUGINS.includes( requires );
+
 /** The account that an action needs, if any. */
 function connectorOf( { id, service }: CatalogItem, integrations: Integration[] ): Option[] {
 	if ( service ) {
@@ -52,13 +59,16 @@ function connectorOf( { id, service }: CatalogItem, integrations: Integration[] 
 		: [];
 }
 
-/** All examples, with what to search and filter them by. */
+/** The examples that suit the site, with what to search and filter them by. */
 export const browsable = ( catalog: Catalog, integrations: Integration[] ): BrowsableExample[] =>
-	catalog.examples.map( example => {
+	catalog.examples.flatMap( example => {
 		const flow = flowFrom( example, catalog );
 		const triggers = flow.triggers.map( id => triggerOf( id, flow, catalog ) ).filter( isItem );
 		const actions = flow.steps.map( step => actionOf( step, catalog ) ).filter( isItem );
 		const items = [ ...triggers, ...actions ];
+		if ( ! items.every( item => isRelevant( item, catalog ) ) ) {
+			return [];
+		}
 		const plugins = items.flatMap( item => pluginOf( item, catalog ) );
 		const connectors = actions.flatMap( item => connectorOf( item, integrations ) );
 		return {
