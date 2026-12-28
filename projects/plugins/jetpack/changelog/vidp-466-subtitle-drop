@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-VideoPress: Upload subtitle files dropped anywhere on the caption manager, instead of opening them in the browser.

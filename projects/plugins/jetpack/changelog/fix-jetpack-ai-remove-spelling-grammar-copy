@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-My Jetpack: Stop listing spelling and grammar correction as a Jetpack AI feature, since it is off by default.

@@ -679,7 +679,7 @@ abstract class Product {
 	/**
 	 * The site feature that shows the site has the product's paid plan, which a product can vary by host.
 	 *
-	 * @since $$next-version$$
+	 * @since 6.25.0
 	 *
 	 * @return string
 	 */

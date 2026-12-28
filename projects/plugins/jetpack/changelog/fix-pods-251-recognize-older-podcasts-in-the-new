@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Podcast: Show podcasts set up before the new dashboard as already configured instead of prompting to set them up again.

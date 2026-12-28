@@ -832,7 +832,7 @@ class Connection_Health_Tests extends Connection_Health_Test_Base {
 	 *
 	 * No reconnect action is offered because a reconnect would get the same answer.
 	 *
-	 * @since $$next-version$$
+	 * @since 9.25.0
 	 *
 	 * @param string $name The test name.
 	 *

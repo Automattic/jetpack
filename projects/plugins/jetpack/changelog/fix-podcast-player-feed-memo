@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Podcast Player: Load each podcast feed once per page, so pages with many players on one feed no longer run out of memory.

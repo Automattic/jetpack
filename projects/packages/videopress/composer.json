@@ -44,7 +44,7 @@
 	},
 	"extra": {
 		"branch-alias": {
-			"dev-trunk": "0.70.x-dev"
+			"dev-trunk": "0.71.x-dev"
 		},
 		"changelogger": {
 			"link-template": "https://github.com/Automattic/jetpack-videopress/compare/v${old}...v${new}"

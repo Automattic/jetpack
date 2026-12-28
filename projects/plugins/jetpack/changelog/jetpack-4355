@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Sitemaps: Prevent redirect loops and missing sitemap files when the homepage URL has a different path.

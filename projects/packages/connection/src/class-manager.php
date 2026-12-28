@@ -4299,7 +4299,7 @@ class Manager {
 	 * Hands the connection on when its owner is deleted or removed from the site, before disconnect_user_force() unlinks them.
 	 *
 	 * @internal Hooked on `delete_user` and `remove_user_from_blog`.
-	 * @since $$next-version$$
+	 * @since 9.25.0
 	 *
 	 * @param int $user_id The user being deleted or removed.
 	 */
