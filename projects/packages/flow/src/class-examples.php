@@ -101,7 +101,7 @@ class Examples {
 				'category' => 'forms',
 				'triggers' => array( 'form_submitted' ),
 				'steps'    => array(
-					$step( 'crm_add_contact', array( 'first_name' => '{{first_name}}' ) ),
+					$step( 'crm_add_contact' ),
 					/* translators: Keep the words in double braces as they are. */
 					$step( 'slack_send_message', array( 'message' => __( "New lead: {{name}} ({{email}})\n{{message}}", 'jetpack-flow-pkg' ) ) ),
 				),
@@ -291,7 +291,7 @@ class Examples {
 						/* translators: Keep the words in double braces as they are. */
 						__( "Hi {{name}},\n\nThank you for your donation of {{amount}} {{currency}}. It keeps this site going.", 'jetpack-flow-pkg' )
 					),
-					$step( 'crm_add_contact', array( 'first_name' => '{{name}}' ) ),
+					$step( 'crm_add_contact' ),
 				),
 			),
 			'site-down'         => array(
@@ -474,7 +474,7 @@ class Examples {
 				'name'     => __( 'Add customers to your CRM', 'jetpack-flow-pkg' ),
 				'category' => 'shop',
 				'triggers' => array( 'woo_product_purchased' ),
-				'steps'    => array( $step( 'crm_add_contact', array( 'first_name' => '{{name}}' ) ) ),
+				'steps'    => array( $step( 'crm_add_contact' ) ),
 			),
 			'update-alerts'     => array(
 				'name'     => __( 'Hear about updates to install', 'jetpack-flow-pkg' ),
@@ -965,12 +965,7 @@ class Examples {
 				'category' => 'audience',
 				'triggers' => array( 'user_registered' ),
 				'steps'    => array(
-					$step(
-						'crm_add_contact',
-						array(
-							'first_name' => '{{name}}',
-						)
-					),
+					$step( 'crm_add_contact' ),
 				),
 			),
 			'wp-update-wait'    => array(

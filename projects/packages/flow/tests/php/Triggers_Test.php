@@ -243,10 +243,11 @@ class Triggers_Test extends BaseTestCase {
 	 */
 	#[DataProvider( 'provide_form_shapes' )]
 	public function test_rules_understand_common_form_shapes( $args, $names ) {
-		$payload = Normalizer::normalize( 'custom_x', Payload::from_hook( $args, $names ), array( '{{email}} {{name}} {{content}} {{phone}}' ) );
+		$payload = Normalizer::normalize( 'custom_x', Payload::from_hook( $args, $names ), array( '{{email}} {{name}} {{first_name}} {{last_name}} {{content}} {{phone}}' ) );
 
 		$this->assertSame( 'ann@example.com', $payload['email'] );
 		$this->assertSame( 'Ann Lee', $payload['name'] );
+		$this->assertSame( array( 'Ann', 'Lee' ), array( $payload['first_name'], $payload['last_name'] ) );
 		$this->assertSame( 'Hello there', $payload['content'] );
 		$this->assertSame( '+358 40 123 4567', $payload['phone'] );
 		$this->assertSame( array(), $this->prompts );

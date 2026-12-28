@@ -103,6 +103,26 @@ class Planner_Test extends BaseTestCase {
 	}
 
 	/**
+	 * A new step reads the name on its own, and one that was there keeps its empty field.
+	 */
+	public function test_empty_names_of_new_steps_are_filled() {
+		$empty = array(
+			'type'   => 'crm_add_contact',
+			'config' => array(
+				'email'      => '{{email}}',
+				'first_name' => '',
+			),
+		);
+		self::fake_ai( static fn() => array( array( 'id' => 'old' ) + $empty, $empty ) );
+
+		$current = array( 'steps' => array( array( 'id' => 'old' ) + $empty ) ) + self::current();
+		$steps   = Planner::plan( 'Add another contact', array(), $current )['flows'][0]['steps'];
+
+		$this->assertSame( array( '', '{{first_name}}' ), array_column( array_column( $steps, 'config' ), 'first_name' ) );
+		$this->assertSame( '{{last_name}}', $steps[1]['config']['last_name'] );
+	}
+
+	/**
 	 * Without AI, the reply to what is missing fills only that half.
 	 */
 	public function test_fills_the_missing_half_without_ai() {

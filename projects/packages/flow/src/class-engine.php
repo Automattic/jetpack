@@ -388,7 +388,7 @@ class Engine {
 				return self::http_result( Form_Webhooks::guard( $url, static fn() => Post_To_Url::send( $url, $payload, $c['format'] ?? 'json' ) ) );
 
 			case 'mailpoet_subscribe':
-				return MailPoet_Integration::subscribe( $c['email'] ?? '', $c['first_name'] ?? '', '', null, self::blank_to_null( $c['list_name'] ?? '' ) )
+				return MailPoet_Integration::subscribe( $c['email'] ?? '', $c['first_name'] ?? '', $c['last_name'] ?? '', null, self::blank_to_null( $c['list_name'] ?? '' ) )
 					? true
 					: new \WP_Error( 'mailpoet_failed', __( 'Could not add the subscriber to MailPoet.', 'jetpack-flow-pkg' ) );
 
@@ -436,16 +436,23 @@ class Engine {
 				return self::finish( Site_Actions::start_scan() );
 
 			case 'crm_add_contact':
-				if ( ! function_exists( 'zeroBS_integration_addOrUpdateCustomer' ) ) {
+				if ( ! function_exists( 'zeroBS_integrations_addOrUpdateCustomer' ) ) {
 					return new \WP_Error( 'crm_missing', __( 'Jetpack CRM is not active.', 'jetpack-flow-pkg' ) );
 				}
+				$email = sanitize_email( $c['email'] ?? '' );
+				if ( ! is_email( $email ) ) {
+					return new \WP_Error( 'crm_email', __( 'The contact needs a valid email address.', 'jetpack-flow-pkg' ) );
+				}
 				$contact = array(
-					'email' => $c['email'] ?? '',
-					'fname' => $c['first_name'] ?? '',
+					'zbsc_email' => $email,
+					'zbsc_fname' => $c['first_name'] ?? '',
+					'zbsc_lname' => $c['last_name'] ?? '',
 				);
+				// The last argument keeps what a contact that exists has in the fields left empty here.
 				// @phan-suppress-next-line PhanUndeclaredFunction -- Provided by Jetpack CRM.
-				zeroBS_integration_addOrUpdateCustomer( 'jetpack_flow', $contact['email'], $contact );
-				return true;
+				return zeroBS_integrations_addOrUpdateCustomer( 'jetpack_flow', $email, $contact, '', 'none', false, false, 'update', 'zbsc_', array(), true )
+					? true
+					: new \WP_Error( 'crm_failed', __( 'Could not add the contact to Jetpack CRM.', 'jetpack-flow-pkg' ) );
 
 			case 'create_draft':
 			case 'create_draft_page':
@@ -977,6 +984,8 @@ class Engine {
 					'currency'    => $order->get_currency(),
 					'email'       => $order->get_billing_email(),
 					'name'        => trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() ),
+					'first_name'  => $order->get_billing_first_name(),
+					'last_name'   => $order->get_billing_last_name(),
 					'products'    => implode( ', ', $products ),
 				);
 
@@ -1086,10 +1095,12 @@ class Engine {
 					return null;
 				}
 				return array(
-					'user_id'  => $user->ID,
-					'name'     => $user->display_name,
-					'email'    => $user->user_email,
-					'username' => $user->user_login,
+					'user_id'    => $user->ID,
+					'name'       => $user->display_name,
+					'first_name' => $user->first_name,
+					'last_name'  => $user->last_name,
+					'email'      => $user->user_email,
+					'username'   => $user->user_login,
 				);
 
 			case 'sensei_course_enrolled':

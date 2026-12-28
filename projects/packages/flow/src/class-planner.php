@@ -390,6 +390,12 @@ class Planner {
 
 		$steps = array_filter( (array) ( $flow['steps'] ?? array() ), 'is_array' );
 		$steps = array_map( static fn( $step ) => self::restore_targets( $step, $current ), $steps );
+		$kept  = array_column( $current['steps'] ?? array(), 'id' );
+		foreach ( $steps as $i => $step ) {
+			if ( ! in_array( $step['id'] ?? '', $kept, true ) ) {
+				$steps[ $i ] = self::use_defaults( $step );
+			}
+		}
 		$clean = Flow_Store::sanitize_one(
 			array(
 				'name'           => $flow['name'] ?? '',
@@ -400,6 +406,23 @@ class Planner {
 			)
 		);
 		return $clean ? array( $clean ) : array();
+	}
+
+	/**
+	 * Let a new step read the values its fields read by default, such as the first name, where AI left them empty.
+	 *
+	 * @param array $step Step from AI.
+	 * @return array
+	 */
+	private static function use_defaults( $step ) {
+		$type     = is_string( $step['type'] ?? null ) ? $step['type'] : '';
+		$defaults = array_column( Catalog::actions()[ $type ]['fields'] ?? array(), 'default', 'name' );
+		foreach ( is_array( $step['config'] ?? null ) ? $step['config'] : array() as $name => $value ) {
+			if ( '' === $value && 0 === strpos( (string) ( $defaults[ $name ] ?? '' ), '{{' ) ) {
+				unset( $step['config'][ $name ] );
+			}
+		}
+		return $step;
 	}
 
 	/**

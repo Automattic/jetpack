@@ -84,7 +84,8 @@ class Normalizer {
 		foreach ( $fields as $field ) {
 			$found[ $field ] = self::by_rule( $field, $data );
 		}
-		$open = array_keys( array_filter( $found, 'is_null' ) );
+		$found = array_merge( $found, self::split_name( $found, $data ) );
+		$open  = array_keys( array_filter( $found, 'is_null' ) );
 		if ( $open && $data ) {
 			$found = array_merge( $found, self::by_map( $trigger, $open, $data, $labels ) );
 		}
@@ -182,6 +183,32 @@ class Normalizer {
 			return '' === $name ? null : $name;
 		}
 		return null;
+	}
+
+	/**
+	 * First and last name from the full name, when the data has neither.
+	 *
+	 * @param array<string,string|null> $found Fields found so far.
+	 * @param array                     $data  Values keyed by token.
+	 * @return array<string,string>
+	 */
+	private static function split_name( $found, $data ) {
+		$halves = array_intersect_key( $found, array_flip( array( 'first_name', 'last_name' ) ) );
+		if ( ! $halves || null !== self::by_rule( 'first_name', $data ) || null !== self::by_rule( 'last_name', $data ) ) {
+			return array();
+		}
+		$name = self::by_rule( 'name', $data );
+		if ( null === $name || is_email( $name ) ) {
+			return array();
+		}
+		$parts = (array) preg_split( '/\s+/u', $name, 2 );
+		return array_intersect_key(
+			array(
+				'first_name' => (string) $parts[0],
+				'last_name'  => (string) ( $parts[1] ?? '' ),
+			),
+			$halves
+		);
 	}
 
 	/**

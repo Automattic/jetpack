@@ -349,8 +349,13 @@ class Catalog {
 		 */
 		$triggers = apply_filters( 'jetpack_flow_triggers', $triggers );
 		foreach ( $triggers as $id => $trigger ) {
-			// Normalizer works it out for any trigger.
-			$triggers[ $id ]['tokens'] = array_values( array_unique( array_merge( $trigger['tokens'] ?? array(), array( 'all_fields' ) ) ) );
+			$tokens = $trigger['tokens'] ?? array();
+			$at     = array_search( 'name', $tokens, true );
+			// Normalizer works these out for any trigger.
+			if ( false !== $at ) {
+				array_splice( $tokens, $at + 1, 0, array( 'first_name', 'last_name' ) );
+			}
+			$triggers[ $id ]['tokens'] = array_values( array_unique( array_merge( $tokens, array( 'all_fields' ) ) ) );
 		}
 		return $triggers;
 	}
@@ -548,6 +553,10 @@ class Catalog {
 		$address = array(
 			'default' => '{{email}}',
 			'target'  => true,
+		);
+		$names   = array(
+			$text( 'first_name', __( 'First name', 'jetpack-flow-pkg' ), false, 'text', array( 'default' => '{{first_name}}' ) ),
+			$text( 'last_name', __( 'Last name', 'jetpack-flow-pkg' ), false, 'text', array( 'default' => '{{last_name}}' ) ),
 		);
 
 		// An analysis reads one collection, or any text with tokens in it.
@@ -1248,7 +1257,7 @@ class Catalog {
 				'product'     => 'mailpoet',
 				'fields'      => array(
 					$text( 'email', __( 'Email', 'jetpack-flow-pkg' ), true, 'text', $address ),
-					$text( 'first_name', __( 'First name', 'jetpack-flow-pkg' ) ),
+					...$names,
 					$text( 'list_name', __( 'List name', 'jetpack-flow-pkg' ), false, 'text', array( 'target' => true ) ),
 				),
 				'available'   => class_exists( '\MailPoet\API\API' ),
@@ -1260,9 +1269,9 @@ class Catalog {
 				'product'     => 'crm',
 				'fields'      => array(
 					$text( 'email', __( 'Email', 'jetpack-flow-pkg' ), true, 'text', $address ),
-					$text( 'first_name', __( 'First name', 'jetpack-flow-pkg' ) ),
+					...$names,
 				),
-				'available'   => function_exists( 'zeroBS_integration_addOrUpdateCustomer' ),
+				'available'   => function_exists( 'zeroBS_integrations_addOrUpdateCustomer' ),
 				'requires'    => 'zero-bs-crm',
 			),
 		);
