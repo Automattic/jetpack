@@ -347,6 +347,7 @@ export function FlowEditor( { flowId }: { flowId?: number } ) {
 			recipients={ recipients }
 			currentActions={ currentActions }
 			busy={ planning }
+			submitLabel={ started ? undefined : __( 'Build flow', 'jetpack-flow-pkg' ) }
 			focusOnMount={ ! flowId }
 			onChange={ setPrompt }
 			onSubmit={ build }

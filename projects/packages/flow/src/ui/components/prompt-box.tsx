@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, getLocaleData } from '@wordpress/i18n';
 import { arrowUp } from '@wordpress/icons';
-import { IconButton } from '@wordpress/ui';
+import { Button, IconButton } from '@wordpress/ui';
 import { promptText } from '../prompt';
 import { FocusBubble } from './focus-bubble';
 import { PromptInput } from './prompt-input';
@@ -15,6 +15,8 @@ type Props = {
 	recipients: Recipients;
 	currentActions: string[];
 	busy: boolean;
+	/** Text of the send button, which is an arrow without it. */
+	submitLabel?: string;
 	focusOnMount?: boolean;
 	/** The place of the flow that the text is about, when not the whole flow. */
 	about?: FocusLabel;
@@ -75,6 +77,7 @@ export function PromptBox( {
 	recipients,
 	currentActions,
 	busy,
+	submitLabel,
 	focusOnMount,
 	about,
 	onClearAbout,
@@ -161,15 +164,21 @@ export function PromptBox( {
 								onClick={ dictate }
 							/>
 						) }
-						{ busy ? (
+						{ busy && (
 							<IconButton
 								label={ __( 'Stop', 'jetpack-flow-pkg' ) }
 								icon={ stopIcon }
 								onClick={ onStop }
 							/>
-						) : (
+						) }
+						{ ! busy && submitLabel && (
+							<Button disabled={ ! canSubmit } onClick={ submit }>
+								{ submitLabel }
+							</Button>
+						) }
+						{ ! busy && ! submitLabel && (
 							<IconButton
-								label={ __( 'Build my flow', 'jetpack-flow-pkg' ) }
+								label={ __( 'Send', 'jetpack-flow-pkg' ) }
 								icon={ arrowUp }
 								disabled={ ! canSubmit }
 								onClick={ submit }
