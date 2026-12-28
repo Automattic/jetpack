@@ -60,11 +60,6 @@ class AI_Launchpad_Difm_Offer {
 	);
 
 	/**
-	 * Calypso's englishLocales, in its slug format.
-	 */
-	const ENGLISH_LOCALES = array( 'en', 'en-gb' );
-
-	/**
 	 * The offer for the current user and site, or null when the banner must not show.
 	 *
 	 * The user is assigned to the experiment only after every other check passes, so an
@@ -132,7 +127,7 @@ class AI_Launchpad_Difm_Offer {
 
 		return self::has_eligible_plan()
 			&& self::is_recent_site( $now )
-			&& self::is_english_user()
+			&& wpcom_is_english_user()
 			&& ! wpcom_has_blog_sticker( 'a4a-is-dev-site', $blog_id )
 			&& ! wpcom_has_blog_sticker( 'difm-lite-in-progress', $blog_id )
 			&& ! self::is_dismissed();
@@ -188,23 +183,6 @@ class AI_Launchpad_Difm_Offer {
 		}
 
 		return $now - $created_at <= self::MAX_SITE_AGE_DAYS * DAY_IN_SECONDS;
-	}
-
-	/**
-	 * Whether the user's interface language is English, in Calypso's slug format.
-	 *
-	 * WordPress.com stores slugs such as `en` and `en-gb`; core stores `en_US` and `en_GB`. Both map
-	 * onto Calypso's set, where `en` is US English.
-	 *
-	 * @return bool
-	 */
-	private static function is_english_user() {
-		$slug = str_replace( '_', '-', strtolower( (string) get_user_locale() ) );
-		if ( 'en-us' === $slug ) {
-			$slug = 'en';
-		}
-
-		return in_array( $slug, self::ENGLISH_LOCALES, true );
 	}
 
 	/**
