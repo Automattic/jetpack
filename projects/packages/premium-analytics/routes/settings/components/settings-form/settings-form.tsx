@@ -22,7 +22,7 @@ type CardGroup = { id: string; label: string; children: Array< keyof StatsSettin
 /**
  * The form's cards and the fields each one holds, keeping only the fields the site offers.
  *
- * @param offered - The settings the site offers; every setting when the site does not say.
+ * @param offered - The settings the site offers; every setting but the AI tab when the site does not say.
  * @return The cards left holding a field, in order.
  */
 const getCardGroups = ( offered?: string[] ): CardGroup[] => {
