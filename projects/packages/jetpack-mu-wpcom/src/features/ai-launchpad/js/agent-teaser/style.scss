@@ -1,0 +1,33 @@
+// The design system's notice, with the demo's still where its icon would be:
+// in the first column, beside the title, the description and the button.
+.ai-launchpad-agent-teaser__image {
+	grid-column: 1;
+	grid-row: 1 / span 3;
+	width: 126px;
+	height: 88px;
+	margin-inline-end: var(--wpds-dimension-gap-md);
+	border-radius: var(--wpds-border-radius-md);
+	// The still is 9:5. Cover crops it to the box without distortion.
+	object-fit: cover;
+
+	// The notice is its own container. In a narrow one the text keeps most
+	// of the width.
+	@container ( max-width: 480px ) {
+		width: 91px;
+		height: 64px;
+	}
+}
+
+// Focused only from script, when the dialog opens.
+.ai-launchpad-agent-teaser__title:focus {
+	outline: none;
+}
+
+.ai-launchpad-agent-teaser__note {
+	color: var(--wpds-color-foreground-content-neutral-weak);
+}
+
+// On a narrow screen the two buttons don't fit on one line.
+.ai-launchpad-agent-teaser__footer {
+	flex-wrap: wrap;
+}
