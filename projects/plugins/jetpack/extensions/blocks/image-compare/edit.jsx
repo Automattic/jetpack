@@ -1,9 +1,11 @@
+import { getBlockIconComponent } from '@automattic/jetpack-shared-extension-utils';
 import { InspectorControls, RichText, useBlockProps } from '@wordpress/block-editor';
 import { Placeholder } from '@wordpress/components';
 import { useResizeObserver } from '@wordpress/compose';
 import { useLayoutEffect, useRef, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { photonizedImgProps } from '../tiled-gallery/utils';
+import metadata from './block.json';
 import ImageCompareControls from './controls';
 import ImgUpload from './img-upload';
 import useDebounce from './use-debounce';
@@ -11,6 +13,8 @@ import './editor.scss';
 import './view.js';
 
 /* global juxtapose */
+
+const icon = getBlockIconComponent( metadata );
 
 const Edit = ( { attributes, clientId, isSelected, setAttributes } ) => {
 	const { align, imageBefore, imageAfter, caption, orientation } = attributes;
@@ -73,7 +77,18 @@ const Edit = ( { attributes, clientId, isSelected, setAttributes } ) => {
 				className={ classes }
 				data-mode={ orientation || 'horizontal' }
 			>
-				<Placeholder label={ null }>
+				<Placeholder
+					icon={ isComplete ? null : icon }
+					label={ isComplete ? null : metadata.title }
+					instructions={
+						isComplete
+							? null
+							: __(
+									'Upload or select two images to compare. Works best with images of the same size.',
+									'jetpack'
+								)
+					}
+				>
 					<div className="image-compare__image-before">
 						<ImgUpload
 							image={ {

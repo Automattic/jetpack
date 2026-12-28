@@ -17,12 +17,6 @@
 }
 
 .image-compare__placeholder > .components-placeholder {
-	flex-direction: row;
-	align-items: center;
-
-	> .components-placeholder__label {
-		display: none;
-	}
 
 	// Remove backgrounds from the nested placeholders.
 	.components-placeholder {
