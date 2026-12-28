@@ -46,9 +46,6 @@ class Announcements {
 			$asset['version'] ?? false
 		);
 
-		// WordPress 7.0 prints the translations of a module. On an older core the surface stays in English.
-		if ( function_exists( 'wp_set_script_module_translations' ) ) {
-			wp_set_script_module_translations( self::SCRIPT_MODULE_ID, 'jetpack-announcements' );
-		}
+		wp_set_script_module_translations( self::SCRIPT_MODULE_ID, 'jetpack-announcements' );
 	}
 }

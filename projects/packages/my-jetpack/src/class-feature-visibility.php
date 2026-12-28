@@ -27,7 +27,7 @@ class Feature_Visibility {
 	public static function get_deprecated_modules() {
 		return array_merge(
 			array( 'google-fonts' ),
-			function_exists( 'wp_is_block_theme' ) && wp_is_block_theme() ? array( 'widgets', 'widget-visibility' ) : array()
+			wp_is_block_theme() ? array( 'widgets', 'widget-visibility' ) : array()
 		);
 	}
 

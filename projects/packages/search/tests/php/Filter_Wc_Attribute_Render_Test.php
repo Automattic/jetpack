@@ -23,9 +23,6 @@ class Filter_Wc_Attribute_Render_Test extends TestCase {
 	 */
 	public static function setUpBeforeClass(): void {
 		parent::setUpBeforeClass();
-		if ( ! function_exists( 'wp_interactivity_state' ) ) {
-			return; // Skip registration — tests will markTestSkipped individually.
-		}
 		\register_block_type(
 			'jetpack-search/filter-wc-attribute',
 			array(
@@ -89,16 +86,6 @@ class Filter_Wc_Attribute_Render_Test extends TestCase {
 	}
 
 	/**
-	 * Guard helper — skips the test when wp_interactivity_state() is absent
-	 * (WP < 6.5 test environments).
-	 */
-	private function require_interactivity_api(): void {
-		if ( ! function_exists( 'wp_interactivity_state' ) ) {
-			$this->markTestSkipped( 'wp_interactivity_state() unavailable in this environment.' );
-		}
-	}
-
-	/**
 	 * Render the block via `do_blocks()`.
 	 *
 	 * @param array $attributes Block attributes.
@@ -136,8 +123,6 @@ class Filter_Wc_Attribute_Render_Test extends TestCase {
 	 * static `hidden` attribute, and the wrapper is hidden too.
 	 */
 	public function test_skeleton_hidden_when_not_initial_loading(): void {
-		$this->require_interactivity_api();
-
 		$markup = $this->render( array( 'attributeTaxonomy' => 'pa_color' ) );
 
 		$this->assertStringContainsString( 'jetpack-search-filter__list--skeleton', $markup );
@@ -157,8 +142,6 @@ class Filter_Wc_Attribute_Render_Test extends TestCase {
 	 * behaviour of filter-checkbox / filter-date). RSM-2809 regression guard.
 	 */
 	public function test_skeleton_is_emitted_when_initial_loading(): void {
-		$this->require_interactivity_api();
-
 		$markup = $this->render_with_skeleton( array( 'attributeTaxonomy' => 'pa_color' ) );
 
 		$this->assertStringContainsString( 'jetpack-search-filter__list--skeleton', $markup );
@@ -177,8 +160,6 @@ class Filter_Wc_Attribute_Render_Test extends TestCase {
 	 * hides it once the first fetch resolves client-side.
 	 */
 	public function test_skeleton_carries_state_skeleton_hidden_binding(): void {
-		$this->require_interactivity_api();
-
 		$markup = $this->render_with_skeleton( array( 'attributeTaxonomy' => 'pa_color' ) );
 
 		$this->assertStringContainsString( 'state.skeletonHidden', $markup );
@@ -190,8 +171,6 @@ class Filter_Wc_Attribute_Render_Test extends TestCase {
 	 * by filter-checkbox and filter-date.
 	 */
 	public function test_wrapper_uses_context_wrapper_hidden_binding(): void {
-		$this->require_interactivity_api();
-
 		$markup = $this->render( array( 'attributeTaxonomy' => 'pa_color' ) );
 
 		$this->assertStringContainsString( 'context.wrapperHidden', $markup );
@@ -205,8 +184,6 @@ class Filter_Wc_Attribute_Render_Test extends TestCase {
 	 * nothing (the editor would show a Placeholder in this state).
 	 */
 	public function test_empty_taxonomy_renders_nothing(): void {
-		$this->require_interactivity_api();
-
 		$markup = $this->render( array( 'attributeTaxonomy' => '' ) );
 
 		$this->assertSame( '', $markup );
@@ -217,8 +194,6 @@ class Filter_Wc_Attribute_Render_Test extends TestCase {
 	 * the filter list.
 	 */
 	public function test_label_is_rendered_as_heading(): void {
-		$this->require_interactivity_api();
-
 		$markup = $this->render_with_skeleton(
 			array(
 				'attributeTaxonomy' => 'pa_color',

@@ -44,9 +44,6 @@ class Protect_Abilities_Test extends BaseTestCase {
 	 */
 	public function set_up() {
 		parent::set_up();
-		if ( ! function_exists( 'wp_register_ability' ) ) {
-			$this->markTestSkipped( 'Abilities API not available.' );
-		}
 		self::seed_plugin_cache();
 
 		global $wp_current_filter;
