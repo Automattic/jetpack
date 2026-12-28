@@ -615,7 +615,6 @@ export function FlowEditor( { flowId, exampleId }: Props ) {
 		( flow.triggers.length > 0 || flow.steps.length > 0 ) &&
 		! repeatedTimes( flow ).length;
 
-	const possibleLabel = __( 'Show me what’s possible?', 'jetpack-flow-pkg' );
 	let cardKey = next?.key;
 	if ( canEnable ) {
 		cardKey = 'enable';
@@ -790,9 +789,9 @@ export function FlowEditor( { flowId, exampleId }: Props ) {
 							<Button
 								variant="minimal"
 								tone="neutral"
-								onClick={ () => showPossible( [ possibleLabel ] ) }
+								onClick={ () => navigate( { href: '/examples' } ) }
 							>
-								{ possibleLabel }
+								{ __( 'Show me what’s possible?', 'jetpack-flow-pkg' ) }
 							</Button>
 						</>
 					) : (
