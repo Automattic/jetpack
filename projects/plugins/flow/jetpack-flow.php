@@ -7,7 +7,8 @@
  * Version: 0.1.0-alpha
  * Author: Automattic
  * Author URI: https://jetpack.com/
- * License: GPLv2 or later
+ * License: GPLv3 or later
+ * License URI: https://www.gnu.org/licenses/gpl-3.0.html
  * Text Domain: jetpack-flow
  *
  * @package automattic/jetpack-flow-plugin
