@@ -8,7 +8,7 @@ import clsx from 'clsx';
 import { BRAND_COLOR, switchedOn, tallyResults } from '../lib';
 import styles from '../styles.module.scss';
 import type { SetupModuleResult } from '../use-setup-modules';
-import type { MouseEvent } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 
 type Tally = ReturnType< typeof tallyResults >;
 
@@ -23,6 +23,8 @@ type FinishStepProps = {
 	onLeave: ( event: MouseEvent< HTMLElement > ) => void;
 	// True once one of the exits has been taken.
 	isLeaving?: boolean;
+	// The paid plan on offer, left out while a failed switch needs the user's attention.
+	upsell?: ReactNode;
 };
 
 /**
@@ -146,6 +148,7 @@ function sessionTally( { on, off, failed }: Tally ): string | null {
  * @param props.featuresUrl  - On to My Jetpack's Features page.
  * @param props.onLeave      - Records the finish, then follows the link.
  * @param props.isLeaving    - Whether an exit is already under way.
+ * @param props.upsell       - The card offering a paid plan, if any.
  * @return The rendered step.
  */
 export function FinishStep( {
@@ -155,6 +158,7 @@ export function FinishStep( {
 	featuresUrl,
 	onLeave,
 	isLeaving = false,
+	upsell,
 }: FinishStepProps ) {
 	const reduced = useReducedMotion();
 	const counts = tallyResults( results );
@@ -292,6 +296,9 @@ export function FinishStep( {
 						{ __( 'Go to the Dashboard', 'jetpack-my-jetpack' ) }
 					</ButtonLink>
 				</Stack>
+
+				{ /* Last, so the two ways out stay ahead of it to read and to tab through. */ }
+				{ ! counts.failed && upsell }
 			</Stack>
 		</div>
 	);

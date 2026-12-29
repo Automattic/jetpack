@@ -15,6 +15,8 @@ export const WIZARD_EVENTS = {
 	applyResult: 'jetpack_my_jetpack_onboarding_wizard_apply_result',
 	complete: 'jetpack_my_jetpack_onboarding_wizard_complete',
 	skip: 'jetpack_my_jetpack_onboarding_wizard_skip',
+	upsellView: 'jetpack_my_jetpack_onboarding_wizard_upsell_view',
+	upsellClick: 'jetpack_my_jetpack_onboarding_wizard_upsell_click',
 	// Shared with the single-screen flow, which `flow` tells apart.
 	connectClick: 'jetpack_my_jetpack_onboarding_click',
 	// The wizard's own until the connection package records registration failures (CONNECT-502).

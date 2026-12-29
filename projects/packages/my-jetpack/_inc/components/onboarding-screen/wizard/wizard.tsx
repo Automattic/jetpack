@@ -1,4 +1,5 @@
 import { useConnection } from '@automattic/jetpack-connection';
+import { getScriptData } from '@automattic/jetpack-script-data';
 import { NavigableRegion } from '@wordpress/admin-ui';
 import {
 	// The Site Editor's own rail is built from these; Item and ItemGroup have no stable alias.
@@ -45,6 +46,7 @@ import { FinishStep } from './steps/finish-step';
 import { StartStep } from './steps/start-step';
 import styles from './styles.module.scss';
 import { WIZARD_EVENTS, forgetFlowId, lengthBucket, useWizardTracks } from './telemetry';
+import { UpsellCard, WarmUpsell } from './upsell-card';
 import { useConnectionKnown } from './use-connection-known';
 import { useJustConnected } from './use-just-connected';
 import { readSavedRun, useSavedRun } from './use-saved-run';
@@ -153,6 +155,8 @@ export function Wizard( { exitUrl, featuresUrl, dashboardUrl }: WizardProps ) {
 	 * whose only button would register the site a second time.
 	 */
 	const firstStep = openingStep( isUserConnected );
+	// Backup and Scan do not support multisite, so there is no plan to offer there.
+	const canOfferPlan = isUserConnected && ! getScriptData()?.site.is_multisite;
 
 	// A touch screen never shows the rail exit's tooltip, so there it says where it goes.
 	const cannotHover = useMediaQuery( '(hover: none)' );
@@ -483,6 +487,15 @@ export function Wizard( { exitUrl, featuresUrl, dashboardUrl }: WizardProps ) {
 				featuresUrl={ featuresUrl }
 				onLeave={ handleExit( 'completed' ) }
 				isLeaving={ isLeaving }
+				upsell={
+					canOfferPlan && (
+						<UpsellCard
+							track={ track }
+							onLeave={ handleExit( 'completed' ) }
+							isLeaving={ isLeaving }
+						/>
+					)
+				}
 			/>
 		),
 		question: (
@@ -510,6 +523,7 @@ export function Wizard( { exitUrl, featuresUrl, dashboardUrl }: WizardProps ) {
 
 	return (
 		<ThemeProvider color={ { background: SHELL_BACKGROUND } }>
+			{ canOfferPlan && <WarmUpsell /> }
 			<div
 				className={ clsx(
 					styles.layout,

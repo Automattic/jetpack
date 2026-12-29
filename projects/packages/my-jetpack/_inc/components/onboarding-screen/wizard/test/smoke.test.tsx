@@ -138,6 +138,27 @@ jest.mock( '../use-setup-modules', () => ( {
 	useApplySetupModules: () => ( { apply: mockApply, isApplying: mockSetup.isApplying } ),
 } ) );
 
+type MockProduct = {
+	title?: string;
+	hasPaidPlanForProduct?: boolean;
+	hostPurchaseUrl?: string | null;
+	pricingForUi?: { available?: boolean; catalogAvailable?: boolean; fullPrice?: number };
+};
+
+// The products request, answered with nothing on sale unless a test says otherwise.
+const mockProducts: {
+	data: Record< string, MockProduct >;
+	isLoading: boolean;
+	isError: boolean;
+} = { data: {}, isLoading: false, isError: false };
+
+const mockUseAllProducts = jest.fn( () => mockProducts );
+
+jest.mock( '../../../../data/products/use-all-products', () => ( {
+	__esModule: true,
+	useAllProducts: () => mockUseAllProducts(),
+} ) );
+
 const mockApiFetch = jest.fn( () => Promise.resolve( {} ) );
 
 jest.mock( '@wordpress/api-fetch', () => ( {
@@ -191,6 +212,10 @@ beforeEach( () => {
 	mockSetup.isApplying = false;
 	mockJustConnected.mockReturnValue( false );
 	mockApply.mockClear();
+	mockUseAllProducts.mockClear();
+	mockProducts.data = {};
+	mockProducts.isLoading = false;
+	mockProducts.isError = false;
 	// The run is kept in session storage now, so one test's answers would
 	// otherwise be the next one's starting point.
 	window.sessionStorage.clear();
@@ -1842,6 +1867,225 @@ describe( 'The feature step', () => {
 			screen.findByText( 'Nothing needed changing on this site.' )
 		).resolves.toBeInTheDocument();
 		expect( screen.queryByRole( 'list' ) ).not.toBeInTheDocument();
+	} );
+} );
+
+describe( 'The paid plan on the finish screen', () => {
+	const admin = 'http://example.com/wp-admin/';
+	const { JetpackScriptData: scriptData, myJetpackInitialState: initialState } = window;
+
+	const onSale = ( title: string ): MockProduct => ( {
+		title,
+		hasPaidPlanForProduct: false,
+		hostPurchaseUrl: null,
+		pricingForUi: { available: true, catalogAvailable: true, fullPrice: 120 },
+	} );
+	// The catalog since Pro launched: Security is retired and Pro replaces it.
+	const catalog = (): Record< string, MockProduct > => ( {
+		pro: onSale( 'Jetpack Pro' ),
+		complete: onSale( 'Jetpack Complete' ),
+		security: { ...onSale( 'Jetpack Security' ), pricingForUi: { available: false } },
+		backup: { hostPurchaseUrl: null },
+		protect: { hostPurchaseUrl: null },
+	} );
+
+	const card = () =>
+		screen.queryByRole( 'heading', { name: 'Want backups and malware scanning?' } );
+	const upsellEvents = () =>
+		mockRecordEvent.mock.calls.filter( ( [ name ] ) => name.includes( '_upsell_' ) );
+
+	beforeEach( () => {
+		mockProducts.data = catalog();
+		window.JetpackScriptData = { site: { admin_url: admin } } as typeof scriptData;
+		window.myJetpackInitialState = {
+			planUrls: { purchase: '', manage: '' },
+		} as typeof initialState;
+	} );
+
+	afterEach( () => {
+		window.JetpackScriptData = scriptData;
+		window.myJetpackInitialState = initialState;
+	} );
+
+	it( 'offers the bundle on sale by its own name, and reports it once', async () => {
+		const { user, refresh } = setupWizard( { isUserConnected: true } );
+		await advance( user, 2 );
+		refresh();
+
+		expect( card() ).toBeInTheDocument();
+		expect(
+			screen.getByText(
+				'Jetpack Pro adds VaultPress Backup, malware scanning and Akismet Anti-spam.'
+			)
+		).toBeInTheDocument();
+		expect( screen.getByRole( 'link', { name: 'See Jetpack Pro' } ) ).toHaveAttribute(
+			'href',
+			`${ admin }admin.php?page=my-jetpack&p=%2Fadd-pro`
+		);
+		expect( upsellEvents() ).toEqual( [
+			[
+				'jetpack_my_jetpack_onboarding_wizard_upsell_view',
+				{ flow_id: expect.any( String ), step: 'done', product: 'pro' },
+			],
+		] );
+	} );
+
+	it.each< [ string, () => void ] >( [
+		[ 'the products request failed', () => ( mockProducts.isError = true ) ],
+		[
+			'no bundle can be bought',
+			() => {
+				mockProducts.data.pro.pricingForUi = { available: false, catalogAvailable: true };
+				mockProducts.data.complete.pricingForUi = { available: false };
+			},
+		],
+		[
+			'the server could not read the catalog',
+			() => {
+				mockProducts.data.pro.pricingForUi = { available: false, catalogAvailable: false };
+				mockProducts.data.security.pricingForUi = { available: true };
+			},
+		],
+		[ 'the site has Pro', () => ( mockProducts.data.pro.hasPaidPlanForProduct = true ) ],
+		[ 'the site has Complete', () => ( mockProducts.data.complete.hasPaidPlanForProduct = true ) ],
+		[ 'the site has Security', () => ( mockProducts.data.security.hasPaidPlanForProduct = true ) ],
+		[
+			'the host sells its own plans',
+			() => ( window.myJetpackInitialState.planUrls.purchase = 'https://host.example/plans' ),
+		],
+		[
+			'the host has no plan left to sell',
+			() => ( window.myJetpackInitialState.planUrls.purchase = false ),
+		],
+		[ 'the host sells no backups', () => ( mockProducts.data.backup.hostPurchaseUrl = '' ) ],
+		[
+			'the host sells its own scanning',
+			() => ( mockProducts.data.protect.hostPurchaseUrl = 'https://host.example/scan' ),
+		],
+		[
+			'the site pays for both Backup and Scan',
+			() => {
+				mockProducts.data.backup.hasPaidPlanForProduct = true;
+				mockProducts.data.protect.hasPaidPlanForProduct = true;
+			},
+		],
+		[ 'the site is a multisite', () => ( window.JetpackScriptData.site.is_multisite = true ) ],
+	] )( 'offers nothing when %s', async ( _name, arrange ) => {
+		arrange();
+		const { user } = setupWizard( { isUserConnected: true } );
+		await advance( user, 2 );
+
+		expect( heading() ).toHaveTextContent( "You're all set" );
+		expect( card() ).not.toBeInTheDocument();
+		expect( upsellEvents() ).toHaveLength( 0 );
+	} );
+
+	it.each( [ 'backup', 'protect' ] )( 'still offers it when only %s is paid', async slug => {
+		mockProducts.data[ slug ].hasPaidPlanForProduct = true;
+		const { user } = setupWizard( { isUserConnected: true } );
+		await advance( user, 2 );
+
+		expect( card() ).toBeInTheDocument();
+	} );
+
+	it( 'offers Complete when Pro cannot be bought', async () => {
+		mockProducts.data.pro.pricingForUi.available = false;
+		const { user } = setupWizard( { isUserConnected: true } );
+		await advance( user, 2 );
+
+		expect( screen.getByText( /^Jetpack Complete adds VaultPress Backup/ ) ).toBeInTheDocument();
+		expect( screen.getByRole( 'link', { name: 'See Jetpack Complete' } ) ).toHaveAttribute(
+			'href',
+			`${ admin }admin.php?page=my-jetpack&p=%2Fadd-complete`
+		);
+		expect( upsellEvents() ).toEqual( [
+			[
+				'jetpack_my_jetpack_onboarding_wizard_upsell_view',
+				expect.objectContaining( { product: 'complete' } ),
+			],
+		] );
+	} );
+
+	it( 'offers nothing beside a switch that failed', async () => {
+		mockApply.mockResolvedValueOnce( [
+			{ slug: 'monitor', name: 'Downtime Monitor', wanted: true, ok: false, changed: true },
+		] );
+		const { user } = setupWizard( { isUserConnected: true } );
+		await advance( user, 2 );
+
+		expect( heading() ).toHaveTextContent( 'Some features need another look' );
+		expect( card() ).not.toBeInTheDocument();
+		expect( upsellEvents() ).toHaveLength( 0 );
+	} );
+
+	it.each( [
+		[ 'stays away when the products answer late', true, false ],
+		[ 'stays put when a later refresh fails', false, true ],
+	] )( '%s', async ( _name, isLoading, isShown ) => {
+		mockProducts.isLoading = isLoading;
+		const { user, refresh } = setupWizard( { isUserConnected: true } );
+		await advance( user, 2 );
+
+		mockProducts.isLoading = false;
+		mockProducts.isError = isShown;
+		refresh();
+
+		expect( card() !== null ).toBe( isShown );
+		expect( upsellEvents() ).toHaveLength( isShown ? 1 : 0 );
+	} );
+
+	it.each( [
+		[ 'asks for the products from the first question on', true, false, true ],
+		[ 'asks for no products before the user connects', false, false, false ],
+		[ 'asks for no products on a multisite', true, true, false ],
+	] )( '%s', ( _name, isUserConnected, isMultisite, asks ) => {
+		window.JetpackScriptData.site.is_multisite = isMultisite;
+		setupWizard( { isUserConnected, isRegistered: true } );
+
+		expect( mockUseAllProducts.mock.calls.length > 0 ).toBe( asks );
+	} );
+
+	it( 'finishes setup on the way to the plan, reporting the click before the exit', async () => {
+		const { user } = setupWizard( { isUserConnected: true } );
+		await advance( user, 2 );
+		const flow = window.sessionStorage.getItem( 'jetpack-onboarding-flow-id' );
+		mockRecordEvent.mockClear();
+
+		await user.click( screen.getByRole( 'link', { name: 'See Jetpack Pro' } ) );
+
+		await waitFor( () =>
+			expect( assignedHref() ).toBe( `${ admin }admin.php?page=my-jetpack&p=%2Fadd-pro` )
+		);
+		expect( mockApiFetch ).toHaveBeenCalledWith( {
+			path: '/my-jetpack/v1/site/onboarding/settled',
+			method: 'POST',
+			data: { outcome: 'completed' },
+		} );
+		expect( mockRecordEvent.mock.calls ).toEqual( [
+			[
+				'jetpack_my_jetpack_onboarding_wizard_upsell_click',
+				{ flow_id: flow, step: 'done', product: 'pro' },
+			],
+			[
+				'jetpack_my_jetpack_onboarding_wizard_complete',
+				expect.objectContaining( { flow_id: flow } ),
+			],
+		] );
+	} );
+
+	it( 'counts a double click that opens new tabs once, without leaving setup', async () => {
+		window.JetpackScriptData.site.admin_url = '#';
+		const { user } = setupWizard( { isUserConnected: true } );
+		await advance( user, 2 );
+		mockRecordEvent.mockClear();
+
+		await user.keyboard( '{Meta>}' );
+		await user.dblClick( screen.getByRole( 'link', { name: 'See Jetpack Pro' } ) );
+		await user.keyboard( '{/Meta}' );
+
+		expect( mockRecordEvent.mock.calls.map( ( [ name ] ) => name ) ).toEqual( [
+			'jetpack_my_jetpack_onboarding_wizard_upsell_click',
+		] );
 	} );
 } );
 

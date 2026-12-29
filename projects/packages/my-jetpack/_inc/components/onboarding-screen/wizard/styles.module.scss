@@ -1628,6 +1628,15 @@ $rail-row-min-height: 40px;
 	justify-content: center;
 }
 
+.finish-upsell {
+	inline-size: 100%;
+	text-align: start;
+}
+
+.finish-upsell__description {
+	color: var(--wpds-color-foreground-content-neutral-weak);
+}
+
 @keyframes finish-mark-scale {
 
 	from {
