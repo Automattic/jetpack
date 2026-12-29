@@ -1630,18 +1630,17 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 	 *
 	 * @dataProvider provide_comment_feed_order_and_limit_filters
 	 *
-	 * @param string $orderby        Filtered comment_feed_orderby value.
 	 * @param string $limits         Filtered comment_feed_limits value.
 	 * @param int    $expected_start Start index in the ascending comment list.
 	 * @param int    $expected_count Number of comments expected.
 	 */
 	#[DataProvider( 'provide_comment_feed_order_and_limit_filters' )]
-	public function test_comment_feed_keeps_order_and_limit_set_by_later_filters( $orderby, $limits, $expected_start, $expected_count ) {
+	public function test_comment_feed_keeps_order_and_limit_set_by_later_filters( $limits, $expected_start, $expected_count ) {
 		update_option( 'posts_per_rss', 1 );
 		$this->create_post_with_comment( 'subscribers' );
 		$public_post_id = self::factory()->post->create();
 		$comment_ids    = array();
-		foreach ( array( 4, 3, 2 ) as $hours_ago ) {
+		for ( $hours_ago = 13; $hours_ago >= 2; $hours_ago-- ) {
 			$comment_ids[] = (string) self::factory()->comment->create(
 				array(
 					'comment_post_ID'  => $public_post_id,
@@ -1649,7 +1648,7 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 				)
 			);
 		}
-		add_filter( 'comment_feed_orderby', static fn() => $orderby );
+		add_filter( 'comment_feed_orderby', static fn() => 'comment_date_gmt ASC' );
 		add_filter( 'comment_feed_limits', static fn() => $limits );
 
 		$this->go_to( get_feed_link( 'comments_rss2' ) );
@@ -1660,13 +1659,13 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 	/**
 	 * Data provider for test_comment_feed_keeps_order_and_limit_set_by_later_filters.
 	 *
-	 * @return array<string, array{string, string, int, int}>
+	 * @return array<string, array{string, int, int}>
 	 */
 	public static function provide_comment_feed_order_and_limit_filters() {
 		return array(
-			'ascending order and custom limit'   => array( 'comment_date_gmt ASC', 'LIMIT 2', 0, 2 ),
-			'offset with MySQL max bigint limit' => array( 'comment_date_gmt ASC', 'LIMIT 1, 18446744073709551615', 1, 2 ),
-			'empty limit returns all comments'   => array( 'comment_date_gmt ASC', '', 0, 3 ),
+			'ascending order and custom limit'   => array( 'LIMIT 2', 0, 2 ),
+			'offset with MySQL max bigint limit' => array( 'LIMIT 1, 18446744073709551615', 1, 11 ),
+			'empty limit returns all comments'   => array( '', 0, 12 ),
 		);
 	}
 
