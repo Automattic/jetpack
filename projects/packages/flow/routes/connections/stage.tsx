@@ -7,6 +7,7 @@ import {
 	fetchIntegrations,
 	testConnection,
 } from '../../src/ui/api';
+import { AgentInstructions } from '../../src/ui/components/agent-instructions';
 import { ConnectionDialog } from '../../src/ui/components/connection-dialog';
 import { FlowPage } from '../../src/ui/components/flow-page';
 import { InstructionsDialog } from '../../src/ui/components/instructions-dialog';
@@ -294,12 +295,15 @@ function ConnectionsStage() {
 							</Stack>
 						</Card.Header>
 						<Card.Content>
-							<Text>
-								{ __(
-									'Connect anything else that has an API or webhooks. Describe it here, or ask an AI app connected to your site to add it.',
-									'jetpack-flow-pkg'
-								) }
-							</Text>
+							<Stack direction="column" gap="lg">
+								<Text>
+									{ __(
+										'Connect anything else that has an API or webhooks. Describe it here, or ask an AI app connected to your site to add it.',
+										'jetpack-flow-pkg'
+									) }
+								</Text>
+								<AgentInstructions />
+							</Stack>
 						</Card.Content>
 					</Card.Root>
 				) }

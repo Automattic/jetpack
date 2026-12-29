@@ -266,6 +266,14 @@ body.jetpack-flow {
 	overflow-wrap: anywhere;
 }
 
+.jetpack-flow-agent-instructions {
+	padding: var(--wpds-dimension-padding-lg);
+	border-radius: var(--wpds-border-radius-sm);
+	background: var(--wpds-color-background-surface-neutral-weak);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
 .jetpack-flow-error {
 	color: var(--wpds-color-foreground-content-error);
 }
