@@ -109,17 +109,21 @@ export type PluginInfo = {
 
 /** What a value means. */
 export type ValueInfo = {
-	type: 'text' | 'number' | 'email' | 'url' | 'choice';
+	type: 'text' | 'number' | 'email' | 'url' | 'choice' | 'time' | 'date';
 	description: string;
 	/** The only values it can have; empty when it can have any. */
 	options: Option[];
 	/** Whether visitors, customers or other services write it. */
 	outside: boolean;
+	/** How conditions can compare it; any way when missing. */
+	operators?: Condition[ 'is' ][];
 };
 
 export type Catalog = {
 	/** Descriptions by name of the value. */
 	values: Record< string, ValueInfo >;
+	/** Time and date values, which conditions can use in any flow. */
+	clock: Record< string, ValueInfo >;
 	triggers: CatalogItem[];
 	actions: CatalogItem[];
 	shortcuts: Shortcut[];
@@ -149,7 +153,16 @@ export type Question = {
 export type Condition = {
 	/** Name of a value, as in a token without the braces. */
 	value: string;
-	is: 'is' | 'is_not' | 'one_of' | 'contains' | 'at_least' | 'below' | 'is_empty' | 'is_not_empty';
+	is:
+		| 'is'
+		| 'is_not'
+		| 'one_of'
+		| 'contains'
+		| 'between'
+		| 'at_least'
+		| 'below'
+		| 'is_empty'
+		| 'is_not_empty';
 	to: string;
 };
 

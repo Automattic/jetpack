@@ -124,7 +124,7 @@ class Preview {
 				'sends'   => array(),
 			);
 			$rules  = $step['only_if'];
-			$open   = array_filter( $rules, static fn( $rule ) => $is_open( $rule['value'] ) );
+			$open   = array_filter( $rules, static fn( $rule ) => Clock::has( $rule['value'] ) || $is_open( $rule['value'] ) );
 			$unmet  = Conditions::unmet( array_diff_key( $rules, $open ), $payload );
 			if ( $unmet ) {
 				$stops   = 'continue_if' === $step['type'];

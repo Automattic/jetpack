@@ -885,7 +885,7 @@ class Flow_Abilities extends Registrar {
 		$given            = array_merge( array(), ...array_column( $result['triggers'], 'tokens' ), ...array_column( $result['actions'], 'outputs' ) );
 		$result['values'] = (object) array_map(
 			static fn( $value ) => array( 'options' => array_column( $value['options'], 'value' ) ) + $value,
-			array_intersect_key( $catalog['values'], array_flip( $given ) )
+			array_intersect_key( $catalog['values'], array_flip( $given ) ) + $catalog['clock']
 		);
 		return $result;
 	}

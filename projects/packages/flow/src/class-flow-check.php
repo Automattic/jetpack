@@ -292,7 +292,7 @@ class Flow_Check {
 				return array( 'only_if' => sprintf( __( 'no earlier step gives "%1$s". Available: %2$s.', 'jetpack-flow-pkg' ), $name, $given ? implode( ', ', $given ) : '-' ) );
 			}
 		}
-		foreach ( $names ? array_merge( array_column( $rules, 'value' ), $used[1] ) : array() as $name ) {
+		foreach ( $names ? array_merge( array_filter( array_column( $rules, 'value' ), static fn( $name ) => ! Clock::has( $name ) ), $used[1] ) : array() as $name ) {
 			if ( '' !== $name && false === strpos( $name, '.' ) && ! in_array( $name, $names, true ) ) {
 				/* translators: 1: name of a value. 2: list of names. */
 				return array( 'only_if' => sprintf( __( 'nothing gives "%1$s". Available: %2$s.', 'jetpack-flow-pkg' ), $name, implode( ', ', array_unique( $names ) ) ) );

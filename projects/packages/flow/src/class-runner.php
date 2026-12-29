@@ -222,7 +222,7 @@ class Runner {
 		self::save( $run );
 		while ( isset( $steps[ $run['data']['next'] ] ) ) {
 			$step  = $steps[ $run['data']['next'] ];
-			$unmet = Conditions::unmet( $step['only_if'] ?? array(), $run['data']['payload'] );
+			$unmet = Conditions::unmet( $step['only_if'] ?? array(), $run['data']['payload'], $run['data']['clock'] );
 			if ( $unmet ) {
 				$stops                = 'continue_if' === $step['type'];
 				$run['data']['log'][] = array( 'message' => Conditions::describe( $unmet ) ) + self::log_entry( $step, $stops ? 'stopped' : 'skipped' );
@@ -295,6 +295,10 @@ class Runner {
 		$has_waited = 'waiting' === ( $data['log'][ $last ]['status'] ?? '' );
 		if ( $has_waited ) {
 			$data['log'][ $last ]['status'] = 'succeeded';
+		}
+		// Steps for the day and for the night must go by the same time, however long a step or its retries take.
+		if ( $has_waited || ! $data['log'] || ! $data['clock'] ) {
+			$data['clock'] = time();
 		}
 		if ( null !== $payload ) {
 			$data['payload'] = $payload;

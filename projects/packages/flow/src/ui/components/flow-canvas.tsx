@@ -375,8 +375,9 @@ export function FlowCanvas( {
 	// Plugins and services may give a value of the same name another meaning.
 	const isOurs = flow.triggers.every( id => triggerOf( id, flow, catalog )?.described );
 	const values = isOurs ? catalog.values : {};
+	const comparable = { ...values, ...catalog.clock };
 	const optionsOfValues = Object.fromEntries(
-		Object.entries( values )
+		Object.entries( comparable )
 			.filter( ( [ , { options } ] ) => options.length )
 			.map( ( [ name, { options } ] ) => [ name, options ] )
 	);
@@ -511,7 +512,7 @@ export function FlowCanvas( {
 															{ sprintf(
 																/* translators: %s: conditions, such as "decision.team is sales". */
 																__( 'Only if %s', 'jetpack-flow-pkg' ),
-																describeConditions( step.only_if )
+																describeConditions( step.only_if, comparable )
 															) }
 														</Text>
 													) }
@@ -532,9 +533,11 @@ export function FlowCanvas( {
 												) }
 												<ConditionsField
 													conditions={ step.only_if ?? [] }
-													tokens={ tokens }
+													tokens={ [
+														...new Set( [ ...tokens, ...Object.keys( catalog.clock ) ] ),
+													] }
 													choices={ { ...optionsOfValues, ...choicesOf( earlier ) } }
-													values={ values }
+													values={ comparable }
 													onChange={ conditions => change( { only_if: conditions } ) }
 												/>
 												<Stack justify="flex-end">

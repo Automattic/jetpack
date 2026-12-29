@@ -175,6 +175,8 @@ In a flow, the `decide` step asks the questions and later steps read the answers
 
 A step with `only_if` runs only when all its rules hold, and is otherwise skipped: `{"value":"triage.team","is":"is","to":"billing"}`. To route, give each destination its own step and rule. A `continue_if` step ends the flow when its rules do not hold. The run log says which rule it was.
 
+Rules in any flow can also use the time in the site's timezone: `current_time`, `current_weekday`, `current_date` and `current_day_of_month` (`Clock`). `between` may wrap around, so `18:00, 09:00` is the night; the end of a time is not included, so that two periods can meet. They are not tokens for texts. A run keeps the time it started, or went on after a wait, for all its rules, so that steps for the day and for the night cannot both run. A preview says that such a step depends on the time.
+
 ## Complete flows
 
 `Flow_Check` lists what a flow lacks: empty fields, a missing connection, plugin or AI provider, or a choice that no longer exists. A new flow that lacks something is saved switched off, with the list in `missing`. Switching it on, or breaking a flow that is on, is refused with `incomplete_flow`.

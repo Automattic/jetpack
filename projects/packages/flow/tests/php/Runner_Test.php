@@ -520,6 +520,47 @@ class Runner_Test extends BaseTestCase {
 	}
 
 	/**
+	 * A retry goes by the time when the run started, so that a step for the day and one for the night cannot both run.
+	 */
+	public function test_retry_keeps_the_time_but_a_wait_does_not() {
+		$rule = self::only_if( 'current_date', 'below', wp_date( 'Y-m-d' ) )['only_if'];
+		$flow = $this->flow(
+			array(
+				array( 'type' => 'probe' ),
+				array(
+					'type'    => 'probe',
+					'only_if' => $rule,
+				),
+				array(
+					'type'   => 'wait',
+					'config' => array(
+						'amount' => '1',
+						'unit'   => 'days',
+					),
+				),
+				array(
+					'type'    => 'probe',
+					'only_if' => $rule,
+				),
+			)
+		);
+
+		$this->results = array( new \WP_Error( 'http_error', 'Busy', array( 'remote_status' => 503 ) ) );
+		$run_id        = Runner::queue( $flow, 'schedule_daily', array() );
+		Runner::run( $run_id );
+
+		$data          = Run_Store::get( $run_id )['data'];
+		$data['clock'] = time() - WEEK_IN_SECONDS;
+		Run_Store::save_data( $run_id, $data );
+		Runner::run( $run_id );
+		Runner::run( $run_id );
+		$this->assertSame(
+			array( 'retrying', 'succeeded', 'succeeded', 'succeeded', 'skipped' ),
+			array_column( Run_Store::get( $run_id )['data']['log'], 'status' )
+		);
+	}
+
+	/**
 	 * Run a flow about order 7 until its wait, change the shop, and go on.
 	 *
 	 * @param array[] $before Steps before the wait.

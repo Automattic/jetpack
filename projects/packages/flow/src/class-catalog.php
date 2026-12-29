@@ -1575,6 +1575,7 @@ class Catalog {
 			'actions'   => $shape( self::actions() ),
 			'shortcuts' => $shape( self::shortcuts() ),
 			'values'    => Values::all(),
+			'clock'     => Clock::values(),
 			'plugins'   => $plugins,
 		);
 	}

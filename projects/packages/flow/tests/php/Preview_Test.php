@@ -165,6 +165,20 @@ class Preview_Test extends BaseTestCase {
 	}
 
 	/**
+	 * The time of a preview says nothing about the time of a run.
+	 */
+	public function test_times_stay_open() {
+		$flow                           = self::flow( 'woo_product_purchased' );
+		$flow['steps'][1]['only_if'][0] = array(
+			'value' => 'current_time',
+			'is'    => 'below',
+			'to'    => '00:00',
+		);
+		$step                           = Preview::run( $flow )['examples'][0]['steps'][1];
+		$this->assertSame( array( 'depends', 'current_time below 00:00' ), array( $step['status'], $step['message'] ) );
+	}
+
+	/**
 	 * What only the event will bring must not look empty.
 	 */
 	public function test_unknown_values_stay_open() {

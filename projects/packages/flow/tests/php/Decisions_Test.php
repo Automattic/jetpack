@@ -207,6 +207,8 @@ class Decisions_Test extends BaseTestCase {
 			'contains'            => array( 'text', 'contains', 'REFUND', true ),
 			'at least, equal'     => array( 'score', 'at_least', '0.8', true ),
 			'below, equal'        => array( 'score', 'below', '0.8', false ),
+			'between, at the end' => array( 'score', 'between', '0.5, 0.8', true ),
+			'not between'         => array( 'score', 'between', '0.1, 0.5', false ),
 			'number in words'     => array( 'text', 'at_least', '1', false ),
 			'zero is not empty'   => array( 'zero', 'is_empty', '', false ),
 			'missing is not "no"' => array( 'missing', 'is_not', 'billing', false ),

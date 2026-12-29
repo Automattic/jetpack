@@ -16,13 +16,13 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class Conditions {
 
-	const OPERATORS = array( 'is', 'is_not', 'one_of', 'contains', 'at_least', 'below', 'is_empty', 'is_not_empty' );
+	const OPERATORS = array( 'is', 'is_not', 'one_of', 'contains', 'between', 'at_least', 'below', 'is_empty', 'is_not_empty' );
 	const MAX_RULES = 10;
 
 	/**
 	 * Format for AI apps.
 	 */
-	const GUIDE = 'Rules that must all hold for the step to run; otherwise it is skipped. Each is {"value":"triage.team","is":"is","to":"billing"}: value is a token without braces, and "is" is one of is, is_not, one_of (comma-separated), contains, at_least, below (numbers), is_empty, is_not_empty. A missing value only matches is_empty.';
+	const GUIDE = 'Rules that must all hold for the step to run; otherwise it is skipped. Each is {"value":"triage.team","is":"is","to":"billing"}: value is a token without braces, and "is" is one of is, is_not, one_of (comma-separated), contains, at_least, below (numbers), between (two numbers, comma-separated, both included), is_empty, is_not_empty. A missing value only matches is_empty. ' . Clock::GUIDE;
 
 	/**
 	 * Clean rules from user input.
@@ -61,11 +61,21 @@ class Conditions {
 			/* translators: %s: name of a value. */
 			return sprintf( __( 'the condition on "%s" has nothing to compare with.', 'jetpack-flow-pkg' ), $rule['value'] );
 		}
+		if ( Clock::has( $rule['value'] ) ) {
+			return Clock::problem( $rule );
+		}
+		if ( 'between' === $rule['is'] ) {
+			$ends = self::split( $rule['to'] );
+			if ( count( $ends ) !== 2 || array_filter( $ends, static fn( $end ) => ! is_numeric( $end ) ) || (float) $ends[0] > (float) $ends[1] ) {
+				/* translators: %s: name of a value. */
+				return sprintf( __( 'the condition on "%s" needs two numbers, the lower one first.', 'jetpack-flow-pkg' ), $rule['value'] );
+			}
+		}
 		if ( in_array( $rule['is'], array( 'at_least', 'below' ), true ) && ! is_numeric( $rule['to'] ) ) {
 			/* translators: %s: name of a value. */
 			return sprintf( __( 'the condition on "%s" needs a number.', 'jetpack-flow-pkg' ), $rule['value'] );
 		}
-		if ( in_array( $rule['is'], array( 'at_least', 'below' ), true ) && in_array( $rule['value'], $texts, true ) ) {
+		if ( in_array( $rule['is'], array( 'between', 'at_least', 'below' ), true ) && in_array( $rule['value'], $texts, true ) ) {
 			/* translators: %s: name of a value. */
 			return sprintf( __( '"%s" is not a number, so it cannot be compared with one.', 'jetpack-flow-pkg' ), $rule['value'] );
 		}
@@ -84,10 +94,17 @@ class Conditions {
 	 *
 	 * @param array[] $rules   Rules.
 	 * @param array   $payload Values of the run.
+	 * @param int     $now     Timestamp to compare times with; 0 for the time now.
 	 * @return array|null Null when the step may run.
 	 */
-	public static function unmet( $rules, $payload ) {
+	public static function unmet( $rules, $payload, $now = 0 ) {
 		foreach ( $rules as $rule ) {
+			if ( Clock::has( $rule['value'] ) ) {
+				if ( ! Clock::holds( $rule, $now ? $now : time() ) ) {
+					return $rule;
+				}
+				continue;
+			}
 			$value = $payload[ $rule['value'] ] ?? null;
 			if ( Items::is_selection( $value ) ) {
 				$value = $value['count'] ? $value['count'] : null;
@@ -127,6 +144,9 @@ class Conditions {
 				return is_numeric( $have ) && is_numeric( $want ) && (float) $have >= (float) $want;
 			case 'below':
 				return is_numeric( $have ) && is_numeric( $want ) && (float) $have < (float) $want;
+			case 'between':
+				$ends = self::split( $rule['to'] );
+				return count( $ends ) === 2 && is_numeric( $have ) && is_numeric( $ends[0] ) && is_numeric( $ends[1] ) && (float) $have >= (float) $ends[0] && (float) $have <= (float) $ends[1];
 			case 'is_not_empty':
 				return true;
 		}
@@ -159,7 +179,7 @@ class Conditions {
 	 * @param string $text Text.
 	 * @return string[]
 	 */
-	private static function split( $text ) {
+	public static function split( $text ) {
 		return array_values( array_filter( array_map( array( __CLASS__, 'fold' ), explode( ',', $text ) ), 'strlen' ) );
 	}
 }

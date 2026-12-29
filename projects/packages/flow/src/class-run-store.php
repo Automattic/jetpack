@@ -92,6 +92,7 @@ class Run_Store {
 						'log'       => array(),
 						'collected' => array(),
 						'waited'    => 0,
+						'clock'     => 0,
 					)
 				),
 			) + ( $about ? array( self::META_ABOUT => $about['kind'] . ':' . $about['id'] ) : array() ),
@@ -362,6 +363,7 @@ class Run_Store {
 					'log'       => array(),
 					'collected' => array(),
 					'waited'    => 0,
+					'clock'     => 0,
 				),
 				is_array( $data ) ? $data : array()
 			),
