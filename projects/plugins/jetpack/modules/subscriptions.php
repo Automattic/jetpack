@@ -703,6 +703,7 @@ class Jetpack_Subscriptions {
 				$result = 'disabled';
 				break;
 			case 'failed_subscription':
+				// Spam rejections share this code; staging sites arrive as 'disabled' instead.
 				$status = new Status();
 				$result = ( $status->is_private_site() || $status->is_coming_soon() ) ? 'disabled' : 'error';
 				break;

@@ -2378,32 +2378,24 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 				0,
 				$disabled_xml,
 				'disabled',
-				"This site can't accept your subscription.",
-				'Please try again',
 			),
 			'private site with failed_subscription'     => array(
 				'-1',
 				0,
 				$failed_subscription_xml,
 				'disabled',
-				"This site can't accept your subscription.",
-				'Please try again',
 			),
 			'coming soon site with failed_subscription' => array(
 				'1',
 				1,
 				$failed_subscription_xml,
 				'disabled',
-				"This site can't accept your subscription.",
-				'Please try again',
 			),
 			'public site with failed_subscription'      => array(
 				'1',
 				0,
 				$failed_subscription_xml,
 				'error',
-				'Oops! There was an error when subscribing. Please try again.',
-				"This site can't accept your subscription.",
 			),
 		);
 	}
@@ -2415,17 +2407,13 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 	 * @param int    $coming_soon        Stored wpcom_public_coming_soon option value.
 	 * @param string $xmlrpc_body        Stubbed XML-RPC system.multicall response body.
 	 * @param string $expected_subscribe Expected subscribe query arg in the redirect URL.
-	 * @param string $expected_message   Message that must appear in rendered status output.
-	 * @param string $unexpected_message Message that must not appear in rendered status output.
 	 */
 	#[DataProvider( 'provide_widget_submit_unavailable_responses' )]
-	public function test_widget_submit_disabled_and_private_site_errors(
+	public function test_widget_submit_maps_unavailable_responses(
 		$blog_public,
 		$coming_soon,
 		$xmlrpc_body,
-		$expected_subscribe,
-		$expected_message,
-		$unexpected_message
+		$expected_subscribe
 	) {
 		$this->go_to( '/' );
 
@@ -2436,18 +2424,6 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		update_option( 'wpcom_public_coming_soon', $coming_soon );
 		wp_cache_delete( 'alloptions', 'options' );
 		\Automattic\Jetpack\Status\Cache::clear();
-
-		set_transient(
-			Jetpack_Subscriber_Data::COUNTS_CACHE_KEY,
-			array(
-				'status' => 'success',
-				'value'  => array(
-					'total_subscribers' => 0,
-					'social_followers'  => 0,
-				),
-			),
-			HOUR_IN_SECONDS
-		);
 
 		$_REQUEST['_wpnonce'] = wp_create_nonce( 'blogsub_subscribe_12345' );
 		$_REQUEST['email']    = 'reader@example.com';
@@ -2492,8 +2468,52 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		$query = array();
 		parse_str( (string) wp_parse_url( $redirect_url, PHP_URL_QUERY ), $query );
 		$this->assertSame( $expected_subscribe, $query['subscribe'] ?? null );
+	}
 
-		$_GET['subscribe'] = $query['subscribe'];
+	/**
+	 * @return array
+	 */
+	public static function provide_widget_status_messages() {
+		return array(
+			'disabled status' => array(
+				'disabled',
+				"This site can't accept your subscription.",
+				'Please try again',
+			),
+			'error status'    => array(
+				'error',
+				'Oops! There was an error when subscribing. Please try again.',
+				"This site can't accept your subscription.",
+			),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_widget_status_messages
+	 *
+	 * @param string $subscribe_status   Value of the subscribe query parameter.
+	 * @param string $expected_message   Message that must appear in rendered status output.
+	 * @param string $unexpected_message Message that must not appear in rendered status output.
+	 */
+	#[DataProvider( 'provide_widget_status_messages' )]
+	public function test_render_widget_status_messages_for_unavailable_and_error(
+		$subscribe_status,
+		$expected_message,
+		$unexpected_message
+	) {
+		set_transient(
+			Jetpack_Subscriber_Data::COUNTS_CACHE_KEY,
+			array(
+				'status' => 'success',
+				'value'  => array(
+					'total_subscribers' => 0,
+					'social_followers'  => 0,
+				),
+			),
+			HOUR_IN_SECONDS
+		);
+
+		$_GET['subscribe'] = $subscribe_status;
 		ob_start();
 		Jetpack_Subscriptions_Widget::render_widget_status_messages( array() );
 		$output = html_entity_decode( ob_get_clean(), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
