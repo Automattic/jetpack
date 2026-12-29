@@ -62,6 +62,8 @@ A "Collect items" step (`Items::collect()`) selects posts, comments, form respon
 
 `Triggers\Jetpack_Checks` asks every hour for new threats, failed backups, downtime and traffic spikes, only for triggers an enabled flow uses. It should be replaced by events from WordPress.com. `Triggers\Jetpack_Events` handles social shares and blocked logins, which reach the site as they happen.
 
+`Triggers\User_Logins` starts a flow when someone logs in, for everyone or only for the chosen roles. It keeps the time, IP address and device in the run, as they are gone once the request ends. `{{device}}` only has names Flow knows, never the user agent itself, which anyone can write. Behind a proxy, `{{ip}}` is right only when Jetpack knows which header to trust.
+
 ## Jetpack payments and donations
 
 Checkout for Jetpack's payment blocks happens on WordPress.com, so the site gets no event. While a flow uses one of these triggers, `Triggers\Jetpack_Payments` reads the site's payments as the connection owner every hour and fires for what changed. Sites with over 2,000 payments get new ones and renewals from both ends of the list, but not ended subscriptions. PayPal buttons are not in that list.

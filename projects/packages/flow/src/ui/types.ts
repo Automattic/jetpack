@@ -13,6 +13,8 @@ export type FieldDef = {
 		| 'select'
 		| 'user'
 		| 'role'
+		/** Any number of roles, separated by commas. */
+		| 'roles'
 		| 'questions'
 		| 'query'
 		| 'plugin';

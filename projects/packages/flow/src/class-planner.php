@@ -134,6 +134,7 @@ class Planner {
 			. 'For a trigger with fields in parentheses, add "trigger_config":{"trigger_id":{"field":"value"}} to the flow. Pick the simplest schedule trigger that fits. '
 			. 'To start a flow at several times, list a schedule trigger once for each, with a number after the first: "schedule_weekly", "schedule_weekly-2"; schedule_hourly cannot repeat. '
 			. 'Set the category, tag or author of a trigger only when the request names one, written as in the request, and never with only_if instead. '
+			. 'Set the roles of ' . Triggers\User_Logins::TRIGGER . ' only when the request says whose logins count. '
 			. 'For content that a plugin or theme publishes, such as an event, use post_type_published if one of its post types fits, rather than "new: ", and give it a "name" in the language of the request. '
 			. 'To judge or route, add a decide step with a "name" and questions, then give later steps "only_if". Questions: ' . Decisions\Question::GUIDE . ' An answer is {{step_name.question_id}}, and a choice or score also has {{step_name.question_id_confidence}}. only_if is a list. ' . Conditions::GUIDE . ' Use continue_if with only_if to end the flow early. Exact facts, such as a token\'s value, need no decide step. '
 			. 'To do something later, such as a week after a purchase, add a wait step before it. '
@@ -655,6 +656,7 @@ class Planner {
 			'page_published'                      => array( 'new page' ),
 			Triggers\Jetpack_Checks::THREATS      => array( 'threat', 'malware', 'vulnerab', 'hacked' ),
 			Triggers\Jetpack_Checks::BACKUP       => array( 'backup' ),
+			Triggers\User_Logins::TRIGGER         => array( 'logs in', 'logged in', 'signs in', 'signed in', 'new login', 'new sign-in' ),
 			Triggers\Jetpack_Events::BLOCKED      => array( 'login', 'brute force' ),
 			Triggers\Jetpack_Events::SHARE_FAILED => array( 'sharing fail', 'share fail', 'fails to share' ),
 			Triggers\Jetpack_Events::SHARED       => array( 'post is shared', 'shared to' ),

@@ -186,6 +186,9 @@ class Schedules {
 	 * @return string|null Null when the field does not accept the value.
 	 */
 	public static function clean( $value, $field ) {
+		if ( 'roles' === $field['type'] ) {
+			return User_Logins::clean( $value );
+		}
 		$value = is_scalar( $value ) ? trim( (string) $value ) : '';
 		if ( in_array( $field['type'], array( 'text', 'user' ), true ) ) {
 			$value = mb_substr( sanitize_text_field( $value ), 0, 200 );

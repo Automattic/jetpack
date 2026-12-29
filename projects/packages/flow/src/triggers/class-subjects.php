@@ -46,6 +46,7 @@ class Subjects {
 		'comment_spam_caught'       => 'comment',
 		'review_posted'             => 'comment',
 		'user_registered'           => 'user',
+		User_Logins::TRIGGER        => 'user',
 		'sensei_course_enrolled'    => 'user',
 		'sensei_course_completed'   => 'user',
 		'sensei_lesson_completed'   => 'user',

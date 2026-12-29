@@ -18,7 +18,7 @@ import { actionOf, pickableActions, stepTitle, triggerOf } from '../shortcuts';
 import { ConditionsField, describeConditions } from './conditions-field';
 import { Palette } from './palette';
 import { ProductIcon } from './product-icon';
-import { optionsFor, StepFields } from './step-fields';
+import { optionsFor, splitRoles, StepFields } from './step-fields';
 import type { Focus } from '../focus';
 import type { Recipients } from '../prompt';
 import type { Catalog, CatalogItem, Flow, Option, Question, Step } from '../types';
@@ -157,12 +157,15 @@ const describeSettings = (
 		)
 		.map( field => {
 			const value = config[ field.name ];
-			const option = optionsFor( field, catalog )?.find( item => item.value === value );
+			const options = optionsFor( field, catalog );
+			const labels = ( field.type === 'roles' ? splitRoles( value ) : [ value ] ).map(
+				one => options?.find( item => item.value === one )?.label ?? one
+			);
 			return sprintf(
 				/* translators: 1: setting, such as Category. 2: its value. */
 				__( '%1$s: %2$s', 'jetpack-flow-pkg' ),
 				field.label,
-				option?.label ?? value
+				labels.join( ', ' )
 			);
 		} )
 		.join( ', ' );

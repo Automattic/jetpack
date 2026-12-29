@@ -115,6 +115,33 @@ class Privacy_Test extends BaseTestCase {
 	}
 
 	/**
+	 * A login keeps the IP address with the ID of the user, without their email.
+	 */
+	public function test_finds_runs_that_only_have_the_user_id() {
+		$user  = wp_insert_user(
+			array(
+				'user_login' => uniqid( 'ann' ),
+				'user_email' => self::ANN,
+				'user_pass'  => 'x',
+			)
+		);
+		$run   = self::save_run(
+			array(
+				'user_id' => $user,
+				'ip'      => '203.0.113.7',
+			),
+			Run_Store::FAILED
+		);
+		$other = self::save_run( array( 'user_id' => $user + 1 ), Run_Store::FAILED );
+
+		$this->assertContains( '203.0.113.7', array_column( $this->request( 'exporter', self::ANN )[0]['data'][0]['data'], 'value' ) );
+		$this->request( 'eraser', self::ANN );
+		$this->assertNull( get_post( $run ) );
+		$this->assertNotNull( get_post( $other ) );
+		wp_delete_user( $user );
+	}
+
+	/**
 	 * WordPress shows the values as HTML in the file it sends.
 	 */
 	public function test_export_shows_what_the_run_carried_as_text() {

@@ -11,6 +11,7 @@ use Automattic\Jetpack\Flow\Decisions\Question;
 use Automattic\Jetpack\Flow\Triggers\Post_Triggers;
 use Automattic\Jetpack\Flow\Triggers\Schedules;
 use Automattic\Jetpack\Flow\Triggers\Subjects;
+use Automattic\Jetpack\Flow\Triggers\User_Logins;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
@@ -42,6 +43,9 @@ class Flow_Check {
 			}
 			if ( '' === $problem ) {
 				$problem = Post_Triggers::problem( $id, $flow['trigger_config'][ $id ] ?? array() );
+			}
+			if ( '' === $problem ) {
+				$problem = User_Logins::problem( $id, $flow['trigger_config'][ $id ] ?? array() );
 			}
 			if ( '' !== $problem ) {
 				$missing[] = self::item( 0, '', $problem );
@@ -174,6 +178,7 @@ class Flow_Check {
 				$trigger = Catalog::trigger( $id, $triggers );
 				$parts[] = $trigger ? self::unavailable( $id, $trigger ) : self::gone( $id );
 				$parts[] = $flow['enabled'] ? Post_Triggers::problem( $id, $flow['trigger_config'][ $id ] ?? array() ) : '';
+				$parts[] = $flow['enabled'] ? User_Logins::problem( $id, $flow['trigger_config'][ $id ] ?? array() ) : '';
 			}
 			foreach ( $flow['steps'] as $step ) {
 				$action  = $actions[ $step['type'] ] ?? null;

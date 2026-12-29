@@ -10,6 +10,7 @@ namespace Automattic\Jetpack\Flow;
 use Automattic\Jetpack\Flow\Triggers\Normalizer;
 use Automattic\Jetpack\Flow\Triggers\Post_Triggers;
 use Automattic\Jetpack\Flow\Triggers\Subjects;
+use Automattic\Jetpack\Flow\Triggers\User_Logins;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
@@ -294,10 +295,11 @@ class Preview {
 					'intval',
 					get_users(
 						array(
-							'number'  => self::EXAMPLES,
-							'fields'  => 'ID',
-							'orderby' => 'registered',
-							'order'   => 'DESC',
+							'number'   => self::EXAMPLES,
+							'fields'   => 'ID',
+							'orderby'  => 'registered',
+							'order'    => 'DESC',
+							'role__in' => User_Logins::TRIGGER === $trigger ? User_Logins::roles( $config ) : array(),
 						)
 					)
 				);

@@ -171,7 +171,16 @@ class Privacy {
 		$text = substr( (string) wp_json_encode( trim( $email ), JSON_UNESCAPED_SLASHES ), 1, -1 );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Loading every run to look inside would take too much memory.
 		$ids = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT post_id FROM $wpdb->postmeta WHERE meta_key = %s AND meta_value LIKE %s ORDER BY post_id", Run_Store::META_DATA, '%' . $wpdb->esc_like( $text ) . '%' ) );
-		return array_map( 'intval', $ids );
+		$ids = array_map( 'intval', $ids );
+		// Runs about a user have only the ID, and perhaps what they logged in from.
+		$user = get_user_by( 'email', trim( $email ) );
+		if ( $user ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$about = $wpdb->get_col( $wpdb->prepare( "SELECT post_id FROM $wpdb->postmeta WHERE meta_key = %s AND meta_value = %s", Run_Store::META_ABOUT, 'user:' . $user->ID ) );
+			$ids   = array_unique( array_merge( $ids, array_map( 'intval', $about ) ) );
+			sort( $ids );
+		}
+		return $ids;
 	}
 
 	/**
@@ -182,6 +191,10 @@ class Privacy {
 	 * @return bool
 	 */
 	private static function is_about( $run, $email ) {
+		$user = get_user_by( 'email', trim( $email ) );
+		if ( $user && $run['data']['payload'] && 'user:' . $user->ID === $run['about'] ) {
+			return true;
+		}
 		return self::mentions( array( $run['data']['payload'], $run['data']['log'] ), $email );
 	}
 

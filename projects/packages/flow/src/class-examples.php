@@ -93,7 +93,10 @@ class Examples {
 		);
 		$wait     = static fn( $amount, $unit = 'days' ) => $step( 'wait', compact( 'amount', 'unit' ) );
 		$when     = static fn( $value, $is, $to ) => array( compact( 'value', 'is', 'to' ) );
-		$kept     = $step( 'continue_if', array(), $when( 'order_status', 'is', 'completed' ) );
+		/* translators: Keep the words in double braces as they are. */
+		$login  = array( 'message' => __( "New login to {{site_name}}\n{{name}} logged in on {{login_time}}.\n\nDevice: {{device}}\nIP address: {{ip}}\n\nIf this wasn't them, set a new password and log them out everywhere: {{edit_url}}", 'jetpack-flow-pkg' ) );
+		$admins = array( Triggers\User_Logins::TRIGGER => array( 'roles' => 'administrator' ) );
+		$kept   = $step( 'continue_if', array(), $when( 'order_status', 'is', 'completed' ) );
 
 		// Words in double braces, such as {{name}}, are replaced when a flow runs and must stay as they are.
 		$examples = array(
@@ -531,6 +534,20 @@ class Examples {
 					/* translators: Keep the words in double braces as they are. */
 					$email_me( __( 'Not shared on {{service}}: {{post_title}}', 'jetpack-flow-pkg' ), "{{error}}\n\n{{post_url}}" ),
 				),
+			),
+			'login-telegram'    => array(
+				'name'           => __( 'Get new logins on Telegram', 'jetpack-flow-pkg' ),
+				'category'       => 'site',
+				'triggers'       => array( Triggers\User_Logins::TRIGGER ),
+				'trigger_config' => $admins,
+				'steps'          => array( $step( 'telegram_send_message', $login ) ),
+			),
+			'login-slack'       => array(
+				'name'           => __( 'Get new logins in Slack', 'jetpack-flow-pkg' ),
+				'category'       => 'site',
+				'triggers'       => array( Triggers\User_Logins::TRIGGER ),
+				'trigger_config' => $admins,
+				'steps'          => array( $step( 'slack_send_message', $login ) ),
 			),
 			'login-attacks'     => array(
 				'name'     => __( 'Get a warning about login attacks', 'jetpack-flow-pkg' ),

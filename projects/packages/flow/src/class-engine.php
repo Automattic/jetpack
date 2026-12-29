@@ -190,7 +190,8 @@ class Engine {
 	public static function fire( $trigger_id, $payload = array(), $chain = null ) {
 		$payload = is_array( $payload ) ? $payload : array();
 		foreach ( Flow_Store::enabled_for( $trigger_id ) as $flow ) {
-			if ( Triggers\Post_Triggers::matches( $trigger_id, $flow['trigger_config'][ $trigger_id ] ?? array(), $payload ) ) {
+			$config = $flow['trigger_config'][ $trigger_id ] ?? array();
+			if ( Triggers\Post_Triggers::matches( $trigger_id, $config, $payload ) && Triggers\User_Logins::matches( $trigger_id, $config, $payload ) ) {
 				self::queue_flow( $flow, $trigger_id, $payload, $chain );
 			}
 		}
@@ -999,6 +1000,9 @@ class Engine {
 					return null;
 				}
 				return array( 'user_id' => $user->ID );
+
+			case Triggers\User_Logins::TRIGGER:
+				return Triggers\User_Logins::payload( $args );
 
 			case 'sensei_course_enrolled':
 			case 'sensei_course_completed':

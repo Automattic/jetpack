@@ -1,6 +1,15 @@
 import { __ } from '@wordpress/i18n';
 import { useNavigate } from '@wordpress/route';
-import { Button, Field, Input, Stack, Text, Textarea } from '@wordpress/ui';
+import {
+	Button,
+	CheckboxControl,
+	Field,
+	Fieldset,
+	Input,
+	Stack,
+	Text,
+	Textarea,
+} from '@wordpress/ui';
 import { fetchMetaFields, fetchPostTypes, fetchTerms } from '../api';
 import { noAutofill } from '../no-autofill';
 import { hasToken, quoteTokens } from '../tokens';
@@ -44,12 +53,56 @@ export const optionsFor = ( field: FieldDef, catalog: Catalog ) => {
 	if ( field.type === 'user' ) {
 		return catalog.users;
 	}
-	return field.type === 'role' ? catalog.roles : field.options;
+	return field.type === 'role' || field.type === 'roles' ? catalog.roles : field.options;
 };
+
+/** The roles in a setting that can hold several. */
+export const splitRoles = ( value: string ) => value.split( ',' ).filter( Boolean );
 
 /** A number without limits is one of an added service, which can also be a value from another step. */
 const inputType = ( { type, max }: FieldDef ) =>
 	type === 'url' || type === 'time' || ( type === 'number' && max ) ? type : 'text';
+
+/** Any number of roles, one checkbox for each. */
+function RolesField( {
+	field,
+	options,
+	value,
+	onChange,
+}: {
+	field: FieldDef;
+	options: Option[];
+	value: string;
+	onChange: ( value: string ) => void;
+} ) {
+	const chosen = splitRoles( value );
+	// A role that is gone still counts, so there must be a way to clear it.
+	const gone = chosen.filter( role => ! options.some( option => option.value === role ) );
+	return (
+		<Fieldset.Root>
+			<Fieldset.Legend>{ field.label }</Fieldset.Legend>
+			<Stack direction="column" gap="sm">
+				{ [ ...options, ...gone.map( role => ( { value: role, label: role } ) ) ].map(
+					( { value: role, label } ) => (
+						<CheckboxControl
+							key={ role }
+							label={ label }
+							checked={ chosen.includes( role ) }
+							onCheckedChange={ checked =>
+								onChange(
+									( checked ? [ ...chosen, role ] : chosen.filter( other => other !== role ) ).join(
+										','
+									)
+								)
+							}
+						/>
+					)
+				) }
+			</Stack>
+			{ field.help && <Fieldset.Description>{ field.help }</Fieldset.Description> }
+		</Fieldset.Root>
+	);
+}
 
 /** The settings of a trigger or action. */
 export function StepFields( { item, config, catalog, tokens, tokensNote, onChange }: Props ) {
@@ -192,6 +245,18 @@ export function StepFields( { item, config, catalog, tokens, tokensNote, onChang
 						return (
 							<QuestionsField
 								key={ field.name }
+								value={ value( field.name ) }
+								onChange={ next => set( field.name, next ) }
+							/>
+						);
+					}
+
+					if ( field.type === 'roles' ) {
+						return (
+							<RolesField
+								key={ field.name }
+								field={ field }
+								options={ catalog.roles }
 								value={ value( field.name ) }
 								onChange={ next => set( field.name, next ) }
 							/>

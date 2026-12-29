@@ -104,7 +104,7 @@ class Catalog {
 		$sensei_tokens = array( 'user_id', 'name', 'email', 'course_title', 'course_url' );
 
 		$triggers = array(
-			'post_published'            => array(
+			'post_published'              => array(
 				'label'       => __( 'New post published', 'jetpack-flow-pkg' ),
 				'description' => __( 'A post is published, or only one in a certain category, with a certain tag or by a certain author.', 'jetpack-flow-pkg' ),
 				'product'     => 'wordpress',
@@ -114,7 +114,7 @@ class Catalog {
 				'fields'      => Triggers\Post_Triggers::fields( 'post_published' ),
 				'available'   => true,
 			),
-			'page_published'            => array(
+			'page_published'              => array(
 				'label'       => __( 'New page published', 'jetpack-flow-pkg' ),
 				'description' => __( 'A page is published, or only one by a certain author.', 'jetpack-flow-pkg' ),
 				'product'     => 'wordpress',
@@ -124,7 +124,7 @@ class Catalog {
 				'fields'      => Triggers\Post_Triggers::fields( 'page_published' ),
 				'available'   => true,
 			),
-			'post_type_published'       => array(
+			'post_type_published'         => array(
 				'label'       => __( 'Custom post type published', 'jetpack-flow-pkg' ),
 				'description' => __( 'Something that a plugin or theme adds is published, such as an event or a recipe. Can be limited to a category, tag or author.', 'jetpack-flow-pkg' ),
 				'product'     => 'wordpress',
@@ -134,7 +134,7 @@ class Catalog {
 				'fields'      => Triggers\Post_Triggers::fields( 'post_type_published' ),
 				'available'   => true,
 			),
-			'post_pending'              => array(
+			'post_pending'                => array(
 				'label'       => __( 'Post sent for review', 'jetpack-flow-pkg' ),
 				'description' => __( 'Someone submits a post or page for review. {{post_type}} is post or page.', 'jetpack-flow-pkg' ),
 				'product'     => 'wordpress',
@@ -143,7 +143,7 @@ class Catalog {
 				'tokens'      => array_merge( array( 'post_type' ), $post_tokens ),
 				'available'   => true,
 			),
-			'user_registered'           => array(
+			'user_registered'             => array(
 				'label'       => __( 'New user added', 'jetpack-flow-pkg' ),
 				'description' => __( 'A new user account is created.', 'jetpack-flow-pkg' ),
 				'product'     => 'wordpress',
@@ -152,21 +152,31 @@ class Catalog {
 				'tokens'      => array( 'user_id', 'name', 'email', 'username' ),
 				'available'   => true,
 			),
-			'plugin_update_available'   => array(
+			Triggers\User_Logins::TRIGGER => array(
+				'label'       => __( 'User logs in', 'jetpack-flow-pkg' ),
+				'description' => __( 'Someone logs in to the site, or only someone with certain roles. {{device}} is their browser and system, and {{ip}} their internet address.', 'jetpack-flow-pkg' ),
+				'product'     => 'wordpress',
+				'hook'        => 'wp_login',
+				'args'        => 2,
+				'tokens'      => Triggers\User_Logins::TOKENS,
+				'fields'      => Triggers\User_Logins::fields(),
+				'available'   => true,
+			),
+			'plugin_update_available'     => array(
 				'label'       => __( 'Plugin update available', 'jetpack-flow-pkg' ),
 				'description' => __( 'WordPress finds a new version of an installed plugin.', 'jetpack-flow-pkg' ),
 				'product'     => 'wordpress',
 				'tokens'      => array( 'plugin', 'version' ),
 				'available'   => true,
 			),
-			'wp_update_available'       => array(
+			'wp_update_available'         => array(
 				'label'       => __( 'WordPress update available', 'jetpack-flow-pkg' ),
 				'description' => __( 'A new version of WordPress is available.', 'jetpack-flow-pkg' ),
 				'product'     => 'wordpress',
 				'tokens'      => array( 'version' ),
 				'available'   => true,
 			),
-			'comment_posted'            => array(
+			'comment_posted'              => array(
 				'label'       => __( 'New comment', 'jetpack-flow-pkg' ),
 				'description' => __( 'A visitor leaves a comment, other than a product review. {{comment_status}} is approved, or pending when it waits for you.', 'jetpack-flow-pkg' ),
 				'product'     => 'wordpress',
@@ -175,14 +185,14 @@ class Catalog {
 				'tokens'      => array( 'comment_id', 'name', 'email', 'website', 'message', 'comment_status', 'reply_to', 'post_id', 'post_title', 'post_url' ),
 				'available'   => true,
 			),
-			'inbound_event'             => array(
+			'inbound_event'               => array(
 				'label'       => __( 'Webhook', 'jetpack-flow-pkg' ),
 				'description' => __( 'Starts when another program sends a GET or POST request to a secret URL. The next steps can use every field you send.', 'jetpack-flow-pkg' ),
 				'product'     => 'wordpress',
 				'tokens'      => array( 'method' ),
 				'available'   => true,
 			),
-			'form_submitted'            => array(
+			'form_submitted'              => array(
 				'label'       => __( 'Form submitted', 'jetpack-flow-pkg' ),
 				'description' => __( 'Someone submits a Jetpack Form. {{all_fields}} holds every question and answer.', 'jetpack-flow-pkg' ),
 				'product'     => 'jetpack',
@@ -192,7 +202,7 @@ class Catalog {
 				'available'   => $jetpack_forms,
 				'requires'    => 'jetpack',
 			),
-			'newsletter_subscribed'     => array(
+			'newsletter_subscribed'       => array(
 				'label'       => __( 'New newsletter subscriber', 'jetpack-flow-pkg' ),
 				'description' => __( 'A visitor subscribes through a Jetpack Subscribe form.', 'jetpack-flow-pkg' ),
 				'product'     => 'jetpack',
@@ -202,7 +212,7 @@ class Catalog {
 				'available'   => $jetpack_news,
 				'requires'    => 'jetpack',
 			),
-			'podcast_episode_published' => array(
+			'podcast_episode_published'   => array(
 				'label'       => __( 'New podcast episode published', 'jetpack-flow-pkg' ),
 				'description' => __( 'A post is published in your Jetpack Podcast category.', 'jetpack-flow-pkg' ),
 				'product'     => 'jetpack',
@@ -212,7 +222,7 @@ class Catalog {
 				'available'   => $podcast,
 				'requires'    => 'jetpack',
 			),
-			'site_down'                 => array(
+			'site_down'                   => array(
 				'label'       => __( 'Site goes down', 'jetpack-flow-pkg' ),
 				'description' => __( 'An outside monitoring service reports downtime, by sending the event to the inbound URL shown on the dashboard. The site cannot notice this by itself.', 'jetpack-flow-pkg' ),
 				'product'     => 'jetpack',
@@ -220,7 +230,7 @@ class Catalog {
 				'available'   => true,
 				'inbound'     => true,
 			),
-			'form_spam_caught'          => array(
+			'form_spam_caught'            => array(
 				'label'       => __( 'Form submission held for spam', 'jetpack-flow-pkg' ),
 				'description' => __( 'Akismet flags a Jetpack Form submission as spam.', 'jetpack-flow-pkg' ),
 				'product'     => 'akismet',
@@ -230,7 +240,7 @@ class Catalog {
 				'available'   => $akismet && $jetpack_forms,
 				'requires'    => $akismet ? 'jetpack' : 'akismet',
 			),
-			'comment_spam_caught'       => array(
+			'comment_spam_caught'         => array(
 				'label'       => __( 'Comment held for spam', 'jetpack-flow-pkg' ),
 				'description' => __( 'Akismet flags a comment as spam.', 'jetpack-flow-pkg' ),
 				'product'     => 'akismet',
@@ -241,7 +251,7 @@ class Catalog {
 				'available'   => $akismet,
 				'requires'    => 'akismet',
 			),
-			'sensei_course_enrolled'    => array(
+			'sensei_course_enrolled'      => array(
 				'label'       => __( 'Learner enrolled in a course', 'jetpack-flow-pkg' ),
 				'description' => __( 'A learner starts a Sensei course.', 'jetpack-flow-pkg' ),
 				'product'     => 'sensei',
@@ -251,7 +261,7 @@ class Catalog {
 				'available'   => $sensei,
 				'requires'    => 'sensei-lms',
 			),
-			'sensei_course_completed'   => array(
+			'sensei_course_completed'     => array(
 				'label'       => __( 'Learner completes a course', 'jetpack-flow-pkg' ),
 				'description' => __( 'A learner finishes a Sensei course.', 'jetpack-flow-pkg' ),
 				'product'     => 'sensei',
@@ -261,7 +271,7 @@ class Catalog {
 				'available'   => $sensei,
 				'requires'    => 'sensei-lms',
 			),
-			'sensei_lesson_completed'   => array(
+			'sensei_lesson_completed'     => array(
 				'label'       => __( 'Learner completes a lesson', 'jetpack-flow-pkg' ),
 				'description' => __( 'A learner finishes a Sensei lesson.', 'jetpack-flow-pkg' ),
 				'product'     => 'sensei',
@@ -271,7 +281,7 @@ class Catalog {
 				'available'   => $sensei,
 				'requires'    => 'sensei-lms',
 			),
-			'payment_received'          => array(
+			'payment_received'            => array(
 				'label'       => __( 'Payment received', 'jetpack-flow-pkg' ),
 				'description' => __( 'A WooCommerce payment completes.', 'jetpack-flow-pkg' ),
 				'product'     => 'woocommerce',
@@ -281,7 +291,7 @@ class Catalog {
 				'available'   => $woo,
 				'requires'    => 'woocommerce',
 			),
-			'woo_product_purchased'     => array(
+			'woo_product_purchased'       => array(
 				'label'       => __( 'Product purchased', 'jetpack-flow-pkg' ),
 				'description' => __( 'A WooCommerce order is completed.', 'jetpack-flow-pkg' ),
 				'product'     => 'woocommerce',
@@ -291,7 +301,7 @@ class Catalog {
 				'available'   => $woo,
 				'requires'    => 'woocommerce',
 			),
-			'woo_new_order'             => array(
+			'woo_new_order'               => array(
 				'label'       => __( 'New WooCommerce order', 'jetpack-flow-pkg' ),
 				'description' => __( 'A WooCommerce order is placed.', 'jetpack-flow-pkg' ),
 				'product'     => 'woocommerce',
@@ -301,7 +311,7 @@ class Catalog {
 				'available'   => $woo,
 				'requires'    => 'woocommerce',
 			),
-			'product_published'         => array(
+			'product_published'           => array(
 				'label'       => __( 'New product published', 'jetpack-flow-pkg' ),
 				'description' => __( 'A WooCommerce product is published.', 'jetpack-flow-pkg' ),
 				'product'     => 'woocommerce',
@@ -311,7 +321,7 @@ class Catalog {
 				'available'   => $woo,
 				'requires'    => 'woocommerce',
 			),
-			'review_posted'             => array(
+			'review_posted'               => array(
 				'label'       => __( 'New product review', 'jetpack-flow-pkg' ),
 				'description' => __( 'A customer reviews a WooCommerce product. {{rating}} is 1 to 5. {{comment_status}} is approved, or pending when it waits for you.', 'jetpack-flow-pkg' ),
 				'product'     => 'woocommerce',
@@ -321,7 +331,7 @@ class Catalog {
 				'available'   => $woo,
 				'requires'    => 'woocommerce',
 			),
-			'crm_contact_created'       => array(
+			'crm_contact_created'         => array(
 				'label'       => __( 'New CRM contact', 'jetpack-flow-pkg' ),
 				'description' => __( 'A contact is added in Jetpack CRM.', 'jetpack-flow-pkg' ),
 				'product'     => 'crm',
@@ -404,6 +414,7 @@ class Catalog {
 			'post_published'               => __( 'blog, article, content', 'jetpack-flow-pkg' ),
 			'post_pending'                 => __( 'approval, moderation, draft, editorial', 'jetpack-flow-pkg' ),
 			'user_registered'              => __( 'signup, sign up, register, registration, member, account', 'jetpack-flow-pkg' ),
+			Triggers\User_Logins::TRIGGER  => __( 'login, log in, sign in, signin, security, new device, session, account', 'jetpack-flow-pkg' ),
 			'comment_posted'               => __( 'reply, discussion, feedback', 'jetpack-flow-pkg' ),
 			'form_submitted'               => __( 'contact, lead, enquiry, inquiry, response, survey, form submission, submit, message received', 'jetpack-flow-pkg' ),
 			'newsletter_subscribed'        => __( 'email, mailing list, follower, signup', 'jetpack-flow-pkg' ),
