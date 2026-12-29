@@ -1601,10 +1601,20 @@ function exclude_gated_comments_from_feed( $where, $query ) {
 	$limits   = apply_filters_ref_array( 'comment_feed_limits', array( 'LIMIT ' . (int) get_option( 'posts_per_rss' ), &$query ) );
 	$group_by = $group_by ? "GROUP BY $group_by" : '';
 	$order_by = $order_by ? "ORDER BY $order_by" : '';
-	// Adding the numbers up also covers a limit with an offset.
-	preg_match_all( '/\d+/', $limits, $numbers );
-	$limit     = array_sum( $numbers[0] ) ? (int) array_sum( $numbers[0] ) : 10;
-	$max_posts = $limit + 200;
+	$limits   = trim( (string) $limits );
+	if ( '' === $limits ) {
+		$limit = 1000;
+	} elseif ( preg_match_all( '/\d+/', $limits, $numbers ) ) {
+		// Adding the numbers up also covers a limit with an offset; clamp so MySQL's MAX_BIGINT form cannot overflow int.
+		$limit = (int) min( 1000, array_sum( array_map( 'floatval', $numbers[0] ) ) );
+	} else {
+		$limit = 10;
+	}
+	if ( 0 === $limit ) {
+		return "$where AND 0 = 1";
+	}
+	$max_posts  = $limit + 200;
+	$batch_size = $limit + 200;
 
 	// Only the SQL results are cached; access is still checked for the current reader below.
 	$last_changed = wp_cache_get_last_changed( 'comment' ) . ':' . wp_cache_get_last_changed( 'posts' );
@@ -1616,7 +1626,7 @@ function exclude_gated_comments_from_feed( $where, $query ) {
 	$visible = array();
 	// Each round skips the gated posts found so far. A few busy ones can take many rounds, many quiet ones reach $max_posts.
 	for ( $round = 0; $round < 10; $round++ ) {
-		$batch     = $round ? $max_posts : $limit;
+		$batch     = $round ? $batch_size : $limit;
 		$not_in    = $hidden ? " AND {$wpdb->comments}.comment_post_ID NOT IN (" . implode( ',', $hidden ) . ')' : '';
 		$sql       = "SELECT {$wpdb->comments}.comment_ID, {$wpdb->comments}.comment_post_ID FROM {$wpdb->comments} $join $where $not_in $group_by $order_by LIMIT $batch";
 		$cache_key = 'jetpack_gated_comment_feed:' . md5( $sql ) . ":$last_changed";
