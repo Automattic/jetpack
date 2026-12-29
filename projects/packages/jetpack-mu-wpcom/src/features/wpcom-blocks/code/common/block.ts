@@ -30,6 +30,7 @@ export interface Attributes {
 
 	showLineNumbers: boolean;
 	lineNumbersStartAt: number;
+	wrapLines: boolean;
 	filename: string;
 
 	style?: {

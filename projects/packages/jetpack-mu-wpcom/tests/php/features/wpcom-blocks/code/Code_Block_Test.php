@@ -44,4 +44,20 @@ class Code_Block_Test extends \WorDBless\BaseTestCase {
 		$result = Code_Block::register_block_type_args( $args, 'core/paragraph' );
 		$this->assertSame( $args, $result );
 	}
+
+	/**
+	 * Wrapping and line numbers each add a wrapper class, and must not overwrite each other.
+	 */
+	public function test_render_block_combines_wrapper_classes() {
+		$html = Code_Block::render_block(
+			array(
+				'tokenizedLines'  => array( array( array( 'YQ==' ) ) ),
+				'language'        => '',
+				'showLineNumbers' => true,
+				'wrapLines'       => true,
+			),
+			'<pre class="wp-block-code"><code>a</code></pre>'
+		);
+		$this->assertStringContainsString( 'show-line-numbers wrap-lines', $html );
+	}
 }
