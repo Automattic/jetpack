@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 import { useSearch } from '@wordpress/route';
 import { recordPageView } from '../data/page-views';
+import { recordEvent, recordViewOnce } from '../data/tracks';
+import { route as dashboardRoute } from '../route';
 import { resetHistory } from '../sections/history/store';
 import { SCAN_PATH, resetScan, setScan } from '../sections/scan/store';
 import { stage as Stage } from '../stage';
@@ -10,6 +12,7 @@ import type { ScanState } from '../sections/scan/types';
 
 jest.mock( '@wordpress/api-fetch', () => ( { __esModule: true, default: jest.fn() } ) );
 jest.mock( '../data/page-views', () => ( { recordPageView: jest.fn() } ) );
+jest.mock( '../data/tracks', () => ( { recordEvent: jest.fn(), recordViewOnce: jest.fn() } ) );
 const mockNavigate = jest.fn();
 jest.mock( '@wordpress/route', () => ( {
 	useSearch: jest.fn(),
@@ -83,6 +86,65 @@ describe( 'Protect dashboard stage', () => {
 		delete ( window as { JetpackScriptData?: object } ).JetpackScriptData;
 		resetScan();
 		resetHistory();
+	} );
+
+	it.each( [
+		[ 'Overview', {}, 'overview' ],
+		[ 'alert', { threats: '5' }, 'alert' ],
+		[ 'History', { tab: 'history', historyThreat: '5' }, 'overview' ],
+		[ 'threat', { threat: '5' }, 'overview' ],
+	] )(
+		'shows only the upgrade for Scan on %s without self-serve access',
+		async ( _name, search, location ) => {
+			window.jetpackProtectDashboard = {
+				scan: { hasPlan: false, upgradeOnly: true, url: '#business' },
+				history: { hasPlan: false },
+			};
+			mockUseSearch.mockReturnValue( search );
+			render( <Stage /> );
+
+			const link = await screen.findByRole( 'link', { name: 'Upgrade to Business' } );
+			expect( link ).toHaveAttribute( 'href', '#business' );
+			expect( screen.getByText( 'WordPress.com scans your site every day.' ) ).toBeVisible();
+			expect( screen.queryByRole( 'button', { name: 'Scan site' } ) ).not.toBeInTheDocument();
+			expect( screen.queryByRole( 'tab', { name: 'History' } ) ).not.toBeInTheDocument();
+			expect( screen.queryByText( 'Check for vulnerabilities every day' ) ).not.toBeInTheDocument();
+			expect( requestsTo( SCAN_PATH ) + requestsTo( HISTORY_PATH ) ).toBe( 0 );
+			expect( dashboardRoute.inspector( { search } ) ).toBe( false );
+			expect( recordViewOnce ).toHaveBeenCalledWith( 'jetpack_protect_scan_upgrade_view', {
+				location,
+			} );
+			await userEvent.click( link );
+			expect( recordEvent ).toHaveBeenCalledWith( 'jetpack_protect_scan_upgrade_click', {
+				location,
+			} );
+		}
+	);
+
+	it( 'replaces the daily check toggle on Settings with the same upgrade', async () => {
+		window.jetpackProtectDashboard = {
+			scan: { hasPlan: false, upgradeOnly: true, url: '#business' },
+		};
+		mockUseSearch.mockReturnValue( { tab: 'settings' } );
+		respond( '/jetpack/v4/protect-dashboard/settings', {} );
+		respond( '/jetpack/v4/waf', {} );
+		render( <Stage /> );
+
+		await expect(
+			screen.findByRole( 'link', { name: 'Upgrade to Business' } )
+		).resolves.toHaveAttribute( 'href', '#business' );
+		expect( screen.queryByText( 'Check for vulnerabilities every day' ) ).not.toBeInTheDocument();
+		expect( recordViewOnce ).toHaveBeenCalledWith( 'jetpack_protect_scan_upgrade_view', {
+			location: 'settings',
+		} );
+	} );
+
+	it( 'directs a non-buyer to the owner without a checkout link', () => {
+		window.jetpackProtectDashboard = { scan: { hasPlan: false, upgradeOnly: true, url: '' } };
+		mockUseSearch.mockReturnValue( {} );
+		render( <Stage /> );
+		expect( screen.getByText( /Ask the site owner to upgrade/ ) ).toBeVisible();
+		expect( screen.queryByRole( 'link', { name: 'Upgrade to Business' } ) ).not.toBeInTheDocument();
 	} );
 
 	it.each( [

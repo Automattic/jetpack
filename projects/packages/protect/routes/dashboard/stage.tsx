@@ -13,7 +13,7 @@ import { CLOSED_INSPECTOR } from './sections/inspector-params';
 import { REPORT_PARAM, parseThreatIds } from './sections/scan/group-threats';
 import HeaderScanButton from './sections/scan/header-scan-button';
 import ScanStartNotice from './sections/scan/scan-start-notice';
-import { useScanPolling } from './sections/scan/store';
+import { getScan, useScanPolling } from './sections/scan/store';
 import { ThreatFileViewer } from './sections/scan/threat-file';
 import ThreatReport from './sections/scan/threat-report';
 import './route.scss';
@@ -113,7 +113,7 @@ const Stage = () => {
 			: []
 	);
 	const tabValues = [ 'overview', ...sectionTabs.map( tab => tab.value ), 'settings' ];
-	const hasScan = Boolean( state.scan );
+	const hasScan = Boolean( state.scan ) && ! getScan()?.upgradeOnly;
 	const { activeTab, requestedSection, reportIds, showReport, pageViewSection } = resolveView(
 		search,
 		tabValues,
@@ -191,7 +191,7 @@ const Stage = () => {
 			// "Protect" is a product name and is not translated.
 			title="Protect"
 			ariaLabel="Protect"
-			actions={ state.scan ? <HeaderScanButton /> : undefined }
+			actions={ hasScan ? <HeaderScanButton /> : undefined }
 		>
 			<Tabs.Root value={ activeTab } onValueChange={ goTo }>
 				<div className="jp-admin-page-tabs jp-admin-page-tabs--minimal">
@@ -206,7 +206,7 @@ const Stage = () => {
 					</Tabs.List>
 				</div>
 				<div className="jp-protect-dashboard__body">
-					<ScanStartNotice />
+					{ hasScan && <ScanStartNotice /> }
 					<Tabs.Panel value="overview">
 						{ activeTab === 'overview' && <Overview { ...context } /> }
 					</Tabs.Panel>
@@ -222,7 +222,7 @@ const Stage = () => {
 					</Tabs.Panel>
 				</div>
 			</Tabs.Root>
-			<ThreatFileViewer />
+			{ hasScan && <ThreatFileViewer /> }
 		</AdminPage>
 	);
 };

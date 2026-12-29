@@ -313,6 +313,7 @@ export function useIsScanning(): boolean {
 	const { requestedAt } = useScanRequest();
 	return (
 		!! scan &&
+		! scan.upgradeOnly &&
 		! scan.error &&
 		( !! scan.scanning || isRequestedScanNotStarted( scan, requestedAt ) )
 	);

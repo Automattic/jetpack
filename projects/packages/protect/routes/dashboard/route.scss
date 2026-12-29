@@ -205,3 +205,28 @@ body.toplevel_page_jetpack-protect {
 		white-space: nowrap;
 	}
 }
+
+.jp-protect-scan-upgrade {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--wpds-dimension-gap-lg);
+
+	&__button {
+		flex: none;
+		max-inline-size: 45%;
+		block-size: auto;
+		white-space: normal;
+		text-align: center;
+	}
+
+	@media (max-width: 600px) {
+		flex-direction: column;
+		align-items: stretch;
+
+		&__button {
+			max-inline-size: none;
+			inline-size: 100%;
+		}
+	}
+}

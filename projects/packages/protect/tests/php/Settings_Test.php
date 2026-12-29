@@ -62,6 +62,7 @@ class Settings_Test extends BaseTestCase {
 		Constants::clear_constants();
 		remove_all_filters( 'jetpack_get_available_standalone_modules' );
 		remove_all_filters( 'jetpack_active_modules' );
+		remove_all_filters( 'jetpack_protect_dashboard_scan_upgrade_only' );
 		remove_all_filters( 'pre_http_request' );
 		remove_all_filters( 'jetpack_sso_match_by_email' );
 		delete_option( 'jetpack_sso_match_by_email' );
@@ -199,6 +200,28 @@ class Settings_Test extends BaseTestCase {
 
 		$this->assertFalse( get_option( 'jetpack_sso_require_two_step' ) );
 		$this->assertArrayNotHasKey( 'jetpack_sso_require_two_step', $result );
+	}
+
+	public function test_upgrade_only_hides_checks_and_rejects_a_mixed_patch_before_saving_anything() {
+		add_filter( 'jetpack_protect_dashboard_scan_upgrade_only', '__return_true' );
+		$checks = 'jetpack_protect_vulnerability_checks';
+		update_option( $checks, 1 );
+
+		$result = self::save(
+			array(
+				'protect' => true,
+				$checks   => false,
+			)
+		);
+
+		$this->assertInstanceOf( WP_Error::class, $result );
+		$this->assertSame( 403, $result->get_error_data()['status'] );
+		$this->assertSame( '1', (string) get_option( $checks ) );
+		$this->assertFalse( Settings::get_settings()['protect'] );
+
+		$saved = self::save( array( 'protect' => true ) );
+		$this->assertTrue( $saved['protect'] );
+		$this->assertArrayNotHasKey( $checks, $saved );
 	}
 
 	public function test_module_switches_on_and_off() {

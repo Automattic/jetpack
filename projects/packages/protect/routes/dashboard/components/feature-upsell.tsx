@@ -17,6 +17,33 @@ type Props = {
 };
 
 /**
+ * Show the benefits of upgrading in three columns, stacked on small screens.
+ *
+ * @param props          - Component props.
+ * @param props.features - Each feature's icon, name and description.
+ * @return The feature list.
+ */
+export function FeatureList( { features }: Pick< Props, 'features' > ) {
+	return (
+		<div className="jp-protect-feature-upsell__features">
+			{ features.map( ( [ icon, title, description ] ) => (
+				<Stack key={ title } direction="row" gap="sm" align="start">
+					<Icon icon={ icon } size={ 24 } className="jp-protect-feature-upsell__icon" />
+					<Stack direction="column" gap="xs">
+						<Text variant="body-md" className="jp-protect-feature-upsell__title">
+							{ title }
+						</Text>
+						<Text variant="body-sm" className="jp-protect-card__muted">
+							{ description }
+						</Text>
+					</Stack>
+				</Stack>
+			) ) }
+		</div>
+	);
+}
+
+/**
  * A card row selling an upgrade: a heading, the features it adds in columns, and a button.
  *
  * @param props            - Component props.
@@ -38,21 +65,7 @@ export default function FeatureUpsell( { heading, features, url, event, eventPro
 					{ heading }
 				</Text>
 				<div className="jp-protect-feature-upsell__body">
-					<div className="jp-protect-feature-upsell__features">
-						{ features.map( ( [ icon, title, description ] ) => (
-							<Stack key={ title } direction="row" gap="sm" align="start">
-								<Icon icon={ icon } size={ 24 } className="jp-protect-feature-upsell__icon" />
-								<Stack direction="column" gap="xs">
-									<Text variant="body-md" className="jp-protect-feature-upsell__title">
-										{ title }
-									</Text>
-									<Text variant="body-sm" className="jp-protect-card__muted">
-										{ description }
-									</Text>
-								</Stack>
-							</Stack>
-						) ) }
-					</div>
+					<FeatureList features={ features } />
 					<ButtonLink
 						href={ url }
 						size="compact"
