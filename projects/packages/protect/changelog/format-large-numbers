@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Format dashboard numbers, such as threat, plugin, and IP address counts, in the site language.

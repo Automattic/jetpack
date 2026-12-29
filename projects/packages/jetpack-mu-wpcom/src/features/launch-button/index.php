@@ -205,7 +205,7 @@ function wpcom_enqueue_launch_button_assets() {
 			'siteName'        => wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ),
 			'siteDomain'      => wp_parse_url( home_url(), PHP_URL_HOST ),
 			'sitePlan'        => $current_plan,
-			'hasCustomDomain' => function_exists( 'wpcom_site_has_feature' ) && wpcom_site_has_feature( 'custom-domain' ),
+			'hasCustomDomain' => wpcom_site_has_mapped_custom_domain(),
 			'isTrial'         => function_exists( 'wpcom_site_has_feature' ) && wpcom_site_has_feature( 'trial' ),
 			'usePublishCopy'  => wpcom_site_launch_uses_publish_copy(),
 		),

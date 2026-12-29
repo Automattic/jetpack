@@ -1,6 +1,7 @@
 /**
  * AI-suggested chapters, staged beside the creator's own until accepted.
  */
+import { formatNumber } from '@automattic/number-formatters';
 import { speak } from '@wordpress/a11y';
 import { Button } from '@wordpress/components';
 import { _n, sprintf, __ } from '@wordpress/i18n';
@@ -64,9 +65,9 @@ function reasonMessage( reason: string | undefined ): string {
  */
 function offerText( count: number ): string {
 	return sprintf(
-		/* translators: %d: number of suggested chapters. */
-		_n( '%d chapter suggested', '%d chapters suggested', count, 'jetpack-videopress-pkg' ),
-		count
+		/* translators: %s: number of suggested chapters. */
+		_n( '%s chapter suggested', '%s chapters suggested', count, 'jetpack-videopress-pkg' ),
+		formatNumber( count )
 	);
 }
 

@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Launch site: Show the pre-launch modal only to paid sites that have a custom domain, and never to trial sites.

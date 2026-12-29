@@ -1,3 +1,4 @@
+import { formatNumber } from '@automattic/number-formatters';
 import { DataViewsPicker } from '@wordpress/dataviews';
 import { useMemo, useRef, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
@@ -92,9 +93,9 @@ export default function AddVideosDialog( { onAdd, onClose }: Props ) {
 	// Separate statements so minification can't merge the two strings' calls.
 	const addLabel = __( 'Add videos', 'jetpack-videopress-pkg' );
 	const addCountLabel = sprintf(
-		/* translators: %d: number of videos selected. */
-		_n( 'Add %d video', 'Add %d videos', selection.length, 'jetpack-videopress-pkg' ),
-		selection.length
+		/* translators: %s: number of videos selected. */
+		_n( 'Add %s video', 'Add %s videos', selection.length, 'jetpack-videopress-pkg' ),
+		formatNumber( selection.length )
 	);
 
 	const actions = useMemo< ActionButton< LibraryItem >[] >(
