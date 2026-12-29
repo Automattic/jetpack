@@ -804,9 +804,10 @@ class Analytics {
 		if ( is_string( $title ) && '' !== $title ) {
 			self::$resolved_menu_title = $title;
 		} elseif ( Classic_Stats::is_retired() ) {
-			// No classic Stats menu is left to tell apart from. Same context as the classic menu,
-			// so locales keep its translation instead of the generic "Stats".
-			self::$resolved_menu_title = _x( 'Stats', 'product name shown in menu', 'jetpack-premium-analytics-pkg' );
+			// No classic Stats menu is left to tell apart from. Use the classic menu's context, and fall
+			// back to the generic string where a locale leaves that one as "Stats" or untranslated.
+			$label                     = _x( 'Stats', 'product name shown in menu', 'jetpack-premium-analytics-pkg' );
+			self::$resolved_menu_title = 'Stats' === $label ? __( 'Stats', 'jetpack-premium-analytics-pkg' ) : $label;
 		} else {
 			self::$resolved_menu_title = __( 'Stats v2', 'jetpack-premium-analytics-pkg' );
 		}
