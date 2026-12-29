@@ -205,6 +205,8 @@ export type SetupItem = {
 			instructions?: Integration[ 'instructions' ];
 	  }
 	| { kind: 'plugin'; plugin: PluginInfo }
+	/** An active Jetpack that is not connected, or whose module is off. */
+	| { kind: 'jetpack'; setup: 'connection' | 'module'; module: string }
 	| { kind: 'note'; url: string; link: string }
 );
 

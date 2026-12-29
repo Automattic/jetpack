@@ -8,7 +8,7 @@ import type { Catalog, Flow, Integration, PluginInfo, SetupItem } from './types'
 export type SetupStep = { key: string } & (
 	| { kind: 'half'; field: 'triggers' | 'steps'; question: string }
 	| { kind: 'plugin'; plugin: PluginInfo; labels: string[] }
-	| Extract< SetupItem, { kind: 'question' | 'note' } >
+	| Extract< SetupItem, { kind: 'question' | 'note' | 'jetpack' } >
 	| ( Extract< SetupItem, { kind: 'connect' } > & { integration: Integration } )
 );
 
@@ -142,6 +142,13 @@ export function useSetup( flow: Flow, catalog: Catalog | null ) {
 			if ( ! steps.some( ( { key: other } ) => other === pluginKey ) ) {
 				const label = target && catalog ? actionOf( target, catalog )?.label : '';
 				steps.unshift( { ...item, key: pluginKey, labels: label ? [ label ] : [] } );
+			}
+			continue;
+		}
+		if ( item.kind === 'jetpack' ) {
+			const jetpackKey = `jetpack:${ item.setup }:${ item.module }`;
+			if ( ! steps.some( ( { key: other } ) => other === jetpackKey ) ) {
+				steps.push( { ...item, key: jetpackKey } );
 			}
 			continue;
 		}

@@ -173,6 +173,13 @@ export const addService = ( service: { description: string } | { definition: obj
 export const deleteService = ( id: string ) =>
 	apiFetch( { path: `${ BASE }/services/${ id }`, method: 'DELETE' } );
 
+export const activateModule = ( module: string ) =>
+	apiFetch( {
+		path: `/jetpack/v4/module/${ module }/active`,
+		method: 'POST',
+		data: { active: true },
+	} );
+
 /** Install a missing plugin from WordPress.org, or activate an installed one. */
 export async function installAndActivate( file: string, status: string ) {
 	if ( status === 'missing' ) {

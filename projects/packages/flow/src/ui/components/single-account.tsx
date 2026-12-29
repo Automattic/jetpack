@@ -4,6 +4,7 @@ import { __ } from '@wordpress/i18n';
 import { AlertDialog, Button, Notice, Spinner, Stack, Text } from '@wordpress/ui';
 import { disconnectIntegration, fetchIntegrationStatus } from '../api';
 import type { Integration, IntegrationStatus } from '../types';
+import type { ReactNode } from 'react';
 
 /** Told whether a service has an account, each time that is known. */
 export type OnStatus = ( id: string, connected: boolean ) => void;
@@ -11,7 +12,7 @@ export type OnStatus = ( id: string, connected: boolean ) => void;
 export const errorText = ( error: unknown ) =>
 	( error as Error )?.message || __( 'Something went wrong. Try again.', 'jetpack-flow-pkg' );
 
-export const ErrorNotice = ( { children }: { children: string } ) => (
+export const ErrorNotice = ( { children }: { children: ReactNode } ) => (
 	<Notice.Root intent="error">
 		<Notice.Description>{ children }</Notice.Description>
 	</Notice.Root>

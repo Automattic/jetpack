@@ -112,6 +112,38 @@ class Setup_Guide_Test extends BaseTestCase {
 	}
 
 	/**
+	 * An active Jetpack is connected, or its module turned on, from the chat.
+	 */
+	public function test_sets_up_jetpack() {
+		$lacks  = array();
+		$filter = static function ( $actions ) use ( &$lacks ) {
+			$actions['shorten_urls'] = array_diff_key( $actions['shorten_urls'], array_flip( array( 'requires', 'hidden' ) ) );
+			$actions['shorten_urls'] = $lacks + $actions['shorten_urls'];
+			return $actions;
+		};
+		add_filter( 'jetpack_flow_actions', $filter );
+
+		$lacks = array(
+			'needs' => 'x',
+			'setup' => 'connection',
+		);
+		$todo  = self::todo( 'shorten_urls', array() );
+		$this->assertSame( array( array( 'jetpack', 'connection', '' ) ), array_map( static fn( $item ) => array( $item['kind'], $item['setup'], $item['module'] ), $todo ) );
+
+		$lacks = array(
+			'needs'  => 'x',
+			'setup'  => 'module',
+			'module' => 'shortlinks',
+		);
+		$todo  = self::todo( 'shorten_urls', array() );
+		$this->assertSame( array( array( 'jetpack', 'module', 'shortlinks' ) ), array_map( static fn( $item ) => array( $item['kind'], $item['setup'], $item['module'] ), $todo ) );
+
+		$lacks = array( 'available' => true );
+		$this->assertSame( 'question', self::todo( 'shorten_urls', array() )[0]['kind'] );
+		remove_filter( 'jetpack_flow_actions', $filter );
+	}
+
+	/**
 	 * Without triggers or steps there is nothing to set up yet.
 	 */
 	public function test_unfinished_flow() {

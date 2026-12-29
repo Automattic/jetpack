@@ -29,7 +29,7 @@ class Setup_Guide {
 	 * What is left to do, in the order to do it. Leaves out a trigger or action whose plugin is off, or that is missing, which the dashboard sees by itself.
 	 *
 	 * @param mixed $flow Raw flow, saved or not.
-	 * @return array<int,array{kind:string,step_id:string,message:string,field?:string,question?:string,instructions?:array[],service?:string,plugin?:array,url?:string,link?:string}>
+	 * @return array<int,array{kind:string,step_id:string,message:string,field?:string,question?:string,instructions?:array[],service?:string,plugin?:array,setup?:string,module?:string,url?:string,link?:string}>
 	 */
 	public static function steps( $flow ) {
 		$flow = Flow_Store::sanitize_one( $flow );
@@ -167,6 +167,9 @@ class Setup_Guide {
 		if ( ! empty( $action['plan_required'] ) ) {
 			return self::note( $step['id'], $item['message'], admin_url( 'admin.php?page=my-jetpack#/add-social' ), __( 'See plans', 'jetpack-flow-pkg' ) );
 		}
+		if ( ! $field && ! $action['available'] && ! empty( $action['setup'] ) ) {
+			return self::jetpack( $step, $action );
+		}
 		if ( ! $field && ! $action['available'] && ( 'decide' === $step['type'] || 0 === strpos( $step['type'], 'ai_' ) ) && AI::connect_url() ) {
 			return self::note( $step['id'], $item['message'], AI::connect_url(), __( 'Connect an AI provider', 'jetpack-flow-pkg' ) );
 		}
@@ -202,6 +205,28 @@ class Setup_Guide {
 			'service' => $service->id(),
 			/* translators: 1: action name, such as Send a Telegram message. 2: service name, such as Telegram. */
 			'message' => sprintf( __( '“%1$s” needs a %2$s account.', 'jetpack-flow-pkg' ), $action['label'], $service->label() ),
+		);
+	}
+
+	/**
+	 * What an active Jetpack lacks, which the chat can set up.
+	 *
+	 * @param array $step   Step.
+	 * @param array $action Its action, with `setup` as connection or module.
+	 * @return array
+	 */
+	private static function jetpack( $step, $action ) {
+		$message = 'module' === $action['setup']
+			/* translators: %s: action name, such as Shorten URLs. */
+			? __( '“%s” needs WP.me Shortlinks, a Jetpack feature that is off. Want me to turn it on now?', 'jetpack-flow-pkg' )
+			/* translators: %s: action name, such as Shorten URLs. */
+			: __( '“%s” needs Jetpack to be connected to WordPress.com. It is free and only takes a moment.', 'jetpack-flow-pkg' );
+		return array(
+			'kind'    => 'jetpack',
+			'step_id' => $step['id'],
+			'message' => sprintf( $message, $action['label'] ),
+			'setup'   => $action['setup'],
+			'module'  => $action['module'] ?? '',
 		);
 	}
 

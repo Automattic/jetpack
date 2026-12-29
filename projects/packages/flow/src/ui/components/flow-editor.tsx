@@ -3,6 +3,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { useNavigate } from '@wordpress/route';
 import { Button, Spinner, Stack, Text } from '@wordpress/ui';
 import {
+	activateModule,
 	fetchCatalog,
 	fetchFlow,
 	installAndActivate,
@@ -24,7 +25,7 @@ import { useSetup } from '../use-setup';
 import { Chat } from './chat';
 import { FlowCanvas } from './flow-canvas';
 import { FlowPage } from './flow-page';
-import { NextStep, pluginAnswer, pluginQuestion } from './next-step';
+import { canTurnOn, NextStep, turnOnAnswer, turnOnQuestion } from './next-step';
 import { PreviewDialog } from './preview-dialog';
 import { PromptBox } from './prompt-box';
 import { errorText } from './single-account';
@@ -32,7 +33,7 @@ import type { ChatMessage } from './chat';
 import type { Focus, FocusLabel } from '../focus';
 import type { Prompt, Suggestion } from '../prompt';
 import type { Catalog, Connection, Flow } from '../types';
-import type { SetupStep } from '../use-setup';
+import type { TurnOnStep } from './next-step';
 
 const blankFlow = (): Flow => ( {
 	id: null,
@@ -102,7 +103,7 @@ export function FlowEditor( { flowId, exampleId }: Props ) {
 	const [ isOn, setIsOn ] = useState( false );
 	// Whether the chat waits to hear if a saved flow should be on.
 	const [ asking, setAsking ] = useState( false );
-	// The plugin that is being installed, or could not be, by the key of its step.
+	// The plugin or module that is being turned on, or could not be, by the key of its step.
 	const [ install, setInstall ] = useState< { key: string; error?: string } | null >( null );
 	const autosave = useAutosave( flow, saved =>
 		setFlow( latest =>
@@ -276,15 +277,20 @@ export function FlowEditor( { flowId, exampleId }: Props ) {
 		say( 'assistant', sprintf( __( '%s is connected.', 'jetpack-flow-pkg' ), label ) );
 	};
 
-	const installPlugin = async (
-		step: Extract< SetupStep, { kind: 'plugin' } >,
-		isTyped = false
-	) => {
-		const { key, plugin } = step;
+	const jetpackConnected = () => {
+		refresh();
+		setGuided( true );
+		say( 'assistant', __( 'Jetpack is connected.', 'jetpack-flow-pkg' ) );
+	};
+
+	const turnOn = async ( step: TurnOnStep, isTyped = false ) => {
+		const { key } = step;
 		setInstall( { key } );
 		let failed = '';
 		try {
-			await installAndActivate( plugin.file, plugin.status );
+			await ( step.kind === 'plugin'
+				? installAndActivate( step.plugin.file, step.plugin.status )
+				: activateModule( step.module ) );
 		} catch ( e ) {
 			failed = errorText( e );
 		}
@@ -297,11 +303,16 @@ export function FlowEditor( { flowId, exampleId }: Props ) {
 		setInstall( null );
 		setGuided( true );
 		if ( ! isTyped ) {
-			say( 'assistant', pluginQuestion( step ) );
-			say( 'user', pluginAnswer( step ) );
+			say( 'assistant', turnOnQuestion( step ) );
+			say( 'user', turnOnAnswer( step ) );
 		}
-		/* translators: %s: plugin name. */
-		say( 'assistant', sprintf( __( '%s is ready.', 'jetpack-flow-pkg' ), plugin.name ) );
+		say(
+			'assistant',
+			step.kind === 'plugin'
+				? /* translators: %s: plugin name. */
+					sprintf( __( '%s is ready.', 'jetpack-flow-pkg' ), step.plugin.name )
+				: __( 'The Jetpack feature is on.', 'jetpack-flow-pkg' )
+		);
 	};
 
 	const fill = ( stepId: string, field: string, value: string ) => {
@@ -468,21 +479,26 @@ export function FlowEditor( { flowId, exampleId }: Props ) {
 			showPossible( asked );
 			return true;
 		}
-		if ( next?.kind === 'plugin' && ( saysYes( text ) || saysNo( text ) ) ) {
-			say( 'assistant', pluginQuestion( next ) );
+		if ( canTurnOn( next ) && ( saysYes( text ) || saysNo( text ) ) ) {
+			say( 'assistant', turnOnQuestion( next ) );
 			say( 'user', asked );
 			setPrompt( [] );
 			if ( saysYes( text ) ) {
-				installPlugin( next, true );
+				turnOn( next, true );
 			} else {
 				setup.skip( next.key );
 				say(
 					'assistant',
-					sprintf(
-						/* translators: %s: plugin name. */
-						__( 'OK. The flow cannot be enabled until %s is active.', 'jetpack-flow-pkg' ),
-						next.plugin.name
-					)
+					next.kind === 'plugin'
+						? sprintf(
+								/* translators: %s: plugin name. */
+								__( 'OK. The flow cannot be enabled until %s is active.', 'jetpack-flow-pkg' ),
+								next.plugin.name
+							)
+						: __(
+								'OK. The flow cannot be enabled until the Jetpack feature is on.',
+								'jetpack-flow-pkg'
+							)
 				);
 			}
 			return true;
@@ -740,7 +756,8 @@ export function FlowEditor( { flowId, exampleId }: Props ) {
 									catalog={ catalog }
 									installing={ install?.key === next.key && ! install.error }
 									installError={ install?.key === next.key ? ( install.error ?? '' ) : '' }
-									onInstall={ () => next.kind === 'plugin' && installPlugin( next ) }
+									onInstall={ () => canTurnOn( next ) && turnOn( next ) }
+									onJetpackConnected={ jetpackConnected }
 									onConnected={ connect }
 									onAnswer={ answer }
 									onShow={ show }

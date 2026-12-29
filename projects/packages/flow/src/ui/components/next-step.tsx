@@ -3,6 +3,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { Button, ButtonLink, Stack, Text } from '@wordpress/ui';
 import { actionOf } from '../shortcuts';
 import { ConnectionDialog } from './connection-dialog';
+import { JetpackConnection } from './jetpack-connection';
 import { SetupQuestion } from './setup-question';
 import { ErrorNotice, SingleAccount } from './single-account';
 import { TokenText } from './token-text';
@@ -15,10 +16,11 @@ type Props = {
 	count: number;
 	flow: Flow;
 	catalog: Catalog;
-	/** Whether the plugin of this step is being installed, and what went wrong before. */
+	/** Whether the plugin or module of this step is being turned on, and what went wrong before. */
 	installing: boolean;
 	installError: string;
 	onInstall: () => void;
+	onJetpackConnected: () => void;
 	/** The connection is only known for a service whose keys are on this site. */
 	onConnected: ( service: string, label: string, connection?: Connection ) => void;
 	onAnswer: ( stepId: string, field: string, value: string, label: string ) => void;
@@ -29,6 +31,13 @@ type Props = {
 };
 
 type PluginSetup = Extract< SetupStep, { kind: 'plugin' } >;
+
+/** What the chat can turn on by itself: a plugin, or a module of Jetpack. */
+export type TurnOnStep =
+	PluginSetup | ( Extract< SetupStep, { kind: 'jetpack' } > & { setup: 'module' } );
+
+export const canTurnOn = ( step?: SetupStep ): step is TurnOnStep =>
+	step?.kind === 'plugin' || ( step?.kind === 'jetpack' && step.setup === 'module' );
 
 function Skip( { disabled, onClick }: { disabled?: boolean; onClick: () => void } ) {
 	return (
@@ -44,8 +53,12 @@ function Skip( { disabled, onClick }: { disabled?: boolean; onClick: () => void 
 	);
 }
 
-/** What a flow needs a plugin for, and what is offered. */
-export function pluginQuestion( { plugin, labels }: PluginSetup ) {
+/** What a flow needs a plugin or module for, and what is offered. */
+export function turnOnQuestion( step: TurnOnStep ) {
+	if ( step.kind === 'jetpack' ) {
+		return step.message;
+	}
+	const { plugin, labels } = step;
 	const message =
 		plugin.status === 'inactive'
 			? /* translators: 1: list of trigger and action names, 2: plugin name. */
@@ -58,20 +71,21 @@ export function pluginQuestion( { plugin, labels }: PluginSetup ) {
 	return sprintf( message, labels.join( ', ' ), plugin.name );
 }
 
-export const pluginAnswer = ( { plugin }: PluginSetup ) =>
-	plugin.status === 'inactive'
+export function turnOnAnswer( step: TurnOnStep ) {
+	return step.kind === 'jetpack' || step.plugin.status === 'inactive'
 		? __( 'Activate now', 'jetpack-flow-pkg' )
 		: __( 'Install & activate now', 'jetpack-flow-pkg' );
+}
 
-/** Offers to install or activate a plugin. */
-function PluginStep( {
+/** Offers to install or activate a plugin, or to turn on a module. */
+function TurnOn( {
 	step,
 	busy,
 	error,
 	onInstall,
 	onSkip,
 }: {
-	step: PluginSetup;
+	step: TurnOnStep;
 	busy: boolean;
 	error: string;
 	onInstall: () => void;
@@ -79,11 +93,11 @@ function PluginStep( {
 } ) {
 	return (
 		<>
-			<Text>{ pluginQuestion( step ) }</Text>
+			<Text>{ turnOnQuestion( step ) }</Text>
 			{ error && <ErrorNotice>{ error }</ErrorNotice> }
 			<Stack gap="sm">
 				<Button size="compact" loading={ busy } disabled={ busy } onClick={ onInstall }>
-					{ pluginAnswer( step ) }
+					{ turnOnAnswer( step ) }
 				</Button>
 				<Skip disabled={ busy } onClick={ onSkip } />
 			</Stack>
@@ -148,6 +162,7 @@ export function NextStep( {
 	installing,
 	installError,
 	onInstall,
+	onJetpackConnected,
 	onConnected,
 	onAnswer,
 	onShow,
@@ -182,15 +197,25 @@ export function NextStep( {
 				</>
 			);
 		}
-		if ( step.kind === 'plugin' ) {
+		if ( canTurnOn( step ) ) {
 			return (
-				<PluginStep
+				<TurnOn
 					step={ step }
 					busy={ installing }
 					error={ installError }
 					onInstall={ onInstall }
 					onSkip={ onSkip }
 				/>
+			);
+		}
+		if ( step.kind === 'jetpack' ) {
+			return (
+				<>
+					<Text>{ step.message }</Text>
+					<JetpackConnection onConnected={ onJetpackConnected }>
+						<Skip onClick={ onSkip } />
+					</JetpackConnection>
+				</>
 			);
 		}
 		if ( step.kind === 'connect' ) {
