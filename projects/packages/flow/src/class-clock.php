@@ -93,6 +93,7 @@ class Clock {
 			/* translators: %s: name of a value. */
 			return sprintf( __( 'the condition on "%s" needs a start and an end.', 'jetpack-flow-pkg' ), $rule['value'] );
 		}
+		$to    = array_map( 'intval', $to );
 		$never = self::TIME === $rule['value'] && $to[0] === $to[1];
 		if ( self::DATE === $rule['value'] ) {
 			$never = self::is_yearly( $to[0] ) !== self::is_yearly( $to[1] ) || ( ! self::is_yearly( $to[0] ) && $to[0] > $to[1] );
@@ -113,6 +114,7 @@ class Clock {
 		if ( ! $to || in_array( null, $to, true ) ) {
 			return false;
 		}
+		$to   = array_map( 'intval', $to );
 		$have = static fn( $want ) => self::now( $rule['value'], $now, $want );
 		switch ( $rule['is'] ) {
 			case 'is':
