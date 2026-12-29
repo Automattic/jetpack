@@ -1597,6 +1597,13 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 
 		update_option( 'posts_per_rss', 1 );
 		$this->create_post_with_comment( 'subscribers' );
+		$public_post_id = self::factory()->post->create();
+		self::factory()->comment->create(
+			array(
+				'comment_post_ID'  => $public_post_id,
+				'comment_date_gmt' => gmdate( 'Y-m-d H:i:s', time() - HOUR_IN_SECONDS ),
+			)
+		);
 		$excluded_post_id = self::factory()->post->create();
 		self::factory()->comment->create(
 			array(
@@ -1615,7 +1622,62 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 			remove_filter( 'comment_feed_where', $exclude_post, 20 );
 		}
 
-		$this->assertSame( array(), $GLOBALS['wp_query']->comments );
+		$this->assertSame( array( (string) $public_post_id ), wp_list_pluck( $GLOBALS['wp_query']->comments, 'comment_post_ID' ) );
+	}
+
+	/**
+	 * A feed whose order and limit another plugin changes still gets the comments that plugin asked for.
+	 */
+	public function test_comment_feed_keeps_order_and_limit_set_by_later_filters() {
+		update_option( 'posts_per_rss', 1 );
+		$this->create_post_with_comment( 'subscribers' );
+		$public_post_id = self::factory()->post->create();
+		$comment_ids    = array();
+		foreach ( array( 4, 3, 2 ) as $hours_ago ) {
+			$comment_ids[] = (string) self::factory()->comment->create(
+				array(
+					'comment_post_ID'  => $public_post_id,
+					'comment_date_gmt' => gmdate( 'Y-m-d H:i:s', time() - $hours_ago * HOUR_IN_SECONDS ),
+				)
+			);
+		}
+		add_filter( 'comment_feed_orderby', static fn() => 'comment_date_gmt ASC' );
+		add_filter( 'comment_feed_limits', static fn() => 'LIMIT 2' );
+
+		$this->go_to( get_feed_link( 'comments_rss2' ) );
+
+		$this->assertSame( array_slice( $comment_ids, 0, 2 ), wp_list_pluck( $GLOBALS['wp_query']->comments, 'comment_ID' ) );
+	}
+
+	/**
+	 * With more gated posts than one request checks, the feed is shorter rather than filled with old comments.
+	 */
+	public function test_comment_feed_is_shorter_when_too_many_gated_posts_come_first() {
+		update_option( 'posts_per_rss', 2 );
+		$this->create_post_with_comment( 'subscribers' );
+		$public_post_id = self::factory()->post->create();
+		$comment_dates  = array(
+			array( $public_post_id, 1 ),
+			array( $public_post_id, 1000 ),
+			array( self::factory()->post->create(), 999 ),
+		);
+		foreach ( self::factory()->post->create_many( 205 ) as $index => $gated_post_id ) {
+			update_post_meta( $gated_post_id, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, 'subscribers' );
+			$comment_dates[] = array( $gated_post_id, $index + 2 );
+		}
+		$comment_ids = array();
+		foreach ( $comment_dates as list( $post_id, $minutes_ago ) ) {
+			$comment_ids[] = self::factory()->comment->create(
+				array(
+					'comment_post_ID'  => $post_id,
+					'comment_date_gmt' => gmdate( 'Y-m-d H:i:s', time() + HOUR_IN_SECONDS * 24 - $minutes_ago * MINUTE_IN_SECONDS ),
+				)
+			);
+		}
+
+		$this->go_to( get_feed_link( 'comments_rss2' ) );
+
+		$this->assertSame( array( (string) $comment_ids[0] ), wp_list_pluck( $GLOBALS['wp_query']->comments, 'comment_ID' ) );
 	}
 
 	/**
@@ -1651,7 +1713,7 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 
 		$probe_calls = 0;
 		$fail_probe  = static function ( $query ) use ( $wpdb, $fail_on_probe, &$probe_calls ) {
-			if ( str_starts_with( $query, "SELECT {$wpdb->comments}.comment_post_ID FROM {$wpdb->comments}" ) ) {
+			if ( str_starts_with( $query, "SELECT {$wpdb->comments}.comment_ID, {$wpdb->comments}.comment_post_ID FROM {$wpdb->comments}" ) ) {
 				++$probe_calls;
 				if ( $probe_calls === $fail_on_probe ) {
 					return 'SELECT 1 FROM nonexistent_jetpack_comment_feed_table';

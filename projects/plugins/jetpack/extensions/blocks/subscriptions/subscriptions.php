@@ -1592,68 +1592,65 @@ function exclude_gated_comments_from_feed( $where, $query ) {
 		return $post && ! Jetpack_Memberships::user_can_view_post( $post->ID ) ? "$where AND 0 = 1" : $where;
 	}
 
-	// Check post access in PHP; filtering postmeta in SQL causes full scans on large sites.
-	$group_by = $query->is_archive || $query->is_search ? "GROUP BY {$wpdb->comments}.comment_ID" : '';
-	$limit    = max( 1, (int) get_option( 'posts_per_rss' ) );
+	// Core applies these filters next, so the lookup finds the comments core would and core can fetch them by ID.
+	/** This filter is documented in core/src/wp-includes/class-wp-query.php */
+	$group_by = apply_filters_ref_array( 'comment_feed_groupby', array( $query->is_archive || $query->is_search ? "{$wpdb->comments}.comment_ID" : '', &$query ) );
+	/** This filter is documented in core/src/wp-includes/class-wp-query.php */
+	$order_by = apply_filters_ref_array( 'comment_feed_orderby', array( 'comment_date_gmt DESC', &$query ) );
+	/** This filter is documented in core/src/wp-includes/class-wp-query.php */
+	$limits   = apply_filters_ref_array( 'comment_feed_limits', array( 'LIMIT ' . (int) get_option( 'posts_per_rss' ), &$query ) );
+	$group_by = $group_by ? "GROUP BY $group_by" : '';
+	$order_by = $order_by ? "ORDER BY $order_by" : '';
+	// Adding the numbers up also covers a limit with an offset.
+	preg_match_all( '/\d+/', $limits, $numbers );
+	$limit     = array_sum( $numbers[0] ) ? (int) array_sum( $numbers[0] ) : 10;
+	$max_posts = $limit + 200;
 
 	// Only the SQL results are cached; access is still checked for the current reader below.
-	$last_changed = wp_cache_get_last_changed( 'comment' ) . ':' . wp_cache_get_last_changed( 'posts' ) . ':' . wp_cache_get_last_changed( 'terms' );
-	$checked      = array();
-	$hidden       = array();
-	$exhausted    = true;
-	$max_checked  = max( $limit, 200 );
+	$last_changed = wp_cache_get_last_changed( 'comment' ) . ':' . wp_cache_get_last_changed( 'posts' );
+	if ( $query->is_archive || $query->is_search || str_contains( $join, $wpdb->term_relationships ) ) {
+		$last_changed .= ':' . wp_cache_get_last_changed( 'terms' );
+	}
+	$checked = array();
+	$hidden  = array();
+	$visible = array();
+	// Each round skips the gated posts found so far. A few busy ones can take many rounds, many quiet ones reach $max_posts.
 	for ( $round = 0; $round < 10; $round++ ) {
-		$batch     = 0 === $round ? $limit : $limit + 100;
+		$batch     = $round ? $max_posts : $limit;
 		$not_in    = $hidden ? " AND {$wpdb->comments}.comment_post_ID NOT IN (" . implode( ',', $hidden ) . ')' : '';
-		$sql       = "SELECT {$wpdb->comments}.comment_post_ID FROM {$wpdb->comments} $join $where $not_in $group_by ORDER BY comment_date_gmt DESC LIMIT $batch";
+		$sql       = "SELECT {$wpdb->comments}.comment_ID, {$wpdb->comments}.comment_post_ID FROM {$wpdb->comments} $join $where $not_in $group_by $order_by LIMIT $batch";
 		$cache_key = 'jetpack_gated_comment_feed:' . md5( $sql ) . ":$last_changed";
 		$found     = wp_cache_get( $cache_key, 'comment-queries' );
 		if ( ! is_array( $found ) ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.NotPrepared -- The feed's own clauses, plus integer IDs.
-			$found = $wpdb->get_col( $sql );
-			// Fail closed on a failed query so unchecked gated comments are not passed to core.
+			$found = $wpdb->get_results( $sql );
+			// Keep only what earlier rounds checked, and don't cache the failure.
 			if ( '' !== $wpdb->last_error ) {
 				break;
 			}
+			$found = array_map( 'intval', array_column( $found, 'comment_post_ID', 'comment_ID' ) );
 			wp_cache_set( $cache_key, $found, 'comment-queries' );
 		}
-		$found_ints = array_map( 'intval', $found );
-		$post_ids   = array_diff( array_unique( $found_ints ), $checked );
-		if ( ! $post_ids ) {
-			$exhausted = false;
-			break;
-		}
 
-		$checked = array_merge( $checked, $post_ids );
-		_prime_post_caches( $post_ids, \Jetpack_Memberships_Paywall_Rules::is_enabled(), true );
-		$newly_hidden = array();
-		foreach ( $post_ids as $post_id ) {
-			if ( ! Jetpack_Memberships::user_can_view_post( $post_id ) ) {
-				$newly_hidden[] = $post_id;
+		_prime_post_caches( array_unique( $found ), \Jetpack_Memberships_Paywall_Rules::is_enabled(), true );
+		$visible = array();
+		foreach ( $found as $comment_id => $post_id ) {
+			$checked[ $post_id ] = true;
+			if ( Jetpack_Memberships::user_can_view_post( $post_id ) ) {
+				$visible[] = $comment_id;
+				if ( count( $visible ) >= $limit ) {
+					break;
+				}
+			} else {
+				$hidden[ $post_id ] = $post_id;
 			}
 		}
-		if ( ! $newly_hidden ) {
-			$exhausted = false;
-			break;
-		}
-		$hidden = array_merge( $hidden, $newly_hidden );
-		if ( count( $found_ints ) < $batch || count( array_diff( $found_ints, $hidden ) ) >= $limit ) {
-			$exhausted = false;
-			break;
-		}
-		if ( count( $checked ) >= $max_checked ) {
+		if ( count( $visible ) >= $limit || count( $found ) < $batch || count( $checked ) >= $max_posts ) {
 			break;
 		}
 	}
 
-	if ( $exhausted ) {
-		$allowed = array_diff( $checked, $hidden );
-		return $allowed
-			? $where . " AND {$wpdb->comments}.comment_post_ID IN (" . implode( ',', $allowed ) . ')'
-			: "$where AND 0 = 1";
-	}
-
-	return $hidden ? $where . " AND {$wpdb->comments}.comment_post_ID NOT IN (" . implode( ',', $hidden ) . ')' : $where;
+	return $visible ? "$where AND {$wpdb->comments}.comment_ID IN (" . implode( ',', $visible ) . ')' : "$where AND 0 = 1";
 }
 
 /**
