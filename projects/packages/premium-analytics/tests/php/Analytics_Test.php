@@ -816,19 +816,41 @@ class Analytics_Test extends TestCase {
 	}
 
 	/**
-	 * The retired-classic label shares the classic menu's translation context.
+	 * The retired-classic label prefers the classic menu's translation over the generic one.
+	 *
+	 * @dataProvider provide_menu_label_translations
+	 *
+	 * @param string $in_context Translation of the classic menu's context string.
+	 * @param string $generic    Translation of the generic "Stats" string.
+	 * @param string $expected   Expected menu label.
 	 */
-	public function test_register_admin_menu_translates_the_label_as_the_classic_menu() {
+	#[DataProvider( 'provide_menu_label_translations' )]
+	public function test_register_admin_menu_translates_the_label_as_the_classic_menu( $in_context, $generic, $expected ) {
 		add_filter( 'jetpack_feature_flag_enabled_' . Classic_Stats::RETIRED_FLAG, '__return_true' );
-		$translate = function ( $translation, $text, $context ) {
-			return 'product name shown in menu' === $context ? 'Statistiques' : $translation;
+		$translate_in_context = function ( $translation, $text, $context ) use ( $in_context ) {
+			return 'product name shown in menu' === $context ? $in_context : $translation;
 		};
-		add_filter( 'gettext_with_context_jetpack-premium-analytics-pkg', $translate, 10, 3 );
+		$translate_generic    = function ( $translation, $text ) use ( $generic ) {
+			return 'Stats' === $text ? $generic : $translation;
+		};
+		add_filter( 'gettext_with_context_jetpack-premium-analytics-pkg', $translate_in_context, 10, 3 );
+		add_filter( 'gettext_jetpack-premium-analytics-pkg', $translate_generic, 10, 2 );
 
 		$menu_item = $this->register_admin_menu_without_build();
-		remove_filter( 'gettext_with_context_jetpack-premium-analytics-pkg', $translate, 10 );
+		remove_filter( 'gettext_with_context_jetpack-premium-analytics-pkg', $translate_in_context, 10 );
+		remove_filter( 'gettext_jetpack-premium-analytics-pkg', $translate_generic, 10 );
 
-		$this->assertSame( 'Statistiques', $menu_item[0] ?? null );
+		$this->assertSame( $expected, $menu_item[0] ?? null );
+	}
+
+	/**
+	 * @return array<string, array{string, string, string}>
+	 */
+	public static function provide_menu_label_translations() {
+		return array(
+			'context translated'      => array( 'Statistiques', 'Stats', 'Statistiques' ),
+			'context left as "Stats"' => array( 'Stats', 'Statistik', 'Statistik' ),
+		);
 	}
 
 	/**
