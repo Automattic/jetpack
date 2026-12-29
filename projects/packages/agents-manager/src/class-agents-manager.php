@@ -191,6 +191,7 @@ class Agents_Manager {
 			'sectionName'     => apply_filters( 'agents_manager_section_name', $variant ),
 			'currentUser'     => $this->get_current_user_data(),
 			'site'            => $this->get_current_site(),
+			'hasGuidelines'   => self::has_guidelines_page(),
 		);
 
 		if ( null !== $script_version ) {
@@ -217,6 +218,19 @@ class Agents_Manager {
 			) . ';',
 			'before'
 		);
+	}
+
+	/**
+	 * Whether Settings → Guidelines exists for the current user.
+	 *
+	 * Checks Gutenberg's hook, not the menu, because network and user admin screens never build
+	 * the site's menu.
+	 *
+	 * @return bool
+	 */
+	private static function has_guidelines_page() {
+		return current_user_can( 'manage_options' )
+			&& false !== has_action( 'admin_menu', 'gutenberg_register_guidelines_settings_submenu' );
 	}
 
 	/**
