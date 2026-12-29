@@ -135,7 +135,7 @@ export function FlowEditor( { flowId, exampleId }: Props ) {
 			[
 				...( catalog?.triggers ?? [] ).map( item => ( { ...item, kind: 'trigger' as const } ) ),
 				...( catalog?.actions ?? [] ).map( item => ( { ...item, kind: 'action' as const } ) ),
-			].filter( item => ! only || item.kind === only ),
+			].filter( item => ! item.hidden && ( ! only || item.kind === only ) ),
 		[ catalog, only ]
 	);
 

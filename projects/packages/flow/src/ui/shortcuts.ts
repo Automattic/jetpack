@@ -6,10 +6,12 @@ import type { Catalog, CatalogItem, Flow, Step } from './types';
 
 /** Actions to pick from, each followed by its shortcuts. */
 export const pickableActions = ( { actions, shortcuts }: Catalog ): CatalogItem[] =>
-	actions.flatMap( action => [
-		action,
-		...shortcuts.filter( shortcut => shortcut.action === action.id ),
-	] );
+	actions
+		.filter( action => ! action.hidden )
+		.flatMap( action => [
+			action,
+			...shortcuts.filter( shortcut => shortcut.action === action.id ),
+		] );
 
 /** A trigger of a flow, under the name that the flow gives it, if any. */
 export function triggerOf( id: string, flow: Flow, catalog: Catalog ): CatalogItem | undefined {

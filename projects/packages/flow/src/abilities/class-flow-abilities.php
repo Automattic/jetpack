@@ -840,7 +840,7 @@ class Flow_Abilities extends Registrar {
 
 		$catalog = Catalog::for_rest();
 		$keep    = static function ( $item ) use ( $input, $search ) {
-			if ( ! empty( $input['product'] ) && ( $item['product'] ?? '' ) !== $input['product'] ) {
+			if ( ! empty( $item['hidden'] ) || ( ! empty( $input['product'] ) && ( $item['product'] ?? '' ) !== $input['product'] ) ) {
 				return false;
 			}
 			return '' === $search || false !== strpos( strtolower( $item['id'] . ' ' . $item['label'] . ' ' . ( $item['description'] ?? '' ) . ' ' . $item['keywords'] ), $search );

@@ -7,6 +7,7 @@
 
 namespace Automattic\Jetpack\Flow;
 
+use Automattic\Jetpack\Flow\Integrations\Short_Links;
 use Automattic\Jetpack\Modules;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -452,6 +453,7 @@ class Catalog {
 			'count'                        => __( 'number, how many, total, stats', 'jetpack-flow-pkg' ),
 			'collect_items'                => __( 'find, get, fetch, query, list, posts, pages, comments, reviews, products, form responses, subscribers, period, past week', 'jetpack-flow-pkg' ),
 			Post_Picker::ACTION            => __( 'choose, select, random, shuffle, rotate, evergreen, old posts, archive, queue, reshare, share again, repost', 'jetpack-flow-pkg' ),
+			Short_Links::ACTION            => __( 'short link, shortlink, shortener, wp.me, link, address, sms', 'jetpack-flow-pkg' ),
 			'akismet_check'                => __( 'spam', 'jetpack-flow-pkg' ),
 			'whatsapp_send_template'       => $chat,
 			'whatsapp_send_message'        => $chat,
@@ -1170,6 +1172,21 @@ class Catalog {
 				'outputs'     => array( Items::TOKEN, 'count' ),
 				'available'   => true,
 			),
+			Short_Links::ACTION      => array(
+				'label'       => __( 'Shorten URLs', 'jetpack-flow-pkg' ),
+				'description' => __( 'Replace links to your site\'s posts and pages with short wp.me links, for example before sending an SMS. Links to other sites stay as they are. Use {{short_text}} in the next step.', 'jetpack-flow-pkg' ),
+				'product'     => 'jetpack',
+				'fields'      => array(
+					$text(
+						'content',
+						__( 'Text or URL', 'jetpack-flow-pkg' ),
+						true,
+						'textarea',
+						array( 'question' => __( 'Which text or URL should be shortened?', 'jetpack-flow-pkg' ) )
+					),
+				),
+				'outputs'     => array( 'short_text' ),
+			) + Short_Links::status(),
 			Post_Picker::ACTION      => array(
 				'label'       => __( 'Pick a post', 'jetpack-flow-pkg' ),
 				'description' => __( 'Pick one of your published posts, for example to share it again. Use {{post_title}}, {{post_url}} and other values of the post in the next steps.', 'jetpack-flow-pkg' ),

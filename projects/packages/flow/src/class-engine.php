@@ -11,6 +11,7 @@ use Automattic\Jetpack\Flow\Connections\Integrations;
 use Automattic\Jetpack\Flow\Integrations\Form_Webhooks;
 use Automattic\Jetpack\Flow\Integrations\MailPoet_Integration;
 use Automattic\Jetpack\Flow\Integrations\Post_To_Url;
+use Automattic\Jetpack\Flow\Integrations\Short_Links;
 use Automattic\Jetpack\Flow\Integrations\Site_Actions;
 use Automattic\Jetpack\Flow\Triggers\Subjects;
 
@@ -531,6 +532,9 @@ class Engine {
 
 			case Post_Picker::ACTION:
 				return self::finish( Post_Picker::pick( $c ) );
+
+			case Short_Links::ACTION:
+				return self::finish( Short_Links::shorten( $c['content'] ?? '' ) );
 
 			case 'ai_summarize':
 			case 'ai_sentiment':

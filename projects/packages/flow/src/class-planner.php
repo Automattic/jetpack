@@ -109,6 +109,9 @@ class Planner {
 		}
 		$actions = '';
 		foreach ( Catalog::actions() as $id => $a ) {
+			if ( ! empty( $a['hidden'] ) ) {
+				continue;
+			}
 			$actions .= "\n" . $id . ': ' . $a['label'] . ' (' . self::describe_fields( $a['fields'] ) . ')' . ( empty( $a['outputs'] ) ? '' : ' -> ' . implode( ',', $a['outputs'] ) );
 		}
 

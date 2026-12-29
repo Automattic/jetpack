@@ -76,6 +76,8 @@ export type CatalogItem = {
 	description: string;
 	product: Product;
 	available: boolean;
+	/** Not offered, but a flow may still have it. */
+	hidden?: boolean;
 	requires: string;
 	/** ID of the service that runs the action or sends the event, if any. */
 	service?: string;

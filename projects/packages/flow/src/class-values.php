@@ -86,6 +86,7 @@ class Values {
 			'tag'              => __( 'Name of the tag that was added.', 'jetpack-flow-pkg' ),
 			'list_id'          => __( 'The service\'s ID of the mailing list or audience.', 'jetpack-flow-pkg' ),
 			'list_name'        => __( 'Name of the mailing list or audience, which may be empty.', 'jetpack-flow-pkg' ),
+			'short_text'       => __( 'The text with short wp.me links in place of long ones.', 'jetpack-flow-pkg' ),
 			'coupon_code'      => __( 'Code of the coupon that was made.', 'jetpack-flow-pkg' ),
 		);
 		$number = array(

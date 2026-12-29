@@ -65,6 +65,10 @@ A "Pick a post" step (`Post_Picker`) gives one published post to the steps after
 - The picked post replaces the one of the trigger for the rest of the run, also after a wait or a retry (`picked` in the run's data).
 - A preview shows what could be picked, without counting it.
 
+## Shortening links
+
+A "Shorten URLs" step (`Integrations\Short_Links`) gives `{{short_text}}`: the text with wp.me links in place of links to this site's own posts, pages and homepage. A wp.me link holds only the IDs of a site and a post, so other links, and those with a campaign or an anchor, stay as they are. It needs Jetpack, connected, with its WP.me Shortlinks module on, and is only offered where Jetpack is installed.
+
 ## Schedules
 
 `Triggers\Schedules` keeps one job per scheduled flow, at its next time in the site's timezone. A flow stores the settings of its triggers in `trigger_config`, by trigger ID. A flow that starts at several times has the same schedule again with a number, such as `schedule_weekly-2`; look triggers up with `Catalog::trigger()`, which knows them. The hourly maintenance plans jobs again when one was lost or the timezone changed.
