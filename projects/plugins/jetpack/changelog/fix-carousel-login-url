@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Carousel: Only add the login URL to the page when visitors must log in to comment.
