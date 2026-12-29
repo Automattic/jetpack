@@ -257,6 +257,11 @@ body.jetpack-flow {
 	max-inline-size: 10em;
 }
 
+.jetpack-flow-preview__field {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
 .jetpack-flow-error {
 	color: var(--wpds-color-foreground-content-error);
 }

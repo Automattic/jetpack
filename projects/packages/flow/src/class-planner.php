@@ -112,9 +112,15 @@ class Planner {
 			$actions .= "\n" . $id . ': ' . $a['label'] . ' (' . self::describe_fields( $a['fields'] ) . ')' . ( empty( $a['outputs'] ) ? '' : ' -> ' . implode( ',', $a['outputs'] ) );
 		}
 
+		$options = '';
+		foreach ( Values::all() as $name => $value ) {
+			$options .= $value['options'] ? "\n" . $name . ': ' . implode( ', ', array_column( $value['options'], 'value' ) ) : '';
+		}
+
 		return 'You design automations for a WordPress site in the form "when X happens, do Y". '
 			. 'Use ONLY these action IDs, with fields in parentheses:' . $actions . "\n"
 			. 'Use these trigger IDs, with tokens in brackets:' . $triggers . "\n"
+			. 'Compare these tokens only with their options, written like this:' . $options . "\n"
 			. 'If no trigger fits the event, use "new: " followed by the event and its plugin in English, such as "new: Ninja Forms form submitted"; its tokens are ' . implode( ', ', Triggers\Normalizer::tokens() ) . '. '
 			. 'Reply with JSON only, no prose, with exactly ONE flow (list several trigger IDs only when the request says "or"): {"flows":[{"name":"short title","triggers":["trigger_id"],"steps":[{"type":"action_id","config":{"field":"value"}}]}]}. '
 			. 'The request may name events and actions in any order, also the action first. Work out which event starts the flow, and put the steps in an order that works: a step comes after the ones whose results it reads. '

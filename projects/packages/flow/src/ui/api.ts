@@ -9,6 +9,7 @@ import type {
 	Integration,
 	IntegrationStatus,
 	Option,
+	Preview,
 	Run,
 	SetupItem,
 } from './types';
@@ -81,6 +82,10 @@ export const planFlow = (
 /** What a flow, saved or not, still needs before it can run. */
 export const fetchSetup = ( flow: Flow ) =>
 	apiFetch< SetupItem[] >( { path: `${ BASE }/setup`, method: 'POST', data: { flow } } );
+
+/** What a flow, saved or not, would do. Nothing is sent. */
+export const fetchPreview = ( flow: Flow ) =>
+	apiFetch< Preview >( { path: `${ BASE }/preview`, method: 'POST', data: { flow } } );
 
 /** Runs that match, without the data they carried. */
 export const fetchRuns = ( query: Record< string, string > ) =>

@@ -49,10 +49,11 @@ class Conditions {
 	 * What is wrong with a rule, if anything.
 	 *
 	 * @param array                  $rule    Rule.
-	 * @param array<string,string[]> $choices Possible answers of the choice questions in earlier steps, by token.
+	 * @param array<string,string[]> $choices Possible values by token, for those with a fixed set.
+	 * @param string[]               $texts   Tokens that are never a number.
 	 * @return string Empty when it can work.
 	 */
-	public static function problem( $rule, $choices ) {
+	public static function problem( $rule, $choices, $texts = array() ) {
 		if ( ! preg_match( '/^' . Engine::NAME . '$/', $rule['value'] ) || ! in_array( $rule['is'], self::OPERATORS, true ) ) {
 			return __( 'a condition is not complete.', 'jetpack-flow-pkg' );
 		}
@@ -63,6 +64,10 @@ class Conditions {
 		if ( in_array( $rule['is'], array( 'at_least', 'below' ), true ) && ! is_numeric( $rule['to'] ) ) {
 			/* translators: %s: name of a value. */
 			return sprintf( __( 'the condition on "%s" needs a number.', 'jetpack-flow-pkg' ), $rule['value'] );
+		}
+		if ( in_array( $rule['is'], array( 'at_least', 'below' ), true ) && in_array( $rule['value'], $texts, true ) ) {
+			/* translators: %s: name of a value. */
+			return sprintf( __( '"%s" is not a number, so it cannot be compared with one.', 'jetpack-flow-pkg' ), $rule['value'] );
 		}
 		if ( isset( $choices[ $rule['value'] ] ) && in_array( $rule['is'], array( 'is', 'is_not', 'one_of' ), true ) ) {
 			$unknown = array_diff( 'one_of' === $rule['is'] ? self::split( $rule['to'] ) : array( self::fold( $rule['to'] ) ), array_map( array( __CLASS__, 'fold' ), $choices[ $rule['value'] ] ) );

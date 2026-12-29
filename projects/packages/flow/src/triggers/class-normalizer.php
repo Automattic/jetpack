@@ -59,9 +59,10 @@ class Normalizer {
 	 * @param string $trigger Trigger ID.
 	 * @param array  $payload Token values.
 	 * @param array  $steps   Steps about to run.
+	 * @param bool   $ask     Whether AI may help. Without it, nothing is saved either.
 	 * @return array Payload.
 	 */
-	public static function normalize( $trigger, $payload, $steps ) {
+	public static function normalize( $trigger, $payload, $steps, $ask = true ) {
 		$labels = (array) ( $payload['_labels'] ?? array() );
 		unset( $payload['_labels'] );
 
@@ -87,7 +88,7 @@ class Normalizer {
 		}
 		$found = array_merge( $found, self::split_name( $found, $data ) );
 		$open  = array_keys( array_filter( $found, 'is_null' ) );
-		if ( $open && $data ) {
+		if ( $open && $data && $ask ) {
 			$found = array_merge( $found, self::by_map( $trigger, $open, $data, $labels ) );
 		}
 

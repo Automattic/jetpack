@@ -24,14 +24,14 @@ use WorDBless\BaseTestCase;
 class Flow_Abilities_Test extends BaseTestCase {
 
 	/**
-	 * Only deleting, sending and turning on what sends cannot be undone, and only the getters and trying out a decision are read-only.
+	 * Only deleting, sending and turning on what sends cannot be undone, and only the getters, previews and trying out a decision are read-only.
 	 */
 	public function test_annotations_match_what_each_ability_does() {
 		$abilities = Flow_Abilities::get_abilities();
 
 		foreach ( $abilities as $slug => $ability ) {
 			$annotations = $ability['meta']['annotations'];
-			$this->assertSame( (bool) preg_match( '~/(get-|decide$)~', $slug ), $annotations['readonly'], $slug );
+			$this->assertSame( (bool) preg_match( '~/(get-|preview-|decide$)~', $slug ), $annotations['readonly'], $slug );
 			$this->assertSame( (bool) preg_match( '~/(delete-|run-action$|turn-on-flow$)~', $slug ), $annotations['destructive'], $slug );
 			$this->assertTrue( $ability['meta']['mcp']['public'], $slug );
 			if ( empty( $ability['input_schema']['required'] ) && $annotations['readonly'] ) {
@@ -281,6 +281,43 @@ class Flow_Abilities_Test extends BaseTestCase {
 		$found = Flow_Abilities::get_flow_catalog( array( 'search' => 'webhook' ) );
 		$this->assertContains( 'webhook', array_column( $found['actions'], 'id' ) );
 		$this->assertNotContains( 'post_published', array_column( $found['triggers'], 'id' ) );
+	}
+
+	/**
+	 * An AI app can learn what a status may be, and show the person a flow before it is on.
+	 */
+	public function test_values_and_preview() {
+		require_once __DIR__ . '/stubs/wc-get-order.php';
+		$values = (array) Flow_Abilities::get_flow_catalog( array( 'search' => 'order' ) )['values'];
+		$this->assertContains( 'refunded', $values['order_status']['options'] );
+		$this->assertArrayNotHasKey( 'post_title', $values, 'Only values of what was found.' );
+
+		$user = wp_get_current_user();
+		$user->add_cap( 'edit_shop_orders' );
+		$GLOBALS['jetpack_flow_test_orders'] = array( 7 => array() );
+		$flow                                = Flow_Abilities::save_flow(
+			array(
+				'triggers' => array( 'woo_new_order' ),
+				'steps'    => array(
+					array(
+						'type'   => 'create_draft',
+						'config' => array( 'title' => 'Thank {{first_name}}' ),
+					),
+				),
+			)
+		);
+		$preview                             = Flow_Abilities::preview_flow(
+			array(
+				'id'    => $flow['id'],
+				'about' => 'order:7',
+			)
+		);
+		unset( $GLOBALS['jetpack_flow_test_orders'] );
+		$user->remove_cap( 'edit_shop_orders' );
+
+		$this->assertSame( 'Thank Ann', $preview['examples'][0]['steps'][0]['fields'][0]['value'] );
+		$this->assertNotEmpty( $preview['note'] );
+		$this->assertWPError( Flow_Abilities::preview_flow( array( 'id' => 999999 ) ) );
 	}
 
 	/**

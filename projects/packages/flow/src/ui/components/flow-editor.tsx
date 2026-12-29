@@ -25,6 +25,7 @@ import { Chat } from './chat';
 import { FlowCanvas } from './flow-canvas';
 import { FlowPage } from './flow-page';
 import { NextStep, pluginAnswer, pluginQuestion } from './next-step';
+import { PreviewDialog } from './preview-dialog';
 import { PromptBox } from './prompt-box';
 import { errorText } from './single-account';
 import type { ChatMessage } from './chat';
@@ -688,6 +689,7 @@ export function FlowEditor( { flowId, exampleId }: Props ) {
 						<Text variant="body-sm" role="status">
 							{ draftStatus[ autosave.status ] }
 						</Text>
+						{ catalog && isComplete( flow ) && <PreviewDialog flow={ flow } catalog={ catalog } /> }
 						{ !! flowId && (
 							<Button variant="outline" className="jetpack-flow-save" onClick={ leave }>
 								{ isOn ? __( 'Cancel', 'jetpack-flow-pkg' ) : __( 'Close', 'jetpack-flow-pkg' ) }

@@ -21,7 +21,7 @@ import { ProductIcon } from './product-icon';
 import { optionsFor, StepFields } from './step-fields';
 import type { Focus } from '../focus';
 import type { Recipients } from '../prompt';
-import type { Catalog, CatalogItem, Flow, Question, Step } from '../types';
+import type { Catalog, CatalogItem, Flow, Option, Question, Step } from '../types';
 import type { ReactNode } from 'react';
 
 type Props = {
@@ -77,14 +77,14 @@ const outputsOf = ( step: Step, catalog: Catalog ) => {
 };
 
 /** Options of the choices a step makes, by token. */
-const choicesOf = ( steps: Step[] ): Record< string, string[] > =>
+const choicesOf = ( steps: Step[] ): Record< string, Option[] > =>
 	Object.fromEntries(
 		steps.flatMap( step =>
 			questionsOf( step )
 				.filter( ( [ , { type } ] ) => type === 'choice' )
 				.map( ( [ id, { criteria } ] ) => [
 					`${ step.name }.${ id }`,
-					Object.keys( criteria ?? {} ),
+					Object.keys( criteria ?? {} ).map( value => ( { value, label: value } ) ),
 				] )
 		)
 	);
@@ -393,6 +393,14 @@ export function FlowCanvas( {
 	const triggerTokens = [ ...new Set( tokensByTrigger.flat() ) ];
 	const isAlwaysThere = ( token: string ) =>
 		tokensByTrigger.every( tokens => tokens.includes( token ) );
+	// Plugins and services may give a value of the same name another meaning.
+	const isOurs = flow.triggers.every( id => triggerOf( id, flow, catalog )?.described );
+	const values = isOurs ? catalog.values : {};
+	const optionsOfValues = Object.fromEntries(
+		Object.entries( values )
+			.filter( ( [ , { options } ] ) => options.length )
+			.map( ( [ name, { options } ] ) => [ name, options ] )
+	);
 	const tokensNote = triggerTokens.every( isAlwaysThere )
 		? undefined
 		: __(
@@ -546,7 +554,8 @@ export function FlowCanvas( {
 												<ConditionsField
 													conditions={ step.only_if ?? [] }
 													tokens={ tokens }
-													choices={ choicesOf( earlier ) }
+													choices={ { ...optionsOfValues, ...choicesOf( earlier ) } }
+													values={ values }
 													onChange={ conditions => change( { only_if: conditions } ) }
 												/>
 												<Stack justify="flex-end">

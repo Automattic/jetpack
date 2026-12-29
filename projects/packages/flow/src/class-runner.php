@@ -7,6 +7,8 @@
 
 namespace Automattic\Jetpack\Flow;
 
+use Automattic\Jetpack\Flow\Triggers\Subjects;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
@@ -96,7 +98,7 @@ class Runner {
 		// Only a step may give a value with a dot in its name, or outside data could pose as a decision.
 		$payload = array_filter( $payload, static fn( $name ) => false === strpos( (string) $name, '.' ), ARRAY_FILTER_USE_KEY );
 
-		$run_id = Run_Store::create( $flow, $trigger, $payload, array_merge( $chain, array( $flow['id'] ) ) );
+		$run_id = Run_Store::create( $flow, $trigger, self::without_copies( $trigger, $payload ), array_merge( $chain, array( $flow['id'] ) ) );
 		if ( is_wp_error( $run_id ) ) {
 			return $run_id;
 		}
@@ -204,20 +206,10 @@ class Runner {
 	 * @return void
 	 */
 	private static function run_steps( $run, $flow ) {
-		$steps     = $run['data']['steps'];
-		$collected = $run['data']['collected'];
-		if ( ! $run['data']['log'] ) {
-			$payload = Triggers\Normalizer::normalize( $run['data']['trigger'], array_merge( $run['data']['payload'], Engine::details( $run['data']['trigger'], $run['data']['payload'] ) ), $steps );
-			// Only a step may select items, or outside data could make a flow read the site's content.
-			$run['data'] = array_merge( $run['data'], array( 'payload' => Items::remove_selections( $payload ) ) );
-			Run_Store::save_data( $run['id'], $run['data'] );
-		}
-		$last = count( $run['data']['log'] ) - 1;
-		if ( 'waiting' === ( $run['data']['log'][ $last ]['status'] ?? '' ) ) {
-			$run['data']['log'][ $last ]['status'] = 'succeeded';
-			$run['data']                           = self::catch_up( $run['data'] );
-			Run_Store::save_data( $run['id'], $run['data'] );
-		}
+		$steps       = $run['data']['steps'];
+		$collected   = $run['data']['collected'];
+		$run['data'] = self::resume( $run['data'] );
+		self::save( $run );
 		while ( isset( $steps[ $run['data']['next'] ] ) ) {
 			$step  = $steps[ $run['data']['next'] ];
 			$unmet = Conditions::unmet( $step['only_if'] ?? array(), $run['data']['payload'] );
@@ -225,7 +217,7 @@ class Runner {
 				$stops                = 'continue_if' === $step['type'];
 				$run['data']['log'][] = array( 'message' => Conditions::describe( $unmet ) ) + self::log_entry( $step, $stops ? 'stopped' : 'skipped' );
 				$run['data']['next']  = $stops ? count( $steps ) : $run['data']['next'] + 1;
-				Run_Store::save_data( $run['id'], $run['data'] );
+				self::save( $run );
 				continue;
 			}
 			try {
@@ -242,7 +234,7 @@ class Runner {
 				}
 				$run['data']['log'][] = self::log_entry( $step, 'retrying', $result );
 				++$run['data']['retries'];
-				Run_Store::save_data( $run['id'], $run['data'] );
+				self::save( $run );
 				Run_Store::move( $run['id'], Run_Store::RUNNING, Run_Store::QUEUED );
 				Scheduler::once( time() + $delay, self::HOOK_RUN, array( $run['id'] ) );
 				return;
@@ -261,7 +253,7 @@ class Runner {
 			$run['data']['log'][]   = self::log_entry( $step, 'succeeded' ) + ( 'decide' === $step['type'] ? array( 'answers' => $result ) : array() );
 			$run['data']['retries'] = 0;
 			++$run['data']['next'];
-			Run_Store::save_data( $run['id'], $run['data'] );
+			self::save( $run );
 			// Refreshes the modified time, which is how maintain() tells slow runs from dead ones.
 			Run_Store::move( $run['id'], Run_Store::RUNNING, Run_Store::RUNNING );
 		}
@@ -269,34 +261,109 @@ class Runner {
 		self::keep_collected( $run );
 		// It is about visitors, and only a run that failed still needs it, to find out why.
 		$run['data'] = array_merge( $run['data'], array_fill_keys( array( 'payload', 'untrusted' ), array() ) );
-		Run_Store::save_data( $run['id'], $run['data'] );
+		self::save( $run );
 		Run_Store::move( $run['id'], Run_Store::RUNNING, Run_Store::SUCCEEDED );
 	}
 
 	/**
-	 * After a wait, read again what may have changed, and end the run if a `continue_if` before the wait no longer holds.
+	 * Get a run ready to go on, with values as they are now.
+	 *
+	 * @param array $data Run data.
+	 * @return array Run data, with no steps left if the run should end.
+	 */
+	private static function resume( $data ) {
+		$payload    = self::load( $data );
+		$last       = count( $data['log'] ) - 1;
+		$has_waited = 'waiting' === ( $data['log'][ $last ]['status'] ?? '' );
+		if ( $has_waited ) {
+			$data['log'][ $last ]['status'] = 'succeeded';
+		}
+		if ( null !== $payload ) {
+			$data['payload'] = $payload;
+			return $has_waited ? self::check_again( $data ) : $data;
+		}
+		if ( isset( $data['steps'][ $data['next'] ] ) ) {
+			$data['log'][] = array( 'message' => __( 'What this run was about is gone from the site.', 'jetpack-flow-pkg' ) ) + self::log_entry( $data['steps'][ $data['next'] ], 'stopped' );
+			$data['next']  = count( $data['steps'] );
+		}
+		return $data;
+	}
+
+	/**
+	 * Values for the steps: what the run stored, and what it is about as that is now.
+	 *
+	 * @param array $data Run data.
+	 * @return array|null Null when what the run is about is gone.
+	 */
+	private static function load( $data ) {
+		$trigger = $data['trigger'];
+		$payload = $data['payload'];
+		$about   = Subjects::of( $trigger, $payload );
+		$is_new  = ! $data['log'];
+		if ( ! $about && ! $is_new ) {
+			return $payload;
+		}
+		$fresh = $about ? Subjects::read( $about['kind'], $about['id'] ) : array();
+		if ( null === $fresh ) {
+			return null;
+		}
+		$untrusted = array_flip( $data['untrusted'] );
+		$source    = array_merge( $payload, array_diff_key( $fresh, $untrusted ) );
+		if ( ! $is_new ) {
+			// Standard fields are found among what the trigger gave, not what steps made since.
+			$source = array_diff_key( array_intersect_key( $source, $fresh + array_flip( Catalog::trigger_tokens( array( $trigger ) ) ) ), $untrusted );
+		}
+		// Only a step may select items, or outside data could make a flow read the site's content.
+		$found = Items::remove_selections( Triggers\Normalizer::normalize( $trigger, $source, $data['steps'] ) );
+		return $is_new ? $found : array_replace( $payload, array_diff_key( $found, $untrusted ) );
+	}
+
+	/**
+	 * Save a run, without what can be read again.
+	 *
+	 * @param array $run Run.
+	 * @return void
+	 */
+	private static function save( $run ) {
+		$run['data']['payload'] = self::without_copies( $run['data']['trigger'], $run['data']['payload'], $run['data']['untrusted'] );
+		Run_Store::save_data( $run['id'], $run['data'] );
+	}
+
+	/**
+	 * Values without those that load() finds again, so that a run keeps little personal data and none that is out of date.
+	 *
+	 * @param string   $trigger   Trigger ID.
+	 * @param array    $payload   Values.
+	 * @param string[] $untrusted Names of values that came from another service.
+	 * @return array
+	 */
+	private static function without_copies( $trigger, $payload, $untrusted = array() ) {
+		$about = Subjects::of( $trigger, $payload );
+		return $about ? array_diff_key( $payload, array_flip( array_diff( self::read_again( $about['kind'] ), $untrusted ) ) ) : $payload;
+	}
+
+	/**
+	 * Names of the values that load() finds again.
+	 *
+	 * @param string $kind What a run is about.
+	 * @return string[]
+	 */
+	private static function read_again( $kind ) {
+		return array_merge( Subjects::VALUES[ $kind ], Triggers\Normalizer::tokens() );
+	}
+
+	/**
+	 * After a wait, end the run if a `continue_if` before the wait no longer holds.
 	 *
 	 * @param array $data Run data.
 	 * @return array Run data.
 	 */
-	private static function catch_up( $data ) {
-		$fresh = Items::remove_selections( array_diff_key( Engine::details( $data['trigger'], $data['payload'] ), array_flip( $data['untrusted'] ) ) );
-		if ( ! $fresh ) {
-			return $data;
-		}
-		$payload = array_replace( $data['payload'], $fresh );
-		// These repeat other values, so they are made again.
-		$made = array_diff( array_intersect( array( 'amount', 'all_fields' ), array_keys( $payload ) ), $data['untrusted'] );
-		if ( $made ) {
-			$source  = array_intersect_key( $payload, array_flip( Catalog::trigger_tokens( array( $data['trigger'] ) ) ) );
-			$again   = Triggers\Normalizer::normalize( $data['trigger'], array_diff_key( $source, array_flip( $made ) ), array( array( 'config' => array( '{{' . implode( '}}{{', $made ) . '}}' ) ) ) );
-			$payload = array_replace( $payload, array_intersect_key( $again, array_flip( $made ) ) );
-		}
-		$data['payload'] = $payload;
-
+	private static function check_again( $data ) {
+		$about = Subjects::of( $data['trigger'], $data['payload'] );
+		// Other values did not change, or a later step gave them and the rule was not about that.
+		$names = $about ? array_diff( self::read_again( $about['kind'] ), $data['untrusted'] ) : array();
 		foreach ( array_slice( $data['steps'], 0, $data['next'] ) as $step ) {
-			// Other values did not change, or a later step gave them and the rule was not about that.
-			$rules = array_filter( 'continue_if' === $step['type'] ? $step['only_if'] ?? array() : array(), static fn( $rule ) => isset( $fresh[ $rule['value'] ] ) );
+			$rules = array_filter( 'continue_if' === $step['type'] ? $step['only_if'] ?? array() : array(), static fn( $rule ) => in_array( $rule['value'], $names, true ) );
 			$unmet = Conditions::unmet( $rules, $data['payload'] );
 			if ( $unmet ) {
 				$data['log'][] = array( 'message' => Conditions::describe( $unmet ) ) + self::log_entry( $step, 'stopped' );
@@ -326,7 +393,7 @@ class Runner {
 		$run['data']['waited']  = $until;
 		$run['data']['retries'] = 0;
 		++$run['data']['next'];
-		Run_Store::save_data( $run['id'], $run['data'] );
+		self::save( $run );
 		Run_Store::move( $run['id'], Run_Store::RUNNING, Run_Store::WAITING, $until );
 		Scheduler::once( $until, self::HOOK_RUN, array( $run['id'] ) );
 	}
@@ -391,7 +458,7 @@ class Runner {
 	 */
 	private static function fail( $run, $flow, $error, $step = array() ) {
 		$run['data']['log'][] = self::log_entry( $step, 'failed', $error );
-		Run_Store::save_data( $run['id'], $run['data'] );
+		self::save( $run );
 		Run_Store::move( $run['id'], Run_Store::RUNNING, Run_Store::FAILED );
 
 		/**

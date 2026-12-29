@@ -558,6 +558,43 @@ class Runner_Test extends BaseTestCase {
 	}
 
 	/**
+	 * A run about an order only keeps which order, so that nothing about the customer is stored twice or out of date.
+	 */
+	public function test_runs_keep_a_link_instead_of_copies() {
+		require_once __DIR__ . '/stubs/wc-get-order.php';
+		$probe = array(
+			'type'    => 'probe',
+			'only_if' => self::only_if( 'amount', 'is_not_empty', '' )['only_if'],
+		);
+		$flow  = $this->flow( array( $probe, $probe ) );
+		$reply = static function ( $result ) {
+			Engine::add_outputs( array( 'reply' => 'Hello' ) );
+			return $result;
+		};
+		add_filter( 'jetpack_flow_run_action_probe', $reply );
+
+		$GLOBALS['jetpack_flow_test_orders'] = array( 7 => array() );
+		$this->results                       = array( true, new \WP_Error( 'http_error', 'Busy', array( 'remote_status' => 503 ) ) );
+		$run_id                              = Engine::queue_flow( $flow, 'woo_new_order', array( 'order_id' => 7 ) );
+		Runner::run( $run_id );
+		$stored                              = get_post_meta( $run_id, Run_Store::META_DATA, true );
+		$GLOBALS['jetpack_flow_test_orders'] = array( 7 => array( 'billing_first_name' => 'Anna' ) );
+		Runner::run( $run_id );
+		unset( $GLOBALS['jetpack_flow_test_orders'] );
+
+		remove_filter( 'jetpack_flow_run_action_probe', $reply );
+
+		$this->assertStringNotContainsStringIgnoringCase( 'ann', $stored );
+		$this->assertStringContainsString( 'Hello', $stored, 'What a step made cannot be read again.' );
+		$this->assertSame( 'Anna', end( $this->calls )['payload']['first_name'] );
+		$this->assertSame( 'Hello', end( $this->calls )['payload']['reply'] );
+
+		$this->assertSame( Run_Store::SUCCEEDED, get_post_status( $run_id ) );
+		$this->assertSame( array( $run_id ), array_column( Run_Store::search( array( 'about' => 'order:7' ) )['runs'], 'id' ) );
+		$this->assertSame( 0, Run_Store::search( array( 'about' => 'order:70' ) )['total'] );
+	}
+
+	/**
 	 * A long wait must be planned right away, and maintenance must replace its job when that was lost.
 	 */
 	public function test_maintenance_replaces_lost_waits() {

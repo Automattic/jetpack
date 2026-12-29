@@ -10,6 +10,7 @@ namespace Automattic\Jetpack\Flow;
 use Automattic\Jetpack\Flow\Decisions\Question;
 use Automattic\Jetpack\Flow\Triggers\Post_Triggers;
 use Automattic\Jetpack\Flow\Triggers\Schedules;
+use Automattic\Jetpack\Flow\Triggers\Subjects;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
@@ -52,8 +53,12 @@ class Flow_Check {
 		if ( ! $flow['steps'] ) {
 			$missing[] = self::item( 0, 'steps', __( 'Add at least one action.', 'jetpack-flow-pkg' ) );
 		}
+		$values    = Values::of_triggers( $flow['triggers'] );
+		$described = Values::all();
+		$names     = self::names( $flow['triggers'] );
 		$given     = array();
-		$choices   = array();
+		$choices   = array_filter( array_map( static fn( $value ) => array_column( $value['options'], 'value' ), $values ) );
+		$texts     = array_keys( array_filter( $values, static fn( $value ) => 'number' !== $value['type'] ) );
 		$collected = false;
 		$untrusted = array();
 		$scheduled = $flow['triggers'] && ! array_filter( $flow['triggers'], static fn( $id ) => 0 !== strpos( $id, 'schedule_' ) );
@@ -64,7 +69,7 @@ class Flow_Check {
 				continue;
 			}
 			$type   = (string) $step['type'];
-			$fields = self::fields( $action, (array) $step['config'], $untrusted ) + self::conditions( $step, $given, $choices );
+			$fields = self::fields( $action, (array) $step['config'], $untrusted ) + self::conditions( $step, $given, $choices, $texts, $names );
 			foreach ( $collected ? array() : $action['fields'] ?? array() as $field ) {
 				$value = (string) ( $step['config'][ $field['name'] ] ?? '' );
 				// A schedule brings nothing to read but the time.
@@ -78,6 +83,16 @@ class Flow_Check {
 				$untrusted = array_merge( $untrusted, array_diff( $action['outputs'], Catalog::trigger_tokens( $flow['triggers'] ) ) );
 				foreach ( empty( $step['name'] ) ? array() : $action['outputs'] as $output ) {
 					$untrusted[] = $step['name'] . '.' . $output;
+				}
+			}
+			$names = $names ? array_merge( $names, $action['outputs'] ?? array() ) : array();
+			foreach ( in_array( $type, Engine::OWN_ACTIONS, true ) ? $action['outputs'] ?? array() : array() as $output ) {
+				$options = array_column( $described[ $output ]['options'] ?? array(), 'value' );
+				if ( $options ) {
+					$choices[ $output ] = $options;
+					if ( ! empty( $step['name'] ) ) {
+						$choices[ $step['name'] . '.' . $output ] = $options;
+					}
 				}
 			}
 			if ( ! empty( $step['name'] ) ) {
@@ -109,6 +124,21 @@ class Flow_Check {
 			}
 		}
 		return $missing;
+	}
+
+	/**
+	 * Every name without a dot that the steps can use, when that is certain.
+	 *
+	 * @param string[] $ids Trigger IDs.
+	 * @return string[] Empty when a trigger may give more than it lists.
+	 */
+	private static function names( $ids ) {
+		foreach ( $ids as $id ) {
+			if ( ! in_array( Subjects::TRIGGERS[ $id ] ?? '', array( 'order', 'product' ), true ) ) {
+				return array();
+			}
+		}
+		return $ids ? array_merge( array( 'site_name', 'site_url', Items::TOKEN ), Catalog::trigger_tokens( $ids ) ) : array();
 	}
 
 	/**
@@ -232,10 +262,12 @@ class Flow_Check {
 	 *
 	 * @param array                  $step    Step.
 	 * @param string[]               $given   Values with a dot that earlier steps give.
-	 * @param array<string,string[]> $choices Options of the choices among them.
+	 * @param array<string,string[]> $choices Possible values, for those with a fixed set.
+	 * @param string[]               $texts   Values that are never a number.
+	 * @param string[]               $names   All values without a dot, or empty when others are possible.
 	 * @return array<string,string> Message per field name.
 	 */
-	private static function conditions( $step, $given, $choices ) {
+	private static function conditions( $step, $given, $choices, $texts, $names ) {
 		$rules = $step['only_if'] ?? array();
 		if ( ! $rules && 'continue_if' === $step['type'] ) {
 			return array( 'only_if' => __( 'add at least one condition.', 'jetpack-flow-pkg' ) );
@@ -247,8 +279,14 @@ class Flow_Check {
 				return array( 'only_if' => sprintf( __( 'no earlier step gives "%1$s". Available: %2$s.', 'jetpack-flow-pkg' ), $name, $given ? implode( ', ', $given ) : '-' ) );
 			}
 		}
+		foreach ( $names ? array_merge( array_column( $rules, 'value' ), $used[1] ) : array() as $name ) {
+			if ( '' !== $name && false === strpos( $name, '.' ) && ! in_array( $name, $names, true ) ) {
+				/* translators: 1: name of a value. 2: list of names. */
+				return array( 'only_if' => sprintf( __( 'nothing gives "%1$s". Available: %2$s.', 'jetpack-flow-pkg' ), $name, implode( ', ', array_unique( $names ) ) ) );
+			}
+		}
 		foreach ( $rules as $rule ) {
-			$problem = Conditions::problem( $rule, $choices );
+			$problem = Conditions::problem( $rule, $choices, $texts );
 			if ( '' !== $problem ) {
 				return array( 'only_if' => $problem );
 			}
@@ -268,11 +306,8 @@ class Flow_Check {
 		$problems = array();
 		foreach ( $action['fields'] ?? array() as $field ) {
 			$name = $field['name'];
-			foreach ( $field['showIf'] ?? array() as $other => $needed ) {
-				$chosen = $config[ $other ] ?? array_column( $action['fields'], 'default', 'name' )[ $other ] ?? '';
-				if ( ! in_array( $chosen, (array) $needed, true ) ) {
-					continue 2;
-				}
+			if ( ! self::is_used( $field, $action, $config ) ) {
+				continue;
 			}
 			$value    = trim( (string) ( $config[ $name ] ?? '' ) );
 			$required = ! empty( $field['required'] ) || ( isset( $field['showIf'] ) && empty( $field['optional'] ) );
@@ -301,6 +336,24 @@ class Flow_Check {
 			}
 		}
 		return $problems;
+	}
+
+	/**
+	 * Whether a field counts with the other settings of its step.
+	 *
+	 * @param array $field  Field definition.
+	 * @param array $action Action.
+	 * @param array $config Step config.
+	 * @return bool
+	 */
+	public static function is_used( $field, $action, $config ) {
+		foreach ( $field['showIf'] ?? array() as $other => $needed ) {
+			$chosen = $config[ $other ] ?? array_column( $action['fields'], 'default', 'name' )[ $other ] ?? '';
+			if ( ! in_array( $chosen, (array) $needed, true ) ) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**

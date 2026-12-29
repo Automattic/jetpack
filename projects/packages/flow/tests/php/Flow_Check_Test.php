@@ -178,8 +178,9 @@ class Flow_Check_Test extends BaseTestCase {
 			)
 		);
 
-		$published = (array) Engine::payload( 'comment_posted', array( $first, 1 ) );
-		$waiting   = (array) Engine::payload( 'comment_posted', array( $reply, 0 ) );
+		wp_set_comment_status( $reply, 'hold' );
+		$published = (array) Triggers\Subjects::read( 'comment', $first );
+		$waiting   = (array) Triggers\Subjects::read( 'comment', $reply );
 
 		$this->assertSame( array( 'approved', '' ), array( $published['comment_status'], $published['reply_to'] ) );
 		$this->assertSame( array( 'pending', 'Bob: First!', 'https://ann.example.com' ), array( $waiting['comment_status'], $waiting['reply_to'], $waiting['website'] ) );

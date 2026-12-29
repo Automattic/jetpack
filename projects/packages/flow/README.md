@@ -18,7 +18,8 @@ A trigger only saves a run (`Run_Store`) and schedules it; `Runner` executes it 
 - There is no step that runs any ability, because it would need the owner's permissions. Add a step with its own fields instead.
 - Managing flows needs `manage_options`. Each action also needs the capability for doing the same by hand, such as `edit_posts` for a draft (`Permissions`). The person who last saved the flow must have it, both to switch the flow on and on every run. An action added with a filter can name one as `capability`.
 - A "Wait" step saves the run as `flow-waiting`, with the time it goes on as its modified date. The run then goes on with the steps it started with, or is cancelled if the flow is off by then. A step that collects before a wait counts as done, even if a later step fails.
-- After a wait, the values that `Engine::details()` gives, such as those of a WooCommerce order, are read again. A `continue_if` step before the wait that used one of them must still hold, or the run ends there. `order_status` and `later_orders` tell whether the order was kept and whether the customer has ordered again.
+- A run about an order, product, post, comment or user stores only which one (`Triggers\Subjects`), and reads its values each time it goes on. Values that cannot be looked up later, such as those of forms, webhooks and earlier steps, are stored. If what the run is about is deleted or in the trash by then, the run ends. The link stays on finished runs, so `Run_Store::search()` can find them with `about`, such as `order:421`.
+- After a wait, a `continue_if` step before the wait that used one of the values that were read again must still hold, or the run ends there. `order_status` and `later_orders` tell whether the order was kept and whether the customer has ordered again.
 - The first failure stops the run. Network errors, rate limits and server errors are retried after 1, 5 and 30 minutes. A request that timed out may have been received, so a retry can repeat it.
 - A flow never starts itself, directly or through other flows.
 - Deleting the plugin deletes flows, runs, connections, options and scheduled tasks (`Flow::uninstall()`). Name new options and transients `jetpack_flow_*` so that it finds them, and add new post types and tasks there. Deactivating keeps the data.
@@ -111,7 +112,11 @@ Every trigger offers `{{all_fields}}`: all its values, one per line with their n
 
 `{{first_name | fallback: 'there'}}` writes "there" when the value is empty. The fallback cannot hold braces. It is refused in fields marked `target`, where a missing recipient or ID must stop the step, and in the requests of added services. Values are filled in once, so a token or fallback that a visitor types stays text.
 
-WooCommerce orders give what `Triggers\Orders::TOKENS` lists. A guest's history (`customer_orders`, `customer_spent`, `last_order_date`, `later_orders`) is found by billing email, which anyone can type at checkout. Send it only to that `{{email}}` or to the shop, never to the `{{phone}}` of the order.
+`Values` describes each value: its type, what it means, its options, and whether outsiders write it. Describe new ones there. `Flow_Check` refuses a condition that can never hold, such as `order_status` is "complete", and names the options. Values of added services, webhooks and forms are not checked, because they may hold anything.
+
+`Preview` shows what a flow would do for recent real examples, in the editor and for AI apps (`jetpack-flow/preview-flow`). It must never send, save or ask AI anything. Seeing an example needs the same permission as seeing it elsewhere in WordPress, such as `edit_shop_orders`.
+
+WooCommerce orders give what `Triggers\Orders::VALUES` lists. A guest's history (`customer_orders`, `customer_spent`, `last_order_date`, `later_orders`) is found by billing email, which anyone can type at checkout. Send it only to that `{{email}}` or to the shop, never to the `{{phone}}` of the order.
 
 ## Decisions
 

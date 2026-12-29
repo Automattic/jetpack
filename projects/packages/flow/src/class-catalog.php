@@ -96,7 +96,7 @@ class Catalog {
 		$sensei        = class_exists( 'Sensei_Main' );
 
 		$form_tokens  = array( 'name', 'email', 'message', 'form_title', 'entry_id', 'entry_url' );
-		$order_tokens = Triggers\Orders::TOKENS;
+		$order_tokens = array_merge( array( 'order_id' ), Triggers\Orders::VALUES );
 		$page_tokens  = array( 'post_id', 'post_title', 'post_text', 'post_excerpt', 'post_url', 'edit_url', 'author_name', 'author_email' );
 		$post_tokens  = array_merge( $page_tokens, array( 'categories', 'tags' ) );
 		$spam_tokens  = array( 'comment_id', 'name', 'email', 'website', 'message', 'reply_to', 'post_id', 'post_title', 'post_url' );
@@ -337,6 +337,8 @@ class Catalog {
 		$triggers += Triggers\Jetpack_Checks::catalog();
 		$triggers += Triggers\Jetpack_Events::catalog();
 		$triggers += Triggers\Jetpack_Payments::catalog();
+		// Their values mean what Values says. Other plugins and services may use the same names for something else.
+		$triggers  = array_map( static fn( $trigger ) => $trigger + array( 'described' => true ), $triggers );
 		$triggers += Triggers\Custom_Triggers::catalog();
 		$triggers += Connections\Custom_Services::triggers();
 
@@ -1444,6 +1446,7 @@ class Catalog {
 			'triggers'  => $shape( self::triggers() ),
 			'actions'   => $shape( self::actions() ),
 			'shortcuts' => $shape( self::shortcuts() ),
+			'values'    => Values::all(),
 			'plugins'   => $plugins,
 		);
 	}

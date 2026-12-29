@@ -426,8 +426,8 @@ class Decisions_Test extends BaseTestCase {
 			)
 		);
 		$values = (array) Engine::payload( 'post_pending', array( 'pending', 'draft', $post ) );
-		$this->assertSame( "Tom & Ann\nFirst.\nSecond.", $values['post_text'] );
 		$this->assertSame( $post->ID, $values['post_id'] );
+		$this->assertSame( "Tom & Ann\nFirst.\nSecond.", ( (array) Triggers\Subjects::read( 'post', $post->ID ) )['post_text'] );
 		$this->assertNull( Engine::payload( 'post_pending', array( 'pending', 'pending', $post ) ) );
 		$this->assertNull( Engine::payload( 'post_pending', array( 'publish', 'pending', $post ) ) );
 	}
@@ -450,8 +450,10 @@ class Decisions_Test extends BaseTestCase {
 		);
 		add_comment_meta( $review, 'rating', 2 );
 
-		$values = (array) Engine::payload( 'review_posted', array( $review, 0 ) );
-		$this->assertSame( array( $review, 'Mug', 2, 'pending' ), array( $values['comment_id'], $values['product_name'], $values['rating'], $values['comment_status'] ) );
+		wp_set_comment_status( $review, 'hold' );
+		$this->assertSame( array( 'comment_id' => $review ), Engine::payload( 'review_posted', array( $review, 0 ) ) );
+		$values = (array) Triggers\Subjects::read( 'comment', $review );
+		$this->assertSame( array( 'Mug', 2, 'pending' ), array( $values['product_name'], $values['rating'], $values['comment_status'] ) );
 		$this->assertNull( Engine::payload( 'comment_posted', array( $review, 0 ) ) );
 	}
 }

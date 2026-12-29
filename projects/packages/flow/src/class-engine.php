@@ -12,6 +12,7 @@ use Automattic\Jetpack\Flow\Integrations\Form_Webhooks;
 use Automattic\Jetpack\Flow\Integrations\MailPoet_Integration;
 use Automattic\Jetpack\Flow\Integrations\Post_To_Url;
 use Automattic\Jetpack\Flow\Integrations\Site_Actions;
+use Automattic\Jetpack\Flow\Triggers\Subjects;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
@@ -479,7 +480,7 @@ class Engine {
 				}
 				self::$outputs = array(
 					'draft_id'  => $id,
-					'draft_url' => self::edit_url( $id ),
+					'draft_url' => Subjects::edit_url( $id ),
 				);
 				return true;
 
@@ -781,13 +782,13 @@ class Engine {
 	}
 
 	/**
-	 * Send the email action.
+	 * Addresses that the email action writes to.
 	 *
 	 * @param array $c       Config with tokens replaced.
 	 * @param array $payload Trigger payload.
-	 * @return true|\WP_Error
+	 * @return string[]
 	 */
-	private static function email( $c, $payload ) {
+	public static function recipients( $c, $payload ) {
 		$to = array();
 		switch ( $c['recipient_type'] ?? 'user' ) {
 			case 'user':
@@ -797,9 +798,7 @@ class Engine {
 				}
 				break;
 			case 'role':
-				foreach ( get_users( array( 'role' => sanitize_key( $c['role'] ?? '' ) ) ) as $user ) {
-					$to[] = $user->user_email;
-				}
+				$to = wp_list_pluck( get_users( array( 'role' => sanitize_key( $c['role'] ?? '' ) ) ), 'user_email' );
 				break;
 			case 'trigger_email':
 				$to[] = self::from_trigger( $payload, 'email' );
@@ -807,8 +806,18 @@ class Engine {
 			default:
 				$to[] = $c['email'] ?? '';
 		}
+		return array_values( array_unique( array_filter( $to, 'is_email' ) ) );
+	}
 
-		$to = array_values( array_unique( array_filter( $to, 'is_email' ) ) );
+	/**
+	 * Send the email action.
+	 *
+	 * @param array $c       Config with tokens replaced.
+	 * @param array $payload Trigger payload.
+	 * @return true|\WP_Error
+	 */
+	private static function email( $c, $payload ) {
+		$to = self::recipients( $c, $payload );
 		if ( ! $to ) {
 			return new \WP_Error( 'no_recipient', __( 'No valid recipient for the email.', 'jetpack-flow-pkg' ) );
 		}
@@ -850,74 +859,6 @@ class Engine {
 	}
 
 	/**
-	 * Values that are only complete once the request that fired the trigger is over, and may change during a wait.
-	 *
-	 * @param string $id      Trigger ID.
-	 * @param array  $payload Token values.
-	 * @return array More token values.
-	 */
-	public static function details( $id, $payload ) {
-		$names = static function ( $post_id, $taxonomy ) {
-			$terms = get_the_terms( $post_id, $taxonomy );
-			return is_array( $terms ) ? implode( ', ', wp_list_pluck( $terms, 'name' ) ) : '';
-		};
-		if ( in_array( $id, array( 'post_published', 'podcast_episode_published', 'post_pending' ), true ) && ! empty( $payload['post_id'] ) ) {
-			return array(
-				'categories' => $names( (int) $payload['post_id'], 'category' ),
-				'tags'       => $names( (int) $payload['post_id'], 'post_tag' ),
-			);
-		}
-		if ( Triggers\Post_Triggers::CUSTOM === $id && ! empty( $payload['post_id'] ) ) {
-			return array(
-				'categories' => implode( ', ', Triggers\Post_Triggers::terms_of( (int) $payload['post_id'], 'category' ) ),
-				'tags'       => implode( ', ', Triggers\Post_Triggers::terms_of( (int) $payload['post_id'], 'tag' ) ),
-			);
-		}
-		if ( in_array( $id, Triggers\Orders::TRIGGERS, true ) && ! empty( $payload['order_id'] ) ) {
-			return Triggers\Orders::read( (int) $payload['order_id'] );
-		}
-		if ( 'product_published' === $id && function_exists( 'wc_get_product' ) ) {
-			$product = wc_get_product( (int) ( $payload['product_id'] ?? 0 ) );
-			if ( $product ) {
-				return array(
-					'product_name' => $product->get_name(),
-					'product_text' => self::plain( $product->get_short_description() . "\n" . $product->get_description() ),
-					'price'        => $product->get_price(),
-					'currency'     => get_woocommerce_currency(),
-					'sku'          => $product->get_sku(),
-					'categories'   => $names( $product->get_id(), 'product_cat' ),
-					'product_url'  => get_permalink( $product->get_id() ),
-					'edit_url'     => self::edit_url( $product->get_id() ),
-				);
-			}
-		}
-		return array();
-	}
-
-	/**
-	 * Post content as plain text, for messages and for AI.
-	 *
-	 * @param string $content Content with blocks and shortcodes.
-	 * @return string
-	 */
-	private static function plain( $content ) {
-		// Ends of blocks become line breaks, or the last and first words of two paragraphs would join.
-		$content = preg_replace( '#</(p|h[1-6]|li|div|blockquote|td|figcaption)>|<br\s*/?>#i', "$0\n", strip_shortcodes( (string) $content ) );
-		$content = html_entity_decode( wp_strip_all_tags( (string) $content ), ENT_QUOTES, 'UTF-8' );
-		return mb_substr( trim( (string) preg_replace( '/\s*\n\s*/', "\n", $content ) ), 0, Decisions\Decision_Service::MAX_LENGTH );
-	}
-
-	/**
-	 * Where to edit a post. Unlike get_edit_post_link(), it does not depend on who is signed in.
-	 *
-	 * @param int $id Post ID.
-	 * @return string
-	 */
-	private static function edit_url( $id ) {
-		return admin_url( 'post.php?post=' . (int) $id . '&action=edit' );
-	}
-
-	/**
 	 * Every question of a form with its answer, one per line.
 	 *
 	 * @param array[] $fields Labels and values.
@@ -936,6 +877,8 @@ class Engine {
 
 	/**
 	 * Turn hook arguments into token values; null skips the event.
+	 *
+	 * What Subjects can look up is left out, as the run reads it when it starts, once everything is saved.
 	 *
 	 * @param string $id   Trigger ID.
 	 * @param array  $args Hook arguments.
@@ -981,7 +924,6 @@ class Engine {
 				if ( ! $order ) {
 					return null;
 				}
-				// WooCommerce saves the products of a new order after this hook, so details() reads the rest.
 				return array( 'order_id' => $order->get_id() );
 
 			case 'post_published':
@@ -1017,17 +959,9 @@ class Engine {
 						return null;
 					}
 				}
-				$author = get_userdata( $post->post_author );
 				return array(
-					'post_id'      => $post->ID,
-					'post_type'    => $post->post_type,
-					'post_title'   => get_the_title( $post ),
-					'post_text'    => self::plain( $post->post_content ),
-					'post_excerpt' => self::plain( $post->post_excerpt ),
-					'post_url'     => get_permalink( $post ),
-					'edit_url'     => self::edit_url( $post->ID ),
-					'author_name'  => $author ? $author->display_name : '',
-					'author_email' => $author ? $author->user_email : '',
+					'post_id'   => $post->ID,
+					'post_type' => $post->post_type,
 				);
 
 			case 'product_published':
@@ -1056,47 +990,14 @@ class Engine {
 				if ( 'comment_spam_caught' === $id && 'true' !== get_comment_meta( $comment->comment_ID, 'akismet_result', true ) ) {
 					return null;
 				}
-				$parent = $comment->comment_parent ? get_comment( (int) $comment->comment_parent ) : null;
-				$known  = array(
-					'1'    => 'approved',
-					'spam' => 'spam',
-				);
-				$about  = 'review_posted' === $id
-					? array(
-						'product_id'   => (int) $comment->comment_post_ID,
-						'product_name' => get_the_title( $comment->comment_post_ID ),
-						'product_url'  => get_permalink( $comment->comment_post_ID ),
-						// WooCommerce saves it earlier on the same hook.
-						'rating'       => (int) get_comment_meta( $comment->comment_ID, 'rating', true ),
-					)
-					: array(
-						'post_id'    => (int) $comment->comment_post_ID,
-						'post_title' => get_the_title( $comment->comment_post_ID ),
-						'post_url'   => get_permalink( $comment->comment_post_ID ),
-					);
-				return array(
-					'comment_id'     => (int) $comment->comment_ID,
-					'name'           => $comment->comment_author,
-					'email'          => $comment->comment_author_email,
-					'website'        => $comment->comment_author_url,
-					'message'        => $comment->comment_content,
-					'comment_status' => $known[ $status ] ?? 'pending',
-					'reply_to'       => $parent ? $parent->comment_author . ': ' . wp_trim_words( $parent->comment_content, 20 ) : '',
-				) + $about;
+				return array( 'comment_id' => (int) $comment->comment_ID );
 
 			case 'user_registered':
 				$user = get_userdata( $args[0] ?? 0 );
 				if ( ! $user ) {
 					return null;
 				}
-				return array(
-					'user_id'    => $user->ID,
-					'name'       => $user->display_name,
-					'first_name' => $user->first_name,
-					'last_name'  => $user->last_name,
-					'email'      => $user->user_email,
-					'username'   => $user->user_login,
-				);
+				return array( 'user_id' => $user->ID );
 
 			case 'sensei_course_enrolled':
 			case 'sensei_course_completed':
@@ -1106,11 +1007,7 @@ class Engine {
 				if ( ! $user || ! $post ) {
 					return null;
 				}
-				$values = array(
-					'user_id' => $user->ID,
-					'name'    => $user->display_name,
-					'email'   => $user->user_email,
-				);
+				$values = array( 'user_id' => $user->ID );
 				if ( 'sensei_lesson_completed' === $id ) {
 					return $values + array(
 						'lesson_title' => get_the_title( $post ),

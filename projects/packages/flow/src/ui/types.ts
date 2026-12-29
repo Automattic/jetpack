@@ -80,6 +80,8 @@ export type CatalogItem = {
 	/** Tokens an action adds for the steps after it. */
 	outputs?: string[];
 	inbound?: boolean;
+	/** Whether the values of the trigger mean what the catalog says. */
+	described?: boolean;
 	/** Other words to find it by. */
 	keywords: string;
 };
@@ -97,7 +99,19 @@ export type PluginInfo = {
 	status: 'active' | 'inactive' | 'missing';
 };
 
+/** What a value means. */
+export type ValueInfo = {
+	type: 'text' | 'number' | 'email' | 'url' | 'choice';
+	description: string;
+	/** The only values it can have; empty when it can have any. */
+	options: Option[];
+	/** Whether visitors, customers or other services write it. */
+	outside: boolean;
+};
+
 export type Catalog = {
+	/** Descriptions by name of the value. */
+	values: Record< string, ValueInfo >;
 	triggers: CatalogItem[];
 	actions: CatalogItem[];
 	shortcuts: Shortcut[];
@@ -196,9 +210,33 @@ export type Run = {
 	/** Name of the flow at that time. */
 	name: string;
 	status: 'queued' | 'waiting' | 'running' | 'succeeded' | 'failed' | 'cancelled';
+	/** What it was for, such as `order:421`. */
+	about: string;
 	trigger: string;
 	created: string;
 	log: LogEntry[];
+};
+
+/** What one step would do. */
+export type PreviewStep = {
+	step: string;
+	type: string;
+	label: string;
+	status: 'runs' | 'waits' | 'skipped' | 'stops' | 'fails' | 'depends';
+	message: string;
+	fields: { name: string; label: string; value: string }[];
+	/** Names of the values it uses or sends. */
+	sends: string[];
+};
+
+export type Preview = {
+	trigger: string;
+	examples: {
+		/** Such as `order:421`; empty when there is no real example. */
+		about: string;
+		label: string;
+		steps: PreviewStep[];
+	}[];
 };
 
 export type DragPayload =

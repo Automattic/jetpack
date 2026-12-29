@@ -16,10 +16,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class Orders {
 
-	const TRIGGERS = array( 'payment_received', 'woo_product_purchased', 'woo_new_order' );
-
-	const TOKENS = array(
-		'order_id',
+	/**
+	 * Names of the values that read() gives.
+	 */
+	const VALUES = array(
 		'order_number',
 		'order_status',
 		'order_date',
@@ -54,12 +54,12 @@ class Orders {
 	 * Values of an order.
 	 *
 	 * @param int $id Order ID.
-	 * @return array Token values. An order that is gone only has an empty status, which no rule but `is_empty` accepts.
+	 * @return array|null Token values, or null when the order was deleted or its personal data was erased.
 	 */
 	public static function read( $id ) {
 		$order = function_exists( 'wc_get_order' ) ? wc_get_order( (int) $id ) : false;
-		if ( ! $order ) {
-			return array( 'order_status' => '' );
+		if ( ! $order || 'trash' === $order->get_status() || 'yes' === $order->get_meta( '_anonymized' ) ) {
+			return null;
 		}
 
 		$products = array();

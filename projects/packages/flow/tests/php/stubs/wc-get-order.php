@@ -39,6 +39,7 @@ if ( ! function_exists( 'wc_get_order' ) ) {
 			'billing_phone'              => '555 1234',
 			'billing_first_name'         => 'Ann',
 			'billing_last_name'          => 'Lee',
+			'meta'                       => '',
 		);
 		// phpcs:disable Squiz.Commenting.FunctionComment.Missing, Squiz.Commenting.VariableComment.Missing
 		return new class( $data ) {
@@ -97,10 +98,15 @@ if ( ! function_exists( 'wc_get_order' ) ) {
 	 * @return object|object[]
 	 */
 	function wc_get_orders( $args ) {
+		$args  += array(
+			'exclude'  => array(),
+			'customer' => null,
+			'paginate' => false,
+		);
 		$orders = array_filter(
 			array_map( 'wc_get_order', array_diff( array_keys( $GLOBALS['jetpack_flow_test_orders'] ), $args['exclude'] ) ),
-			static fn( $order ) => in_array( $order->get_status(), $args['status'], true )
-				&& array_intersect( array( $order->get_billing_email(), $order->get_customer_id() ), $args['customer'] )
+			static fn( $order ) => ( ! isset( $args['status'] ) || in_array( $order->get_status(), $args['status'], true ) )
+				&& ( null === $args['customer'] || array_intersect( array( $order->get_billing_email(), $order->get_customer_id() ), $args['customer'] ) )
 				&& $order->get_date_created()->getTimestamp() >= (int) ltrim( $args['date_created'] ?? '0', '>=' )
 		);
 		usort( $orders, static fn( $a, $b ) => $b->get_date_created() <=> $a->get_date_created() );
@@ -144,5 +150,20 @@ if ( ! function_exists( 'wc_get_order' ) ) {
 	 */
 	function wc_format_decimal( $number, $decimals ) {
 		return number_format( $number, $decimals, '.', '' );
+	}
+
+	/**
+	 * Order statuses with their names.
+	 *
+	 * @phan-suppress PhanRedefineFunction -- Only defined where WooCommerce is not loaded.
+	 *
+	 * @return string[]
+	 */
+	function wc_get_order_statuses() {
+		return array(
+			'wc-pending'   => 'Pending payment',
+			'wc-completed' => 'Completed',
+			'wc-refunded'  => 'Refunded',
+		);
 	}
 }

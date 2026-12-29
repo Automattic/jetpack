@@ -25,10 +25,10 @@ class Orders_Test extends BaseTestCase {
 	public function test_every_declared_value_is_given() {
 		require_once __DIR__ . '/stubs/wc-get-order.php';
 		$GLOBALS['jetpack_flow_test_orders'] = array( 7 => array() );
-		$values                              = array( 'order_id' => 7 ) + Orders::read( 7 );
+		$values                              = (array) Orders::read( 7 );
 		unset( $GLOBALS['jetpack_flow_test_orders'] );
 
-		$this->assertEqualsCanonicalizing( Orders::TOKENS, array_keys( $values ) );
+		$this->assertEqualsCanonicalizing( Orders::VALUES, array_keys( $values ) );
 		$this->assertSame( "Ann Lee\n1 Main St & Co", $values['shipping_address'] );
 		$this->assertSame( '', $values['order_url'], 'A guest cannot open it.' );
 	}
@@ -46,7 +46,7 @@ class Orders_Test extends BaseTestCase {
 			8 => $on( '2026-02-01', array( 'status' => 'failed' ) ),
 			9 => $on( '2026-02-02', array( 'billing_email' => 'bob@example.com' ) ),
 		);
-		$values                              = Orders::read( 7 );
+		$values                              = (array) Orders::read( 7 );
 		unset( $GLOBALS['jetpack_flow_test_orders'] );
 
 		$this->assertSame( 3, $values['customer_orders'] );

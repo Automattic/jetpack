@@ -2,7 +2,7 @@ import { __ } from '@wordpress/i18n';
 import { Button, Field, Input, Stack } from '@wordpress/ui';
 import { noAutofill } from '../no-autofill';
 import { tokenLabel } from '../tokens';
-import type { Condition } from '../types';
+import type { Condition, Option, ValueInfo } from '../types';
 
 const operators = (): Record< Condition[ 'is' ], string > => ( {
 	is: __( 'is', 'jetpack-flow-pkg' ),
@@ -31,13 +31,15 @@ type Props = {
 	conditions: Condition[];
 	/** Values the trigger and the earlier steps give. */
 	tokens: string[];
-	/** Possible answers, for values that have a fixed set. */
-	choices: Record< string, string[] >;
+	/** Possible values, for those that have a fixed set. */
+	choices: Record< string, Option[] >;
+	/** What the values mean, by name. */
+	values: Record< string, ValueInfo >;
 	onChange: ( conditions: Condition[] ) => void;
 };
 
 /** Rules that must all hold for a step to run. */
-export function ConditionsField( { conditions, tokens, choices, onChange }: Props ) {
+export function ConditionsField( { conditions, tokens, choices, values, onChange }: Props ) {
 	const set = ( index: number, change: Partial< Condition > ) =>
 		onChange( conditions.map( ( rule, i ) => ( i === index ? { ...rule, ...change } : rule ) ) );
 
@@ -46,7 +48,8 @@ export function ConditionsField( { conditions, tokens, choices, onChange }: Prop
 		value: string,
 		options: [ string, string ][],
 		pick: ( value: string ) => void,
-		unknown = ( id: string ) => id
+		unknown = ( id: string ) => id,
+		description = ''
 	) => (
 		<Field.Root>
 			<Field.Label>{ label }</Field.Label>
@@ -69,6 +72,7 @@ export function ConditionsField( { conditions, tokens, choices, onChange }: Prop
 					</select>
 				}
 			/>
+			{ description && <Field.Description>{ description }</Field.Description> }
 		</Field.Root>
 	);
 
@@ -83,7 +87,8 @@ export function ConditionsField( { conditions, tokens, choices, onChange }: Prop
 							rule.value,
 							tokens.map( token => [ token, tokenLabel( token ) ] ),
 							value => set( index, { value, to: '' } ),
-							tokenLabel
+							tokenLabel,
+							values[ rule.value ]?.description
 						) }
 						{ select(
 							__( 'Condition', 'jetpack-flow-pkg' ),
@@ -96,7 +101,7 @@ export function ConditionsField( { conditions, tokens, choices, onChange }: Prop
 								select(
 									__( 'Value', 'jetpack-flow-pkg' ),
 									rule.to,
-									known.map( option => [ option, option ] ),
+									known.map( option => [ option.value, option.label ] ),
 									to => set( index, { to } )
 								)
 							) : (

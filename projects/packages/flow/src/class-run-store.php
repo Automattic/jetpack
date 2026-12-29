@@ -8,6 +8,7 @@
 namespace Automattic\Jetpack\Flow;
 
 use Automattic\Jetpack\Flow\Triggers\Custom_Triggers;
+use Automattic\Jetpack\Flow\Triggers\Subjects;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
@@ -17,12 +18,17 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Saves each run as a private post whose status is the state of the run.
  *
  * The data is `{ trigger, steps, payload, untrusted, chain, next, retries, log, collected, waited }`; steps are copied so later edits cannot change a run.
- * The payload is emptied once a run succeeds.
+ * The payload leaves out what Subjects can look up, and is emptied once a run succeeds.
  */
 class Run_Store {
 
 	const POST_TYPE = 'jetpack_flow_run';
 	const META_DATA = '_jetpack_flow_run';
+
+	/**
+	 * What a run is about, such as `order:421`. Unlike the payload, it stays until the run is deleted.
+	 */
+	const META_ABOUT = '_jetpack_flow_about';
 
 	const QUEUED    = 'flow-queued';
 	const WAITING   = 'flow-waiting';
@@ -65,7 +71,8 @@ class Run_Store {
 	 * @return int|\WP_Error Run ID.
 	 */
 	public static function create( $flow, $trigger, $payload, $chain ) {
-		$post = array(
+		$about = Subjects::of( $trigger, $payload );
+		$post  = array(
 			'post_type'   => self::POST_TYPE,
 			'post_status' => self::QUEUED,
 			'post_parent' => $flow['id'],
@@ -86,7 +93,7 @@ class Run_Store {
 						'waited'    => 0,
 					)
 				),
-			),
+			) + ( $about ? array( self::META_ABOUT => $about['kind'] . ':' . $about['id'] ) : array() ),
 		);
 		return Custom_Triggers::quietly( static fn() => wp_insert_post( $post, true ) );
 	}
@@ -133,6 +140,11 @@ class Run_Store {
 			'search'   => array(
 				'type'        => 'string',
 				'description' => 'Text in the name of the flow.',
+			),
+			'about'    => array(
+				'type'        => 'string',
+				'pattern'     => '^(' . implode( '|', array_keys( Subjects::IDS ) ) . '):[0-9]+$',
+				'description' => 'Only runs about this, such as order:421.',
 			),
 			'order'    => array(
 				'type'    => 'string',
@@ -184,7 +196,10 @@ class Run_Store {
 				'paged'            => max( 1, (int) ( $filters['page'] ?? 1 ) ),
 				'posts_per_page'   => min( 100, max( 1, (int) ( $filters['per_page'] ?? 10 ) ) ),
 				'suppress_filters' => true,
-			)
+			) + ( empty( $filters['about'] ) ? array() : array(
+				'meta_key'   => self::META_ABOUT, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Runs are deleted after a month.
+				'meta_value' => (string) $filters['about'], // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+			) )
 		);
 		return array(
 			'runs'  => array_map( static fn( $post ) => self::summary( self::from_post( $post ) ), $query->posts ),
@@ -203,7 +218,7 @@ class Run_Store {
 	}
 
 	/**
-	 * A run without the data it carried, which is about visitors.
+	 * A run without the data it carried, which is about visitors. What it was about is only an ID.
 	 *
 	 * @param array $run Run.
 	 * @return array
@@ -330,6 +345,7 @@ class Run_Store {
 			'name'     => $post->post_title,
 			'owner'    => (int) $post->post_author,
 			'status'   => $post->post_status,
+			'about'    => (string) get_post_meta( $post->ID, self::META_ABOUT, true ),
 			'created'  => (string) get_post_time( 'c', true, $post ),
 			'modified' => (string) get_post_modified_time( 'c', true, $post ),
 			'data'     => array_merge(
