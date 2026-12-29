@@ -311,6 +311,11 @@ class Jetpack_Subscriptions_Widget extends WP_Widget {
 					<div class="success"><?php echo wp_kses( wpautop( str_replace( '[total-subscribers]', number_format_i18n( $subscribers_total ), $success_message ) ), 'post' ); ?></div>
 					<?php
 					break;
+				case 'disabled':
+					?>
+					<p class="error"><?php esc_html_e( "This site can't accept your subscription.", 'jetpack' ); ?></p>
+					<?php
+					break;
 				default:
 					?>
 					<p class="error"><?php esc_html_e( 'Oops! There was an error when subscribing. Please try again.', 'jetpack' ); ?></p>

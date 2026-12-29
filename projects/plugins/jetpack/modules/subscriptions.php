@@ -699,6 +699,13 @@ class Jetpack_Subscriptions {
 			case 'pending':
 				$result = 'pending';
 				break;
+			case 'disabled':
+				$result = 'disabled';
+				break;
+			case 'failed_subscription':
+				$status = new Status();
+				$result = ( $status->is_private_site() || $status->is_coming_soon() ) ? 'disabled' : 'error';
+				break;
 			default:
 				$result = 'error';
 				break;

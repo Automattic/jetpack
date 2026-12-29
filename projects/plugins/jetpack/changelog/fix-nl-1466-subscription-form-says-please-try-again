@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Subscriptions: Show an unavailable message instead of a retry prompt when the subscription widget rejects a signup on private, Coming Soon, or staging sites.

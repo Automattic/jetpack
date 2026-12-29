@@ -2358,4 +2358,191 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		$this->assertSame( $should_queue, ! is_wp_error( $result ) );
 		$this->assertSame( $should_queue, ! empty( XMLRPC_Async_Call::$clients ) );
 	}
+
+	/**
+	 * @return array
+	 */
+	public static function provide_widget_submit_unavailable_responses() {
+		$disabled_xml = '<?xml version="1.0"?><methodResponse><params><param><value><array><data><value><array><data><value><struct>'
+			. '<member><name>status</name><value><string>disabled</string></value></member>'
+			. '</struct></value></data></array></value></data></array></value></param></params></methodResponse>';
+
+		$failed_subscription_xml = '<?xml version="1.0"?><methodResponse><params><param><value><array><data><value><struct>'
+			. '<member><name>faultCode</name><value><int>-10520</int></value></member>'
+			. '<member><name>faultString</name><value><string>Jetpack: [failed_subscription] Failed to subscribe.</string></value></member>'
+			. '</struct></value></data></array></value></param></params></methodResponse>';
+
+		return array(
+			'public site with disabled status'          => array(
+				'1',
+				0,
+				$disabled_xml,
+				'disabled',
+				"This site can't accept your subscription.",
+				'Please try again',
+			),
+			'private site with failed_subscription'     => array(
+				'-1',
+				0,
+				$failed_subscription_xml,
+				'disabled',
+				"This site can't accept your subscription.",
+				'Please try again',
+			),
+			'coming soon site with failed_subscription' => array(
+				'1',
+				1,
+				$failed_subscription_xml,
+				'disabled',
+				"This site can't accept your subscription.",
+				'Please try again',
+			),
+			'public site with failed_subscription'      => array(
+				'1',
+				0,
+				$failed_subscription_xml,
+				'error',
+				'Oops! There was an error when subscribing. Please try again.',
+				"This site can't accept your subscription.",
+			),
+		);
+	}
+
+	/**
+	 * @param string $location Redirect target.
+	 * @return never
+	 * @throws Exception Always, carrying the redirect location.
+	 */
+	public function intercept_widget_redirect( $location ) {
+		throw new Exception( $location );
+	}
+
+	/**
+	 * @dataProvider provide_widget_submit_unavailable_responses
+	 *
+	 * @param string $blog_public        Stored blog_public option value.
+	 * @param int    $coming_soon        Stored wpcom_public_coming_soon option value.
+	 * @param string $xmlrpc_body        Stubbed XML-RPC system.multicall response body.
+	 * @param string $expected_subscribe Expected subscribe query arg in the redirect URL.
+	 * @param string $expected_message   Message that must appear in rendered status output.
+	 * @param string $unexpected_message Message that must not appear in rendered status output.
+	 */
+	#[DataProvider( 'provide_widget_submit_unavailable_responses' )]
+	public function test_widget_submit_disabled_and_private_site_errors(
+		$blog_public,
+		$coming_soon,
+		$xmlrpc_body,
+		$expected_subscribe,
+		$expected_message,
+		$unexpected_message
+	) {
+		$previous_id          = Jetpack_Options::get_option( 'id' );
+		$previous_blog_token  = Jetpack_Options::get_option( 'blog_token' );
+		$previous_blog_public = get_option( 'blog_public' );
+		$previous_coming_soon = get_option( 'wpcom_public_coming_soon', null );
+		$previous_request     = $_REQUEST;
+		$previous_get         = $_GET;
+
+		$xmlrpc_calls = 0;
+		$http_stub    = static function ( $preempt, $args ) use ( $xmlrpc_body, &$xmlrpc_calls ) {
+			if ( isset( $args['body'] ) && is_string( $args['body'] ) && false !== strpos( $args['body'], 'jetpack.subscribeToSite' ) ) {
+				++$xmlrpc_calls;
+				return array(
+					'response' => array(
+						'code'    => 200,
+						'message' => 'OK',
+					),
+					'body'     => $xmlrpc_body,
+					'headers'  => array(),
+					'cookies'  => array(),
+				);
+			}
+			return $preempt;
+		};
+
+		try {
+			$this->go_to( '/' );
+
+			Jetpack_Options::update_option( 'id', 12345 );
+			Jetpack_Options::update_option( 'blog_token', 'asdasd.123123' );
+
+			update_option( 'blog_public', $blog_public );
+			update_option( 'wpcom_public_coming_soon', $coming_soon );
+			wp_cache_delete( 'alloptions', 'options' );
+			\Automattic\Jetpack\Status\Cache::clear();
+
+			$status = new \Automattic\Jetpack\Status();
+			$this->assertSame( '-1' === $blog_public, $status->is_private_site() );
+			$this->assertSame( 1 === $coming_soon, $status->is_coming_soon() );
+
+			set_transient(
+				Jetpack_Subscriber_Data::COUNTS_CACHE_KEY,
+				array(
+					'status' => 'success',
+					'value'  => array(
+						'total_subscribers' => 0,
+						'social_followers'  => 0,
+					),
+				),
+				HOUR_IN_SECONDS
+			);
+
+			$_REQUEST['_wpnonce'] = wp_create_nonce( 'blogsub_subscribe_12345' );
+			$_REQUEST['email']    = 'reader@example.com';
+
+			add_filter( 'pre_http_request', $http_stub, 10, 2 );
+			add_filter( 'wp_redirect', array( $this, 'intercept_widget_redirect' ) );
+
+			$redirect_url = null;
+			try {
+				Jetpack_Subscriptions::init()->widget_submit();
+			} catch ( Exception $e ) {
+				$redirect_url = $e->getMessage();
+			}
+
+			$this->assertSame( 1, $xmlrpc_calls );
+			$this->assertIsString( $redirect_url );
+
+			$query = array();
+			parse_str( (string) wp_parse_url( $redirect_url, PHP_URL_QUERY ), $query );
+			$this->assertArrayHasKey( 'subscribe', $query );
+			$this->assertSame( $expected_subscribe, $query['subscribe'] );
+
+			$_GET['subscribe'] = $query['subscribe'];
+			ob_start();
+			Jetpack_Subscriptions_Widget::render_widget_status_messages( array() );
+			$output = html_entity_decode( ob_get_clean(), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+
+			$this->assertStringContainsString( $expected_message, $output );
+			$this->assertStringNotContainsString( $unexpected_message, $output );
+		} finally {
+			remove_filter( 'pre_http_request', $http_stub, 10 );
+			remove_filter( 'wp_redirect', array( $this, 'intercept_widget_redirect' ) );
+			delete_transient( Jetpack_Subscriber_Data::COUNTS_CACHE_KEY );
+
+			if ( false === $previous_id ) {
+				Jetpack_Options::delete_option( 'id' );
+			} else {
+				Jetpack_Options::update_option( 'id', $previous_id );
+			}
+
+			if ( false === $previous_blog_token ) {
+				Jetpack_Options::delete_option( 'blog_token' );
+			} else {
+				Jetpack_Options::update_option( 'blog_token', $previous_blog_token );
+			}
+
+			update_option( 'blog_public', $previous_blog_public );
+			if ( null === $previous_coming_soon ) {
+				delete_option( 'wpcom_public_coming_soon' );
+			} else {
+				update_option( 'wpcom_public_coming_soon', $previous_coming_soon );
+			}
+			wp_cache_delete( 'alloptions', 'options' );
+			\Automattic\Jetpack\Status\Cache::clear();
+
+			$_REQUEST = $previous_request;
+			$_GET     = $previous_get;
+		}
+	}
 }
