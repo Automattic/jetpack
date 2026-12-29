@@ -70,7 +70,7 @@ class Engine {
 	/**
 	 * Built-in actions that give values. What any other action gives was written by another service.
 	 */
-	const OWN_ACTIONS = array( 'create_draft', 'create_draft_page', 'woo_create_coupon', 'woo_create_product', 'collect_items', Post_Picker::ACTION, 'count', 'decide', 'ai_summarize', 'ai_sentiment', 'ai_generate_text', 'ai_generate_image' );
+	const OWN_ACTIONS = array( 'create_draft', 'create_draft_page', 'woo_create_coupon', 'woo_create_product', 'collect_items', Post_Picker::ACTION, 'count', 'decide', 'ai_summarize', 'ai_sentiment', 'ai_urgency', 'ai_generate_text', 'ai_generate_image' );
 
 	/**
 	 * Field types that are choices for the site owner alone.
@@ -323,7 +323,7 @@ class Engine {
 	 */
 	private static function is_from_ai( $token ) {
 		$parts = explode( '.', strtolower( $token ) );
-		return in_array( $parts[0], array( 'ai_text', 'sentiment' ), true ) || ( isset( $parts[1] ) && ! in_array( $parts[1], self::OWN_OUTPUTS, true ) );
+		return in_array( $parts[0], array( 'ai_text', 'sentiment', 'urgency' ), true ) || ( isset( $parts[1] ) && ! in_array( $parts[1], self::OWN_OUTPUTS, true ) );
 	}
 
 	/**
@@ -538,11 +538,15 @@ class Engine {
 
 			case 'ai_summarize':
 			case 'ai_sentiment':
+			case 'ai_urgency':
 			case 'count':
 				$only  = preg_match( '/^\s*' . trim( self::TOKEN, '/i' ) . '\s*$/i', (string) ( $config['content'] ?? '' ), $token ) ? ( $payload[ $token[1] ] ?? null ) : null;
 				$input = Items::is_selection( $only ) ? $only : ( $c['content'] ?? '' );
 				if ( 'count' === $type ) {
 					return self::finish( Analysis::count( (array) $config, $input ) );
+				}
+				if ( 'ai_urgency' === $type ) {
+					return self::finish( Analysis::urgency( (array) $config, $input ) );
 				}
 				return self::finish( 'ai_sentiment' === $type ? Analysis::sentiment( (array) $config, $input ) : Analysis::summarize( (array) $config, $input ) );
 

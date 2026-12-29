@@ -450,6 +450,7 @@ class Catalog {
 			'protect_start_scan'           => __( 'malware, virus, threat, vulnerability', 'jetpack-flow-pkg' ),
 			'ai_summarize'                 => __( 'summary, summarise, report, digest, recap, overview, weekly', 'jetpack-flow-pkg' ),
 			'ai_sentiment'                 => __( 'mood, feeling, tone, positive, negative, happy, angry, analyse', 'jetpack-flow-pkg' ),
+			'ai_urgency'                   => __( 'urgent, priority, important, emergency, triage, asap, severity', 'jetpack-flow-pkg' ),
 			'count'                        => __( 'number, how many, total, stats', 'jetpack-flow-pkg' ),
 			'collect_items'                => __( 'find, get, fetch, query, list, posts, pages, comments, reviews, products, form responses, subscribers, period, past week', 'jetpack-flow-pkg' ),
 			Post_Picker::ACTION            => __( 'choose, select, random, shuffle, rotate, evergreen, old posts, archive, queue, reshare, share again, repost', 'jetpack-flow-pkg' ),
@@ -1321,6 +1322,14 @@ class Catalog {
 				'product'     => 'wordpress',
 				'fields'      => array( $reads, $provider ),
 				'outputs'     => array( 'sentiment', 'positive_count', 'neutral_count', 'negative_count', 'mixed_count' ),
+				'available'   => $ai_ready,
+			),
+			'ai_urgency'             => array(
+				'label'       => __( 'Judge urgency with AI', 'jetpack-flow-pkg' ),
+				'description' => __( 'Tell whether the urgency of a text, or of the most urgent collected item, is high, medium or low. Use {{urgency}} in the next step or in its conditions.', 'jetpack-flow-pkg' ),
+				'product'     => 'wordpress',
+				'fields'      => array( $reads, $provider ),
+				'outputs'     => array( 'urgency', 'urgent_count' ),
 				'available'   => $ai_ready,
 			),
 			'count'                  => array(

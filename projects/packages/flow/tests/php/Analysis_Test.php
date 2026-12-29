@@ -187,7 +187,26 @@ class Analysis_Test extends BaseTestCase {
 
 		$this->assertSame( array( 'ai_text' => Items::nothing( 0 ) ), $summary );
 		$this->assertSame( 'none', $sentiment['sentiment'] );
+		$this->assertSame( 'none', $this->run_step( 'ai_urgency' )['urgency'] );
 		$this->assertSame( array(), $this->sent );
+	}
+
+	/**
+	 * One urgent item counts for more than several that can wait.
+	 */
+	public function test_urgency_is_that_of_the_most_urgent() {
+		$this->add_entry( 'Thanks' );
+		$this->add_entry( 'Nice site' );
+		$this->add_entry( 'Checkout is broken' );
+		$this->reply = '{"answers":[{"n":1,"urgency":"low"},{"n":2,"urgency":"low"},{"n":3,"urgency":"high"}]}';
+
+		$this->assertSame(
+			array(
+				'urgency'      => 'high',
+				'urgent_count' => 1,
+			),
+			$this->run_step( 'ai_urgency' )
+		);
 	}
 
 	/**

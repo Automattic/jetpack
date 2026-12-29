@@ -107,6 +107,7 @@ class Values {
 			'post_views'      => __( 'Views of the most popular post.', 'jetpack-flow-pkg' ),
 			'blocked_count'   => __( 'How many attempts were blocked.', 'jetpack-flow-pkg' ),
 			'count'           => __( 'How many items were collected.', 'jetpack-flow-pkg' ),
+			'urgent_count'    => __( 'How many of the items are of high urgency.', 'jetpack-flow-pkg' ),
 			'counted'         => __( 'What the step counted.', 'jetpack-flow-pkg' ),
 		);
 		$url    = array(
@@ -148,6 +149,15 @@ class Values {
 					'negative' => __( 'Negative', 'jetpack-flow-pkg' ),
 					'mixed'    => __( 'Mixed', 'jetpack-flow-pkg' ),
 					'none'     => __( 'Nothing to read', 'jetpack-flow-pkg' ),
+				),
+			),
+			'urgency'          => array(
+				__( 'How soon someone has to act on the most urgent thing that was read.', 'jetpack-flow-pkg' ),
+				array(
+					'high'   => __( 'High', 'jetpack-flow-pkg' ),
+					'medium' => __( 'Medium', 'jetpack-flow-pkg' ),
+					'low'    => __( 'Low', 'jetpack-flow-pkg' ),
+					'none'   => __( 'Nothing to read', 'jetpack-flow-pkg' ),
 				),
 			),
 			'mailchimp_status' => array(

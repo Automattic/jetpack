@@ -432,6 +432,16 @@ class Examples {
 					$step( 'twilio_send_sms', array( 'message' => __( '{{name}} ({{email}}) sounds unhappy. Read the message: {{entry_url}}', 'jetpack-flow-pkg' ) ), $when( 'sentiment', 'is', 'negative' ) ),
 				),
 			),
+			'urgent-forms'      => array(
+				'name'     => __( 'Get a text message about urgent form submissions', 'jetpack-flow-pkg' ),
+				'category' => 'forms',
+				'triggers' => array( 'form_submitted' ),
+				'steps'    => array(
+					$step( 'ai_urgency', array( 'content' => '{{message}}' ) ),
+					/* translators: Keep the words in double braces as they are. */
+					$step( 'twilio_send_sms', array( 'message' => __( 'Urgent message from {{name}} ({{email}}): {{entry_url}}', 'jetpack-flow-pkg' ) ), $when( 'urgency', 'is', 'high' ) ),
+				),
+			),
 			'new-products'      => array(
 				'name'     => __( 'Announce new products on Telegram', 'jetpack-flow-pkg' ),
 				'category' => 'shop',

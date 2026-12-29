@@ -46,7 +46,7 @@ All background work goes through `Scheduler`, a small layer over [Action Schedul
 
 ## Working on many items
 
-A "Collect items" step (`Items::collect()`) selects posts, comments, form responses, subscribers or any post type with chosen meta fields, and gives `{{collected_items}}` and `{{count}}`. Summarize, sentiment and count read such a selection, or any text; other steps get the items as a list.
+A "Collect items" step (`Items::collect()`) selects posts, comments, form responses, subscribers or any post type with chosen meta fields, and gives `{{collected_items}}` and `{{count}}`. Summarize, sentiment, urgency and count read such a selection, or any text; other steps get the items as a list.
 
 - `Catalog::shortcuts()` lists the same step with its source already chosen, such as "Collect form responses". Picking one adds a plain `collect_items` step, and the dashboard names any such step after the shortcut it matches.
 - A run stores the selection, not the items, which may be personal. They are read again when a step uses them.
