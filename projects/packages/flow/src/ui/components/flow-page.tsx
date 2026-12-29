@@ -8,14 +8,17 @@ import type { ReactNode } from 'react';
 
 type Props = {
 	/** Which tab is active; the edit and example routes count as the New tab. */
-	tab: 'new' | 'flows' | 'log' | 'connections' | 'examples';
+	tab: 'new' | 'flows' | 'log' | 'connections' | 'examples' | 'settings';
+	/** Opens another tab; for pages that have to ask first. */
+	onNavigate?: ( href: string ) => void;
 	actions?: ReactNode;
 	children: ReactNode;
 };
 
 /** Shared chrome: Jetpack admin header with the tabs, and the Jetpack footer. */
-export function FlowPage( { tab, actions, children }: Props ) {
+export function FlowPage( { tab, actions, onNavigate, children }: Props ) {
 	const navigate = useNavigate();
+	const open = onNavigate ?? ( ( href: string ) => navigate( { href } ) );
 
 	return (
 		<div className="jp-admin-page">
@@ -29,9 +32,7 @@ export function FlowPage( { tab, actions, children }: Props ) {
 			>
 				<Tabs.Root
 					value={ tab }
-					onValueChange={ ( next: string | null ) =>
-						navigate( { href: next === 'new' ? '/' : `/${ next }` } )
-					}
+					onValueChange={ ( next: string | null ) => open( next === 'new' ? '/' : `/${ next }` ) }
 					className="jetpack-flow-tabs"
 					render={ <Stack direction="column" /> }
 				>
@@ -42,6 +43,7 @@ export function FlowPage( { tab, actions, children }: Props ) {
 							<Tabs.Tab value="log">{ __( 'Log', 'jetpack-flow-pkg' ) }</Tabs.Tab>
 							<Tabs.Tab value="connections">{ __( 'Connections', 'jetpack-flow-pkg' ) }</Tabs.Tab>
 							<Tabs.Tab value="examples">{ __( 'Examples', 'jetpack-flow-pkg' ) }</Tabs.Tab>
+							<Tabs.Tab value="settings">{ __( 'Settings', 'jetpack-flow-pkg' ) }</Tabs.Tab>
 						</Tabs.List>
 					</div>
 					{ children }

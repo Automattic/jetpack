@@ -16,6 +16,10 @@ body.jetpack-flow {
 	font-family: var(--wpds-typography-font-family-body);
 }
 
+.jetpack-flow-settings {
+	max-inline-size: var(--wpds-dimension-surface-width-xl);
+}
+
 .jetpack-flow-tabs {
 	flex: 0 0 auto;
 

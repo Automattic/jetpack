@@ -24,7 +24,7 @@ const DEFAULT_VIEW: View = {
 };
 
 /**
- * DataViews draws the inputs of a time filter only once the view has one. A run can wait for up to a year, so this one hides next to nothing.
+ * DataViews draws the inputs of a time filter only once the view has one, so this one hides nothing.
  *
  * @param view - View.
  * @return View with a time filter.
@@ -36,7 +36,7 @@ const withTimeFilter = ( view: View ): View =>
 				...view,
 				filters: [
 					...( view.filters ?? [] ),
-					{ field: 'created', operator: 'inThePast', value: { value: 12, unit: 'months' } },
+					{ field: 'created', operator: 'inThePast', value: { value: 10, unit: 'years' } },
 				],
 			};
 
@@ -276,7 +276,7 @@ function LogStage() {
 							<EmptyState.Title>{ __( 'Nothing here', 'jetpack-flow-pkg' ) }</EmptyState.Title>
 							<EmptyState.Description>
 								{ __(
-									'What flows did is listed here, for 30 days after they finish.',
+									'What flows did is listed here. How long it is kept is up to you, in the Settings tab.',
 									'jetpack-flow-pkg'
 								) }
 							</EmptyState.Description>

@@ -131,6 +131,12 @@ export type Catalog = {
 	connectors_url: string;
 };
 
+export type Settings = {
+	/** Days that the log is kept; 0 for ever. */
+	log_days: number;
+	delete_on_uninstall: boolean;
+};
+
 export type Question = {
 	type: 'noul' | 'choice' | 'score';
 	instructions: string;

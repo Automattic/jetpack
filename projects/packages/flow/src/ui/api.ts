@@ -11,12 +11,18 @@ import type {
 	Option,
 	Preview,
 	Run,
+	Settings,
 	SetupItem,
 } from './types';
 
 const BASE = '/jetpack-flow/v1';
 
 export const fetchCatalog = () => apiFetch< Catalog >( { path: `${ BASE }/catalog` } );
+
+export const fetchSettings = () => apiFetch< Settings >( { path: `${ BASE }/settings` } );
+
+export const saveSettings = ( settings: Settings ) =>
+	apiFetch< Settings >( { path: `${ BASE }/settings`, method: 'PUT', data: settings } );
 
 export const fetchFlows = () => apiFetch< Flow[] >( { path: `${ BASE }/flows` } );
 
