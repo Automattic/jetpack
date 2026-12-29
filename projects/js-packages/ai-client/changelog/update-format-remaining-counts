@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
 
-Format the suggested requests limit with locale-aware number separators.
+Format the suggested requests limit and image generation cost with locale-aware number separators.
