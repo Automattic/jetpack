@@ -99,6 +99,40 @@ describe( 'FirewallOverviewCard', () => {
 		}
 	);
 
+	it.each( [
+		[
+			'on Pressable',
+			{ isPressable: true },
+			'Unavailable',
+			/^Jetpack’s firewall is off because your hosting provider/,
+		],
+		[
+			'on Pressable with the host filter',
+			{ isPressable: true, providedByHost: true },
+			'Active',
+			/^Your host provides a firewall/,
+		],
+	] )( 'explains the missing firewall %s', ( _name, state, badge, message ) => {
+		render(
+			<FirewallOverviewCard
+				{ ...props }
+				state={ { ...props.state!, available: false, active: false, ...state } }
+			/>
+		);
+
+		expect( screen.getByText( badge ) ).toBeInTheDocument();
+		expect( screen.getByText( message ) ).toBeInTheDocument();
+	} );
+
+	it( 'keeps the controls on Pressable where the firewall can run', () => {
+		render(
+			<FirewallOverviewCard { ...props } state={ { ...props.state!, isPressable: true } } />
+		);
+
+		expect( screen.getByRole( 'button', { name: 'Run test' } ) ).toBeInTheDocument();
+		expect( screen.queryByText( /hosting provider already includes/ ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'reports the test in a snackbar whose Learn more opens the steps', async () => {
 		( runFirewallTest as jest.Mock ).mockResolvedValue( BLOCKED );
 		( apiFetch as unknown as jest.Mock ).mockResolvedValue(

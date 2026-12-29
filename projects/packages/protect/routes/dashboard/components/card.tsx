@@ -131,12 +131,21 @@ export function Stat( {
 /**
  * A card for a feature this site can't use.
  *
- * @param props       - Component props.
- * @param props.icon  - The feature's icon.
- * @param props.title - The feature's name.
+ * @param props         - Component props.
+ * @param props.icon    - The feature's icon.
+ * @param props.title   - The feature's name.
+ * @param props.message - Why the feature isn't available, in place of the generic sentence.
  * @return The card.
  */
-export function UnavailableCard( { icon, title }: { icon: ReactElement; title: string } ) {
+export function UnavailableCard( {
+	icon,
+	title,
+	message,
+}: {
+	icon: ReactElement;
+	title: string;
+	message?: string;
+} ) {
 	return (
 		<ProtectCard
 			icon={ icon }
@@ -145,7 +154,7 @@ export function UnavailableCard( { icon, title }: { icon: ReactElement; title: s
 		>
 			<CardRow>
 				<Text variant="body-md">
-					{ __( 'This feature isn’t available on your site.', 'jetpack-protect-pkg' ) }
+					{ message ?? __( 'This feature isn’t available on your site.', 'jetpack-protect-pkg' ) }
 				</Text>
 			</CardRow>
 		</ProtectCard>

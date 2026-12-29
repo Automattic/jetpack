@@ -32,6 +32,8 @@ export type FirewallState = {
 	rulesUpdatedAt: number | null;
 	/** Whether the host runs its own firewall where Jetpack's can't run, as WordPress.com does on WoA. */
 	providedByHost: boolean;
+	/** Whether the site is on Pressable, which runs its own firewall; older PHP doesn't send it. */
+	isPressable?: boolean;
 };
 
 /** What `/firewall/blocks` returns, and the card keeps up to date after a test. */
