@@ -1,7 +1,7 @@
 import { Guide } from '@wordpress/components';
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { SafeShield } from '../../sections/scan/safe-state';
+import DashboardArt from './dashboard-art';
 import FeaturesArt from './features-art';
 import ScanArt from './scan-art';
 import './style.scss';
@@ -49,11 +49,7 @@ type WelcomePage = {
  */
 const getPages = (): WelcomePage[] => [
 	{
-		art: (
-			<span className="jp-protect-welcome__art-badge">
-				<SafeShield justScanned />
-			</span>
-		),
+		art: <DashboardArt />,
 		title: __( 'Meet the new Protect', 'jetpack-protect-pkg' ),
 		body: __(
 			'Everything that keeps your site safe now lives on one dashboard. See your security status at a glance, and fix issues without leaving the page.',

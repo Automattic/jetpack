@@ -1,0 +1,62 @@
+.jp-protect-dashboard-art {
+
+	.jp-protect-welcome__window {
+		inset-block-start: 28%;
+		inset-inline: 10%;
+	}
+
+	.jp-protect-welcome__raised {
+		inset-block-start: 16%;
+		inset-inline-end: 18%;
+	}
+
+	.jp-protect-safe__shield {
+		inline-size: 52%;
+		block-size: auto;
+	}
+
+	&__summary {
+		flex: 0 0 54%;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		gap: var(--wpds-dimension-gap-sm);
+		padding-inline: var(--wpds-dimension-padding-xl);
+
+		// The product this page introduces, so its name leads.
+		.jp-protect-welcome__title-bar {
+			flex: none;
+			gap: var(--wpds-dimension-gap-sm);
+			padding: 0;
+			font-size: var(--wpds-typography-font-size-lg);
+
+			svg {
+				inline-size: 20px;
+				block-size: 20px;
+			}
+		}
+	}
+
+	&__features {
+		flex: 1;
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		border-block-start:
+			var(--wpds-border-width-xs) solid
+			var(--wpds-color-stroke-surface-neutral);
+	}
+
+	&__feature {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: var(--wpds-dimension-gap-md);
+		padding-block-start: var(--wpds-dimension-padding-lg);
+
+		& + & {
+			border-inline-start:
+				var(--wpds-border-width-xs) solid
+				var(--wpds-color-stroke-surface-neutral);
+		}
+	}
+}
