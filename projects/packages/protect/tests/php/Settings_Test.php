@@ -224,6 +224,24 @@ class Settings_Test extends BaseTestCase {
 		$this->assertArrayNotHasKey( $checks, $saved );
 	}
 
+	public function test_scan_upgrade_only_keeps_other_protections_writable() {
+		add_filter( 'jetpack_protect_dashboard_scan_upgrade_only', '__return_true' );
+		$this->available = array( 'protect', 'sso', 'waf' );
+
+		$saved = self::save(
+			array(
+				'protect' => true,
+				'sso'     => true,
+				'waf'     => true,
+			)
+		);
+
+		$this->assertTrue( $saved['protect'] );
+		$this->assertTrue( $saved['sso'] );
+		$this->assertTrue( $saved['waf'] );
+		$this->assertArrayNotHasKey( 'jetpack_protect_vulnerability_checks', $saved );
+	}
+
 	public function test_module_switches_on_and_off() {
 		$on  = self::save( array( 'protect' => true ) );
 		$off = self::save( array( 'protect' => false ) );

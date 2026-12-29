@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 import { useSearch } from '@wordpress/route';
@@ -68,6 +68,16 @@ const findGroup = ( name: string ) => screen.findByRole( 'heading', { level: 2, 
 const requestsTo = ( path: string ) =>
 	mockApiFetch.mock.calls.filter( ( [ options ] ) => options.path === path ).length;
 
+const expectScanUpgradeCard = () => {
+	const name = 'WordPress.com scans your site every day.';
+	const card = within( screen.getByRole( 'region', { name } ) );
+	expect( card.getByRole( 'heading', { level: 2, name } ) ).toBeVisible();
+	expect(
+		card.getByText( /Business adds on-demand scans, detailed results, and scan history\./ )
+	).toBeVisible();
+	return card;
+};
+
 describe( 'Protect dashboard stage', () => {
 	beforeEach( () => {
 		( recordPageView as jest.Mock ).mockClear();
@@ -103,9 +113,9 @@ describe( 'Protect dashboard stage', () => {
 			mockUseSearch.mockReturnValue( search );
 			render( <Stage /> );
 
-			const link = await screen.findByRole( 'link', { name: 'Upgrade to Business' } );
+			const card = expectScanUpgradeCard();
+			const link = card.getByRole( 'link', { name: 'Upgrade to Business' } );
 			expect( link ).toHaveAttribute( 'href', '#business' );
-			expect( screen.getByText( 'WordPress.com scans your site every day.' ) ).toBeVisible();
 			expect( screen.queryByRole( 'button', { name: 'Scan site' } ) ).not.toBeInTheDocument();
 			expect( screen.queryByRole( 'tab', { name: 'History' } ) ).not.toBeInTheDocument();
 			expect( screen.queryByText( 'Check for vulnerabilities every day' ) ).not.toBeInTheDocument();
@@ -130,9 +140,12 @@ describe( 'Protect dashboard stage', () => {
 		respond( '/jetpack/v4/waf', {} );
 		render( <Stage /> );
 
-		await expect(
-			screen.findByRole( 'link', { name: 'Upgrade to Business' } )
-		).resolves.toHaveAttribute( 'href', '#business' );
+		await findGroup( 'WordPress.com scans your site every day.' );
+		const card = expectScanUpgradeCard();
+		expect( card.getByRole( 'link', { name: 'Upgrade to Business' } ) ).toHaveAttribute(
+			'href',
+			'#business'
+		);
 		expect( screen.queryByText( 'Check for vulnerabilities every day' ) ).not.toBeInTheDocument();
 		expect( recordViewOnce ).toHaveBeenCalledWith( 'jetpack_protect_scan_upgrade_view', {
 			location: 'settings',
@@ -143,7 +156,8 @@ describe( 'Protect dashboard stage', () => {
 		window.jetpackProtectDashboard = { scan: { hasPlan: false, upgradeOnly: true, url: '' } };
 		mockUseSearch.mockReturnValue( {} );
 		render( <Stage /> );
-		expect( screen.getByText( /Ask the site owner to upgrade/ ) ).toBeVisible();
+		const card = expectScanUpgradeCard();
+		expect( card.getByText( /Ask the site owner to upgrade/ ) ).toBeVisible();
 		expect( screen.queryByRole( 'link', { name: 'Upgrade to Business' } ) ).not.toBeInTheDocument();
 	} );
 
