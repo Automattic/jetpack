@@ -117,6 +117,7 @@ class Engine {
 		Triggers\Schedules::init();
 		Triggers\Jetpack_Checks::init();
 		Triggers\Jetpack_Events::init();
+		Triggers\Flow_Failures::init();
 		Connections\Service_Events::init();
 
 		add_filter( 'set_site_transient_update_plugins', array( __CLASS__, 'detect_plugin_updates' ) );

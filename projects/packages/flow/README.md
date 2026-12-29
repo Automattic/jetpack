@@ -75,6 +75,10 @@ A "Pick a post" step (`Post_Picker`) gives one published post to the steps after
 
 `Triggers\User_Logins` starts a flow when someone logs in, for everyone or only for the chosen roles. It keeps the time, IP address and device in the run, as they are gone once the request ends. `{{device}}` only has names Flow knows, never the user agent itself, which anyone can write. Behind a proxy, `{{ip}}` is right only when Jetpack knows which header to trust.
 
+## Flow failures
+
+`Triggers\Flow_Failures` starts flows when a run of another flow failed for good, with `{{flow_name}}`, `{{flow_url}}`, `{{failed_step}}` and `{{error}}`. A run that this trigger started never starts it again when it fails, so flows for failures cannot set off each other. The Settings tab creates the first such flow, and the Flows tab marks them.
+
 ## Jetpack payments and donations
 
 Checkout for Jetpack's payment blocks happens on WordPress.com, so the site gets no event. While a flow uses one of these triggers, `Triggers\Jetpack_Payments` reads the site's payments as the connection owner every hour and fires for what changed. Sites with over 2,000 payments get new ones and renewals from both ends of the list, but not ended subscriptions. PayPal buttons are not in that list.

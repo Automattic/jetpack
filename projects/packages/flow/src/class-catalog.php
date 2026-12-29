@@ -344,6 +344,7 @@ class Catalog {
 		);
 
 		$triggers += Triggers\Schedules::catalog();
+		$triggers += Triggers\Flow_Failures::catalog();
 		$triggers += Triggers\Jetpack_Checks::catalog();
 		$triggers += Triggers\Jetpack_Events::catalog();
 		$triggers += Triggers\Jetpack_Payments::catalog();
@@ -418,6 +419,7 @@ class Catalog {
 			'comment_posted'               => __( 'reply, discussion, feedback', 'jetpack-flow-pkg' ),
 			'form_submitted'               => __( 'contact, lead, enquiry, inquiry, response, survey, form submission, submit, message received', 'jetpack-flow-pkg' ),
 			'newsletter_subscribed'        => __( 'email, mailing list, follower, signup', 'jetpack-flow-pkg' ),
+			'flow_failed'                  => __( 'error, fails, failed, broken, problem, went wrong, alert', 'jetpack-flow-pkg' ),
 			'site_down'                    => __( 'offline, outage, downtime, uptime, monitor', 'jetpack-flow-pkg' ),
 			'site_recovered'               => __( 'offline, outage, downtime, uptime, monitor, back up, recovered', 'jetpack-flow-pkg' ),
 			'payment_received'             => __( 'sale, money, checkout, paid, order', 'jetpack-flow-pkg' ),

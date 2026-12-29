@@ -18,11 +18,13 @@ use WorDBless\BaseTestCase;
  * @covers \Automattic\Jetpack\Flow\Run_Store
  * @covers \Automattic\Jetpack\Flow\Engine
  * @covers \Automattic\Jetpack\Flow\Settings
+ * @covers \Automattic\Jetpack\Flow\Triggers\Flow_Failures
  */
 #[CoversClass( Runner::class )]
 #[CoversClass( Run_Store::class )]
 #[CoversClass( Engine::class )]
 #[CoversClass( Settings::class )]
+#[CoversClass( Triggers\Flow_Failures::class )]
 class Runner_Test extends BaseTestCase {
 
 	/**
@@ -217,6 +219,43 @@ class Runner_Test extends BaseTestCase {
 
 		$this->assertCount( 1 + count( Runner::RETRY_DELAYS ), $this->calls );
 		$this->assertSame( Run_Store::FAILED, Run_Store::get( $run_id )['status'] );
+	}
+
+	/**
+	 * Flows for failures hear about other flows once, never about themselves or each other, or one broken service would set off all of them again and again.
+	 */
+	public function test_failure_starts_the_flows_for_failures_once() {
+		Triggers\Flow_Failures::init();
+		$probe  = array( array( 'type' => 'probe' ) );
+		$alerts = array( $this->flow( $probe, Triggers\Flow_Failures::TRIGGER )['id'], $this->flow( $probe, Triggers\Flow_Failures::TRIGGER )['id'] );
+		wp_set_current_user( $this->owner );
+		$flow = Flow_Store::save(
+			array(
+				'name'     => 'Digest',
+				'enabled'  => true,
+				'triggers' => array( 'schedule_daily', Triggers\Flow_Failures::TRIGGER ),
+				'steps'    => $probe,
+			)
+		);
+		$busy = new \WP_Error( 'http_error', 'Busy', array( 'remote_status' => 503 ) );
+
+		$this->results = array( $busy, new \WP_Error( 'bad_config', 'Broken' ), new \WP_Error( 'bad_config', 'Down' ), new \WP_Error( 'bad_config', 'Down' ) );
+		$failed        = Runner::queue( $flow, 'schedule_daily', array() );
+		Runner::run( $failed );
+		$this->assertCount( 1, Run_Store::query(), 'It is tried again first.' );
+		Runner::run( $failed );
+
+		$started = array_filter( Run_Store::query(), static fn( $run ) => $run['id'] !== $failed );
+		$this->assertEqualsCanonicalizing( $alerts, array_column( $started, 'flow_id' ) );
+		foreach ( $started as $run ) {
+			Runner::run( $run['id'] );
+			$this->assertSame( Run_Store::FAILED, Run_Store::get( $run['id'] )['status'] );
+		}
+		$this->assertCount( 3, Run_Store::query() );
+
+		$payload = end( $this->calls )['payload'];
+		$this->assertSame( array( 'Digest', 'Probe', 'Broken' ), array( $payload['flow_name'], $payload['failed_step'], $payload['error'] ) );
+		$this->assertStringEndsWith( '&p=%2Fedit%2F' . $flow['id'], $payload['flow_url'] );
 	}
 
 	/**
