@@ -1,4 +1,7 @@
-import { getCurrencyObject } from '@automattic/number-formatters';
+import {
+	formatNumber as formatLocaleNumber,
+	getCurrencyObject,
+} from '@automattic/number-formatters';
 import { InfiniteData } from '@tanstack/react-query';
 import { __, _x } from '@wordpress/i18n';
 import moment from 'moment';
@@ -214,14 +217,14 @@ export const getCampaignEstimatedImpressions = ( displayDeliveryEstimate: string
 		return '-';
 	}
 	const [ minEstimate, maxEstimate ] = displayDeliveryEstimate.split( ':' );
-	return `${ ( +minEstimate ).toLocaleString() } - ${ ( +maxEstimate ).toLocaleString() }`;
+	return `${ formatLocaleNumber( +minEstimate ) } - ${ formatLocaleNumber( +maxEstimate ) }`;
 };
 
 export const formatNumber = ( number: number, onlyPositives = false ): string => {
 	if ( ! number || ( onlyPositives && number < 0 ) ) {
 		return '-';
 	}
-	return number.toLocaleString();
+	return formatLocaleNumber( number, { numberFormatOptions: { maximumFractionDigits: 3 } } );
 };
 
 export const canCancelCampaign = ( status: string ) => {

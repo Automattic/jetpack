@@ -1,4 +1,4 @@
-import { formatCurrency } from '@automattic/number-formatters';
+import { formatCurrency, formatNumber } from '@automattic/number-formatters';
 import { __, sprintf } from '@wordpress/i18n';
 import {
 	Button,
@@ -263,9 +263,9 @@ export default function PlanDialog( {
 	);
 	const lengthError = ( max: number ) =>
 		sprintf(
-			/* translators: %d: the most characters allowed. */
-			__( 'Shorten this to %d characters or fewer.', 'jetpack-monetize' ),
-			max
+			/* translators: %s: the most characters allowed. */
+			__( 'Shorten this to %s characters or fewer.', 'jetpack-monetize' ),
+			formatNumber( max )
 		);
 
 	return (
@@ -322,13 +322,13 @@ export default function PlanDialog( {
 									errors.includes( 'description' )
 										? lengthError( TIER_DESCRIPTION_MAX )
 										: sprintf(
-												/* translators: %1$d: characters used. %2$d: the most allowed. */
+												/* translators: %1$s: characters used. %2$s: the most allowed. */
 												__(
-													'Optional. Shown to readers when they choose a paid tier. %1$d/%2$d characters; Markdown is supported.',
+													'Optional. Shown to readers when they choose a paid tier. %1$s/%2$s characters; Markdown is supported.',
 													'jetpack-monetize'
 												),
-												form.description.trim().length,
-												TIER_DESCRIPTION_MAX
+												formatNumber( form.description.trim().length ),
+												formatNumber( TIER_DESCRIPTION_MAX )
 											)
 								}
 							/>
@@ -398,13 +398,13 @@ export default function PlanDialog( {
 								errors.includes( 'welcomeMessage' )
 									? lengthError( WELCOME_MESSAGE_MAX )
 									: sprintf(
-											/* translators: %1$d: characters used. %2$d: the most allowed. */
+											/* translators: %1$s: characters used. %2$s: the most allowed. */
 											__(
-												'Sent when your customer completes their order. %1$d/%2$d characters.',
+												'Sent when your customer completes their order. %1$s/%2$s characters.',
 												'jetpack-monetize'
 											),
-											form.welcomeMessage.length,
-											WELCOME_MESSAGE_MAX
+											formatNumber( form.welcomeMessage.length ),
+											formatNumber( WELCOME_MESSAGE_MAX )
 										)
 							}
 						/>

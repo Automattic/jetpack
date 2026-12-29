@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
 
-Protect card: Format plugin, theme, and threat counts with locale-aware number separators.
+Format plan, feature, plugin, theme, and threat counts with locale-aware number separators.

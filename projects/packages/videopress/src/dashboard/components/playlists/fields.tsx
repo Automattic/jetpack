@@ -1,3 +1,4 @@
+import { formatNumber } from '@automattic/number-formatters';
 import { getSettings as getDateSettings } from '@wordpress/date';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { Link } from '@wordpress/route';
@@ -26,9 +27,9 @@ export const playlistTitle = ( item: Pick< PlaylistItem, 'title' > ): string =>
  */
 export const videoCountLabel = ( count: number ): string =>
 	sprintf(
-		/* translators: %d: number of videos in a playlist. */
-		_n( '%d video', '%d videos', count, 'jetpack-videopress-pkg' ),
-		count
+		/* translators: %s: number of videos in a playlist. */
+		_n( '%s video', '%s videos', count, 'jetpack-videopress-pkg' ),
+		formatNumber( count )
 	);
 
 /**

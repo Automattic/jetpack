@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+IndexNow: Format the pending notification count with locale-aware number separators.

@@ -1,3 +1,4 @@
+import { formatNumber } from '@automattic/number-formatters';
 import { humanTimeDiff } from '@wordpress/date';
 import { useEffect } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
@@ -171,13 +172,13 @@ function ListCount( { count }: { count: number } ) {
 	return (
 		<>
 			<span aria-hidden="true">
-				<Badge intent="informational">{ String( count ) }</Badge>
+				<Badge intent="informational">{ formatNumber( count ) }</Badge>
 			</span>
 			<VisuallyHidden>
 				{ sprintf(
-					/* translators: %d is how many IP addresses are on a list. */
-					_n( '%d address on the list', '%d addresses on the list', count, 'jetpack-protect-pkg' ),
-					count
+					/* translators: %s is how many IP addresses are on a list. */
+					_n( '%s address on the list', '%s addresses on the list', count, 'jetpack-protect-pkg' ),
+					formatNumber( count )
 				) }
 			</VisuallyHidden>
 		</>

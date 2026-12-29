@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+AI company report: Format the bot count with locale-aware number separators.

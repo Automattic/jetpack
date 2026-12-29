@@ -42,6 +42,7 @@
 		"@automattic/jetpack-connection": "workspace:*",
 		"@automattic/jetpack-premium-analytics-sdk": "workspace:*",
 		"@automattic/jetpack-script-data": "workspace:*",
+		"@automattic/number-formatters": "workspace:*",
 		"@jetpack-videopress/init": "link:packages/init",
 		"@tanstack/react-query": "5.102.8",
 		"@wordpress/a11y": "5.2.0",

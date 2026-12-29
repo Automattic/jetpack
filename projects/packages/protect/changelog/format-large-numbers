@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Format threat, update, line, and IP address counts with locale-aware number separators.
