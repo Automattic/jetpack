@@ -1,1 +1,5 @@
-export { ChartEmptyState, type ChartEmptyStateProps } from './chart-empty-state';
+export {
+	ChartEmptyState,
+	type ChartEmptyStateProps,
+	type EmptyStateLink,
+} from './chart-empty-state';

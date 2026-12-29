@@ -91,7 +91,7 @@ function SearchTermsInner() {
  */
 export default function SearchTerms( { attributes = {} }: SearchTermsWidgetProps ) {
 	return (
-		<WidgetRoot attributes={ attributes }>
+		<WidgetRoot attributes={ attributes } locksBeforeHistoryWindow>
 			<SearchTermsInner />
 		</WidgetRoot>
 	);

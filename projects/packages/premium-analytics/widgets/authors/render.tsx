@@ -247,7 +247,7 @@ function AuthorsReport() {
 
 export default function Authors( { attributes = {} }: AuthorsWidgetProps ) {
 	return (
-		<WidgetRoot attributes={ attributes }>
+		<WidgetRoot attributes={ attributes } locksBeforeHistoryWindow>
 			<div className={ styles.root }>
 				<AuthorsReport />
 			</div>

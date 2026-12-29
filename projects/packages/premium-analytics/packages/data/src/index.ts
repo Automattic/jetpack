@@ -127,9 +127,11 @@ export {
 	getLockedFeature,
 	getLockedSection,
 	getLockedWidgetFeature,
+	getStatsHistoryWindow,
 	isStatsFeatureLocked,
 	type LockedSectionGate,
 	type StatsFeatureKey,
+	type StatsHistoryWindow,
 } from './utils/plan-gates';
 export {
 	getPromosForPlacement,

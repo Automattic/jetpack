@@ -258,7 +258,7 @@ export default function UtmInsightsWidget( { attributes = {} }: UtmInsightsWidge
 	const showReportLink = attributes.showReportLink ?? true;
 
 	return (
-		<WidgetRoot attributes={ attributes }>
+		<WidgetRoot attributes={ attributes } locksBeforeHistoryWindow>
 			<div className={ styles.root }>
 				<UtmInsightsInner utmDimension={ utmDimension } showReportLink={ showReportLink } />
 			</div>

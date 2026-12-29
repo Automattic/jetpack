@@ -1,9 +1,10 @@
 /**
  * External dependencies
  */
-import { Button, EmptyState, Icon, ButtonLink } from '@jetpack-premium-analytics/externals';
+import { Button, EmptyState, Icon, ButtonLink, Link } from '@jetpack-premium-analytics/externals';
 import { search } from '@jetpack-premium-analytics/icons';
 import { __ } from '@wordpress/i18n';
+import type { JSX } from 'react';
 /**
  * Internal dependencies
  */
@@ -12,6 +13,11 @@ import styles from './chart-empty-state.module.scss';
 export type EmptyStateAction =
 	| { label: string; href: string; openInNewTab?: boolean; onClick?: never }
 	| { label: string; onClick: () => void };
+
+/** A quiet text link in place of the action button: an `href`, or a router link to `render`. */
+export type EmptyStateLink = { label: string; onClick?: () => void } & (
+	{ href: string } | { render: JSX.Element }
+);
 
 export type ChartEmptyStateProps = {
 	/**
@@ -30,7 +36,19 @@ export type ChartEmptyStateProps = {
 	text?: string;
 	/** One action under the description. */
 	action?: EmptyStateAction;
+	/** A text link under the description, drawn when there is no `action`. */
+	link?: EmptyStateLink;
 };
+
+/**
+ * The element a text link renders: its `href`, or the router link it was given.
+ *
+ * @param link - The link.
+ * @return The props that place the link.
+ */
+function linkTarget( link: EmptyStateLink ) {
+	return 'href' in link ? { href: link.href } : { render: link.render };
+}
 
 /**
  * The empty state chart wrappers render when their data has nothing to show.
@@ -40,6 +58,7 @@ export function ChartEmptyState( {
 	title,
 	text = __( 'We couldn’t find results for this time period.', 'jetpack-premium-analytics-pkg' ),
 	action,
+	link,
 }: ChartEmptyStateProps ) {
 	return (
 		<div className={ styles.root }>
@@ -67,6 +86,13 @@ export function ChartEmptyState( {
 								{ action.label }
 							</Button>
 						) }
+					</EmptyState.Actions>
+				) }
+				{ ! action && link && (
+					<EmptyState.Actions>
+						<Link { ...linkTarget( link ) } onClick={ link.onClick }>
+							{ link.label }
+						</Link>
 					</EmptyState.Actions>
 				) }
 			</EmptyState.Root>
