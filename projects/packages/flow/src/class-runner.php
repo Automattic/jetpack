@@ -109,6 +109,15 @@ class Runner {
 	}
 
 	/**
+	 * Flow IDs leading to the run in progress, and the flow it runs.
+	 *
+	 * @return int[] Empty outside a run.
+	 */
+	public static function chain() {
+		return self::$chain;
+	}
+
+	/**
 	 * Read the flow chain from an inbound request.
 	 *
 	 * @param \WP_REST_Request $request Request.

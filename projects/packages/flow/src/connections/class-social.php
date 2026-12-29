@@ -7,6 +7,7 @@
 
 namespace Automattic\Jetpack\Flow\Connections;
 
+use Automattic\Jetpack\Flow\Triggers\Jetpack_Events;
 use Automattic\Jetpack\Publicize\Abilities\Social_Abilities;
 use Automattic\Jetpack\Publicize\Connections;
 use Automattic\Jetpack\Publicize\Publicize_Utils;
@@ -166,6 +167,7 @@ class Social extends WPCOM_Integration {
 			$skipped = array_values( array_diff( $ids, array( $account ) ) );
 		}
 
+		Jetpack_Events::remember_chain( (int) $config['post_id'], $account );
 		$result = Social_Abilities::share_post(
 			array(
 				'post_id'             => (int) $config['post_id'],

@@ -10,6 +10,7 @@ namespace Automattic\Jetpack\Flow\Triggers;
 use Automattic\Jetpack\Flow\Catalog;
 use Automattic\Jetpack\Flow\Engine;
 use Automattic\Jetpack\Flow\Flow_Store;
+use Automattic\Jetpack\Flow\Runner;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
@@ -30,6 +31,11 @@ class Jetpack_Events {
 	 * Where Jetpack Social keeps the results of a post's shares.
 	 */
 	const SHARES_META = '_publicize_shares';
+
+	/**
+	 * Which flows led to a share of the post, one row for each share.
+	 */
+	const CHAIN_META = '_jetpack_flow_share_chain';
 
 	/**
 	 * Listen.
@@ -57,6 +63,17 @@ class Jetpack_Events {
 			},
 			10,
 			4
+		);
+		add_action(
+			'transition_post_status',
+			static function ( $new, $old, $post ) {
+				// Jetpack Social may share what a flow publishes.
+				if ( 'publish' === $new && 'publish' !== $old && post_type_supports( $post->post_type, 'publicize' ) ) {
+					self::remember_chain( $post->ID );
+				}
+			},
+			10,
+			3
 		);
 		add_action( 'jpp_kill_login', array( __CLASS__, 'login_blocked' ) );
 	}
@@ -90,6 +107,65 @@ class Jetpack_Events {
 	}
 
 	/**
+	 * Note which flows led to a share, as WordPress.com sends its result in a later request. Call it before sharing.
+	 *
+	 * @param int $post_id    Post ID.
+	 * @param int $connection Account it is shared to, or 0 for any.
+	 * @return void
+	 */
+	public static function remember_chain( $post_id, $connection = 0 ) {
+		$chain = Runner::chain();
+		if ( ! $chain || ! get_post( $post_id ) ) {
+			return;
+		}
+		Custom_Triggers::quietly(
+			static function () use ( $post_id, $connection, $chain ) {
+				foreach ( get_post_meta( $post_id, self::CHAIN_META, false ) as $note ) {
+					if ( ! self::is_recent( $note['time'] ?? 0 ) ) {
+						delete_post_meta( $post_id, self::CHAIN_META, $note );
+					}
+				}
+				add_post_meta(
+					$post_id,
+					self::CHAIN_META,
+					array(
+						'chain'      => $chain,
+						'connection' => (int) $connection,
+						'time'       => time(),
+					)
+				);
+			}
+		);
+	}
+
+	/**
+	 * Flows that led to a share.
+	 *
+	 * @param int $post_id    Post ID.
+	 * @param int $connection Account it was shared to.
+	 * @return int[]
+	 */
+	private static function chain_of( $post_id, $connection ) {
+		$chain = Runner::chain();
+		foreach ( get_post_meta( $post_id, self::CHAIN_META, false ) as $note ) {
+			if ( self::is_recent( $note['time'] ?? 0 ) && in_array( $note['connection'], array( 0, $connection ), true ) ) {
+				$chain = array_merge( $chain, $note['chain'] );
+			}
+		}
+		return array_values( array_unique( $chain ) );
+	}
+
+	/**
+	 * Whether a share, or a note about one, is from the past day. Older results do not start flows.
+	 *
+	 * @param int $time Timestamp.
+	 * @return bool
+	 */
+	private static function is_recent( $time ) {
+		return (int) $time >= time() - DAY_IN_SECONDS;
+	}
+
+	/**
 	 * Fire for each new result among a post's shares. WordPress.com sends all of them every time.
 	 *
 	 * @param int   $post_id Post ID.
@@ -103,7 +179,7 @@ class Jetpack_Events {
 		foreach ( self::list_shares( $shares ) as $share ) {
 			$status = $share['status'] ?? '';
 			// An imported post brings its old shares along.
-			$is_old = (int) ( $share['timestamp'] ?? 0 ) < time() - DAY_IN_SECONDS;
+			$is_old = ! self::is_recent( $share['timestamp'] ?? 0 );
 			if ( $is_old || ! in_array( $status, array( 'success', 'failure' ), true ) || in_array( $key( $share ), $seen, true ) ) {
 				continue;
 			}
@@ -116,7 +192,8 @@ class Jetpack_Events {
 					'post_url'   => (string) get_permalink( $post_id ),
 					'service'    => (string) ( $share['service'] ?? '' ),
 					'account'    => (string) ( $share['external_name'] ?? '' ),
-				) + ( 'success' === $status ? array( 'share_url' => $message ) : array( 'error' => $message ) )
+				) + ( 'success' === $status ? array( 'share_url' => $message ) : array( 'error' => $message ) ),
+				self::chain_of( $post_id, (int) ( $share['connection_id'] ?? 0 ) )
 			);
 		}
 	}

@@ -10,9 +10,13 @@ namespace Automattic\Jetpack\Flow\Triggers;
 use Automattic\Jetpack\Flow\Flow_Post_Type;
 use Automattic\Jetpack\Flow\Flow_Store;
 use Automattic\Jetpack\Flow\Run_Store;
+use Automattic\Jetpack\Flow\Runner;
+use Automattic\Jetpack\Publicize\Abilities\Social_Abilities;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use WorDBless\BaseTestCase;
+
+require_once __DIR__ . '/stubs/class-social-abilities.php';
 
 /**
  * What runs a flow, and what must not run it again.
@@ -43,13 +47,14 @@ class Jetpack_Checks_Test extends BaseTestCase {
 	/**
 	 * Save an enabled flow.
 	 *
-	 * @param string $trigger Trigger ID.
+	 * @param string  $trigger Trigger ID.
+	 * @param array[] $steps   Steps.
 	 * @return int Flow ID.
 	 */
-	private function flow( $trigger ) {
+	private function flow( $trigger, $steps = array() ) {
 		$definition = array(
 			'triggers' => array( $trigger ),
-			'steps'    => array(),
+			'steps'    => $steps,
 		);
 		$id         = wp_insert_post(
 			array(
@@ -221,6 +226,163 @@ class Jetpack_Checks_Test extends BaseTestCase {
 		$this->assertSame( array( 'https://example.com/1' ), array_column( $this->payloads( $shared ), 'share_url' ) );
 		$this->assertSame( array( 'Token expired' ), array_column( $this->payloads( $failed ), 'error' ) );
 		$this->assertSame( 'Tom & Jerry', $this->payloads( $failed )[0]['post_title'] );
+	}
+
+	/**
+	 * Save the result of a share, as WordPress.com sends it some time after the share.
+	 *
+	 * @param int    $post       Post ID.
+	 * @param int    $connection Account.
+	 * @param string $status     success or failure.
+	 */
+	private function add_result( $post, $connection, $status = 'success' ) {
+		static $time = 0;
+		$shares      = (array) get_post_meta( $post, Jetpack_Events::SHARES_META, true );
+		$shares[]    = array(
+			'connection_id' => $connection,
+			'status'        => $status,
+			'message'       => 'https://example.com/',
+			'timestamp'     => time() + ++$time,
+		);
+		update_post_meta( $post, Jetpack_Events::SHARES_META, array_filter( $shares ) );
+	}
+
+	/**
+	 * Run the newest run of a flow as an administrator's.
+	 *
+	 * @param int $flow Flow ID.
+	 */
+	private function run_newest( $flow ) {
+		$run = Run_Store::query( array( 'post_parent' => $flow ) )[0];
+		Runner::run( $run['id'] );
+		$this->assertSame( Run_Store::SUCCEEDED, get_post_status( $run['id'] ) );
+	}
+
+	/**
+	 * Results of a flow's own share arrive in a later request, and must not make it share again and again.
+	 *
+	 * @dataProvider provide_results
+	 * @param string $trigger Trigger ID.
+	 * @param string $status  Result that starts it.
+	 */
+	#[DataProvider( 'provide_results' )]
+	public function test_own_share_does_not_start_the_flow_again( $trigger, $status ) {
+		Jetpack_Events::init();
+		wp_set_current_user( 1 );
+		Social_Abilities::$connections = array( 'connections' => array( array( 'connection_id' => 11 ), array( 'connection_id' => 22 ) ) );
+
+		$share = static fn( $account ) => array(
+			array(
+				'type'   => 'social_share',
+				'config' => array(
+					'post_id'       => '{{post_id}}',
+					'connection_id' => $account,
+				),
+			),
+		);
+		$flow  = $this->flow( $trigger, $share( '22' ) );
+		$other = $this->flow( $trigger, $share( '' ) );
+		$post  = wp_insert_post(
+			array(
+				'post_title'  => 'Hello',
+				'post_status' => 'publish',
+			)
+		);
+
+		$this->add_result( $post, 11, $status );
+		$this->run_newest( $flow );
+		$this->add_result( $post, 22, $status );
+		$this->assertCount( 1, $this->payloads( $flow ), 'Its own share' );
+		$this->assertCount( 2, $this->payloads( $other ), 'Another flow may follow it' );
+
+		$this->run_newest( $other );
+		$this->add_result( $post, 22, $status );
+		$this->assertCount( 1, $this->payloads( $flow ), 'Through another flow' );
+		$this->assertCount( 2, $this->payloads( $other ) );
+	}
+
+	/**
+	 * Triggers about the results of shares.
+	 *
+	 * @return array<string,array>
+	 */
+	public static function provide_results() {
+		return array(
+			'shared' => array( Jetpack_Events::SHARED, 'success' ),
+			'failed' => array( Jetpack_Events::SHARE_FAILED, 'failure' ),
+		);
+	}
+
+	/**
+	 * A share that someone makes later, or to another account, is not the flow's.
+	 */
+	public function test_shares_by_people_still_start_the_flow() {
+		Jetpack_Events::init();
+		$flow = $this->flow( Jetpack_Events::SHARED );
+		$post = wp_insert_post( array( 'post_title' => 'Hello' ) );
+		$note = static fn( $time ) => array(
+			'chain'      => array( $flow ),
+			'connection' => 22,
+			'time'       => $time,
+		);
+
+		add_post_meta( $post, Jetpack_Events::CHAIN_META, $note( time() ) );
+		$this->add_result( $post, 11 );
+		$this->assertCount( 1, $this->payloads( $flow ) );
+		$this->add_result( $post, 22 );
+		$this->assertCount( 1, $this->payloads( $flow ) );
+
+		update_post_meta( $post, Jetpack_Events::CHAIN_META, $note( time() - DAY_IN_SECONDS - 1 ) );
+		$this->add_result( $post, 22 );
+		$this->assertCount( 2, $this->payloads( $flow ) );
+	}
+
+	/**
+	 * Jetpack Social shares what a flow publishes, to any account.
+	 */
+	public function test_publishing_does_not_start_the_flow_again() {
+		Jetpack_Events::init();
+		wp_set_current_user( 1 );
+		add_post_type_support( 'post', 'publicize' );
+		$made = 0;
+		add_filter(
+			'jetpack_flow_actions',
+			static fn( $actions ) => $actions + array(
+				'publish_probe' => array(
+					'label'  => 'Publish',
+					'fields' => array(),
+				),
+			)
+		);
+		add_filter(
+			'jetpack_flow_run_action_publish_probe',
+			static function () use ( &$made ) {
+				$made = wp_insert_post(
+					array(
+						'post_title'  => 'Episode',
+						'post_status' => 'publish',
+					)
+				);
+				return true;
+			}
+		);
+		$flow = $this->flow(
+			Jetpack_Events::SHARED,
+			array(
+				array(
+					'type'   => 'publish_probe',
+					'config' => array(),
+				),
+			)
+		);
+		$post = wp_insert_post( array( 'post_title' => 'Hello' ) );
+
+		$this->add_result( $post, 11 );
+		$this->run_newest( $flow );
+		$this->add_result( $made, 11 );
+
+		$this->assertGreaterThan( 0, $made );
+		$this->assertCount( 1, $this->payloads( $flow ) );
 	}
 
 	/**
