@@ -21,7 +21,7 @@ class Values {
 	/**
 	 * Values that a visitor, a customer or another service writes, so they may hold anything.
 	 */
-	const FROM_OUTSIDE = array( 'name', 'first_name', 'last_name', 'username', 'email', 'phone', 'website', 'message', 'reply_to', 'customer_note', 'shipping_address', 'all_fields', 'title', 'content', 'url', 'reason', 'error' );
+	const FROM_OUTSIDE = array( 'name', 'first_name', 'last_name', 'username', 'email', 'phone', 'website', 'message', 'reply_to', 'customer_note', 'shipping_address', 'all_fields', 'title', 'content', 'url', 'reason', 'error', 'tag', 'list_name' );
 
 	/**
 	 * Descriptions by name. A name that is missing here has no fixed meaning.
@@ -79,6 +79,9 @@ class Values {
 			'service'          => __( 'Social network the post was shared to.', 'jetpack-flow-pkg' ),
 			'account'          => __( 'Account the post was shared with.', 'jetpack-flow-pkg' ),
 			'ip'               => __( 'Internet address the attempts came from.', 'jetpack-flow-pkg' ),
+			'tag'              => __( 'Name of the tag that was added.', 'jetpack-flow-pkg' ),
+			'list_id'          => __( 'The service\'s ID of the mailing list or audience.', 'jetpack-flow-pkg' ),
+			'list_name'        => __( 'Name of the mailing list or audience, which may be empty.', 'jetpack-flow-pkg' ),
 			'coupon_code'      => __( 'Code of the coupon that was made.', 'jetpack-flow-pkg' ),
 		);
 		$number = array(
@@ -115,8 +118,8 @@ class Values {
 			'draft_url'   => __( 'Where to edit the draft.', 'jetpack-flow-pkg' ),
 		);
 		$choice = array(
-			'order_status'   => array( __( 'Status of the order. After a wait, it is the status at that time.', 'jetpack-flow-pkg' ), self::order_statuses() ),
-			'comment_status' => array(
+			'order_status'     => array( __( 'Status of the order. After a wait, it is the status at that time.', 'jetpack-flow-pkg' ), self::order_statuses() ),
+			'comment_status'   => array(
 				__( 'Whether the comment is shown. Pending means it waits for you.', 'jetpack-flow-pkg' ),
 				array(
 					'approved' => __( 'Approved', 'jetpack-flow-pkg' ),
@@ -124,14 +127,14 @@ class Values {
 					'spam'     => __( 'Spam', 'jetpack-flow-pkg' ),
 				),
 			),
-			'payment_type'   => array(
+			'payment_type'     => array(
 				__( 'Whether the money is a payment or a donation.', 'jetpack-flow-pkg' ),
 				array(
 					'payment'  => __( 'Payment', 'jetpack-flow-pkg' ),
 					'donation' => __( 'Donation', 'jetpack-flow-pkg' ),
 				),
 			),
-			'sentiment'      => array(
+			'sentiment'        => array(
 				__( 'The most common mood of what was read.', 'jetpack-flow-pkg' ),
 				array(
 					'positive' => __( 'Positive', 'jetpack-flow-pkg' ),
@@ -141,7 +144,19 @@ class Values {
 					'none'     => __( 'Nothing to read', 'jetpack-flow-pkg' ),
 				),
 			),
-			'post_type'      => array( __( 'What kind of content it is.', 'jetpack-flow-pkg' ), self::post_types() ),
+			'mailchimp_status' => array(
+				__( 'Whether the person gets emails from the Mailchimp audience.', 'jetpack-flow-pkg' ),
+				array(
+					'subscribed'    => __( 'Subscribed', 'jetpack-flow-pkg' ),
+					'unsubscribed'  => __( 'Unsubscribed', 'jetpack-flow-pkg' ),
+					'pending'       => __( 'Has not confirmed yet', 'jetpack-flow-pkg' ),
+					'cleaned'       => __( 'Address does not work', 'jetpack-flow-pkg' ),
+					'transactional' => __( 'Never subscribed', 'jetpack-flow-pkg' ),
+					'archived'      => __( 'Archived', 'jetpack-flow-pkg' ),
+					'none'          => __( 'Not in the audience', 'jetpack-flow-pkg' ),
+				),
+			),
+			'post_type'        => array( __( 'What kind of content it is.', 'jetpack-flow-pkg' ), self::post_types() ),
 		);
 
 		$values = array();

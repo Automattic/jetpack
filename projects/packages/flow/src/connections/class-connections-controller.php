@@ -171,6 +171,16 @@ class Connections_Controller {
 				'permission_callback' => '__return_true', // The long secret in the URL is the credential.
 			)
 		);
+
+		register_rest_route(
+			REST_Controller::API_NAMESPACE,
+			'/connections/hook/(?P<token>[a-f0-9]{64})',
+			array(
+				'methods'             => WP_REST_Server::READABLE . ', ' . WP_REST_Server::CREATABLE,
+				'callback'            => array( Service_Events::class, 'receive' ),
+				'permission_callback' => '__return_true', // The same goes for this one.
+			)
+		);
 	}
 
 	/**
@@ -221,6 +231,7 @@ class Connections_Controller {
 					return array(
 						'settings' => (object) $connection['settings'],
 						'used_by'  => Connection_Store::used_by( $connection['id'] ),
+						'problem'  => Service_Events::problem( $connection['id'] ),
 						'url'      => $integration ? $integration->account_url( $connection['label'] ) : '',
 					) + $connection;
 				},

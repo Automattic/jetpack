@@ -1400,6 +1400,145 @@ class Examples {
 					),
 				),
 			),
+			'form-mailchimp'    => array(
+				'name'     => __( 'Invite people who write to you to your Mailchimp newsletter', 'jetpack-flow-pkg' ),
+				'category' => 'forms',
+				'triggers' => array( 'form_submitted' ),
+				'steps'    => array(
+					$step(
+						'mailchimp_subscribe',
+						array(
+							'tags'    => __( 'Website form', 'jetpack-flow-pkg' ),
+							'confirm' => 'yes',
+						)
+					),
+				),
+			),
+			'mailchimp-buyers'  => array(
+				'name'     => __( 'Invite customers to your Mailchimp newsletter', 'jetpack-flow-pkg' ),
+				'category' => 'shop',
+				'triggers' => array( 'woo_product_purchased' ),
+				'steps'    => array(
+					$step(
+						'mailchimp_subscribe',
+						array(
+							'tags'    => __( 'Customer', 'jetpack-flow-pkg' ),
+							'confirm' => 'yes',
+						)
+					),
+				),
+			),
+			'mailchimp-vip'     => array(
+				'name'     => __( 'Tag your best customers in Mailchimp', 'jetpack-flow-pkg' ),
+				'category' => 'shop',
+				'triggers' => array( 'woo_new_order' ),
+				'steps'    => array(
+					$step( 'continue_if', array(), $when( 'customer_spent', 'at_least', '500' ) ),
+					$step( 'mailchimp_check_contact' ),
+					$step( 'mailchimp_update_tags', array( 'add' => 'VIP' ), $when( 'mailchimp_status', 'is', 'subscribed' ) ),
+				),
+			),
+			'mailchimp-winback' => array(
+				'name'     => __( 'Tag customers in Mailchimp who have not come back', 'jetpack-flow-pkg' ),
+				'category' => 'shop',
+				'triggers' => array( 'woo_new_order' ),
+				'steps'    => array(
+					$wait( '90' ),
+					$step( 'continue_if', array(), $when( 'later_orders', 'below', '1' ) ),
+					$step( 'mailchimp_check_contact' ),
+					$step( 'mailchimp_update_tags', array( 'add' => __( 'Win back', 'jetpack-flow-pkg' ) ), $when( 'mailchimp_status', 'is', 'subscribed' ) ),
+				),
+			),
+			'mailchimp-new'     => array(
+				'name'     => __( 'Add new Mailchimp subscribers to your CRM', 'jetpack-flow-pkg' ),
+				'category' => 'audience',
+				'triggers' => array( 'mailchimp_subscribed' ),
+				'steps'    => array(
+					$step( 'crm_add_contact' ),
+					/* translators: Keep the words in double braces as they are. */
+					$step( 'slack_send_message', array( 'message' => __( 'New subscriber to {{list_name}}: {{email}}', 'jetpack-flow-pkg' ) ) ),
+				),
+			),
+			'mailchimp-left'    => array(
+				'name'     => __( 'Know when someone leaves your Mailchimp audience', 'jetpack-flow-pkg' ),
+				'category' => 'audience',
+				'triggers' => array( 'mailchimp_unsubscribed' ),
+				'steps'    => array(
+					$email_me(
+						/* translators: Keep the words in double braces as they are. */
+						__( '{{email}} unsubscribed', 'jetpack-flow-pkg' ),
+						/* translators: Keep the words in double braces as they are. */
+						__( '{{name}} ({{email}}) no longer gets emails from {{list_name}}.', 'jetpack-flow-pkg' )
+					),
+				),
+			),
+			'unsubscribe-both'  => array(
+				'name'     => __( 'Unsubscribe people from ActiveCampaign when they leave Mailchimp', 'jetpack-flow-pkg' ),
+				'category' => 'audience',
+				'triggers' => array( 'mailchimp_unsubscribed' ),
+				'steps'    => array( $step( 'activecampaign_unsubscribe' ) ),
+			),
+			'campaign-leads'    => array(
+				'name'     => __( 'Turn form submissions into ActiveCampaign contacts', 'jetpack-flow-pkg' ),
+				'category' => 'forms',
+				'triggers' => array( 'form_submitted' ),
+				'steps'    => array( $step( 'activecampaign_add_contact', array( 'tags' => __( 'Website lead', 'jetpack-flow-pkg' ) ) ) ),
+			),
+			'campaign-learners' => array(
+				'name'     => __( 'Tag learners in ActiveCampaign when they finish a course', 'jetpack-flow-pkg' ),
+				'category' => 'courses',
+				'triggers' => array( 'sensei_course_completed' ),
+				'steps'    => array( $step( 'activecampaign_add_contact', array( 'tags' => __( 'Finished a course', 'jetpack-flow-pkg' ) ) ) ),
+			),
+			'campaign-members'  => array(
+				'name'     => __( 'Tag new members in ActiveCampaign', 'jetpack-flow-pkg' ),
+				'category' => 'audience',
+				'triggers' => array( 'jetpack_subscription_started' ),
+				'steps'    => array( $step( 'activecampaign_add_contact', array( 'tags' => __( 'Member', 'jetpack-flow-pkg' ) ) ) ),
+			),
+			'campaign-former'   => array(
+				'name'     => __( 'Update tags in ActiveCampaign when a member leaves', 'jetpack-flow-pkg' ),
+				'category' => 'audience',
+				'triggers' => array( 'jetpack_subscription_ended' ),
+				'steps'    => array(
+					$step(
+						'activecampaign_update_tags',
+						array(
+							'add'    => __( 'Former member', 'jetpack-flow-pkg' ),
+							'remove' => __( 'Member', 'jetpack-flow-pkg' ),
+						)
+					),
+				),
+			),
+			'campaign-coupon'   => array(
+				'name'     => __( 'Send a coupon when a contact gets a tag in ActiveCampaign', 'jetpack-flow-pkg' ),
+				'category' => 'shop',
+				'triggers' => array( 'activecampaign_tag_added' ),
+				'steps'    => array(
+					$step( 'continue_if', array(), $when( 'tag', 'is', 'VIP' ) ),
+					$coupon,
+					$thank(
+						__( 'A thank-you from us', 'jetpack-flow-pkg' ),
+						/* translators: Keep the words in double braces as they are, but translate "there": it replaces a missing name. */
+						__( "Hi {{first_name | fallback: 'there'}},\n\nYou are one of our best customers. Here is 10% off your next order: {{coupon_code}}", 'jetpack-flow-pkg' )
+					),
+				),
+			),
+			'monitor-sync'      => array(
+				'name'     => __( 'Copy newsletter subscribers to Campaign Monitor', 'jetpack-flow-pkg' ),
+				'category' => 'audience',
+				'triggers' => array( 'newsletter_subscribed' ),
+				'steps'    => array( $step( 'campaign_monitor_subscribe' ) ),
+			),
+			'monitor-telegram'  => array(
+				'name'     => __( 'Hear about new Campaign Monitor subscribers on Telegram', 'jetpack-flow-pkg' ),
+				'category' => 'audience',
+				'triggers' => array( 'campaign_monitor_subscribed' ),
+				'steps'    => array(
+					/* translators: Keep the words in double braces as they are. */
+					$step( 'telegram_send_message', array( 'message' => __( 'New subscriber to {{list_name}}: {{email}}', 'jetpack-flow-pkg' ) ) ),
+				),
+			),
 		);
 
 		$all = array();

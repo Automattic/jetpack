@@ -203,7 +203,7 @@ class Permissions_Test extends BaseTestCase {
 	public function test_editors_cannot_use_the_rest_api() {
 		REST_Controller::init();
 		Connections\Connections_Controller::init();
-		$with_secret = array( '/hooks/', '/services/hook/', '/events/' );
+		$with_secret = array( '/hooks/', '/services/hook/', '/connections/hook/', '/events/' );
 		wp_set_current_user( $this->editor() );
 
 		$checked = 0;

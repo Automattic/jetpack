@@ -31,7 +31,7 @@ class Integrations {
 		 *
 		 * @param Integration[] $integrations Integration objects.
 		 */
-		$integrations = apply_filters( 'jetpack_flow_integrations', array( new WhatsApp(), new Telegram(), new Messenger(), new Instagram(), new Slack(), new Twilio(), new Social(), new Google_Drive() ) );
+		$integrations = apply_filters( 'jetpack_flow_integrations', array( new WhatsApp(), new Telegram(), new Messenger(), new Instagram(), new Slack(), new Twilio(), new Mailchimp(), new ActiveCampaign(), new Campaign_Monitor(), new Social(), new Google_Drive() ) );
 
 		$keyed        = array();
 		$integrations = array_merge( array_values( (array) $integrations ), array_values( Custom_Services::all() ) );
@@ -51,6 +51,19 @@ class Integrations {
 	 */
 	public static function get( $id ) {
 		return self::all()[ $id ] ?? null;
+	}
+
+	/**
+	 * Triggers from every mailing service, for the catalog.
+	 *
+	 * @return array<string,array>
+	 */
+	public static function triggers() {
+		$triggers = array();
+		foreach ( self::all() as $integration ) {
+			$triggers += $integration instanceof Mailing_Service ? $integration->triggers() : array();
+		}
+		return $triggers;
 	}
 
 	/**

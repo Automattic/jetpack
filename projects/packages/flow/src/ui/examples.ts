@@ -51,7 +51,7 @@ const SUGGESTED_PLUGINS = [ 'jetpack', 'jetpack-protect', 'zero-bs-crm' ];
 const isRelevant = ( { requires, available }: CatalogItem, { plugins }: Catalog ) =>
 	available || plugins[ requires ]?.status !== 'missing' || SUGGESTED_PLUGINS.includes( requires );
 
-/** The account that an action needs, if any. */
+/** The account that a trigger or action needs, if any. */
 function connectorOf( { id, service }: CatalogItem, integrations: Integration[] ): Option[] {
 	if ( service ) {
 		const label = integrations.find( item => item.id === service )?.label ?? service;
@@ -73,7 +73,7 @@ export const browsable = ( catalog: Catalog, integrations: Integration[] ): Brow
 		const categories = catalog.example_categories.filter(
 			( { value } ) => value === example.category
 		);
-		const connectors = actions.flatMap( item => connectorOf( item, integrations ) );
+		const connectors = items.flatMap( item => connectorOf( item, integrations ) );
 		return {
 			id: example.id,
 			flow,

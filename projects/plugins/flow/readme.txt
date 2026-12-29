@@ -12,7 +12,7 @@ Connect Jetpack, MailPoet, CRM and WooCommerce with if-this-then-that flows.
 
 == Description ==
 
-Describe what should happen, or drag triggers and actions together. Flow can email any user on your site, send webhooks, add contacts to MailPoet, Hostinger Reach or Jetpack CRM, create Google Sheets and more.
+Describe what should happen, or drag triggers and actions together. Flow can email any user on your site, send webhooks, add contacts to MailPoet, Mailchimp, ActiveCampaign, Campaign Monitor, Hostinger Reach or Jetpack CRM, create Google Sheets and more.
 
 == Installation ==
 

@@ -237,6 +237,59 @@ export function ProductIcon( { product, size = SIZE }: { product: Product; size?
 					<circle cx="15" cy="15" r="2.5" fill="#f22f46" />
 				</svg>
 			);
+		case 'activecampaign':
+			return (
+				<svg
+					width={ size }
+					height={ size }
+					viewBox="0 0 24 24"
+					aria-hidden="true"
+					focusable="false"
+				>
+					<rect width="24" height="24" rx="5" fill="#004cff" />
+					<path
+						d="M8 5.5l8.5 6.5L8 18.5M8 10l3.5 2.5"
+						fill="none"
+						stroke="#fff"
+						strokeWidth="2.2"
+						strokeLinecap="round"
+						strokeLinejoin="round"
+					/>
+				</svg>
+			);
+		case 'campaign_monitor':
+			return (
+				<svg
+					width={ size }
+					height={ size }
+					viewBox="0 0 24 24"
+					aria-hidden="true"
+					focusable="false"
+				>
+					<rect x="1" y="4" width="22" height="16" rx="2" fill="#7856ff" />
+					<path d="M1.5 19.5L22.5 4.5M1.5 4.5L12 12" fill="none" stroke="#fff" strokeWidth="1.8" />
+				</svg>
+			);
+		case 'mailchimp':
+			return (
+				<svg
+					width={ size }
+					height={ size }
+					viewBox="0 0 24 24"
+					aria-hidden="true"
+					focusable="false"
+				>
+					<circle cx="12" cy="12" r="12" fill="#ffe01b" />
+					<path
+						d="M7 16.5v-9l5 6 5-6v9"
+						fill="none"
+						stroke="#241c15"
+						strokeWidth="2.2"
+						strokeLinecap="round"
+						strokeLinejoin="round"
+					/>
+				</svg>
+			);
 		default:
 			return (
 				<Disc color="#2c3338" size={ size }>

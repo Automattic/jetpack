@@ -337,6 +337,7 @@ class Catalog {
 		$triggers += Triggers\Jetpack_Checks::catalog();
 		$triggers += Triggers\Jetpack_Events::catalog();
 		$triggers += Triggers\Jetpack_Payments::catalog();
+		$triggers += Connections\Integrations::triggers();
 		// Their values mean what Values says. Other plugins and services may use the same names for something else.
 		$triggers  = array_map( static fn( $trigger ) => $trigger + array( 'described' => true ), $triggers );
 		$triggers += Triggers\Custom_Triggers::catalog();

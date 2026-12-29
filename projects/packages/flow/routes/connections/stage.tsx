@@ -122,6 +122,21 @@ function ConnectionRow( {
 					</AlertDialog.Root>
 				</Stack>
 			</Stack>
+			{ connection.problem && (
+				<Notice.Root intent="warning">
+					<Notice.Description>
+						{ sprintf(
+							/* translators: 1: service name, such as Mailchimp. 2: what went wrong. */
+							__(
+								'%1$s cannot start flows right now: %2$s Flow tries again every hour.',
+								'jetpack-flow-pkg'
+							),
+							integration.label,
+							connection.problem
+						) }
+					</Notice.Description>
+				</Notice.Root>
+			) }
 			{ result && (
 				<Notice.Root intent={ result.ok ? 'success' : 'error' }>
 					<Notice.Description>{ result.text }</Notice.Description>

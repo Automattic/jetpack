@@ -39,11 +39,18 @@ class Setup_Guide {
 		$actions  = Catalog::actions();
 		$missing  = array();
 		$triggers = Catalog::triggers();
-		foreach ( Flow_Check::missing( array( 'triggers' => array_filter( $flow['triggers'], static fn( $id ) => ! self::needs_plugin( Catalog::trigger( $id, $triggers ) ) ) ) + $flow ) as $item ) {
+		foreach ( Flow_Check::missing( array( 'triggers' => array_filter( $flow['triggers'], static fn( $id ) => ! self::needs_plugin( Catalog::trigger( $id, $triggers ) ) && ! self::unconnected( Catalog::trigger( $id, $triggers ) ) ) ) + $flow ) as $item ) {
 			$missing[ $item['step'] ][] = $item;
 		}
 
 		$todo = array();
+		foreach ( $flow['triggers'] as $id ) {
+			$trigger = Catalog::trigger( $id, $triggers );
+			$service = self::unconnected( $trigger );
+			if ( $service ) {
+				$todo[] = self::connect( array( 'id' => '' ), $trigger, $service );
+			}
+		}
 		foreach ( $missing[0] ?? array() as $item ) {
 			if ( '' === $item['field'] ) {
 				$todo[] = self::note( '', $item['message'] );
@@ -93,6 +100,16 @@ class Setup_Guide {
 	private static function needs_plugin( $item ) {
 		$plugin = Catalog::plugins()[ $item['requires'] ?? '' ] ?? null;
 		return $plugin && ! ( $item['available'] ?? true ) && 'active' !== Catalog::plugin_status( $plugin['file'] );
+	}
+
+	/**
+	 * The service that a trigger waits for, while it has no connection.
+	 *
+	 * @param array|null $trigger Trigger.
+	 * @return Integration|null
+	 */
+	private static function unconnected( $trigger ) {
+		return $trigger && ! ( $trigger['available'] ?? true ) ? Integrations::get( $trigger['service'] ?? '' ) : null;
 	}
 
 	/**
@@ -173,8 +190,8 @@ class Setup_Guide {
 	/**
 	 * An account to connect.
 	 *
-	 * @param array       $step    Step.
-	 * @param array       $action  Its action.
+	 * @param array       $step    Step, with an empty ID for a trigger.
+	 * @param array       $action  Its action, or the trigger.
 	 * @param Integration $service Service.
 	 * @return array
 	 */

@@ -54,7 +54,10 @@ export type Product =
 	| 'google-ai'
 	| 'google_drive'
 	| 'openai'
+	| 'activecampaign'
+	| 'campaign_monitor'
 	| 'instagram'
+	| 'mailchimp'
 	| 'messenger'
 	| 'slack'
 	| 'social'
@@ -71,7 +74,7 @@ export type CatalogItem = {
 	product: Product;
 	available: boolean;
 	requires: string;
-	/** ID of the service that runs the action, if any. */
+	/** ID of the service that runs the action or sends the event, if any. */
 	service?: string;
 	/** The action needs a paid Jetpack Social plan this site lacks. */
 	plan_required?: boolean;
@@ -296,6 +299,8 @@ export type Connection = {
 	/** Public page of the account, when it has one. */
 	url?: string;
 	settings: Record< string, string >;
+	/** Why its events cannot start flows; empty when nothing is wrong. */
+	problem?: string;
 	/** Names of the flows that use it. */
 	used_by: string[];
 };

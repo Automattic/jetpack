@@ -63,7 +63,7 @@ class Examples_Test extends BaseTestCase {
 		wp_set_current_user( 1 );
 		foreach ( Examples::all() as $example ) {
 			$asked = array_filter( Setup_Guide::steps( $example ), static fn( $item ) => 'question' === $item['kind'] );
-			$this->assertSame( array(), array_diff( array_column( $asked, 'field' ), array( 'channel', 'chat_id', 'to' ) ), $example['id'] );
+			$this->assertSame( array(), array_diff( array_column( $asked, 'field' ), array( 'channel', 'chat_id', 'list_id', 'to' ) ), $example['id'] );
 		}
 	}
 }

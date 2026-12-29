@@ -268,6 +268,8 @@ class Connection_Store {
 	 * @return bool
 	 */
 	public static function delete( $id ) {
+		// First, as it takes the keys to remove webhooks.
+		Service_Events::disconnect( $id );
 		return self::get( $id ) && (bool) wp_delete_post( $id, true );
 	}
 
@@ -455,6 +457,7 @@ class Connection_Store {
 				// Another account cannot write to the same people.
 				delete_post_meta( $id, self::META_RECIPIENTS );
 			}
+			Service_Events::disconnect( $id );
 			$post['ID'] = $id;
 			$saved      = wp_update_post( wp_slash( $post ), true );
 		} else {
@@ -468,6 +471,7 @@ class Connection_Store {
 		update_post_meta( $saved, self::META_SETTINGS, wp_slash( $settings ) );
 		update_post_meta( $saved, self::META_SECRETS, $encrypted );
 		delete_post_meta( $saved, self::META_REFRESHED );
+		Service_Events::connect( $integration, $saved );
 		return self::get( $saved );
 	}
 
