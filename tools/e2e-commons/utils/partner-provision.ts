@@ -44,7 +44,11 @@ export async function partnerProvisionConnection(
 		throw new Error( `Jetpack Start provisioning failed: ${ json.error }` );
 	}
 
-	await executeJetpackCommand( `authorize_user --user=${ user } --token=${ json.access_token }` );
+	// The response can omit the token (partner-provision.sh checks too); passing `undefined`
+	// would overwrite the user's token with a malformed one and disconnect them.
+	if ( json.access_token ) {
+		await executeJetpackCommand( `authorize_user --user=${ user } --token=${ json.access_token }` );
+	}
 
 	return true;
 }
