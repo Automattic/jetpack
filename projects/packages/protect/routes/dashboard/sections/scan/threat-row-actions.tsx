@@ -1,3 +1,4 @@
+import { formatNumber } from '@automattic/number-formatters';
 import { useMemo } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { DeleteSoftwareModal, getDeleteTitle } from './delete-software';
@@ -175,14 +176,14 @@ function getThreatRowActions(
 			label: items =>
 				items.length > 1 || isSelectedUpdates( items )
 					? sprintf(
-							/* translators: %d is a number of plugin and theme updates, one or more. */
+							/* translators: %s is a number of plugin and theme updates, one or more. */
 							_n(
-								'Auto-fix %d update',
-								'Auto-fix %d updates',
+								'Auto-fix %s update',
+								'Auto-fix %s updates',
 								getBulkRun( items ).length,
 								'jetpack-protect-pkg'
 							),
-							getBulkRun( items ).length
+							formatNumber( getBulkRun( items ).length )
 						)
 					: __( 'Auto-fix', 'jetpack-protect-pkg' ),
 			isPrimary: true,

@@ -1,4 +1,5 @@
 import { JetpackLogo } from '@automattic/jetpack-components';
+import { formatNumber } from '@automattic/number-formatters';
 import { useReducedMotion } from '@wordpress/compose';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { check, lineSolid } from '@wordpress/icons';
@@ -84,9 +85,9 @@ function summarize( results: SetupModuleResult[], counts: Tally ) {
  */
 function featureCount( count: number ): string {
 	return sprintf(
-		/* translators: %d: a number of Jetpack features. */
-		_n( '%d feature', '%d features', count, 'jetpack-my-jetpack' ),
-		count
+		/* translators: %s: a number of Jetpack features. */
+		_n( '%s feature', '%s features', count, 'jetpack-my-jetpack' ),
+		formatNumber( count )
 	);
 }
 

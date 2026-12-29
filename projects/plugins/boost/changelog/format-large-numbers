@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Cornerstone Pages: Format the page count with locale-aware number separators.

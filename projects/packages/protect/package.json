@@ -52,6 +52,7 @@
 		"@automattic/jetpack-connection": "workspace:*",
 		"@automattic/jetpack-scan": "workspace:*",
 		"@automattic/jetpack-script-data": "workspace:*",
+		"@automattic/number-formatters": "workspace:*",
 		"@jetpack-protect/init": "link:packages/init",
 		"@wordpress/admin-ui": "3.2.0",
 		"@wordpress/api-fetch": "8.2.0",

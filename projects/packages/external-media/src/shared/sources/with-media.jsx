@@ -1,4 +1,5 @@
 import { isSimpleSite } from '@automattic/jetpack-script-data';
+import { formatNumber } from '@automattic/number-formatters';
 import apiFetch from '@wordpress/api-fetch';
 import { withNotices, Modal } from '@wordpress/components';
 import { createHigherOrderComponent } from '@wordpress/compose';
@@ -309,11 +310,11 @@ export default function withMedia( mediaSource = MediaSource.Unknown, mediaOptio
 							sprintf(
 								/* translators: 1: number of items imported, 2: number of items selected. */
 								__(
-									'%1$d of %2$d items were added to your media library before the import stopped.',
+									'%1$s of %2$s items were added to your media library before the import stopped.',
 									'jetpack-external-media'
 								),
-								copiedCount,
-								items.length
+								formatNumber( copiedCount ),
+								formatNumber( items.length )
 							)
 						);
 					}

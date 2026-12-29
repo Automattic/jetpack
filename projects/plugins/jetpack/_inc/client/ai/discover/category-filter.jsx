@@ -5,6 +5,7 @@
  * chip component yet, so the pills are toggle buttons styled with tokens.
  */
 
+import { formatNumber } from '@automattic/number-formatters';
 import { useCallback } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { chevronDown } from '@wordpress/icons';
@@ -95,9 +96,9 @@ export default function CategoryFilter( { value, counts, onChange } ) {
 		value: key,
 		label: sprintf(
 			/* translators: 1: a skill category, e.g. "SEO"; 2: how many skills it holds. */
-			__( '%1$s (%2$d)', 'jetpack' ),
+			__( '%1$s (%2$s)', 'jetpack' ),
 			labelFor( key ),
-			counts[ key ]
+			formatNumber( counts[ key ] )
 		),
 	} ) );
 	const selectedOption = options.find( option => option.value === value ) ?? null;

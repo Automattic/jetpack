@@ -1,3 +1,4 @@
+import { formatNumber } from '@automattic/number-formatters';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import type { ScanThreat } from './types';
 
@@ -74,12 +75,12 @@ export function getExtensionCounts( plugins = 0, themes = 0 ): { plugins: string
 		plugins: sprintf(
 			/* translators: %s is a number. */
 			_n( '%s plugin', '%s plugins', plugins, 'jetpack-protect-pkg' ),
-			plugins.toLocaleString()
+			formatNumber( plugins )
 		),
 		themes: sprintf(
 			/* translators: %s is a number. */
 			_n( '%s theme', '%s themes', themes, 'jetpack-protect-pkg' ),
-			themes.toLocaleString()
+			formatNumber( themes )
 		),
 	};
 }
