@@ -5,6 +5,12 @@ $deep-green: #002e0f;
 .jp-protect-welcome {
 	inline-size: min(400px, calc(100vw - 32px));
 
+	// Guide's height limit ignores the window, so a short one cut off the
+	// buttons. Fitting the window makes the content scroll to them instead.
+	&.components-modal__frame.components-guide {
+		max-block-size: min(575px, 100%);
+	}
+
 	// The tallest page's height, so the footer never moves.
 	// A minimum, so long translations still fit.
 	.components-guide__container {
