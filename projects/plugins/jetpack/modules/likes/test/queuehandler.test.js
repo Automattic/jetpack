@@ -350,7 +350,8 @@ describe( 'Likes queue handler master iframe handshake', () => {
 		} );
 
 		it( 'sets srcset on avatars only when the widget sends one', () => {
-			const srcset = 'https://example.com/avatar-0-52.png 2x, https://example.com/avatar-0-78.png 3x';
+			const srcset =
+				'https://example.com/avatar-0-52.png 2x, https://example.com/avatar-0-78.png 3x';
 			const items = showLikers( 2, {}, [], { 0: { avatar_srcset: srcset } } );
 
 			expect( items[ 0 ].querySelector( 'img' ) ).toHaveAttribute( 'srcset', srcset );
