@@ -231,7 +231,7 @@ class Runner {
 				continue;
 			}
 			try {
-				$result = Engine::run_step( $step, $run['data']['payload'], $run['owner'], self::window( $run, $step ), $run['data']['untrusted'] );
+				$result = Engine::run_step( $step, $run['data']['payload'], $run['owner'], self::window( $run, $step, $flow ), $run['data']['untrusted'] );
 			} catch ( \Throwable $e ) {
 				$result = new \WP_Error( 'step_crashed', $e->getMessage() );
 			}
@@ -455,18 +455,15 @@ class Runner {
 	 *
 	 * @param array $run  Run.
 	 * @param array $step Step.
+	 * @param array $flow The flow.
 	 * @return array{since:int,until:int,first:int}
 	 */
-	private static function window( $run, $step ) {
-		$first = array(
-			Triggers\Schedules::HOURLY => HOUR_IN_SECONDS,
-			Triggers\Schedules::DAILY  => DAY_IN_SECONDS,
-		);
+	private static function window( $run, $step, $flow ) {
 		return array(
 			'since' => (int) ( self::collected( $run['flow_id'] )[ $step['id'] ?? '' ] ?? 0 ),
 			// The start of the run or the end of its wait, so that a retry collects the same.
 			'until' => $run['data']['waited'] ? $run['data']['waited'] : (int) strtotime( $run['created'] ),
-			'first' => $first[ $run['data']['trigger'] ] ?? WEEK_IN_SECONDS,
+			'first' => Triggers\Schedules::period( $run['data']['trigger'], $flow ),
 		);
 	}
 

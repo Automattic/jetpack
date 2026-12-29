@@ -4,6 +4,7 @@ import type { CatalogItem, Flow } from './types';
 const DAILY = 'schedule_daily';
 const WEEKLY = 'schedule_weekly';
 const CUSTOM = 'schedule_custom';
+const EVERY_WEEK = 'every';
 const REPEATED = new RegExp( `^(${ DAILY }|${ WEEKLY }|${ CUSTOM })-\\d{1,3}$` );
 
 type Config = Record< string, string >;
@@ -22,6 +23,7 @@ const keyOf = ( id: string, config: Config = {} ) =>
 				config.day || 'any',
 				config.weekday || ( baseOf( id ) === WEEKLY ? 'monday' : 'any' ),
 				config.time || '00:00',
+				config.weeks || EVERY_WEEK,
 			].join( ' ' )
 		: id;
 
@@ -86,11 +88,23 @@ export function scheduleLabel( trigger: CatalogItem, config: Config = {} ) {
 		/* translators: %s: time, such as 9:00 AM. */
 		return sprintf( __( 'Every day at %s', 'jetpack-flow-pkg' ), time );
 	}
-	if ( trigger.id === WEEKLY && ( time || labels.weekday ) ) {
+	const isBiweekly = trigger.id === WEEKLY && !! labels.weeks;
+	if ( trigger.id === WEEKLY && ( time || labels.weekday || isBiweekly ) ) {
 		const monday = trigger.fields
 			.find( field => field.name === 'weekday' )
 			?.options?.find( option => option.value === 'monday' )?.label;
 		const weekday = labels.weekday ?? monday ?? '';
+		if ( isBiweekly ) {
+			return time
+				? sprintf(
+						/* translators: 1: day of the week. 2: time, such as 9:00 AM. */
+						__( 'Every other week on %1$s at %2$s', 'jetpack-flow-pkg' ),
+						weekday,
+						time
+					)
+				: /* translators: %s: day of the week. */
+					sprintf( __( 'Every other week on %s', 'jetpack-flow-pkg' ), weekday );
+		}
 		return time
 			? sprintf(
 					/* translators: 1: day of the week. 2: time, such as 9:00 AM. */

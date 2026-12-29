@@ -31,6 +31,14 @@ class Schedules {
 	const MONTHS   = array( 'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december' );
 
 	/**
+	 * Which weeks a weekly schedule runs in: every one, or every second one counted from a fixed week.
+	 *
+	 * Not odd and even week numbers, as two odd ones can meet at New Year.
+	 */
+	const EVERY_WEEK = 'every';
+	const WEEKS      = array( 'other_a', 'other_b' );
+
+	/**
 	 * 29 February falls on a given weekday every 28 years, or 40 around a century without a leap day.
 	 */
 	const MAX_YEARS = 40;
@@ -78,11 +86,11 @@ class Schedules {
 			'label' => __( 'Last day of the month', 'jetpack-flow-pkg' ),
 		);
 
-		$any  = static fn( $label ) => array(
+		$any       = static fn( $label ) => array(
 			'value' => 'any',
 			'label' => $label,
 		);
-		$time = array(
+		$time      = array(
 			'name'    => 'time',
 			'label'   => __( 'Time', 'jetpack-flow-pkg' ),
 			'type'    => 'time',
@@ -91,6 +99,9 @@ class Schedules {
 			/* translators: %s: timezone, such as Europe/Helsinki or UTC+02:00. */
 			'help'    => sprintf( __( 'In the site’s timezone, %s.', 'jetpack-flow-pkg' ), preg_replace( '/^[+-]/', 'UTC$0', wp_timezone_string() ) ),
 		);
+		$this_week = self::week( current_datetime() );
+		$next_week = current( array_diff( self::WEEKS, array( $this_week ) ) );
+
 		$base = array(
 			'product'   => 'wordpress',
 			'tokens'    => array( 'date', 'time', 'weekday' ),
@@ -109,8 +120,30 @@ class Schedules {
 			) + $base,
 			self::WEEKLY => array(
 				'label'       => __( 'Every week', 'jetpack-flow-pkg' ),
-				'description' => __( 'Runs once a week, when Monday starts unless you choose another day and time.', 'jetpack-flow-pkg' ),
+				'description' => __( 'Runs once a week or every other week, when Monday starts unless you choose another day and time.', 'jetpack-flow-pkg' ),
 				'fields'      => array(
+					array(
+						'name'    => 'weeks',
+						'label'   => __( 'Weeks', 'jetpack-flow-pkg' ),
+						'type'    => 'select',
+						'default' => self::EVERY_WEEK,
+						'format'  => sprintf( 'every, or for every other week %s (this week is one of them) or %s (next week is the first)', $this_week, $next_week ),
+						'help'    => __( 'Weeks start on Monday.', 'jetpack-flow-pkg' ),
+						'options' => array(
+							array(
+								'value' => self::EVERY_WEEK,
+								'label' => __( 'Every week', 'jetpack-flow-pkg' ),
+							),
+							array(
+								'value' => $this_week,
+								'label' => __( 'Every other week, including this week', 'jetpack-flow-pkg' ),
+							),
+							array(
+								'value' => $next_week,
+								'label' => __( 'Every other week, including next week', 'jetpack-flow-pkg' ),
+							),
+						),
+					),
 					array(
 						'name'    => 'weekday',
 						'label'   => __( 'Day', 'jetpack-flow-pkg' ),
@@ -164,6 +197,36 @@ class Schedules {
 	}
 
 	/**
+	 * Which of the two alternating weeks a date is in.
+	 *
+	 * @param \DateTimeImmutable $date Date in the site's timezone.
+	 * @return string
+	 */
+	private static function week( $date ) {
+		// Counted from Monday, 29 December 1969, by date alone, so that clock changes do not matter.
+		$days = (int) floor( strtotime( $date->format( 'Y-m-d' ) . ' UTC' ) / DAY_IN_SECONDS ) + 3;
+		return self::WEEKS[ intdiv( $days, 7 ) % 2 ];
+	}
+
+	/**
+	 * How far apart the runs of a flow can be.
+	 *
+	 * @param string $trigger Schedule that started a run, without a number.
+	 * @param array  $flow    Flow.
+	 * @return int Seconds.
+	 */
+	public static function period( $trigger, $flow ) {
+		if ( self::HOURLY === $trigger ) {
+			return HOUR_IN_SECONDS;
+		}
+		if ( self::DAILY === $trigger ) {
+			return DAY_IN_SECONDS;
+		}
+		$weeks = self::WEEKLY === $trigger ? array_column( $flow['trigger_config'] ?? array(), 'weeks' ) : array();
+		return array_intersect( $weeks, self::WEEKS ) ? 2 * WEEK_IN_SECONDS : WEEK_IN_SECONDS;
+	}
+
+	/**
 	 * What two triggers of a flow share when they would start it at the same times. The same as keyOf() in schedules.ts.
 	 *
 	 * @param string $id     Trigger ID.
@@ -175,7 +238,7 @@ class Schedules {
 		if ( ! in_array( $base, array( self::DAILY, self::WEEKLY, self::CUSTOM ), true ) ) {
 			return $id;
 		}
-		return implode( ' ', array( $config['month'] ?? 'any', $config['day'] ?? 'any', $config['weekday'] ?? 'any', $config['time'] ) );
+		return implode( ' ', array( $config['month'] ?? 'any', $config['day'] ?? 'any', $config['weekday'] ?? 'any', $config['time'], $config['weeks'] ?? self::EVERY_WEEK ) );
 	}
 
 	/**
@@ -216,6 +279,7 @@ class Schedules {
 		}
 
 		$weekday = $config['weekday'] ?? ( self::WEEKLY === self::base( $trigger ) ? 'monday' : 'any' );
+		$weeks   = $config['weeks'] ?? self::EVERY_WEEK;
 		$month   = $config['month'] ?? 'any';
 		$day     = (string) ( $config['day'] ?? 'any' );
 		$time    = array_map( 'intval', explode( ':', $config['time'] ?? '00:00' ) );
@@ -228,7 +292,7 @@ class Schedules {
 				continue;
 			}
 			$day_matches = 'any' === $day || $date->format( 'last' === $day ? 't' : 'j' ) === ( 'last' === $day ? $date->format( 'j' ) : $day );
-			if ( $day_matches && ( 'any' === $weekday || strtolower( $date->format( 'l' ) ) === $weekday ) ) {
+			if ( $day_matches && ( self::EVERY_WEEK === $weeks || self::week( $date ) === $weeks ) && ( 'any' === $weekday || strtolower( $date->format( 'l' ) ) === $weekday ) ) {
 				$at = $date->setTime( $time[0], $time[1] )->getTimestamp();
 				if ( $at > $after ) {
 					return $at;

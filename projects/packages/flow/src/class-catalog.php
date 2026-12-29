@@ -410,7 +410,7 @@ class Catalog {
 		return array(
 			'schedule_hourly'              => $time . ', ' . __( 'hourly', 'jetpack-flow-pkg' ),
 			'schedule_daily'               => $time . ', ' . __( 'daily, midnight, nightly, morning', 'jetpack-flow-pkg' ),
-			'schedule_weekly'              => $time . ', ' . __( 'weekly, weekday, monday', 'jetpack-flow-pkg' ),
+			'schedule_weekly'              => $time . ', ' . __( 'weekly, weekday, monday, biweekly, fortnightly, every other week, every two weeks', 'jetpack-flow-pkg' ),
 			'schedule_custom'              => $time . ', ' . __( 'date, month, monthly, yearly, annual, birthday, weekday', 'jetpack-flow-pkg' ),
 			'inbound_event'                => __( 'api, http, url, callback, incoming, external', 'jetpack-flow-pkg' ),
 			'post_published'               => __( 'blog, article, content', 'jetpack-flow-pkg' ),

@@ -84,6 +84,18 @@ class Schedules_Test extends BaseTestCase {
 				'2026-12-26 12:00',
 				'2027-01-01 16:00',
 			),
+			'every other week'             => array( Schedules::WEEKLY, array( 'weeks' => 'other_b' ), '2026-12-26 12:00', '2027-01-04 00:00' ),
+			'the weeks between'            => array( Schedules::WEEKLY, array( 'weeks' => 'other_a' ), '2026-12-26 12:00', '2026-12-28 00:00' ),
+			'two weeks after a run'        => array( Schedules::WEEKLY, array( 'weeks' => 'other_a' ), '2026-12-28 00:00', '2027-01-11 00:00' ),
+			'two weeks over summer time'   => array(
+				Schedules::WEEKLY,
+				array(
+					'weeks'   => 'other_b',
+					'weekday' => 'sunday',
+				),
+				'2026-03-22 12:00',
+				'2026-04-05 00:00',
+			),
 			'short months are skipped'     => array( Schedules::CUSTOM, array( 'day' => '31' ), '2027-01-31 12:00', '2027-03-31 00:00' ),
 			'last day of a month'          => array( Schedules::CUSTOM, array( 'day' => 'last' ), '2027-01-31 12:00', '2027-02-28 00:00' ),
 			'once a year'                  => array(
@@ -152,6 +164,7 @@ class Schedules_Test extends BaseTestCase {
 		$flow   = Flow_Store::save( $input );
 		$args   = array( $flow['id'], Schedules::WEEKLY );
 		$expect = array(
+			'weeks'   => 'every',
 			'weekday' => 'monday',
 			'time'    => '09:05',
 		);
@@ -181,6 +194,28 @@ class Schedules_Test extends BaseTestCase {
 		$this->assertNotFalse( Scheduler::next( Schedules::HOOK, $args ) );
 		Flow_Store::delete( $flow['id'] );
 		$this->assertFalse( Scheduler::next( Schedules::HOOK, $args ) );
+	}
+
+	/**
+	 * The options must say which weeks they are, and a first run must reach back to the one before.
+	 */
+	public function test_every_other_week() {
+		$weeks = array_column( Schedules::catalog()[ Schedules::WEEKLY ]['fields'], null, 'name' )['weeks'];
+		$next  = static fn( $option ) => Schedules::next(
+			Schedules::WEEKLY,
+			array(
+				'weeks'   => $weeks['options'][ $option ]['value'],
+				'weekday' => 'sunday',
+				'time'    => '23:59',
+			),
+			( new \DateTimeImmutable( 'monday this week', wp_timezone() ) )->getTimestamp()
+		);
+		$this->assertSame( wp_date( 'o-W' ), wp_date( 'o-W', $next( 1 ) ) );
+		$this->assertSame( wp_date( 'o-W', time() + WEEK_IN_SECONDS ), wp_date( 'o-W', $next( 2 ) ) );
+
+		$flow = array( 'trigger_config' => array( Schedules::WEEKLY => array( 'weeks' => 'other_a' ) ) );
+		$this->assertSame( 2 * WEEK_IN_SECONDS, Schedules::period( Schedules::WEEKLY, $flow ) );
+		$this->assertSame( WEEK_IN_SECONDS, Schedules::period( Schedules::WEEKLY, array( 'trigger_config' => array() ) ) );
 	}
 
 	/**
