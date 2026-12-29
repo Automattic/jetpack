@@ -1,4 +1,3 @@
-import { __ } from '@wordpress/i18n';
 import { Icon, check, color, plugins, shield, wordpress } from '@wordpress/icons';
 import { TitleBar, Words } from './window-parts';
 import './scan-art.scss';
@@ -6,16 +5,11 @@ import type { CSSProperties, ReactElement } from 'react';
 
 const SWEEP_SECONDS = 1.8;
 
-/**
- * What a scan checks, with the icons the threat list uses.
- *
- * @return Icon, label and placeholder details per scanned thing.
- */
-const getTargets = () => [
-	// "WordPress" is a product name and is not translated.
-	{ icon: wordpress, label: 'WordPress', words: [ 25 ] },
-	{ icon: plugins, label: __( 'Plugins', 'jetpack-protect-pkg' ), words: [ 37, 25 ] },
-	{ icon: color, label: __( 'Themes', 'jetpack-protect-pkg' ), words: [ 25, 37 ] },
+// WordPress, plugins and themes, with the icons the threat list uses.
+const TARGETS = [
+	{ icon: wordpress, title: [ 62 ], details: [ 25, 25 ] },
+	{ icon: plugins, title: [ 37 ], details: [ 37, 25 ] },
+	{ icon: color, title: [ 37 ], details: [ 25, 37 ] },
 ];
 
 /**
@@ -24,8 +18,6 @@ const getTargets = () => [
  * @return The art.
  */
 export default function ScanArt(): ReactElement {
-	const targets = getTargets();
-
 	return (
 		<span
 			className="jp-protect-scan-art"
@@ -35,14 +27,14 @@ export default function ScanArt(): ReactElement {
 				<TitleBar />
 				<span className="jp-protect-scan-art__list">
 					<span className="jp-protect-scan-art__sweep" />
-					{ targets.map( ( target, i ) => (
+					{ TARGETS.map( ( target, i ) => (
 						<span
-							key={ target.label }
+							key={ i }
 							className="jp-protect-scan-art__row"
 							style={
 								{
 									// When the sweep reaches the middle of this row.
-									'--jp-protect-delay': `${ ( ( i + 0.5 ) / targets.length ) * SWEEP_SECONDS }s`,
+									'--jp-protect-delay': `${ ( ( i + 0.5 ) / TARGETS.length ) * SWEEP_SECONDS }s`,
 								} as CSSProperties
 							}
 						>
@@ -52,9 +44,9 @@ export default function ScanArt(): ReactElement {
 									<Icon icon={ check } size={ 16 } />
 								</span>
 							</span>
-							<span className="jp-protect-scan-art__label">
-								{ target.label }
-								<Words widths={ target.words } />
+							<span className="jp-protect-scan-art__text">
+								<Words widths={ target.title } />
+								<Words widths={ target.details } />
 							</span>
 						</span>
 					) ) }

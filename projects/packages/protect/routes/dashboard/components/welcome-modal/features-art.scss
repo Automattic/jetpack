@@ -42,23 +42,11 @@ $visit: 0.55s;
 		> * {
 			position: relative;
 		}
-
-		svg {
-			flex-shrink: 0;
-		}
-	}
-
-	&__name {
-		flex: 1 1 auto;
-		// Wrap a long translation; the min size would cover the switch.
-		min-inline-size: 0;
-		overflow-wrap: break-word;
 	}
 
 	&__switch {
 		box-sizing: border-box;
-		display: inline-block;
-		flex-shrink: 0;
+		margin-inline-start: auto;
 		inline-size: $switch * 2;
 		block-size: $switch;
 		padding: 1px;

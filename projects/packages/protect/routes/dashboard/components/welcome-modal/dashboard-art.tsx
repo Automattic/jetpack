@@ -1,6 +1,6 @@
 import { Icon } from '@wordpress/icons';
 import { SafeShield } from '../../sections/scan/safe-state';
-import { getBundledFeatures } from './features-art';
+import { BUNDLED_FEATURES } from './features-art';
 import { TitleBar, Words } from './window-parts';
 import './dashboard-art.scss';
 import type { ReactElement } from 'react';
@@ -20,8 +20,8 @@ export default function DashboardArt(): ReactElement {
 					<Words widths={ [ 25, 37 ] } />
 				</span>
 				<span className="jp-protect-dashboard-art__features">
-					{ getBundledFeatures().map( feature => (
-						<span key={ feature.name } className="jp-protect-dashboard-art__feature">
+					{ BUNDLED_FEATURES.map( ( feature, i ) => (
+						<span key={ i } className="jp-protect-dashboard-art__feature">
 							<Icon icon={ feature.icon } size={ 24 } />
 							<Words widths={ [ 25, 25 ] } />
 						</span>
