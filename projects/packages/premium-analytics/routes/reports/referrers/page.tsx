@@ -86,6 +86,7 @@ function ReferrersReport(): JSX.Element {
 			actions={
 				<>
 					<ExporterCsvAction
+						locksBeforeHistoryWindow
 						exporter={ referrersCsvExporter }
 						items={ records.rows }
 						status={ records }

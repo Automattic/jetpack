@@ -104,6 +104,7 @@ function UtmReport(): JSX.Element {
 						{ __( 'Build URL', 'jetpack-premium-analytics-pkg' ) }
 					</Button>
 					<ExporterCsvAction
+						locksBeforeHistoryWindow
 						exporter={ utmCsvExporters[ activeTab ] }
 						items={ records.rows }
 						status={ records }

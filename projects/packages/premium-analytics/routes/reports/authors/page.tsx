@@ -84,6 +84,7 @@ function AuthorsReport(): JSX.Element {
 			actions={
 				<>
 					<ExporterCsvAction
+						locksBeforeHistoryWindow
 						exporter={ authorsCsvExporter }
 						items={ records.rows }
 						status={ records }

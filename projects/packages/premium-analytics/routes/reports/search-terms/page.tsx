@@ -73,6 +73,7 @@ export default function SearchTermsReportPage(): JSX.Element {
 			actions={
 				<>
 					<ExporterCsvAction
+						locksBeforeHistoryWindow
 						exporter={ searchTermsCsvExporter }
 						items={ records.table.rows }
 						status={ records.table }

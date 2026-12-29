@@ -168,6 +168,7 @@ function PostsReport(): JSX.Element {
 	const csvAction =
 		activeTab === 'posts-pages' ? (
 			<ExporterCsvAction
+				locksBeforeHistoryWindow
 				exporter={ postsPagesCsvExporter }
 				items={ records.posts.rows }
 				status={ records.posts }

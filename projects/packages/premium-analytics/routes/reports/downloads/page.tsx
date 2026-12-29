@@ -73,6 +73,7 @@ function DownloadsReport(): JSX.Element {
 			actions={
 				<>
 					<ExporterCsvAction
+						locksBeforeHistoryWindow
 						exporter={ fileDownloadsCsvExporter }
 						items={ records.rows }
 						status={ records }

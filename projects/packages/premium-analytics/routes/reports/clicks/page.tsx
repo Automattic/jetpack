@@ -89,6 +89,7 @@ function ClicksReport(): JSX.Element {
 			actions={
 				<>
 					<ExporterCsvAction
+						locksBeforeHistoryWindow
 						exporter={ clicksCsvExporter }
 						items={ records.rows }
 						status={ records }
