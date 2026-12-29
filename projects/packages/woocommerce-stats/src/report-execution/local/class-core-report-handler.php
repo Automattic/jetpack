@@ -548,25 +548,27 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 			return is_array( $args ) ? array( 'date_type' => $query['date_type'] ) + $args : $args;
 		};
 		add_filter( 'woocommerce_analytics_orders_stats_query_args', $set_date_type );
-		$response = rest_do_request( $request );
-		remove_filter( 'woocommerce_analytics_orders_stats_query_args', $set_date_type );
+		try {
+			$response = rest_do_request( $request );
+			if ( ! $response->is_error() ) {
+				return $response;
+			}
 
-		if ( ! $response->is_error() ) {
-			return $response;
+			$error = $response->as_error();
+			if ( 404 === $response->get_status() && 'rest_no_route' === $error->get_error_code() ) {
+				return new WP_Error(
+					'local_unavailable',
+					__( 'WooCommerce does not serve this report on this site.', 'jetpack-woocommerce-stats-pkg' ),
+					array(
+						'status'  => 503,
+						'refusal' => Report_Refusal::SOURCE,
+					)
+				);
+			}
+
+			return $error;
+		} finally {
+			remove_filter( 'woocommerce_analytics_orders_stats_query_args', $set_date_type );
 		}
-
-		$error = $response->as_error();
-		if ( 404 === $response->get_status() && 'rest_no_route' === $error->get_error_code() ) {
-			return new WP_Error(
-				'local_unavailable',
-				__( 'WooCommerce does not serve this report on this site.', 'jetpack-woocommerce-stats-pkg' ),
-				array(
-					'status'  => 503,
-					'refusal' => Report_Refusal::SOURCE,
-				)
-			);
-		}
-
-		return $error;
 	}
 }

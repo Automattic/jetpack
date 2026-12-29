@@ -114,6 +114,13 @@ class Local_Report_Test extends BaseTestCase {
 	private $core_after = '>=';
 
 	/**
+	 * Whether core's orders stats route throws.
+	 *
+	 * @var bool
+	 */
+	private $core_throws = false;
+
+	/**
 	 * Requests that reached WordPress.com.
 	 *
 	 * @var string[]
@@ -689,7 +696,7 @@ class Local_Report_Test extends BaseTestCase {
 
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertSame( array_map( 'strval', $ids ), array_column( $response->get_data()['data'], 'product_id' ) );
-		$this->assertCount( $requests, $this->core_queries );
+		$this->assertSame( range( 1, $requests ), array_column( $this->core_queries, 'page' ) );
 	}
 
 	/**
@@ -715,6 +722,7 @@ class Local_Report_Test extends BaseTestCase {
 				1,
 			),
 			'500 rows, every page read'     => array( array_fill( 0, 20, $subscriptions ), self::PHYSICAL_FILTER, array(), 20 ),
+			'full after the first of 21'    => array( array_merge( array( array( array( 1, 'simple', 'Mug', 9 ), array( 2, 'simple', 'Cup', 8 ) ) ), array_fill( 0, 20, $subscriptions ) ), self::PHYSICAL_FILTER, array( 1, 2 ), 1 ),
 		);
 	}
 
@@ -748,6 +756,7 @@ class Local_Report_Test extends BaseTestCase {
 		);
 		$this->assertSame( $sql['date_type'], $this->core_sql[0]['args']['jetpack_woocommerce_stats_order_date'] ?? null );
 		$this->assertSame( array( true, true ), $this->core_sql[0]['cache'] );
+		$this->assertFalse( has_filter( 'woocommerce_analytics_clauses_join_products_subquery' ) );
 		$this->assertFalse( has_filter( 'woocommerce_analytics_clauses_where_products_subquery' ) );
 		$this->assertFalse( has_filter( 'woocommerce_analytics_products_query_args' ) );
 		$this->assertFalse( has_filter( 'woocommerce_analytics_report_should_use_cache' ) );
@@ -758,6 +767,8 @@ class Local_Report_Test extends BaseTestCase {
 	 */
 	public static function data_product_date_types() {
 		$stats_join = array( 'JOIN wp_wc_order_stats ON wp_wc_order_product_lookup.order_id = wp_wc_order_stats.order_id' );
+		$dates_join = 'JOIN wp_wc_order_stats AS jetpack_order_dates ON wp_wc_order_product_lookup.order_id = jetpack_order_dates.order_id';
+		$spaced     = array( "JOIN  `wp_wc_order_stats`\tON wp_wc_order_product_lookup.order_id = wp_wc_order_stats.order_id" );
 
 		return array(
 			'date created stays core\'s'     => array(
@@ -774,9 +785,9 @@ class Local_Report_Test extends BaseTestCase {
 				null,
 				array(),
 				$stats_join,
-				'wp_wc_order_stats.`date_paid`',
+				'jetpack_order_dates.`date_paid`',
 				array(
-					'join'      => $stats_join,
+					'join'      => array_merge( $stats_join, array( $dates_join ) ),
 					'date_type' => 'date_paid',
 				),
 			),
@@ -784,9 +795,9 @@ class Local_Report_Test extends BaseTestCase {
 				'date_created',
 				array( 'date_type' => 'completed' ),
 				$stats_join,
-				'wp_wc_order_stats.`date_completed`',
+				'jetpack_order_dates.`date_completed`',
 				array(
-					'join'      => $stats_join,
+					'join'      => array_merge( $stats_join, array( $dates_join ) ),
 					'date_type' => 'date_completed',
 				),
 			),
@@ -794,9 +805,19 @@ class Local_Report_Test extends BaseTestCase {
 				'date_paid',
 				array(),
 				array(),
-				'wp_wc_order_stats.`date_paid`',
+				'jetpack_order_dates.`date_paid`',
 				array(
-					'join'      => $stats_join,
+					'join'      => array( $dates_join ),
+					'date_type' => 'date_paid',
+				),
+			),
+			'core\'s join spelled otherwise' => array(
+				'date_paid',
+				array(),
+				$spaced,
+				'jetpack_order_dates.`date_paid`',
+				array(
+					'join'      => array_merge( $spaced, array( $dates_join ) ),
 					'date_type' => 'date_paid',
 				),
 			),
@@ -841,7 +862,7 @@ class Local_Report_Test extends BaseTestCase {
 		$this->assertSame( 422, $response->get_status() );
 		$this->assertSame( 'unsupported_parameter', $response->get_data()['code'] );
 		$this->assertSame( 'source', $response->get_data()['data']['refusal'] );
-		$this->assertCount( 20, $this->core_queries );
+		$this->assertSame( range( 1, 20 ), array_column( $this->core_queries, 'page' ) );
 	}
 
 	/**
@@ -894,6 +915,17 @@ class Local_Report_Test extends BaseTestCase {
 		$this->assertFalse( has_filter( 'woocommerce_analytics_orders_stats_query_args' ) );
 	}
 
+	public function test_removes_the_orders_stats_date_type_when_core_throws() {
+		$this->core_throws = true;
+
+		try {
+			$this->get_local( array( 'report_fields' => 'total_customers' ), 'customers/by-date' );
+			$this->fail( 'Core\'s exception should reach the caller.' );
+		} catch ( \RuntimeException $exception ) {
+			$this->assertFalse( has_filter( 'woocommerce_analytics_orders_stats_query_args' ) );
+		}
+	}
+
 	/**
 	 * Stand-ins for core's revenue and orders stats routes, with their capability check.
 	 */
@@ -928,22 +960,26 @@ class Local_Report_Test extends BaseTestCase {
 	 *
 	 * @param WP_REST_Request $request The core request.
 	 * @return WP_REST_Response
+	 * @throws \RuntimeException When the test makes core fail.
 	 */
 	public function answer_as_core_orders( WP_REST_Request $request ) {
+		if ( $this->core_throws ) {
+			throw new \RuntimeException( 'Core failed.' );
+		}
 		$args = array_diff_key( $request->get_query_params(), array( 'date_type' => true ) );
 
 		return $this->answer_as_core( apply_filters( 'woocommerce_analytics_orders_stats_query_args', $args ) );
 	}
 
 	/**
-	 * Answer the products route with the next page of products.
+	 * Answer the products route with the page of products it asks for.
 	 *
 	 * @param WP_REST_Request $request The core request.
 	 * @return WP_REST_Response
 	 */
 	public function answer_as_core_products( WP_REST_Request $request ) {
 		$this->core_queries[] = $request->get_query_params();
-		$page                 = $this->core_pages[ count( $this->core_queries ) - 1 ];
+		$page                 = $this->core_pages[ (int) $request['page'] - 1 ];
 
 		// As core: the query args filtered, the cache read, the clauses filtered as the SQL is built, then the cache written.
 		$args             = apply_filters( 'woocommerce_analytics_products_query_args', array( 'per_page' => 25 ) );

@@ -25,6 +25,11 @@ class Core_Products_Handler extends Core_Report_Handler {
 	private const ORDER_STATS_DATES = array( 'date_paid', 'date_completed' );
 
 	/**
+	 * Alias of the order stats join this handler adds, apart from any join of core's own.
+	 */
+	private const ORDER_DATES_ALIAS = 'jetpack_order_dates';
+
+	/**
 	 * Core REST route.
 	 *
 	 * @var string
@@ -95,29 +100,26 @@ class Core_Products_Handler extends Core_Report_Handler {
 		$column  = $query['date_type'];
 		$lookup  = $wpdb->prefix . 'wc_order_product_lookup';
 		$stats   = $wpdb->prefix . 'wc_order_stats';
+		$alias   = self::ORDER_DATES_ALIAS;
 		$missed  = false;
 		$filters = array(
 			// An arg of this handler's own, so core caches this answer apart from any created-date one.
 			'woocommerce_analytics_products_query_args' => static function ( $args ) use ( $column ) {
 				return is_array( $args ) ? array( 'jetpack_woocommerce_stats_order_date' => $column ) + $args : $args;
 			},
-			'woocommerce_analytics_clauses_join_products_subquery' => static function ( $clauses ) use ( $lookup, $stats ) {
-				$clauses = (array) $clauses;
-				foreach ( $clauses as $clause ) {
-					if ( str_contains( str_replace( '`', '', (string) $clause ), "JOIN {$stats} ON" ) ) {
-						return $clauses;
-					}
-				}
-				$clauses[] = "JOIN {$stats} ON {$lookup}.order_id = {$stats}.order_id";
+			// Its own alias, so a join of core's to the same table, however spelled, can't clash with it.
+			'woocommerce_analytics_clauses_join_products_subquery' => static function ( $clauses ) use ( $lookup, $stats, $alias ) {
+				$clauses   = (array) $clauses;
+				$clauses[] = "JOIN {$stats} AS {$alias} ON {$lookup}.order_id = {$alias}.order_id";
 
 				return $clauses;
 			},
-			'woocommerce_analytics_clauses_where_products_subquery' => static function ( $clauses ) use ( $lookup, $stats, $column, &$missed ) {
+			'woocommerce_analytics_clauses_where_products_subquery' => static function ( $clauses ) use ( $lookup, $alias, $column, &$missed ) {
 				$moved = array();
 				$bound = '/^AND ' . preg_quote( "{$lookup}.`date_created`", '/' ) . " ([<>]=) ('[0-9: -]+')$/";
 				foreach ( (array) $clauses as $key => $clause ) {
 					if ( preg_match( $bound, (string) $clause, $match ) ) {
-						$clauses[ $key ] = "AND {$stats}.`{$column}` {$match[1]} {$match[2]}";
+						$clauses[ $key ] = "AND {$alias}.`{$column}` {$match[1]} {$match[2]}";
 						$moved[]         = $match[1];
 					}
 				}

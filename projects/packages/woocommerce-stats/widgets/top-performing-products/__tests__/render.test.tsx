@@ -73,6 +73,21 @@ it.each( [
 	[ 'an unsupported product name', loaded( [ 'product_name' ] ), [], UNSUPPORTED, false ],
 	[ 'a refusal by the local source', failed( 'unsupported_parameter' ), [], UNSUPPORTED, false ],
 	[ 'a missing connection', failed( 'needs_connection' ), [], CONNECT, false ],
+	[
+		'a source refusal past the provider choice',
+		{
+			...failed( 'local_unavailable' ),
+			error: {
+				code: 'local_unavailable',
+				message: 'WooCommerce cannot apply this date type to its products report on this site.',
+				data: { status: 503, refusal: 'source' },
+				status: 503,
+			},
+		},
+		[],
+		UNSUPPORTED,
+		false,
+	],
 	[ 'another failure', failed( 'local_unavailable' ), [], undefined, true ],
 ] )( 'shows %s', ( _, report, labels, description, isError ) => {
 	mockUseReportProducts.mockReturnValue( report );
