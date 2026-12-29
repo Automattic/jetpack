@@ -58,6 +58,7 @@ export type Product =
 	| 'campaign_monitor'
 	| 'instagram'
 	| 'mailchimp'
+	| 'mesh'
 	| 'messenger'
 	| 'slack'
 	| 'social'

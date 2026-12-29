@@ -1,6 +1,6 @@
 <?php
 /**
- * Tests for Mailchimp, ActiveCampaign and Campaign Monitor.
+ * Tests for Mailchimp, ActiveCampaign, Campaign Monitor and Mesh.
  *
  * @package automattic/jetpack-flow
  */
@@ -20,18 +20,22 @@ use WorDBless\BaseTestCase;
 /**
  * What each service is sent, and how its events start flows.
  *
+ * @covers \Automattic\Jetpack\Flow\Connections\Contact_Service
  * @covers \Automattic\Jetpack\Flow\Connections\Mailing_Service
+ * @covers \Automattic\Jetpack\Flow\Connections\Mesh
  * @covers \Automattic\Jetpack\Flow\Connections\Mailchimp
  * @covers \Automattic\Jetpack\Flow\Connections\ActiveCampaign
  * @covers \Automattic\Jetpack\Flow\Connections\Campaign_Monitor
  * @covers \Automattic\Jetpack\Flow\Connections\Service_Events
  */
+#[CoversClass( Contact_Service::class )]
 #[CoversClass( Mailing_Service::class )]
+#[CoversClass( Mesh::class )]
 #[CoversClass( Mailchimp::class )]
 #[CoversClass( ActiveCampaign::class )]
 #[CoversClass( Campaign_Monitor::class )]
 #[CoversClass( Service_Events::class )]
-class Mailing_Services_Test extends BaseTestCase {
+class Contact_Services_Test extends BaseTestCase {
 
 	const EMAIL = 'Ada@example.com';
 
@@ -95,6 +99,7 @@ class Mailing_Services_Test extends BaseTestCase {
 				'api_url' => 'https://shop.api-us1.com/',
 				'api_key' => 'key',
 			),
+			'mesh'             => array( 'api_key' => 'key' ),
 			'campaign_monitor' => array(
 				'client_id' => 'c1',
 				'api_key'   => 'key',
@@ -304,6 +309,7 @@ class Mailing_Services_Test extends BaseTestCase {
 			'ActiveCampaign unsubscribe'   => array( 'activecampaign_unsubscribe', array(), $active, '' ),
 			'ActiveCampaign tag'           => array( 'activecampaign_update_tags', array( 'add' => 'VIP' ), $active, 'not_a_contact' ),
 			'Campaign Monitor unsubscribe' => array( 'campaign_monitor_unsubscribe', array(), $monitor, '' ),
+			'Mesh note'                    => array( 'mesh_add_note', array( 'note' => 'Hi' ), array( 'GET /search' => array( 200, array( 'hits' => array( 'hits' => array() ) ) ) ), 'not_a_contact' ),
 			'Campaign Monitor field'       => array( 'campaign_monitor_update_field', $field, $monitor, 'not_a_contact' ),
 		);
 	}
@@ -437,6 +443,77 @@ class Mailing_Services_Test extends BaseTestCase {
 		$body = end( $this->requests )[2];
 		$this->assertSame( 'Ada L.', $body['Name'] );
 		$this->assertSame( 'Size', $body['CustomFields'][0]['Key'] );
+	}
+
+	/**
+	 * A search that also finds others must not put a note on the wrong person.
+	 *
+	 * @dataProvider provide_mesh_addresses
+	 *
+	 * @param string   $address  Address of the only contact found.
+	 * @param string[] $expected Requests after the search.
+	 */
+	#[DataProvider( 'provide_mesh_addresses' )]
+	public function test_mesh_matches_the_exact_address( $address, $expected ) {
+		$this->answers = array(
+			'GET /search'     => array(
+				200,
+				array(
+					'hits' => array(
+						'hits' => array(
+							array(
+								'_id'     => '7',
+								'_source' => array(
+									'information' => array(
+										array(
+											'type'  => 'email',
+											'value' => $address,
+										),
+									),
+								),
+							),
+						),
+					),
+				),
+			),
+			'POST /contacts/' => array( 201, array( 'id' => 8 ) ),
+			'PATCH /groups/3' => array( 200, array() ),
+		);
+		$config        = array(
+			'list_id' => '3',
+			'note'    => 'Hello',
+		);
+		$this->assert_works( $this->run_action( 'mesh_add_contact', $config ) );
+		$paths = array_map( static fn( $request ) => $request[0] . ' ' . wp_parse_url( $request[1], PHP_URL_PATH ), $this->requests );
+		$this->assertSame( 'GET /search', array_shift( $paths ) );
+		$this->assertSame( $expected, $paths );
+		$this->assertSame( 'ApiKey key', $this->requests[0][3]['Authorization'] );
+	}
+
+	/**
+	 * Addresses that a search for ada@example.com finds.
+	 *
+	 * @return array
+	 */
+	public static function provide_mesh_addresses() {
+		return array(
+			'same person'  => array( 'ada@example.com', array( 'PATCH /api/v2/groups/3', 'POST /api/v1/network/contacts/7/notes' ) ),
+			'someone else' => array( 'ada@example.com.au', array( 'POST /api/v1/network/contacts/', 'PATCH /api/v2/groups/3', 'POST /api/v1/network/contacts/8/notes' ) ),
+		);
+	}
+
+	/**
+	 * Mesh may not find a contact right after it was created.
+	 */
+	public function test_mesh_remembers_a_new_contact() {
+		$this->answers = array(
+			'GET /search'     => array( 200, array( 'hits' => array( 'hits' => array() ) ) ),
+			'POST /contacts/' => array( 201, array( 'id' => 8 ) ),
+		);
+		$this->assert_works( $this->run_action( 'mesh_add_contact', array() ) );
+		$this->assert_works( $this->run_action( 'mesh_set_reminder', array( 'cadence' => 'yearly' ) ) );
+		$this->assertSame( 'https://api.me.sh/api/v1/network/contacts/8/reconnect/', $this->requests[0][1] );
+		$this->assertSame( 'yearly', $this->requests[0][2]['cadence'] );
 	}
 
 	/**

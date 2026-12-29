@@ -1539,6 +1539,41 @@ class Examples {
 					$step( 'telegram_send_message', array( 'message' => __( 'New subscriber to {{list_name}}: {{email}}', 'jetpack-flow-pkg' ) ) ),
 				),
 			),
+			'mesh-leads'        => array(
+				'name'     => __( 'Remember who wrote to you in Mesh', 'jetpack-flow-pkg' ),
+				'category' => 'forms',
+				'triggers' => array( 'form_submitted' ),
+				'steps'    => array(
+					/* translators: Keep the words in double braces as they are. */
+					$step( 'mesh_add_contact', array( 'note' => __( "Wrote on {{site_name}}:\n{{message}}", 'jetpack-flow-pkg' ) ) ),
+				),
+			),
+			'mesh-customers'    => array(
+				'name'     => __( 'Get to know your best customers in Mesh', 'jetpack-flow-pkg' ),
+				'category' => 'shop',
+				'triggers' => array( 'woo_new_order' ),
+				'steps'    => array(
+					$step( 'continue_if', array(), $when( 'customer_spent', 'at_least', '500' ) ),
+					/* translators: Keep the words in double braces as they are. */
+					$step( 'mesh_add_contact', array( 'note' => __( 'Ordered {{products}} for {{order_total}} {{currency}}. Orders so far: {{customer_orders}}', 'jetpack-flow-pkg' ) ) ),
+				),
+			),
+			'mesh-donors'       => array(
+				'name'     => __( 'Keep in touch with donors through Mesh', 'jetpack-flow-pkg' ),
+				'category' => 'audience',
+				'triggers' => array( 'jetpack_donation_received' ),
+				'steps'    => array(
+					/* translators: Keep the words in double braces as they are. */
+					$step( 'mesh_add_contact', array( 'note' => __( 'Donated {{amount}} {{currency}}.', 'jetpack-flow-pkg' ) ) ),
+					$step( 'mesh_set_reminder', array( 'cadence' => 'quarterly' ) ),
+				),
+			),
+			'mesh-members'      => array(
+				'name'     => __( 'Keep a group of your members in Mesh', 'jetpack-flow-pkg' ),
+				'category' => 'audience',
+				'triggers' => array( 'jetpack_subscription_started' ),
+				'steps'    => array( $step( 'mesh_add_contact' ), $step( 'mesh_update_group' ) ),
+			),
 		);
 
 		$all = array();

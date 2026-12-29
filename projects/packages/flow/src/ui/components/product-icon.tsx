@@ -290,6 +290,22 @@ export function ProductIcon( { product, size = SIZE }: { product: Product; size?
 					/>
 				</svg>
 			);
+		case 'mesh':
+			return (
+				<svg
+					width={ size }
+					height={ size }
+					viewBox="0 0 24 24"
+					aria-hidden="true"
+					focusable="false"
+				>
+					<circle cx="12" cy="12" r="12" fill="#2c3338" />
+					<path d="M12 7l-5 9h10z" fill="none" stroke="#fff" strokeWidth="1.6" />
+					<circle cx="12" cy="7" r="2.2" fill="#fff" />
+					<circle cx="7" cy="16" r="2.2" fill="#fff" />
+					<circle cx="17" cy="16" r="2.2" fill="#fff" />
+				</svg>
+			);
 		default:
 			return (
 				<Disc color="#2c3338" size={ size }>
