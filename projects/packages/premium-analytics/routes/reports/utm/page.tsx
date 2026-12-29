@@ -114,6 +114,7 @@ function UtmReport(): JSX.Element {
 			}
 		>
 			<ReportPageLayout
+				locksBeforeHistoryWindow
 				title={ getUtmTabLabel( activeTab ) }
 				tabs={ <ReportPageTabs tabs={ tabs } value={ activeTab } onChange={ setActiveTab } /> }
 				dateFilters={ dateFilters }

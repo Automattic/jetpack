@@ -1,6 +1,8 @@
 /**
  * External dependencies
  */
+import { getStatsHistoryWindow, startsBeforePolicy } from '@jetpack-premium-analytics/data';
+import { parseSiteDateTime } from '@jetpack-premium-analytics/datetime';
 import { formatDate } from '@jetpack-premium-analytics/formatters';
 import { __, sprintf } from '@wordpress/i18n';
 import { lock } from '@wordpress/icons';
@@ -11,6 +13,17 @@ import { useTrackEvent } from '../../hooks/use-track-event';
 import { ChartEmptyState } from '../chart-empty-state';
 import { useStatsUpgradeLinkProps } from '../stats-upgrade-link';
 import styles from './history-lock.module.scss';
+
+/**
+ * The first day the plan covers, when a range starting at `from` reaches before it.
+ *
+ * @param from - The range's start; undefined, as for All time, counts as before.
+ * @return The plan's first day, or undefined when the range is inside the window or the plan has none.
+ */
+export function getHistoryLockStart( from: Date | undefined ): Date | undefined {
+	const earliestDate = parseSiteDateTime( getStatsHistoryWindow()?.earliest_date );
+	return earliestDate && startsBeforePolicy( from, { earliestDate } ) ? earliestDate : undefined;
+}
 
 type HistoryLockProps = {
 	/** The first day the site's plan covers. */

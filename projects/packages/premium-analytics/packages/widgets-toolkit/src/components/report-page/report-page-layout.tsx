@@ -10,6 +10,7 @@ import { createContext, useContext, useRef } from 'react';
 /**
  * Internal dependencies
  */
+import { getHistoryLockStart, HistoryLock } from '../history-lock';
 import styles from './report-page-layout.module.scss';
 import type { ReportDateFilters } from '@jetpack-premium-analytics/routing';
 import type { ReactNode } from 'react';
@@ -51,6 +52,8 @@ export interface ReportPageLayoutProps {
 	 * endpoint reads `num: -1` as the whole history: `stats/video-plays` reads it as one day.
 	 */
 	withAllTime?: boolean;
+	/** Show a lock instead of the sections when the range starts before the plan's history window. */
+	locksBeforeHistoryWindow?: boolean;
 	/** Internal tab bar for pages with multiple views (e.g. Posts & Pages / Archives). */
 	tabs?: ReactNode;
 	/** The stacked report sections (chart, records table, …). */
@@ -70,9 +73,14 @@ export function ReportPageLayout( {
 	title,
 	dateFilters,
 	withAllTime = false,
+	locksBeforeHistoryWindow = false,
 	tabs,
 	children,
 }: ReportPageLayoutProps ) {
+	const historyLockStart =
+		locksBeforeHistoryWindow && dateFilters?.appliedRange
+			? getHistoryLockStart( dateFilters.appliedRange.from )
+			: undefined;
 	const rootRef = useRef< HTMLDivElement >( null );
 	// Set on the element, not through state, since the band resizes on every frame it condenses.
 	const pinnedHeaderRef = useResizeObserver< HTMLDivElement >( ( [ entry ] ) => {
@@ -93,7 +101,15 @@ export function ReportPageLayout( {
 			<ReportPeriodContext.Provider
 				value={ dateFilters ? JSON.stringify( dateFilters.appliedRange ) : null }
 			>
-				<div className={ styles.sections }>{ children }</div>
+				<div className={ styles.sections }>
+					{ historyLockStart ? (
+						<ReportPageSection className={ styles.historyLock }>
+							<HistoryLock earliestDate={ historyLockStart } />
+						</ReportPageSection>
+					) : (
+						children
+					) }
+				</div>
 			</ReportPeriodContext.Provider>
 			<JetpackFooter />
 		</div>

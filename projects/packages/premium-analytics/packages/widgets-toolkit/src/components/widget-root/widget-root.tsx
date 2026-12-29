@@ -3,8 +3,6 @@
  */
 import {
 	AnalyticsQueryClientProvider,
-	getStatsHistoryWindow,
-	startsBeforePolicy,
 	useReportScope,
 	withoutComparison,
 } from '@jetpack-premium-analytics/data';
@@ -16,7 +14,7 @@ import { useMemo, type ReactNode } from 'react';
  */
 import { useNormalizedReportParams } from '../../hooks/use-normalized-report-params';
 import { ChartsProvider } from '../charts-provider';
-import { HistoryLock } from '../history-lock';
+import { getHistoryLockStart, HistoryLock } from '../history-lock';
 import { WidgetRootContext } from './context';
 import styles from './widget-root.module.scss';
 import type { ReportParamsFieldAttributes } from '../../fields';
@@ -66,12 +64,9 @@ export function WidgetRoot( {
 		[ navigationParams, offersComparison ]
 	);
 
-	const historyStart = locksBeforeHistoryWindow
-		? parseSiteDateTime( getStatsHistoryWindow()?.earliest_date )
+	const historyLockStart = locksBeforeHistoryWindow
+		? getHistoryLockStart( parseSiteDateTime( reportParams.from ) )
 		: undefined;
-	const isHistoryLocked =
-		!! historyStart &&
-		startsBeforePolicy( parseSiteDateTime( reportParams.from ), { earliestDate: historyStart } );
 
 	const contextValue = useMemo(
 		() => ( { reportParams, navigationParams, setError } ),
@@ -84,11 +79,7 @@ export function WidgetRoot( {
 				<ChartsProvider>
 					<WidgetRootContext.Provider value={ contextValue }>
 						<div className={ styles.root }>
-							{ historyStart && isHistoryLocked ? (
-								<HistoryLock earliestDate={ historyStart } />
-							) : (
-								children
-							) }
+							{ historyLockStart ? <HistoryLock earliestDate={ historyLockStart } /> : children }
 						</div>
 					</WidgetRootContext.Provider>
 				</ChartsProvider>

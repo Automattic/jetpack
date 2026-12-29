@@ -98,7 +98,12 @@ function ClicksReport(): JSX.Element {
 				</>
 			}
 		>
-			<ReportPageLayout title={ getLabel() } dateFilters={ dateFilters } withAllTime>
+			<ReportPageLayout
+				locksBeforeHistoryWindow
+				title={ getLabel() }
+				dateFilters={ dateFilters }
+				withAllTime
+			>
 				<ReportErrorState
 					status={ records }
 					retryDescription={ __(
