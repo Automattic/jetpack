@@ -10,6 +10,7 @@ import { lock } from '@wordpress/icons';
 import { useTrackEvent } from '../../hooks/use-track-event';
 import { ChartEmptyState } from '../chart-empty-state';
 import { useStatsUpgradeLinkProps } from '../stats-upgrade-link';
+import styles from './history-lock.module.scss';
 
 type HistoryLockProps = {
 	/** The first day the site's plan covers. */
@@ -28,24 +29,26 @@ export function HistoryLock( { earliestDate }: HistoryLockProps ) {
 	const upgradeLink = useStatsUpgradeLinkProps( 'jetpack-premium-analytics-history-lock' );
 
 	return (
-		<ChartEmptyState
-			icon={ lock }
-			text={ sprintf(
-				/* translators: %s: a date, such as "November 11, 2026". */
-				__( 'Your plan includes this data from %s.', 'jetpack-premium-analytics-pkg' ),
-				formatDate( earliestDate )
-			) }
-			link={
-				upgradeLink && {
-					...upgradeLink,
-					label: __( 'Upgrade', 'jetpack-premium-analytics-pkg' ),
-					onClick: () =>
-						trackEvent( 'jetpack_premium_analytics_plan_upgrade_click', {
-							feature: 'history',
-							source: 'history_lock',
-						} ),
+		<div className={ styles.root }>
+			<ChartEmptyState
+				icon={ lock }
+				text={ sprintf(
+					/* translators: %s: a date, such as "November 11, 2026". */
+					__( 'Your plan includes this data from %s.', 'jetpack-premium-analytics-pkg' ),
+					formatDate( earliestDate )
+				) }
+				link={
+					upgradeLink && {
+						...upgradeLink,
+						label: __( 'Upgrade', 'jetpack-premium-analytics-pkg' ),
+						onClick: () =>
+							trackEvent( 'jetpack_premium_analytics_plan_upgrade_click', {
+								feature: 'history',
+								source: 'history_lock',
+							} ),
+					}
 				}
-			}
-		/>
+			/>
+		</div>
 	);
 }
