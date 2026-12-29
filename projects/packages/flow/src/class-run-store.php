@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Saves each run as a private post whose status is the state of the run.
  *
- * The data is `{ trigger, steps, payload, untrusted, chain, next, retries, log, collected, waited }`; steps are copied so later edits cannot change a run.
+ * The data is `{ trigger, steps, payload, untrusted, picked, chain, next, retries, log, collected, waited }`; steps are copied so later edits cannot change a run.
  * The payload leaves out what Subjects can look up, and is emptied once a run succeeds.
  */
 class Run_Store {
@@ -85,6 +85,7 @@ class Run_Store {
 						'steps'     => $flow['steps'],
 						'payload'   => $payload,
 						'untrusted' => array(),
+						'picked'    => array(),
 						'chain'     => $chain,
 						'next'      => 0,
 						'retries'   => 0,
@@ -354,6 +355,7 @@ class Run_Store {
 					'steps'     => array(),
 					'payload'   => array(),
 					'untrusted' => array(),
+					'picked'    => array(),
 					'chain'     => array(),
 					'next'      => 0,
 					'retries'   => 0,

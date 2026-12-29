@@ -204,6 +204,9 @@ class Runner {
 			$data['untrusted'] = $own ? array_diff( $data['untrusted'], $names ) : array_merge( $data['untrusted'], $names );
 		}
 		$data['untrusted'] = array_values( array_unique( $data['untrusted'] ) );
+		if ( Post_Picker::ACTION === $step['type'] ) {
+			$data['picked'] = array_keys( $values );
+		}
 		return $data;
 	}
 
@@ -235,6 +238,13 @@ class Runner {
 				$result = new \WP_Error( 'step_crashed', $e->getMessage() );
 			}
 
+			if ( is_wp_error( $result ) && Post_Picker::NOTHING === $result->get_error_code() ) {
+				$run['data']['log'][] = self::log_entry( $step, 'stopped', $result );
+				$run['data']['next']  = count( $steps );
+				self::save( $run );
+				continue;
+			}
+
 			if ( is_wp_error( $result ) ) {
 				$delay = self::is_temporary( $result ) ? ( self::RETRY_DELAYS[ $run['data']['retries'] ] ?? null ) : null;
 				if ( null === $delay ) {
@@ -259,7 +269,8 @@ class Runner {
 				$run['data']              = array_merge( $run['data'], array( 'collected' => $collected ) );
 			}
 			$run['data']            = self::keep_outputs( $run['data'], $step, (array) $result );
-			$run['data']['log'][]   = self::log_entry( $step, 'succeeded' ) + ( 'decide' === $step['type'] ? array( 'answers' => $result ) : array() );
+			$run['data']['log'][]   = ( Post_Picker::ACTION === $step['type'] ? array( 'message' => Post_Picker::describe( $result ) ) : array() )
+				+ self::log_entry( $step, 'succeeded' ) + ( 'decide' === $step['type'] ? array( 'answers' => $result ) : array() );
 			$run['data']['retries'] = 0;
 			++$run['data']['next'];
 			self::save( $run );
@@ -324,7 +335,8 @@ class Runner {
 		}
 		// Only a step may select items, or outside data could make a flow read the site's content.
 		$found = Items::remove_selections( Triggers\Normalizer::normalize( $trigger, $source, $data['steps'] ) );
-		return $is_new ? $found : array_replace( $payload, array_diff_key( $found, $untrusted ) );
+		// A trigger about a comment also gives its post, which must not replace the picked one.
+		return $is_new ? $found : array_replace( $payload, array_diff_key( $found, $untrusted, array_flip( $data['picked'] ) ) );
 	}
 
 	/**
@@ -334,21 +346,21 @@ class Runner {
 	 * @return void
 	 */
 	private static function save( $run ) {
-		$run['data']['payload'] = self::without_copies( $run['data']['trigger'], $run['data']['payload'], $run['data']['untrusted'] );
+		$run['data']['payload'] = self::without_copies( $run['data']['trigger'], $run['data']['payload'], array_merge( $run['data']['untrusted'], $run['data']['picked'] ) );
 		Run_Store::save_data( $run['id'], $run['data'] );
 	}
 
 	/**
 	 * Values without those that load() finds again, so that a run keeps little personal data and none that is out of date.
 	 *
-	 * @param string   $trigger   Trigger ID.
-	 * @param array    $payload   Values.
-	 * @param string[] $untrusted Names of values that came from another service.
+	 * @param string   $trigger Trigger ID.
+	 * @param array    $payload Values.
+	 * @param string[] $kept    Names of values that steps gave, which load() cannot find.
 	 * @return array
 	 */
-	private static function without_copies( $trigger, $payload, $untrusted = array() ) {
+	private static function without_copies( $trigger, $payload, $kept = array() ) {
 		$about = Subjects::of( $trigger, $payload );
-		return $about ? array_diff_key( $payload, array_flip( array_diff( self::read_again( $about['kind'] ), $untrusted ) ) ) : $payload;
+		return $about ? array_diff_key( $payload, array_flip( array_diff( self::read_again( $about['kind'] ), $kept ) ) ) : $payload;
 	}
 
 	/**
@@ -370,7 +382,7 @@ class Runner {
 	private static function check_again( $data ) {
 		$about = Subjects::of( $data['trigger'], $data['payload'] );
 		// Other values did not change, or a later step gave them and the rule was not about that.
-		$names = $about ? array_diff( self::read_again( $about['kind'] ), $data['untrusted'] ) : array();
+		$names = $about ? array_diff( self::read_again( $about['kind'] ), $data['untrusted'], $data['picked'] ) : array();
 		foreach ( array_slice( $data['steps'], 0, $data['next'] ) as $step ) {
 			$rules = array_filter( 'continue_if' === $step['type'] ? $step['only_if'] ?? array() : array(), static fn( $rule ) => in_array( $rule['value'], $names, true ) );
 			$unmet = Conditions::unmet( $rules, $data['payload'] );

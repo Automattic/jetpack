@@ -681,6 +681,26 @@ class Examples {
 					$step( 'social_share', array( 'message' => __( 'In case you missed it: {{post_title}}', 'jetpack-flow-pkg' ) ) ),
 				),
 			),
+			'keep-sharing'      => array(
+				'name'           => __( 'Keep sharing your older posts, three a day', 'jetpack-flow-pkg' ),
+				'category'       => 'content',
+				'triggers'       => array( 'schedule_daily', 'schedule_daily-2', 'schedule_daily-3' ),
+				'trigger_config' => array(
+					'schedule_daily'   => array( 'time' => '09:00' ),
+					'schedule_daily-2' => array( 'time' => '13:00' ),
+					'schedule_daily-3' => array( 'time' => '17:00' ),
+				),
+				'steps'          => array(
+					$step(
+						Post_Picker::ACTION,
+						array(
+							'age'      => 'older',
+							'age_days' => '30',
+						)
+					),
+					$step( 'social_share' ),
+				),
+			),
 			'slack-posts'       => array(
 				'name'     => __( 'Tell the team about new posts in Slack', 'jetpack-flow-pkg' ),
 				'category' => 'content',

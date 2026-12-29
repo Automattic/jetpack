@@ -54,6 +54,15 @@ A "Collect items" step (`Items::collect()`) selects posts, comments, form respon
 - A `query` is data, never SQL. Core tables, other sites' tables on a network, and names that suggest accounts, sessions, settings or secrets are refused. In tables with a name and a value per row, such as `meta_key` and `meta_value`, the name must be read too, and rows that name a secret are left out.
 - The step stores the `plugin` that owns the data. While it is off, the step fails with the plugin's name instead of collecting, and the flow says what it needs. The next run that works continues from the last one that did.
 
+## Picking a post
+
+A "Pick a post" step (`Post_Picker`) gives one published post to the steps after it, so that a schedule can keep sharing older posts.
+
+- It skips posts that Jetpack Social shared, to any account, or that any flow picked within `rest_days`. The pick counts right away (`_jetpack_flow_picked` post meta), as share results arrive later or never. So a post whose share failed also rests.
+- When no post is left, the run ends there as if a "Continue only if" was not met, and the log says why. A category or tag that is gone fails the run instead.
+- The picked post replaces the one of the trigger for the rest of the run, also after a wait or a retry (`picked` in the run's data).
+- A preview shows what could be picked, without counting it.
+
 ## Schedules
 
 `Triggers\Schedules` keeps one job per scheduled flow, at its next time in the site's timezone. A flow stores the settings of its triggers in `trigger_config`, by trigger ID. A flow that starts at several times has the same schedule again with a number, such as `schedule_weekly-2`; look triggers up with `Catalog::trigger()`, which knows them. The hourly maintenance plans jobs again when one was lost or the timezone changed.

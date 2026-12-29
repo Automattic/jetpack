@@ -199,6 +199,17 @@ class Jetpack_Events {
 	}
 
 	/**
+	 * When a post last reached any account.
+	 *
+	 * @param mixed $shares Results of its shares.
+	 * @return int Timestamp, 0 for never.
+	 */
+	public static function last_shared( $shares ) {
+		$done = array_filter( self::list_shares( $shares ), static fn( $share ) => 'success' === ( $share['status'] ?? '' ) );
+		return max( array_merge( array( 0 ), array_map( 'intval', array_column( $done, 'timestamp' ) ) ) );
+	}
+
+	/**
 	 * Shares as a list. WordPress.com used to save each one on its own.
 	 *
 	 * @param mixed $value Meta value.

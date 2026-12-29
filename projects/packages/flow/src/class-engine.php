@@ -64,12 +64,12 @@ class Engine {
 	/**
 	 * Values steps make themselves. No outside text or AI can steer them, so they may decide what a step changes.
 	 */
-	const OWN_OUTPUTS = array( 'draft_id', 'draft_url', 'coupon_code', 'count', 'counted' );
+	const OWN_OUTPUTS = array( 'draft_id', 'draft_url', 'coupon_code', 'count', 'counted', 'post_id' );
 
 	/**
 	 * Built-in actions that give values. What any other action gives was written by another service.
 	 */
-	const OWN_ACTIONS = array( 'create_draft', 'create_draft_page', 'woo_create_coupon', 'woo_create_product', 'collect_items', 'count', 'decide', 'ai_summarize', 'ai_sentiment', 'ai_generate_text', 'ai_generate_image' );
+	const OWN_ACTIONS = array( 'create_draft', 'create_draft_page', 'woo_create_coupon', 'woo_create_product', 'collect_items', Post_Picker::ACTION, 'count', 'decide', 'ai_summarize', 'ai_sentiment', 'ai_generate_text', 'ai_generate_image' );
 
 	/**
 	 * Field types that are choices for the site owner alone.
@@ -527,6 +527,9 @@ class Engine {
 
 			case 'collect_items':
 				return self::finish( Items::collect( $c, self::$window ) );
+
+			case Post_Picker::ACTION:
+				return self::finish( Post_Picker::pick( $c ) );
 
 			case 'ai_summarize':
 			case 'ai_sentiment':

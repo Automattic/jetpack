@@ -23,9 +23,11 @@ const STATUSES: Record< PreviewStep[ 'status' ], Status > = {
 /** Steps that send every value, not only those in their settings. */
 const SENDS_ALL = [ 'webhook', 'post_to_url' ];
 
-/** Why a step does not simply run. */
-const explain = ( { status, message }: PreviewStep ) => {
-	if ( ! message || status === 'fails' ) {
+/** Why a step does not simply run, or what it would pick. */
+const explain = ( { type, status, message }: PreviewStep ) => {
+	const isSentence =
+		status === 'fails' || status === 'runs' || ( type === 'pick_post' && status === 'stops' );
+	if ( ! message || isSentence ) {
 		return message;
 	}
 	return sprintf(

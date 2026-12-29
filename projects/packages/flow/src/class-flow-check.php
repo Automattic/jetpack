@@ -64,6 +64,7 @@ class Flow_Check {
 		$choices   = array_filter( array_map( static fn( $value ) => array_column( $value['options'], 'value' ), $values ) );
 		$texts     = array_keys( array_filter( $values, static fn( $value ) => 'number' !== $value['type'] ) );
 		$collected = false;
+		$has_post  = false;
 		$untrusted = array();
 		$scheduled = $flow['triggers'] && ! array_filter( $flow['triggers'], static fn( $id ) => 0 !== strpos( $id, 'schedule_' ) );
 		foreach ( array_values( $flow['steps'] ) as $i => $step ) {
@@ -73,7 +74,7 @@ class Flow_Check {
 				continue;
 			}
 			$type   = (string) $step['type'];
-			$fields = self::fields( $action, (array) $step['config'], $untrusted ) + self::conditions( $step, $given, $choices, $texts, $names );
+			$fields = self::fields( $action, (array) $step['config'], $untrusted ) + ( Post_Picker::ACTION === $type ? Post_Picker::problems( (array) $step['config'] ) : array() ) + self::conditions( $step, $given, $choices, $texts, $names );
 			foreach ( $collected ? array() : $action['fields'] ?? array() as $field ) {
 				$value = (string) ( $step['config'][ $field['name'] ] ?? '' );
 				// A schedule brings nothing to read but the time.
@@ -81,7 +82,13 @@ class Flow_Check {
 					$fields += array( $field['name'] => __( 'add a "Collect items" step before it, and read {{collected_items}}.', 'jetpack-flow-pkg' ) );
 				}
 			}
+			foreach ( $scheduled && ! $has_post ? $action['fields'] ?? array() : array() as $field ) {
+				if ( ! empty( $field['target'] ) && preg_match( '/\{\{\s*post_id\s*[|}]/i', (string) ( $step['config'][ $field['name'] ] ?? '' ) ) ) {
+					$fields += array( $field['name'] => __( 'add a "Pick a post" step before it, to choose which post.', 'jetpack-flow-pkg' ) );
+				}
+			}
 			$collected = $collected || 'collect_items' === $type;
+			$has_post  = $has_post || in_array( 'post_id', $action['outputs'] ?? array(), true );
 			if ( ! in_array( $type, Engine::OWN_ACTIONS, true ) && ! empty( $action['outputs'] ) ) {
 				// A run keeps the trigger's own value under a name that both give.
 				$untrusted = array_merge( $untrusted, array_diff( $action['outputs'], Catalog::trigger_tokens( $flow['triggers'] ) ) );
@@ -185,6 +192,7 @@ class Flow_Check {
 				$problem = $action ? self::unavailable( $step['type'], $action ) : self::gone( $step['type'] );
 				$parts[] = $action && '' === $problem ? self::forbidden( $step, $action, $flow['owner'] ) : $problem;
 				$parts[] = 'collect_items' === $step['type'] ? Items::problem( (array) $step['config'] ) : '';
+				$parts[] = $flow['enabled'] && Post_Picker::ACTION === $step['type'] ? implode( ' ', Post_Picker::problems( (array) $step['config'] ) ) : '';
 			}
 			$parts = array_unique( array_filter( $parts ) );
 			if ( '' === $flow['problem'] ) {

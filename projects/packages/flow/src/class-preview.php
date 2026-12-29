@@ -107,7 +107,7 @@ class Preview {
 			$unknown = array_diff( $given, array_keys( $payload ), Normalizer::tokens() );
 		}
 		// Without values, any name may still get one; with them, only what is unknown or comes from a step.
-		$is_open = static function ( $name ) use ( &$unknown, $payload, $values ) {
+		$is_open = static function ( $name ) use ( &$unknown, &$payload, $values ) {
 			return false !== strpos( $name, '.' ) || in_array( $name, $unknown, true ) || ( ! $values && ! isset( $payload[ $name ] ) );
 		};
 
@@ -145,7 +145,28 @@ class Preview {
 			if ( 'wait' === $step['type'] ) {
 				$entry['status'] = $open ? 'depends' : 'waits';
 			}
-			$entry   = self::fill( $entry, $step, $action, $payload, $is_open );
+			$entry  = self::fill( $entry, $step, $action, $payload, $is_open );
+			$picked = null;
+			if ( Post_Picker::ACTION === $step['type'] ) {
+				// Its post replaces the trigger's, also when a condition leaves open which post that is.
+				$payload = array_diff_key( $payload, array_flip( $action['outputs'] ) );
+				$picked  = 'runs' === $entry['status'] ? Post_Picker::find( $step['config'] ) : null;
+			}
+			if ( is_wp_error( $picked ) ) {
+				$steps[] = array(
+					'status'  => Post_Picker::NOTHING === $picked->get_error_code() ? 'stops' : 'fails',
+					'message' => $picked->get_error_message(),
+				) + $entry;
+				break;
+			}
+			if ( $picked ) {
+				/* translators: %s: title of a post. */
+				$entry['message'] = sprintf( __( 'For example “%s”.', 'jetpack-flow-pkg' ), $picked['post_title'] );
+				$payload          = array_replace( $payload, $picked );
+				$unknown          = array_diff( $unknown, array_keys( $picked ) );
+				$steps[]          = $entry;
+				continue;
+			}
 			$steps[] = $entry;
 			$unknown = array_merge( $unknown, array_diff( $action['outputs'] ?? array(), $values ? array_intersect( $given, array_keys( $payload ) ) : array() ) );
 		}

@@ -223,12 +223,12 @@ class Post_Triggers {
 			return sprintf( __( 'This site no longer has the post type "%s".', 'jetpack-flow-pkg' ), $type );
 		}
 		$category = (string) ( $config['category'] ?? '' );
-		if ( '' !== $category && ! self::term_exists( $type, 'category', $category ) ) {
+		if ( '' !== $category && ! self::term_ids( $type, 'category', $category ) ) {
 			/* translators: %s: name of a category. */
 			return sprintf( __( 'The trigger waits for the category "%s", which does not exist.', 'jetpack-flow-pkg' ), $category );
 		}
 		$tag = (string) ( $config['tag'] ?? '' );
-		if ( '' !== $tag && ! self::term_exists( $type, 'tag', $tag ) ) {
+		if ( '' !== $tag && ! self::term_ids( $type, 'tag', $tag ) ) {
 			/* translators: %s: name of a tag. */
 			return sprintf( __( 'The trigger waits for the tag "%s", which does not exist.', 'jetpack-flow-pkg' ), $tag );
 		}
@@ -311,25 +311,25 @@ class Post_Triggers {
 	}
 
 	/**
-	 * Whether posts of a type can have a category or tag.
+	 * Categories or tags with a name that posts of a type can have.
 	 *
 	 * @param string $type Post type.
 	 * @param string $kind category or tag.
 	 * @param string $name Its name, in any case.
-	 * @return bool
+	 * @return int[] Term taxonomy IDs.
 	 */
-	private static function term_exists( $type, $kind, $name ) {
+	public static function term_ids( $type, $kind, $name ) {
 		$taxonomies = self::taxonomies( $type, $kind );
 		// Names are stored with HTML entities.
-		return $taxonomies && get_terms(
+		$ids = $taxonomies ? get_terms(
 			array(
 				'taxonomy'   => $taxonomies,
 				'hide_empty' => false,
 				'name'       => array( $name, esc_html( $name ) ),
-				'fields'     => 'ids',
-				'number'     => 1,
+				'fields'     => 'tt_ids',
 			)
-		);
+		) : array();
+		return is_array( $ids ) ? array_map( 'intval', $ids ) : array();
 	}
 
 	/**

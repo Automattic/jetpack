@@ -449,6 +449,7 @@ class Catalog {
 			'ai_sentiment'                 => __( 'mood, feeling, tone, positive, negative, happy, angry, analyse', 'jetpack-flow-pkg' ),
 			'count'                        => __( 'number, how many, total, stats', 'jetpack-flow-pkg' ),
 			'collect_items'                => __( 'find, get, fetch, query, list, posts, pages, comments, reviews, products, form responses, subscribers, period, past week', 'jetpack-flow-pkg' ),
+			Post_Picker::ACTION            => __( 'choose, select, random, shuffle, rotate, evergreen, old posts, archive, queue, reshare, share again, repost', 'jetpack-flow-pkg' ),
 			'akismet_check'                => __( 'spam', 'jetpack-flow-pkg' ),
 			'whatsapp_send_template'       => $chat,
 			'whatsapp_send_message'        => $chat,
@@ -691,7 +692,7 @@ class Catalog {
 					$text( 'title', __( 'Title', 'jetpack-flow-pkg' ), true ),
 					$text( 'content', __( 'Content', 'jetpack-flow-pkg' ), false, 'textarea' ),
 				),
-				'outputs'     => Engine::OWN_OUTPUTS,
+				'outputs'     => array( 'draft_id', 'draft_url' ),
 				'available'   => true,
 			),
 			'create_draft_page'      => array(
@@ -702,7 +703,7 @@ class Catalog {
 					$text( 'title', __( 'Title', 'jetpack-flow-pkg' ), true ),
 					$text( 'content', __( 'Content', 'jetpack-flow-pkg' ), false, 'textarea' ),
 				),
-				'outputs'     => Engine::OWN_OUTPUTS,
+				'outputs'     => array( 'draft_id', 'draft_url' ),
 				'available'   => true,
 			),
 			'add_media'              => array(
@@ -1165,6 +1166,102 @@ class Catalog {
 					),
 				),
 				'outputs'     => array( Items::TOKEN, 'count' ),
+				'available'   => true,
+			),
+			Post_Picker::ACTION      => array(
+				'label'       => __( 'Pick a post', 'jetpack-flow-pkg' ),
+				'description' => __( 'Pick one of your published posts, for example to share it again. Use {{post_title}}, {{post_url}} and other values of the post in the next steps.', 'jetpack-flow-pkg' ),
+				'product'     => 'wordpress',
+				'fields'      => array(
+					$text(
+						'category',
+						__( 'Category', 'jetpack-flow-pkg' ),
+						false,
+						'text',
+						array(
+							'default'     => '',
+							'placeholder' => __( 'Any', 'jetpack-flow-pkg' ),
+							'fixed'       => true,
+							'suggest'     => 'categories',
+							'post_type'   => 'post',
+							'format'      => 'name of a category',
+						)
+					),
+					$text(
+						'tag',
+						__( 'Tag', 'jetpack-flow-pkg' ),
+						false,
+						'text',
+						array(
+							'default'     => '',
+							'placeholder' => __( 'Any', 'jetpack-flow-pkg' ),
+							'fixed'       => true,
+							'suggest'     => 'tags',
+							'post_type'   => 'post',
+							'format'      => 'name of a tag',
+						)
+					),
+					$text(
+						'age',
+						__( 'Age', 'jetpack-flow-pkg' ),
+						false,
+						'select',
+						array(
+							'default' => 'any',
+							'options' => $opts(
+								array(
+									'any'   => __( 'Any age', 'jetpack-flow-pkg' ),
+									'older' => __( 'Older than', 'jetpack-flow-pkg' ),
+									'newer' => __( 'Newer than', 'jetpack-flow-pkg' ),
+								)
+							),
+						)
+					),
+					$text(
+						'age_days',
+						__( 'Days since it was published', 'jetpack-flow-pkg' ),
+						false,
+						'number',
+						array(
+							'default' => '30',
+							'fixed'   => true,
+							'min'     => 1,
+							'max'     => 3650,
+							'format'  => 'whole number from 1 to 3650',
+							'showIf'  => array( 'age' => array( 'older', 'newer' ) ),
+						)
+					),
+					$text(
+						'order',
+						__( 'How to pick', 'jetpack-flow-pkg' ),
+						false,
+						'select',
+						array(
+							'default' => 'random',
+							'options' => $opts(
+								array(
+									'random'       => __( 'At random', 'jetpack-flow-pkg' ),
+									'least_shared' => __( 'Least recently shared first', 'jetpack-flow-pkg' ),
+								)
+							),
+						)
+					),
+					$text(
+						'rest_days',
+						__( 'Days before a post can be picked again', 'jetpack-flow-pkg' ),
+						true,
+						'number',
+						array(
+							'default' => (string) Post_Picker::DEFAULT_REST_DAYS,
+							'fixed'   => true,
+							'min'     => 0,
+							'max'     => 365,
+							'format'  => 'whole number from 0 to 365',
+							'help'    => __( 'Skips posts that Jetpack Social shared, or that any flow picked, in this many days. When no post is left, the flow ends there.', 'jetpack-flow-pkg' ),
+						)
+					),
+				),
+				'outputs'     => Post_Picker::outputs(),
 				'available'   => true,
 			),
 			'ai_summarize'           => array(
