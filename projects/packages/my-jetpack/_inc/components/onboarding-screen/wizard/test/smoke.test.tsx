@@ -1469,7 +1469,7 @@ describe( 'What the wizard reports', () => {
 
 		expect( mockRecordEvent ).toHaveBeenCalledWith(
 			'jetpack_my_jetpack_onboarding_wizard_site_type_select',
-			expect.objectContaining( { site_type: 'store', step: 'site-type' } )
+			expect.objectContaining( { site_purpose: 'store', step: 'site-type' } )
 		);
 
 		// One id for the whole run, or the two halves of a connection cannot be joined.
@@ -1545,7 +1545,13 @@ describe( 'What the wizard reports', () => {
 		await waitFor( () =>
 			expect( mockRecordEvent ).toHaveBeenCalledWith(
 				'jetpack_my_jetpack_onboarding_wizard_apply_result',
-				expect.objectContaining( { offered: 4, switched_on: 1, switched_off: 0, failed: 0 } )
+				expect.objectContaining( {
+					site_purpose: 'blog',
+					offered: 4,
+					switched_on: 1,
+					switched_off: 0,
+					failed: 0,
+				} )
 			)
 		);
 	} );
@@ -1562,6 +1568,31 @@ describe( 'What the wizard reports', () => {
 			expect( mockRecordEvent ).toHaveBeenCalledWith(
 				'jetpack_my_jetpack_onboarding_wizard_apply_result',
 				expect.objectContaining( { switched_on: 0, switched_off: 1, failed: 0 } )
+			)
+		);
+	} );
+
+	it.each( [
+		[ 'in alphabetical order', [ 'Downtime Monitor' ], '', 'monitor,stats,subscriptions' ],
+		[ 'without a switch-on that failed', [ 'Downtime Monitor' ], 'monitor', 'stats,subscriptions' ],
+		[ 'with a switch-off that failed', [ 'Jetpack Stats' ], 'stats', 'stats,subscriptions' ],
+		[ 'as none when nothing is on', [ 'Jetpack Stats', 'Subscriptions' ], '', 'none' ],
+	] )( 'lists the features left on, %s', async ( _name, moved, failing, featuresOn ) => {
+		const applied = mockApply.getMockImplementation()!;
+		mockApply.mockImplementationOnce( async ( ...args ) =>
+			( await applied( ...args ) ).map( result => ( { ...result, ok: result.slug !== failing } ) )
+		);
+		const { user } = setupWizard( { isUserConnected: true } );
+		await advance( user, 1 );
+		for ( const name of moved ) {
+			await user.click( screen.getByRole( 'switch', { name } ) );
+		}
+		await user.click( screen.getByRole( 'button', { name: 'Continue' } ) );
+
+		await waitFor( () =>
+			expect( mockRecordEvent ).toHaveBeenCalledWith(
+				'jetpack_my_jetpack_onboarding_wizard_apply_result',
+				expect.objectContaining( { features_on: featuresOn } )
 			)
 		);
 	} );
@@ -1603,8 +1634,10 @@ describe( 'What the wizard reports', () => {
 		const keys = mockRecordEvent.mock.calls.flatMap( ( [ , props ] ) => Object.keys( props ) );
 
 		expect( keys ).toEqual(
-			expect.arrayContaining( [ 'length_bucket', 'module', 'switched_on' ] )
+			expect.arrayContaining( [ 'length_bucket', 'module', 'switched_on', 'site_purpose' ] )
 		);
+		// useAnalytics sends the hosting kind under this name, and a wizard property would replace it.
+		expect( keys ).not.toContain( 'site_type' );
 		keys.forEach( key => expect( key ).toMatch( /^[a-z_][a-z0-9_]*$/ ) );
 	} );
 
@@ -1620,6 +1653,7 @@ describe( 'What the wizard reports', () => {
 			/_wizard_(complete|skip)$/.test( name )
 		);
 		expect( exits ).toHaveLength( 1 );
+		expect( exits[ 0 ][ 1 ] ).toMatchObject( { site_purpose: 'blog' } );
 		expect( settleCalls() ).toHaveLength( 1 );
 		expect( window.sessionStorage.getItem( 'jetpack-onboarding-flow-id' ) ).toBeNull();
 	} );

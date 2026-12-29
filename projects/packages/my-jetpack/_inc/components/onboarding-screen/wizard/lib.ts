@@ -339,6 +339,22 @@ export function tallyResults( results: SetupModuleResult[] ) {
 }
 
 /**
+ * The modules that are on after a run, counting a failed switch as left where it was.
+ *
+ * @param results - What became of each module.
+ * @return Their slugs, sorted so the same set always reads the same, or 'none'.
+ */
+export function featuresOn( results: SetupModuleResult[] ): string {
+	return (
+		results
+			.filter( result => result.ok === result.wanted )
+			.map( result => result.slug )
+			.sort()
+			.join( ',' ) || 'none'
+	);
+}
+
+/**
  * Whether a module is switched on, given what the user has moved.
  *
  * An untouched row is on if preselected and otherwise keeps what the site has; one the
