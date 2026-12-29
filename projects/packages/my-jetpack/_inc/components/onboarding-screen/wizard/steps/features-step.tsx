@@ -15,7 +15,6 @@ type FeaturesStepProps = {
 	modules: SetupModule[];
 	// True while the site is still being asked what it runs.
 	isLoading?: boolean;
-	// Missing entries mean the module keeps whatever the site already does.
 	wanted: Record< string, boolean >;
 	onChange: ( slug: string, want: boolean ) => void;
 	disabled?: boolean;
@@ -115,9 +114,6 @@ function FeatureRow( {
 
 /**
  * The feature step: what Jetpack runs, and the chance to switch more on or off.
- *
- * Every row starts at what the site already runs, so nothing changes unless the
- * user moves a switch.
  *
  * @param props             - The component props.
  * @param props.titleId     - The id the panel region is labeled by.

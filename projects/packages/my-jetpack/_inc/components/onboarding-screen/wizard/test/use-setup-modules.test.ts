@@ -248,6 +248,30 @@ describe( 'Applying the wizard’s switches', () => {
 		}
 	);
 
+	it( 'switches on what is preselected, unless the user switched it off', async () => {
+		mockRequestModuleSwitch.mockResolvedValue( true );
+		const { result } = renderHook( () => useApplySetupModules() );
+
+		let results;
+		await act( async () => {
+			results = await result.current.apply(
+				[
+					{ ...module( 'monitor', false ), preselected: true },
+					{ ...module( 'stats', false ), preselected: true },
+				],
+				{ stats: false }
+			);
+		} );
+
+		expect( mockRequestModuleSwitch.mock.calls ).toEqual( [
+			[ expect.anything(), 'monitor', true ],
+		] );
+		expect( results ).toEqual( [
+			{ slug: 'monitor', name: 'monitor', wanted: true, ok: true, changed: true },
+			{ slug: 'stats', name: 'stats', wanted: false, ok: true, changed: false },
+		] );
+	} );
+
 	it( 'switches against the site when the user moved the switch', async () => {
 		mockApiFetch.mockResolvedValueOnce( { monitor: { activated: true } } );
 		const { result } = renderHook( () => useApplySetupModules() );
@@ -385,5 +409,92 @@ describe( 'The modules the wizard offers', () => {
 		} finally {
 			window.myJetpackInitialState.myJetpackFlags = flags;
 		}
+	} );
+} );
+
+describe( 'What starts switched on', () => {
+	const siteModules = ( ...slugs: string[] ) =>
+		Object.fromEntries(
+			slugs.map( slug => [ slug, { name: slug, description: '', activated: false } ] )
+		);
+	const holdBack = ( heldModules: string[] ) => {
+		window.myJetpackInitialState.onboardingWizard = {
+			exitUrl: '',
+			featuresUrl: '',
+			dashboardUrl: '',
+			runScope: '',
+			heldModules,
+		};
+	};
+	const preselected = ( modules: SetupModule[] ) =>
+		modules.filter( m => m.preselected ).map( m => m.slug );
+
+	beforeEach( () => {
+		mockStore.modules = siteModules(
+			'stats',
+			'seo-tools',
+			'contact-form',
+			'publicize',
+			'subscriptions',
+			'monitor'
+		);
+		// What a real wizard connection holds back.
+		holdBack( [ 'ai', 'blaze', 'contact-form', 'stats', 'subscriptions' ] );
+	} );
+
+	afterEach( () => {
+		delete window.myJetpackInitialState.onboardingWizard;
+	} );
+
+	it( 'is the top two of the current answer, on a site the wizard just connected', () => {
+		const { result, rerender } = renderHook(
+			( { siteType }: { siteType?: string } ) => useSetupModules( siteType ),
+			{ initialProps: {} }
+		);
+		const picks = ( siteType?: string ) => {
+			rerender( { siteType } );
+			return preselected( result.current.modules );
+		};
+
+		expect( picks( 'blog' ) ).toEqual( [ 'stats', 'subscriptions' ] );
+		expect( picks( 'store' ) ).toEqual( [ 'monitor', 'stats' ] );
+		expect( picks( 'portfolio' ) ).toEqual( [ 'contact-form', 'stats' ] );
+		expect( picks( 'business' ) ).toEqual( [ 'contact-form', 'monitor' ] );
+		expect( picks( 'other' ) ).toEqual( [] );
+		expect( picks() ).toEqual( [] );
+	} );
+
+	it.each( [
+		[ 'was already connected', [] ],
+		[ 'only had its account connected by the wizard', [ 'ai', 'subscriptions' ] ],
+	] )( 'is nothing extra on a site that %s', ( _name, heldModules ) => {
+		holdBack( heldModules );
+
+		for ( const siteType of [ 'blog', 'store', 'portfolio', 'business' ] ) {
+			const { result } = renderHook( () => useSetupModules( siteType ) );
+
+			expect( preselected( result.current.modules ) ).toEqual( [] );
+		}
+	} );
+
+	it( 'leaves out a module something else already switched', () => {
+		holdBack( [ 'ai', 'blaze', 'contact-form', 'subscriptions' ] );
+
+		const { result } = renderHook( () => useSetupModules( 'portfolio' ) );
+
+		expect( preselected( result.current.modules ) ).toEqual( [ 'contact-form' ] );
+	} );
+
+	it( 'skips a top module that is missing or locked, without promoting the next', () => {
+		mockStore.modules = siteModules( 'stats', 'seo-tools' );
+		const { result, rerender } = renderHook( () => useSetupModules( 'store' ) );
+		expect( preselected( result.current.modules ) ).toEqual( [ 'stats' ] );
+
+		mockStore.modules = {
+			...siteModules( 'monitor', 'seo-tools' ),
+			stats: { name: 'stats', description: '', activated: false, override: 'inactive' },
+		};
+		rerender();
+		expect( preselected( result.current.modules ) ).toEqual( [ 'monitor' ] );
 	} );
 } );

@@ -125,16 +125,32 @@ const mockApply = jest.fn( ( modules: typeof mockModules, wanted: Record< string
 	)
 );
 
-// Moved per test: the modules on offer, whether they are still loading, and whether an apply runs.
-const mockSetup: { modules: typeof mockModules; isLoading: boolean; isApplying: boolean } = {
+// Moved per test: the modules on offer, which start on for each site type, whether they are
+// still loading, and whether an apply runs.
+const mockSetup: {
+	modules: typeof mockModules;
+	preselected: Record< string, string[] >;
+	isLoading: boolean;
+	isApplying: boolean;
+} = {
 	modules: mockModules,
+	preselected: {},
 	isLoading: false,
 	isApplying: false,
 };
 
 jest.mock( '../use-setup-modules', () => ( {
 	__esModule: true,
-	useSetupModules: () => ( { modules: mockSetup.modules, isLoading: mockSetup.isLoading } ),
+	useSetupModules: ( siteType = '' ) => {
+		const picks = mockSetup.preselected[ siteType ];
+
+		return {
+			modules: picks
+				? mockSetup.modules.map( m => ( { ...m, preselected: picks.includes( m.slug ) } ) )
+				: mockSetup.modules,
+			isLoading: mockSetup.isLoading,
+		};
+	},
 	useApplySetupModules: () => ( { apply: mockApply, isApplying: mockSetup.isApplying } ),
 } ) );
 
@@ -187,6 +203,7 @@ beforeEach( () => {
 	mockConnection.connectError = false;
 	mockConnection.known = true;
 	mockSetup.modules = mockModules;
+	mockSetup.preselected = {};
 	mockSetup.isLoading = false;
 	mockSetup.isApplying = false;
 	mockJustConnected.mockReturnValue( false );
@@ -1549,6 +1566,30 @@ describe( 'What the wizard reports', () => {
 		);
 	} );
 
+	it.each( [
+		[ 'a preselected switch left on', 'Contact Form', 2, 1 ],
+		[ 'no preselected switch the user turned off', 'Downtime Monitor', 0, 0 ],
+	] )( 'counts %s', async ( _name, moved, switchedOn, preselected ) => {
+		// Stats already runs, so it did not start on because of the wizard.
+		mockSetup.preselected = { store: [ 'monitor', 'stats' ] };
+		const { user } = setupWizard( { isUserConnected: true } );
+		await user.click( screen.getByRole( 'radio', { name: 'An online store' } ) );
+		await user.click( screen.getByRole( 'button', { name: 'Continue' } ) );
+		await user.click( screen.getByRole( 'switch', { name: moved } ) );
+		await user.click( screen.getByRole( 'button', { name: 'Continue' } ) );
+
+		await waitFor( () =>
+			expect( mockRecordEvent ).toHaveBeenCalledWith(
+				'jetpack_my_jetpack_onboarding_wizard_apply_result',
+				expect.objectContaining( { switched_on: switchedOn, preselected } )
+			)
+		);
+		// Only the switch the user moved is a toggle.
+		expect(
+			mockRecordEvent.mock.calls.filter( ( [ name ] ) => name.endsWith( '_module_toggle' ) )
+		).toHaveLength( 1 );
+	} );
+
 	// Tracks drops an event whose property keys miss its rule, and says nothing.
 	it( 'sends only property keys Tracks will take', async () => {
 		const { user } = setupWizard( { isUserConnected: true } );
@@ -1659,13 +1700,63 @@ describe( 'The feature step', () => {
 		).toBeInTheDocument();
 	} );
 
-	// Downtime Monitor sends email, so it is not switched on for anyone who did not ask.
-	it( 'starts each switch at what the site already runs', async () => {
+	it( 'starts each switch at what the site already runs when nothing is preselected', async () => {
 		const { user } = setupWizard( { isUserConnected: true } );
 		await featureStep( user );
 
 		expect( screen.getByRole( 'switch', { name: 'Jetpack Stats' } ) ).toBeChecked();
 		expect( screen.getByRole( 'switch', { name: 'Downtime Monitor' } ) ).not.toBeChecked();
+		expect( screen.queryByText( /are switched on below/ ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'starts preselected switches on, says so, and keeps one the user turned off', async () => {
+		mockSetup.preselected = { blog: [ 'monitor', 'contact-form' ] };
+		const { user, unmount } = setupWizard( { isUserConnected: true } );
+		await featureStep( user );
+
+		expect(
+			screen.getByText(
+				/The features we'd start with are switched on below\. Change anything you like\.$/
+			)
+		).toBeInTheDocument();
+		expect( screen.getByRole( 'switch', { name: 'Downtime Monitor' } ) ).toBeChecked();
+		await user.click( screen.getByRole( 'switch', { name: 'Contact Form' } ) );
+
+		unmount();
+		setupWizard( { isUserConnected: true } );
+
+		expect( screen.getByRole( 'switch', { name: 'Downtime Monitor' } ) ).toBeChecked();
+		expect( screen.getByRole( 'switch', { name: 'Contact Form' } ) ).not.toBeChecked();
+	} );
+
+	it( 'keeps the user’s moves when the site type changes, and lets the rest follow it', async () => {
+		mockSetup.modules = mockModules.map( module => ( { ...module, activated: false } ) );
+		mockSetup.preselected = {
+			blog: [ 'stats', 'subscriptions' ],
+			store: [ 'monitor', 'stats' ],
+		};
+		const { user } = setupWizard( { isUserConnected: true } );
+		await featureStep( user );
+		await user.click( screen.getByRole( 'switch', { name: 'Jetpack Stats' } ) );
+		await user.click( screen.getByRole( 'switch', { name: 'Contact Form' } ) );
+
+		await user.click( screen.getByRole( 'button', { name: 'Back' } ) );
+		await user.click( screen.getByRole( 'radio', { name: 'An online store' } ) );
+		await user.click( screen.getByRole( 'button', { name: 'Continue' } ) );
+
+		expect( screen.getByRole( 'switch', { name: 'Jetpack Stats' } ) ).not.toBeChecked();
+		expect( screen.getByRole( 'switch', { name: 'Contact Form' } ) ).toBeChecked();
+		expect( screen.getByRole( 'switch', { name: 'Downtime Monitor' } ) ).toBeChecked();
+		expect( screen.getByRole( 'switch', { name: 'Subscriptions' } ) ).not.toBeChecked();
+
+		await user.click( screen.getByRole( 'button', { name: 'Continue' } ) );
+
+		await waitFor( () =>
+			expect( mockRecordEvent ).toHaveBeenCalledWith(
+				'jetpack_my_jetpack_onboarding_wizard_apply_result',
+				expect.objectContaining( { switched_on: 2, switched_off: 0, preselected: 1 } )
+			)
+		);
 	} );
 
 	// A request to move a host-forced module fails, as it does in Jetpack settings.

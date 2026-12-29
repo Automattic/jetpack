@@ -24,6 +24,7 @@ import {
 	canContinue,
 	clampStep,
 	featuresDescription,
+	isWanted,
 	openingStep,
 	SITE_TYPE_OTHER,
 	siteTypeAnswer,
@@ -219,7 +220,7 @@ export function Wizard( { exitUrl, featuresUrl, dashboardUrl }: WizardProps ) {
 		return () => window.removeEventListener( 'pageshow', onPageShow );
 	}, [ resumeRun ] );
 
-	// Missing entries mean "leave it as the site has it", or as shown for a held-back module. Written only when a switch moves.
+	// Written only when a switch moves.
 	const [ wantedModules, setWantedModules ] = useState< Record< string, boolean > >(
 		saved?.wanted ?? {}
 	);
@@ -393,6 +394,9 @@ export function Wizard( { exitUrl, featuresUrl, dashboardUrl }: WizardProps ) {
 					switched_on: on,
 					switched_off: off,
 					failed,
+					preselected: modules.filter(
+						module => module.preselected && ! module.activated && isWanted( wantedModules, module )
+					).length,
 				} );
 			} )
 			/*
@@ -467,7 +471,11 @@ export function Wizard( { exitUrl, featuresUrl, dashboardUrl }: WizardProps ) {
 			<FeaturesStep
 				titleId={ titleId }
 				title={ meta.title }
-				description={ featuresDescription( siteType, meta.description ) }
+				description={ featuresDescription(
+					siteType,
+					meta.description,
+					modules.some( module => module.preselected )
+				) }
 				modules={ modules }
 				isLoading={ modulesLoading }
 				wanted={ wantedModules }
