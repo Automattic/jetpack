@@ -1220,7 +1220,7 @@ class Agents_Manager_Test extends \WorDBless\BaseTestCase {
 		wp_register_script( 'agents-manager', 'https://example.com/agents-manager.js', array(), '1.0', true );
 		add_filter( 'agents_manager_should_load', '__return_true', 20 );
 		if ( $is_registered ) {
-			add_action( 'admin_menu', 'gutenberg_register_guidelines_settings_submenu' );
+			add_action( 'admin_menu', 'gutenberg_register_guidelines_settings_submenu' ); // @phan-suppress-current-line PhanUndeclaredFunctionInCallable -- Gutenberg defines it.
 		}
 
 		try {
@@ -1230,7 +1230,7 @@ class Agents_Manager_Test extends \WorDBless\BaseTestCase {
 			remove_filter( 'agents_manager_should_load', '__return_true', 20 );
 		}
 
-		$inline_scripts = $wp_scripts->registered['agents-manager']->extra['before'] ?? array();
+		$inline_scripts = $wp_scripts->registered['agents-manager']->extra['before'] ?? array(); // @phan-suppress-current-line PhanTypeExpectedObjectPropAccessButGotNull
 		$this->assertStringContainsString( $expected, implode( "\n", array_filter( $inline_scripts ) ) );
 	}
 
