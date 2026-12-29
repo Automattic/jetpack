@@ -3,6 +3,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { Button, Dialog, InputControl, Link, Notice, Stack } from '@wordpress/ui';
 import { saveConnection, testConnection } from '../api';
 import { noAutofill } from '../no-autofill';
+import { SecretInput } from './secret-input';
 import type { Connection, Integration } from '../types';
 import type { FormEvent } from 'react';
 
@@ -117,35 +118,33 @@ export function ConnectionDialog( {
 				<Dialog.Content>
 					<form id={ formId } onSubmit={ submit }>
 						<Stack direction="column" gap="lg">
-							{ integration.fields.map( field => (
-								<InputControl
-									{ ...noAutofill }
-									key={ field.name }
-									type={ field.secret ? 'password' : 'text' }
-									autoComplete={ field.secret ? 'new-password' : 'off' }
-									label={ field.label }
-									description={
+							{ integration.fields.map( field => {
+								const props = {
+									...noAutofill,
+									label: field.label,
+									description:
 										field.secret && savedId
 											? __( 'Leave empty to keep the saved one.', 'jetpack-flow-pkg' )
-											: plainHelp( field )
-									}
-									details={
-										field.help_url && (
-											<>
-												{ field.help }{ ' ' }
-												<Link href={ field.help_url } openInNewTab>
-													{ field.help_link || __( 'Setup guide', 'jetpack-flow-pkg' ) }
-												</Link>
-											</>
-										)
-									}
-									required={ field.required && ! ( field.secret && savedId ) }
-									value={ fields[ field.name ] ?? '' }
-									onValueChange={ next =>
-										setFields( current => ( { ...current, [ field.name ]: next } ) )
-									}
-								/>
-							) ) }
+											: plainHelp( field ),
+									details: field.help_url && (
+										<>
+											{ field.help }{ ' ' }
+											<Link href={ field.help_url } openInNewTab>
+												{ field.help_link || __( 'Setup guide', 'jetpack-flow-pkg' ) }
+											</Link>
+										</>
+									),
+									required: field.required && ! ( field.secret && savedId ),
+									value: fields[ field.name ] ?? '',
+									onValueChange: ( next: string ) =>
+										setFields( current => ( { ...current, [ field.name ]: next } ) ),
+								};
+								return field.secret ? (
+									<SecretInput key={ field.name } { ...props } autoComplete="new-password" />
+								) : (
+									<InputControl key={ field.name } { ...props } autoComplete="off" />
+								);
+							} ) }
 							{ error && (
 								<Notice.Root intent="error">
 									<Notice.Description>{ error }</Notice.Description>
