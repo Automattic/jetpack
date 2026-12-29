@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from '@wordpress/element';
+import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { AlertDialog, Button, Card, Link, Notice, Spinner, Stack, Text } from '@wordpress/ui';
 import {
@@ -9,12 +9,15 @@ import {
 } from '../../src/ui/api';
 import { AgentInstructions } from '../../src/ui/components/agent-instructions';
 import { ConnectionDialog } from '../../src/ui/components/connection-dialog';
+import { DescribeServiceForm } from '../../src/ui/components/describe-service-form';
 import { FlowPage } from '../../src/ui/components/flow-page';
 import { InstructionsDialog } from '../../src/ui/components/instructions-dialog';
 import { ProductIcon } from '../../src/ui/components/product-icon';
 import { ServiceDetails } from '../../src/ui/components/service-details';
 import { ServiceDialog } from '../../src/ui/components/service-dialog';
+import { ServiceRequestCard } from '../../src/ui/components/service-request-card';
 import { WpcomService } from '../../src/ui/components/wpcom-service';
+import { useServiceRequests } from '../../src/ui/use-service-requests';
 import type { OnStatus } from '../../src/ui/components/single-account';
 import type { Connection, Integration, Product } from '../../src/ui/types';
 import '../../src/ui/style.scss';
@@ -234,6 +237,11 @@ function ConnectionsStage() {
 	const reload = useCallback( () => fetchConnections().then( setConnections ), [] );
 	const reloadServices = useCallback( () => fetchIntegrations().then( setIntegrations ), [] );
 
+	const describeInput = useRef< HTMLTextAreaElement >( null );
+	const { requests, add, retry, remove } = useServiceRequests( () =>
+		reloadServices().catch( e => setError( errorText( e ) ) )
+	);
+
 	useEffect( () => {
 		Promise.all( [ reloadServices(), reload() ] ).catch( e => setError( errorText( e ) ) );
 	}, [ reload, reloadServices ] );
@@ -291,26 +299,44 @@ function ConnectionsStage() {
 							]
 						: [] ),
 					...others.map( card ),
+					...requests.map( request => (
+						<ServiceRequestCard
+							key={ `_request-${ request.id }` }
+							request={ request }
+							onRetry={ description => {
+								retry( request.id, description );
+								describeInput.current?.focus(); // The button that had focus is gone.
+							} }
+							onRemove={ () => {
+								remove( request.id );
+								describeInput.current?.focus();
+							} }
+						/>
+					) ),
 				] }
 				{ services && (
 					<Card.Root>
 						<Card.Header>
-							<Stack align="center" justify="space-between" gap="sm">
-								<Stack align="center" gap="sm">
-									<ProductIcon product="other_" size={ 24 } />
-									<Card.Title>{ __( 'Other', 'jetpack-flow-pkg' ) }</Card.Title>
-								</Stack>
-								<ServiceDialog onAdded={ reloadServices } />
+							<Stack align="center" gap="sm">
+								<ProductIcon product="other_" size={ 24 } />
+								<Card.Title>{ __( 'Other', 'jetpack-flow-pkg' ) }</Card.Title>
 							</Stack>
 						</Card.Header>
 						<Card.Content>
 							<Stack direction="column" gap="lg">
 								<Text>
 									{ __(
-										'Connect anything else that has an API or webhooks. Describe it here, or ask an AI app connected to your site to add it.',
+										'Connect anything else that has an API or webhooks. AI works out how to talk to the service, then you enter any keys it needs.',
 										'jetpack-flow-pkg'
 									) }
 								</Text>
+								<DescribeServiceForm
+									inputRef={ describeInput }
+									submitLabel={ __( 'Add', 'jetpack-flow-pkg' ) }
+									onSubmit={ add }
+								>
+									<ServiceDialog onAdded={ reloadServices } />
+								</DescribeServiceForm>
 								<AgentInstructions />
 							</Stack>
 						</Card.Content>

@@ -54,6 +54,12 @@ export function AgentInstructions() {
 				</Text>
 				<CopyButton text={ text } />
 			</Stack>
+			<Text>
+				{ __(
+					'You can also ask an AI app connected to your site to add the service. Paste these instructions into it.',
+					'jetpack-flow-pkg'
+				) }
+			</Text>
 			<Text className="jetpack-flow-agent-instructions" render={ <div /> }>
 				{ text }
 			</Text>

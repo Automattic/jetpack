@@ -16,13 +16,13 @@ import { noAutofill } from '../no-autofill';
 import { isRepeatable, nextSchedule, repeatedTimes } from '../schedules';
 import { actionOf, pickableActions, stepTitle, triggerOf } from '../shortcuts';
 import { ConditionsField, describeConditions } from './conditions-field';
+import { Glow } from './glow';
 import { Palette } from './palette';
 import { ProductIcon } from './product-icon';
 import { optionsFor, splitRoles, StepFields } from './step-fields';
 import type { Focus } from '../focus';
 import type { Recipients } from '../prompt';
 import type { Catalog, CatalogItem, Flow, Option, Question, Step } from '../types';
-import type { ReactNode } from 'react';
 
 type Props = {
 	/** True while the AI is building the flow. */
@@ -104,30 +104,6 @@ function Wire( { onAdd }: { onAdd?: () => void } ) {
 				/>
 			) }
 			<span className="jetpack-flow-wire__line" />
-		</div>
-	);
-}
-
-/** Gives the card a soft, one-sided glow that circles it while the AI works. */
-function Glow( {
-	active,
-	selected,
-	className,
-	children,
-}: {
-	active?: boolean;
-	/** Whether the chat is about this card. */
-	selected?: boolean;
-	className?: string;
-	children: ReactNode;
-} ) {
-	return (
-		<div
-			className={ `jetpack-flow-glow${ active ? ' is-active' : '' }${
-				selected ? ' is-selected' : ''
-			} ${ className ?? '' }` }
-		>
-			{ children }
 		</div>
 	);
 }

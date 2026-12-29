@@ -274,12 +274,13 @@ body.jetpack-flow {
 	overflow-wrap: anywhere;
 }
 
-.jetpack-flow-error {
-	color: var(--wpds-color-foreground-content-error);
+.jetpack-flow-request {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
 }
 
-.jetpack-flow-dialog-footer {
-	inline-size: 100%;
+.jetpack-flow-error {
+	color: var(--wpds-color-foreground-content-error);
 }
 
 // Takes the place of the native textarea, to hold badges and text.
@@ -333,6 +334,10 @@ $jetpack-flow-glow: conic-gradient(from var(--jetpack-flow-angle), transparent 0
 	position: relative;
 	isolation: isolate;
 	inline-size: min(100%, 520px);
+
+	&.is-wide {
+		inline-size: 100%;
+	}
 
 	// A soft crescent of green and blue circles the card while the AI works.
 	&::before {
