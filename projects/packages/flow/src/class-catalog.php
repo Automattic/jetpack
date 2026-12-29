@@ -1182,7 +1182,10 @@ class Catalog {
 						__( 'Text or URL', 'jetpack-flow-pkg' ),
 						true,
 						'textarea',
-						array( 'question' => __( 'Which text or URL should be shortened?', 'jetpack-flow-pkg' ) )
+						array(
+							'question' => __( 'Which text or URL should be shortened?', 'jetpack-flow-pkg' ),
+							'help'     => __( 'Works only for URLs of this site\'s homepage, posts, pages, media pages, and custom post types that support shortlinks.', 'jetpack-flow-pkg' ),
+						)
 					),
 				),
 				'outputs'     => array( 'short_text' ),
