@@ -1,6 +1,6 @@
 <?php
 /**
- * Deletes everything Jetpack Flow stored when the plugin is deleted.
+ * Cancels Jetpack Flow's jobs when the plugin is deleted, and deletes what it stored if its settings say so.
  *
  * @package automattic/jetpack-flow-plugin
  */

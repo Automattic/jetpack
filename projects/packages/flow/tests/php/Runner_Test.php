@@ -17,10 +17,12 @@ use WorDBless\BaseTestCase;
  * @covers \Automattic\Jetpack\Flow\Runner
  * @covers \Automattic\Jetpack\Flow\Run_Store
  * @covers \Automattic\Jetpack\Flow\Engine
+ * @covers \Automattic\Jetpack\Flow\Settings
  */
 #[CoversClass( Runner::class )]
 #[CoversClass( Run_Store::class )]
 #[CoversClass( Engine::class )]
+#[CoversClass( Settings::class )]
 class Runner_Test extends BaseTestCase {
 
 	/**
@@ -60,6 +62,7 @@ class Runner_Test extends BaseTestCase {
 			Flow_Store::delete( $flow['id'] );
 		}
 		as_unschedule_all_actions( Runner::HOOK_RUN );
+		\Jetpack_Options::delete_option( Settings::OPTION );
 
 		$this->owner = wp_insert_user(
 			array(
@@ -388,6 +391,51 @@ class Runner_Test extends BaseTestCase {
 		$this->assertNotFalse( Scheduler::next( Runner::HOOK_RUN, array( $ids['lost'] ) ) );
 		$this->assertNull( Run_Store::get( $ids['old'] ) );
 		$this->assertSame( Run_Store::RUNNING, Run_Store::get( $ids['active'] )['status'] );
+	}
+
+	/**
+	 * Settings, and the ages in days of the finished runs that are left after maintenance.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_log_days() {
+		return array(
+			'shorter' => array( 7, array( 1 ) ),
+			'longer'  => array( 60, array( 1, 31 ) ),
+			'forever' => array( 0, array( 1, 31, 4000 ) ),
+		);
+	}
+
+	/**
+	 * The log is kept as long as the settings say, and 0 must not mean that all of it goes.
+	 *
+	 * @dataProvider provide_log_days
+	 *
+	 * @param int   $days Setting.
+	 * @param int[] $left Ages that are left.
+	 */
+	#[DataProvider( 'provide_log_days' )]
+	public function test_log_is_kept_as_long_as_chosen( $days, $left ) {
+		global $wpdb;
+		$this->assertSame( $days, Settings::save( array( 'log_days' => $days ) )['log_days'] );
+		$flow = $this->flow( array( array( 'type' => 'probe' ) ) );
+		$ids  = array();
+		foreach ( array( 1, 31, 4000 ) as $age ) {
+			$ids[ $age ] = Runner::queue( $flow, 'schedule_daily', array() );
+			$wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$wpdb->posts,
+				array(
+					'post_status'       => Run_Store::SUCCEEDED,
+					'post_modified_gmt' => gmdate( 'Y-m-d H:i:s', time() - $age * DAY_IN_SECONDS ),
+				),
+				array( 'ID' => $ids[ $age ] )
+			);
+			clean_post_cache( $ids[ $age ] );
+		}
+
+		Runner::maintain();
+
+		$this->assertSame( $left, array_keys( array_filter( $ids, array( Run_Store::class, 'get' ) ) ) );
 	}
 
 	/**

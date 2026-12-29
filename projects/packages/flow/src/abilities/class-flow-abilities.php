@@ -792,7 +792,7 @@ class Flow_Abilities extends Registrar {
 			'jetpack-flow/get-runs'               => array(
 				'label'               => __( 'Read the log', 'jetpack-flow-pkg' ),
 				'description'         => __(
-					'Read the log of what flows did in the past 30 days, newest first: the status of each run (waiting means paused by a wait step), and for every step its result, error, the answers it decided, or the condition that skipped it. Use it to check that a flow works, or to explain why it did not. about says what a run was for, such as order:421, which you can look up with other tools if the person may see it. Filter by about to find out what one order or person got, or by flow_id, status (failed, succeeded and so on), after, before, or search for a flow\'s name; total counts all matches, so per_page 1 is enough to count. Visitors\' data is left out. Read-only.',
+					'Read the log of what flows did, newest first, for as long as the site keeps it (30 days, unless someone changed the settings): the status of each run (waiting means paused by a wait step), and for every step its result, error, the answers it decided, or the condition that skipped it. Use it to check that a flow works, or to explain why it did not. about says what a run was for, such as order:421, which you can look up with other tools if the person may see it. Filter by about to find out what one order or person got, or by flow_id, status (failed, succeeded and so on), after, before, or search for a flow\'s name; total counts all matches, so per_page 1 is enough to count. Visitors\' data is left out. Read-only.',
 					'jetpack-flow-pkg'
 				),
 				'input_schema'        => array(

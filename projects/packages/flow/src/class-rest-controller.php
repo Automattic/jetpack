@@ -303,6 +303,24 @@ class REST_Controller {
 
 		register_rest_route(
 			self::API_NAMESPACE,
+			'/settings',
+			array(
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => static fn() => rest_ensure_response( Settings::get() ),
+					'permission_callback' => $can,
+				),
+				array(
+					'methods'             => WP_REST_Server::EDITABLE,
+					'callback'            => static fn( $request ) => self::respond( Settings::save( $request->get_params() ) ),
+					'permission_callback' => $can,
+					'args'                => Settings::schema(),
+				),
+			)
+		);
+
+		register_rest_route(
+			self::API_NAMESPACE,
 			'/setup',
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,

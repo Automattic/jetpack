@@ -75,13 +75,13 @@ class Flow {
 	}
 
 	/**
-	 * Delete everything Flow stored, on every site of a network. What flows made, such as posts and coupons, stays.
+	 * Cancel Flow's jobs on every site of a network, and delete what Flow stored where the settings say so. What flows made, such as posts and coupons, stays.
 	 *
 	 * @return void
 	 */
 	public static function uninstall() {
 		if ( ! is_multisite() ) {
-			self::delete_data();
+			self::uninstall_site();
 			return;
 		}
 		$sites = get_sites(
@@ -92,8 +92,25 @@ class Flow {
 		);
 		foreach ( $sites as $site ) {
 			switch_to_blog( $site );
-			self::delete_data();
+			self::uninstall_site();
 			restore_current_blog();
+		}
+	}
+
+	/**
+	 * Clean up the current site.
+	 *
+	 * @return void
+	 */
+	private static function uninstall_site() {
+		global $wpdb;
+		// A site of a network that nobody visited while Action Scheduler was there has no tables for it.
+		$suppressed = $wpdb->suppress_errors();
+		self::deactivate();
+		$wpdb->suppress_errors( $suppressed );
+
+		if ( Settings::get()['delete_on_uninstall'] ) {
+			self::delete_data();
 		}
 	}
 
@@ -104,11 +121,6 @@ class Flow {
 	 */
 	private static function delete_data() {
 		global $wpdb;
-		// A site of a network that nobody visited while Action Scheduler was there has no tables for it.
-		$suppressed = $wpdb->suppress_errors();
-		self::deactivate();
-		$wpdb->suppress_errors( $suppressed );
-
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery -- There can be too many runs to delete one by one in a request.
 		foreach ( array( Connections\Connection_Store::POST_TYPE, Flow_Post_Type::POST_TYPE, Run_Store::POST_TYPE ) as $post_type ) {
 			do {

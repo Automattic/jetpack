@@ -22,10 +22,12 @@ A trigger only saves a run (`Run_Store`) and schedules it; `Runner` executes it 
 - After a wait, a `continue_if` step before the wait that used one of the values that were read again must still hold, or the run ends there. `order_status` and `later_orders` tell whether the order was kept and whether the customer has ordered again.
 - The first failure stops the run. Network errors, rate limits and server errors are retried after 1, 5 and 30 minutes. A request that timed out may have been received, so a retry can repeat it.
 - A flow never starts itself, directly or through other flows. Results of social shares arrive in a later request, so `Jetpack_Events::remember_chain()` notes on the post which flows led to a share. Call it before anything new that shares a post.
-- Deleting the plugin deletes flows, runs, connections, options and scheduled tasks (`Flow::uninstall()`). Name new options and transients `jetpack_flow_*` so that it finds them, and add new post types and tasks there. Deactivating keeps the data.
+- Deleting the plugin cancels scheduled tasks. It deletes flows, runs, connections and options only if `delete_on_uninstall` is on in the settings of that site (`Flow::uninstall()`). Name new options and transients `jetpack_flow_*` so that it finds them, and add new post types and tasks there. Deactivating keeps the data.
 - WordPress's tools to export and erase personal data find runs, and payments that `Jetpack_Payments` remembers, by email address (`Privacy`). Anything else you store about visitors must be added there.
 - What a run carried, such as a visitor's name and email, is deleted once the run succeeds. A run that failed or was cancelled keeps it.
-- Runs are kept for 30 days after they end. `Run_Store::search()` filters them for the Log tab (`/wp-json/jetpack-flow/v1/runs`) and for AI apps (`jetpack-flow/get-runs`).
+- Runs are kept for 30 days after they end, or as long as `log_days` in the settings says. `Run_Store::search()` filters them for the Log tab (`/wp-json/jetpack-flow/v1/runs`) and for AI apps (`jetpack-flow/get-runs`).
+
+Settings are kept with `Jetpack_Options` (`Settings`, `/wp-json/jetpack-flow/v1/settings`). It only takes names on the list in the Connection package.
 
 Actions report a temporary failure by returning a `WP_Error` whose data has the service's HTTP status in `remote_status`. Add triggers before `init` runs.
 

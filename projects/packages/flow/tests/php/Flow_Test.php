@@ -89,9 +89,9 @@ class Flow_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Deleting the plugin leaves no keys, visitors' data or tasks behind, and touches nothing else.
+	 * Deleting the plugin only stops its tasks, unless the settings say to delete everything. Then no keys or visitors' data are left, and nothing else is touched.
 	 */
-	public function test_uninstall_leaves_nothing_behind() {
+	public function test_uninstall_deletes_everything_only_when_chosen() {
 		global $wpdb;
 		wp_set_current_user( 1 );
 		Flow_Post_Type::register();
@@ -147,10 +147,22 @@ class Flow_Test extends BaseTestCase {
 			),
 		);
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery
-		foreach ( $count() as $before ) {
-			$this->assertGreaterThan( 0, $before );
+		Settings::save( array( 'log_days' => 60 ) );
+		$before = $count();
+		foreach ( $before as $number ) {
+			$this->assertGreaterThan( 0, $number );
 		}
 
+		Flow::uninstall();
+		$this->assertSame( array( $before[0], $before[1], $before[2], 0 ), $count() );
+
+		$this->assertSame(
+			array(
+				'log_days'            => 60,
+				'delete_on_uninstall' => true,
+			),
+			Settings::save( array( 'delete_on_uninstall' => true ) )
+		);
 		Flow::uninstall();
 
 		$this->assertSame( array( 0, 0, 0, 0 ), $count() );

@@ -36,8 +36,6 @@ class Runner {
 	 */
 	const STALE_AFTER = 15 * MINUTE_IN_SECONDS;
 
-	const KEEP_DAYS = 30;
-
 	/**
 	 * How far ahead maintain() replaces the lost jobs of waiting runs, so that they still go on in time.
 	 */
@@ -574,17 +572,18 @@ class Runner {
 			}
 		}
 
-		$old = array(
+		$days = Settings::get()['log_days'];
+		$old  = array(
 			'post_status'    => array( Run_Store::SUCCEEDED, Run_Store::FAILED, Run_Store::CANCELLED ),
 			'posts_per_page' => 100,
 			'date_query'     => array(
 				array(
 					'column' => 'post_modified_gmt',
-					'before' => gmdate( 'Y-m-d H:i:s', time() - self::KEEP_DAYS * DAY_IN_SECONDS ),
+					'before' => gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS ),
 				),
 			),
 		);
-		foreach ( Run_Store::query( $old ) as $run ) {
+		foreach ( $days ? Run_Store::query( $old ) : array() as $run ) {
 			wp_delete_post( $run['id'], true );
 		}
 
