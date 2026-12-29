@@ -2,17 +2,25 @@ import {
 	ErrorBoundary,
 	ServicesManagement,
 } from '@automattic/jetpack-publicize/connection-management';
-import { Suspense, useState } from '@wordpress/element';
+import { Suspense, useEffect, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Button, Card, Link, Spinner, Stack, Text } from '@wordpress/ui';
 import { SocialLogo } from 'social-logos';
-import { installAndActivate } from '../api';
+import { fetchIntegrationStatus, installAndActivate } from '../api';
 import { ProductIcon } from './product-icon';
 import { ErrorNotice, errorText, SingleAccount } from './single-account';
 import type { Integration, Product } from '../types';
+import type { OnStatus } from './single-account';
 
 /** Jetpack Social's own list of networks and accounts. */
-function SocialAccounts() {
+function SocialAccounts( { onStatus }: { onStatus: OnStatus } ) {
+	useEffect( () => {
+		fetchIntegrationStatus( 'social' ).then(
+			( { connected } ) => onStatus( 'social', connected ),
+			() => {} // The list below reports its own errors.
+		);
+	}, [ onStatus ] );
+
 	return (
 		<ErrorBoundary
 			fallback={
@@ -99,13 +107,20 @@ function Setup( { setup }: { setup: NonNullable< Integration[ 'setup' ] > } ) {
 }
 
 /** Card of a service whose accounts live with WordPress.com. */
-export function WpcomService( { integration }: { integration: Integration } ) {
+export function WpcomService( {
+	integration,
+	onStatus,
+}: {
+	integration: Integration;
+	/** Must keep its identity between renders. */
+	onStatus: OnStatus;
+} ) {
 	const { setup } = integration;
 	const accounts =
 		integration.id === 'social' ? (
-			<SocialAccounts />
+			<SocialAccounts onStatus={ onStatus } />
 		) : (
-			<SingleAccount integration={ integration } />
+			<SingleAccount integration={ integration } onStatus={ onStatus } />
 		);
 
 	return (

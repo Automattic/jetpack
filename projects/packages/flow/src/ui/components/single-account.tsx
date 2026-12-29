@@ -5,6 +5,9 @@ import { AlertDialog, Button, Notice, Spinner, Stack, Text } from '@wordpress/ui
 import { disconnectIntegration, fetchIntegrationStatus } from '../api';
 import type { Integration, IntegrationStatus } from '../types';
 
+/** Told whether a service has an account, each time that is known. */
+export type OnStatus = ( id: string, connected: boolean ) => void;
+
 export const errorText = ( error: unknown ) =>
 	( error as Error )?.message || __( 'Something went wrong. Try again.', 'jetpack-flow-pkg' );
 
@@ -18,9 +21,12 @@ export const ErrorNotice = ( { children }: { children: string } ) => (
 export function SingleAccount( {
 	integration,
 	onConnected,
+	onStatus,
 }: {
 	integration: Integration;
 	onConnected?: () => void;
+	/** Must keep its identity between renders. */
+	onStatus?: OnStatus;
 } ) {
 	const [ status, setStatus ] = useState< IntegrationStatus | null >( null );
 	const [ connecting, setConnecting ] = useState( false );
@@ -31,13 +37,14 @@ export function SingleAccount( {
 			fetchIntegrationStatus( integration.id )
 				.then( next => {
 					setStatus( next );
+					onStatus?.( integration.id, next.connected );
 					return next.connected;
 				} )
 				.catch( e => {
 					setError( errorText( e ) );
 					return false;
 				} ),
-		[ integration.id ]
+		[ integration.id, onStatus ]
 	);
 
 	useEffect( () => {

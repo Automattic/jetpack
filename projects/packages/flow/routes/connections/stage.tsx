@@ -14,6 +14,7 @@ import { ProductIcon } from '../../src/ui/components/product-icon';
 import { ServiceDetails } from '../../src/ui/components/service-details';
 import { ServiceDialog } from '../../src/ui/components/service-dialog';
 import { WpcomService } from '../../src/ui/components/wpcom-service';
+import type { OnStatus } from '../../src/ui/components/single-account';
 import type { Connection, Integration, Product } from '../../src/ui/types';
 import '../../src/ui/style.scss';
 
@@ -150,17 +151,110 @@ function ConnectionRow( {
 	);
 }
 
+function ServiceCard( {
+	integration,
+	connections,
+	reload,
+	reloadServices,
+	onStatus,
+}: {
+	integration: Integration;
+	/** Its own saved connections. */
+	connections: Connection[];
+	reload: () => Promise< void >;
+	reloadServices: () => Promise< void >;
+	onStatus: OnStatus;
+} ) {
+	if ( integration.storage === 'wordpress_com' ) {
+		return <WpcomService integration={ integration } onStatus={ onStatus } />;
+	}
+	const connected = connections.length > 0;
+	return (
+		<Card.Root>
+			<Card.Header>
+				<Stack align="center" justify="space-between" gap="sm">
+					<Stack align="center" gap="sm">
+						<ProductIcon product={ integration.id as Product } size={ 24 } />
+						<Card.Title>{ integration.label }</Card.Title>
+					</Stack>
+					{ ( ! integration.custom ||
+						!! integration.sends_to?.length ||
+						integration.fields.length > 0 ) && (
+						<ConnectionDialog
+							integration={ integration }
+							another={ connected }
+							onSaved={ reload }
+						/>
+					) }
+				</Stack>
+			</Card.Header>
+			{ ( integration.custom || connected ) && (
+				<Card.Content>
+					<Stack direction="column" gap="md">
+						{ integration.custom && (
+							<ServiceDetails
+								service={ integration }
+								connected={ connected }
+								onDeleted={ reloadServices }
+							/>
+						) }
+						{ connections.map( connection => (
+							<ConnectionRow
+								key={ connection.id }
+								connection={ connection }
+								integration={ integration }
+								onChange={ reload }
+							/>
+						) ) }
+					</Stack>
+				</Card.Content>
+			) }
+		</Card.Root>
+	);
+}
+
+const heading = ( key: string, text: string ) => (
+	<Text key={ key } variant="heading-lg" render={ <h2 /> }>
+		{ text }
+	</Text>
+);
+
 function ConnectionsStage() {
 	const [ integrations, setIntegrations ] = useState< Integration[] | null >( null );
-	const [ connections, setConnections ] = useState< Connection[] >( [] );
+	const [ connections, setConnections ] = useState< Connection[] | null >( null );
+	// Accounts that WordPress.com keeps are looked up one service at a time.
+	const [ statuses, setStatuses ] = useState< Record< string, boolean > >( {} );
 	const [ error, setError ] = useState( '' );
 
+	const onStatus = useCallback< OnStatus >(
+		( id, isConnected ) => setStatuses( current => ( { ...current, [ id ]: isConnected } ) ),
+		[]
+	);
 	const reload = useCallback( () => fetchConnections().then( setConnections ), [] );
 	const reloadServices = useCallback( () => fetchIntegrations().then( setIntegrations ), [] );
 
 	useEffect( () => {
 		Promise.all( [ reloadServices(), reload() ] ).catch( e => setError( errorText( e ) ) );
 	}, [ reload, reloadServices ] );
+
+	const connectionsOf = ( { id }: Integration ) =>
+		connections?.filter( c => c.integration === id ) ?? [];
+	const isConnected = ( integration: Integration ) =>
+		statuses[ integration.id ] || connectionsOf( integration ).length > 0;
+	const card = ( integration: Integration ) => (
+		<ServiceCard
+			key={ integration.id }
+			integration={ integration }
+			connections={ connectionsOf( integration ) }
+			reload={ reload }
+			reloadServices={ reloadServices }
+			onStatus={ onStatus }
+		/>
+	);
+	// Cards would jump if they were shown before it is known which are connected.
+	const services = connections || error ? integrations : null;
+	const connected = services?.filter( isConnected ) ?? [];
+	const others = services?.filter( integration => ! isConnected( integration ) ) ?? [];
 
 	return (
 		<FlowPage tab="connections">
@@ -176,56 +270,19 @@ function ConnectionsStage() {
 						<Notice.Description>{ error }</Notice.Description>
 					</Notice.Root>
 				) }
-				{ ! integrations && ! error && <Spinner /> }
-				{ integrations?.map( integration => {
-					if ( integration.storage === 'wordpress_com' ) {
-						return <WpcomService key={ integration.id } integration={ integration } />;
-					}
-					const own = connections.filter( c => c.integration === integration.id );
-					return (
-						<Card.Root key={ integration.id }>
-							<Card.Header>
-								<Stack align="center" justify="space-between" gap="sm">
-									<Stack align="center" gap="sm">
-										<ProductIcon product={ integration.id as Product } size={ 24 } />
-										<Card.Title>{ integration.label }</Card.Title>
-									</Stack>
-									{ ( ! integration.custom ||
-										!! integration.sends_to?.length ||
-										integration.fields.length > 0 ) && (
-										<ConnectionDialog
-											integration={ integration }
-											another={ own.length > 0 }
-											onSaved={ reload }
-										/>
-									) }
-								</Stack>
-							</Card.Header>
-							{ ( integration.custom || own.length > 0 ) && (
-								<Card.Content>
-									<Stack direction="column" gap="md">
-										{ integration.custom && (
-											<ServiceDetails
-												service={ integration }
-												connected={ own.length > 0 }
-												onDeleted={ reloadServices }
-											/>
-										) }
-										{ own.map( connection => (
-											<ConnectionRow
-												key={ connection.id }
-												connection={ connection }
-												integration={ integration }
-												onChange={ reload }
-											/>
-										) ) }
-									</Stack>
-								</Card.Content>
-							) }
-						</Card.Root>
-					);
-				} ) }
-				{ integrations && (
+				{ ! services && ! error && <Spinner /> }
+				{ /* One list, as a card that moves to another parent loses its state. */ }
+				{ [
+					...( connected.length
+						? [
+								heading( '_connected', __( 'Connected', 'jetpack-flow-pkg' ) ),
+								...connected.map( card ),
+								heading( '_others', __( 'More services', 'jetpack-flow-pkg' ) ),
+							]
+						: [] ),
+					...others.map( card ),
+				] }
+				{ services && (
 					<Card.Root>
 						<Card.Header>
 							<Stack align="center" justify="space-between" gap="sm">
