@@ -220,12 +220,10 @@ function JetpackLikesMessageListener( event ) {
 				const likerLink = likerUrl
 					? encodeURI( likerUrl ).replace( /%25([0-9a-f]{2})/gi, '%$1' )
 					: '';
-				const avatarLink = encodeURI( liker.avatar_URL );
 				element.innerHTML = `<a ${
 					likerLink ? `href="${ likerLink }" ` : ''
 				}rel="nofollow" target="_parent" class="wpl-liker">
-						<img src="${ avatarLink }"
-							alt=""
+						<img alt=""
 							loading="lazy"
 							style="width: 28px; height: 28px;" />
 						<span></span>
@@ -233,10 +231,12 @@ function JetpackLikesMessageListener( event ) {
 
 				// Add some extra attributes through native methods, to ensure strings are sanitized.
 				element.classList.add( liker.css_class );
+				const img = element.querySelector( 'img' );
 				if ( liker.avatar_srcset ) {
-					element.querySelector( 'img' ).srcset = liker.avatar_srcset;
+					img.srcset = liker.avatar_srcset;
 				}
-				element.querySelector( 'img' ).alt = data.avatarAltTitle.replace( '%s', liker.name );
+				img.src = liker.avatar_URL;
+				img.alt = data.avatarAltTitle.replace( '%s', liker.name );
 				element.querySelector( 'span' ).innerText = liker.name;
 			} );
 

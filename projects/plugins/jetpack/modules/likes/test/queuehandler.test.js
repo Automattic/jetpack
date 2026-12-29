@@ -404,6 +404,13 @@ describe( 'Likes queue handler master iframe handshake', () => {
 			);
 		} );
 
+		it( 'keeps percent escapes in an avatar_URL as they are', () => {
+			const avatar = 'https://example.com/avatar.png?d=https%3A%2F%2Fexample.org%2Fdefault.png';
+			const items = showLikers( 1, {}, [], { 0: { avatar_URL: avatar } } );
+
+			expect( items[ 0 ].querySelector( 'img' ) ).toHaveAttribute( 'src', avatar );
+		} );
+
 		it( 'does not link a default-avatar liker without a web site_URL', () => {
 			const items = showLikers( 4, {}, [ 0, 1, 2, 3 ], {
 				0: { URL: 'https://liker-0.example.org', site_visible: true },
