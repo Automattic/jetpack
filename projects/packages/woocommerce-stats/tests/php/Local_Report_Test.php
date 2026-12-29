@@ -769,6 +769,7 @@ class Local_Report_Test extends BaseTestCase {
 	public static function data_product_date_types() {
 		$stats_join = array( 'JOIN wp_wc_order_stats ON wp_wc_order_product_lookup.order_id = wp_wc_order_stats.order_id' );
 		$spaced     = array( "LEFT join  `wp_wc_order_stats`\tON wp_wc_order_product_lookup.order_id = wp_wc_order_stats.order_id" );
+		$straight   = array( 'STRAIGHT_JOIN wp_wc_order_stats ON wp_wc_order_product_lookup.order_id = wp_wc_order_stats.order_id' );
 		$aliased    = array( 'JOIN wp_wc_order_stats AS stats ON wp_wc_order_product_lookup.order_id = stats.order_id' );
 
 		return array(
@@ -777,6 +778,7 @@ class Local_Report_Test extends BaseTestCase {
 			'date completed by the request'  => array( 'date_created', array( 'date_type' => 'completed' ), $stats_join, 'wp_wc_order_stats.`date_completed`', $stats_join, 'date_completed' ),
 			'date paid without core\'s join' => array( 'date_paid', array(), array(), 'wp_wc_order_stats.`date_paid`', $stats_join, 'date_paid' ),
 			'core\'s join spelled otherwise' => array( 'date_paid', array(), $spaced, 'wp_wc_order_stats.`date_paid`', $spaced, 'date_paid' ),
+			'core\'s join as STRAIGHT_JOIN'  => array( 'date_paid', array(), $straight, 'wp_wc_order_stats.`date_paid`', $straight, 'date_paid' ),
 			'core\'s join under an alias'    => array( 'date_paid', array(), $aliased, 'wp_wc_order_stats.`date_paid`', array_merge( $aliased, $stats_join ), 'date_paid' ),
 		);
 	}

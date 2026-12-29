@@ -104,7 +104,7 @@ class Core_Products_Handler extends Core_Report_Handler {
 			// Core's own unaliased join is reused: a second one would make the query fail, and an alias would make its columns ambiguous.
 			'woocommerce_analytics_clauses_join_products_subquery' => static function ( $clauses ) use ( $lookup, $stats ) {
 				$clauses = (array) $clauses;
-				$joined  = '/\bJOIN\s+`?' . preg_quote( $stats, '/' ) . '`?\s+(ON|USING)\b/i';
+				$joined  = '/\b(?:STRAIGHT_)?JOIN\s+`?' . preg_quote( $stats, '/' ) . '`?\s+(ON|USING)\b/i';
 				if ( ! preg_grep( $joined, array_map( 'strval', $clauses ) ) ) {
 					$clauses[] = "JOIN {$stats} ON {$lookup}.order_id = {$stats}.order_id";
 				}
