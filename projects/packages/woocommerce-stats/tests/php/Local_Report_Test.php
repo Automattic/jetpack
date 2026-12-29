@@ -733,10 +733,11 @@ class Local_Report_Test extends BaseTestCase {
 	 * @param array       $params Params of the request.
 	 * @param array       $joins  Core's joins before the filter.
 	 * @param string      $column Order stats column the period bounds expected, or the lookup's date_created.
-	 * @param array       $sql    Clauses core should run: `join` and `where`.
+	 * @param array       $join   Joins core should run.
+	 * @param string|null $date   The order date the cache key carries, null for core's own.
 	 */
 	#[DataProvider( 'data_product_date_types' )]
-	public function test_bounds_the_products_by_the_date_type_on_the_order_stats( $option, array $params, array $joins, $column, array $sql ) {
+	public function test_bounds_the_products_by_the_date_type_on_the_order_stats( $option, array $params, array $joins, $column, array $join, $date ) {
 		if ( null !== $option ) {
 			update_option( 'woocommerce_date_type', $option );
 		}
@@ -745,7 +746,7 @@ class Local_Report_Test extends BaseTestCase {
 		$response = $this->get_products( $params, $joins );
 
 		$this->assertSame( 200, $response->get_status() );
-		$this->assertSame( $sql['join'], $this->core_sql[0]['join'] );
+		$this->assertSame( $join, $this->core_sql[0]['join'] );
 		$this->assertSame(
 			array(
 				'AND ( wp_wc_order_stats.status NOT IN ( \'wc-pending\' ) )',
@@ -754,7 +755,7 @@ class Local_Report_Test extends BaseTestCase {
 			),
 			$this->core_sql[0]['where']
 		);
-		$this->assertSame( $sql['date_type'], $this->core_sql[0]['args']['jetpack_woocommerce_stats_order_date'] ?? null );
+		$this->assertSame( $date, $this->core_sql[0]['args']['jetpack_woocommerce_stats_order_date'] ?? null );
 		$this->assertSame( array( true, true ), $this->core_sql[0]['cache'] );
 		$this->assertFalse( has_filter( 'woocommerce_analytics_clauses_join_products_subquery' ) );
 		$this->assertFalse( has_filter( 'woocommerce_analytics_clauses_where_products_subquery' ) );
@@ -763,64 +764,20 @@ class Local_Report_Test extends BaseTestCase {
 	}
 
 	/**
-	 * @return array<string, array{0: string|null, 1: array, 2: array, 3: string, 4: array}>
+	 * @return array<string, array{0: string|null, 1: array, 2: array, 3: string, 4: array, 5: string|null}>
 	 */
 	public static function data_product_date_types() {
 		$stats_join = array( 'JOIN wp_wc_order_stats ON wp_wc_order_product_lookup.order_id = wp_wc_order_stats.order_id' );
-		$dates_join = 'JOIN wp_wc_order_stats AS jetpack_order_dates ON wp_wc_order_product_lookup.order_id = jetpack_order_dates.order_id';
-		$spaced     = array( "JOIN  `wp_wc_order_stats`\tON wp_wc_order_product_lookup.order_id = wp_wc_order_stats.order_id" );
+		$spaced     = array( "LEFT join  `wp_wc_order_stats`\tON wp_wc_order_product_lookup.order_id = wp_wc_order_stats.order_id" );
+		$aliased    = array( 'JOIN wp_wc_order_stats AS stats ON wp_wc_order_product_lookup.order_id = stats.order_id' );
 
 		return array(
-			'date created stays core\'s'     => array(
-				'date_created',
-				array(),
-				$stats_join,
-				'wp_wc_order_product_lookup.`date_created`',
-				array(
-					'join'      => $stats_join,
-					'date_type' => null,
-				),
-			),
-			'date paid, the default'         => array(
-				null,
-				array(),
-				$stats_join,
-				'jetpack_order_dates.`date_paid`',
-				array(
-					'join'      => array_merge( $stats_join, array( $dates_join ) ),
-					'date_type' => 'date_paid',
-				),
-			),
-			'date completed by the request'  => array(
-				'date_created',
-				array( 'date_type' => 'completed' ),
-				$stats_join,
-				'jetpack_order_dates.`date_completed`',
-				array(
-					'join'      => array_merge( $stats_join, array( $dates_join ) ),
-					'date_type' => 'date_completed',
-				),
-			),
-			'date paid without core\'s join' => array(
-				'date_paid',
-				array(),
-				array(),
-				'jetpack_order_dates.`date_paid`',
-				array(
-					'join'      => array( $dates_join ),
-					'date_type' => 'date_paid',
-				),
-			),
-			'core\'s join spelled otherwise' => array(
-				'date_paid',
-				array(),
-				$spaced,
-				'jetpack_order_dates.`date_paid`',
-				array(
-					'join'      => array_merge( $spaced, array( $dates_join ) ),
-					'date_type' => 'date_paid',
-				),
-			),
+			'date created stays core\'s'     => array( 'date_created', array(), $stats_join, 'wp_wc_order_product_lookup.`date_created`', $stats_join, null ),
+			'date paid, the default'         => array( null, array(), $stats_join, 'wp_wc_order_stats.`date_paid`', $stats_join, 'date_paid' ),
+			'date completed by the request'  => array( 'date_created', array( 'date_type' => 'completed' ), $stats_join, 'wp_wc_order_stats.`date_completed`', $stats_join, 'date_completed' ),
+			'date paid without core\'s join' => array( 'date_paid', array(), array(), 'wp_wc_order_stats.`date_paid`', $stats_join, 'date_paid' ),
+			'core\'s join spelled otherwise' => array( 'date_paid', array(), $spaced, 'wp_wc_order_stats.`date_paid`', $spaced, 'date_paid' ),
+			'core\'s join under an alias'    => array( 'date_paid', array(), $aliased, 'wp_wc_order_stats.`date_paid`', array_merge( $aliased, $stats_join ), 'date_paid' ),
 		);
 	}
 
@@ -920,10 +877,12 @@ class Local_Report_Test extends BaseTestCase {
 
 		try {
 			$this->get_local( array( 'report_fields' => 'total_customers' ), 'customers/by-date' );
-			$this->fail( 'Core\'s exception should reach the caller.' );
 		} catch ( \RuntimeException $exception ) {
+			$this->assertSame( 'Core failed.', $exception->getMessage() );
 			$this->assertFalse( has_filter( 'woocommerce_analytics_orders_stats_query_args' ) );
+			return;
 		}
+		$this->fail( 'Core\'s exception should reach the caller.' );
 	}
 
 	/**
