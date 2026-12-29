@@ -1663,9 +1663,9 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 	 */
 	public static function provide_comment_feed_order_and_limit_filters() {
 		return array(
-			'ascending order and custom limit'   => array( 'LIMIT 2', 0, 2 ),
-			'offset with MySQL max bigint limit' => array( 'LIMIT 1, 18446744073709551615', 1, 11 ),
-			'empty limit returns all comments'   => array( '', 0, 12 ),
+			'ascending order and custom limit'     => array( 'LIMIT 2', 0, 2 ),
+			'offset with MySQL max bigint limit'   => array( 'LIMIT 1, 18446744073709551615', 1, 11 ),
+			'empty limit is not cut to default 10' => array( '', 0, 12 ),
 		);
 	}
 

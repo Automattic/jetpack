@@ -1606,8 +1606,8 @@ function exclude_gated_comments_from_feed( $where, $query ) {
 		// Cap unlimited feeds so one request cannot pull an entire comments table into PHP.
 		$limit = 1000;
 	} elseif ( preg_match_all( '/\d+/', $limits, $numbers ) ) {
-		// Sum offset + count, capping extreme values (such as MySQL's MAX_BIGINT) so int casts cannot overflow.
-		$limit = (int) array_sum( array_map( static fn( $n ) => min( 100000, (float) $n ), $numbers[0] ) );
+		// Sum offset + count; treat huge MySQL "no limit" values (such as MAX_BIGINT) like an empty limit (1,000).
+		$limit = (int) array_sum( array_map( static fn( $n ) => (float) $n > 100000 ? 1000 : (float) $n, $numbers[0] ) );
 	} else {
 		$limit = 10;
 	}
