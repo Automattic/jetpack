@@ -3,6 +3,7 @@ import {
 	PLAN_TYPE_UNLIMITED,
 	usePlanType,
 } from '@automattic/jetpack-shared-extension-utils';
+import { formatNumber } from '@automattic/number-formatters';
 import { Button } from '@wordpress/components';
 import { useCallback, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
@@ -256,12 +257,12 @@ export default function GeneralPurposeImage( {
 
 	const upgradeDescription = notEnoughRequests
 		? sprintf(
-				// Translators: %d is the cost of generating a featured image.
+				// Translators: %s is the formatted cost of generating an image.
 				__(
-					"Image generation costs %d requests per image. You don't have enough requests to generate another image.",
+					"Image generation costs %s requests per image. You don't have enough requests to generate another image.",
 					'jetpack-ai-client'
 				),
-				generalImageCost
+				formatNumber( generalImageCost )
 			)
 		: null;
 

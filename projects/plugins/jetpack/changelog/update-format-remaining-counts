@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Format more counts with locale-aware number separators in Newsletter, Forms, Jetpack AI, and the media picker.

@@ -2,6 +2,7 @@
  * External dependencies
  */
 import { getAllBlocks } from '@automattic/jetpack-ai-client';
+import { formatNumber } from '@automattic/number-formatters';
 import { PanelRow, Button, BaseControl } from '@wordpress/components';
 import { useSelect } from '@wordpress/data';
 import { store as editorStore } from '@wordpress/editor';
@@ -76,10 +77,10 @@ export function SeoSummary( { onEdit }: { onEdit: () => void } ) {
 		if ( imageBlocksWithAlt.length < imageBlocks.length ) {
 			setImageAltTextHelpText(
 				sprintf(
-					// Translators: %1$d is the number of images with alt text, %2$d is the total number of images.
-					__( 'Alt text added to %1$d of %2$d images', 'jetpack' ),
-					imageBlocksWithAlt.length,
-					imageBlocks.length
+					// Translators: %1$s is the formatted number of images with alt text, %2$s is the formatted total number of images.
+					__( 'Alt text added to %1$s of %2$s images', 'jetpack' ),
+					formatNumber( imageBlocksWithAlt.length ),
+					formatNumber( imageBlocks.length )
 				)
 			);
 		}

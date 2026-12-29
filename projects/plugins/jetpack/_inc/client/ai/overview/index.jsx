@@ -80,10 +80,10 @@ function usageSummary( usage ) {
 		return '';
 	}
 	return sprintf(
-		/* translators: %1$d: requests still available. %2$d: total requests in the plan. */
-		__( '%1$d of %2$d requests available', 'jetpack' ),
-		usage.requestsAvailable,
-		usage.requestsLimit
+		/* translators: %1$s: formatted number of requests still available. %2$s: formatted total requests in the plan. */
+		__( '%1$s of %2$s requests available', 'jetpack' ),
+		formatNumber( usage.requestsAvailable ),
+		formatNumber( usage.requestsLimit )
 	);
 }
 
