@@ -190,4 +190,13 @@ class Initial_State_Test extends Search_TestCase {
 			}
 		}
 	}
+
+	public function test_site_title_is_decoded() {
+		update_option( 'blogname', "Cain's Cuts & Co" );
+		$this->assertSame( 'Cain&#039;s Cuts &amp; Co', get_option( 'blogname' ) );
+
+		$state = ( new Initial_State() )->get_initial_state();
+
+		$this->assertSame( "Cain's Cuts & Co", $state['siteData']['title'] );
+	}
 }
