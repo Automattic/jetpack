@@ -1,13 +1,14 @@
 import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews';
 import { useEffect, useMemo, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { useNavigate } from '@wordpress/route';
+import { useNavigate, useSearch } from '@wordpress/route';
 import { Badge, Button, EmptyState, Notice, Stack, Text } from '@wordpress/ui';
 import { deleteFlow, fetchCatalog, fetchFlows, setFlowEnabled } from '../../src/ui/api';
 import { FlowPage } from '../../src/ui/components/flow-page';
 import { FlowSummary } from '../../src/ui/components/flow-summary';
 import { ProductIcon } from '../../src/ui/components/product-icon';
 import { TokenText } from '../../src/ui/components/token-text';
+import { FLOW_FAILED, FLOW_STATUSES, isForFailures, statusOf } from '../../src/ui/flow-status';
 import { baseOf } from '../../src/ui/schedules';
 import { actionOf, isComplete, stepTitle, triggerOf } from '../../src/ui/shortcuts';
 import { useRecipients } from '../../src/ui/use-recipients';
@@ -69,7 +70,15 @@ function FlowsStage() {
 	const [ catalog, setCatalog ] = useState< Catalog | null >( null );
 	const [ flows, setFlows ] = useState< Flow[] | null >( null );
 	const [ error, setError ] = useState( '' );
-	const [ view, setView ] = useState< View >( DEFAULT_VIEW );
+	const { trigger: startsWith } = useSearch( { from: '/flows' } ) as { trigger?: unknown };
+	const [ view, setView ] = useState< View >( () =>
+		typeof startsWith === 'string'
+			? {
+					...DEFAULT_VIEW,
+					filters: [ { field: 'trigger', operator: 'isAny', value: [ startsWith ] } ],
+				}
+			: DEFAULT_VIEW
+	);
 
 	const sending = useMemo(
 		() => ( flows ?? [] ).flatMap( flow => flow.steps.map( step => step.type ) ),
@@ -90,6 +99,16 @@ function FlowsStage() {
 				id: 'name',
 				label: __( 'Name', 'jetpack-flow-pkg' ),
 				getValue: ( { item } ) => item.name,
+				render: ( { item } ) => (
+					<Stack align="center" gap="sm" wrap="wrap">
+						<span>{ item.name }</span>
+						{ isForFailures( item ) && (
+							<Badge intent="informational">
+								{ catalog?.triggers.find( ( { id } ) => id === FLOW_FAILED )?.label ?? FLOW_FAILED }
+							</Badge>
+						) }
+					</Stack>
+				),
 				enableGlobalSearch: true,
 				enableHiding: false,
 			},
@@ -99,7 +118,8 @@ function FlowsStage() {
 				type: 'array',
 				getValue: ( { item } ) => [ ...new Set( item.triggers.map( baseOf ) ) ],
 				elements: ( catalog?.triggers ?? [] ).map( t => ( { value: t.id, label: t.label } ) ),
-				filterBy: { operators: [ 'isAny', 'isAll' ] },
+				// Shows the filter that the address asked for.
+				filterBy: { operators: [ 'isAny', 'isAll' ], isPrimary: !! startsWith },
 				render: ( { item } ) => (
 					<Stack direction="column" gap="xs" align="flex-start">
 						{ ! item.triggers.length && __( 'No trigger yet', 'jetpack-flow-pkg' ) }
@@ -130,46 +150,31 @@ function FlowsStage() {
 			{
 				id: 'status',
 				label: __( 'Status', 'jetpack-flow-pkg' ),
-				getValue: ( { item } ) => {
-					if ( item.problem ) {
-						return 'problem';
-					}
-					if ( ! isComplete( item ) ) {
-						return 'draft';
-					}
-					return item.enabled ? 'enabled' : 'disabled';
-				},
-				elements: [
-					{ value: 'enabled', label: __( 'Enabled', 'jetpack-flow-pkg' ) },
-					{ value: 'disabled', label: __( 'Disabled', 'jetpack-flow-pkg' ) },
-					{ value: 'draft', label: __( 'Draft', 'jetpack-flow-pkg' ) },
-					{ value: 'problem', label: __( 'Needs attention', 'jetpack-flow-pkg' ) },
-				],
+				getValue: ( { item } ) => statusOf( item ),
+				elements: Object.entries( FLOW_STATUSES ).map( ( [ value, { label } ] ) => ( {
+					value,
+					label,
+				} ) ),
 				filterBy: { operators: [ 'is' ] },
 				render: ( { item } ) => {
-					let label: string = item.enabled
-						? __( 'Enabled', 'jetpack-flow-pkg' )
-						: __( 'Disabled', 'jetpack-flow-pkg' );
-					if ( ! isComplete( item ) ) {
-						label = __( 'Draft', 'jetpack-flow-pkg' );
-					}
+					const { label, intent } = FLOW_STATUSES[ statusOf( item ) ];
 					if ( item.draft && ! item.problem ) {
 						return (
 							<Stack direction="column" gap="xs" align="flex-start">
-								<Badge intent="stable">{ label }</Badge>
+								<Badge intent={ intent }>{ label }</Badge>
 								<Text variant="body-sm">{ __( 'Has unsaved changes', 'jetpack-flow-pkg' ) }</Text>
 							</Stack>
 						);
 					}
 					return item.problem ? (
 						<Stack direction="column" gap="xs" align="flex-start">
-							<Badge intent="high">{ __( 'Needs attention', 'jetpack-flow-pkg' ) }</Badge>
+							<Badge intent={ intent }>{ label }</Badge>
 							<Text variant="body-sm">
 								<TokenText text={ item.problem } />
 							</Text>
 						</Stack>
 					) : (
-						<Badge intent={ item.enabled ? 'stable' : 'draft' }>{ label }</Badge>
+						<Badge intent={ intent }>{ label }</Badge>
 					);
 				},
 			},
@@ -180,7 +185,7 @@ function FlowsStage() {
 				getValue: ( { item } ) => item.modified ?? '',
 			},
 		],
-		[ catalog, recipients ]
+		[ catalog, recipients, startsWith ]
 	);
 
 	const actions = useMemo< Action< Flow >[] >(
