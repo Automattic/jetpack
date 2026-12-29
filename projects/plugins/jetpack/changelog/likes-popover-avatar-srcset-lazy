@@ -1,0 +1,4 @@
+Significance: patch
+Type: enhancement
+
+Likes: Load avatars in the list of likers only as they scroll into view, at the size that suits the screen.

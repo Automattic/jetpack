@@ -226,12 +226,16 @@ function JetpackLikesMessageListener( event ) {
 				}rel="nofollow" target="_parent" class="wpl-liker">
 						<img src="${ avatarLink }"
 							alt=""
+							loading="lazy"
 							style="width: 28px; height: 28px;" />
 						<span></span>
 					</a>`;
 
 				// Add some extra attributes through native methods, to ensure strings are sanitized.
 				element.classList.add( liker.css_class );
+				if ( liker.avatar_srcset ) {
+					element.querySelector( 'img' ).srcset = liker.avatar_srcset;
+				}
 				element.querySelector( 'img' ).alt = data.avatarAltTitle.replace( '%s', liker.name );
 				element.querySelector( 'span' ).innerText = liker.name;
 			} );
