@@ -106,6 +106,7 @@ class Twilio extends Integration {
 						'name'     => 'shorten_links',
 						'label'    => __( 'Shorten links', 'jetpack-flow-pkg' ),
 						'type'     => 'select',
+						'toggle'   => true,
 						'default'  => 'no',
 						'fixed'    => true,
 						'required' => false,

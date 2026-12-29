@@ -24,6 +24,8 @@ export type FieldDef = {
 	min?: number;
 	max?: number;
 	options?: Option[];
+	/** Shown as a switch; its options are `no` and `yes`. */
+	toggle?: boolean;
 	help?: string;
 	showIf?: Record< string, string | string[] >;
 	/** The owner's own choice, where no value can be put in. */

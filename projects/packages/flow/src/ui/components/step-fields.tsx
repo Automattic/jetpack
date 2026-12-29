@@ -7,6 +7,7 @@ import {
 	Fieldset,
 	Input,
 	Stack,
+	SwitchControl,
 	Text,
 	Textarea,
 } from '@wordpress/ui';
@@ -259,6 +260,18 @@ export function StepFields( { item, config, catalog, tokens, tokensNote, onChang
 								options={ catalog.roles }
 								value={ value( field.name ) }
 								onChange={ next => set( field.name, next ) }
+							/>
+						);
+					}
+
+					if ( field.toggle ) {
+						return (
+							<SwitchControl
+								key={ field.name }
+								label={ field.label }
+								description={ field.help }
+								checked={ value( field.name, field.default ) === 'yes' }
+								onCheckedChange={ checked => set( field.name, checked ? 'yes' : 'no' ) }
 							/>
 						);
 					}
