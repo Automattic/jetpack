@@ -42,15 +42,13 @@ class ScheduledPostsTest extends WP_UnitTestCase {
 		$overdue_id = $this->create_scheduled_post_without_event( time() - 5 * MINUTE_IN_SECONDS );
 		get_transient( 'doing_cron' );
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
-		$wpdb->insert(
-			$wpdb->options,
-			array(
-				'option_name'  => '_transient_doing_cron',
-				'option_value' => '1735470000.1234560000000000000000',
-				'autoload'     => 'off',
-			)
+		$doing_cron_row = array(
+			'option_name'  => '_transient_doing_cron',
+			'option_value' => '1735470000.1234560000000000000000',
+			'autoload'     => 'off',
 		);
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+		$this->assertSame( 1, $wpdb->insert( $wpdb->options, $doing_cron_row ) );
 
 		wpcomsh_maybe_repair_scheduled_posts();
 
@@ -186,34 +184,28 @@ class ScheduledPostsTest extends WP_UnitTestCase {
 
 		if ( $cached_as_missing ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-			$wpdb->delete( $wpdb->options, array( 'option_name' => 'cron' ) );
+			$this->assertNotFalse( $wpdb->delete( $wpdb->options, array( 'option_name' => 'cron' ) ) );
 			wp_cache_delete( 'alloptions', 'options' );
 			wp_cache_delete( 'cron', 'options' );
 			wp_cache_delete( 'notoptions', 'options' );
 			get_option( 'cron' );
 
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
-			$wpdb->insert(
-				$wpdb->options,
-				array(
-					'option_name'  => 'cron',
-					'option_value' => maybe_serialize( $fresh_cron ),
-					'autoload'     => 'off',
-				)
+			$cron_row = array(
+				'option_name'  => 'cron',
+				'option_value' => maybe_serialize( $fresh_cron ),
+				'autoload'     => 'off',
 			);
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+			$this->assertSame( 1, $wpdb->insert( $wpdb->options, $cron_row ) );
 		} else {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-			$wpdb->update( $wpdb->options, array( 'autoload' => 'off' ), array( 'option_name' => 'cron' ) );
+			$this->assertNotFalse( $wpdb->update( $wpdb->options, array( 'autoload' => 'off' ), array( 'option_name' => 'cron' ) ) );
 			wp_cache_delete( 'alloptions', 'options' );
 			wp_cache_delete( 'cron', 'options' );
 			get_option( 'cron' );
 
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-			$wpdb->update(
-				$wpdb->options,
-				array( 'option_value' => maybe_serialize( $fresh_cron ) ),
-				array( 'option_name' => 'cron' )
-			);
+			$this->assertSame( 1, $wpdb->update( $wpdb->options, array( 'option_value' => maybe_serialize( $fresh_cron ) ), array( 'option_name' => 'cron' ) ) );
 		}
 
 		wpcomsh_refresh_cron_option_cache();
@@ -259,7 +251,7 @@ class ScheduledPostsTest extends WP_UnitTestCase {
 
 		$unregistered_id = $this->create_scheduled_post_without_event( $now - 5 * MINUTE_IN_SECONDS );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$wpdb->update( $wpdb->posts, array( 'post_type' => 'unregistered_cpt' ), array( 'ID' => $unregistered_id ) );
+		$this->assertSame( 1, $wpdb->update( $wpdb->posts, array( 'post_type' => 'unregistered_cpt' ), array( 'ID' => $unregistered_id ) ) );
 		clean_post_cache( $unregistered_id );
 
 		wpcomsh_repair_scheduled_posts();
@@ -440,11 +432,7 @@ class ScheduledPostsTest extends WP_UnitTestCase {
 		$cron['version'] = 2;
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$wpdb->update(
-			$wpdb->options,
-			array( 'option_value' => maybe_serialize( $cron ) ),
-			array( 'option_name' => 'cron' )
-		);
+		$this->assertSame( 1, $wpdb->update( $wpdb->options, array( 'option_value' => maybe_serialize( $cron ) ), array( 'option_name' => 'cron' ) ) );
 	}
 
 	/**
@@ -466,15 +454,12 @@ class ScheduledPostsTest extends WP_UnitTestCase {
 		);
 
 		$target_gmt = gmdate( 'Y-m-d H:i:s', $target_gmt_timestamp );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$wpdb->update(
-			$wpdb->posts,
-			array(
-				'post_date'     => get_date_from_gmt( $target_gmt ),
-				'post_date_gmt' => $target_gmt,
-			),
-			array( 'ID' => $post_id )
+		$post_dates = array(
+			'post_date'     => get_date_from_gmt( $target_gmt ),
+			'post_date_gmt' => $target_gmt,
 		);
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$this->assertSame( 1, $wpdb->update( $wpdb->posts, $post_dates, array( 'ID' => $post_id ) ) );
 		clean_post_cache( $post_id );
 		wp_clear_scheduled_hook( 'publish_future_post', array( $post_id ) );
 
