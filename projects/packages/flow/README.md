@@ -18,6 +18,7 @@ A trigger only saves a run (`Run_Store`) and schedules it; `Runner` executes it 
 - There is no step that runs any ability, because it would need the owner's permissions. Add a step with its own fields instead.
 - Managing flows needs `manage_options`. Each action also needs the capability for doing the same by hand, such as `edit_posts` for a draft (`Permissions`). The person who last saved the flow must have it, both to switch the flow on and on every run. An action added with a filter can name one as `capability`.
 - A "Wait" step saves the run as `flow-waiting`, with the time it goes on as its modified date. Waits over two hours get their cron event from the hourly maintenance. The run then goes on with the steps it started with, or is cancelled if the flow is off by then. A step that collects before a wait counts as done, even if a later step fails.
+- After a wait, the values that `Engine::details()` gives, such as those of a WooCommerce order, are read again. A `continue_if` step before the wait that used one of them must still hold, or the run ends there. `order_status` and `later_orders` tell whether the order was kept and whether the customer has ordered again.
 - The first failure stops the run. Network errors, rate limits and server errors are retried after 1, 5 and 30 minutes. A request that timed out may have been received, so a retry can repeat it.
 - A flow never starts itself, directly or through other flows.
 - Deleting the plugin deletes flows, runs, connections, options and scheduled tasks (`Flow::uninstall()`). Name new options and transients `jetpack_flow_*` so that it finds them, and add new post types and tasks there. Deactivating keeps the data.
@@ -98,6 +99,10 @@ Visitors, web pages and other services write much of what a flow handles, so non
 ## Values
 
 Every trigger offers `{{all_fields}}`: all its values, one per line with their names.
+
+`{{first_name | fallback: 'there'}}` writes "there" when the value is empty. The fallback cannot hold braces. It is refused in fields marked `target`, where a missing recipient or ID must stop the step, and in the requests of added services. Values are filled in once, so a token or fallback that a visitor types stays text.
+
+WooCommerce orders give what `Triggers\Orders::TOKENS` lists. A guest's history (`customer_orders`, `customer_spent`, `last_order_date`, `later_orders`) is found by billing email, which anyone can type at checkout. Send it only to that `{{email}}` or to the shop, never to the `{{phone}}` of the order.
 
 ## Decisions
 

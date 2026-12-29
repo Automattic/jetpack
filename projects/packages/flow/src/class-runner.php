@@ -218,6 +218,8 @@ class Runner {
 		$last = count( $run['data']['log'] ) - 1;
 		if ( 'waiting' === ( $run['data']['log'][ $last ]['status'] ?? '' ) ) {
 			$run['data']['log'][ $last ]['status'] = 'succeeded';
+			$run['data']                           = self::catch_up( $run['data'] );
+			Run_Store::save_data( $run['id'], $run['data'] );
 		}
 		while ( isset( $steps[ $run['data']['next'] ] ) ) {
 			$step  = $steps[ $run['data']['next'] ];
@@ -272,6 +274,40 @@ class Runner {
 		$run['data'] = array_merge( $run['data'], array_fill_keys( array( 'payload', 'untrusted' ), array() ) );
 		Run_Store::save_data( $run['id'], $run['data'] );
 		Run_Store::move( $run['id'], Run_Store::RUNNING, Run_Store::SUCCEEDED );
+	}
+
+	/**
+	 * After a wait, read again what may have changed, and end the run if a `continue_if` before the wait no longer holds.
+	 *
+	 * @param array $data Run data.
+	 * @return array Run data.
+	 */
+	private static function catch_up( $data ) {
+		$fresh = Items::remove_selections( array_diff_key( Engine::details( $data['trigger'], $data['payload'] ), array_flip( $data['untrusted'] ) ) );
+		if ( ! $fresh ) {
+			return $data;
+		}
+		$payload = array_replace( $data['payload'], $fresh );
+		// These repeat other values, so they are made again.
+		$made = array_diff( array_intersect( array( 'amount', 'all_fields' ), array_keys( $payload ) ), $data['untrusted'] );
+		if ( $made ) {
+			$source  = array_intersect_key( $payload, array_flip( Catalog::trigger_tokens( array( $data['trigger'] ) ) ) );
+			$again   = Triggers\Normalizer::normalize( $data['trigger'], array_diff_key( $source, array_flip( $made ) ), array( array( 'config' => array( '{{' . implode( '}}{{', $made ) . '}}' ) ) ) );
+			$payload = array_replace( $payload, array_intersect_key( $again, array_flip( $made ) ) );
+		}
+		$data['payload'] = $payload;
+
+		foreach ( array_slice( $data['steps'], 0, $data['next'] ) as $step ) {
+			// Other values did not change, or a later step gave them and the rule was not about that.
+			$rules = array_filter( 'continue_if' === $step['type'] ? $step['only_if'] ?? array() : array(), static fn( $rule ) => isset( $fresh[ $rule['value'] ] ) );
+			$unmet = Conditions::unmet( $rules, $data['payload'] );
+			if ( $unmet ) {
+				$data['log'][] = array( 'message' => Conditions::describe( $unmet ) ) + self::log_entry( $step, 'stopped' );
+				$data['next']  = count( $data['steps'] );
+				break;
+			}
+		}
+		return $data;
 	}
 
 	/**

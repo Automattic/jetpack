@@ -93,6 +93,7 @@ class Examples {
 		);
 		$wait     = static fn( $amount, $unit = 'days' ) => $step( 'wait', compact( 'amount', 'unit' ) );
 		$when     = static fn( $value, $is, $to ) => array( compact( 'value', 'is', 'to' ) );
+		$kept     = $step( 'continue_if', array(), $when( 'order_status', 'is', 'completed' ) );
 
 		// Words in double braces, such as {{name}}, are replaced when a flow runs and must stay as they are.
 		$examples = array(
@@ -551,10 +552,11 @@ class Examples {
 				'triggers' => array( 'woo_product_purchased' ),
 				'steps'    => array(
 					$wait( '7' ),
+					$kept,
 					$thank(
 						__( 'How do you like your order?', 'jetpack-flow-pkg' ),
-						/* translators: Keep the words in double braces as they are. */
-						__( "Hi {{name}},\n\nYou have had {{products}} for a week now. Would you leave a review? It helps other customers choose.\n\n{{site_url}}", 'jetpack-flow-pkg' )
+						/* translators: Keep the words in double braces as they are, but translate "there": it replaces a missing name. */
+						__( "Hi {{first_name | fallback: 'there'}},\n\nYou have had {{products}} for a week now. Would you leave a review? It helps other customers choose.\n\n{{site_url}}", 'jetpack-flow-pkg' )
 					),
 				),
 			),
@@ -564,12 +566,14 @@ class Examples {
 				'triggers' => array( 'woo_product_purchased' ),
 				'steps'    => array(
 					$wait( '30' ),
+					$kept,
+					$step( 'continue_if', array(), $when( 'later_orders', 'below', '1' ) ),
 					$coupon,
 					$thank(
 						/* translators: Keep the words in double braces as they are. */
 						__( 'A thank-you from {{site_name}}', 'jetpack-flow-pkg' ),
-						/* translators: Keep the words in double braces as they are. */
-						__( "Hi {{name}},\n\nThank you for your order last month. Here is 10% off your next one: {{coupon_code}}", 'jetpack-flow-pkg' )
+						/* translators: Keep the words in double braces as they are, but translate "there": it replaces a missing name. */
+						__( "Hi {{first_name | fallback: 'there'}},\n\nThank you for your order last month. Here is 10% off your next one: {{coupon_code}}", 'jetpack-flow-pkg' )
 					),
 				),
 			),
@@ -1274,10 +1278,11 @@ class Examples {
 				'triggers' => array( 'woo_product_purchased' ),
 				'steps'    => array(
 					$wait( '2' ),
+					$kept,
 					$thank(
 						__( 'Questions about your order?', 'jetpack-flow-pkg' ),
-						/* translators: Keep the words in double braces as they are. */
-						__( "Hi {{name}},\n\nWe hope you enjoy {{products}}. If anything is unclear or not as you expected, just reply to this email and we will help.", 'jetpack-flow-pkg' )
+						/* translators: Keep the words in double braces as they are, but translate "there": it replaces a missing name. */
+						__( "Hi {{first_name | fallback: 'there'}},\n\nWe hope you enjoy {{products}}. If anything is unclear or not as you expected, just reply to this email and we will help.", 'jetpack-flow-pkg' )
 					),
 				),
 			),

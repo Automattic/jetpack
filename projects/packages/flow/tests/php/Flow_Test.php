@@ -61,6 +61,34 @@ class Flow_Test extends BaseTestCase {
 	}
 
 	/**
+	 * A fallback is only for empty values, and may have an apostrophe. Saving keeps it, without any HTML in it.
+	 */
+	public function test_fallback_replaces_empty_values() {
+		$flow = Flow_Store::sanitize_one(
+			array(
+				'triggers' => array( 'user_registered' ),
+				'steps'    => array(
+					array(
+						'type'   => 'email_user',
+						'config' => array( 'message' => "{{none | fallback: 'you're <b>in</b>'}} {{blank|fallback:'b'}} {{zero | fallback: 'c'}} {{name | fallback: 'd'}}" ),
+					),
+				),
+			)
+		);
+		$this->assertSame(
+			"you're in b 0 Ann",
+			Engine::render(
+				$flow['steps'][0]['config']['message'],
+				array(
+					'blank' => ' ',
+					'zero'  => 0,
+					'name'  => 'Ann',
+				)
+			)
+		);
+	}
+
+	/**
 	 * Deleting the plugin leaves no keys, visitors' data or tasks behind, and touches nothing else.
 	 */
 	public function test_uninstall_leaves_nothing_behind() {

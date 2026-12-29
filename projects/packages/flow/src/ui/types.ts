@@ -26,6 +26,8 @@ export type FieldDef = {
 	showIf?: Record< string, string | string[] >;
 	/** The owner's own choice, where no value can be put in. */
 	fixed?: boolean;
+	/** The field decides who or what the step is about. */
+	target?: boolean;
 	/** The field takes what the step reads. */
 	reads?: boolean;
 	/** AI finds the other settings from what is written here. */

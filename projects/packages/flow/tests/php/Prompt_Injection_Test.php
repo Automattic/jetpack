@@ -94,18 +94,21 @@ class Prompt_Injection_Test extends BaseTestCase {
 	 * @return array
 	 */
 	public static function provide_refused() {
+		$email = static fn( $email ) => array(
+			'recipient_type' => 'email',
+			'email'          => $email,
+			'subject'        => 'x',
+			'message'        => 'x',
+		);
 		return array(
-			'recipient picked by AI'  => array(
+			'recipient picked by AI'                  => array(
 				'email_user',
-				array(
-					'recipient_type' => 'email',
-					'email'          => '{{ ai_text }}',
-					'subject'        => 'x',
-					'message'        => 'x',
-				),
+				$email( '{{ ai_text }}' ),
 				'ai_target',
 			),
-			'role from a visitor'     => array(
+			'recipient picked by AI, with a fallback' => array( 'email_user', $email( "{{ ai_text | fallback: '' }}" ), 'ai_target' ),
+			'recipient from a fallback'               => array( 'email_user', $email( "{{email | fallback: 'mallory@example.com'}}" ), 'fallback_not_allowed' ),
+			'role from a visitor'                     => array(
 				'email_user',
 				array(
 					'recipient_type' => 'role',
@@ -115,7 +118,7 @@ class Prompt_Injection_Test extends BaseTestCase {
 				),
 				'token_not_allowed',
 			),
-			'discount from a visitor' => array( 'woo_create_coupon', array( 'amount' => '{{message}}' ), 'token_not_allowed' ),
+			'discount from a visitor'                 => array( 'woo_create_coupon', array( 'amount' => '{{message}}' ), 'token_not_allowed' ),
 		);
 	}
 
@@ -209,6 +212,64 @@ class Prompt_Injection_Test extends BaseTestCase {
 			array_values( array_intersect_key( $sent, array_flip( array( 'to', 'message' ) ) ) ),
 			'Tokens inside a value are not filled in.'
 		);
+	}
+
+	/**
+	 * What a customer types must come out as they typed it, next to a fallback too.
+	 *
+	 * @dataProvider provide_typed_tokens
+	 * @param string $typed What the customer typed as their name.
+	 */
+	#[DataProvider( 'provide_typed_tokens' )]
+	public function test_typed_tokens_stay_text( $typed ) {
+		$payload = array(
+			'first_name' => $typed,
+			'email'      => 'secret@example.com',
+			'empty'      => '',
+		);
+		$this->assertSame( "Hi $typed, there", Engine::render( "Hi {{first_name | fallback: 'x'}}, {{empty | fallback: 'there'}}", $payload ) );
+	}
+
+	/**
+	 * Names that look like tokens, or parts of one.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_typed_tokens() {
+		return array(
+			'token'                => array( '{{email}}' ),
+			'token with fallback'  => array( "{{empty | fallback: 'PWNED'}}" ),
+			'end of a fallback'    => array( "'}}{{email}}" ),
+			'start of a token'     => array( '{{email' ),
+			'regex group and more' => array( '$1 \\1 | fallback: \'x\'' ),
+		);
+	}
+
+	/**
+	 * A placeholder that is not recognized would leave its field in the address unprotected.
+	 */
+	public function test_described_service_refuses_fallbacks() {
+		$result = Service_Definition::sanitize(
+			array(
+				'id'      => 'desk',
+				'label'   => 'Desk',
+				'actions' => array(
+					array(
+						'id'      => 'reply',
+						'label'   => 'Reply',
+						'fields'  => array(
+							array(
+								'name'  => 'ticket',
+								'label' => 'Ticket',
+							),
+						),
+						'request' => array( 'url' => "https://api.example.com/tickets/{{ticket | fallback: ''}}" ),
+					),
+				),
+			)
+		);
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertStringContainsString( 'fallback', $result->get_error_message() );
 	}
 
 	/**

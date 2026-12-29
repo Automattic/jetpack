@@ -138,6 +138,35 @@ class Runner_Test extends BaseTestCase {
 	}
 
 	/**
+	 * WooCommerce announces a new order before it saves the products in it.
+	 */
+	public function test_new_order_has_its_products() {
+		require_once __DIR__ . '/stubs/wc-get-order.php';
+		$flow = $this->flow( array( array( 'type' => 'probe' ) ) );
+
+		$GLOBALS['jetpack_flow_test_orders'] = array( 7 => array() );
+		Engine::queue_flow( $flow, 'woo_new_order', (array) Engine::payload( 'woo_new_order', array( 7 ) ) );
+		$GLOBALS['jetpack_flow_test_orders'] = array(
+			7 => array(
+				'items' => array(
+					'Mug' => 2,
+					'Hat' => 1,
+				),
+			),
+		);
+		Runner::run( Run_Store::query()[0]['id'] );
+		unset( $GLOBALS['jetpack_flow_test_orders'] );
+
+		$this->assertCount( 1, $this->calls );
+		$payload = $this->calls[0]['payload'];
+		$this->assertSame( 'Mug × 2, Hat', $payload['products'] );
+		$this->assertSame( 7, $payload['order_id'] );
+		$this->assertSame( '25.00', $payload['order_total'] );
+		$this->assertSame( 'ann@example.com', $payload['email'] );
+		$this->assertSame( 'Ann Lee', $payload['name'] );
+	}
+
+	/**
 	 * Later steps often depend on earlier ones, so a failure must stop the run and be recorded.
 	 */
 	public function test_permanent_failure_stops_the_run_and_is_logged() {
@@ -401,6 +430,131 @@ class Runner_Test extends BaseTestCase {
 		$this->assertSame( array( 'succeeded', 'succeeded' ), array_column( $run['data']['log'], 'status' ) );
 		$this->assertCount( 1, $this->calls );
 		$this->assertSame( 'ann@example.com', $this->calls[0]['payload']['email'] );
+	}
+
+	/**
+	 * Run a flow about order 7 until its wait, change the shop, and go on.
+	 *
+	 * @param array[] $before Steps before the wait.
+	 * @param array[] $after  Steps after it.
+	 * @param array   $change Orders as they are after the wait, by ID.
+	 * @return array The run.
+	 */
+	private function run_with_wait( $before, $after, $change ) {
+		require_once __DIR__ . '/stubs/wc-get-order.php';
+		$wait = array(
+			'type'   => 'wait',
+			'config' => array(
+				'amount' => '30',
+				'unit'   => 'days',
+			),
+		);
+		$flow = $this->flow( array_merge( $before, array( $wait ), $after ) );
+
+		$GLOBALS['jetpack_flow_test_orders'] = array( 7 => array() );
+		$run_id                              = Engine::queue_flow( $flow, 'woo_product_purchased', array( 'order_id' => 7 ) );
+		Runner::run( $run_id );
+		$this->assertSame( Run_Store::WAITING, Run_Store::get( $run_id )['status'] );
+		$GLOBALS['jetpack_flow_test_orders'] = $change;
+		Runner::run( $run_id );
+		unset( $GLOBALS['jetpack_flow_test_orders'] );
+		return Run_Store::get( $run_id );
+	}
+
+	/**
+	 * A continue_if step on one value.
+	 *
+	 * @param string $value Name of the value.
+	 * @param string $is    Operator.
+	 * @param string $to    What to compare with.
+	 * @return array
+	 */
+	private static function only_if( $value, $is, $to ) {
+		return array(
+			'type'    => 'continue_if',
+			'only_if' => array( compact( 'value', 'is', 'to' ) ),
+		);
+	}
+
+	/**
+	 * What happens to an order during a wait, and whether the coupon flow of the examples should still go on.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_changes_during_a_wait() {
+		$later = array( 'date_created' => new \DateTime( '2026-01-20 12:00:00' ) );
+		return array(
+			'nothing'                     => array( array( 7 => array() ), true ),
+			'refunded'                    => array( array( 7 => array( 'status' => 'refunded' ) ), false ),
+			'deleted'                     => array( array(), false ),
+			'ordered again'               => array(
+				array(
+					7 => array(),
+					8 => $later,
+				),
+				false,
+			),
+			'ordered again but cancelled' => array(
+				array(
+					7 => array(),
+					8 => $later + array( 'status' => 'cancelled' ),
+				),
+				true,
+			),
+			'another guest ordered'       => array(
+				array(
+					7 => array(),
+					8 => $later + array( 'billing_email' => 'bob@example.com' ),
+				),
+				true,
+			),
+		);
+	}
+
+	/**
+	 * After a wait, a run must go by the shop as it is then, wherever the conditions stand.
+	 *
+	 * @dataProvider provide_changes_during_a_wait
+	 *
+	 * @param array $change  Orders after the wait.
+	 * @param bool  $goes_on Whether the next step should run.
+	 */
+	#[DataProvider( 'provide_changes_during_a_wait' )]
+	public function test_wait_rechecks_the_order( $change, $goes_on ) {
+		$rules = array( self::only_if( 'order_status', 'is', 'completed' ), self::only_if( 'later_orders', 'below', '1' ) );
+		foreach ( array( array( $rules, array() ), array( array(), $rules ) ) as list( $before, $after ) ) {
+			$this->calls = array();
+			$run         = $this->run_with_wait( $before, array_merge( $after, array( array( 'type' => 'probe' ) ) ), $change );
+
+			$this->assertCount( $goes_on ? 1 : 0, $this->calls );
+			$this->assertSame( Run_Store::SUCCEEDED, $run['status'] );
+			$this->assertSame( $goes_on ? 'succeeded' : 'stopped', array_slice( $run['data']['log'], -1 )[0]['status'] );
+		}
+	}
+
+	/**
+	 * Values made from others must not keep what they were before the wait.
+	 */
+	public function test_wait_refreshes_what_is_made_from_the_order() {
+		$probe = array(
+			'type'    => 'probe',
+			'only_if' => array(
+				array(
+					'value' => 'amount',
+					'is'    => 'is_not_empty',
+					'to'    => '',
+				),
+				array(
+					'value' => 'all_fields',
+					'is'    => 'contains',
+					'to'    => 'Order total: 9.00',
+				),
+			),
+		);
+		$this->run_with_wait( array(), array( $probe ), array( 7 => array( 'total' => '9.00' ) ) );
+
+		$this->assertCount( 1, $this->calls );
+		$this->assertSame( '9.00', $this->calls[0]['payload']['amount'] );
 	}
 
 	/**

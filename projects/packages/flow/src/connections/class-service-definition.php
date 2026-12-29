@@ -334,6 +334,8 @@ TXT;
 	private static function known( $template, $names, $where ) {
 		$unknown = array_diff( self::placeholders( $template ), $names );
 		self::need( ! $unknown, "$where uses {{" . implode( '}}, {{', $unknown ) . '}}, which cannot be used there' );
+		// placeholders() does not see these, so a value in the address would go unprotected.
+		self::need( ! preg_match( '/\{\{[^{}]*\|\s*fallback:/i', (string) wp_json_encode( $template, JSON_UNESCAPED_SLASHES ) ), "$where has a placeholder with a fallback, which only the text of a flow can have" );
 		return $template;
 	}
 

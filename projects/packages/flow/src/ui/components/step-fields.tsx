@@ -122,6 +122,7 @@ export function StepFields( { item, config, catalog, tokens, tokensNote, onChang
 					dir={ field.type === 'url' || field.type === 'email' ? 'ltr' : undefined }
 					value={ value( field.name, field.default ) }
 					onChange={ next => set( field.name, next ) }
+					hasFallbacks={ ! field.target && field.type !== 'url' }
 				/>
 			);
 		}

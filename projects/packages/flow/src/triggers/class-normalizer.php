@@ -8,6 +8,7 @@
 namespace Automattic\Jetpack\Flow\Triggers;
 
 use Automattic\Jetpack\Flow\AI;
+use Automattic\Jetpack\Flow\Engine;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
@@ -64,7 +65,7 @@ class Normalizer {
 		$labels = (array) ( $payload['_labels'] ?? array() );
 		unset( $payload['_labels'] );
 
-		preg_match_all( '/\{\{\s*([a-z0-9_]+)\s*\}\}/i', (string) wp_json_encode( $steps, JSON_UNESCAPED_SLASHES ), $used );
+		preg_match_all( Engine::TOKEN, (string) wp_json_encode( $steps, JSON_UNESCAPED_SLASHES ), $used );
 		foreach ( $steps as $step ) {
 			$used[1] = array_merge( $used[1], array_column( $step['only_if'] ?? array(), 'value' ) );
 		}

@@ -68,7 +68,7 @@ class Flow_Check {
 			foreach ( $collected ? array() : $action['fields'] ?? array() as $field ) {
 				$value = (string) ( $step['config'][ $field['name'] ] ?? '' );
 				// A schedule brings nothing to read but the time.
-				if ( preg_match( '/\{\{\s*' . Items::TOKEN . '\s*\}\}/i', $value ) || ( $scheduled && ! empty( $field['reads'] ) && '{{all_fields}}' === trim( $value ) ) ) {
+				if ( preg_match( '/\{\{\s*' . Items::TOKEN . '\s*[|}]/i', $value ) || ( $scheduled && ! empty( $field['reads'] ) && '{{all_fields}}' === trim( $value ) ) ) {
 					$fields += array( $field['name'] => __( 'add a "Collect items" step before it, and read {{collected_items}}.', 'jetpack-flow-pkg' ) );
 				}
 			}

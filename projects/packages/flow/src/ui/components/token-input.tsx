@@ -1,15 +1,18 @@
-import { useEffect, useLayoutEffect, useRef } from '@wordpress/element';
-import { Textarea } from '@wordpress/ui';
+import { useEffect, useLayoutEffect, useRef, useState } from '@wordpress/element';
+import { __, sprintf } from '@wordpress/i18n';
+import { InputControl, Stack, Textarea } from '@wordpress/ui';
 import { noAutofill } from '../no-autofill';
-import { hasToken, splitTokens, tokenLabel, tokensIn } from '../tokens';
+import { hasToken, parseToken, splitTokens, tokenLabel, tokensIn, toToken } from '../tokens';
 import { TOKEN_MIME, useTokenEditor } from './token-fields';
 import { TOKEN_CLASS } from './token-text';
 import type {
 	ClipboardEvent,
 	CSSProperties,
 	DragEvent,
+	FocusEvent,
 	HTMLAttributes,
 	KeyboardEvent,
+	MouseEvent,
 } from 'react';
 
 type Props = {
@@ -19,6 +22,8 @@ type Props = {
 	/** Without rows it is a single line, which wraps when it is long. */
 	rows?: number;
 	dir?: 'ltr';
+	/** Whether a token can have a text to use when its value is empty. */
+	hasFallbacks?: boolean;
 };
 type Selected = { start: number; end: number };
 
@@ -26,6 +31,12 @@ type Selected = { start: number; end: number };
 const UNDO_GROUP_MS = 800;
 const TOKEN_BEFORE = /\{\{[^{}]*\}\}$/;
 const TOKEN_AFTER = /^\{\{[^{}]*\}\}/;
+
+/** Where the token starts that ends at the caret. */
+const tokenStartBefore = ( text: string, caret?: number ) => {
+	const before = caret === undefined ? null : text.slice( 0, caret ).match( TOKEN_BEFORE );
+	return before && hasToken( before[ 0 ] ) ? ( before.index ?? null ) : null;
+};
 
 /** The badge being dragged from a text, which its new place takes over. */
 let moving: HTMLElement | null = null;
@@ -91,11 +102,13 @@ const offsetAtPoint = ( field: HTMLElement, x: number, y: number ) => {
 };
 
 /** The Textarea of the design system, with tokens as badges in the text. */
-export function TokenInput( { value, onChange, rows, dir }: Props ) {
+export function TokenInput( { value, onChange, rows, dir, hasFallbacks }: Props ) {
 	const multiline = !! rows;
 	const field = useRef< HTMLElement >( null );
 	const current = useRef< string | null >( null );
 	const selected = useRef< Selected >( { start: 0, end: 0 } );
+	/** Where the token starts that was clicked or has the caret after it. */
+	const [ chosenAt, setChosenAt ] = useState< number | null >( null );
 	const history = useRef( {
 		undo: [] as [ string, number ][],
 		redo: [] as [ string, number ][],
@@ -117,6 +130,7 @@ export function TokenInput( { value, onChange, rows, dir }: Props ) {
 		current.current = next;
 		const at = caret ?? next.length;
 		selected.current = { start: at, end: at };
+		setChosenAt( tokenStartBefore( next, caret ) );
 		if ( caret !== undefined ) {
 			el.focus();
 		}
@@ -183,10 +197,46 @@ export function TokenInput( { value, onChange, rows, dir }: Props ) {
 				start: offsetOf( el, startContainer, startOffset ),
 				end: offsetOf( el, endContainer, endOffset ),
 			};
+			const { start, end } = selected.current;
+			setChosenAt( tokenStartBefore( current.current ?? '', start === end ? end : undefined ) );
 		}
 	};
 
+	const chosen =
+		hasFallbacks && chosenAt !== null ? value.slice( chosenAt ).match( TOKEN_AFTER )?.[ 0 ] : null;
+
+	const setFallback = ( fallback: string ) => {
+		if ( ! chosen || chosenAt === null ) {
+			return;
+		}
+		const token = toToken( parseToken( chosen ).name, fallback );
+		const next = value.slice( 0, chosenAt ) + token + value.slice( chosenAt + chosen.length );
+		remember( next );
+		write( next );
+		setChosenAt( chosenAt );
+		onChange( next );
+	};
+
 	const activate = useTokenEditor( value, multiline, token => replace( selected.current, token ) );
+
+	// Not for buttons, which would move from under the pointer.
+	const onLeave = ( event: FocusEvent ) => {
+		const next = event.relatedTarget;
+		if (
+			next?.matches( 'input, textarea, select, [role="textbox"]' ) &&
+			! event.currentTarget.contains( next )
+		) {
+			setChosenAt( null );
+		}
+	};
+
+	const onClick = ( event: MouseEvent ) => {
+		const { target } = event;
+		const el = field.current;
+		if ( el && target instanceof HTMLElement && target.dataset.token ) {
+			setChosenAt( offsetOf( el, el, Array.from( el.childNodes ).indexOf( target ) ) );
+		}
+	};
 
 	const onInput = () => {
 		const el = field.current as HTMLElement;
@@ -325,47 +375,62 @@ export function TokenInput( { value, onChange, rows, dir }: Props ) {
 	};
 
 	return (
-		<Textarea
-			// The value and the label go through the Textarea, but the element is not a native input.
-			ref={ field as React.Ref< HTMLTextAreaElement > }
-			value={ value }
-			render={ ( props: HTMLAttributes< HTMLElement > ) => {
-				const { onFocus, onBlur, className, ...attributes } = props;
-				// Only native inputs have these.
-				for ( const name of [ 'value', 'onChange', 'rows' ] ) {
-					delete attributes[ name as keyof typeof attributes ];
-				}
-				return (
-					<div
-						{ ...noAutofill }
-						{ ...attributes }
-						className={ `${ className ?? '' } jetpack-flow-token-input` }
-						style={ { '--jetpack-flow-rows': rows ?? 1 } as CSSProperties }
-						dir={ dir }
-						contentEditable="plaintext-only"
-						role="textbox"
-						tabIndex={ 0 }
-						aria-multiline={ multiline }
-						onFocus={ event => {
-							onFocus?.( event );
-							activate();
-						} }
-						onBlur={ onBlur }
-						onSelect={ updateSelected }
-						onInput={ onInput }
-						onKeyDown={ onKeyDown }
-						onCopy={ onCopy }
-						onCut={ onCopy }
-						onPaste={ onPaste }
-						onDragStart={ onDragStart }
-						onDragEnd={ () => {
-							moving = null;
-						} }
-						onDragOver={ onDragOver }
-						onDrop={ onDrop }
-					/>
-				);
-			} }
-		/>
+		<Stack direction="column" gap="sm" onBlur={ onLeave }>
+			<Textarea
+				// The value and the label go through the Textarea, but the element is not a native input.
+				ref={ field as React.Ref< HTMLTextAreaElement > }
+				value={ value }
+				render={ ( props: HTMLAttributes< HTMLElement > ) => {
+					const { onFocus, onBlur, className, ...attributes } = props;
+					// Only native inputs have these.
+					for ( const name of [ 'value', 'onChange', 'rows' ] ) {
+						delete attributes[ name as keyof typeof attributes ];
+					}
+					return (
+						<div
+							{ ...noAutofill }
+							{ ...attributes }
+							className={ `${ className ?? '' } jetpack-flow-token-input` }
+							style={ { '--jetpack-flow-rows': rows ?? 1 } as CSSProperties }
+							dir={ dir }
+							contentEditable="plaintext-only"
+							role="textbox"
+							tabIndex={ 0 }
+							aria-multiline={ multiline }
+							onFocus={ event => {
+								onFocus?.( event );
+								activate();
+							} }
+							onBlur={ onBlur }
+							onSelect={ updateSelected }
+							onClick={ onClick }
+							onInput={ onInput }
+							onKeyDown={ onKeyDown }
+							onCopy={ onCopy }
+							onCut={ onCopy }
+							onPaste={ onPaste }
+							onDragStart={ onDragStart }
+							onDragEnd={ () => {
+								moving = null;
+							} }
+							onDragOver={ onDragOver }
+							onDrop={ onDrop }
+						/>
+					);
+				} }
+			/>
+			{ chosen && (
+				<InputControl
+					{ ...noAutofill }
+					label={ sprintf(
+						/* translators: %s: name of a value, such as First name. */
+						__( 'If “%s” is empty, use', 'jetpack-flow-pkg' ),
+						tokenLabel( parseToken( chosen ).name )
+					) }
+					value={ parseToken( chosen ).fallback }
+					onValueChange={ setFallback }
+				/>
+			) }
+		</Stack>
 	);
 }

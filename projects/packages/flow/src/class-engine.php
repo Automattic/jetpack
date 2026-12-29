@@ -56,9 +56,9 @@ class Engine {
 	const NAME = '[a-z0-9_]+(?:\.[a-z0-9_]+)?';
 
 	/**
-	 * A {{token}} in a step's config.
+	 * A {{token}} in a step's config, or {{token | fallback: 'text'}} with what to write when the value is empty.
 	 */
-	const TOKEN = '/\{\{\s*(' . self::NAME . ')\s*\}\}/i';
+	const TOKEN = '/\{\{\s*(' . self::NAME . ')\s*(?:\|\s*fallback:\s*\'([^{}]*)\'\s*)?\}\}/i';
 
 	/**
 	 * Values steps make themselves. No outside text or AI can steer them, so they may decide what a step changes.
@@ -274,7 +274,8 @@ class Engine {
 				if ( Items::is_selection( $value ) ) {
 					return Items::as_text( $value );
 				}
-				return is_scalar( $value ) ? (string) $value : '';
+				$value = is_scalar( $value ) ? (string) $value : '';
+				return '' === trim( $value ) ? ( $matches[2] ?? '' ) : $value;
 			},
 			(string) $template
 		);
@@ -297,6 +298,10 @@ class Engine {
 			if ( $used[1] && ( ! empty( $field['fixed'] ) || in_array( $field['type'] ?? 'text', self::CHOICES, true ) ) ) {
 				/* translators: %s: field name, such as Role. */
 				return new \WP_Error( 'token_not_allowed', sprintf( __( '"%s" cannot use values from the trigger or other steps. Choose one yourself.', 'jetpack-flow-pkg' ), (string) $field['label'] ), array( 'status' => 400 ) );
+			}
+			if ( ! empty( $field['target'] ) && implode( '', $used[2] ) !== '' ) {
+				/* translators: %s: field name, such as Email address. */
+				return new \WP_Error( 'fallback_not_allowed', sprintf( __( '"%s" cannot have a fallback text, because it decides who or what the step is about.', 'jetpack-flow-pkg' ), $field['label'] ), array( 'status' => 400 ) );
 			}
 			if ( ! empty( $field['target'] ) && array_filter( $used[1], static fn( $token ) => self::is_from_ai( $token ) || in_array( strtolower( $token ), $untrusted, true ) ) ) {
 				/* translators: %s: field name, such as Email address. */
@@ -846,7 +851,7 @@ class Engine {
 	}
 
 	/**
-	 * Values that are only complete once the request that fired the trigger is over.
+	 * Values that are only complete once the request that fired the trigger is over, and may change during a wait.
 	 *
 	 * @param string $id      Trigger ID.
 	 * @param array  $payload Token values.
@@ -868,6 +873,9 @@ class Engine {
 				'categories' => implode( ', ', Triggers\Post_Triggers::terms_of( (int) $payload['post_id'], 'category' ) ),
 				'tags'       => implode( ', ', Triggers\Post_Triggers::terms_of( (int) $payload['post_id'], 'tag' ) ),
 			);
+		}
+		if ( in_array( $id, Triggers\Orders::TRIGGERS, true ) && ! empty( $payload['order_id'] ) ) {
+			return Triggers\Orders::read( (int) $payload['order_id'] );
 		}
 		if ( 'product_published' === $id && function_exists( 'wc_get_product' ) ) {
 			$product = wc_get_product( (int) ( $payload['product_id'] ?? 0 ) );
@@ -974,20 +982,8 @@ class Engine {
 				if ( ! $order ) {
 					return null;
 				}
-				$products = array();
-				foreach ( $order->get_items() as $item ) {
-					$products[] = $item->get_name();
-				}
-				return array(
-					'order_id'    => $order->get_id(),
-					'order_total' => $order->get_total(),
-					'currency'    => $order->get_currency(),
-					'email'       => $order->get_billing_email(),
-					'name'        => trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() ),
-					'first_name'  => $order->get_billing_first_name(),
-					'last_name'   => $order->get_billing_last_name(),
-					'products'    => implode( ', ', $products ),
-				);
+				// WooCommerce saves the products of a new order after this hook, so details() reads the rest.
+				return array( 'order_id' => $order->get_id() );
 
 			case 'post_published':
 			case 'page_published':

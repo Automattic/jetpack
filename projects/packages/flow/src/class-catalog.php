@@ -96,7 +96,7 @@ class Catalog {
 		$sensei        = class_exists( 'Sensei_Main' );
 
 		$form_tokens  = array( 'name', 'email', 'message', 'form_title', 'entry_id', 'entry_url' );
-		$order_tokens = array( 'order_id', 'order_total', 'currency', 'email', 'name', 'products' );
+		$order_tokens = Triggers\Orders::TOKENS;
 		$page_tokens  = array( 'post_id', 'post_title', 'post_text', 'post_excerpt', 'post_url', 'edit_url', 'author_name', 'author_email' );
 		$post_tokens  = array_merge( $page_tokens, array( 'categories', 'tags' ) );
 		$spam_tokens  = array( 'comment_id', 'name', 'email', 'website', 'message', 'reply_to', 'post_id', 'post_title', 'post_url' );
