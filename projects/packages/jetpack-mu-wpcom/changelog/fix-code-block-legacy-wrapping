@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
 
-Code block: Restore line wrapping for blocks created with the original Code block.
+Code block: Restore line wrapping and left-to-right text for blocks created with the original Code block.

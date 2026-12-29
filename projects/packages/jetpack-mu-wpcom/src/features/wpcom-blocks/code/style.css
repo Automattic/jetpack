@@ -137,14 +137,18 @@
 .wp-block-code.wrap-lines pre,
 .wp-block-code.wrap-lines code {
 	flex-shrink: 1 !important;
-	min-width: 0;
+	min-inline-size: 0;
 	overflow-wrap: anywhere !important;
 	white-space: pre-wrap !important;
 }
 
 /* Core's markup, with core's specificity so themes can still override it. */
+
+/*!rtl:ignore*/
 .wp-block-code > code {
+	direction: ltr;
 	overflow-wrap: break-word;
+	text-align: initial;
 	white-space: break-spaces;
 }
 
