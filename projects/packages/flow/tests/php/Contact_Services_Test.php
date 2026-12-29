@@ -309,7 +309,7 @@ class Contact_Services_Test extends BaseTestCase {
 			'ActiveCampaign unsubscribe'   => array( 'activecampaign_unsubscribe', array(), $active, '' ),
 			'ActiveCampaign tag'           => array( 'activecampaign_update_tags', array( 'add' => 'VIP' ), $active, 'not_a_contact' ),
 			'Campaign Monitor unsubscribe' => array( 'campaign_monitor_unsubscribe', array(), $monitor, '' ),
-			'Mesh note'                    => array( 'mesh_add_note', array( 'note' => 'Hi' ), array( 'GET /search' => array( 200, array( 'hits' => array( 'hits' => array() ) ) ) ), 'not_a_contact' ),
+			'Mesh note'                    => array( 'mesh_add_note', array( 'note' => 'Hi' ), array( 'GET /lookup' => array( 200, array( 'contacts' => array() ) ) ), 'not_a_contact' ),
 			'Campaign Monitor field'       => array( 'campaign_monitor_update_field', $field, $monitor, 'not_a_contact' ),
 		);
 	}
@@ -446,74 +446,71 @@ class Contact_Services_Test extends BaseTestCase {
 	}
 
 	/**
-	 * A search that also finds others must not put a note on the wrong person.
+	 * Someone new is created, and someone known is not, before the group and note.
 	 *
-	 * @dataProvider provide_mesh_addresses
+	 * @dataProvider provide_mesh_contacts
 	 *
-	 * @param string   $address  Address of the only contact found.
-	 * @param string[] $expected Requests after the search.
+	 * @param array    $found    Contacts with the address.
+	 * @param string[] $expected Requests after the lookup.
 	 */
-	#[DataProvider( 'provide_mesh_addresses' )]
-	public function test_mesh_matches_the_exact_address( $address, $expected ) {
+	#[DataProvider( 'provide_mesh_contacts' )]
+	public function test_mesh_adds_a_person_once( $found, $expected ) {
 		$this->answers = array(
-			'GET /search'     => array(
-				200,
-				array(
-					'hits' => array(
-						'hits' => array(
-							array(
-								'_id'     => '7',
-								'_source' => array(
-									'information' => array(
-										array(
-											'type'  => 'email',
-											'value' => $address,
-										),
-									),
-								),
-							),
-						),
-					),
-				),
-			),
-			'POST /contacts/' => array( 201, array( 'id' => 8 ) ),
-			'PATCH /groups/3' => array( 200, array() ),
+			'GET /lookup'    => array( 200, array( 'contacts' => $found ) ),
+			'POST /contacts' => array( 201, array( 'contactId' => 'new' ) ),
+			'PATCH /groups/' => array( 200, array() ),
 		);
 		$config        = array(
-			'list_id' => '3',
+			'list_id' => 'g1',
 			'note'    => 'Hello',
 		);
 		$this->assert_works( $this->run_action( 'mesh_add_contact', $config ) );
 		$paths = array_map( static fn( $request ) => $request[0] . ' ' . wp_parse_url( $request[1], PHP_URL_PATH ), $this->requests );
-		$this->assertSame( 'GET /search', array_shift( $paths ) );
-		$this->assertSame( $expected, $paths );
-		$this->assertSame( 'ApiKey key', $this->requests[0][3]['Authorization'] );
+		$this->assertSame( array_merge( array( 'GET /api/v1/contacts/lookup' ), $expected ), $paths );
+		$this->assertStringEndsWith( '?email=Ada%40example.com', $this->requests[0][1] );
 	}
 
 	/**
-	 * Addresses that a search for ada@example.com finds.
+	 * What a lookup finds, and what follows.
 	 *
 	 * @return array
 	 */
-	public static function provide_mesh_addresses() {
+	public static function provide_mesh_contacts() {
 		return array(
-			'same person'  => array( 'ada@example.com', array( 'PATCH /api/v2/groups/3', 'POST /api/v1/network/contacts/7/notes' ) ),
-			'someone else' => array( 'ada@example.com.au', array( 'POST /api/v1/network/contacts/', 'PATCH /api/v2/groups/3', 'POST /api/v1/network/contacts/8/notes' ) ),
+			'known' => array( array( array( 'contactId' => 'c7' ) ), array( 'PATCH /api/v1/groups/g1', 'POST /api/v1/contacts/c7/notes' ) ),
+			'new'   => array( array(), array( 'POST /api/v1/contacts', 'PATCH /api/v1/groups/g1', 'POST /api/v1/contacts/new/notes' ) ),
 		);
 	}
 
 	/**
-	 * Mesh may not find a contact right after it was created.
+	 * Old and new keys need different schemes, and a key that can only read would fail in every action.
+	 *
+	 * @dataProvider provide_mesh_keys
+	 *
+	 * @param string     $key    API key.
+	 * @param array|null $scopes What Mesh says the key may do.
+	 * @param string     $header Expected header.
+	 * @param bool       $works  Whether the test passes.
 	 */
-	public function test_mesh_remembers_a_new_contact() {
-		$this->answers = array(
-			'GET /search'     => array( 200, array( 'hits' => array( 'hits' => array() ) ) ),
-			'POST /contacts/' => array( 201, array( 'id' => 8 ) ),
+	#[DataProvider( 'provide_mesh_keys' )]
+	public function test_mesh_keys( $key, $scopes, $header, $works ) {
+		$this->answers = array( 'GET /me' => array( 200, array( 'scopes' => $scopes ) ) );
+		$result        = Integrations::get( 'mesh' )->test( array( 'api_key' => $key ) );
+		$this->assertSame( $works, true === $result );
+		$this->assertSame( $header, $this->requests[0][3]['Authorization'] );
+	}
+
+	/**
+	 * Keys.
+	 *
+	 * @return array
+	 */
+	public static function provide_mesh_keys() {
+		return array(
+			'old'        => array( 'old', null, 'ApiKey old', true ),
+			'read/write' => array( 'mesh_sk_1', array( 'contacts:read', 'contacts:write' ), 'Bearer mesh_sk_1', true ),
+			'read-only'  => array( 'mesh_sk_1', array( 'contacts:read' ), 'Bearer mesh_sk_1', false ),
 		);
-		$this->assert_works( $this->run_action( 'mesh_add_contact', array() ) );
-		$this->assert_works( $this->run_action( 'mesh_set_reminder', array( 'cadence' => 'yearly' ) ) );
-		$this->assertSame( 'https://api.me.sh/api/v1/network/contacts/8/reconnect/', $this->requests[0][1] );
-		$this->assertSame( 'yearly', $this->requests[0][2]['cadence'] );
 	}
 
 	/**

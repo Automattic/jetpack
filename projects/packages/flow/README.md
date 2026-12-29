@@ -98,7 +98,7 @@ People enter their keys on the Connections tab or by chatting with an AI app (se
 
 ### Contacts in other services
 
-`Contact_Service` holds the fields and requests of services whose actions are about one person with an email address. Mesh extends it directly, as its API sends no events. That API is in private beta and may change. Flow finds a Mesh contact by an exact email address, and remembers one it created for ten minutes, as the search may not have it yet.
+`Contact_Service` holds the fields and requests of services whose actions are about one person with an email address. Mesh extends it directly, as its API sends no events. Its keys from before October 2026 are sent as `ApiKey` instead of `Bearer`.
 
 ### Events from mailing services
 

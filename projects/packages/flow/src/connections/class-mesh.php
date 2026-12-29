@@ -12,14 +12,18 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Adds people to Mesh, with notes, groups and reminders to keep in touch. Its API is in beta and sends no events.
+ * Adds people to Mesh, with notes, groups and reminders to keep in touch. Its API sends no events.
  *
- * @link https://api.docs.me.sh/
+ * @link https://backend.me.sh/docs
  */
 class Mesh extends Contact_Service {
 
-	const API_URL    = 'https://api.me.sh';
-	const SEARCH_URL = 'https://search.me.sh';
+	const API_URL = 'https://backend.me.sh/api/v1';
+
+	/**
+	 * Most pages of groups to read.
+	 */
+	const MAX_PAGES = 5;
 
 	/**
 	 * Unique ID.
@@ -49,7 +53,7 @@ class Mesh extends Contact_Service {
 			array(
 				'name'      => 'api_key',
 				'label'     => __( 'API key', 'jetpack-flow-pkg' ),
-				'help'      => __( 'Create a key in the settings of Mesh. The API is in private beta, so your account may not have it yet.', 'jetpack-flow-pkg' ),
+				'help'      => __( 'Create a key with read/write access in the settings of Mesh, under API Keys.', 'jetpack-flow-pkg' ),
 				'help_url'  => 'https://app.me.sh/settings/api-keys',
 				'help_link' => __( 'Open API keys in Mesh', 'jetpack-flow-pkg' ),
 				'required'  => true,
@@ -118,7 +122,7 @@ class Mesh extends Contact_Service {
 							'weekly'    => __( 'Every week', 'jetpack-flow-pkg' ),
 							'quarterly' => __( 'Every three months', 'jetpack-flow-pkg' ),
 							'yearly'    => __( 'Every year', 'jetpack-flow-pkg' ),
-							'never'     => __( 'Never', 'jetpack-flow-pkg' ),
+							'disabled'  => __( 'Never', 'jetpack-flow-pkg' ),
 						)
 					),
 				),
@@ -127,14 +131,31 @@ class Mesh extends Contact_Service {
 	}
 
 	/**
-	 * Check the key. Mesh has nothing that says whose key it is.
+	 * Check the key, and that it may make changes, as every action does.
 	 *
 	 * @param array $credentials Settings and secrets.
 	 * @return true|\WP_Error
 	 */
 	public function test( $credentials ) {
-		$groups = $this->recipients( $credentials );
-		return is_wp_error( $groups ) ? $groups : true;
+		$account = $this->request( $credentials, 'GET', '/me' );
+		if ( is_wp_error( $account ) ) {
+			return $account;
+		}
+		$scopes = $account['scopes'] ?? null;
+		return is_array( $scopes ) && ! in_array( 'contacts:write', $scopes, true )
+			? new \WP_Error( 'read_only_key', __( 'This key can only read. Create one with read/write access in Mesh.', 'jetpack-flow-pkg' ), array( 'status' => 400 ) )
+			: true;
+	}
+
+	/**
+	 * The workspace's name.
+	 *
+	 * @param array $credentials Settings and secrets.
+	 * @return string
+	 */
+	public function account_name( $credentials ) {
+		$account = $this->request( $credentials, 'GET', '/me' );
+		return is_wp_error( $account ) ? '' : (string) ( $account['workspaceName'] ?? '' );
 	}
 
 	/**
@@ -159,17 +180,25 @@ class Mesh extends Contact_Service {
 	 * @return array<int,array{value:string,label:string}>|\WP_Error
 	 */
 	public function recipients( $credentials, $known = array() ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
-		$groups = $this->request( $credentials, 'GET', '/api/v2/groups/' );
-		if ( $groups instanceof \WP_Error ) {
-			return $groups;
+		$groups = array();
+		$cursor = '';
+		for ( $page = 0; $page < self::MAX_PAGES; $page++ ) {
+			$found = $this->request( $credentials, 'GET', '/groups?limit=200' . ( '' === $cursor ? '' : '&cursor=' . rawurlencode( $cursor ) ) );
+			if ( is_wp_error( $found ) ) {
+				return $found;
+			}
+			foreach ( $found['groups'] ?? array() as $group ) {
+				$groups[] = array(
+					'value' => (string) $group['id'],
+					'label' => sanitize_text_field( $group['name'] ?? $group['id'] ),
+				);
+			}
+			$cursor = (string) ( $found['pagination']['nextCursor'] ?? '' );
+			if ( '' === $cursor ) {
+				break;
+			}
 		}
-		return array_map(
-			static fn( $group ) => array(
-				'value' => (string) $group['id'],
-				'label' => sanitize_text_field( $group['title'] ),
-			),
-			array_values( (array) $groups )
-		);
+		return $groups;
 	}
 
 	/**
@@ -191,7 +220,7 @@ class Mesh extends Contact_Service {
 		if ( ! $contact ) {
 			return $this->not_a_contact();
 		}
-		$path = "/api/v1/network/contacts/$contact";
+		$path = '/contacts/' . rawurlencode( $contact );
 		switch ( $action ) {
 			case 'mesh_add_contact':
 				$grouped = '' === $config['list_id'] ? true : $this->group( $credentials, $config['list_id'], 'add', $contact );
@@ -205,17 +234,7 @@ class Mesh extends Contact_Service {
 			case 'mesh_update_group':
 				return $this->group( $credentials, $config['list_id'], $config['change'], $contact );
 			case 'mesh_set_reminder':
-				return 'never' === $config['cadence']
-					? $this->request( $credentials, 'DELETE', "$path/reconnect/" )
-					: $this->request(
-						$credentials,
-						'POST',
-						"$path/reconnect/",
-						array(
-							'cadence'      => $config['cadence'],
-							'is_automatic' => false,
-						)
-					);
+				return $this->request( $credentials, 'POST', "$path/reconnect", array( 'cadence' => $config['cadence'] ) );
 		}
 		return new \WP_Error( 'unknown_action', __( 'Unknown action.', 'jetpack-flow-pkg' ) );
 	}
@@ -225,75 +244,30 @@ class Mesh extends Contact_Service {
 	 *
 	 * @param array  $credentials Settings and secrets.
 	 * @param string $email       Email address.
-	 * @return int|\WP_Error 0 when there is none.
+	 * @return string|\WP_Error Empty when there is none.
 	 */
 	private function find( $credentials, $email ) {
-		$created = (int) get_transient( self::created_key( $credentials, $email ) );
-		if ( $created ) {
-			return $created;
-		}
-		$query = array(
-			'term'           => $email,
-			'limit'          => 50,
-			'include_fields' => 'information,lookup',
-		);
-		$found = $this->request( $credentials, 'GET', '/search?' . http_build_query( $query, '', '&', PHP_QUERY_RFC3986 ), null, self::SEARCH_URL );
-		if ( is_wp_error( $found ) ) {
-			return $found;
-		}
-		foreach ( $found['hits']['hits'] ?? array() as $hit ) {
-			$person    = (array) ( $hit['_source'] ?? array() );
-			$addresses = array_column( (array) ( $person['information'] ?? array() ), 'value' );
-			// The search looks at names and notes too, so only an exact address counts.
-			if ( in_array( strtolower( $email ), array_map( 'strtolower', array_filter( array_merge( $addresses, array( $person['lookup'] ?? '' ) ), 'is_string' ) ), true ) ) {
-				return (int) $hit['_id'];
-			}
-		}
-		return 0;
+		$found = $this->request( $credentials, 'GET', '/contacts/lookup?email=' . rawurlencode( $email ) );
+		return is_wp_error( $found ) ? $found : (string) ( $found['contacts'][0]['contactId'] ?? '' );
 	}
 
 	/**
-	 * Create a contact.
+	 * Create a contact. If someone else just did, Mesh answers with theirs.
 	 *
 	 * @param array $credentials Settings and secrets.
 	 * @param array $config      Step config.
-	 * @return int|\WP_Error
+	 * @return string|\WP_Error
 	 */
 	private function create( $credentials, $config ) {
 		$names = array_filter(
 			array(
-				'first_name' => $config['first_name'],
-				'last_name'  => $config['last_name'],
+				'first' => $config['first_name'],
+				'last'  => $config['last_name'],
 			),
 			'strlen'
 		);
-		$saved = $this->request(
-			$credentials,
-			'POST',
-			'/api/v1/network/contacts/',
-			array(
-				'person_lookup' => $config['email'],
-				'lookup_type'   => 'email',
-			) + $names
-		);
-		if ( is_wp_error( $saved ) ) {
-			return $saved;
-		}
-		$id = (int) ( $saved['id'] ?? 0 );
-		// The search may not know a new contact right away, and the next step could need it.
-		set_transient( self::created_key( $credentials, $config['email'] ), $id, 10 * MINUTE_IN_SECONDS );
-		return $id;
-	}
-
-	/**
-	 * Name of the transient that remembers a new contact.
-	 *
-	 * @param array  $credentials Settings and secrets.
-	 * @param string $email       Email address.
-	 * @return string
-	 */
-	private static function created_key( $credentials, $email ) {
-		return 'jetpack_flow_mesh_' . md5( $credentials['api_key'] . '|' . strtolower( $email ) );
+		$saved = $this->request( $credentials, 'POST', '/contacts', array( 'email' => $config['email'] ) + ( $names ? array( 'names' => $names ) : array() ) );
+		return is_wp_error( $saved ) ? $saved : (string) ( $saved['contactId'] ?? '' );
 	}
 
 	/**
@@ -302,21 +276,21 @@ class Mesh extends Contact_Service {
 	 * @param array  $credentials Settings and secrets.
 	 * @param string $group       Group ID.
 	 * @param string $change      add or remove.
-	 * @param int    $contact     Contact ID.
+	 * @param string $contact     Contact ID.
 	 * @return mixed|\WP_Error
 	 */
 	private function group( $credentials, $group, $change, $contact ) {
-		return $this->request( $credentials, 'PATCH', '/api/v2/groups/' . rawurlencode( $group ), array( 'remove' === $change ? 'remove_contact_ids' : 'add_contact_ids' => array( $contact ) ) );
+		return $this->request( $credentials, 'PATCH', '/groups/' . rawurlencode( $group ), array( 'remove' === $change ? 'removeContactIds' : 'addContactIds' => array( $contact ) ) );
 	}
 
 	/**
-	 * How Mesh explains an error, which its documentation does not say.
+	 * How Mesh explains an error. `error` is a code, or a list of problems with the values.
 	 *
 	 * @param array $data Response.
 	 * @return string
 	 */
 	protected function error_text( $data ) {
-		$text = $data['detail'] ?? $data['message'] ?? $data['error'] ?? '';
+		$text = $data['message'] ?? $data['error'][0]['message'] ?? '';
 		return is_string( $text ) ? $text : '';
 	}
 
@@ -327,10 +301,11 @@ class Mesh extends Contact_Service {
 	 * @param string     $method      HTTP method.
 	 * @param string     $path        Path.
 	 * @param array|null $body        Data to send.
-	 * @param string     $host        Start of the address.
 	 * @return mixed|\WP_Error
 	 */
-	private function request( $credentials, $method, $path, $body = null, $host = self::API_URL ) {
-		return $this->call( $method, $host . $path, array( 'Authorization' => 'ApiKey ' . $credentials['api_key'] ), $body );
+	private function request( $credentials, $method, $path, $body = null ) {
+		// Keys from before October 2026 lack the prefix, and keep their own scheme until they expire.
+		$scheme = 0 === strpos( $credentials['api_key'], 'mesh_sk_' ) ? 'Bearer ' : 'ApiKey ';
+		return $this->call( $method, self::API_URL . $path, array( 'Authorization' => $scheme . $credentials['api_key'] ), $body );
 	}
 }
