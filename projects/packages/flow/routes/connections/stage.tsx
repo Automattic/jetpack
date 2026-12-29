@@ -238,6 +238,15 @@ function ConnectionsStage() {
 		Promise.all( [ reloadServices(), reload() ] ).catch( e => setError( errorText( e ) ) );
 	}, [ reload, reloadServices ] );
 
+	// An AI app may have added a service, or a connection link a key, while this page was in the background.
+	useEffect( () => {
+		const refresh = () => {
+			Promise.all( [ reloadServices(), reload() ] ).catch( () => {} ); // Keep what is shown.
+		};
+		window.addEventListener( 'focus', refresh );
+		return () => window.removeEventListener( 'focus', refresh );
+	}, [ reload, reloadServices ] );
+
 	const connectionsOf = ( { id }: Integration ) =>
 		connections?.filter( c => c.integration === id ) ?? [];
 	const isConnected = ( integration: Integration ) =>
