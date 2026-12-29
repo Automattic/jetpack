@@ -1,6 +1,6 @@
 <?php
 /**
- * Runs flows in the background through WP-Cron.
+ * Runs flows in the background through Action Scheduler.
  *
  * @package automattic/jetpack-flow
  */
@@ -37,7 +37,7 @@ class Runner {
 	const KEEP_DAYS = 30;
 
 	/**
-	 * Longer waits get their cron event from maintain(), as WordPress loads all events on every request.
+	 * How far ahead maintain() replaces the lost jobs of waiting runs, so that they still go on in time.
 	 */
 	const PLAN_AHEAD = 2 * HOUR_IN_SECONDS;
 
@@ -65,6 +65,8 @@ class Runner {
 	public static function init() {
 		add_action( self::HOOK_RUN, array( __CLASS__, 'run' ) );
 		add_action( self::HOOK_MAINTENANCE, array( __CLASS__, 'maintain' ) );
+		// Every minute or so, which spares visitors the query.
+		add_action( 'action_scheduler_before_process_queue', array( __CLASS__, 'schedule' ), 10, 0 );
 	}
 
 	/**
@@ -73,9 +75,7 @@ class Runner {
 	 * @return void
 	 */
 	public static function schedule() {
-		if ( ! wp_next_scheduled( self::HOOK_MAINTENANCE ) ) {
-			wp_schedule_event( time() + HOUR_IN_SECONDS, 'hourly', self::HOOK_MAINTENANCE );
-		}
+		Scheduler::every( HOUR_IN_SECONDS, self::HOOK_MAINTENANCE );
 	}
 
 	/**
@@ -101,11 +101,8 @@ class Runner {
 			return $run_id;
 		}
 
-		wp_schedule_single_event( time(), self::HOOK_RUN, array( $run_id ) );
-		if ( ! wp_doing_cron() && ! has_action( 'shutdown', 'spawn_cron' ) && ! ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON ) ) {
-			// Start now instead of waiting for the next visit.
-			add_action( 'shutdown', 'spawn_cron', 10, 0 );
-		}
+		Scheduler::once( time(), self::HOOK_RUN, array( $run_id ) );
+		Scheduler::start_queue();
 		return $run_id;
 	}
 
@@ -247,7 +244,7 @@ class Runner {
 				++$run['data']['retries'];
 				Run_Store::save_data( $run['id'], $run['data'] );
 				Run_Store::move( $run['id'], Run_Store::RUNNING, Run_Store::QUEUED );
-				wp_schedule_single_event( time() + $delay, self::HOOK_RUN, array( $run['id'] ) );
+				Scheduler::once( time() + $delay, self::HOOK_RUN, array( $run['id'] ) );
 				return;
 			}
 
@@ -331,9 +328,7 @@ class Runner {
 		++$run['data']['next'];
 		Run_Store::save_data( $run['id'], $run['data'] );
 		Run_Store::move( $run['id'], Run_Store::RUNNING, Run_Store::WAITING, $until );
-		if ( $until < time() + self::PLAN_AHEAD ) {
-			wp_schedule_single_event( $until, self::HOOK_RUN, array( $run['id'] ) );
-		}
+		Scheduler::once( $until, self::HOOK_RUN, array( $run['id'] ) );
 	}
 
 	/**
@@ -452,7 +447,7 @@ class Runner {
 	}
 
 	/**
-	 * Close runs that were cut off, plan ones whose wait is nearly over, requeue ones that lost their cron event, and delete old ones.
+	 * Close runs that were cut off, requeue ones that lost their job, and delete old ones.
 	 *
 	 * @return void
 	 */
@@ -480,14 +475,14 @@ class Runner {
 			'order'       => 'ASC',
 		);
 		foreach ( Run_Store::query( $queued ) as $run ) {
-			if ( ! wp_next_scheduled( self::HOOK_RUN, array( $run['id'] ) ) ) {
-				wp_schedule_single_event( time(), self::HOOK_RUN, array( $run['id'] ) );
+			if ( ! Scheduler::next( self::HOOK_RUN, array( $run['id'] ) ) ) {
+				Scheduler::once( time(), self::HOOK_RUN, array( $run['id'] ) );
 			}
 		}
 
 		foreach ( Run_Store::due( time() + self::PLAN_AHEAD ) as $id => $until ) {
-			if ( ! wp_next_scheduled( self::HOOK_RUN, array( $id ) ) ) {
-				wp_schedule_single_event( max( time(), $until ), self::HOOK_RUN, array( $id ) );
+			if ( ! Scheduler::next( self::HOOK_RUN, array( $id ) ) ) {
+				Scheduler::once( max( time(), $until ), self::HOOK_RUN, array( $id ) );
 			}
 		}
 

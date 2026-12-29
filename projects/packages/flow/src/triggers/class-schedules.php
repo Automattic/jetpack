@@ -9,13 +9,14 @@ namespace Automattic\Jetpack\Flow\Triggers;
 
 use Automattic\Jetpack\Flow\Engine;
 use Automattic\Jetpack\Flow\Flow_Store;
+use Automattic\Jetpack\Flow\Scheduler;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
 
 /**
- * Keeps one cron event for each scheduled flow, at the next time it should run in the site's timezone.
+ * Keeps one job for each scheduled flow, at the next time it should run in the site's timezone.
  */
 class Schedules {
 
@@ -35,7 +36,7 @@ class Schedules {
 	const MAX_YEARS = 40;
 
 	/**
-	 * Hook up the cron event.
+	 * Hook up the job.
 	 *
 	 * @return void
 	 */
@@ -239,7 +240,7 @@ class Schedules {
 	 * Plan a flow's next runs, and drop those it no longer wants.
 	 *
 	 * @param array $flow     Flow.
-	 * @param bool  $keep_due Leave events that are due but have not run yet, for example when cron is late.
+	 * @param bool  $keep_due Leave jobs that are due but have not run yet, for example when the queue is late.
 	 * @param array $before   Triggers it had before the change.
 	 * @return void
 	 */
@@ -251,19 +252,19 @@ class Schedules {
 			$args    = array( $flow['id'], $trigger );
 			$wanted  = $flow['enabled'] && in_array( $trigger, $flow['triggers'], true );
 			$next    = $wanted ? self::next( $trigger, $flow['trigger_config'][ $trigger ] ?? array(), time() ) : null;
-			$planned = wp_next_scheduled( self::HOOK, $args );
+			$planned = Scheduler::next( self::HOOK, $args );
 			if ( (int) $planned === (int) $next || ( $keep_due && $next && $planned && $planned <= time() ) ) {
 				continue;
 			}
-			wp_clear_scheduled_hook( self::HOOK, $args );
+			Scheduler::cancel( self::HOOK, $args );
 			if ( $next ) {
-				wp_schedule_single_event( $next, self::HOOK, $args );
+				Scheduler::once( $next, self::HOOK, $args );
 			}
 		}
 	}
 
 	/**
-	 * Plan every enabled flow again, in case an event was lost or the site's timezone changed.
+	 * Plan every enabled flow again, in case a job was lost or the site's timezone changed.
 	 *
 	 * @return void
 	 */

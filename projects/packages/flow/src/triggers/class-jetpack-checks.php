@@ -13,6 +13,7 @@ use Automattic\Jetpack\Flow\Catalog;
 use Automattic\Jetpack\Flow\Engine;
 use Automattic\Jetpack\Flow\Flow_Post_Type;
 use Automattic\Jetpack\Flow\Flow_Store;
+use Automattic\Jetpack\Flow\Scheduler;
 use Automattic\Jetpack\Monitor\Monitor;
 use Automattic\Jetpack\Protect_Status\Status;
 use Automattic\Jetpack\Stats\WPCOM_Stats;
@@ -57,8 +58,8 @@ class Jetpack_Checks {
 		add_action(
 			'save_post_' . Flow_Post_Type::POST_TYPE,
 			static function ( $id, $post ) {
-				if ( 'publish' === $post->post_status && ! wp_next_scheduled( self::HOOK ) ) {
-					wp_schedule_single_event( time(), self::HOOK );
+				if ( 'publish' === $post->post_status && ! Scheduler::next( self::HOOK ) ) {
+					Scheduler::once( time(), self::HOOK );
 				}
 			},
 			10,

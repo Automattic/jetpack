@@ -23,6 +23,11 @@ define( 'AUTH_KEY', 'flow-tests' );
 require_once ABSPATH . 'wp-admin/includes/schema.php';
 populate_roles();
 
+// Creates its tables. WorDBless has fired `plugins_loaded` and `init`, so it starts at once.
+require_once __DIR__ . '/../../vendor/woocommerce/action-scheduler/action-scheduler.php';
+// The SQLite translation cannot read the query that logs these.
+remove_all_actions( 'action_scheduler_bulk_cancel_actions' );
+
 // WorDBless starts its replacements for the database after the first test, which would keep the second one's data in memory.
 $jetpack_flow_hooks = array_map( static fn( $hook ) => clone $hook, $GLOBALS['wp_filter'] );
 foreach ( array( 'Options', 'Posts', 'PostMeta', 'Users', 'UserMeta' ) as $jetpack_flow_class ) {

@@ -11,6 +11,7 @@ use Automattic\Jetpack\Flow\Abilities\Flow_Abilities;
 use Automattic\Jetpack\Flow\Flow_Post_Type;
 use Automattic\Jetpack\Flow\Flow_Store;
 use Automattic\Jetpack\Flow\Run_Store;
+use Automattic\Jetpack\Flow\Scheduler;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use WorDBless\BaseTestCase;
@@ -156,30 +157,30 @@ class Schedules_Test extends BaseTestCase {
 		);
 		$this->assertTrue( $flow['enabled'], implode( ' ', array_column( $flow['missing'], 'message' ) ) );
 		$this->assertSame( $expect, $flow['trigger_config'][ Schedules::WEEKLY ] );
-		$this->assertSame( 'Monday 09:05', wp_date( 'l H:i', wp_next_scheduled( Schedules::HOOK, $args ) ) );
+		$this->assertSame( 'Monday 09:05', wp_date( 'l H:i', Scheduler::next( Schedules::HOOK, $args ) ) );
 
 		$input['trigger_config'][ Schedules::WEEKLY ] = array( 'weekday' => 'Friday' );
 		Flow_Store::save( $input, $flow['id'] );
-		$this->assertSame( 'Friday 00:00', wp_date( 'l H:i', wp_next_scheduled( Schedules::HOOK, $args ) ) );
+		$this->assertSame( 'Friday 00:00', wp_date( 'l H:i', Scheduler::next( Schedules::HOOK, $args ) ) );
 
-		// WordPress removes the event before running it.
-		wp_clear_scheduled_hook( Schedules::HOOK, $args );
+		// As if its time had come.
+		Scheduler::cancel( Schedules::HOOK, $args );
 		Schedules::run( ...$args );
 		$this->assertCount( 1, Run_Store::query( array( 'post_parent' => $flow['id'] ) ) );
-		$this->assertSame( 'Friday 00:00', wp_date( 'l H:i', wp_next_scheduled( Schedules::HOOK, $args ) ) );
+		$this->assertSame( 'Friday 00:00', wp_date( 'l H:i', Scheduler::next( Schedules::HOOK, $args ) ) );
 
 		// An event that is late must survive the hourly maintenance.
-		wp_clear_scheduled_hook( Schedules::HOOK, $args );
-		wp_schedule_single_event( time() - 60, Schedules::HOOK, $args );
+		Scheduler::cancel( Schedules::HOOK, $args );
+		Scheduler::once( time() - 60, Schedules::HOOK, $args );
 		Schedules::sync( Flow_Store::get( $flow['id'] ), true );
-		$this->assertLessThan( time(), wp_next_scheduled( Schedules::HOOK, $args ) );
+		$this->assertLessThan( time(), Scheduler::next( Schedules::HOOK, $args ) );
 
 		Flow_Store::set_enabled( $flow['id'], false );
-		$this->assertFalse( wp_next_scheduled( Schedules::HOOK, $args ) );
+		$this->assertFalse( Scheduler::next( Schedules::HOOK, $args ) );
 		Flow_Store::set_enabled( $flow['id'], true );
-		$this->assertNotFalse( wp_next_scheduled( Schedules::HOOK, $args ) );
+		$this->assertNotFalse( Scheduler::next( Schedules::HOOK, $args ) );
 		Flow_Store::delete( $flow['id'] );
-		$this->assertFalse( wp_next_scheduled( Schedules::HOOK, $args ) );
+		$this->assertFalse( Scheduler::next( Schedules::HOOK, $args ) );
 	}
 
 	/**
@@ -206,8 +207,8 @@ class Schedules_Test extends BaseTestCase {
 		$flow   = Flow_Store::save( $input );
 		$this->assertTrue( $flow['enabled'] );
 		$this->assertSame( array( Schedules::WEEKLY, $second ), $flow['triggers'] );
-		$this->assertSame( 'Monday', wp_date( 'l', wp_next_scheduled( Schedules::HOOK, array( $flow['id'], Schedules::WEEKLY ) ) ) );
-		$this->assertSame( 'Tuesday', wp_date( 'l', wp_next_scheduled( Schedules::HOOK, array( $flow['id'], $second ) ) ) );
+		$this->assertSame( 'Monday', wp_date( 'l', Scheduler::next( Schedules::HOOK, array( $flow['id'], Schedules::WEEKLY ) ) ) );
+		$this->assertSame( 'Tuesday', wp_date( 'l', Scheduler::next( Schedules::HOOK, array( $flow['id'], $second ) ) ) );
 		$this->assertCount( 1, Flow_Store::enabled_for( Schedules::WEEKLY ) );
 
 		Schedules::run( $flow['id'], $second );
@@ -216,7 +217,7 @@ class Schedules_Test extends BaseTestCase {
 
 		$input['triggers'] = array( Schedules::WEEKLY );
 		Flow_Store::save( $input, $flow['id'] );
-		$this->assertFalse( wp_next_scheduled( Schedules::HOOK, array( $flow['id'], $second ) ) );
+		$this->assertFalse( Scheduler::next( Schedules::HOOK, array( $flow['id'], $second ) ) );
 		Flow_Store::delete( $flow['id'] );
 	}
 

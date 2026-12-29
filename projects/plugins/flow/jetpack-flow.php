@@ -55,6 +55,9 @@ if ( is_readable( $jetpack_autoloader ) ) {
 	return;
 }
 
+// Must load before `plugins_loaded`, when the newest copy of all active plugins is chosen, WooCommerce's included.
+require_once JETPACK_FLOW_DIR . 'vendor/woocommerce/action-scheduler/action-scheduler.php';
+
 // Add a "Flow" link to the plugins page.
 add_filter(
 	'plugin_action_links_' . plugin_basename( __FILE__ ),

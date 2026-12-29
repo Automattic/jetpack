@@ -59,7 +59,7 @@ class Runner_Test extends BaseTestCase {
 		foreach ( Flow_Store::all() as $flow ) {
 			Flow_Store::delete( $flow['id'] );
 		}
-		wp_unschedule_hook( Runner::HOOK_RUN );
+		as_unschedule_all_actions( Runner::HOOK_RUN );
 
 		$this->owner = wp_insert_user(
 			array(
@@ -117,7 +117,7 @@ class Runner_Test extends BaseTestCase {
 	/**
 	 * The visitor's request must only queue; the work happens later, without anyone's permissions.
 	 */
-	public function test_fire_queues_and_cron_runs_as_no_user() {
+	public function test_fire_queues_and_runs_as_no_user() {
 		$this->flow( array( array( 'type' => 'probe' ) ) );
 
 		Engine::fire( 'schedule_daily', array( 'name' => 'Ann \\ "x"' ) );
@@ -125,7 +125,7 @@ class Runner_Test extends BaseTestCase {
 		$this->assertSame( array(), $this->calls );
 		$run = Run_Store::query()[0];
 		$this->assertSame( Run_Store::QUEUED, $run['status'] );
-		$this->assertNotFalse( wp_next_scheduled( Runner::HOOK_RUN, array( $run['id'] ) ) );
+		$this->assertNotFalse( Scheduler::next( Runner::HOOK_RUN, array( $run['id'] ) ) );
 
 		Runner::run( $run['id'] );
 		Runner::run( $run['id'] );
@@ -189,11 +189,11 @@ class Runner_Test extends BaseTestCase {
 		$flow          = $this->flow( array( array( 'type' => 'probe' ), array( 'type' => 'probe' ) ) );
 		$this->results = array( true, new \WP_Error( 'http_error', 'Busy', array( 'remote_status' => 503 ) ) );
 		$run_id        = Runner::queue( $flow, 'schedule_daily', array() );
-		wp_unschedule_hook( Runner::HOOK_RUN );
+		as_unschedule_all_actions( Runner::HOOK_RUN );
 
 		Runner::run( $run_id );
 		$this->assertSame( Run_Store::QUEUED, Run_Store::get( $run_id )['status'] );
-		$this->assertGreaterThan( time() + 30, wp_next_scheduled( Runner::HOOK_RUN, array( $run_id ) ) );
+		$this->assertGreaterThan( time() + 30, Scheduler::next( Runner::HOOK_RUN, array( $run_id ) ) );
 
 		Runner::run( $run_id );
 		$this->assertCount( 3, $this->calls );
@@ -365,7 +365,7 @@ class Runner_Test extends BaseTestCase {
 		foreach ( array( 'dead', 'lost', 'old', 'active' ) as $name ) {
 			$ids[ $name ] = Runner::queue( $flow, 'schedule_daily', array() );
 		}
-		wp_unschedule_hook( Runner::HOOK_RUN );
+		as_unschedule_all_actions( Runner::HOOK_RUN );
 		$age = static function ( $id, $status, $seconds ) use ( $wpdb ) {
 			$wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 				$wpdb->posts,
@@ -385,7 +385,7 @@ class Runner_Test extends BaseTestCase {
 		Runner::maintain();
 
 		$this->assertSame( Run_Store::FAILED, Run_Store::get( $ids['dead'] )['status'] );
-		$this->assertNotFalse( wp_next_scheduled( Runner::HOOK_RUN, array( $ids['lost'] ) ) );
+		$this->assertNotFalse( Scheduler::next( Runner::HOOK_RUN, array( $ids['lost'] ) ) );
 		$this->assertNull( Run_Store::get( $ids['old'] ) );
 		$this->assertSame( Run_Store::RUNNING, Run_Store::get( $ids['active'] )['status'] );
 	}
@@ -414,14 +414,14 @@ class Runner_Test extends BaseTestCase {
 	 */
 	public function test_wait_pauses_the_run() {
 		$run_id = Runner::queue( $this->waiting_flow( '30', 'minutes' ), 'schedule_daily', array( 'email' => 'ann@example.com' ) );
-		wp_unschedule_hook( Runner::HOOK_RUN );
+		as_unschedule_all_actions( Runner::HOOK_RUN );
 		Runner::run( $run_id );
 
 		$run = Run_Store::get( $run_id );
 		$this->assertSame( Run_Store::WAITING, $run['status'] );
 		$this->assertSame( array( 'waiting' ), array_column( $run['data']['log'], 'status' ) );
 		$this->assertSame( array(), $this->calls );
-		$this->assertEqualsWithDelta( time() + 30 * MINUTE_IN_SECONDS, wp_next_scheduled( Runner::HOOK_RUN, array( $run_id ) ), 5 );
+		$this->assertEqualsWithDelta( time() + 30 * MINUTE_IN_SECONDS, Scheduler::next( Runner::HOOK_RUN, array( $run_id ) ), 5 );
 
 		Runner::run( $run_id );
 
@@ -558,14 +558,16 @@ class Runner_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Long waits stay out of WP-Cron until maintenance finds that they are nearly over, or already are.
+	 * A long wait must be planned right away, and maintenance must replace its job when that was lost.
 	 */
-	public function test_maintenance_plans_long_waits() {
+	public function test_maintenance_replaces_lost_waits() {
 		$run_id = Runner::queue( $this->waiting_flow( '7', 'days' ), 'schedule_daily', array() );
-		wp_unschedule_hook( Runner::HOOK_RUN );
+		as_unschedule_all_actions( Runner::HOOK_RUN );
 		Runner::run( $run_id );
-		$next = static fn() => wp_next_scheduled( Runner::HOOK_RUN, array( $run_id ) );
+		$next = static fn() => Scheduler::next( Runner::HOOK_RUN, array( $run_id ) );
+		$this->assertEqualsWithDelta( time() + WEEK_IN_SECONDS, $next(), 5 );
 
+		as_unschedule_all_actions( Runner::HOOK_RUN );
 		Runner::maintain();
 		$this->assertFalse( $next() );
 		$this->assertSame( Run_Store::WAITING, Run_Store::get( $run_id )['status'] );
@@ -575,7 +577,7 @@ class Runner_Test extends BaseTestCase {
 		Runner::maintain();
 		$this->assertSame( $soon, $next() );
 
-		wp_unschedule_hook( Runner::HOOK_RUN );
+		as_unschedule_all_actions( Runner::HOOK_RUN );
 		Run_Store::move( $run_id, Run_Store::WAITING, Run_Store::WAITING, time() - DAY_IN_SECONDS );
 		Runner::maintain();
 		$this->assertEqualsWithDelta( time(), $next(), 5 );

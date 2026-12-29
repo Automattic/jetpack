@@ -66,16 +66,12 @@ class Flow {
 	}
 
 	/**
-	 * Remove Flow's cron events. Queued runs stay saved and resume if Flow is activated again.
+	 * Cancel Flow's jobs. Queued runs stay saved and resume if Flow is activated again.
 	 *
 	 * @return void
 	 */
 	public static function deactivate() {
-		wp_unschedule_hook( Triggers\Schedules::HOOK );
-		wp_unschedule_hook( Runner::HOOK_RUN );
-		wp_unschedule_hook( Runner::HOOK_MAINTENANCE );
-		wp_unschedule_hook( Triggers\Hook_Scanner::HOOK_SCAN );
-		wp_unschedule_hook( Triggers\Jetpack_Checks::HOOK );
+		Scheduler::cancel_all();
 	}
 
 	/**
@@ -108,7 +104,10 @@ class Flow {
 	 */
 	private static function delete_data() {
 		global $wpdb;
+		// A site of a network that nobody visited while Action Scheduler was there has no tables for it.
+		$suppressed = $wpdb->suppress_errors();
 		self::deactivate();
+		$wpdb->suppress_errors( $suppressed );
 
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery -- There can be too many runs to delete one by one in a request.
 		foreach ( array( Connections\Connection_Store::POST_TYPE, Flow_Post_Type::POST_TYPE, Run_Store::POST_TYPE ) as $post_type ) {

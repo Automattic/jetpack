@@ -118,7 +118,7 @@ class Flow_Test extends BaseTestCase {
 		update_post_meta( 999999, Flow_Post_Type::META_COLLECTED, array( 'x' => 1 ) ); // Its flow is gone.
 		update_option( Triggers\Jetpack_Payments::OPTION, array( 'ann@example.com' ), false );
 		set_transient( 'jetpack_flow_hooks_x', array( 'a' ), HOUR_IN_SECONDS );
-		wp_schedule_single_event( time() + 60, Triggers\Jetpack_Checks::HOOK );
+		Scheduler::once( time() + 60, Triggers\Jetpack_Checks::HOOK );
 
 		$post = wp_insert_post(
 			array(
@@ -128,14 +128,23 @@ class Flow_Test extends BaseTestCase {
 		);
 		update_option( 'jetpack_flowers', 'kept' );
 		set_transient( 'other', 'kept', HOUR_IN_SECONDS );
-		wp_schedule_single_event( time() + 60, 'other_task' );
+		as_schedule_single_action( time() + 60, 'other_task', array(), 'other-plugin' );
 
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery
 		$count = static fn() => array(
 			(int) $wpdb->get_var( "SELECT COUNT(*) FROM $wpdb->posts WHERE post_type LIKE 'jetpack_flow%'" ),
 			(int) $wpdb->get_var( "SELECT COUNT(*) FROM $wpdb->postmeta WHERE meta_key LIKE '%jetpack_flow%'" ),
 			(int) $wpdb->get_var( "SELECT COUNT(*) FROM $wpdb->options WHERE option_name LIKE '%jetpack_flow%' AND option_name <> 'jetpack_flowers'" ),
-			count( preg_grep( '/^jetpack_flow/', array_merge( ...array_map( 'array_keys', array_filter( array_values( _get_cron_array() ), 'is_array' ) ) ) ) ),
+			count(
+				as_get_scheduled_actions(
+					array(
+						'group'    => Scheduler::GROUP,
+						'status'   => 'pending',
+						'per_page' => -1,
+					),
+					'ids'
+				)
+			),
 		);
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery
 		foreach ( $count() as $before ) {
@@ -150,7 +159,7 @@ class Flow_Test extends BaseTestCase {
 		$this->assertSame( '1', get_post_meta( $post, 'kept', true ) );
 		$this->assertSame( 'kept', get_option( 'jetpack_flowers' ) );
 		$this->assertSame( 'kept', get_transient( 'other' ) );
-		$this->assertNotFalse( wp_next_scheduled( 'other_task' ) );
+		$this->assertNotFalse( as_next_scheduled_action( 'other_task' ) );
 	}
 
 	/**

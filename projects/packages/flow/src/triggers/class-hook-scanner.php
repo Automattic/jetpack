@@ -7,6 +7,8 @@
 
 namespace Automattic\Jetpack\Flow\Triggers;
 
+use Automattic\Jetpack\Flow\Scheduler;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
@@ -32,7 +34,7 @@ class Hook_Scanner {
 	const TIME_LIMIT = 15;
 
 	/**
-	 * Cron event that finishes what a search had no time for.
+	 * Job that finishes what a search had no time for.
 	 */
 	const HOOK_SCAN = 'jetpack_flow_scan_hooks';
 
@@ -136,8 +138,8 @@ class Hook_Scanner {
 				$found = $scan['hooks'];
 				if ( $scan['complete'] ) {
 					self::save( $id, $source, $found );
-				} elseif ( ! wp_next_scheduled( self::HOOK_SCAN ) ) {
-					wp_schedule_single_event( time(), self::HOOK_SCAN );
+				} elseif ( ! Scheduler::next( self::HOOK_SCAN ) ) {
+					Scheduler::once( time(), self::HOOK_SCAN );
 				}
 			}
 			foreach ( $found as $hook ) {

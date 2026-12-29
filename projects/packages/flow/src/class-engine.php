@@ -121,7 +121,6 @@ class Engine {
 		add_filter( 'set_site_transient_update_core', array( __CLASS__, 'detect_core_update' ) );
 
 		add_action( 'jetpack_flow_event', array( __CLASS__, 'fire' ), 10, 2 );
-		Runner::schedule();
 	}
 
 	/**

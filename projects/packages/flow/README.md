@@ -12,12 +12,12 @@ Add your own with the `jetpack_flow_triggers` and `jetpack_flow_actions` filters
 
 ## Runs
 
-A trigger only saves a run (`Run_Store`) and schedules it; `Runner` executes it through WP-Cron.
+A trigger only saves a run (`Run_Store`) and schedules it; `Runner` executes it through Action Scheduler.
 
 - Steps run as no user, with HTML filtering on because payloads carry visitors' text. Only the actions in `Engine::AS_OWNER` run as the person who last saved the flow, who is also the author of posts and media that steps create.
 - There is no step that runs any ability, because it would need the owner's permissions. Add a step with its own fields instead.
 - Managing flows needs `manage_options`. Each action also needs the capability for doing the same by hand, such as `edit_posts` for a draft (`Permissions`). The person who last saved the flow must have it, both to switch the flow on and on every run. An action added with a filter can name one as `capability`.
-- A "Wait" step saves the run as `flow-waiting`, with the time it goes on as its modified date. Waits over two hours get their cron event from the hourly maintenance. The run then goes on with the steps it started with, or is cancelled if the flow is off by then. A step that collects before a wait counts as done, even if a later step fails.
+- A "Wait" step saves the run as `flow-waiting`, with the time it goes on as its modified date. The run then goes on with the steps it started with, or is cancelled if the flow is off by then. A step that collects before a wait counts as done, even if a later step fails.
 - After a wait, the values that `Engine::details()` gives, such as those of a WooCommerce order, are read again. A `continue_if` step before the wait that used one of them must still hold, or the run ends there. `order_status` and `later_orders` tell whether the order was kept and whether the customer has ordered again.
 - The first failure stops the run. Network errors, rate limits and server errors are retried after 1, 5 and 30 minutes. A request that timed out may have been received, so a retry can repeat it.
 - A flow never starts itself, directly or through other flows.
@@ -27,6 +27,15 @@ A trigger only saves a run (`Run_Store`) and schedules it; `Runner` executes it 
 - Runs are kept for 30 days after they end. `Run_Store::search()` filters them for the Log tab (`/wp-json/jetpack-flow/v1/runs`) and for AI apps (`jetpack-flow/get-runs`).
 
 Actions report a temporary failure by returning a `WP_Error` whose data has the service's HTTP status in `remote_status`. Add triggers before `init` runs.
+
+## Background jobs
+
+All background work goes through `Scheduler`, a small layer over [Action Scheduler](https://actionscheduler.org). Its jobs are listed in Tools → Scheduled Actions, in the group `jetpack-flow`.
+
+- The plugin that ships this package must load `vendor/woocommerce/action-scheduler/action-scheduler.php` from its main file. Autoloaders do not load it, and after `plugins_loaded` it is too late to take part in choosing a version.
+- WooCommerce and others ship it too. All copies register, and only the newest one runs, with one set of tables and one queue for everybody. So the copy that runs may not be ours: use only its public `as_*` functions, and only through `Scheduler`.
+- Never delete its tables or other plugins' jobs. `Scheduler::cancel_all()` cancels only our group.
+- Action Scheduler works through its queue every minute, and starts sooner only in wp-admin. `Scheduler::start_queue()` starts it right after any request that queued a run.
 
 ## Saved flows
 
@@ -46,7 +55,7 @@ A "Collect items" step (`Items::collect()`) selects posts, comments, form respon
 
 ## Schedules
 
-`Triggers\Schedules` keeps one cron event per scheduled flow, at its next time in the site's timezone. A flow stores the settings of its triggers in `trigger_config`, by trigger ID. A flow that starts at several times has the same schedule again with a number, such as `schedule_weekly-2`; look triggers up with `Catalog::trigger()`, which knows them. The hourly maintenance plans events again when one was lost or the timezone changed.
+`Triggers\Schedules` keeps one job per scheduled flow, at its next time in the site's timezone. A flow stores the settings of its triggers in `trigger_config`, by trigger ID. A flow that starts at several times has the same schedule again with a number, such as `schedule_weekly-2`; look triggers up with `Catalog::trigger()`, which knows them. The hourly maintenance plans jobs again when one was lost or the timezone changed.
 
 ## Jetpack events the site is not told about
 
@@ -64,7 +73,7 @@ Checkout for Jetpack's payment blocks happens on WordPress.com, so the site gets
 
 `POST /wp-json/jetpack-flow/v1/triggers` with a `description`, such as "Ninja Forms form submitted", adds any hook on the site as a trigger. The planner does the same when no built-in trigger fits.
 
-1. `Hook_Scanner` reads the PHP of active plugins, the theme and WordPress, and ranks the hooks it finds. It follows plugins' own wrappers, such as `gf_do_action()`, and adds `publish_{type}` for content types the description names, which starts a flow on publishing but not on later edits. No AI; results are cached per version. One search reads code for at most 15 seconds, and WP-Cron finishes the rest.
+1. `Hook_Scanner` reads the PHP of active plugins, the theme and WordPress, and ranks the hooks it finds. It follows plugins' own wrappers, such as `gf_do_action()`, and adds `publish_{type}` for content types the description names, which starts a flow on publishing but not on later edits. No AI; results are cached per version. One search reads code for at most 15 seconds, and a background job finishes the rest.
 2. Core's AI client picks one from about 30 candidates. A hook that is not in the code is refused. Pass `hook` to choose without AI; responses list `alternatives`.
 3. `Payload` flattens whatever the hook passes, plus the submitted request, into tokens. Passwords, nonces, keys and card numbers are left out.
 4. `Normalizer` fills the standard tokens that the steps use: `email`, `phone`, `name`, `first_name`, `last_name`, `title`, `content`, `url`, `amount` and `all_fields`. Rules come first, and split a full name into first and last name. AI gets the field names and kinds of value, not the values, once per shape of data; the mapping is saved. It reads the text itself only when a value is buried in it.
