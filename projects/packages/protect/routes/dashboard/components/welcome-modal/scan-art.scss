@@ -1,68 +1,82 @@
 // Jetpack green, as SafeShield draws it; no design token holds this color.
 $green: #069e08;
-$edge: rgba(6, 158, 8, 0.35);
-$trail: rgba(6, 158, 8, 0);
+$start: 0.3s;
 
-// Runs once when the page opens: the sweep turns, each target gets a check.
+// Runs once when the page opens: the sweep moves down the list,
+// and each target gets a check.
 .jp-protect-scan-art {
-	position: relative;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	inline-size: 200px;
-	block-size: 200px;
-	color: var(--wpds-color-foreground-content-neutral);
 
-	&__ring {
-		position: absolute;
-		inset: 0;
-		border: 1px solid rgba(6, 158, 8, 0.3);
-		border-radius: 50%;
-
-		&.is-inner {
-			inset: 45px;
-		}
+	// Level with the middle of the list.
+	.jp-protect-welcome__raised {
+		inset-block-start: 43%;
+		inset-inline-end: 7%;
+		flex-direction: column;
+		gap: 9%;
 	}
 
-	// The bright edge leads at 12 o'clock and the trail fades behind it.
+	// As wide as the tiles below, which centers the logo over them.
+	.jp-protect-welcome__title-bar svg {
+		inline-size: 32px;
+	}
+
+	&__list {
+		flex: 0 0 66%;
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		// Hides the sweep above the list; the last check may hang below it.
+		clip-path: inset(0 0 -8px);
+	}
+
+	// Passes behind the rows: the bright edge leads and the trail fades above it.
 	&__sweep {
 		position: absolute;
 		inset: 0;
-		border-radius: 50%;
-		background: conic-gradient(from -90deg, $trail 0deg, $edge 90deg, transparent 90deg);
-		mask: radial-gradient(circle, transparent 36px, #000 37px);
+		background: linear-gradient(to top, rgba(6, 158, 8, 0.24), transparent 48px);
 		opacity: 0;
-		animation: jp-protect-scan-sweep var(--jp-protect-sweep) linear 0.3s 1 both;
+		animation: jp-protect-scan-sweep var(--jp-protect-sweep) linear $start 1 both;
 	}
 
-	&__blip {
-		position: absolute;
-		inset-block-start: 50%;
-		inset-inline-start: 50%;
+	&__row {
+		flex: 1;
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: var(--wpds-dimension-gap-md);
+		padding-inline: var(--wpds-dimension-padding-xl);
+		border-block-start:
+			var(--wpds-border-width-xs) solid
+			var(--wpds-color-stroke-surface-neutral);
+	}
+
+	&__text {
+		display: flex;
+		flex-direction: column;
+		gap: var(--wpds-dimension-gap-sm);
+	}
+
+	&__tile {
+		position: relative;
+		// Keeps the check above the next row's divider on small phones.
+		z-index: 1;
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		inline-size: 36px;
-		block-size: 36px;
-		margin: -18px;
-		border-radius: 50%;
-		background: var(--wpds-color-background-surface-neutral-strong);
-		box-shadow: 0 4px 12px rgba(0, 48, 16, 0.12);
-		transform:
-			rotate(var(--jp-protect-angle)) translate(80px)
-			rotate(calc(-1 * var(--jp-protect-angle)));
-		animation: jp-protect-scan-ping 0.8s ease-out calc(0.3s + var(--jp-protect-delay)) 1;
+		inline-size: 32px;
+		block-size: 32px;
+		border-radius: var(--wpds-border-radius-md);
+		background: var(--wpds-color-background-surface-neutral-weak);
 	}
 
 	&__check {
 		position: absolute;
-		inset-block-start: -4px;
+		inset-block-end: -4px;
 		inset-inline-end: -4px;
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		inline-size: 18px;
-		block-size: 18px;
+		inline-size: 16px;
+		block-size: 16px;
 		border-radius: 50%;
 		background: $green;
 		box-shadow: 0 0 0 2px var(--wpds-color-background-surface-neutral-strong);
@@ -73,7 +87,27 @@ $trail: rgba(6, 158, 8, 0);
 		// The overshoot makes the check pop; no motion token has one.
 		animation:
 			jp-protect-scan-pop var(--wpds-motion-duration-xl)
-			cubic-bezier(0.34, 1.56, 0.64, 1) calc(0.45s + var(--jp-protect-delay)) 1 both;
+			cubic-bezier(0.34, 1.56, 0.64, 1) calc(#{$start} + var(--jp-protect-delay)) 1 both;
+	}
+
+	&__shield {
+		inline-size: 44%;
+		block-size: auto;
+	}
+
+	&__bar {
+		inline-size: 56%;
+		block-size: 5px;
+		border-radius: 999px;
+		overflow: hidden;
+		background: var(--wpds-color-background-track-neutral);
+	}
+
+	&__progress {
+		display: block;
+		block-size: 100%;
+		background: $green;
+		animation: jp-protect-scan-progress var(--jp-protect-sweep) linear $start 1 both;
 	}
 
 	@media ( prefers-reduced-motion: reduce ) {
@@ -82,8 +116,8 @@ $trail: rgba(6, 158, 8, 0);
 			display: none;
 		}
 
-		&__blip,
-		&__check {
+		&__check,
+		&__progress {
 			animation: none;
 		}
 	}
@@ -91,36 +125,29 @@ $trail: rgba(6, 158, 8, 0);
 
 @keyframes jp-protect-scan-sweep {
 
-	0% {
+	from {
 		opacity: 1;
-		transform: rotate(0);
+		transform: translateY(-100%);
 	}
 
-	90% {
+	92% {
 		opacity: 1;
-		transform: rotate(0.9turn);
 	}
 
-	100% {
+	to {
 		opacity: 0;
-		transform: rotate(1turn);
+		transform: translateY(0);
 	}
 }
 
-@keyframes jp-protect-scan-ping {
+@keyframes jp-protect-scan-progress {
 
-	0% {
-		box-shadow: 0 0 0 0 rgba(6, 158, 8, 0.5);
-		color: $green;
+	from {
+		inline-size: 0;
 	}
 
-	60% {
-		box-shadow: 0 0 0 14px rgba(6, 158, 8, 0);
-		color: $green;
-	}
-
-	100% {
-		box-shadow: 0 4px 12px rgba(0, 48, 16, 0.12);
+	to {
+		inline-size: 100%;
 	}
 }
 
