@@ -356,6 +356,7 @@ describe( 'Likes queue handler master iframe handshake', () => {
 
 			expect( items[ 0 ].querySelector( 'img' ) ).toHaveAttribute( 'srcset', srcset );
 			expect( items[ 1 ].querySelector( 'img' ) ).not.toHaveAttribute( 'srcset' );
+			expect( items[ 1 ].querySelector( 'img' ) ).toHaveAttribute( 'loading', 'lazy' );
 		} );
 
 		it( 'does not link a default-avatar liker who has no site', () => {
