@@ -1,12 +1,12 @@
 import { CONNECTION_FROM } from '@automattic/jetpack-connection/connection-from';
 import { getUserConnectionUrl } from '@automattic/jetpack-connection/get-user-connection-url';
+import { formatNumber } from '@automattic/number-formatters';
 import apiFetch from '@wordpress/api-fetch';
 import { getSettings, gmdateI18n } from '@wordpress/date';
 import { useCallback, useEffect, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { Badge, Button, Link, Skeleton, Stack, Text, Tooltip, VisuallyHidden } from '@wordpress/ui';
 import { CardRow, ProtectCard, SettingsErrorRow, UnavailableCard } from '../../components/card';
-import formatNumber from '../../components/format-number';
 import TabLink from '../../components/tab-link';
 import isModuleActive from '../../data/is-module-active';
 import { recordEvent } from '../../data/tracks';
@@ -26,7 +26,9 @@ const onConnect = () =>
 		from: CONNECT_FROM,
 		use_beacon: true,
 	} );
-const PERCENT = { style: 'percent', maximumFractionDigits: 3 } as const;
+const PERCENT = {
+	numberFormatOptions: { style: 'percent', maximumFractionDigits: 3 },
+} as const;
 
 /** Opens the Settings tab at this section's card. */
 const SETTINGS_PARAMS = { section: 'monitor' };
