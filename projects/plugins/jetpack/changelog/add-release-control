@@ -1,0 +1,4 @@
+Significance: minor
+Type: enhancement
+
+General: Turn off a Jetpack feature that crashes the site, and allow a faulty release to be switched off or rolled back without an update.

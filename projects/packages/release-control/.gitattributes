@@ -1,0 +1,3 @@
+# Files not needed in the production build.
+# (see also entries in the monorepo root .gitattributes)
+/sign.php    production-exclude
