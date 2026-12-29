@@ -11,7 +11,7 @@ import {
 } from '@jetpack-premium-analytics/externals';
 import { useTrackEvent } from '@jetpack-premium-analytics/widgets-toolkit';
 import { useDispatch } from '@wordpress/data';
-import { useCallback, useMemo, useState } from '@wordpress/element';
+import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { reloadPage } from './reload-page';
 import { getFields } from './settings-form-fields';
@@ -119,6 +119,20 @@ export function SettingsForm(): JSX.Element | null {
 		() => getFields( roles ?? [] ).map( field => ( { ...field, isDisabled: isReloading } ) ),
 		[ roles, isReloading ]
 	);
+	// The browser drops focus from a control it disables, so give it back once a refused save unlocks the form.
+	const formRef = useRef< HTMLDivElement >( null );
+	const lockedFocus = useRef< HTMLElement | null >( null );
+	useEffect( () => {
+		const control = lockedFocus.current;
+		if ( isReloading || ! control ) {
+			return;
+		}
+		lockedFocus.current = null;
+		const { activeElement, body } = control.ownerDocument;
+		if ( ! activeElement || activeElement === body ) {
+			control.focus();
+		}
+	}, [ isReloading ] );
 	const cardGroups = useMemo( () => getCardGroups( offered ), [ offered ] );
 	const offeredSettings = useMemo(
 		() => cardGroups.flatMap( group => group.children ),
@@ -137,6 +151,9 @@ export function SettingsForm(): JSX.Element | null {
 		async ( edits: Partial< StatsSettings > ) => {
 			const reloads = 'ai_tab' in edits;
 			if ( reloads ) {
+				const focused = formRef.current?.ownerDocument.activeElement;
+				lockedFocus.current =
+					focused instanceof HTMLElement && formRef.current?.contains( focused ) ? focused : null;
 				setIsReloading( true );
 			}
 			try {
@@ -178,7 +195,9 @@ export function SettingsForm(): JSX.Element | null {
 
 	if ( settings ) {
 		return (
-			<DataForm data={ settings } fields={ fields } form={ formLayout } onChange={ onChange } />
+			<div ref={ formRef }>
+				<DataForm data={ settings } fields={ fields } form={ formLayout } onChange={ onChange } />
+			</div>
 		);
 	}
 
