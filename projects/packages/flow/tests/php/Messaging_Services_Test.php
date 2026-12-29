@@ -240,6 +240,31 @@ class Messaging_Services_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Twilio needs a Messaging Service to shorten links, and only shortens when asked to.
+	 */
+	public function test_twilio_shortens_links() {
+		$this->answers['Messages.json'] = array( 201, array() );
+
+		$twilio  = Integrations::get( 'twilio' );
+		$service = 'MG' . str_repeat( 'a', 32 );
+		$send    = static fn( $from, $shorten ) => $twilio->run(
+			'twilio_send_sms',
+			array(
+				'to'            => '+358401234567',
+				'message'       => 'https://shop.example/a-long-address',
+				'shorten_links' => $shorten,
+			),
+			array( 'from' => $from ) + self::fields( 'twilio' )
+		);
+
+		$this->assertTrue( $send( $service, 'yes' ) );
+		$this->assertSame( 'true', end( $this->requests )[1]['body']['ShortenUrls'] );
+		$this->assertTrue( $send( $service, 'no' ) );
+		$this->assertArrayNotHasKey( 'ShortenUrls', end( $this->requests )[1]['body'] );
+		$this->assertSame( 'no_messaging_service', $send( '+15550100000', 'yes' )->get_error_code() );
+	}
+
+	/**
 	 * The keys can be right and the sender still unusable.
 	 */
 	public function test_twilio_checks_the_sender() {

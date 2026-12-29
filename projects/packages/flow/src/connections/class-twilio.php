@@ -102,6 +102,25 @@ class Twilio extends Integration {
 						'type'     => 'textarea',
 						'required' => true,
 					),
+					array(
+						'name'     => 'shorten_links',
+						'label'    => __( 'Shorten links', 'jetpack-flow-pkg' ),
+						'type'     => 'select',
+						'default'  => 'no',
+						'fixed'    => true,
+						'required' => false,
+						'help'     => __( 'Twilio makes links to any site short, on your own domain, and may charge for it. Send from a Messaging Service and set up its link shortening domain in Twilio first. Short links work for 90 days.', 'jetpack-flow-pkg' ),
+						'options'  => array(
+							array(
+								'value' => 'no',
+								'label' => __( 'No', 'jetpack-flow-pkg' ),
+							),
+							array(
+								'value' => 'yes',
+								'label' => __( 'Yes', 'jetpack-flow-pkg' ),
+							),
+						),
+					),
 				),
 			),
 		);
@@ -198,14 +217,17 @@ class Twilio extends Integration {
 		if ( mb_strlen( $text ) > self::MAX_LENGTH ) {
 			$text = mb_substr( $text, 0, self::MAX_LENGTH ) . '…';
 		}
-		$result = $this->request(
-			$credentials,
-			'/Messages.json',
-			array(
-				'To'   => $to,
-				'Body' => $text,
-			) + self::sender( $credentials['from'] )
-		);
+		$body = array(
+			'To'   => $to,
+			'Body' => $text,
+		) + self::sender( $credentials['from'] );
+		if ( 'yes' === ( $config['shorten_links'] ?? '' ) ) {
+			if ( ! isset( $body['MessagingServiceSid'] ) ) {
+				return new \WP_Error( 'no_messaging_service', __( 'Twilio only shortens links sent from a Messaging Service. Connect Twilio with a Messaging Service SID, or turn off “Shorten links” in this step.', 'jetpack-flow-pkg' ) );
+			}
+			$body['ShortenUrls'] = 'true';
+		}
+		$result = $this->request( $credentials, '/Messages.json', $body );
 		return is_wp_error( $result ) ? $result : true;
 	}
 

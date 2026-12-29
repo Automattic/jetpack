@@ -67,7 +67,7 @@ A "Pick a post" step (`Post_Picker`) gives one published post to the steps after
 
 ## Shortening links
 
-A "Shorten URLs" step (`Integrations\Short_Links`) gives `{{short_text}}`: the text with wp.me links in place of links to this site's own posts, pages and homepage. A wp.me link holds only the IDs of a site and a post, so other links, and those with a campaign or an anchor, stay as they are. It needs Jetpack, connected, with its WP.me Shortlinks module on, and is only offered where Jetpack is installed. The chat sets up what is missing, in this order: it activates Jetpack, connects the site and turns on the module. An action asks for that with `setup` (`connection` or `module`) and `module` next to `available`.
+A "Shorten URLs" step (`Integrations\Short_Links`) gives `{{short_text}}`: the text with wp.me links in place of links to this site's own posts, pages and homepage. A wp.me link holds only the IDs of a site and a post, so other links, and those with a campaign or an anchor, stay as they are. It needs Jetpack, connected, with its WP.me Shortlinks module on, and is only offered where Jetpack is installed. The chat sets up what is missing, in this order: it activates Jetpack, connects the site and turns on the module. To shorten links to any site in an SMS, the Twilio step has its own "Shorten links" setting instead. An action asks for that with `setup` (`connection` or `module`) and `module` next to `available`.
 
 ## Schedules
 
