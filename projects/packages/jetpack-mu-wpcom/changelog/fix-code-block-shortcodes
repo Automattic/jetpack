@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Code Block: Prevent shortcodes in code examples from running on the front end.

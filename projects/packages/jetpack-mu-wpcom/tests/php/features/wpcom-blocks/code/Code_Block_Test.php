@@ -60,4 +60,22 @@ class Code_Block_Test extends \WorDBless\BaseTestCase {
 		);
 		$this->assertStringContainsString( 'show-line-numbers wrap-lines', $html );
 	}
+
+	/**
+	 * Shortcode examples in a code block must render as text, not run.
+	 */
+	public function test_render_block_encodes_shortcode_openers() {
+		$html = Code_Block::render_block(
+			array(
+				'tokenizedLines' => array(
+					array( array( 'W2dyYXZhdGFyIGVtYWlsPSJoZWxsb0BleGFtcGxlLmNvbSIgc2l6ZT0iMTI4Il0=' ) ),
+				),
+				'language'       => '',
+				'showCopyButton' => true,
+			),
+			'<pre class="wp-block-code"><code>[gravatar email="hello@example.com" size="128"]</code></pre>'
+		);
+		$this->assertStringNotContainsString( '[gravatar', $html );
+		$this->assertStringContainsString( '&#091;gravatar', $html );
+	}
 }
