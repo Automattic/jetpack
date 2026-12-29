@@ -3,9 +3,9 @@
  * Post Like From Email
  *
  * Handles Like-button clicks originating from post-notification emails on
- * Atomic/WoW sites by proxying the request to the wpcom/v2/email-like endpoint
- * (which validates the HMAC and records the like server-side), then redirecting
- * the visitor to the post permalink.
+ * Atomic/WoW sites. Opening the link renders the post with a script that sends
+ * the same URL back as a POST; only that POST is proxied to the wpcom/v2/email-like
+ * endpoint (which validates the HMAC and records the like server-side).
  *
  * @package automattic/jetpack-mu-wpcom
  */
@@ -15,10 +15,10 @@
 use Automattic\Jetpack\Connection\Client;
 
 /**
- * Detect a like-from-email request, forward it to wpcom, and redirect to the post.
+ * Detect a like-from-email request; on POST, forward it to wpcom and redirect to the post.
  *
- * The response body from the wpcom endpoint is intentionally ignored — the visitor
- * always lands on the post permalink.
+ * Any other method renders the post and prints the script that sends the POST.
+ * The response body from the wpcom endpoint is intentionally ignored.
  *
  * @return void
  */
@@ -34,6 +34,13 @@ function wpcom_handle_post_like_from_email() {
 	// On wpcom, the like is already handled at the same priority — bail to avoid
 	// double-firing if jetpack-mu-wpcom is loaded inside wpcom.
 	if ( defined( 'IS_WPCOM' ) && IS_WPCOM ) {
+		return;
+	}
+
+	// Opening a link must not save a like, so the page sends it as a POST once it loads.
+	if ( ! isset( $_SERVER['REQUEST_METHOD'] ) || 'POST' !== $_SERVER['REQUEST_METHOD'] ) {
+		// First in the head, so that no other script sees the signed URL.
+		add_action( 'wp_head', 'wpcom_print_post_like_from_email_script', PHP_INT_MIN );
 		return;
 	}
 
@@ -79,3 +86,23 @@ function wpcom_handle_post_like_from_email() {
 	exit;
 }
 add_action( 'template_redirect', 'wpcom_handle_post_like_from_email', 1 );
+
+/**
+ * Print the script that sends the like as a POST and strips the like parameters from the address bar.
+ *
+ * @return void
+ */
+function wpcom_print_post_like_from_email_script() {
+	wp_print_inline_script_tag(
+		<<<'JS'
+( function () {
+	var url = new URL( window.location.href );
+	window.fetch( url.href, { method: 'POST', redirect: 'manual', keepalive: true } ).catch( function () {} );
+	[ 'like', 'postid', 'like_actor', 'like_hmac', 'source' ].forEach( function ( name ) {
+		url.searchParams.delete( name );
+	} );
+	window.history.replaceState( null, '', url.href );
+} )();
+JS
+	);
+}
