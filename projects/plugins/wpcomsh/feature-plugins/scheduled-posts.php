@@ -6,27 +6,6 @@
  */
 
 /**
- * Returns the uncached `doing_cron` transient value.
- *
- * @return mixed Value of the `doing_cron` transient, or null/false when unlocked.
- */
-function wpcomsh_get_cron_lock() {
-	global $wpdb;
-
-	if ( wp_using_ext_object_cache() ) {
-		return wp_cache_get( 'doing_cron', 'transient', true );
-	}
-
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-	return $wpdb->get_var(
-		$wpdb->prepare(
-			"SELECT option_value FROM {$wpdb->options} WHERE option_name = %s LIMIT 1",
-			'_transient_doing_cron'
-		)
-	);
-}
-
-/**
  * Refreshes the in-process `cron` option cache without clearing external caches for other workers.
  *
  * @return void
@@ -96,18 +75,25 @@ function wpcomsh_repair_scheduled_posts() {
  * @return void
  */
 function wpcomsh_maybe_repair_scheduled_posts() {
-	if ( ! wp_doing_cron() || wpcomsh_get_cron_lock() ) {
+	if ( ! wp_doing_cron() ) {
 		return;
 	}
 
 	if ( wp_using_ext_object_cache() ) {
+		if ( wp_cache_get( 'doing_cron', 'transient', true ) ) {
+			return;
+		}
+
 		if ( ! wp_cache_add( 'wpcomsh_repair_scheduled_posts_lock', 1, 'transient', 5 * MINUTE_IN_SECONDS ) ) {
 			return;
 		}
 	} else {
-		wp_cache_delete( '_transient_wpcomsh_repair_scheduled_posts_lock', 'options' );
-		wp_cache_delete( '_transient_timeout_wpcomsh_repair_scheduled_posts_lock', 'options' );
-		wp_cache_delete( 'notoptions', 'options' );
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		if ( $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s LIMIT 1", '_transient_doing_cron' ) ) ) {
+			return;
+		}
 
 		if ( get_transient( 'wpcomsh_repair_scheduled_posts_lock' ) ) {
 			return;
