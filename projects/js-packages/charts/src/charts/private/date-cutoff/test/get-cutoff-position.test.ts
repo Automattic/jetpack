@@ -19,12 +19,8 @@ describe( 'getCutoffPosition', () => {
 		it.each( [
 			[ 'part way into a month', '2026-11-11', 200 + ( 10 / 30 ) * 100, false ],
 			[ 'on the first day of a month, in the gap before it', '2026-10-01', 100, false ],
-			[
-				'in the last month, measured by the month before',
-				'2026-12-16',
-				300 + ( 15 / 30 ) * 100,
-				false,
-			],
+			[ 'in the last month, by its own length', '2026-12-16', 300 + ( 15 / 31 ) * 100, false ],
+			[ 'on the last day of the last month', '2026-12-31', 300 + ( 30 / 31 ) * 100, false ],
 			[ 'past the last month, at the plot edge', '2027-06-01', 400, true ],
 		] )( 'places a date %s', ( _, day, expected, pastEnd ) => {
 			const position = getCutoffPosition( band, at( day ) );
