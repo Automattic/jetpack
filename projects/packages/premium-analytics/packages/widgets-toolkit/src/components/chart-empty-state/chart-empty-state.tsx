@@ -4,11 +4,11 @@
 import { Button, EmptyState, Icon, ButtonLink, Link } from '@jetpack-premium-analytics/externals';
 import { search } from '@jetpack-premium-analytics/icons';
 import { __ } from '@wordpress/i18n';
-import type { JSX } from 'react';
 /**
  * Internal dependencies
  */
 import styles from './chart-empty-state.module.scss';
+import type { JSX } from 'react';
 
 export type EmptyStateAction =
 	| { label: string; href: string; openInNewTab?: boolean; onClick?: never }

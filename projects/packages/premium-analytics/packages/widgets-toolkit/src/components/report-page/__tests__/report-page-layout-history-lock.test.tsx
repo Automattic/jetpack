@@ -59,9 +59,9 @@ describe( 'ReportPageLayout history lock', () => {
 			</ReportPageLayout>
 		);
 
-		expect( screen.queryByText( 'Report rows' ) ).toEqual( isLocked ? null : expect.anything() );
-		expect( screen.queryByText( 'Your plan includes this data from January 10, 2026.' ) ).toEqual(
-			isLocked ? expect.anything() : null
-		);
+		expect( screen.queryByText( 'Report rows' ) === null ).toBe( isLocked );
+		expect(
+			screen.queryByText( 'Your plan includes this data from January 10, 2026.' ) !== null
+		).toBe( isLocked );
 	} );
 } );
