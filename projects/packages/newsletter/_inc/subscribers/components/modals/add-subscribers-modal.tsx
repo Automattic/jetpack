@@ -774,15 +774,15 @@ function UploadTab( { mutation, importInProgress, onClose }: AddTabProps ): JSX.
 			{ fileName && ! readError ? (
 				<Text variant="body-sm">
 					{ sprintf(
-						// translators: %1$s: file name. %2$d: number of email addresses found.
+						// translators: %1$s: file name. %2$s: formatted number of email addresses found.
 						_n(
-							'Found %2$d email address in %1$s.',
-							'Found %2$d email addresses in %1$s.',
+							'Found %2$s email address in %1$s.',
+							'Found %2$s email addresses in %1$s.',
 							emails.length,
 							'jetpack-newsletter'
 						),
 						fileName,
-						emails.length
+						formatNumber( emails.length )
 					) }
 				</Text>
 			) : null }

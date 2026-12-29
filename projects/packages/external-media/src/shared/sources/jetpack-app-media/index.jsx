@@ -76,14 +76,14 @@ function JetpackAppMedia( props ) {
 	const selectButtonText = selectedImages => {
 		if ( isCopying ) {
 			return sprintf(
-				/* translators: %1$d is the number of images that were selected. */
+				/* translators: %1$s is the formatted number of images that were selected. */
 				_n(
-					'Inserting %1$d image…',
-					'Inserting %1$d images…',
+					'Inserting %1$s image…',
+					'Inserting %1$s images…',
 					selectedImages,
 					'jetpack-external-media'
 				),
-				selectedImages
+				formatNumber( selectedImages )
 			);
 		}
 

@@ -168,12 +168,12 @@ const DefaultUpgradePrompt = ( {
 
 		const upgradeDescription = createInterpolateElement(
 			sprintf(
-				/* Translators: %d: the number of requests allowed */
+				/* Translators: %s: the formatted number of requests allowed */
 				__(
-					'You have reached the requests limit for your current plan. <strong>Upgrade now to increase your requests limit to %d.</strong>',
+					'You have reached the requests limit for your current plan. <strong>Upgrade now to increase your requests limit to %s.</strong>',
 					'jetpack-ai-client'
 				),
-				nextTier.limit
+				formatNumber( nextTier.limit )
 			),
 			{
 				strong: <strong />,

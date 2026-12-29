@@ -252,15 +252,15 @@ export const FormPrePublishPanel = () => {
 		notificationsLabel = __( 'Disabled', 'jetpack-forms' );
 	} else {
 		notificationsLabel = sprintf(
-			/* translators: %d: number of push notification recipients */
+			/* translators: %s: formatted number of push notification recipients */
 			_nx(
-				'%d recipient',
-				'%d recipients',
+				'%s recipient',
+				'%s recipients',
 				notificationRecipients.length,
 				'push notifications',
 				'jetpack-forms'
 			),
-			notificationRecipients.length
+			formatNumber( notificationRecipients.length )
 		);
 	}
 
