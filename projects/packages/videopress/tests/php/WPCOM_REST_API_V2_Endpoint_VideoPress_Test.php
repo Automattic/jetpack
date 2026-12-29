@@ -107,6 +107,131 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Create a video attachment and check who owns the video AbCd1234, with WordPress.com mocked.
+	 *
+	 * @param array|\WP_Error $video     The video WordPress.com returns, on top of a matching one, or an error.
+	 * @param int             $status    HTTP status of the WordPress.com response.
+	 * @param string          $mime      The attachment's mime type.
+	 * @param string          $local_guid GUID stored on the attachment, if any.
+	 * @return array{0:bool,1:int,2:int} The answer, the attachment ID and the number of requests sent.
+	 */
+	private function check_ownership( $video = array(), $status = 200, $mime = 'video/mp4', $local_guid = '' ) {
+		$this->mock_connection( $this->login_as( 'administrator' ) );
+		$post_id = wp_insert_attachment(
+			array(
+				'post_title'     => 'Clip',
+				'post_mime_type' => $mime,
+			)
+		);
+		if ( $local_guid ) {
+			update_post_meta( $post_id, 'videopress_guid', $local_guid );
+		}
+
+		$requests = 0;
+		$reply    = function () use ( &$requests, $video, $status, $post_id ) {
+			++$requests;
+			if ( is_wp_error( $video ) ) {
+				return $video;
+			}
+			$defaults = array(
+				'guid'    => 'AbCd1234',
+				'blog_id' => 1234,
+				'post_id' => $post_id,
+			);
+			return array(
+				'headers'  => array(),
+				'cookies'  => array(),
+				'filename' => null,
+				'response' => array(
+					'code'    => $status,
+					'message' => '',
+				),
+				'body'     => wp_json_encode( array_merge( $defaults, $video ), JSON_UNESCAPED_SLASHES ),
+			);
+		};
+		add_filter( 'pre_http_request', $reply );
+		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
+		$response = rest_do_request( new \WP_REST_Request( 'GET', "/wpcom/v2/videopress/AbCd1234/check-ownership/$post_id" ) );
+		Constants::clear_single_constant( 'JETPACK__WPCOM_JSON_API_BASE' );
+		remove_filter( 'pre_http_request', $reply );
+
+		$this->assertSame( 200, $response->get_status() );
+		return array( $response->get_data()['video-belong-to-site'], $post_id, $requests );
+	}
+
+	/**
+	 * A site's own video that lost its local GUID gets it back once WordPress.com confirms it.
+	 */
+	public function test_check_ownership_restores_a_missing_guid() {
+		list( $belongs, $post_id ) = $this->check_ownership();
+
+		$this->assertTrue( $belongs );
+		$this->assertSame( 'AbCd1234', get_post_meta( $post_id, 'videopress_guid', true ) );
+	}
+
+	/**
+	 * A VideoPress attachment also gets the video's details back.
+	 */
+	public function test_check_ownership_restores_the_details_of_a_videopress_attachment() {
+		list( $belongs, $post_id ) = $this->check_ownership( array( 'rating' => 'PG-13' ), 200, 'video/videopress' );
+
+		$this->assertTrue( $belongs );
+		$this->assertSame( 'PG-13', wp_get_attachment_metadata( $post_id )['videopress']['rating'] );
+	}
+
+	/**
+	 * Nothing is restored unless WordPress.com confirms the site and the attachment.
+	 *
+	 * @param array|\WP_Error $video  The video WordPress.com returns, or an error.
+	 * @param int             $status HTTP status.
+	 * @dataProvider provider_unconfirmed_videos
+	 */
+	#[DataProvider( 'provider_unconfirmed_videos' )]
+	public function test_check_ownership_restores_nothing_when_unconfirmed( $video, $status ) {
+		list( $belongs, $post_id, $requests ) = $this->check_ownership( $video, $status );
+
+		$this->assertSame( 1, $requests );
+		$this->assertFalse( $belongs );
+		$this->assertSame( '', get_post_meta( $post_id, 'videopress_guid', true ) );
+	}
+
+	/**
+	 * Replies that don't confirm the video.
+	 *
+	 * @return array
+	 */
+	public static function provider_unconfirmed_videos() {
+		return array(
+			'another site'       => array( array( 'blog_id' => 999 ), 200 ),
+			'another attachment' => array( array( 'post_id' => 999999 ), 200 ),
+			'another video'      => array( array( 'guid' => 'ZzZz9999' ), 200 ),
+			'not found'          => array( array(), 404 ),
+			'unreachable'        => array( new \WP_Error( 'http_request_failed', 'Timed out' ), 0 ),
+		);
+	}
+
+	/**
+	 * A stored GUID answers on its own, without a request and without being replaced.
+	 */
+	public function test_check_ownership_trusts_a_stored_guid() {
+		list( $belongs, $post_id, $requests ) = $this->check_ownership( array(), 200, 'video/videopress', 'ZzZz9999' );
+
+		$this->assertFalse( $belongs );
+		$this->assertSame( 'ZzZz9999', get_post_meta( $post_id, 'videopress_guid', true ) );
+		$this->assertSame( 0, $requests );
+	}
+
+	/**
+	 * An attachment that isn't a video never asks WordPress.com.
+	 */
+	public function test_check_ownership_ignores_other_attachments() {
+		list( $belongs, , $requests ) = $this->check_ownership( array(), 200, 'image/jpeg' );
+
+		$this->assertFalse( $belongs );
+		$this->assertSame( 0, $requests );
+	}
+
+	/**
 	 * Test that all expected REST routes are registered.
 	 */
 	public function test_routes_are_registered() {

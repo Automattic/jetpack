@@ -10,6 +10,7 @@
 namespace Automattic\Jetpack\VideoPress;
 
 use Automattic\Jetpack\Connection\Client;
+use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Constants;
 use WP_Error;
 use WP_REST_Controller;
@@ -738,6 +739,9 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 
 		if ( ! defined( 'IS_WPCOM' ) || ! IS_WPCOM ) {
 			$found_guid = get_post_meta( $post_id, 'videopress_guid', true );
+			if ( ! $found_guid && $this->restore_missing_guid( $post_id, $video_guid ) ) {
+				$found_guid = $video_guid;
+			}
 		} else {
 			$blog_id    = get_current_blog_id();
 			$info       = video_get_info_by_blogpostid( $blog_id, $post_id );
@@ -749,6 +753,58 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 		}
 
 		return rest_ensure_response( array( 'video-belong-to-site' => $found_guid === $video_guid ) );
+	}
+
+	/**
+	 * Restore the VideoPress GUID of a video attachment that lost it, once WordPress.com
+	 * confirms that the video belongs to this site and to this attachment.
+	 *
+	 * Without the GUID the site treats its own video as someone else's: the editor locks its
+	 * settings and videopress_block_update_meta() refuses to save them.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param int    $post_id    The attachment ID.
+	 * @param string $video_guid The VideoPress GUID.
+	 * @return bool Whether the GUID was restored.
+	 */
+	private function restore_missing_guid( $post_id, $video_guid ) {
+		$attachment = get_post( $post_id );
+		if ( ! $attachment || 'attachment' !== $attachment->post_type || ! str_starts_with( $attachment->post_mime_type, 'video/' ) ) {
+			return false;
+		}
+
+		$site_id = Connection_Manager::get_site_id( true );
+		if ( ! $site_id ) {
+			return false;
+		}
+
+		$result = Client::wpcom_json_api_request_as_blog( 'videos/' . $video_guid );
+		if ( is_wp_error( $result ) || 200 !== wp_remote_retrieve_response_code( $result ) ) {
+			return false;
+		}
+
+		$video = json_decode( wp_remote_retrieve_body( $result ), true );
+		if (
+			! is_array( $video )
+			|| ( $video['guid'] ?? '' ) !== $video_guid
+			|| (int) ( $video['blog_id'] ?? 0 ) !== $site_id
+			|| (int) ( $video['post_id'] ?? 0 ) !== (int) $post_id
+		) {
+			return false;
+		}
+
+		update_post_meta( $post_id, 'videopress_guid', $video_guid );
+
+		// VideoPress attachments also keep the video's details in their metadata.
+		$meta = wp_get_attachment_metadata( $post_id );
+		$meta = is_array( $meta ) ? $meta : array();
+		if ( 'video/videopress' === $attachment->post_mime_type && empty( $meta['videopress'] ) ) {
+			$meta['videopress'] = $video;
+			wp_update_attachment_metadata( $post_id, $meta );
+		}
+
+		return true;
 	}
 
 	/**

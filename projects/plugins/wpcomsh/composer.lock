@@ -258,7 +258,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/agents-manager",
-                "reference": "704f20e3dd23d0ab3b84d6f339325dbe42aa31fe"
+                "reference": "02f89d06c507913492162b7d61ed6d26c607de76"
             },
             "require": {
                 "automattic/jetpack-assets": "@dev",
@@ -279,7 +279,7 @@
             "extra": {
                 "autorelease": true,
                 "branch-alias": {
-                    "dev-trunk": "0.13.x-dev"
+                    "dev-trunk": "0.14.x-dev"
                 },
                 "changelogger": {
                     "link-template": "https://github.com/Automattic/jetpack-agents-manager/compare/v${old}...v${new}"
@@ -912,7 +912,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/connection",
-                "reference": "dad2141dbffdb397b36dcc8fa0282ab8c83c0daf"
+                "reference": "9d2c75136a557ce6d57b320bb8a7cf93fd385e7a"
             },
             "require": {
                 "automattic/jetpack-a8c-mc-stats": "@dev",
@@ -941,7 +941,7 @@
             "type": "jetpack-library",
             "extra": {
                 "branch-alias": {
-                    "dev-trunk": "9.24.x-dev"
+                    "dev-trunk": "9.25.x-dev"
                 },
                 "changelogger": {
                     "link-template": "https://github.com/Automattic/jetpack-connection/compare/v${old}...v${new}"
@@ -1673,7 +1673,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/masterbar",
-                "reference": "903ec5aa5ee3fc07d301847ce382841ef3b19220"
+                "reference": "a14b7d1fc999ea6bb128c664b20c9f6c5ac2eb8d"
             },
             "require": {
                 "automattic/jetpack-assets": "@dev",
@@ -1700,7 +1700,7 @@
             "type": "jetpack-library",
             "extra": {
                 "branch-alias": {
-                    "dev-trunk": "0.30.x-dev"
+                    "dev-trunk": "0.31.x-dev"
                 },
                 "changelogger": {
                     "link-template": "https://github.com/Automattic/jetpack-masterbar/compare/v${old}...v${new}"

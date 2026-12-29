@@ -466,4 +466,11 @@ class Help_Center_Data_Test extends \WorDBless\BaseTestCase {
 			self::remove_help_center_hooks( $help_center );
 		}
 	}
+
+	public function test_current_site_name_is_decoded() {
+		update_option( 'blogname', "Cain's Cuts & Co" );
+		$this->assertSame( 'Cain&#039;s Cuts &amp; Co', get_option( 'blogname' ) );
+
+		$this->assertSame( "Cain's Cuts & Co", $this->help_center->get_current_site()['name'] );
+	}
 }

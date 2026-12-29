@@ -5,3 +5,4 @@
 # (see also entries in the monorepo root .gitattributes)
 src/js/**         production-exclude
 src/css/**        production-exclude
+src/images/**     production-exclude

@@ -151,6 +151,7 @@ export default function VideoPressEdit( {
 		loop,
 		muted,
 		controls,
+		showTitle,
 		playsinline,
 		preload,
 		useAverageColor,
@@ -174,6 +175,7 @@ export default function VideoPressEdit( {
 	const videoPressUrl = getVideoPressUrl( guid, {
 		autoplay: autoplay || posterData.previewOnHover, // enabled when `previewOnHover` is enabled.
 		controls,
+		showTitle,
 		loop,
 		muted: muted || posterData.previewOnHover, // enabled when `previewOnHover` is enabled.
 		playsinline,

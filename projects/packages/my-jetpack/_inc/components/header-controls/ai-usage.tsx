@@ -2,7 +2,7 @@ import { getMyJetpackUrl } from '@automattic/jetpack-script-data';
 import { formatNumber } from '@automattic/number-formatters';
 import { gmdateI18n } from '@wordpress/date';
 import { __, sprintf } from '@wordpress/i18n';
-import { Link, Progress, Stack, Text } from '@wordpress/ui';
+import { Link, Meter, Stack, Text } from '@wordpress/ui';
 import { useCallback } from 'react';
 import { MyJetpackRoutes } from '../../constants';
 import { getMyJetpackWindowInitialState } from '../../data/utils/get-my-jetpack-window-state';
@@ -96,17 +96,11 @@ const AiUsage: FC< { usage: Usage; tracksProperties: TracksProperties } > = ( {
 				</Text>
 			</Stack>
 			{ /* Decorative: the line above already states both numbers. */ }
-			<Progress.Root aria-hidden="true" className={ styles.meter } value={ share * 100 }>
-				<Progress.Track className={ styles[ 'meter-track' ] }>
-					<Progress.Indicator
-						color={
-							share <= LOW_SHARE
-								? 'var(--wpds-color-stroke-surface-caution-strong)'
-								: 'var(--wpds-color-stroke-surface-success-strong)'
-						}
-					/>
-				</Progress.Track>
-			</Progress.Root>
+			<Meter.Root aria-hidden="true" value={ usage.available } max={ usage.limit }>
+				<Meter.Track>
+					<Meter.Indicator tone={ share <= LOW_SHARE ? 'warning' : 'success' } />
+				</Meter.Track>
+			</Meter.Root>
 			{ ( note || showUpgrade ) && (
 				<Stack direction="row" align="baseline" justify="space-between" gap="sm">
 					{ note && (

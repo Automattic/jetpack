@@ -185,7 +185,7 @@ function sanitize_template( $value ) {
 	}
 
 	// Core strips block Custom CSS from posts saved without edit_css; do the same here.
-	if ( ! current_user_can( 'edit_css' ) && function_exists( 'wp_strip_custom_css_from_blocks' ) ) {
+	if ( ! current_user_can( 'edit_css' ) ) {
 		$value = wp_unslash( wp_strip_custom_css_from_blocks( wp_slash( $value ) ) );
 	}
 

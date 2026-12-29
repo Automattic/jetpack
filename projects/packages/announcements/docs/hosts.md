@@ -157,7 +157,7 @@ Opening or dismissing the teaser marks the announcement as seen. That is kept in
 
 ### Its language
 
-The package registers the translations of the surface with its module, on WordPress 7.0 or later. On an older WordPress the surface is in English.
+The package registers the translations of the surface with its module.
 
 ## What the host decides
 

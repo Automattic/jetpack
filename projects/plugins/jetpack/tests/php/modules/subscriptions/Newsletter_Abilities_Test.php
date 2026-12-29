@@ -361,10 +361,6 @@ class Newsletter_Abilities_Test extends WP_UnitTestCase {
 	public function test_per_ability_allow_list_filter_blocks_individual_slugs() {
 		// Verify the shared `jetpack_wp_abilities_should_register` filter can
 		// gate this class's slugs the same way it gates any other Registrar.
-		if ( ! function_exists( 'wp_register_ability' ) || ! function_exists( 'wp_get_abilities' ) ) {
-			$this->markTestSkipped( 'Abilities API not available.' );
-		}
-
 		add_filter(
 			'jetpack_wp_abilities_should_register',
 			static function ( $enabled, $type, $slug ) {

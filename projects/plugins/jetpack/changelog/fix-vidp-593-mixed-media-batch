@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+VideoPress: Fix images failing to upload when they follow a video in the same Media Library batch.

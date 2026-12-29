@@ -71,21 +71,22 @@
 }
 
 .wp-block-code.show-line-numbers code .cm-line {
-	margin-left: calc(var(--line-number-gutter-width, 2ch) + 32px);
+	margin-inline-start: calc(var(--line-number-gutter-width, 2ch) + 32px);
 }
 
 /* Line number layout */
 .wp-block-code.show-line-numbers code .cm-line::before {
 	content: counter(code-line-number);
-	padding: 0 0.5ch 0 0.25ch;
+	padding-block: 0;
+	padding-inline: 0.25ch 0.5ch;
 	color: oklch(from currentColor l c h / 0.6);
 	counter-increment: code-line-number;
-	text-align: right;
+	text-align: end;
 	white-space: nowrap;
 	width: var(--line-number-gutter-width, 2ch);
 	display: inline-block;
 	position: absolute;
-	left: 0;
+	inset-inline-start: 0;
 	backdrop-filter: blur(1em);
 }
 
@@ -99,6 +100,14 @@
 	overflow: hidden;
 	position: relative;
 	outline: none;
+}
+
+/* Code reads left to right even on right-to-left sites. */
+
+/*!rtl:ignore*/
+[dir="rtl"] .wp-block-code .cm-editor {
+	direction: ltr;
+	text-align: initial;
 }
 
 .wp-block-code .cm-scroller {
@@ -134,6 +143,24 @@
 	white-space: pre !important;
 }
 
+.wp-block-code.wrap-lines pre,
+.wp-block-code.wrap-lines code {
+	flex-shrink: 1 !important;
+	min-inline-size: 0;
+	overflow-wrap: anywhere !important;
+	white-space: pre-wrap !important;
+}
+
+/* Core's markup, with core's specificity so themes can still override it. */
+
+/*!rtl:ignore*/
+.wp-block-code > code {
+	direction: ltr;
+	overflow-wrap: break-word;
+	text-align: initial;
+	white-space: break-spaces;
+}
+
 .wp-block-code code {
 	font-family: inherit !important;
 }
@@ -149,7 +176,8 @@
 
 /* Match the editor */
 .wp-block-code .cm-line {
-	padding: 0 2px 0 6px;
+	padding-block: 0;
+	padding-inline: 6px 2px;
 }
 
 .wp-block-code .tok-link {

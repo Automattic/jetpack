@@ -175,7 +175,7 @@ class Sidebar_Open_Preservation {
 		 *
 		 * An integration whose variant mounts no app to reconcile the pre-rendered shell returns false.
 		 *
-		 * @since $$next-version$$
+		 * @since 0.14.0
 		 *
 		 * @param bool   $should_pre_render Whether to pre-render the open sidebar. Default true.
 		 * @param string $variant           The active variant.

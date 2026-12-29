@@ -642,20 +642,34 @@ describe( 'AI admin page (main.jsx)', () => {
 			await expect( screen.findByText( 'Available requests' ) ).resolves.toBeInTheDocument();
 		} );
 
-		// The usage endpoint answers for the account, not the module, so switching
-		// AI off leaves the figures true and worth showing.
-		test( 'overview tab: the usage card survives the master switch', async () => {
-			window.jetpackAiSettings = masterOffPage( { showFeaturesView: true, blogId: 1 } );
-			window.location.hash = '#/overview';
-			mockApiFetch( { featureGet: masterOffSettings() } );
+		test.each( [
+			[ 'its switch', { showFeaturesView: true, masterEnabled: false }, MASTER_OFF_TITLE ],
+			[
+				'custom code on a host without the switch',
+				{ masterForcedOff: 'filter' },
+				'Jetpack AI is turned off by custom code on this site.',
+			],
+			[
+				'its switch in offline mode',
+				{ showFeaturesView: true, masterEnabled: false, isOfflineMode: true },
+				'Jetpack AI is not available in Offline Mode.',
+			],
+		] )(
+			'overview tab: usage is neither shown nor asked for while AI is off by %s',
+			async ( _label, pageData, notice ) => {
+				window.jetpackAiSettings = { blogId: 1, isUserConnected: true, ...pageData };
+				window.location.hash = '#/overview';
+				mockApiFetch();
 
-			render( <App /> );
+				render( <App /> );
 
-			await expect(
-				screen.findByText( MASTER_OFF_TITLE, IGNORE_A11Y )
-			).resolves.toBeInTheDocument();
-			await expect( screen.findByText( 'Available requests' ) ).resolves.toBeInTheDocument();
-		} );
+				await expect( screen.findByText( notice, IGNORE_A11Y ) ).resolves.toBeInTheDocument();
+				expect( apiFetch ).not.toHaveBeenCalledWith(
+					expect.objectContaining( { path: expect.stringContaining( 'ai-assistant-feature' ) } )
+				);
+				expect( screen.queryByText( 'Available requests' ) ).not.toBeInTheDocument();
+			}
+		);
 
 		test( 'overview tab: the notice shows', async () => {
 			window.jetpackAiSettings = masterOffPage( { showFeaturesView: true, blogId: 1 } );

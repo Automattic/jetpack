@@ -20,6 +20,7 @@ const VIDEOPRESS_URL_ARGS = [
 	'sbpc',
 	'sblc',
 	'resizeToParent',
+	'title',
 	'useAverageColor',
 ] as const;
 
@@ -38,6 +39,7 @@ const ARG_TO_ATTRIBUTE_MAP = {
 	sbpc: 'seekbarPlayedColor',
 	sblc: 'seekbarLoadingColor',
 	resizeToParent: 'resizeToParent',
+	title: 'showTitle',
 	useAverageColor: 'useAverageColor',
 };
 
@@ -46,6 +48,7 @@ export const getVideoPressUrl = (
 	{
 		autoplay,
 		controls,
+		showTitle,
 		loop,
 		muted,
 		playsinline,
@@ -64,6 +67,7 @@ export const getVideoPressUrl = (
 	// In order to have a cleaner URL, we only set the options differing from the default VideoPress player settings:
 	// - Autoplay: Turned off by default.
 	// - Controls: Turned on by default.
+	// - Title: Shown by default.
 	// - Loop: Turned off by default.
 	// - Muted: Turned off by default.
 	// - Plays Inline: Turned off by default.
@@ -78,6 +82,7 @@ export const getVideoPressUrl = (
 		cover: true,
 		...( autoplay && { autoPlay: true } ),
 		...( ! controls && { controls: false } ),
+		...( showTitle === false && { title: false } ),
 		...( loop && { loop: true } ),
 		...( muted && { muted: true, persistVolume: false } ),
 		...( playsinline && { playsinline: true } ),
@@ -269,6 +274,7 @@ export function pickVideoBlockAttributesFromUrl( url: string ): VideoBlockAttrib
 				'persistVolume',
 				'playsinline',
 				'resizeToParent',
+				'title',
 				'useAverageColor',
 			].includes( key )
 				? parseBoolean( value )

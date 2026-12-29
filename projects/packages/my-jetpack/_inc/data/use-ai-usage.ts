@@ -1,5 +1,7 @@
 import { isWpcomPlatformSite } from '@automattic/jetpack-script-data';
+import { store as modulesStore } from '@automattic/jetpack-shared-stores';
 import { useQueryClient } from '@tanstack/react-query';
+import { useSelect } from '@wordpress/data';
 import { useEffect } from 'react';
 import { AI_USAGE_CHANGE_EVENT } from '../components/header-controls/slot';
 import useMyJetpackConnection from '../hooks/use-my-jetpack-connection';
@@ -98,12 +100,12 @@ function normalizeAiUsage( data: AiAssistantFeature | null | undefined ): AiUsag
 }
 
 /**
- * The site's Jetpack AI requests, fetched for a connected user where the Jetpack plugin runs and the host allows AI.
+ * The site's Jetpack AI requests, fetched for a connected user where the Jetpack plugin runs and AI is on.
  *
  * @param options           - Options.
  * @param options.enabled   - Whether to fetch yet, on top of the checks above.
  * @param options.staleTime - How long, in ms, a cached answer counts as fresh.
- * @return The usage, or null while it loads, fails, or has nothing to meter.
+ * @return The usage, or null while it may not be fetched, loads, fails, or has nothing to meter.
  */
 export default function useAiUsage( {
 	enabled = true,
@@ -112,9 +114,24 @@ export default function useAiUsage( {
 	const queryClient = useQueryClient();
 	const { isSiteConnected, isUserConnected } = useMyJetpackConnection();
 	const hasEndpoint = !! getMyJetpackWindowInitialState( 'isJetpackPluginActive' );
+	const { aiForcedOff, aiHeldOff, showAiModuleToggle } =
+		getMyJetpackWindowInitialState( 'myJetpackFlags' );
 	const hostAllowsAi = !! getMyJetpackWindowInitialState( 'myJetpackFlags' ).hostAllowsAi;
+	// Where the site has the switch, a module list already loaded is newer than page data.
+	// Reading it sooner would request it.
+	const isAiModuleOn = useSelect(
+		select =>
+			showAiModuleToggle && select( modulesStore ).hasFinishedResolution( 'getJetpackModules' )
+				? select( modulesStore ).getJetpackModules()?.ai?.activated
+				: undefined,
+		[ showAiModuleToggle ]
+	);
+	// The list does not show every way custom code holds AI off, so that flag is checked first.
+	const isAiOff =
+		!! aiForcedOff || ( typeof isAiModuleOn === 'boolean' ? ! isAiModuleOn : !! aiHeldOff );
 	// The endpoint answers 403 to a user whose own account is not connected.
-	const canFetch = !! isSiteConnected && !! isUserConnected && hasEndpoint && hostAllowsAi;
+	const canFetch =
+		!! isSiteConnected && !! isUserConnected && hasEndpoint && hostAllowsAi && ! isAiOff;
 	const { data } = useSimpleQuery< AiAssistantFeature >( {
 		name: QUERY_AI_USAGE_KEY,
 		query: AI_USAGE_QUERY,
@@ -155,5 +172,5 @@ export default function useAiUsage( {
 		};
 	}, [ canFetch, queryClient ] );
 
-	return normalizeAiUsage( data );
+	return canFetch ? normalizeAiUsage( data ) : null;
 }

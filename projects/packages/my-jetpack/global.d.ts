@@ -598,7 +598,7 @@ interface Window {
 		onboardingWizard?: OnboardingWizardState;
 		// Optional: a plugin carrying an older copy of this package sends none.
 		header?: {
-			connectorsUrl: string | null;
+			connectorsUrl: string;
 		};
 		siteSuffix: string;
 		siteUrl: string;
@@ -635,6 +635,8 @@ interface Window {
 		planUrls?: { purchase: string | false; manage: string | false };
 		myJetpackFlags: {
 			accountConnect?: boolean;
+			aiForcedOff?: boolean;
+			aiHeldOff?: boolean;
 			headerControls?: boolean;
 			hostAllowsAi?: boolean;
 			overviewV1: boolean;

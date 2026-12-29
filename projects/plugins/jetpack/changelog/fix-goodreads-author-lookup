@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Goodreads: Accept user IDs and bookshelf links, improve lookup errors, and show a fallback link when books cannot load.

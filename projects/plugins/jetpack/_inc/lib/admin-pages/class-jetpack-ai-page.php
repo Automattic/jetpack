@@ -218,7 +218,7 @@ class Jetpack_AI_Page {
 	/**
 	 * Have My Jetpack print the page state its header controls read, and enqueue their script.
 	 *
-	 * @since $$next-version$$
+	 * @since 16.6
 	 *
 	 * @return void
 	 */

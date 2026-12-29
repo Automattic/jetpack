@@ -2,6 +2,10 @@
 
 ### This is a list detailing changes for the Jetpack RNA Components package releases.
 
+## [2.2.9] - 2026-12-28
+### Changed
+- Internal updates.
+
 ## [2.2.8] - 2026-12-16
 ### Changed
 - Update package dependencies. [#55217]
@@ -606,6 +610,7 @@
 - Add the API methods left behind by the previous PR.
 - Initial release of jetpack-api package
 
+[2.2.9]: https://github.com/Automattic/jetpack-api/compare/v2.2.8...v2.2.9
 [2.2.8]: https://github.com/Automattic/jetpack-api/compare/v2.2.7...v2.2.8
 [2.2.7]: https://github.com/Automattic/jetpack-api/compare/v2.2.6...v2.2.7
 [2.2.6]: https://github.com/Automattic/jetpack-api/compare/v2.2.5...v2.2.6

@@ -1,4 +1,0 @@
-Significance: patch
-Type: bugfix
-
-Podcast: Use UTC dates for all stats date-picker presets and calendar bounds so Today works in every time zone.

@@ -173,7 +173,13 @@ class WPCOM_Feature_Definitions_Test extends TestCase {
 			),
 			'videopress'        => array(
 				'videopress',
-				array( 'included_highlights' => array( 'Host unlimited videos', 'Ad-free playback up to 4K', 'Match the player to your brand' ) ),
+				array(
+					'long_description'          => 'Keep the focus on your videos with ad-free playback that fits your brand. VideoPress comes with the Business and Commerce plans.',
+					'included_long_description' => 'Keep the focus on your videos with ad-free playback that fits your brand. Drag and drop videos into the WordPress editor to get started.',
+					'included_highlights'       => array( 'Host unlimited videos', 'Ad-free playback up to 4K', 'Match the player to your brand' ),
+					'free_highlights'           => array(),
+					'paid_highlights'           => array( 'Host unlimited videos', 'Ad-free playback up to 4K', 'Match the player to your brand' ),
+				),
 			),
 			'boost, unchanged'  => array( 'boost', array() ),
 		);

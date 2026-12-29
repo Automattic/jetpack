@@ -7,6 +7,8 @@
 
 namespace Automattic\Jetpack\Jetpack_Mu_Wpcom;
 
+use Automattic\Jetpack\Constants;
+
 /**
  * Answers the `jetpack_feature_upgrade` and `jetpack_my_jetpack_plan_urls` filters of My Jetpack and the Monetize page with WordPress.com's plans.
  */
@@ -37,6 +39,18 @@ class WPCOM_Feature_Upgrades {
 		'podcast'          => '',
 		'social'           => 'social-enhanced-publishing',
 		'videopress'       => 'videopress',
+	);
+
+	/**
+	 * My Jetpack features that WordPress.com sells on their own, outside its plans: the checkout product and its name.
+	 *
+	 * @var array<string, array{slug: string, name: string}>
+	 */
+	const PRODUCTS = array(
+		'search' => array(
+			'slug' => 'jetpack_search',
+			'name' => 'Jetpack Search', // Product name, do not translate.
+		),
 	);
 
 	/**
@@ -84,7 +98,7 @@ class WPCOM_Feature_Upgrades {
 	);
 
 	/**
-	 * Send a feature's upgrade to the WordPress.com plans that include it, or offer none for a feature in `UNSOLD_FEATURES`.
+	 * Send a feature's upgrade to the WordPress.com plans that include it, or to checkout for a feature in `PRODUCTS`; offer none for a feature in `UNSOLD_FEATURES`.
 	 *
 	 * A site that has the feature keeps Jetpack's own manage link; a site that can't buy a plan gets an empty `url`, which offers nothing.
 	 *
@@ -102,7 +116,7 @@ class WPCOM_Feature_Upgrades {
 			return array( 'url' => '' ) + $upgrade;
 		}
 
-		if ( ! isset( self::PAGES[ $slug ] ) && ! isset( self::PLAN_FEATURES[ $slug ] ) ) {
+		if ( ! isset( self::PAGES[ $slug ] ) && ! isset( self::PLAN_FEATURES[ $slug ] ) && ! self::sells_product( $slug ) ) {
 			return $upgrade;
 		}
 
@@ -123,11 +137,30 @@ class WPCOM_Feature_Upgrades {
 			);
 		}
 
+		if ( isset( self::PRODUCTS[ $slug ] ) ) {
+			return array(
+				'path' => '',
+				'name' => self::PRODUCTS[ $slug ]['name'],
+				'url'  => self::add_source( self::get_checkout_url( self::PRODUCTS[ $slug ]['slug'], $back_url ), $source ),
+			);
+		}
+
 		return array(
 			'path' => '',
 			'name' => 'WordPress.com', // Product name, do not translate.
 			'url'  => self::add_source( self::get_plan_upgrade_url( self::PLAN_FEATURES[ $slug ], $back_url, admin_url( 'admin.php?page=my-jetpack' ) ), $source ),
 		);
+	}
+
+	/**
+	 * Whether WordPress.com sells a feature on its own, and the site's Jetpack still offers the free version beside that.
+	 *
+	 * @param string $slug The My Jetpack feature slug.
+	 * @return bool
+	 */
+	private static function sells_product( $slug ) {
+		// Before 16.6-a.2, My Jetpack hides Start for free once a host sells Search, and these plans offer it nowhere else.
+		return isset( self::PRODUCTS[ $slug ] ) && version_compare( (string) Constants::get_constant( 'JETPACK__VERSION' ), '16.6-a.2', '>=' );
 	}
 
 	/**
@@ -177,8 +210,7 @@ class WPCOM_Feature_Upgrades {
 	 * @return string
 	 */
 	private static function get_plan_upgrade_url( $feature, $back_url, $fallback ) {
-		$back = '' === $back_url ? '' : wp_validate_redirect( $back_url, '' );
-		$back = rawurlencode( $back ? $back : $fallback );
+		$back = rawurlencode( self::get_back_url( $back_url, $fallback ) );
 
 		return add_query_arg(
 			array_filter(
@@ -191,6 +223,38 @@ class WPCOM_Feature_Upgrades {
 			),
 			'https://wordpress.com/setup/plan-upgrade'
 		);
+	}
+
+	/**
+	 * WordPress.com's checkout for a product, which comes back to the page the link was on after purchase or Back.
+	 *
+	 * @param string $product  The WordPress.com product slug.
+	 * @param string $back_url The page the link is on.
+	 * @return string
+	 */
+	private static function get_checkout_url( $product, $back_url ) {
+		$back = rawurlencode( self::get_back_url( $back_url, admin_url( 'admin.php?page=my-jetpack' ) ) );
+
+		return add_query_arg(
+			array(
+				'redirect_to'     => $back,
+				'checkoutBackUrl' => $back,
+			),
+			'https://wordpress.com/checkout/' . rawurlencode( wpcom_get_site_slug() ) . '/' . $product
+		);
+	}
+
+	/**
+	 * The page a WordPress.com flow comes back to: the linking page when it's on this site, else the fallback.
+	 *
+	 * @param string $back_url The page the link is on.
+	 * @param string $fallback Where to come back to when `$back_url` is empty or off this site.
+	 * @return string
+	 */
+	private static function get_back_url( $back_url, $fallback ) {
+		$back = '' === $back_url ? '' : wp_validate_redirect( $back_url, '' );
+
+		return $back ? $back : $fallback;
 	}
 
 	/**

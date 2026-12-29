@@ -186,15 +186,12 @@ describe( 'Keep as HTML', () => {
 		mockReplaceBlock.mockClear();
 	} );
 
-	it.each( [
-		[ 'WordPress 7.1 inner content', { role: 'local' }, 'innerContent', [ markup ] ],
-		[ 'WordPress 7.0 attribute', { source: 'raw' }, 'attributes', { content: markup } ],
-	] as const )( 'keeps the markup with %s', async ( _label, contentAttribute, key, expected ) => {
+	it( 'keeps the markup as inner content', async () => {
 		registerBlockType( 'core/html', {
 			apiVersion: 3,
 			title: 'Custom HTML',
 			category: 'widgets',
-			attributes: { content: { type: 'string', ...contentAttribute } },
+			attributes: { content: { type: 'string', role: 'local' } },
 			save: () => null,
 		} );
 		render(
@@ -210,7 +207,7 @@ describe( 'Keep as HTML', () => {
 
 		expect( mockReplaceBlock ).toHaveBeenCalledWith(
 			'abc',
-			expect.objectContaining( { name: 'core/html', [ key ]: expected } )
+			expect.objectContaining( { name: 'core/html', innerContent: [ markup ] } )
 		);
 	} );
 } );

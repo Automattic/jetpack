@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.22.0] - 2026-12-28
+### Added
+- Add a Paywall rules card to manage subscriber access by category or tag. [#56525]
+- Add REST endpoints for confirming a custom reply-to address with WordPress.com. [#55824]
+- Settings: Add an Email tracking toggle to send newsletter emails without open and click tracking. [#56303]
+- Settings: Suggest a domain or mailbox under a confirmed custom reply-to address on WordPress.com sites. [#55855]
+- Subscribers: Add a "Send a welcome email" option when adding or importing subscribers, off by default on private, Coming Soon, and staging sites. [#56486]
+
+### Changed
+- Settings: Clarify the Reply-to options, link to the support guide, and add a feature flag for a custom reply-to address. [#55849]
+- Settings: Show the reply-to domain and mailbox suggestion on its own line, without custom styles. [#56630]
+- Subscribers: Show the "Send a welcome email" option as a toggle, matching the categories toggle. [#56538]
+
+### Fixed
+- Fix the newsletter categories description, which said posts outside the selected categories are not emailed. [#56578]
+- Scroll to the matching paywall rule when an author follows the View rule link from the editor. [#56527]
+- Settings: Add a #welcome-email anchor to the Welcome email message card. [#56613]
+- Settings: Keep other edits when a setting fails to save, and save quick changes in order. [#56561]
+- Show the "Newsletter is off" screen instead of a blank page when Newsletter is turned off. [#56562]
+- Subscribers: Clarify the manual-review message in the Add Subscribers window. [#56563]
+- Subscribers: Show the site's categories as soon as you click the Categories field in Add subscribers. [#56529]
+
 ## [0.21.1] - 2026-12-21
 ### Changed
 - Settings: Show "Edit rules" links by default for the subscription overlay, pop-up and floating button. [#56217]
@@ -557,6 +579,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Update package dependencies. [#46143]
 
+[0.22.0]: https://github.com/Automattic/jetpack-newsletter/compare/v0.21.1...v0.22.0
 [0.21.1]: https://github.com/Automattic/jetpack-newsletter/compare/v0.21.0...v0.21.1
 [0.21.0]: https://github.com/Automattic/jetpack-newsletter/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/Automattic/jetpack-newsletter/compare/v0.19.2...v0.20.0

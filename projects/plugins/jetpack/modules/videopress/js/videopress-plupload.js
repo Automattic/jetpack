@@ -383,13 +383,14 @@ window.wp = window.wp || {};
 		} );
 
 		/**
-		 * Before we upload, check to see if this file is a videopress upload, if so, set new options and save the old ones.
+		 * Before each upload, point the uploader at VideoPress for a video, and back at the site for
+		 * anything else, so a batch can mix both.
 		 */
 		this.uploader.bind( 'BeforeUpload', function ( up, file ) {
-			if ( typeof file.videopress !== 'undefined' ) {
-				vp.originalOptions.url = up.getOption( 'url' );
-				vp.originalOptions.multipart_params = up.getOption( 'multipart_params' );
-				vp.originalOptions.file_data_name = up.getOption( 'file_data_name' );
+			if ( typeof file.videopress === 'undefined' ) {
+				vp && vp.resetToOriginalOptions( up );
+			} else {
+				vp.saveOriginalOptions( up );
 
 				up.setOption( 'file_data_name', 'media[]' );
 				up.setOption( 'url', file.videopress.upload_action_url );

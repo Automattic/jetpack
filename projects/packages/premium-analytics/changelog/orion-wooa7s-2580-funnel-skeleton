@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Widgets toolkit: Give funnel widgets a loading skeleton shaped like the funnel, so the body keeps its shape when the data arrives.
