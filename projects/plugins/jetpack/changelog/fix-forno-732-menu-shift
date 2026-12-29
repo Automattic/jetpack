@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Jetpack AI: Fix the page shifting sideways when a menu opens in a browser with a permanent scrollbar.
