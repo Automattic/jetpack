@@ -1,4 +1,4 @@
 Significance: patch
 Type: changed
-Comment: Test the Scan upgrade-only filter registration. No user-facing change.
 
+Scan: Show the Scan upgrade only on plans that include the daily scan.

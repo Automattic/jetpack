@@ -503,6 +503,9 @@ class WPCOM_Hosting_Feature_Page_Test extends \WorDBless\BaseTestCase {
 	 * The dashboard's Scan section needs self-serve Scan even when the host scans daily.
 	 */
 	public function test_scan_upgrade_only_requires_self_serve_scan() {
+		$this->grant_feature( \WPCOM_Features::ATOMIC );
+		$this->assertFalse( WPCOM_Scan::is_scan_upgrade_only() );
+
 		$this->grant_feature( \WPCOM_Features::SCAN );
 		$this->assertTrue( WPCOM_Scan::is_scan_upgrade_only() );
 
