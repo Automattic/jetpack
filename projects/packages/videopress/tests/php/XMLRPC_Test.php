@@ -128,6 +128,50 @@ class XMLRPC_Test extends BaseTestCase {
 			wp_set_current_user( 0 );
 		}
 	}
+
+	/**
+	 * The attachment belongs to the user who uploaded the video, not to the one who signed the request.
+	 * A user who is gone, or who can't upload files, is ignored.
+	 */
+	public function test_create_media_item_credits_the_uploader() {
+		$ids = array();
+		foreach ( array( 'administrator', 'author', 'subscriber' ) as $role ) {
+			$ids[ $role ] = wp_insert_user(
+				array(
+					'user_login' => 'videopress-credit-' . $role,
+					'user_pass'  => 'password',
+					'role'       => $role,
+				)
+			);
+		}
+		$expected = array(
+			array( $ids['author'], $ids['author'] ),
+			array( (string) $ids['author'], $ids['author'] ),
+			array( $ids['subscriber'], $ids['administrator'] ),
+			array( 999999, $ids['administrator'] ),
+			array( 0, $ids['administrator'] ),
+			array( null, $ids['administrator'] ),
+		);
+		XMLRPC::init()->xmlrpc_methods( array(), array(), new \WP_User( $ids['administrator'] ) );
+		try {
+			foreach ( $expected as list( $sent, $author ) ) {
+				$media = array(
+					array(
+						'url'              => 'https://videopress.com/v/file.mp4',
+						'external_user_id' => $sent,
+					),
+				);
+				$post  = XMLRPC::init()->create_media_item( $media )['media'][0]['post'];
+
+				$this->assertSame( $author, (int) $post->post_author, 'Sent: ' . wp_json_encode( $sent, JSON_UNESCAPED_SLASHES ) );
+			}
+		} finally {
+			// The singleton keeps the signer, so reset it for later tests.
+			XMLRPC::init()->xmlrpc_methods( array(), array(), new \WP_User( 0 ) );
+			wp_set_current_user( 0 );
+		}
+	}
+
 	/**
 	 * MP4 failure is terminal even when a delayed auxiliary completion arrives.
 	 */
