@@ -5,8 +5,16 @@
  * @package automattic/jetpack
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 0 );
+}
+
+_deprecated_file( __FILE__, 'jetpack-$$next-version$$', 'Automattic\Jetpack\Password_Checker' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+
 /**
  * Checks passwords strength.
+ *
+ * @deprecated $$next-version$$ Use Automattic\Jetpack\Password_Checker instead.
  */
 class Jetpack_Password_Checker {
 
