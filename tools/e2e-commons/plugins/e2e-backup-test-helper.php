@@ -46,6 +46,10 @@ const E2E_BACKUP_FILE_CONTENT = 'Hello from the Jetpack Backup e2e fake.';
 
 add_filter( 'pre_http_request', 'e2e_jetpack_backup_intercept', 3, 3 );
 
+// Each spec reconnects, and the initial sync that follows ties up the PHP workers the dashboard's polls need.
+add_filter( 'jetpack_sync_sender_should_load', '__return_false' );
+add_filter( 'pre_option_jetpack_sync_settings_sync_via_cron', '__return_zero' );
+
 /**
  * Answer the WordPress.com requests this helper fakes, and the file download its signed URL names.
  *
