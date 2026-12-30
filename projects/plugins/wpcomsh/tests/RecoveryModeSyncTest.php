@@ -189,9 +189,11 @@ class RecoveryModeSyncTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A second fatal is reported although the object cache says the saved time does not exist.
+	 * A second fatal and its fix are reported although the object cache says the saved time does not exist.
 	 */
-	public function test_new_fatal_is_reported_when_the_cache_hides_the_resolved_time() {
+	public function test_new_fatal_and_its_fix_are_reported_when_the_cache_hides_the_resolved_time() {
+		global $wpdb;
+
 		$this->record_fatal_email( time() - 60 );
 		$this->finish_wpcom_request();
 		$this->hide_resolved_time();
@@ -201,6 +203,15 @@ class RecoveryModeSyncTest extends WP_UnitTestCase {
 
 		$this->assertCount( 2, $this->posts );
 		$this->assertSame( 0, $this->posts[1]['recovery_mode_resolved_at'] );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$this->assertSame( '0', $wpdb->get_var( "SELECT option_value FROM $wpdb->options WHERE option_name = 'wpcomsh_recovery_mode_resolved_at'" ) );
+
+		$this->hide_resolved_time();
+		delete_transient( 'wpcomsh_recovery_mode_resolved_attempt' );
+		$this->finish_wpcom_request();
+
+		$this->assertCount( 3, $this->posts );
+		$this->assertGreaterThan( 0, $this->posts[2]['recovery_mode_resolved_at'] );
 	}
 
 	/**
