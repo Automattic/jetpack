@@ -65,11 +65,11 @@ class Launchpad_Task_Lists {
 	/**
 	 * Register a new Launchpad Task List
 	 *
-	 * @param Task_List|array $task_list Task List definition.
+	 * @param Task_List $task_list Task List definition.
 	 *
 	 * @return bool True if successfully registered, false if not.
 	 */
-	public function register_task_list( $task_list = array() ) {
+	public function register_task_list( $task_list ) {
 		if ( self::validate_task_list( $task_list ) !== null ) {
 			return false;
 		}
@@ -86,11 +86,11 @@ class Launchpad_Task_Lists {
 	/**
 	 * Register a new Launchpad Task
 	 *
-	 * @param Task|array $task Task definition.
+	 * @param Task $task Task definition.
 	 *
 	 * @return bool True if successful, false if not.
 	 */
-	public function register_task( $task = array() ) {
+	public function register_task( $task ) {
 		if ( ! static::validate_task( $task ) ) {
 			return false;
 		}
