@@ -66,7 +66,10 @@ export default function ScanSettingsCard( { state: scan, settings }: ScanContext
 			'Jetpack checks WordPress, your plugins and themes against a database of known vulnerabilities.',
 			'jetpack-protect-pkg'
 		);
-		link = __( 'Get Scan for daily malware scanning and one-click fixes', 'jetpack-protect-pkg' );
+		// An empty URL means the site can't buy a plan.
+		link = scan.url
+			? __( 'Get Scan for daily malware scanning and one-click fixes', 'jetpack-protect-pkg' )
+			: '';
 	} else if ( scan.needsCredentials === false ) {
 		description = __( 'Scan checks your site for malware every day.', 'jetpack-protect-pkg' );
 	} else if ( scan.hasCredentials === false ) {

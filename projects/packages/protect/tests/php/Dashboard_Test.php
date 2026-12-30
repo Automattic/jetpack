@@ -281,6 +281,7 @@ class Dashboard_Test extends BaseTestCase {
 	public static function provide_host_upgrade_urls() {
 		return array(
 			'host plans'      => array( 'https://example.com/plans', 'https://example.com/plans' ),
+			'nothing to buy'  => array( '', '' ),
 			'javascript: URL' => array( 'javascript:alert(1)', null ),
 			'not an array'    => array( null, null ),
 		);

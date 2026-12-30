@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Scan: Hide the Scan upgrade on sites that cannot buy a plan.

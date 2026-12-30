@@ -14,7 +14,7 @@ const scanShield = cloneElement( shield, { style: { ...shield.props.style, flexS
  * The host already scans the site. Only self-serve features require an upgrade.
  *
  * @param props     - Component props.
- * @param props.url - Plan upgrade URL, empty on sites that can't buy a plan (staging and agency-managed).
+ * @param props.url - Plan upgrade URL, empty on sites that can't buy a plan, such as agency-managed ones.
  * @return The same Scan card on Overview and Settings.
  */
 export default function ScanUpgradeCard( { url }: { url: string } ) {
