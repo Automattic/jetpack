@@ -1,0 +1,5 @@
+Significance: patch
+Type: other
+Comment: Fix invalid CSS property values found by Stylelint. Should be no change to functionality.
+
+

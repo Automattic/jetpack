@@ -90,6 +90,7 @@
 .ui-datepicker .ui-datepicker-next::before {
 	font: 400 20px/34px dashicons;
 	padding-left: 7px;
+	/* stylelint-disable-next-line scss/declaration-property-value-no-unknown -- Chromium accepts `speak: none`. */
 	speak: none;
 	-webkit-font-smoothing: antialiased;
 	-moz-osx-font-smoothing: grayscale;

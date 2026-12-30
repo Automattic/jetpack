@@ -94,6 +94,7 @@ input[type="number"].jetpack-simple-payments-items-number::-webkit-outer-spin-bu
 	font-size: 48px !important;
 	line-height: 1 !important;
 	position: absolute;
+	/* stylelint-disable-next-line scss/declaration-property-value-no-unknown -- Chromium accepts `speak: none`. */
 	speak: none;
 	top: 50%;
 	left: 0;

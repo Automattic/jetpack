@@ -49,8 +49,5 @@
 
 .jetpack-search-debug-bar pre {
 	white-space: pre-wrap;
-	white-space: -moz-pre-wrap;
-	white-space: -pre-wrap;
-	white-space: -o-pre-wrap;
 	overflow-wrap: break-word;
 }
