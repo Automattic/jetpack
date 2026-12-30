@@ -32,7 +32,7 @@ class Subscribe_Prompt {
 	/**
 	 * Each comment's decision, keyed by comment ID. Tracks asks on `comment_post`, before the note is written.
 	 *
-	 * @var array<int, array{ outcome: string, write: string }>
+	 * @var array<int, array{outcome: string, write: string}>
 	 */
 	private static $decisions = array();
 
@@ -71,7 +71,7 @@ class Subscribe_Prompt {
 	 * @param bool       $opted_in      Whether the commenter turned on the form's subscribe switch.
 	 * @param bool       $is_subscribed What `jetpack_comments_commenter_is_subscribed` returned.
 	 * @param string     $note          The note the browser sent, or ''.
-	 * @return array{ outcome: string, write: string } `write` is '', 'subscribed' or 'id'.
+	 * @return array{outcome: string, write: string} `write` is '', 'subscribed' or 'id'.
 	 */
 	public static function decide( $status, $config, $is_team, $opted_in, $is_subscribed, $note ) {
 		$note = (string) $note;
@@ -112,7 +112,7 @@ class Subscribe_Prompt {
 	 *
 	 * @param string $outcome The outcome word.
 	 * @param string $write   '', 'subscribed' or 'id'.
-	 * @return array{ outcome: string, write: string }
+	 * @return array{outcome: string, write: string}
 	 */
 	private static function result( $outcome, $write = '' ) {
 		return array(
@@ -249,7 +249,7 @@ class Subscribe_Prompt {
 	 * Work out a comment's decision once, and remember it.
 	 *
 	 * @param int|string $comment_id The comment ID.
-	 * @return array{ outcome: string, write: string }
+	 * @return array{outcome: string, write: string}
 	 */
 	private static function decision( $comment_id ) {
 		$comment_id = (int) $comment_id;

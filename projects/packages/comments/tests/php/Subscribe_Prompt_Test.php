@@ -85,12 +85,10 @@ class Subscribe_Prompt_Test extends BaseTestCase {
 			}
 		);
 
-		$settings = Subscribe_Prompt::settings( null );
-
-		$this->assertSame( array( 'knock', 'resultParam', 'results' ), array_keys( $settings ) );
-		$this->assertSame( 'subscribe', $settings['resultParam'] );
-		$this->assertSame( self::CONFIG['knock']['fields'], (array) $settings['knock']['fields'] );
-		$this->assertSame( self::CONFIG['results'], (array) $settings['results'] );
+		$this->assertSame(
+			'{"knock":{"fields":{"_wpnonce":"abc","sub-type":"comment-subscribe"}},"resultParam":"subscribe","results":{"success":"check_inbox"}}',
+			wp_json_encode( Subscribe_Prompt::settings( null ) )
+		);
 	}
 
 	/**
