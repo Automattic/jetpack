@@ -6,6 +6,79 @@
  */
 
 /**
+ * Checks whether an unexpired `doing_cron` lock is currently held, reading past local request cache.
+ *
+ * @return bool
+ */
+function wpcomsh_has_active_cron_lock() {
+	if ( wp_using_ext_object_cache() ) {
+		$lock = wp_cache_get( 'doing_cron', 'transient', true );
+	} else {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$lock = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT option_value FROM {$wpdb->options} WHERE option_name = %s LIMIT 1",
+				'_transient_doing_cron'
+			)
+		);
+	}
+
+	if ( ! is_numeric( $lock ) ) {
+		return false;
+	}
+
+	$timeout = defined( 'WP_CRON_LOCK_TIMEOUT' ) ? (float) WP_CRON_LOCK_TIMEOUT : 60.0;
+
+	return (float) $lock + $timeout > microtime( true );
+}
+
+/**
+ * Atomically acquires the 5-minute throttle lock for scheduled post repair.
+ *
+ * @return bool True when this request acquired the lock, false if another run is within the cooldown.
+ */
+function wpcomsh_acquire_scheduled_posts_repair_lock() {
+	$lock_key = 'wpcomsh_repair_scheduled_posts_lock';
+	$ttl      = 5 * MINUTE_IN_SECONDS;
+
+	if ( wp_using_ext_object_cache() ) {
+		return (bool) wp_cache_add( $lock_key, 1, 'transient', $ttl );
+	}
+
+	global $wpdb;
+
+	$now         = time();
+	$expires     = (string) ( $now + $ttl );
+	$option_name = '_transient_' . $lock_key;
+
+	// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+	$inserted = $wpdb->query(
+		$wpdb->prepare(
+			"INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'off')",
+			$option_name,
+			$expires
+		)
+	);
+	if ( 1 === (int) $inserted ) {
+		return true;
+	}
+
+	$updated = $wpdb->query(
+		$wpdb->prepare(
+			"UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND CAST(option_value AS UNSIGNED) <= %d",
+			$expires,
+			$option_name,
+			$now
+		)
+	);
+	// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+	return 1 === (int) $updated;
+}
+
+/**
  * Refreshes the in-process `cron` option cache without clearing external caches for other workers.
  *
  * @return void
@@ -33,8 +106,19 @@ function wpcomsh_refresh_cron_option_cache() {
 function wpcomsh_repair_scheduled_posts() {
 	global $wpdb;
 
+	$post_types = array_values(
+		array_filter(
+			get_post_types(),
+			static function ( $post_type ) {
+				return false !== has_action( "future_{$post_type}", '_future_post_hook' );
+			}
+		)
+	);
+	if ( empty( $post_types ) ) {
+		return;
+	}
+
 	$now          = time();
-	$post_types   = array_values( get_post_types() );
 	$placeholders = implode( ', ', array_fill( 0, count( $post_types ), '%s' ) );
 
 	// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
@@ -50,9 +134,19 @@ function wpcomsh_repair_scheduled_posts() {
 		return;
 	}
 
+	// Leave a short grace window so a post being unscheduled and published by wp-cron.php is not published twice.
+	$grace_seconds = max(
+		2 * MINUTE_IN_SECONDS,
+		defined( 'WP_CRON_LOCK_TIMEOUT' ) ? (int) WP_CRON_LOCK_TIMEOUT : MINUTE_IN_SECONDS
+	);
+
 	wpcomsh_refresh_cron_option_cache();
 
 	foreach ( $posts as $post ) {
+		if ( wpcomsh_has_active_cron_lock() ) {
+			return;
+		}
+
 		$post_id = (int) $post->ID;
 
 		if ( false !== wp_next_scheduled( 'publish_future_post', array( $post_id ) ) ) {
@@ -62,8 +156,9 @@ function wpcomsh_repair_scheduled_posts() {
 		$scheduled_time = (int) strtotime( $post->post_date_gmt . ' GMT' );
 		if ( $scheduled_time > $now ) {
 			wp_schedule_single_event( $scheduled_time, 'publish_future_post', array( $post_id ) );
-		} else {
-			check_and_publish_future_post( $post_id );
+		} elseif ( $scheduled_time <= $now - $grace_seconds ) {
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core hook.
+			do_action( 'publish_future_post', $post_id );
 			wpcomsh_refresh_cron_option_cache();
 		}
 	}
@@ -75,33 +170,19 @@ function wpcomsh_repair_scheduled_posts() {
  * @return void
  */
 function wpcomsh_maybe_repair_scheduled_posts() {
-	if ( ! wp_doing_cron() ) {
+	if ( ! wp_doing_cron() || ! did_action( 'wp_loaded' ) ) {
 		return;
 	}
 
-	if ( wp_using_ext_object_cache() ) {
-		if ( wp_cache_get( 'doing_cron', 'transient', true ) ) {
-			return;
-		}
+	if ( wpcomsh_has_active_cron_lock() ) {
+		return;
+	}
 
-		if ( ! wp_cache_add( 'wpcomsh_repair_scheduled_posts_lock', 1, 'transient', 5 * MINUTE_IN_SECONDS ) ) {
-			return;
-		}
-	} else {
-		global $wpdb;
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		if ( $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s LIMIT 1", '_transient_doing_cron' ) ) ) {
-			return;
-		}
-
-		if ( get_transient( 'wpcomsh_repair_scheduled_posts_lock' ) ) {
-			return;
-		}
-
-		set_transient( 'wpcomsh_repair_scheduled_posts_lock', 1, 5 * MINUTE_IN_SECONDS );
+	if ( ! wpcomsh_acquire_scheduled_posts_repair_lock() ) {
+		return;
 	}
 
 	wpcomsh_repair_scheduled_posts();
 }
-add_action( 'shutdown', 'wpcomsh_maybe_repair_scheduled_posts' );
+// Priority 0 ensures shutdown hooks registered during post publication (e.g. Sync) still run.
+add_action( 'shutdown', 'wpcomsh_maybe_repair_scheduled_posts', 0 );

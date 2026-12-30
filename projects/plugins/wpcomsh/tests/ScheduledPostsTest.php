@@ -9,57 +9,67 @@ use PHPUnit\Framework\Attributes\CoversFunction;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
+ * @covers ::wpcomsh_has_active_cron_lock
+ * @covers ::wpcomsh_acquire_scheduled_posts_repair_lock
  * @covers ::wpcomsh_refresh_cron_option_cache
  * @covers ::wpcomsh_repair_scheduled_posts
  * @covers ::wpcomsh_maybe_repair_scheduled_posts
  */
+#[CoversFunction( 'wpcomsh_has_active_cron_lock' )]
+#[CoversFunction( 'wpcomsh_acquire_scheduled_posts_repair_lock' )]
 #[CoversFunction( 'wpcomsh_refresh_cron_option_cache' )]
 #[CoversFunction( 'wpcomsh_repair_scheduled_posts' )]
 #[CoversFunction( 'wpcomsh_maybe_repair_scheduled_posts' )]
 class ScheduledPostsTest extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 
-	/**
-	 * Ensures the shutdown callback is registered and skips outside cron requests.
-	 */
 	public function test_skips_when_not_doing_cron() {
 		$overdue_id = $this->create_scheduled_post_without_event( time() - 5 * MINUTE_IN_SECONDS );
 
 		wpcomsh_maybe_repair_scheduled_posts();
 
-		$this->assertSame( 10, has_action( 'shutdown', 'wpcomsh_maybe_repair_scheduled_posts' ) );
+		$this->assertSame( 0, has_action( 'shutdown', 'wpcomsh_maybe_repair_scheduled_posts' ) );
 		$this->assertSame( 'future', get_post_status( $overdue_id ) );
-		$this->assertFalse( get_transient( 'wpcomsh_repair_scheduled_posts_lock' ) );
+
+		// Confirm skipping did not consume the throttle lock.
+		add_filter( 'wp_doing_cron', '__return_true' );
+		wpcomsh_maybe_repair_scheduled_posts();
+
+		$this->assertSame( 'publish', get_post_status( $overdue_id ) );
 	}
 
-	/**
-	 * Ensures an active doing_cron row in the database blocks repair despite a stale local cache.
-	 */
-	public function test_skips_when_doing_cron_lock_exists_in_db() {
+	public function test_skips_active_doing_cron_lock_and_runs_after_expiry_in_db() {
 		global $wpdb;
 
 		add_filter( 'wp_doing_cron', '__return_true' );
 		$overdue_id = $this->create_scheduled_post_without_event( time() - 5 * MINUTE_IN_SECONDS );
 		get_transient( 'doing_cron' );
 
-		$doing_cron_row = array(
+		$active_lock = array(
 			'option_name'  => '_transient_doing_cron',
-			'option_value' => '1735470000.1234560000000000000000',
+			'option_value' => sprintf( '%.22F', microtime( true ) ),
 			'autoload'     => 'off',
 		);
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
-		$this->assertSame( 1, $wpdb->insert( $wpdb->options, $doing_cron_row ) );
+		$this->assertSame( 1, $wpdb->insert( $wpdb->options, $active_lock ) );
 
 		wpcomsh_maybe_repair_scheduled_posts();
 
 		$this->assertSame( 'future', get_post_status( $overdue_id ) );
-		$this->assertFalse( get_transient( 'wpcomsh_repair_scheduled_posts_lock' ) );
+
+		// An abandoned lock older than WP_CRON_LOCK_TIMEOUT must not block repair.
+		$expired_lock = sprintf( '%.22F', microtime( true ) - WP_CRON_LOCK_TIMEOUT - 10 );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$this->assertSame( 1, $wpdb->update( $wpdb->options, array( 'option_value' => $expired_lock ), array( 'option_name' => '_transient_doing_cron' ) ) );
+
+		wpcomsh_maybe_repair_scheduled_posts();
+
+		$this->assertSame( 'publish', get_post_status( $overdue_id ) );
 	}
 
-	/**
-	 * Ensures the 5-minute DB transient allows the first cron run and throttles an immediate repeat.
-	 */
-	public function test_throttles_repeat_runs_with_db_transient() {
+	public function test_throttles_repeat_runs_and_recovers_after_db_lock_expires() {
+		global $wpdb;
+
 		add_filter( 'wp_doing_cron', '__return_true' );
 		$first_id = $this->create_scheduled_post_without_event( time() - 5 * MINUTE_IN_SECONDS );
 
@@ -71,31 +81,46 @@ class ScheduledPostsTest extends WP_UnitTestCase {
 		wpcomsh_maybe_repair_scheduled_posts();
 
 		$this->assertSame( 'future', get_post_status( $second_id ) );
+
+		// Backdate the stored lock expiry to verify atomic lock takeover once expired.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$this->assertSame(
+			1,
+			$wpdb->update(
+				$wpdb->options,
+				array( 'option_value' => (string) ( time() - 10 ) ),
+				array( 'option_name' => '_transient_wpcomsh_repair_scheduled_posts_lock' )
+			)
+		);
+
+		wpcomsh_maybe_repair_scheduled_posts();
+
+		$this->assertSame( 'publish', get_post_status( $second_id ) );
 	}
 
-	/**
-	 * Ensures the external object cache path force-reads doing_cron before repairing.
-	 */
-	public function test_ext_object_cache_skips_when_doing_cron_lock_is_set() {
+	public function test_ext_object_cache_skips_active_and_runs_expired_doing_cron_lock() {
 		$this->with_two_tier_ext_object_cache(
 			function ( $cache ) {
 				add_filter( 'wp_doing_cron', '__return_true' );
 				$overdue_id = $this->create_scheduled_post_without_event( time() - 5 * MINUTE_IN_SECONDS );
 
 				wp_cache_set( 'doing_cron', false, 'transient' );
-				$cache->remote['transient']['doing_cron'] = '1735470000.9999';
+				$cache->remote['transient']['doing_cron'] = sprintf( '%.22F', microtime( true ) );
 
 				wpcomsh_maybe_repair_scheduled_posts();
 
 				$this->assertSame( 'future', get_post_status( $overdue_id ) );
 				$this->assertFalse( wp_cache_get( 'wpcomsh_repair_scheduled_posts_lock', 'transient' ) );
+
+				$cache->remote['transient']['doing_cron'] = sprintf( '%.22F', microtime( true ) - WP_CRON_LOCK_TIMEOUT - 10 );
+
+				wpcomsh_maybe_repair_scheduled_posts();
+
+				$this->assertSame( 'publish', get_post_status( $overdue_id ) );
 			}
 		);
 	}
 
-	/**
-	 * Ensures the external object cache path throttles repeat runs via wp_cache_add().
-	 */
 	public function test_ext_object_cache_throttles_repeat_runs() {
 		$this->with_two_tier_ext_object_cache(
 			function () {
@@ -115,8 +140,6 @@ class ScheduledPostsTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Ensures external cache refresh loads fresh cron data without deleting shared alloptions.
-	 *
 	 * @param bool $autoloaded Whether the cron option is stored in alloptions.
 	 *
 	 * @dataProvider data_ext_object_cache_cron_autoload
@@ -158,8 +181,6 @@ class ScheduledPostsTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Data provider for test_ext_object_cache_refreshes_cron_without_deleting_alloptions.
-	 *
 	 * @return array<string, array{bool}>
 	 */
 	public static function data_ext_object_cache_cron_autoload() {
@@ -170,8 +191,6 @@ class ScheduledPostsTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Ensures DB cache refresh clears stale non-autoloaded and notoptions cron caches.
-	 *
 	 * @param bool $cached_as_missing Whether cron is cached in notoptions rather than options.
 	 *
 	 * @dataProvider data_db_non_autoload_cron_cache_states
@@ -214,8 +233,6 @@ class ScheduledPostsTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Data provider for test_refresh_cron_option_cache_clears_non_autoloaded_db_caches.
-	 *
 	 * @return array<string, array{bool}>
 	 */
 	public static function data_db_non_autoload_cron_cache_states() {
@@ -225,10 +242,6 @@ class ScheduledPostsTest extends WP_UnitTestCase {
 		);
 	}
 
-	/**
-	 * Ensures repair publishes posts overdue up to 24 hours, restores upcoming events at UTC time,
-	 * and skips older overdue posts, drafts, and unregistered post types under a non-UTC timezone.
-	 */
 	public function test_repairs_scheduled_posts_under_non_utc_timezone() {
 		global $wpdb;
 
@@ -236,11 +249,13 @@ class ScheduledPostsTest extends WP_UnitTestCase {
 		$now = time();
 
 		$overdue_23h_id   = $this->create_scheduled_post_without_event( $now - 23 * HOUR_IN_SECONDS );
+		$overdue_30s_id   = $this->create_scheduled_post_without_event( $now - 30 );
 		$overdue_25h_id   = $this->create_scheduled_post_without_event( $now - 25 * HOUR_IN_SECONDS );
 		$upcoming_1h_time = $now + HOUR_IN_SECONDS;
 		$upcoming_1h_id   = $this->create_scheduled_post_without_event( $upcoming_1h_time );
 
-		$draft_gmt = gmdate( 'Y-m-d H:i:s', $now - 5 * MINUTE_IN_SECONDS );
+		// Future timestamp ensures removing post_status = 'future' would schedule an event and fail.
+		$draft_gmt = gmdate( 'Y-m-d H:i:s', $now + HOUR_IN_SECONDS );
 		$draft_id  = self::factory()->post->create(
 			array(
 				'post_status'   => 'draft',
@@ -254,9 +269,22 @@ class ScheduledPostsTest extends WP_UnitTestCase {
 		$this->assertSame( 1, $wpdb->update( $wpdb->posts, array( 'post_type' => 'unregistered_cpt' ), array( 'ID' => $unregistered_id ) ) );
 		clean_post_cache( $unregistered_id );
 
-		wpcomsh_repair_scheduled_posts();
+		register_post_type( 'wpcomsh_no_future' );
+		remove_action( 'future_wpcomsh_no_future', '_future_post_hook', 5 );
+		$unhooked_cpt_id = $this->create_scheduled_post_without_event( $now - 5 * MINUTE_IN_SECONDS );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$this->assertSame( 1, $wpdb->update( $wpdb->posts, array( 'post_type' => 'wpcomsh_no_future' ), array( 'ID' => $unhooked_cpt_id ) ) );
+		clean_post_cache( $unhooked_cpt_id );
+
+		try {
+			wpcomsh_repair_scheduled_posts();
+		} finally {
+			unregister_post_type( 'wpcomsh_no_future' );
+		}
 
 		$this->assertSame( 'publish', get_post_status( $overdue_23h_id ) );
+		$this->assertSame( 'future', get_post_status( $overdue_30s_id ) );
+		$this->assertFalse( wp_next_scheduled( 'publish_future_post', array( $overdue_30s_id ) ) );
 		$this->assertSame( 'future', get_post_status( $overdue_25h_id ) );
 		$this->assertFalse( wp_next_scheduled( 'publish_future_post', array( $overdue_25h_id ) ) );
 		$this->assertSame( 'future', get_post_status( $upcoming_1h_id ) );
@@ -265,12 +293,10 @@ class ScheduledPostsTest extends WP_UnitTestCase {
 		$this->assertFalse( wp_next_scheduled( 'publish_future_post', array( $draft_id ) ) );
 		$this->assertSame( 'future', get_post_status( $unregistered_id ) );
 		$this->assertFalse( wp_next_scheduled( 'publish_future_post', array( $unregistered_id ) ) );
+		$this->assertSame( 'future', get_post_status( $unhooked_cpt_id ) );
+		$this->assertFalse( wp_next_scheduled( 'publish_future_post', array( $unhooked_cpt_id ) ) );
 	}
 
-	/**
-	 * Ensures repair refreshes stale cron cache before scheduling and after slow publishes
-	 * so concurrent DB cron events and already-scheduled posts are preserved.
-	 */
 	public function test_preserves_concurrent_db_cron_events_during_repair() {
 		$now                 = time();
 		$overdue_id          = $this->create_scheduled_post_without_event( $now - 5 * MINUTE_IN_SECONDS );
@@ -306,9 +332,33 @@ class ScheduledPostsTest extends WP_UnitTestCase {
 		$this->assertSame( $during_publish_time, wp_next_scheduled( 'wpcomsh_during_publish_event', array( 'mid_loop' ) ) );
 	}
 
-	/**
-	 * Ensures overdue posts publish directly even while cron option writes fail.
-	 */
+	public function test_stops_loop_when_doing_cron_lock_becomes_active_mid_run() {
+		global $wpdb;
+
+		$now       = time();
+		$first_id  = $this->create_scheduled_post_without_event( $now - 10 * MINUTE_IN_SECONDS );
+		$second_id = $this->create_scheduled_post_without_event( $now - 5 * MINUTE_IN_SECONDS );
+
+		$hook_callback = function ( $post_id ) use ( $wpdb, $first_id ) {
+			if ( (int) $post_id !== $first_id ) {
+				return;
+			}
+			$active_lock = array(
+				'option_name'  => '_transient_doing_cron',
+				'option_value' => sprintf( '%.22F', microtime( true ) ),
+				'autoload'     => 'off',
+			);
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+			$this->assertSame( 1, $wpdb->insert( $wpdb->options, $active_lock ) );
+		};
+		add_action( 'publish_post', $hook_callback, PHP_INT_MAX );
+
+		wpcomsh_repair_scheduled_posts();
+
+		$this->assertSame( 'publish', get_post_status( $first_id ) );
+		$this->assertSame( 'future', get_post_status( $second_id ) );
+	}
+
 	public function test_overdue_post_publishes_when_cron_option_saves_fail() {
 		$overdue_id = $this->create_scheduled_post_without_event( time() - 5 * MINUTE_IN_SECONDS );
 		add_filter(
@@ -326,8 +376,6 @@ class ScheduledPostsTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Runs a callback with a two-tier WP_Object_Cache double active as an external object cache.
-	 *
 	 * @param callable $callback Callback receiving the two-tier cache instance.
 	 */
 	private function with_two_tier_ext_object_cache( callable $callback ) {
@@ -337,15 +385,11 @@ class ScheduledPostsTest extends WP_UnitTestCase {
 		$original_cache     = $wp_object_cache;
 		$two_tier_cache     = new class() extends WP_Object_Cache {
 			/**
-			 * Simulated remote cache backend.
-			 *
 			 * @var array<string, array<string, mixed>>
 			 */
 			public $remote = array();
 
 			/**
-			 * Pulls from the remote backend when $force is true.
-			 *
 			 * @param int|string $key   Cache key.
 			 * @param string     $group Cache group.
 			 * @param bool       $force Whether to force refresh.
@@ -361,8 +405,6 @@ class ScheduledPostsTest extends WP_UnitTestCase {
 			}
 
 			/**
-			 * Deletes from both local and remote backends.
-			 *
 			 * @param int|string $key        Cache key.
 			 * @param string     $group      Cache group.
 			 * @param bool       $deprecated Unused.
@@ -386,8 +428,6 @@ class ScheduledPostsTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Builds a WP-Cron option array containing a single event.
-	 *
 	 * @param int    $timestamp Event Unix timestamp.
 	 * @param string $hook      Event hook name.
 	 * @param array  $args      Event arguments.
@@ -408,8 +448,6 @@ class ScheduledPostsTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Appends a single cron event directly in wp_options without touching the in-memory cache.
-	 *
 	 * @param int    $timestamp Event Unix timestamp.
 	 * @param string $hook      Event hook name.
 	 * @param array  $args      Event arguments.
@@ -436,8 +474,6 @@ class ScheduledPostsTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Creates a future post at the given UTC timestamp with its publish_future_post event removed.
-	 *
 	 * @param int $target_gmt_timestamp Target UTC Unix timestamp.
 	 * @return int Post ID.
 	 */

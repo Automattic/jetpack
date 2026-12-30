@@ -1,4 +1,4 @@
 Significance: patch
 Type: fixed
 
-Scheduled posts: Repair missing publish events during cron runs and publish posts overdue by up to 24 hours.
+Scheduled posts: Publish posts that missed their scheduled time by up to 24 hours.
