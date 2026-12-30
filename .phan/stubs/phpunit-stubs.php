@@ -1,6 +1,6 @@
 <?php
 /**
- * Stubs automatically generated from PHPUnit 12.5.50
+ * Stubs automatically generated from PHPUnit 12.5.52
  * using the definition file `tools/stubs/phpunit-stub-defs.php` in the Jetpack monorepo.
  *
  * Do not edit this directly! Run tools/stubs/update-stubs.sh to regenerate it.
@@ -25931,6 +25931,30 @@ final readonly class GlobalState
     }
 }
 /**
+ * @no-named-arguments
+ * @internal
+ */
+final readonly class GlobalStateChanges
+{
+    /**
+     * @param array<mixed>     $before
+     * @param array<mixed>     $after
+     * @param non-empty-string $header
+     */
+    public static function asDiff(array $before, array $after, string $header): string
+    {
+    }
+    /**
+     * @param non-empty-string $variable
+     * @param array<mixed>     $before
+     * @param array<mixed>     $after
+     * @return list<non-empty-string>
+     */
+    public static function asListOfNames(string $variable, array $before, array $after): array
+    {
+    }
+}
+/**
  * @immutable
  * @no-named-arguments
  * @internal
@@ -27704,6 +27728,9 @@ abstract class Renderer
     {
     }
     protected function setCommonTemplateVariables(\SebastianBergmann\Template\Template $template, \SebastianBergmann\CodeCoverage\Node\AbstractNode $node): void
+    {
+    }
+    protected function linkTarget(string $name): string
     {
     }
     protected function escapeHtml(string $value): string
