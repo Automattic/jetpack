@@ -14,7 +14,7 @@ class Jetpack_Password_Checker {
 	 * Minimum entropy bits a password should contain. 36 bits of entropy is considered
 	 * to be a reasonable password, 28 stands for a weak one.
 	 *
-	 * @const Integer
+	 * @var int
 	 */
 	const MINIMUM_BITS = 28;
 
