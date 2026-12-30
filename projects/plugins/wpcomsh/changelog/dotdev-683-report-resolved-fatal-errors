@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Recovery mode: Report when a fatal error is fixed outside a recovery session, so an old error is no longer shown.
