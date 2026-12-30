@@ -12,7 +12,7 @@ use Automattic\Jetpack\WooCommerceStats\Api_Proxy_Controller;
 
 /**
  * Registers the reports WordPress.com serves, and on a WooCommerce site the local handlers of
- * `customers.by_date`, `orders.by_date` and `products`, on `Report_Registry::REGISTER_ACTION`.
+ * `customers.by_date`, `customers.new_returning`, `orders.by_date` and `products`, on `Report_Registry::REGISTER_ACTION`.
  *
  * @since 0.3.3
  */
@@ -71,6 +71,11 @@ class Default_Reports {
 		'returning_customer_avg_order_value'     => 'currency',
 		'returning_customer_avg_items_per_order' => 'average',
 	);
+
+	/**
+	 * Summary fields of `customers.new_returning`: WordPress.com builds it as the `customers.by_date` summary.
+	 */
+	private const CUSTOMERS_NEW_RETURNING_FIELDS = self::CUSTOMERS_BY_DATE_FIELDS;
 
 	/**
 	 * Fields of `products`: the totals of its summary, and the fields of each product row.
@@ -156,15 +161,17 @@ class Default_Reports {
 		if ( Analytics_Dashboard::is_woocommerce_available() ) {
 			$registry->register_provider( 'local', new Local_Report_Provider() );
 			$registry->register_handler( 'customers.by_date', 'local', new Core_Customer_Stats_Handler() );
+			$registry->register_handler( 'customers.new_returning', 'local', new Core_Customer_Type_Handler() );
 			$registry->register_handler( 'orders.by_date', 'local', new Core_Revenue_Stats_Handler() );
 			$registry->register_handler( 'products', 'local', new Core_Products_Handler() );
 		}
 
 		$contracts = array(
-			'customers.by_date'  => new Report_Definition( 'customers.by_date', 1, array( self::ROUTES['customers.by_date'] ), self::CUSTOMERS_BY_DATE_FIELDS, array( 'orders' ), self::ORDER_SEMANTICS ),
-			'orders.by_date'     => new Report_Definition( 'orders.by_date', 1, array( self::ROUTES['orders.by_date'] ), self::ORDERS_BY_DATE_FIELDS, array( 'orders' ), self::ORDER_SEMANTICS ),
-			'products'           => new Report_Definition( 'products', 1, array( self::ROUTES['products'] ), self::PRODUCTS_FIELDS, array( 'orders' ), self::PRODUCT_SEMANTICS ),
-			'sessions.by_device' => new Report_Definition( 'sessions.by_device', 1, array( self::ROUTES['sessions.by_device'] ), self::SESSIONS_BY_DEVICE_FIELDS, array( 'sessions' ), array( 'timezone' => 'site' ) ),
+			'customers.by_date'       => new Report_Definition( 'customers.by_date', 1, array( self::ROUTES['customers.by_date'] ), self::CUSTOMERS_BY_DATE_FIELDS, array( 'orders' ), self::ORDER_SEMANTICS ),
+			'customers.new_returning' => new Report_Definition( 'customers.new_returning', 1, array( self::ROUTES['customers.new_returning'] ), self::CUSTOMERS_NEW_RETURNING_FIELDS, array( 'orders' ), self::ORDER_SEMANTICS ),
+			'orders.by_date'          => new Report_Definition( 'orders.by_date', 1, array( self::ROUTES['orders.by_date'] ), self::ORDERS_BY_DATE_FIELDS, array( 'orders' ), self::ORDER_SEMANTICS ),
+			'products'                => new Report_Definition( 'products', 1, array( self::ROUTES['products'] ), self::PRODUCTS_FIELDS, array( 'orders' ), self::PRODUCT_SEMANTICS ),
+			'sessions.by_device'      => new Report_Definition( 'sessions.by_device', 1, array( self::ROUTES['sessions.by_device'] ), self::SESSIONS_BY_DEVICE_FIELDS, array( 'sessions' ), array( 'timezone' => 'site' ) ),
 		);
 
 		foreach ( self::ROUTES as $id => $route ) {

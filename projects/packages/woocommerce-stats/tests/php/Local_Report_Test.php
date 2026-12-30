@@ -10,6 +10,7 @@ namespace Automattic\Jetpack\WooCommerceStats;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Core_Customer_Stats_Handler;
+use Automattic\Jetpack\WooCommerceStats\Report_Execution\Core_Customer_Type_Handler;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Core_Products_Handler;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Core_Report_Handler;
 use Automattic\Jetpack\WooCommerceStats\Report_Execution\Core_Revenue_Stats_Handler;
@@ -34,6 +35,7 @@ use WP_REST_Server;
  * Each test runs in its own process, since the WooCommerce stubs can't be unloaded.
  *
  * @covers \Automattic\Jetpack\WooCommerceStats\Report_Execution\Core_Customer_Stats_Handler
+ * @covers \Automattic\Jetpack\WooCommerceStats\Report_Execution\Core_Customer_Type_Handler
  * @covers \Automattic\Jetpack\WooCommerceStats\Report_Execution\Core_Products_Handler
  * @covers \Automattic\Jetpack\WooCommerceStats\Report_Execution\Core_Report_Handler
  * @covers \Automattic\Jetpack\WooCommerceStats\Report_Execution\Core_Revenue_Stats_Handler
@@ -45,6 +47,7 @@ use WP_REST_Server;
  * @preserveGlobalState disabled
  */
 #[CoversClass( Core_Customer_Stats_Handler::class )]
+#[CoversClass( Core_Customer_Type_Handler::class )]
 #[CoversClass( Core_Products_Handler::class )]
 #[CoversClass( Core_Report_Handler::class )]
 #[CoversClass( Core_Revenue_Stats_Handler::class )]
@@ -54,6 +57,17 @@ use WP_REST_Server;
 #[RunTestsInSeparateProcesses]
 #[PreserveGlobalState( false )]
 class Local_Report_Test extends BaseTestCase {
+
+	/**
+	 * The product types of the Bookings widgets.
+	 */
+	const BOOKINGS_FILTER = array(
+		array(
+			'key'     => 'product_type',
+			'value'   => array( 'booking', 'bookable-event', 'bookable-service' ),
+			'compare' => 'IN',
+		),
+	);
 
 	/**
 	 * Fields the local handler serves.
@@ -641,6 +655,106 @@ class Local_Report_Test extends BaseTestCase {
 		);
 	}
 
+	public function test_serves_each_customer_type_from_the_totals_of_its_own_core_run() {
+		$this->core_pages = array( $this->customer_type_page( 150.5, 3 ), $this->customer_type_page( 249.25, 5 ) );
+
+		$response = $this->get_customer_types();
+		$data     = $response->get_data();
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame(
+			array(
+				'new_customer_sales'        => '150.5',
+				'new_customer_orders'       => '3',
+				'returning_customer_sales'  => '249.25',
+				'returning_customer_orders' => '5',
+				'date_start'                => '2026-10-01T00:00:00+00:00',
+				'date_end'                  => '2026-10-31T23:59:59+00:00',
+				'total_net_sales'           => '399.75',
+				'total_orders'              => '8',
+			),
+			$data['summary']
+		);
+		$this->assertSame( array(), $data['data'] );
+		$this->assertContains( 'new_customer_refunds', $data['unsupported_fields'] );
+		$this->assertSame( 'customers.new_returning@1', $response->get_headers()['X-Jetpack-Report-Contract'] );
+		// One yearly page each, whatever core's page count, with the date type core's route would drop.
+		$this->assertSame(
+			array( array( 'new', 'date_paid', 'year', 1 ), array( 'returning', 'date_paid', 'year', 1 ) ),
+			array_map( static fn( $query ) => array( $query['customer_type'], $query['date_type'], $query['interval'], $query['page'] ), $this->core_queries )
+		);
+	}
+
+	/**
+	 * @dataProvider data_customer_type_runs
+	 *
+	 * @param string $fields The `report_fields` param.
+	 * @param array  $runs   The `customer_type` of each request core should get.
+	 */
+	#[DataProvider( 'data_customer_type_runs' )]
+	public function test_runs_core_only_for_the_customer_types_asked_for( $fields, array $runs ) {
+		$this->core_pages = array_fill( 0, 2, $this->customer_type_page( 10, 1 ) );
+
+		$response = $this->get_customer_types( array( 'report_fields' => $fields ) );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( $runs, array_column( $this->core_queries, 'customer_type' ) );
+	}
+
+	/**
+	 * @return array<string, array{0: string, 1: array}>
+	 */
+	public static function data_customer_type_runs() {
+		return array(
+			'only the new'       => array( 'new_customer_sales', array( 'new' ) ),
+			'only the returning' => array( 'returning_customer_orders', array( 'returning' ) ),
+			'a total'            => array( 'total_orders', array( 'new', 'returning' ) ),
+		);
+	}
+
+	public function test_leaves_out_a_total_core_cannot_add_up() {
+		$this->core_pages = array( $this->customer_type_page( 10, 1 ), array( 'totals' => array( 'orders_count' => 2 ) ) + $this->customer_type_page( 0, 0 ) );
+
+		$response = $this->get_customer_types( array( 'report_fields' => 'total_net_sales' ) );
+
+		$this->assertSame( 502, $response->get_status() );
+		$this->assertSame( 'contract_violation', $response->get_data()['code'] );
+	}
+
+	/**
+	 * @dataProvider data_customer_type_filters
+	 *
+	 * @param array|null $filters  The `filters` param, null for none.
+	 * @param string     $provider The provider expected to serve it.
+	 * @param int        $requests Requests expected to reach core.
+	 */
+	#[DataProvider( 'data_customer_type_filters' )]
+	public function test_leaves_a_filtered_customer_type_split_to_the_next_provider( $filters, $provider, $requests ) {
+		update_option( 'jetpack_woocommerce_stats_report_providers', 'local,wpcom' );
+		$this->core_pages = array_fill( 0, 2, $this->customer_type_page( 10, 1 ) );
+
+		$response = $this->get_customer_types(
+			array(
+				'provider' => 'auto',
+				'filters'  => $filters,
+			)
+		);
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( $provider, $response->get_headers()['X-Jetpack-Report-Provider'] );
+		$this->assertCount( $requests, $this->core_queries );
+	}
+
+	/**
+	 * @return array<string, array{0: array|null, 1: string, 2: int}>
+	 */
+	public static function data_customer_type_filters() {
+		return array(
+			'every product' => array( null, 'local', 2 ),
+			'bookings'      => array( self::BOOKINGS_FILTER, 'wpcom', 0 ),
+		);
+	}
+
 	public function test_lists_the_products_core_ranks_by_net_revenue() {
 		$this->core_pages = array(
 			$this->products_page( 1, array( array( 20, 'simple', 'Hoodie', 50.5 ), array( 31, null, 'Mug (Deleted)', 10 ) ) ),
@@ -996,10 +1110,11 @@ class Local_Report_Test extends BaseTestCase {
 	 */
 	public function answer_as_wordpress_com( $pre, $args, $url ) {
 		$this->wpcom_requests[] = $url;
+		$customer_types         = '{"summary":{"new_customer_sales":"1","new_customer_orders":"1","returning_customer_sales":"1","returning_customer_orders":"1","total_net_sales":"2","total_orders":"2"},"data":[]}';
 
 		return array(
 			'response' => array( 'code' => 200 ),
-			'body'     => '{"summary":{"orders_no":"2","orders_value_net":"1","orders_value_gross":"1","total_sales":"1","average_order_value":"1","avg_items":"1","coupons":"0","refunds":"0","total_items":"0"},"data":[]}',
+			'body'     => false !== strpos( $url, 'customers/new-returning' ) ? $customer_types : '{"summary":{"orders_no":"2","orders_value_net":"1","orders_value_gross":"1","total_sales":"1","average_order_value":"1","avg_items":"1","coupons":"0","refunds":"0","total_items":"0"},"data":[]}',
 			'headers'  => array(),
 		);
 	}
@@ -1053,6 +1168,24 @@ class Local_Report_Test extends BaseTestCase {
 				$hours
 			),
 			'pages'     => 1,
+		);
+	}
+
+	/**
+	 * Core's orders stats for one customer type, which reports more pages than the totals need.
+	 *
+	 * @param float $net_revenue Net sales.
+	 * @param int   $orders      Orders count.
+	 * @return array
+	 */
+	private function customer_type_page( $net_revenue, $orders ) {
+		return array(
+			'totals'    => array(
+				'net_revenue'  => $net_revenue,
+				'orders_count' => $orders,
+			),
+			'intervals' => array(),
+			'pages'     => 3,
 		);
 	}
 
@@ -1163,6 +1296,24 @@ class Local_Report_Test extends BaseTestCase {
 				'filters'       => self::PHYSICAL_FILTER,
 			),
 			'products'
+		);
+	}
+
+	/**
+	 * Read the split of the Revenue by customer type widget, for October 2026, from the local provider, unless replaced.
+	 *
+	 * @param array $params Params replacing the defaults; null removes one.
+	 * @return WP_REST_Response
+	 */
+	private function get_customer_types( array $params = array() ) {
+		return $this->get_report(
+			$params + array(
+				'provider'      => 'local',
+				'report_fields' => 'new_customer_sales,new_customer_orders,returning_customer_sales,returning_customer_orders,total_net_sales,total_orders',
+				'from'          => '2026-10-01T00:00:00',
+				'to'            => '2026-10-31T23:59:59',
+			),
+			'customers/new-returning'
 		);
 	}
 

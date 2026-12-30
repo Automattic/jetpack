@@ -3,6 +3,17 @@
 		"fields": [ "new_customers", "total_customers", "returning_customers" ],
 		"params": [ "from", "to", "interval", "date_type" ]
 	},
+	"customers/new-returning": {
+		"fields": [
+			"new_customer_sales",
+			"new_customer_orders",
+			"returning_customer_sales",
+			"returning_customer_orders",
+			"total_net_sales",
+			"total_orders"
+		],
+		"params": [ "from", "to", "date_type" ]
+	},
 	"orders/by-date": {
 		"fields": [
 			"orders_no",
