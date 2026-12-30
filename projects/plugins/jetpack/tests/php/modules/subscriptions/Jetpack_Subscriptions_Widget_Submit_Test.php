@@ -6,7 +6,7 @@
  */
 
 use Automattic\RedefineExit\ExitException;
-use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversMethod;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 require_once __DIR__ . '/../../../../modules/subscriptions.php';
@@ -14,7 +14,7 @@ require_once __DIR__ . '/../../../../modules/subscriptions.php';
 /**
  * @covers Jetpack_Subscriptions::widget_submit
  */
-#[CoversClass( Jetpack_Subscriptions::class )]
+#[CoversMethod( Jetpack_Subscriptions::class, 'widget_submit' )]
 class Jetpack_Subscriptions_Widget_Submit_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 
@@ -39,6 +39,13 @@ class Jetpack_Subscriptions_Widget_Submit_Test extends WP_UnitTestCase {
 	 */
 	private $subscribe_response;
 
+	/**
+	 * Patchwork handle for the stubbed self::subscribe().
+	 *
+	 * @var string
+	 */
+	private $subscribe_override;
+
 	public function set_up() {
 		parent::set_up();
 
@@ -46,7 +53,7 @@ class Jetpack_Subscriptions_Widget_Submit_Test extends WP_UnitTestCase {
 		$this->redirects          = array();
 		$this->subscribe_response = array( true );
 
-		\Patchwork\redefine(
+		$this->subscribe_override = \Patchwork\redefine(
 			'Jetpack_Subscriptions::subscribe',
 			function ( $email, $post_ids = 0, $async = true, $extra_data = array() ) {
 				$this->calls[] = array(
@@ -67,7 +74,7 @@ class Jetpack_Subscriptions_Widget_Submit_Test extends WP_UnitTestCase {
 	}
 
 	public function tear_down() {
-		\Patchwork\restoreAll();
+		\Patchwork\restore( $this->subscribe_override );
 		unset( $_REQUEST, $_SERVER['REQUEST_METHOD'] );
 		$_REQUEST = array();
 		parent::tear_down();
@@ -108,6 +115,11 @@ class Jetpack_Subscriptions_Widget_Submit_Test extends WP_UnitTestCase {
 		);
 	}
 
+	/**
+	 * @dataProvider provide_sources
+	 * @param string|null $sub_type Posted sub-type.
+	 * @param string      $expected Expected source.
+	 */
 	#[DataProvider( 'provide_sources' )]
 	public function test_source( $sub_type, $expected ) {
 		$fields = array( 'email' => 'reader@example.com' );
@@ -187,6 +199,11 @@ class Jetpack_Subscriptions_Widget_Submit_Test extends WP_UnitTestCase {
 		);
 	}
 
+	/**
+	 * @dataProvider provide_results
+	 * @param array $response       Response the stubbed subscribe() returns.
+	 * @param int   $expected_count Expected action count.
+	 */
 	#[DataProvider( 'provide_results' )]
 	public function test_subscribed_action( $response, $expected_count ) {
 		$this->subscribe_response = $response;
