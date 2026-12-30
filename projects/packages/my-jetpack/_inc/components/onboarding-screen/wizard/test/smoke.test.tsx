@@ -1425,6 +1425,17 @@ describe( 'What the finish screen claims', () => {
 } );
 
 describe( 'What the wizard reports', () => {
+	// Runs the real apply(), whose end is what lets the controls go, with its last request in the test's hands.
+	const applyForReal = ( forgetting: Promise< object > ) => {
+		jest
+			.spyOn( jest.requireMock( '../use-setup-modules' ), 'useApplySetupModules' )
+			.mockImplementation( jest.requireActual( '../use-setup-modules' ).useApplySetupModules );
+		// The read before the switches, then the held-modules request.
+		mockApiFetch.mockResolvedValueOnce( {} ).mockReturnValueOnce( forgetting );
+	};
+
+	afterEach( () => jest.restoreAllMocks() );
+
 	/*
 	 * The one thing that must never leave the browser. Asserted over every call
 	 * rather than over the one event that handles it, because the guarantee is
@@ -1479,6 +1490,7 @@ describe( 'What the wizard reports', () => {
 
 	// From here the switches decide, so a later skip must not switch the held-back defaults on.
 	it( 'forgets the held-back defaults once the switches apply, without settling', async () => {
+		applyForReal( Promise.resolve( {} ) );
 		const { user } = setupWizard( { isUserConnected: true } );
 		await advance( user, 2 );
 
@@ -1490,24 +1502,40 @@ describe( 'What the wizard reports', () => {
 	} );
 
 	// A later skip must not switch on what the user declined, so the finish waits for the record to go.
-	it( 'waits for the held-back defaults to be forgotten before the finish step', async () => {
-		let answer: () => void = () => {};
-		mockApiFetch.mockImplementation(
-			() => new Promise( resolve => ( answer = () => resolve( {} ) ) )
-		);
+	it( 'holds every control until the held-back defaults are forgotten, then finishes', async () => {
+		let answer: ( value: object ) => void = () => {};
+		applyForReal( new Promise( resolve => ( answer = resolve ) ) );
 		const { user } = setupWizard( { isUserConnected: true } );
 		await advance( user, 1 );
 		await user.click( screen.getByRole( 'button', { name: 'Continue' } ) );
+		await waitFor( () =>
+			expect( mockApiFetch ).toHaveBeenLastCalledWith(
+				expect.objectContaining( { method: 'DELETE' } )
+			)
+		);
+		mockApiFetch.mockClear();
+		mockRecordEvent.mockClear();
 
-		await waitFor( () => expect( mockApiFetch ).toHaveBeenCalled() );
-		expect( heading() ).not.toHaveTextContent( "You're all set" );
+		await user.click( screen.getByRole( 'switch', { name: 'Downtime Monitor' } ) );
+		await user.click( screen.getByRole( 'button', { name: 'Continue' } ) );
+		await user.click( screen.getByRole( 'button', { name: 'Back' } ) );
+		await user.click( railStep( 'Your site' ) );
+		await user.click( screen.getByRole( 'link', { name: 'Skip setup' } ) );
 
-		answer();
+		expect( heading() ).toHaveTextContent( 'What we recommend' );
+		expect( screen.getByRole( 'switch', { name: 'Downtime Monitor' } ) ).not.toBeChecked();
+		expect( mockApiFetch ).not.toHaveBeenCalled();
+		expect( mockRecordEvent ).not.toHaveBeenCalled();
+
+		answer( {} );
 		await waitFor( () => expect( heading() ).toHaveTextContent( "You're all set" ) );
+		await user.click( screen.getByRole( 'link', { name: 'Go to Jetpack features' } ) );
+
+		await waitFor( () => expect( assignedHref() ).toBe( featuresUrl ) );
 	} );
 
 	it( 'does not hold the finish step on a request that never answers', async () => {
-		mockApiFetch.mockImplementation( () => new Promise( () => {} ) );
+		applyForReal( new Promise( () => {} ) );
 		const { user } = setupWizard( { isUserConnected: true } );
 		await advance( user, 1 );
 		await user.click( screen.getByRole( 'button', { name: 'Continue' } ) );

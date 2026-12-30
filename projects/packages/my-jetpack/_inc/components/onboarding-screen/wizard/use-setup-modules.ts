@@ -14,7 +14,7 @@ import {
 	isAiModuleToggleShown,
 } from '../../my-jetpack-tab-panel/features/mappings';
 import { aiSparkles } from './ai-sparkles';
-import { isWanted } from './lib';
+import { forgetHeldModules, isWanted } from './lib';
 import type { MyJetpackModule } from '../../../types';
 import type { ReactElement } from 'react';
 
@@ -194,6 +194,9 @@ export function useSetupModules(
 // How long a read-back waits behind a switch still running before giving up on it.
 const READ_BACK_WAIT_MS = 10_000;
 
+// How long apply() waits for the held-back defaults to be forgotten.
+const FORGET_HELD_WAIT_MS = 3_000;
+
 type ModuleStates = Record< string, { activated?: boolean } >;
 
 /**
@@ -240,7 +243,7 @@ export async function readModuleActive( slug: string ): Promise< boolean | null 
 }
 
 /**
- * Switch the chosen modules on, and the unchosen ones off.
+ * Switch the chosen modules on and the unchosen ones off, then forget the held-back defaults.
  *
  * Every switch is reported, including the ones that did not take. The bulk route
  * would be fewer requests, but it answers for plugins and cards this screen does
@@ -305,6 +308,12 @@ export function useApplySetupModules() {
 
 					results.push( { slug: module.slug, name: module.name, wanted: want, ok, changed } );
 				}
+
+				// Before the finish step, so a later skip can't switch on what the user declined; bounded so it can't hang.
+				await Promise.race( [
+					forgetHeldModules().catch( () => {} ),
+					new Promise( resolve => setTimeout( resolve, FORGET_HELD_WAIT_MS ) ),
+				] );
 			} finally {
 				// Left true, the busy wizard would hold both exits on the finish screen.
 				setIsApplying( false );
