@@ -113,7 +113,7 @@ export default function LoginProtectionSettingsCard( {
 						name="account-protection"
 						label={ __( 'Protect accounts with weak or leaked passwords', 'jetpack-protect-pkg' ) }
 						help={ __(
-							'Asks users with a leaked password to verify their identity, and recommends choosing a new password.',
+							'Asks users with a common or leaked password to verify their identity, and recommends choosing a new password.',
 							'jetpack-protect-pkg'
 						) }
 					/>
