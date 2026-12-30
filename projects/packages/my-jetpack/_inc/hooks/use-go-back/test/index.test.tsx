@@ -164,7 +164,7 @@ describe( 'useGoBack', () => {
 			[ 'Upgrade' ],
 			onboardingReferrer,
 			'/overview',
-			0,
+			1,
 			false,
 		],
 	] )(
@@ -199,24 +199,30 @@ describe( 'useGoBack', () => {
 		}
 	);
 
-	it( 'goes to the fallback when the tab is ahead in history', async () => {
-		window.history.pushState( null, '', '#/outside' );
-		const { user } = await openUpgradeScreen( '/add-videopress', [], '' );
-		await user.click( screen.getByRole( 'link', { name: 'Overview' } ) );
-		await waitFor( () =>
-			expect( screen.getByTestId( 'location' ) ).toHaveTextContent( '/overview' )
-		);
+	it.each( [
+		[ 'the fallback', 'an unknown page', '', '/features' ],
+		[ 'that tab', 'onboarding', onboardingReferrer, '/overview' ],
+	] )(
+		'goes to %s when the tab is ahead in history, from %s',
+		async ( _to, _from, referrer, expected ) => {
+			window.history.pushState( null, '', '#/outside' );
+			const { user } = await openUpgradeScreen( '/add-videopress', [], referrer );
+			await user.click( screen.getByRole( 'link', { name: 'Overview' } ) );
+			await waitFor( () =>
+				expect( screen.getByTestId( 'location' ) ).toHaveTextContent( '/overview' )
+			);
 
-		window.history.back();
-		const backLink = await screen.findByRole( 'link', { name: 'My Jetpack' } );
-		const historyLength = window.history.length;
-		await user.click( backLink );
+			window.history.back();
+			const backLink = await screen.findByRole( 'link', { name: 'My Jetpack' } );
+			const historyLength = window.history.length;
+			await user.click( backLink );
 
-		await waitFor( () =>
-			expect( screen.getByTestId( 'location' ) ).toHaveTextContent( '/features' )
-		);
-		expect( window.history ).toHaveLength( historyLength );
-	} );
+			await waitFor( () =>
+				expect( screen.getByTestId( 'location' ) ).toHaveTextContent( expected )
+			);
+			expect( window.history ).toHaveLength( historyLength );
+		}
+	);
 
 	it( 'goes to the fallback when a new entry has replaced the tab', async () => {
 		window.history.pushState( null, '', '#/outside' );
