@@ -1,8 +1,9 @@
 /**
  * External dependencies
  */
-import { getAllBlocks, getPostBlocks } from '@automattic/jetpack-ai-client';
+import { getAllBlocks } from '@automattic/jetpack-ai-client';
 import { useAnalytics } from '@automattic/jetpack-shared-extension-utils';
+import { store as blockEditorStore } from '@wordpress/block-editor';
 import {
 	BaseControl,
 	ToggleControl,
@@ -22,6 +23,7 @@ import { SeoEnhancerTaskList } from './seo-enhancer-task-list';
 import { store } from './store';
 import { useSeoModuleSettings } from './use-seo-module-settings';
 import { useSeoRequests } from './use-seo-requests';
+import type { Block as BlockInstance } from '@wordpress/blocks';
 import './style.scss';
 /**
  * Types
@@ -45,7 +47,10 @@ export function SeoEnhancer( {
 	}, [] );
 
 	const enabledFeatures = useSelect( select => select( store ).getEnabledFeatures(), [] );
-	const blocks = useSelect( () => getPostBlocks(), [] );
+	const blocks = useSelect(
+		select => ( select( blockEditorStore ) as { getBlocks: () => BlockInstance[] } ).getBlocks(),
+		[]
+	);
 
 	const imageBlocks = useMemo( () => {
 		return blocks.length
