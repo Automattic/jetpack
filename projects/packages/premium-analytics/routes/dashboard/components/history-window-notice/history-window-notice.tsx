@@ -7,7 +7,7 @@ import {
 	useStatsUpgradeLinkProps,
 	useTrackEvent,
 } from '@jetpack-premium-analytics/widgets-toolkit';
-import { useEffect, useState } from '@wordpress/element';
+import { useCallback, useEffect, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 /**
  * Internal dependencies
@@ -19,6 +19,9 @@ import type { JSX } from 'react';
 let dismissedThisLoad = false;
 let viewedThisLoad = false;
 
+/**
+ * Forgets this load's view and dismissal, for tests.
+ */
 export function resetHistoryWindowNoticeForTesting() {
 	dismissedThisLoad = false;
 	viewedThisLoad = false;
@@ -58,15 +61,22 @@ export function HistoryWindowNotice( {
 		trackEvent( 'jetpack_premium_analytics_history_banner_view' );
 	}, [ isVisible, trackEvent ] );
 
-	if ( ! isVisible ) {
-		return null;
-	}
-
-	const dismiss = () => {
+	const dismiss = useCallback( () => {
 		dismissedThisLoad = true;
 		setDismissed( true );
 		trackEvent( 'jetpack_premium_analytics_history_banner_dismiss' );
-	};
+	}, [ trackEvent ] );
+
+	const recordUpgradeClick = useCallback( () => {
+		trackEvent( 'jetpack_premium_analytics_plan_upgrade_click', {
+			feature: 'history',
+			source: 'history_banner',
+		} );
+	}, [ trackEvent ] );
+
+	if ( ! isVisible ) {
+		return null;
+	}
 
 	return (
 		<Notice.Root intent="info" className={ styles.notice }>
@@ -81,12 +91,7 @@ export function HistoryWindowNotice( {
 					<Notice.ActionButtonLink
 						{ ...upgradeLink }
 						variant="outline"
-						onClick={ () =>
-							trackEvent( 'jetpack_premium_analytics_plan_upgrade_click', {
-								feature: 'history',
-								source: 'history_banner',
-							} )
-						}
+						onClick={ recordUpgradeClick }
 					>
 						{ __( 'Upgrade', 'jetpack-premium-analytics-pkg' ) }
 					</Notice.ActionButtonLink>

@@ -28,6 +28,11 @@ const BEFORE_WINDOW = new Date( '2026-01-01T00:00:00Z' );
 const COPY =
 	'Free plans include the last 30 days of traffic. Upgrade to Jetpack Stats for full history.';
 
+/**
+ * Seeds the plan gates with a history window.
+ *
+ * @param earliestDate - The window's first day, or null for full history.
+ */
 function givenHistoryWindow( earliestDate: string | null ) {
 	jest.mocked( getScriptData ).mockReturnValue( {
 		premium_analytics: {

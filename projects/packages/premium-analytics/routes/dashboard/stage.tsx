@@ -57,7 +57,6 @@ import { useCallback, useEffect, useMemo, useState } from '@wordpress/element';
 import { WidgetDashboard } from '@wordpress/widget-dashboard';
 import clsx from 'clsx';
 import { useDateWindowNotice } from '../date-window-notice';
-import { HistoryWindowNotice } from './components/history-window-notice';
 import {
 	getConnectionlessSectionSlugs,
 	isPremiumAnalyticsInitialSyncFinished,
@@ -78,6 +77,7 @@ import {
 	SectionNotice,
 	SectionSyncNotice,
 } from './components';
+import { HistoryWindowNotice } from './components/history-window-notice';
 import {
 	buildWidgetTypeRenames,
 	DASHBOARD_GRID,
