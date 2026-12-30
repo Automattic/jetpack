@@ -20,6 +20,8 @@ class Subscribe_Prompt {
 	const COOKIE     = 'jetpack_comments_subscribe_prompt';
 	const SUBSCRIBED = 'subscribed';
 
+	const SPAM_STATUSES = array( 'spam', 'trash' );
+
 	/**
 	 * Singleton instance.
 	 *
@@ -72,58 +74,50 @@ class Subscribe_Prompt {
 	 * @return array{ outcome: string, write: string } `write` is '', 'subscribed' or 'id'.
 	 */
 	public static function decide( $status, $config, $is_team, $opted_in, $is_subscribed, $note ) {
-		if ( in_array( (string) $status, array( 'spam', 'trash' ), true ) ) {
-			return array(
-				'outcome' => 'spam',
-				'write'   => '',
-			);
+		$note = (string) $note;
+
+		if ( in_array( (string) $status, self::SPAM_STATUSES, true ) ) {
+			return self::result( 'spam' );
 		}
 
 		if ( ! is_array( $config ) ) {
-			return array(
-				'outcome' => 'off',
-				'write'   => '',
-			);
+			return self::result( 'off' );
 		}
 
 		if ( $is_team ) {
-			return array(
-				'outcome' => 'team',
-				'write'   => '',
-			);
+			return self::result( 'team' );
 		}
 
 		if ( $opted_in ) {
-			return array(
-				'outcome' => 'opted_in',
-				'write'   => self::SUBSCRIBED,
-			);
+			return self::result( 'opted_in', self::SUBSCRIBED );
 		}
 
 		if ( $is_subscribed ) {
-			return array(
-				'outcome' => 'already_subscribed',
-				'write'   => self::SUBSCRIBED,
-			);
+			return self::result( 'already_subscribed', self::SUBSCRIBED );
 		}
 
-		if ( self::SUBSCRIBED === (string) $note ) {
-			return array(
-				'outcome' => 'already_subscribed',
-				'write'   => '',
-			);
+		if ( self::SUBSCRIBED === $note ) {
+			return self::result( 'already_subscribed' );
 		}
 
-		if ( '' !== (string) $note ) {
-			return array(
-				'outcome' => 'asked_recently',
-				'write'   => '',
-			);
+		if ( '' !== $note ) {
+			return self::result( 'asked_recently' );
 		}
 
+		return self::result( 'queued', 'id' );
+	}
+
+	/**
+	 * Shape a decision.
+	 *
+	 * @param string $outcome The outcome word.
+	 * @param string $write   '', 'subscribed' or 'id'.
+	 * @return array{ outcome: string, write: string }
+	 */
+	private static function result( $outcome, $write = '' ) {
 		return array(
-			'outcome' => 'queued',
-			'write'   => 'id',
+			'outcome' => $outcome,
+			'write'   => $write,
 		);
 	}
 
@@ -198,7 +192,7 @@ class Subscribe_Prompt {
 		$write = self::decision( $comment->comment_ID )['write'];
 
 		if ( self::SUBSCRIBED === $write ) {
-			self::set_note( self::SUBSCRIBED, YEAR_IN_SECONDS );
+			$this->mark_subscribed();
 		} elseif ( 'id' === $write ) {
 			self::set_note( (string) $comment->comment_ID, 30 * DAY_IN_SECONDS );
 		}
@@ -224,15 +218,13 @@ class Subscribe_Prompt {
 	 * @return string
 	 */
 	public function passport_email( $email ) {
-		if ( empty( $email ) ) {
-			$passport = Passport::read();
-
-			if ( is_array( $passport ) ) {
-				return (string) $passport['email'];
-			}
+		if ( ! empty( $email ) ) {
+			return $email;
 		}
 
-		return $email;
+		$passport = Passport::read();
+
+		return is_array( $passport ) ? (string) $passport['email'] : $email;
 	}
 
 	/**
@@ -266,24 +258,21 @@ class Subscribe_Prompt {
 			return self::$decisions[ $comment_id ];
 		}
 
-		$decision = array(
-			'outcome' => '',
-			'write'   => '',
-		);
+		$decision = self::result( '' );
 		$comment  = get_comment( $comment_id );
 
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Comment_Form::verify_nonce() checked it; its presence marks a comment this form sent.
 		if ( $comment instanceof WP_Comment && ! empty( $_POST[ Comment_Form::NONCE_NAME ] ) && empty( $_POST[ Comment_Form::THEME_FORM ] ) ) {
 			$status   = (string) $comment->comment_approved;
 			$config   = self::config( get_post( (int) $comment->comment_post_ID ) );
-			$is_team  = $comment->user_id && user_can( (int) $comment->user_id, 'edit_post', (int) $comment->comment_post_ID );
+			$is_team  = is_array( $config ) && $comment->user_id && user_can( (int) $comment->user_id, 'edit_post', (int) $comment->comment_post_ID );
 			$opted_in = ! empty( $_POST['subscribe_blog'] );
 			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Compared to a word or read as a flag.
 			$note = isset( $_COOKIE[ self::COOKIE ] ) && is_string( $_COOKIE[ self::COOKIE ] ) ? wp_unslash( $_COOKIE[ self::COOKIE ] ) : '';
 
 			// Answering may cost a lookup, so ask only when rule 4b is reached.
 			$is_subscribed = false;
-			if ( is_array( $config ) && ! $is_team && ! $opted_in && ! in_array( $status, array( 'spam', 'trash' ), true ) ) {
+			if ( is_array( $config ) && ! $is_team && ! $opted_in && ! in_array( $status, self::SPAM_STATUSES, true ) ) {
 				/**
 				 * Whether the commenter already subscribes to this site, so the page need not ask.
 				 *
@@ -296,7 +285,7 @@ class Subscribe_Prompt {
 				$is_subscribed = (bool) apply_filters( 'jetpack_comments_commenter_is_subscribed', false, $comment, wp_get_current_user() );
 			}
 
-			$decision = self::decide( $status, $config, (bool) $is_team, $opted_in, $is_subscribed, $note );
+			$decision = self::decide( $status, $config, $is_team, $opted_in, $is_subscribed, $note );
 		}
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 
