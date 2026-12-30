@@ -21,25 +21,25 @@ use WP_Http;
  */
 class Tus_Client {
 
-	/** @var string Tus protocol version. */
+	/** Tus protocol version. */
 	const TUS_PROTOCOL_VERSION = '1.0.0';
 
-	/** @var string Upload type partial. */
+	/** Upload type partial. */
 	const UPLOAD_TYPE_PARTIAL = 'partial';
 
-	/** @var string Upload type final. */
+	/** Upload type final. */
 	const UPLOAD_TYPE_FINAL = 'final';
 
-	/** @var string Name separator for partial upload. */
+	/** Name separator for partial upload. */
 	const PARTIAL_UPLOAD_NAME_SEPARATOR = '_';
 
-	/** @var string Upload type normal. */
+	/** Upload type normal. */
 	const UPLOAD_TYPE_NORMAL = 'normal';
 
-	/** @var string Header Content Type */
+	/** Header Content Type */
 	const HEADER_CONTENT_TYPE = 'application/offset+octet-stream';
 
-	/** @var string Base API Uri */
+	/** Base API Uri */
 	const BASE_API_URL = 'https://public-api.wordpress.com/rest/v1.1/video-uploads/%d';
 
 	/** @var Tus_Abstract_Cache */

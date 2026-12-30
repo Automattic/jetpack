@@ -22,15 +22,11 @@ use WP_Error;
 class Licensing {
 	/**
 	 * Name of the WordPress option that holds all known Jetpack licenses.
-	 *
-	 * @var string
 	 */
 	const LICENSES_OPTION_NAME = 'jetpack_licenses';
 
 	/**
 	 * Name of the WordPress transient that holds the last license attaching error, if any.
-	 *
-	 * @var string
 	 */
 	const ERROR_TRANSIENT_NAME = 'jetpack_licenses_error';
 
