@@ -446,53 +446,49 @@ describe( 'AiOverview', () => {
 		] );
 	} );
 
-	test( 'documentation: a paid WordPress.com site gets the WordPress.com guides', async () => {
-		window.jetpackAiSettings.isSelfHosted = false;
-		apiFetch.mockResolvedValueOnce( paidPayload() );
-
-		render( <AiOverview { ...PROPS } /> );
-
-		// The credits row waits for the fetch, so finding it settles the fetch too.
-		await expect( screen.findByRole( 'link', { name: /AI credits/ } ) ).resolves.toHaveAttribute(
-			'href',
-			expect.stringMatching( 'source=jetpack-ai-hub-overview-docs-billing-wpcom(&|$)' )
-		);
-		expect( screen.getByText( 'How monthly AI credits and top-ups work.' ) ).toBeInTheDocument();
-		expect( screen.queryByRole( 'link', { name: /Usage & upgrades/ } ) ).not.toBeInTheDocument();
-		expect( screen.getByRole( 'link', { name: /MCP integration guide/ } ) ).toHaveAttribute(
-			'href',
-			expect.stringMatching( 'source=jetpack-ai-hub-overview-docs-mcp-guide-wpcom(&|$)' )
-		);
-		expect( screen.getByRole( 'link', { name: /AI features overview/ } ) ).toHaveAttribute(
-			'href',
-			expect.stringMatching( 'source=jetpack-ai-hub-overview-docs-features-wpcom(&|$)' )
-		);
-		expect( screen.getByText( 'The AI tools available on WordPress.com.' ) ).toBeInTheDocument();
-		expect( screen.getByRole( 'link', { name: /Available MCP capabilities/ } ) ).toHaveAttribute(
-			'href',
-			expect.stringMatching( 'source=jetpack-ai-hub-overview-docs-mcp-tools-wpcom(&|$)' )
-		);
-	} );
-
 	test.each( [
-		[ 'a free site', () => apiFetch.mockResolvedValueOnce( freePayload() ), 'Available requests' ],
-		[
-			'a site whose usage did not load',
-			() => apiFetch.mockRejectedValueOnce( new Error( 'Unavailable' ) ),
-			'Unavailable',
-		],
-	] )( 'documentation: on WordPress.com, %s gets no credits guide', async ( _, given, settled ) => {
-		window.jetpackAiSettings.isSelfHosted = false;
-		given();
+		[ 'free', freePayload ],
+		[ 'paid', paidPayload ],
+	] )(
+		'documentation: a %s WordPress.com site gets the WordPress.com guides and the shared usage guide',
+		async ( _, payload ) => {
+			window.jetpackAiSettings.isSelfHosted = false;
+			apiFetch.mockResolvedValueOnce( payload() );
 
-		render( <AiOverview { ...PROPS } /> );
-		await expect( screen.findByText( settled, IGNORE_A11Y ) ).resolves.toBeInTheDocument();
+			const { container } = render( <AiOverview { ...PROPS } /> );
+			/* eslint-disable testing-library/no-container, testing-library/no-node-access --
+			   The skeleton bars have no role or text to query, as above. */
+			await waitForElementToBeRemoved( () =>
+				container.querySelector( '.jetpack-ai-overview__skeleton-line' )
+			);
+			/* eslint-enable testing-library/no-container, testing-library/no-node-access */
 
-		expect(
-			screen.queryByRole( 'link', { name: /AI credits|Usage & upgrades/ } )
-		).not.toBeInTheDocument();
-		expect( screen.getByRole( 'link', { name: /AI features overview/ } ) ).toBeInTheDocument();
-	} );
+			const rows = {
+				'MCP integration guide': [
+					'jetpack-ai-hub-overview-docs-mcp-guide-wpcom',
+					'Connect an AI agent to your site.',
+				],
+				'AI features overview': [
+					'jetpack-ai-hub-overview-docs-features-wpcom',
+					'The AI tools available on WordPress.com.',
+				],
+				'Usage & upgrades': [
+					'jetpack-ai-hub-overview-docs-billing',
+					'How requests, plans, and upgrades work.',
+				],
+				'Available MCP capabilities': [
+					'jetpack-ai-hub-overview-docs-mcp-tools-wpcom',
+					'What a connected agent can read and change.',
+				],
+			};
+			for ( const [ name, [ slug, description ] ] of Object.entries( rows ) ) {
+				const link = screen.getByRole( 'link', { name: new RegExp( name ) } );
+				expect( link ).toHaveAttribute( 'href', expect.stringMatching( `source=${ slug }(&|$)` ) );
+				expect( link ).toHaveAccessibleDescription( description );
+			}
+			expect( screen.queryByRole( 'link', { name: /AI credits/ } ) ).not.toBeInTheDocument();
+		}
+	);
 
 	test.each( [
 		[
