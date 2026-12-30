@@ -828,6 +828,18 @@ describe( 'Wizard shell', () => {
 		expect( screen.queryByRole( 'navigation' ) ).not.toBeInTheDocument();
 	} );
 
+	it( 'opens the next step at the top after the last one was scrolled', async () => {
+		const { user } = setupWizard( { isUserConnected: true } );
+
+		await advance( user, 1 );
+		const panel = screen.getByRole( 'region', { name: 'What we recommend' } );
+		panel.scrollTop = 120;
+		await advance( user, 1 );
+
+		expect( panel ).toHaveAccessibleName( "You're all set" );
+		expect( panel.scrollTop ).toBe( 0 );
+	} );
+
 	/*
 	 * Connecting is done and cannot be undone here. The connect screen's only
 	 * button registers the site, so reaching it again would offer to do that twice.

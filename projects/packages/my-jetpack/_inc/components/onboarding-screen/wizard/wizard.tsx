@@ -267,8 +267,10 @@ export function Wizard( { exitUrl, featuresUrl, dashboardUrl }: WizardProps ) {
 	// Send focus to the new step, so the keyboard carries on from the questions rather
 	// than from the top of the page. Skipped on the first render, which would steal focus.
 	useEffect( () => {
-		if ( hasChangedStep.current ) {
-			panelRef.current?.focus();
+		if ( hasChangedStep.current && panelRef.current ) {
+			// Every step scrolls in this one element, which keeps the last step's position.
+			panelRef.current.scrollTop = 0;
+			panelRef.current.focus();
 		}
 		hasChangedStep.current = true;
 	}, [ step ] );

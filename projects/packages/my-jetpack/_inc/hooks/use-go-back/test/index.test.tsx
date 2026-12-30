@@ -125,6 +125,7 @@ const openUpgradeScreen = async ( start: string, links: string[], referrer: stri
 
 const allowedReferrer = 'http://localhost/wp-admin/';
 const foreignReferrer = 'https://example.com/';
+const onboardingReferrer = 'http://localhost/wp-admin/admin.php?page=my-jetpack&step=onboarding';
 
 describe( 'useGoBack', () => {
 	// Going back pops the upgrade screen (no added entry); falling back to Features pushes one.
@@ -156,18 +157,45 @@ describe( 'useGoBack', () => {
 			'/features',
 			1,
 		],
+		[ 'onboarding', '/outside', [ 'Upgrade (hash link)' ], onboardingReferrer, '/features', 1 ],
+		[
+			'a tab after onboarding, without the Navigation API',
+			'/overview',
+			[ 'Upgrade' ],
+			onboardingReferrer,
+			'/overview',
+			0,
+			false,
+		],
 	] )(
 		'goes back correctly from %s',
-		async ( _from, start, links, referrer, expected, addedHistoryEntries ) => {
-			const { user, backLink } = await openUpgradeScreen( start, links, referrer );
-			const historyLength = window.history.length;
+		async (
+			_from,
+			start,
+			links,
+			referrer,
+			expected,
+			addedHistoryEntries,
+			hasNavigationApi = true
+		) => {
+			const value = hasNavigationApi ? fakeNavigation : undefined;
+			Object.defineProperty( window, 'navigation', { value, configurable: true } );
+			try {
+				const { user, backLink } = await openUpgradeScreen( start, links, referrer );
+				const historyLength = window.history.length;
 
-			await user.click( backLink );
+				await user.click( backLink );
 
-			await waitFor( () =>
-				expect( screen.getByTestId( 'location' ) ).toHaveTextContent( expected )
-			);
-			expect( window.history ).toHaveLength( historyLength + addedHistoryEntries );
+				await waitFor( () =>
+					expect( screen.getByTestId( 'location' ) ).toHaveTextContent( expected )
+				);
+				expect( window.history ).toHaveLength( historyLength + addedHistoryEntries );
+			} finally {
+				Object.defineProperty( window, 'navigation', {
+					value: fakeNavigation,
+					configurable: true,
+				} );
+			}
 		}
 	);
 

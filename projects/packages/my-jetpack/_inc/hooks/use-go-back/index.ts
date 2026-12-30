@@ -33,11 +33,12 @@ function getDeltaBackTo( key: string ): number | null {
  * Custom React hook to handle back link click with analytics.
  *
  * Goes back in history to the My Jetpack tab last shown when it is behind this screen, or one
- * entry when the page came from an allowed site; otherwise goes to `fallback`.
+ * entry when the page came from an allowed site, except straight from onboarding; otherwise goes
+ * to `fallback`.
  *
  * @param options          - Options.
  * @param options.slug     - Product slug, recorded with the analytics event.
- * @param options.fallback - Route used when no tab is behind this screen in history and the page did not come from an allowed site. Defaults to `MyJetpackRoutes.Home`.
+ * @param options.fallback - Route used when there is nothing to go back to. Defaults to `MyJetpackRoutes.Home`.
  * @return Object with the back link destination and its click handler with analytics.
  */
 export function useGoBack( {
@@ -76,14 +77,18 @@ export function useGoBack( {
 			];
 
 			let referrerHostname = '';
+			let isFromOnboarding = false;
 			try {
-				referrerHostname = new URL( document.referrer ).hostname;
+				const referrer = new URL( document.referrer );
+				referrerHostname = referrer.hostname;
+				// Going back would reopen the setup the user has just left.
+				isFromOnboarding = ! lastTab && referrer.searchParams.get( 'step' ) === 'onboarding';
 			} catch {
 				// If referrer is not a valid URL, leave referrerHostname as an empty string
 			}
 
 			const isFromAllowedSite = allowedReferrers.includes( referrerHostname );
-			if ( isFromAllowedSite && window.history.length > 1 ) {
+			if ( isFromAllowedSite && ! isFromOnboarding && window.history.length > 1 ) {
 				navigate( -1 );
 			} else {
 				navigate( fallback );
