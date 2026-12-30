@@ -53,8 +53,6 @@ function wpcom_is_wordpress_agent_enabled(): bool {
  *
  * Fails closed when the purchases helper is missing: an empty list would otherwise read as Free.
  * A lookup skipped through `wpcom_simple_skip_purchase_lookup` also returns an empty list, so it reads as Free.
- *
- * @return bool
  */
 function wpcom_site_has_free_plan(): bool {
 	if ( ! ( new Host() )->is_wpcom_simple() || ! function_exists( 'wpcom_expiry_get_purchases' ) ) {
@@ -74,8 +72,6 @@ function wpcom_site_has_free_plan(): bool {
  *
  * WordPress.com stores slugs such as `en` and `en-gb`; core stores `en_US` and `en_GB`. Both map
  * onto Calypso's englishLocales, where `en` is US English.
- *
- * @return bool
  */
 function wpcom_is_english_user(): bool {
 	$slug = str_replace( '_', '-', strtolower( (string) get_user_locale() ) );

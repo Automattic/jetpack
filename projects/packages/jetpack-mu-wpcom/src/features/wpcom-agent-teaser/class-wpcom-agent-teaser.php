@@ -72,8 +72,6 @@ class WPCOM_Agent_Teaser {
 	 * every check runs before the assignment, so an ineligible user never enters the experiment.
 	 *
 	 * Calling this for an eligible user assigns them, which counts as exposure.
-	 *
-	 * @return bool
 	 */
 	public static function is_treatment(): bool {
 		$key = get_current_blog_id() . ':' . get_current_user_id();
@@ -85,8 +83,6 @@ class WPCOM_Agent_Teaser {
 
 	/**
 	 * Resolves whether the user is in the treatment, as the override or ExPlat gives it.
-	 *
-	 * @return bool
 	 */
 	private static function resolve_is_treatment(): bool {
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -119,8 +115,6 @@ class WPCOM_Agent_Teaser {
 	 * had the agent and uses a block theme.
 	 *
 	 * Fails closed when a helper is missing.
-	 *
-	 * @return bool
 	 */
 	private static function is_eligible_site(): bool {
 		return self::is_free_site()
@@ -135,8 +129,6 @@ class WPCOM_Agent_Teaser {
 	/**
 	 * Whether the site is on the Free plan, from a purchase lookup that finished. A skipped lookup, as for the
 	 * rest of a request after a cache lock timeout, returns an empty list, which would read as Free.
-	 *
-	 * @return bool
 	 */
 	private static function is_free_site(): bool {
 		return wpcom_site_has_free_plan() && ! apply_filters( 'wpcom_simple_skip_purchase_lookup', false, get_current_blog_id() );
@@ -148,8 +140,6 @@ class WPCOM_Agent_Teaser {
 	 *
 	 * The agent's setting must also be on, as wpcom_is_wordpress_agent_enabled() reads it: a site with it
 	 * off has switched the agent off, so it has had it.
-	 *
-	 * @return bool
 	 */
 	private static function has_never_had_the_agent(): bool {
 		if ( ! function_exists( 'big_sky_is_enabled' ) ) {
@@ -296,7 +286,6 @@ class WPCOM_Agent_Teaser {
 	 * @param string $source      Where the upgrade starts: `agent-discovery-` and the surface.
 	 * @param string $redirect_to Where to land after checkout.
 	 * @param string $cancel_to   Where to go back to when the upgrade is abandoned.
-	 * @return string
 	 */
 	public static function get_upgrade_url( string $source, string $redirect_to, string $cancel_to ): string {
 		return add_query_arg(
@@ -314,8 +303,6 @@ class WPCOM_Agent_Teaser {
 	/**
 	 * The Site Editor with the agent open: where an upgrade started outside the editor lands. The same link as
 	 * the paid plans' AI Editor menu item: the edit canvas in easy mode, on the static front page if there is one.
-	 *
-	 * @return string
 	 */
 	public static function get_site_editor_return_url(): string {
 		$query_args    = array( 'canvas' => 'edit' );
