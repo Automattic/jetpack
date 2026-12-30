@@ -101,9 +101,7 @@ class Subscribe_Prompt_Test extends BaseTestCase {
 		if ( $has_passport ) {
 			$_COOKIE[ Passport::COOKIE ] = Passport_Test::cookie( array( 'email' => 'reader@example.com' ) );
 		}
-		Subscribe_Prompt::init();
-
-		$this->assertSame( $expected, apply_filters( 'jetpack_subscriptions_comments_modal_email', '' ) );
+		$this->assertSame( $expected, Subscribe_Prompt::init()->passport_email( '' ) );
 	}
 
 	public static function provide_passport_email() {

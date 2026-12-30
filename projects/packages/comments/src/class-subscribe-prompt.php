@@ -270,7 +270,7 @@ class Subscribe_Prompt {
 			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Compared to a word or read as a flag.
 			$note = isset( $_COOKIE[ self::COOKIE ] ) && is_string( $_COOKIE[ self::COOKIE ] ) ? wp_unslash( $_COOKIE[ self::COOKIE ] ) : '';
 
-			// Answering may cost a lookup, so ask only when rule 4b is reached.
+			// Answering may cost a lookup, so ask only when no earlier rule in decide() applies.
 			$is_subscribed = false;
 			if ( is_array( $config ) && ! $is_team && ! $opted_in && ! in_array( $status, self::SPAM_STATUSES, true ) ) {
 				/**
