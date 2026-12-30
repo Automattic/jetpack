@@ -30,7 +30,7 @@ import './style.scss';
 
 // Redirect-service sources for the documentation rows; the `wpcom*` values
 // replace a row's link and description on WordPress.com sites. The usage row has
-// none: WordPress.com's AI credits are for the WordPress Agent, not for this page.
+// none: it explains the requests the usage card counts, not WordPress.com's AI credits.
 const DOC_LINKS = [
 	{
 		slug: 'jetpack-ai-hub-overview-docs-mcp-guide',
