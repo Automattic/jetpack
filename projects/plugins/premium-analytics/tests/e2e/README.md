@@ -4,7 +4,7 @@ Playwright tests for the Premium Analytics dashboard bundled in the Jetpack plug
 
 ## Running locally
 
-From this directory, run `pnpm build` to build Jetpack, Premium Analytics and the packages they render, then follow the standard flow in [`tools/e2e-commons`](../../../../../tools/e2e-commons/README.md): `config:decrypt`, `env:up`, `tunnel:up`, `test:run`.
+From this directory, run `pnpm build` to build Jetpack, Premium Analytics and the packages they render, then follow the standard flow in [`tools/e2e-commons`](../../../../../tools/e2e-commons/README.md): `config:decrypt`, `env:up`, `test:run`. No tunnel is needed: run the tests with `NO_TUNNEL=1` to target the Docker site at `localhost:8889`, as CI does.
 
 ## How the site is set up
 

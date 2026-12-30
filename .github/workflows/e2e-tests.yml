@@ -285,6 +285,8 @@ jobs:
         env:
           JSON_ARGS: ${{ toJSON(matrix.testArgs) }}
           TEST_SCRIPT: ${{ matrix.testScript || 'test:run' }}
+          # Same as in the set-up step: without a tunnel, the tests target localhost.
+          NO_TUNNEL: ${{ case( matrix.noTunnel == true, '1', '' ) }}
           # Set by e2e-matrix.js on pull requests that don't change the admin shell or a dashboard it switches to.
           ADMIN_SHELL_SMOKE: ${{ case( matrix.smoke == true, '1', '' ) }}
         run: |
