@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Settings: Keep the custom reply-to field usable on narrow screens, send on Enter, confirm when a confirmation email goes out, and announce errors to screen readers.

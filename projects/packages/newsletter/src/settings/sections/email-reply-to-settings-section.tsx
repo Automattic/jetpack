@@ -2,11 +2,13 @@
  * External dependencies
  */
 import { getSiteData, isWpcomPlatformSite } from '@automattic/jetpack-script-data';
+import { speak } from '@wordpress/a11y';
 import { useDispatch } from '@wordpress/data';
 import {
 	createInterpolateElement,
 	useCallback,
 	useEffect,
+	useId,
 	useRef,
 	useState,
 } from '@wordpress/element';
@@ -197,7 +199,8 @@ function ReplyToNudge( {
 
 	// Email is sold on the registered domain; until WordPress.com sends it, the custom primary domain is the slug.
 	const domain = nudgeDomain || siteSlug;
-	const localPart = confirmedEmail.split( '@' )[ 0 ];
+	// A "+tag" is a filter on the current mailbox, not a name to carry over to a new one.
+	const localPart = confirmedEmail.split( '@' )[ 0 ].split( '+' )[ 0 ];
 	return (
 		<Field.Details>
 			{ createInterpolateElement(
@@ -250,6 +253,10 @@ export function EmailReplyToSettingsSection( {
 	const hasLeftCustom = useRef( false );
 
 	const { createNotice } = useDispatch( noticesStore );
+	const showSuccessSnackbar = useCallback(
+		( message: string ) => createNotice( 'success', message, { type: 'snackbar' } ),
+		[ createNotice ]
+	);
 	const showErrorSnackbar = useCallback(
 		( message: string ) =>
 			createNotice( 'error', message, { type: 'snackbar', explicitDismiss: true } ),
@@ -372,6 +379,14 @@ export function EmailReplyToSettingsSection( {
 				.then( () => {
 					isEdited.current = false;
 					setIsCustomPicked( false );
+					// The only sign of a resend, and what tells a screen reader the first one went out.
+					showSuccessSnackbar(
+						sprintf(
+							/* translators: %s: the email address the confirmation link was sent to. */
+							__( 'Confirmation email sent to %s.', 'jetpack-newsletter' ),
+							address
+						)
+					);
 				} )
 				.catch( ( error: ApiError ) => {
 					switch ( error.code ) {
@@ -440,7 +455,7 @@ export function EmailReplyToSettingsSection( {
 				} )
 				.finally( () => setIsSending( false ) );
 		},
-		[ loadStatus, onChange, saved, showErrorSnackbar ]
+		[ loadStatus, onChange, saved, showErrorSnackbar, showSuccessSnackbar ]
 	);
 
 	const trimmedEmail = email.trim();
@@ -468,6 +483,23 @@ export function EmailReplyToSettingsSection( {
 		return () => onUnsentAddressChange?.( false );
 	}, [ hasUnsentAddress, onUnsentAddressChange ] );
 
+	const errorId = useId();
+	// The success notice is there from the first render, which a screen reader doesn't announce.
+	const showsJustConfirmed = justConfirmed && !! status && ! pending && !! confirmedEmail;
+	useEffect( () => {
+		if ( showsJustConfirmed ) {
+			speak(
+				__( 'Address confirmed', 'jetpack-newsletter' ) +
+					' ' +
+					sprintf(
+						/* translators: %s: the confirmed reply-to email address. */
+						__( 'Replies to your newsletter go to %s.', 'jetpack-newsletter' ),
+						confirmedEmail
+					)
+			);
+		}
+	}, [ showsJustConfirmed, confirmedEmail ] );
+
 	const handleEmailChange = useCallback( ( event: ChangeEvent< HTMLInputElement > ) => {
 		isEdited.current = true;
 		setEmail( event.target.value );
@@ -483,6 +515,15 @@ export function EmailReplyToSettingsSection( {
 	const handleSend = useCallback(
 		() => ( isReuse ? switchToConfirmedAddress() : sendConfirmation( trimmedEmail ) ),
 		[ isReuse, sendConfirmation, trimmedEmail, switchToConfirmedAddress ]
+	);
+	const handleEmailKeyDown = useCallback(
+		( event: KeyboardEvent ) => {
+			if ( event.key === 'Enter' && canSend ) {
+				event.preventDefault();
+				handleSend();
+			}
+		},
+		[ canSend, handleSend ]
 	);
 	const handleResend = useCallback( () => {
 		if ( pending ) {
@@ -525,17 +566,25 @@ export function EmailReplyToSettingsSection( {
 				/>
 			}
 		>
-			<Stack direction="row" gap="sm" align="start" className="newsletter-reply-to__email-row">
+			<Stack
+				direction="row"
+				gap="sm"
+				align="start"
+				wrap="wrap"
+				className="newsletter-reply-to__email-row"
+			>
 				<Input
 					className="newsletter-reply-to__email-input"
 					type="email"
 					value={ email }
 					onChange={ handleEmailChange }
 					onBlur={ handleEmailBlur }
+					onKeyDown={ handleEmailKeyDown }
 					disabled={ ! isNewsletterEnabled }
 					placeholder="hello@example.com"
 					aria-label={ __( 'Reply-to email address', 'jetpack-newsletter' ) }
 					aria-invalid={ fieldError ? true : undefined }
+					aria-describedby={ fieldError ? errorId : undefined }
 				/>
 				<Button disabled={ ! canSend } loading={ isSending } onClick={ handleSend }>
 					{ isReuse
@@ -551,7 +600,12 @@ export function EmailReplyToSettingsSection( {
 							) }
 				</Button>
 			</Stack>
-			{ fieldError && <ValidityIndicator type="invalid" message={ fieldError } /> }
+			{ fieldError && (
+				// An alert, so a screen reader announces the error when it appears.
+				<div role="alert">
+					<ValidityIndicator id={ errorId } type="invalid" message={ fieldError } />
+				</div>
+			) }
 			{ ! fieldError && ! pending && ! isConfirmedInField && (
 				<Field.Description>
 					{ __( 'Click the emailed link to receive replies here.', 'jetpack-newsletter' ) +
