@@ -1710,7 +1710,7 @@ class Jetpack {
 	 * the rest the get_option( 'jetpack_is_multi_network' ); to return the value that is set in the
 	 * database which could be set to anything as opposed to what this function returns.
 	 *
-	 * @return bool
+	 * @return string '1' if multi network, '' otherwise.
 	 */
 	public function is_main_network_option() {
 		// returns either an '1' or an empty string.
