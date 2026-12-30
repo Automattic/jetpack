@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Allow workflows to run the pull request tasks on `pull_request` as well as `pull_request_target`.

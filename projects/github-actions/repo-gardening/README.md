@@ -105,6 +105,14 @@ To create a bot and get your `SLACK_TOKEN`, follow [the general instructions her
 
 To get the channel ID of the channel where you'd like to post, copy one of the messages posted in the channel, and copy the first ID that appears in that URL.
 
+### Using `pull_request`
+
+GitHub [blocks `pull_request_target` by default](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target) in public repositories. You can use `pull_request` instead, but not both, or each task runs twice. Skip PRs from forks and runs started by Dependabot, since those get no secrets:
+
+```yaml
+if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+```
+
 ### PR Checkout
 
 Certain tasks require filesystem access to the PR, which `pull_request_target` does not provide. To accommodate this, you'll need to include a step to check the PR out in a subdirectory, like

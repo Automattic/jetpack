@@ -102,6 +102,9 @@ const automations: Automation[] = [
 	// Get info about the event.
 	const eventPayload = context.payload;
 	const eventAction = eventPayload.action;
+	// Both events have the same payload, and GitHub blocks `pull_request_target` by default in public repositories.
+	const eventName =
+		context.eventName === 'pull_request' ? 'pull_request_target' : context.eventName;
 
 	debug( `main: Received event = '${ context.eventName }', action = '${ eventPayload.action }'` );
 
@@ -114,10 +117,7 @@ const automations: Automation[] = [
 			continue;
 		}
 
-		if (
-			event === context.eventName &&
-			( action === undefined || action.includes( eventAction ?? '' ) )
-		) {
+		if ( event === eventName && ( action === undefined || action.includes( eventAction ?? '' ) ) ) {
 			try {
 				debug( `main: Starting task ${ task.name }` );
 				// Event-name matching above guarantees the payload type matches the task.
