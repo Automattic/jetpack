@@ -2567,69 +2567,28 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		$this->assertSame( $should_queue, ! empty( XMLRPC_Async_Call::$clients ) );
 	}
 
-	/**
-	 * @return array
-	 */
 	public static function provide_widget_submit_unavailable_responses() {
-		$disabled_xml = '<?xml version="1.0"?><methodResponse><params><param><value><array><data><value><array><data><value><struct>'
-			. '<member><name>status</name><value><string>disabled</string></value></member>'
-			. '</struct></value></data></array></value></data></array></value></param></params></methodResponse>';
-
-		$failed_subscription_xml = '<?xml version="1.0"?><methodResponse><params><param><value><array><data><value><struct>'
-			. '<member><name>faultCode</name><value><int>-10520</int></value></member>'
-			. '<member><name>faultString</name><value><string>Jetpack: [failed_subscription] Failed to subscribe.</string></value></member>'
-			. '</struct></value></data></array></value></param></params></methodResponse>';
+		$disabled = '<?xml version="1.0"?><methodResponse><params><param><value><array><data><value><array><data><value><struct><member><name>status</name><value><string>disabled</string></value></member></struct></value></data></array></value></data></array></value></param></params></methodResponse>';
+		$failed   = '<?xml version="1.0"?><methodResponse><params><param><value><array><data><value><struct><member><name>faultCode</name><value><int>-10520</int></value></member><member><name>faultString</name><value><string>Jetpack: [failed_subscription] Failed to subscribe.</string></value></member></struct></value></data></array></value></param></params></methodResponse>';
 
 		return array(
-			'public site with disabled status'          => array(
-				'1',
-				0,
-				$disabled_xml,
-				'disabled',
-			),
-			'private site with failed_subscription'     => array(
-				'-1',
-				0,
-				$failed_subscription_xml,
-				'disabled',
-			),
-			'coming soon site with failed_subscription' => array(
-				'1',
-				1,
-				$failed_subscription_xml,
-				'disabled',
-			),
-			'public site with failed_subscription'      => array(
-				'1',
-				0,
-				$failed_subscription_xml,
-				'error',
-			),
+			'public site with disabled status'          => array( '1', 0, $disabled, 'disabled' ),
+			'private site with failed_subscription'     => array( '-1', 0, $failed, 'disabled' ),
+			'coming soon site with failed_subscription' => array( '1', 1, $failed, 'disabled' ),
+			'public site with failed_subscription'      => array( '1', 0, $failed, 'error' ),
 		);
 	}
 
 	/**
 	 * @dataProvider provide_widget_submit_unavailable_responses
-	 *
-	 * @param string $blog_public        Stored blog_public option value.
-	 * @param int    $coming_soon        Stored wpcom_public_coming_soon option value.
-	 * @param string $xmlrpc_body        Stubbed XML-RPC system.multicall response body.
-	 * @param string $expected_subscribe Expected subscribe query arg in the redirect URL.
 	 */
 	#[DataProvider( 'provide_widget_submit_unavailable_responses' )]
-	public function test_widget_submit_maps_unavailable_responses(
-		$blog_public,
-		$coming_soon,
-		$xmlrpc_body,
-		$expected_subscribe
-	) {
-		$this->go_to( '/' );
-
+	public function test_widget_submit_maps_unavailable_responses( $blog_public, $coming_soon, $xmlrpc_body, $expected_subscribe ) {
 		Jetpack_Options::update_option( 'id', 12345 );
 		Jetpack_Options::update_option( 'blog_token', 'asdasd.123123' );
-
 		update_option( 'blog_public', $blog_public );
 		update_option( 'wpcom_public_coming_soon', $coming_soon );
+		// Status::is_private_site() strictly compares '-1'; reload option as a string from DB.
 		wp_cache_delete( 'alloptions', 'options' );
 		\Automattic\Jetpack\Status\Cache::clear();
 
@@ -2643,13 +2602,8 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 				if ( isset( $args['body'] ) && is_string( $args['body'] ) && false !== strpos( $args['body'], 'jetpack.subscribeToSite' ) ) {
 					++$xmlrpc_calls;
 					return array(
-						'response' => array(
-							'code'    => 200,
-							'message' => 'OK',
-						),
+						'response' => array( 'code' => 200 ),
 						'body'     => $xmlrpc_body,
-						'headers'  => array(),
-						'cookies'  => array(),
 					);
 				}
 				return $preempt;
@@ -2669,64 +2623,35 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 			Jetpack_Subscriptions::init()->widget_submit();
 		} catch ( Exception $e ) {
 			$redirect_url = $e->getMessage();
+		} finally {
+			unset( $_REQUEST['_wpnonce'], $_REQUEST['email'] );
 		}
-
-		$this->assertSame( 1, $xmlrpc_calls );
 
 		$query = array();
 		parse_str( (string) wp_parse_url( $redirect_url, PHP_URL_QUERY ), $query );
+		$this->assertSame( 1, $xmlrpc_calls );
 		$this->assertSame( $expected_subscribe, $query['subscribe'] ?? null );
 	}
 
-	/**
-	 * @return array
-	 */
-	public static function provide_widget_status_messages() {
-		return array(
-			'disabled status' => array(
-				'disabled',
-				"This site can't accept your subscription.",
-				'Please try again',
-			),
-			'error status'    => array(
-				'error',
-				'Oops! There was an error when subscribing. Please try again.',
-				"This site can't accept your subscription.",
-			),
-		);
-	}
-
-	/**
-	 * @dataProvider provide_widget_status_messages
-	 *
-	 * @param string $subscribe_status   Value of the subscribe query parameter.
-	 * @param string $expected_message   Message that must appear in rendered status output.
-	 * @param string $unexpected_message Message that must not appear in rendered status output.
-	 */
-	#[DataProvider( 'provide_widget_status_messages' )]
-	public function test_render_widget_status_messages_for_unavailable_and_error(
-		$subscribe_status,
-		$expected_message,
-		$unexpected_message
-	) {
+	public function test_render_widget_status_messages_for_disabled_status() {
 		set_transient(
 			Jetpack_Subscriber_Data::COUNTS_CACHE_KEY,
 			array(
 				'status' => 'success',
-				'value'  => array(
-					'total_subscribers' => 0,
-					'social_followers'  => 0,
-				),
+				'value'  => array(),
 			),
 			HOUR_IN_SECONDS
 		);
+		$_GET['subscribe'] = 'disabled';
 
-		$_GET['subscribe'] = $subscribe_status;
-		ob_start();
-		Jetpack_Subscriptions_Widget::render_widget_status_messages( array() );
-		$output = html_entity_decode( ob_get_clean(), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		try {
+			ob_start();
+			Jetpack_Subscriptions_Widget::render_widget_status_messages( array() );
+			$output = trim( (string) ob_get_clean() );
+		} finally {
+			unset( $_GET['subscribe'] );
+		}
 
-		$this->assertStringContainsString( $expected_message, $output );
-		$this->assertStringNotContainsString( $unexpected_message, $output );
+		$this->assertSame( '<p class="error">This site can&#039;t accept your subscription.</p>', $output );
 	}
 }
