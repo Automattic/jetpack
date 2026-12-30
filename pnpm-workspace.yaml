@@ -41,6 +41,8 @@ minimumReleaseAgeExclude:
   - 'wpcom-proxy-request'
   # Renovate security update: axios@1.22.0
   - axios@1.22.0
+  # Renovate security update: minimatch@11.0.25
+  - minimatch@11.0.25
 
 trustPolicy: no-downgrade
 trustPolicyExclude:
