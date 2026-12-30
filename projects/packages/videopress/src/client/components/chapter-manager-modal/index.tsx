@@ -28,6 +28,7 @@ import ChaptersPreviewPlayer from '../chapters-editor/preview/preview-player';
 import { usePreviewTransport } from '../chapters-editor/preview/use-preview-transport';
 import { chaptersEditsEqual, chaptersToRows } from '../chapters-editor/state/chapters-session';
 import { canRedo, canUndo } from '../chapters-editor/state/history';
+import { useChapterSuggestions } from '../chapters-editor/suggestions/use-chapter-suggestions';
 import { isExemptTarget } from '../chapters-editor/timeline/use-keyboard-shortcuts';
 import { useChaptersStore } from '../chapters-editor/use-chapters-store';
 import './style.scss';
@@ -147,6 +148,13 @@ export default function ChapterManagerModal( {
 		locked: chaptersLocked,
 	} );
 
+	// The timeline previews what the panel offers, so both read this one instance.
+	const suggestions = useChapterSuggestions(
+		isOpen && itemState === 'ready' && ! readOnly ? guid : undefined,
+		session,
+		dispatch
+	);
+
 	// Chapters dirt participates in Save/Discard and the guards only once the
 	// probe has landed 'editable': the pending-probe lock means user dirt
 	// cannot arise earlier, and a 'manual' session must stay inert —
@@ -258,7 +266,7 @@ export default function ChapterManagerModal( {
 		}
 	} );
 
-	const updateMediaItem = useMediaDataUpdate( attachmentId );
+	const updateMediaItem = useMediaDataUpdate( attachmentId, guid );
 
 	/*
 	 * Save, meta FIRST: serialize the session into the description and POST
@@ -593,6 +601,7 @@ export default function ChapterManagerModal( {
 										// The body's onKeyDown above maps the same keys instead.
 										shortcutsEnabled={ false }
 										readOnly={ readOnly }
+										suggestions={ suggestions.staged }
 									/>
 								</div>
 							</div>
@@ -609,6 +618,7 @@ export default function ChapterManagerModal( {
 									onSeek={ onSeek }
 									locked={ chaptersLocked }
 									readOnly={ readOnly }
+									suggestions={ suggestions }
 								/>
 							</div>
 						</div>

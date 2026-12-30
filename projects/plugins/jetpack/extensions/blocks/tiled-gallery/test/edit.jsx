@@ -1,4 +1,5 @@
 import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { store as blockEditorStore } from '@wordpress/block-editor';
 import { dispatch } from '@wordpress/data';
 import {
@@ -112,4 +113,17 @@ test( 'uploads files picked in the editor iframe into an empty gallery', async (
 
 	act( () => uploads[ 0 ].onFileChange( [ { id: 3, url: 'http://example.com/a.jpg' } ] ) );
 	expect( getColumns() ).toBe( 1 );
+} );
+
+test( 'shows image controls only on the selected image', async () => {
+	const user = userEvent.setup();
+	render( <Edit { ...defaultProps } attributes={ { ...defaultAttributes, images } } isSelected /> );
+
+	expect( screen.queryByRole( 'button', { name: 'Remove image' } ) ).not.toBeInTheDocument();
+	expect( screen.queryByRole( 'button', { name: 'Move image forward' } ) ).not.toBeInTheDocument();
+
+	await user.click( screen.getByAltText( 'Gallery Image 2' ) );
+
+	expect( screen.getAllByRole( 'button', { name: 'Remove image' } ) ).toHaveLength( 1 );
+	expect( screen.getAllByRole( 'button', { name: 'Move image backward' } ) ).toHaveLength( 1 );
 } );

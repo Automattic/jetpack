@@ -1,6 +1,9 @@
 const PURCHASE_EVENT = 'wpcom_marketplace_tab_theme_purchase_click';
 const PRICING_EVENT = 'wpcom_marketplace_tab_theme_pricing_filter';
 
+// The server decides which sources exist, in wpcom_themes_tab_source(); this only keeps junk out.
+const SOURCE_SHAPE = /^[a-z][a-z-]{0,31}$/;
+
 type Track = ( name: string, props: Record< string, unknown > ) => void;
 
 /**
@@ -18,7 +21,7 @@ export function clickEvent( dataset: DOMStringMap ):
 				action: 'upgrade' | 'subscribe';
 				required_plan: string;
 				context: 'card' | 'preview';
-				source: 'tab' | 'search';
+				source: string;
 			},
 	  ]
 	| null {
@@ -28,6 +31,9 @@ export function clickEvent( dataset: DOMStringMap ):
 		return null;
 	}
 
+	const named = dataset.source ?? '';
+	const source = SOURCE_SHAPE.test( named ) ? named : 'tab';
+
 	return [
 		PURCHASE_EVENT,
 		{
@@ -36,7 +42,7 @@ export function clickEvent( dataset: DOMStringMap ):
 			action,
 			required_plan: dataset.requiredPlan ?? '',
 			context: dataset.context === 'preview' ? 'preview' : 'card',
-			source: dataset.source === 'search' ? 'search' : 'tab',
+			source,
 		},
 	];
 }

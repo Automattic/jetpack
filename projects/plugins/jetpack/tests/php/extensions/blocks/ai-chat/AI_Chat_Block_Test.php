@@ -71,6 +71,7 @@ class AI_Chat_Block_Test extends \WP_UnitTestCase {
 		$this->disconnect_owner();
 		delete_option( Plan::JETPACK_SEARCH_PLAN_INFO_OPTION_KEY );
 		remove_filter( 'pre_http_request', array( $this, 'fail_on_http_request' ) );
+		wp_deregister_script( 'jetpack-block-ai-chat' );
 		Jetpack_Gutenberg::reset();
 
 		parent::tear_down();
@@ -169,7 +170,22 @@ class AI_Chat_Block_Test extends \WP_UnitTestCase {
 
 		$html = do_blocks( '<!-- wp:jetpack/ai-chat --><div class="wp-block-jetpack-ai-chat"></div><!-- /wp:jetpack/ai-chat -->' );
 
-		$this->assertStringContainsString( 'id="jetpack-ai-chat"', $html );
+		$this->assertStringContainsString( 'id="jetpack-ai-chat-', $html );
+	}
+
+	/**
+	 * The blog identity reaches the view script as script data keyed to the container, not as markup.
+	 */
+	public function test_passes_blog_identity_as_script_data() {
+		\Jetpack_Options::update_option( 'id', 1234 );
+		wp_register_script( 'jetpack-block-ai-chat', 'https://example.com/view.js', array(), '1', array( 'strategy' => 'defer' ) );
+
+		$html = AIChat\load_assets( array() );
+
+		$this->assertSame( 1, preg_match( '/^<div class="[^"]*" id="(jetpack-ai-chat-[A-Za-z0-9]{12})"><\/div>$/', $html, $matches ) );
+		$data = implode( '', wp_scripts()->get_data( 'jetpack-block-ai-chat', 'before' ) );
+		$this->assertStringContainsString( 'Jetpack_AIChatBlockInstances[ "' . $matches[1] . '" ]', $data );
+		$this->assertStringContainsString( '"blogId":1234,"blogType":"jetpack"', $data );
 	}
 
 	/**
@@ -200,7 +216,7 @@ class AI_Chat_Block_Test extends \WP_UnitTestCase {
 			)
 		);
 
-		$this->assertStringContainsString( 'id="jetpack-ai-chat"', AIChat\load_assets( array() ) );
+		$this->assertStringContainsString( 'id="jetpack-ai-chat-', AIChat\load_assets( array() ) );
 	}
 
 	/**
@@ -210,6 +226,6 @@ class AI_Chat_Block_Test extends \WP_UnitTestCase {
 		delete_option( Plan::JETPACK_SEARCH_PLAN_INFO_OPTION_KEY );
 		add_filter( 'pre_http_request', array( $this, 'fail_on_http_request' ) );
 
-		$this->assertStringContainsString( 'id="jetpack-ai-chat"', AIChat\load_assets( array() ) );
+		$this->assertStringContainsString( 'id="jetpack-ai-chat-', AIChat\load_assets( array() ) );
 	}
 }

@@ -22,6 +22,7 @@ declare global {
 					timezoneString: string;
 					locale: string;
 					hasVideoPressAccess: boolean | null;
+					isVideoPressEligible?: boolean;
 					isVideoPress1TB?: boolean | null;
 					isVideoPressUnlimited?: boolean | null;
 				};
@@ -34,6 +35,11 @@ declare global {
 				features?: {
 					chaptersEditor: boolean;
 					trimCut?: boolean;
+				};
+				// Per-user preferences from user meta. Optional so payloads rendered
+				// before this existed still typecheck.
+				currentUser?: {
+					onboardingSeen: boolean;
 				};
 				// Authoritative accepted-upload map (extension => mimetype) from the
 				// server's `Admin_UI::get_allowed_video_extensions()`.

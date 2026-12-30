@@ -1,0 +1,21 @@
+// The demo is a 9:5 recording.
+.wpcom-agent-teaser-video {
+	position: relative;
+	overflow: hidden;
+	aspect-ratio: 9 / 5;
+	border-radius: var(--wpds-border-radius-lg);
+	background: var(--wpds-color-background-surface-neutral-weak);
+
+	video {
+		display: block;
+		inline-size: 100%;
+		block-size: 100%;
+		object-fit: cover;
+	}
+
+	&__playback {
+		position: absolute;
+		inset-block-end: var(--wpds-dimension-padding-md);
+		inset-inline-end: var(--wpds-dimension-padding-md);
+	}
+}

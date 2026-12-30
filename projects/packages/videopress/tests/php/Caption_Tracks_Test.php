@@ -7,6 +7,7 @@
 
 namespace Automattic\Jetpack\VideoPress;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use WorDBless\BaseTestCase;
 use WorDBless\Posts as WorDBless_Posts;
 use WorDBless\Users as WorDBless_Users;
@@ -774,38 +775,92 @@ class Caption_Tracks_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Tests that a query-string ID can't lift the list route past its GUID check.
+	 * Tests that the list route authorizes the `guid` it lists, whatever else the request carries.
 	 *
-	 * The list route authorizes against its `guid`. A caller who owns some track
-	 * must not be able to enumerate another video's captions by smuggling that
-	 * track's id into `?id=`; the permission check only trusts a path (URL) id.
+	 * @dataProvider provide_list_requests
+	 *
+	 * @param array      $query    Query params; an `id` is replaced with the caller's own track ID.
+	 * @param array|null $json     JSON body, if any.
+	 * @param int        $expected Expected status.
 	 */
-	public function test_list_tracks_ignores_query_id_for_authorization() {
-		// The victim's video, owned by another user.
-		$victim_guid = 'vid05678';
-		$this->create_videopress_attachment( $victim_guid, $this->author_id );
-
-		// The caller owns their own video and a caption track on it.
-		$attacker_guid = 'atkr0000';
-		$this->create_videopress_attachment( $attacker_guid, $this->other_author_id );
+	#[DataProvider( 'provide_list_requests' )]
+	public function test_list_tracks_authorizes_listed_guid( $query, $json, $expected ) {
+		// Another user's video, and the caller's own video with a caption track on it.
+		$this->create_videopress_attachment( 'vid05678', $this->author_id );
+		$this->create_videopress_attachment( 'atkr0000', $this->other_author_id );
 		wp_set_current_user( $this->other_author_id );
 
 		$create = new WP_REST_Request( 'POST', '/wpcom/v2/videopress/caption-tracks' );
-		$create->set_body_params( $this->track_payload_for_guid( $attacker_guid ) );
+		$create->set_body_params( $this->track_payload_for_guid( 'atkr0000' ) );
 		$own_track = $this->server->dispatch( $create )->get_data();
 
-		// Listing the victim's captions with the caller's own track id must be denied.
+		if ( isset( $query['id'] ) ) {
+			$query['id'] = $own_track['id'];
+		}
+
 		$request = new WP_REST_Request( 'GET', '/wpcom/v2/videopress/caption-tracks' );
-		$request->set_query_params(
-			array(
-				'guid' => $victim_guid,
-				'id'   => $own_track['id'],
-			)
+		$request->set_query_params( $query );
+		if ( null !== $json ) {
+			$request->set_header( 'Content-Type', 'application/json' );
+			$request->set_body( wp_json_encode( $json, JSON_UNESCAPED_SLASHES ) );
+		}
+
+		$this->assertSame( $expected, $this->server->dispatch( $request )->get_status() );
+	}
+
+	/**
+	 * Data provider for test_list_tracks_authorizes_listed_guid.
+	 *
+	 * @return array
+	 */
+	public static function provide_list_requests() {
+		$own_meta = array( 'meta' => array( Caption_Tracks::META_GUID => 'atkr0000' ) );
+
+		return array(
+			'own video'                           => array( array( 'guid' => 'atkr0000' ), null, 200 ),
+			'other video, own track ID'           => array(
+				array(
+					'guid' => 'vid05678',
+					'id'   => true,
+				),
+				null,
+				403,
+			),
+			'other video, own GUID in query meta' => array( array( 'guid' => 'vid05678' ) + $own_meta, null, 403 ),
+			'other video, own GUID in JSON meta'  => array( array( 'guid' => 'vid05678' ), $own_meta, 403 ),
 		);
+	}
 
-		$response = $this->server->dispatch( $request );
+	/**
+	 * Tests that the item routes deny an ID that is not a caption track, even for the caller's own video.
+	 *
+	 * @dataProvider provide_non_track_item_requests
+	 *
+	 * @param string $method       HTTP method.
+	 * @param bool   $use_video_id Whether to target the video attachment's ID rather than 0.
+	 */
+	#[DataProvider( 'provide_non_track_item_requests' )]
+	public function test_item_routes_deny_non_track_id( $method, $use_video_id ) {
+		$video_id = $this->create_videopress_attachment( 'abcd1234', $this->author_id );
+		wp_set_current_user( $this->author_id );
 
-		$this->assertSame( 403, $response->get_status() );
+		$request = new WP_REST_Request( $method, '/wpcom/v2/videopress/caption-tracks/' . ( $use_video_id ? $video_id : 0 ) );
+		$request->set_body_params( $this->track_payload() );
+
+		$this->assertSame( 403, $this->server->dispatch( $request )->get_status() );
+	}
+
+	/**
+	 * Data provider for test_item_routes_deny_non_track_id.
+	 *
+	 * @return array
+	 */
+	public static function provide_non_track_item_requests() {
+		return array(
+			'update ID 0'       => array( 'PUT', false ),
+			'update a video ID' => array( 'PUT', true ),
+			'delete a video ID' => array( 'DELETE', true ),
+		);
 	}
 
 	/**

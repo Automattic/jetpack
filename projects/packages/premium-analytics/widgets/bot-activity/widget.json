@@ -1,0 +1,11 @@
+{
+	"name": "ai-traffic/bot-activity",
+	"icon": "jpa/category",
+	"title": "Bot activity",
+	"description": "The bots that requested your site, with AI bots in a section of their own.",
+	"help": {
+		"content": "Bot requests in two sections. AI covers AI search, AI assistants and agents, and AI training; Other covers identified bots, search engines and unidentified bots. Open a group to see the bots in it. Requests the edge couldn't classify as people or bots aren't counted."
+	},
+	"category": "traffic",
+	"presentation": "framed"
+}

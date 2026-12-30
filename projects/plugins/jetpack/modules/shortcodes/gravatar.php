@@ -186,7 +186,7 @@ function jetpack_gravatar_profile_shortcode( $atts ) {
 	}
 	?>
 
-	<div class="grofile vcard" id="grofile-embed-<?php echo esc_attr( $instance ); ?>">
+	<div class="grofile vcard" id="grofile-embed-<?php echo (int) $instance; ?>">
 		<div class="grofile-inner">
 			<div class="grofile-left">
 				<div class="grofile-img">

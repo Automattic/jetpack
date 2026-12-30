@@ -66,7 +66,7 @@ class Taxonomy_Provider extends Provider {
 
 	/** @inheritdoc */
 	public static function get_current_storage_keys() {
-		if ( ! is_category() && ! is_tax() ) {
+		if ( ! is_category() && ! is_tag() && ! is_tax() ) {
 			return array();
 		}
 

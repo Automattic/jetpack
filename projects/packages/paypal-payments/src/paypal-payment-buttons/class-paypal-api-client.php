@@ -83,7 +83,7 @@ class PayPal_API_Client {
 	 *
 	 * @var string[]
 	 */
-	const IMAGE_MIME_TYPES = array( 'image/jpeg', 'image/png', 'image/bmp', 'image/tiff' );
+	const IMAGE_MIME_TYPES = array( 'image/jpeg', 'image/png', 'image/bmp' );
 
 	/**
 	 * Counter folded into every cached list key, bumped whenever a payment link

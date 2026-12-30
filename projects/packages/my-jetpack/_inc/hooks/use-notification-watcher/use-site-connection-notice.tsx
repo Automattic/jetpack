@@ -1,6 +1,7 @@
-import { Col, TermsOfService, Text } from '@automattic/jetpack-components';
+import { TermsOfService } from '@automattic/jetpack-components';
 import { CONNECTION_FROM } from '@automattic/jetpack-connection';
 import { __, sprintf } from '@wordpress/i18n';
+import { Stack, Text } from '@wordpress/ui';
 import { useContext, useEffect, useMemo } from 'react';
 import { NOTICE_PRIORITY_HIGH } from '../../context/constants';
 import { NoticeContext } from '../../context/notices/noticeContext';
@@ -34,6 +35,7 @@ const useSiteConnectionNotice: NoticeHookType = ( redBubbleAlerts, isLoading ) =
 			properties: { from: siteFrom },
 		},
 		from: siteFrom,
+		trackingPlacement: 'page_notice',
 	} );
 
 	const { refetch: refetchOwnershipData } = useProductsByOwnership();
@@ -123,10 +125,10 @@ const useSiteConnectionNotice: NoticeHookType = ( redBubbleAlerts, isLoading ) =
 		const messageContent = requiresUserConnection ? (
 			userConnectionContent.message
 		) : (
-			<Col>
-				<Text mb={ 2 }>{ siteConnectionContent.message }</Text>
-				<TermsOfService agreeButtonLabel={ siteConnectionContent.buttonLabel } />
-			</Col>
+			<Stack direction="column" gap="sm">
+				<Text render={ <p /> }>{ siteConnectionContent.message }</Text>
+				<TermsOfService agreeButtonLabel={ siteConnectionContent.buttonLabel } variant="body-sm" />
+			</Stack>
 		);
 
 		if ( ! isLoading ) {

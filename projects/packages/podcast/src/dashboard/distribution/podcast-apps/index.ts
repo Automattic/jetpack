@@ -3,6 +3,7 @@
 
 import { amazon } from './amazon';
 import { apple } from './apple';
+import { iheartradio } from './iheartradio';
 import { pocketcasts } from './pocketcasts';
 import { podcastindex } from './podcastindex';
 import { spotify } from './spotify';
@@ -15,6 +16,7 @@ export const PODCAST_APPS: readonly PodcastApp[] = [
 	spotify,
 	youtube,
 	amazon,
+	iheartradio,
 	podcastindex,
 ] as const;
 

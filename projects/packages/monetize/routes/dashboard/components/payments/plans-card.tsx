@@ -9,7 +9,7 @@ import DeletePlanDialog from './delete-plan-dialog';
 import FreeTierDialog from './free-tier-dialog';
 import ListRow, { RowAction } from './list-row';
 import PlanDialog from './plan-dialog';
-import { groupPlans, hasMonthlyTier, isTier, planPriceLabel } from './plans';
+import { groupPlans, hasMonthlyTier, isLastMonthlyTier, isTier, planPriceLabel } from './plans';
 import { getPaymentsState } from './state';
 import type { Plan } from './plans';
 
@@ -113,7 +113,10 @@ export default function PlansCard() {
 	} else if ( ! plans.length ) {
 		content = (
 			<Text>
-				{ __( 'Set up a one-time offer or recurring payments plan.', 'jetpack-monetize' ) }
+				{ __(
+					'Set up a paid newsletter tier, recurring payment plan, or one-time sale. Only paid newsletter tiers unlock full posts.',
+					'jetpack-monetize'
+				) }
 			</Text>
 		);
 	} else {
@@ -199,12 +202,19 @@ export default function PlansCard() {
 				</Stack>
 			</Card.Header>
 			<Card.Content>{ content }</Card.Content>
-			{ deleting && <DeletePlanDialog plan={ deleting } onClose={ closeDelete } /> }
+			{ deleting && (
+				<DeletePlanDialog
+					plan={ deleting }
+					hidesFreeTier={ Boolean( freeTier ) && isLastMonthlyTier( plans, deleting ) }
+					onClose={ closeDelete }
+				/>
+			) }
 			{ editing && status && (
 				<PlanDialog
 					plan={ editing.plan }
 					currencies={ status }
 					startAsTier={ editing.startAsTier }
+					hasNewsletterTier={ hasTier }
 					onClose={ closeEdit }
 				/>
 			) }

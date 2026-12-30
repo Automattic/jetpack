@@ -31,6 +31,11 @@
 	}
 }
 
+// Its label lines up with the item's, as a link's does.
+.locked-action {
+	--wp-ui-button-padding-inline: 0;
+}
+
 .locked {
 	display: inline-flex;
 	align-items: center;

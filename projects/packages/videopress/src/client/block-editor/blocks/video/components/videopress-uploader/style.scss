@@ -132,13 +132,6 @@
 
 	}
 
-	&.is-error {
-		background-color: colors.$gray-100;
-		border-left-color: colors.$alert-red;
-		border-radius: 2px;
-		position: relative;
-	}
-
 	&.is-dismissible {
 		padding-right: 12px;
 	}

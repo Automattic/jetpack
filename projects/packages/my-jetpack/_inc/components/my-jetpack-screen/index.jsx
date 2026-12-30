@@ -1,7 +1,7 @@
 /*
  * External dependencies
  */
-import { ActionButton, AdminPage } from '@automattic/jetpack-components';
+import { AdminPage } from '@automattic/jetpack-components';
 import JitmSlot from '@automattic/jetpack-components/jitm-slot';
 import { isSimpleSite } from '@automattic/jetpack-script-data';
 import { __ } from '@wordpress/i18n';
@@ -13,6 +13,7 @@ import { useLocation, useParams } from 'react-router';
  * Internal dependencies
  */
 import { NoticeContext } from '../../context/notices/noticeContext';
+import { PageViewContext } from '../../context/page-view-context';
 import useEvaluationRecommendations from '../../data/evaluation-recommendations/use-evaluation-recommendations';
 import useUpdateHistoricallyActiveModules from '../../data/products/use-update-historically-active-modules';
 import useRedBubbleQuery from '../../data/use-red-bubble-query';
@@ -49,11 +50,29 @@ export const GlobalNotice = ( { message, title, options } ) => {
 		} );
 	}, [ options.id, recordEvent, options?.tracksArgs ] );
 
-	const actionButtons = options.actions?.map( action => {
-		return (
-			<ActionButton key={ action.key || action.label } customClass={ styles.cta } { ...action } />
-		);
-	} );
+	const actionButtons = options.actions?.map( action =>
+		action.isExternalLink ? (
+			<Notice.ActionLink
+				key={ action.key || action.label }
+				href={ action.url }
+				openInNewTab
+				onClick={ action.onClick }
+			>
+				{ action.label }
+			</Notice.ActionLink>
+		) : (
+			<Notice.ActionButton
+				key={ action.key || action.label }
+				variant={ action.variant === 'secondary' ? 'outline' : 'solid' }
+				onClick={ action.onClick }
+				disabled={ action.isDisabled }
+				loading={ action.isLoading }
+				loadingAnnouncement={ action.loadingText }
+			>
+				{ action.label }
+			</Notice.ActionButton>
+		)
+	);
 
 	// Watchers pass `hideCloseButton: false` plus `onClose` to override this default.
 	const hideCloseButton = options.hideCloseButton ?? true;
@@ -130,6 +149,8 @@ export default function MyJetpackScreen() {
 		isRedBubbleAlertsLoading,
 		isRedBubbleAlertsError,
 	} );
+	// usePageView records the view in a layout effect, so it runs before the cards' load effects.
+	const isPageViewRecorded = ! isRedBubbleAlertsLoading;
 
 	const { pathname: routePath, search: routeSearch } = routeLocation;
 	const shouldReload = new URLSearchParams( routeSearch ).get( 'reload' ) === 'true';
@@ -185,24 +206,26 @@ export default function MyJetpackScreen() {
 			<h1 className="screen-reader-text">{ __( 'My Jetpack', 'jetpack-my-jetpack' ) }</h1>
 
 			<IDCModal />
-			{ isSectionVisible && userIsAdmin && <EvaluationRecommendations /> }
+			<PageViewContext.Provider value={ isPageViewRecorded }>
+				{ isSectionVisible && userIsAdmin && <EvaluationRecommendations /> }
 
-			{ isRedirectingFromOnboarding && <OnboardingTour /> }
+				{ isRedirectingFromOnboarding && <OnboardingTour /> }
 
-			<MyJetpackTabPanel
-				beforeContent={
-					<>
-						{ ! isNewUser && <JitmSlot /> }
-						{ noticeMessage && (
-							<GlobalNotice
-								message={ noticeMessage }
-								title={ noticeTitle }
-								options={ noticeOptions }
-							/>
-						) }
-					</>
-				}
-			/>
+				<MyJetpackTabPanel
+					beforeContent={
+						<>
+							{ ! isNewUser && <JitmSlot /> }
+							{ noticeMessage && (
+								<GlobalNotice
+									message={ noticeMessage }
+									title={ noticeTitle }
+									options={ noticeOptions }
+								/>
+							) }
+						</>
+					}
+				/>
+			</PageViewContext.Provider>
 		</AdminPage>
 	);
 }

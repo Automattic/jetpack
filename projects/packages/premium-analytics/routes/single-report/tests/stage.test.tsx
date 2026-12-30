@@ -1,3 +1,4 @@
+import analytics from '@automattic/jetpack-analytics';
 import { TZDate } from '@date-fns/tz';
 import { useReportScope, useStatsEmailClicksBreakdown } from '@jetpack-premium-analytics/data';
 import { PRESET_ALL_TIME, computePrimaryRange } from '@jetpack-premium-analytics/datetime';
@@ -5,10 +6,11 @@ import { useStoredDetailLayout } from '@jetpack-premium-analytics/widgets-toolki
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useCallback } from '@wordpress/element';
+import { resetTrackedViewForTesting } from '../../../packages/widgets-toolkit/src/hooks/use-widget-tracking';
 import { getNoticeAnnouncement, getNoticeText } from '../../../tests/js/notice-test-utils';
 import { useWidgetModuleResolver, useWidgetTypesWithI18n } from '../../widget-module-i18n';
 import { stage } from '../stage';
-import type { EntitySummary, SingleReportAdapter } from '../pages';
+import type { EntitySummary, ReportPageAdapter } from '../../components';
 import type { PeriodChange } from '@jetpack-premium-analytics/data';
 import type { DataFormControlProps } from '@jetpack-premium-analytics/externals';
 import type { ReactNode } from 'react';
@@ -29,7 +31,7 @@ const mockChangeDateRange = jest.fn();
 const mockApplyDateRange = jest.fn();
 type AnySummary = EntitySummary & Record< string, unknown >;
 const mockUseSummary = jest.fn< AnySummary, [ string ] >();
-let mockAdapters: Record< string, SingleReportAdapter > = {};
+let mockAdapters: Record< string, ReportPageAdapter > = {};
 
 const VIDEO_PAGE = {
 	id: 'analytics/video',
@@ -590,7 +592,7 @@ describe( 'single-report stage', () => {
 		expect( mockNavigate ).not.toHaveBeenCalled();
 	} );
 
-	it( 'hands the adapter a non-numeric id as the URL carries it', () => {
+	it( 'hands the adapter a non-numeric id as the URL carries it, with the page record', () => {
 		mockParams = { kind: 'recap', id: 'launch-recap' };
 		mockSearch = { ...mockSearch, post_id: 'launch-recap' };
 		mockAdapters = { recap: mockAdapters.video };
@@ -598,7 +600,10 @@ describe( 'single-report stage', () => {
 
 		render( stage() );
 
-		expect( mockUseSummary ).toHaveBeenCalledWith( 'launch-recap' );
+		expect( mockUseSummary ).toHaveBeenCalledWith(
+			'launch-recap',
+			expect.objectContaining( { id: 'demo/recap' } )
+		);
 	} );
 
 	// A single-report page offers no comparison: the control hides Compare and `WidgetRoot` strips
@@ -663,6 +668,26 @@ describe( 'single-report stage', () => {
 		rerender( stage() );
 
 		expect( screen.getByText( 'Page widgets' ) ).toBeInTheDocument();
+	} );
+
+	it( 'records the page view once the widgets show, with the ones shown', () => {
+		const recordEvent = jest.spyOn( analytics.tracks, 'recordEvent' ).mockImplementation();
+		resetTrackedViewForTesting();
+		mockSearch = { ...mockSearch, ref: 'videos', ds: 'traffic' };
+		mockSummary( { isLoading: true } );
+
+		const { rerender } = render( stage() );
+		expect( recordEvent ).not.toHaveBeenCalled();
+
+		mockSummary( { title: 'Launch recap' } );
+		rerender( stage() );
+		rerender( stage() );
+
+		expect( recordEvent ).toHaveBeenCalledTimes( 1 );
+		expect( recordEvent ).toHaveBeenCalledWith( 'jetpack_premium_analytics_page_view', {
+			surface: 'video_detail',
+			widget_types: 'jpa/video-detail-views-performance,jpa/video-detail-embeds',
+		} );
 	} );
 
 	it( 'offers Customize in a Stats options menu once the summary resolves', async () => {

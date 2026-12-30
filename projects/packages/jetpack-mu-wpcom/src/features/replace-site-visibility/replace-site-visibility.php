@@ -116,7 +116,7 @@ function replace_site_visibility_load_assets() {
 	$data = array(
 		'blogId'                 => get_current_blog_id(),
 		'homeUrl'                => home_url( '/' ),
-		'siteTitle'              => get_bloginfo( 'name' ),
+		'siteTitle'              => wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ),
 		'isWpcomStagingSite'     => (bool) get_option( 'wpcom_is_staging_site' ),
 		'isUnlaunchedSite'       => get_option( 'launch-status' ) === 'unlaunched',
 		'hasSitePreviewLink'     => function_exists( 'wpcom_site_has_feature' ) && wpcom_site_has_feature( \WPCOM_Features::SITE_PREVIEW_LINKS ),
@@ -128,7 +128,8 @@ function replace_site_visibility_load_assets() {
 		'wpcomDataSharingOptOut' => (bool) get_option( 'wpcom_data_sharing_opt_out' ),
 		'siteDomain'             => wp_parse_url( home_url(), PHP_URL_HOST ),
 		'sitePlan'               => $current_plan,
-		'hasCustomDomain'        => function_exists( 'wpcom_site_has_feature' ) && wpcom_site_has_feature( 'custom-domain' ),
+		'hasCustomDomain'        => wpcom_site_has_mapped_custom_domain(),
+		'isTrial'                => function_exists( 'wpcom_site_has_feature' ) && wpcom_site_has_feature( 'trial' ),
 	);
 
 	// If the site is launched, replace the option value with the actual site visibility.

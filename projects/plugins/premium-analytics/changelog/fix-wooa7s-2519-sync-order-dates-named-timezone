@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Fix WooCommerce order times that were an hour off for orders placed on the other side of a daylight saving change.

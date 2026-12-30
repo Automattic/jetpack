@@ -32,7 +32,7 @@ function wpcomsh_insert_shared_post_data( $target_post_id, $post = null, $update
 		return;
 	}
 
-	$title   = wpcomsh_get_shared_post_arg( 'title' );
+	$title   = sanitize_text_field( wpcomsh_get_shared_post_arg( 'title' ) );
 	$image   = wpcomsh_get_shared_post_arg( 'image' );
 	$text    = wpcomsh_get_shared_post_arg( 'text' );
 	$url     = wpcomsh_get_shared_post_arg( 'url' );
@@ -40,7 +40,7 @@ function wpcomsh_insert_shared_post_data( $target_post_id, $post = null, $update
 	$link    = sprintf(
 		'<a href="%1$s">%2$s</a>',
 		esc_url( $url ),
-		sanitize_text_field( $title )
+		$title
 	);
 	$content = '';
 

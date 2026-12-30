@@ -32,6 +32,7 @@ add_action( 'jetpack_modules_loaded', 'jetpack_subscriptions_load' );
 
 // Loads the User Content Link Redirection feature.
 require_once __DIR__ . '/subscriptions/jetpack-user-content-link-redirection.php';
+require_once __DIR__ . '/subscriptions/class-jetpack-newsletter-send-default.php';
 
 /**
  * Loads the Subscriptions module.
@@ -132,6 +133,8 @@ class Jetpack_Subscriptions {
 		add_action( 'transition_post_status', array( $this, 'maybe_send_subscription_email' ), 10, 3 );
 
 		add_filter( 'jetpack_published_post_flags', array( $this, 'set_post_flags' ), 10, 2 );
+
+		add_action( 'init', array( 'Jetpack_Newsletter_Send_Default', 'register' ), 9 );
 
 		add_filter( 'post_updated_messages', array( $this, 'update_published_message' ), 18, 1 );
 
@@ -275,7 +278,7 @@ class Jetpack_Subscriptions {
 	 */
 	public function should_email_post_to_subscribers( $post ) {
 		$should_email = true;
-		if ( get_post_meta( $post->ID, '_jetpack_dont_email_post_to_subs', true ) ) {
+		if ( Jetpack_Newsletter_Send_Default::is_post_excluded( $post->ID ) ) {
 			return false;
 		}
 
@@ -336,6 +339,7 @@ class Jetpack_Subscriptions {
 	 */
 	public function set_post_flags( $flags, $post ) {
 		$flags['send_subscription'] = $this->should_email_post_to_subscribers( $post );
+		Jetpack_Newsletter_Send_Default::store_default_exclusion( $post );
 		return $flags;
 	}
 
@@ -541,7 +545,7 @@ class Jetpack_Subscriptions {
 	 * @return true|WP_Error true on success
 	 *  invalid_email   : not a valid email address
 	 *  invalid_post_id : not a valid post ID
-	 *  unknown_post_id : unknown post
+	 *  unknown_post_id : unknown post, or one visitors can't view (draft, scheduled, private)
 	 *  not_subscribed  : strange error.  Jetpack servers at WordPress.com could subscribe the email.
 	 *  disabled        : Site owner has disabled subscriptions.
 	 *  active          : Already subscribed.
@@ -562,7 +566,7 @@ class Jetpack_Subscriptions {
 			$post_id = (int) $post_id;
 			if ( $post_id < 0 ) {
 				return new WP_Error( 'invalid_post_id' );
-			} elseif ( $post_id && ! get_post( $post_id ) ) {
+			} elseif ( $post_id && ! is_post_publicly_viewable( $post_id ) ) {
 				return new WP_Error( 'unknown_post_id' );
 			}
 
@@ -703,7 +707,10 @@ class Jetpack_Subscriptions {
 		$redirect = add_query_arg( 'subscribe', $result );
 
 		/**
-		 * Fires on each subscription form submission.
+		 * Fires when a visitor submits the Blog Subscriptions widget form.
+		 *
+		 * It does not fire for the Subscribe block, which sends signups to WordPress.com
+		 * instead of to the site.
 		 *
 		 * @module subscriptions
 		 *
@@ -841,7 +848,7 @@ class Jetpack_Subscriptions {
 
 		$post_ids = array();
 
-		if ( isset( $_REQUEST['subscribe_comments'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( isset( $_REQUEST['subscribe_comments'] ) && is_post_publicly_viewable( $comment->comment_post_ID ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			$post_ids[] = $comment->comment_post_ID;
 		}
 

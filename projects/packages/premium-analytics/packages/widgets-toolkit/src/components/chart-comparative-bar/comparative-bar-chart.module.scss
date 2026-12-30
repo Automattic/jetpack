@@ -3,6 +3,15 @@
 	min-height: 0;
 	flex: 1 1 auto;
 
+	:global(.visx-bar) {
+
+		@media not (prefers-reduced-motion) {
+			transition:
+				opacity var(--wpds-motion-duration-md)
+				var(--wpds-motion-easing-subtle);
+		}
+	}
+
 	.chartContent {
 		flex: 1 1 auto;
 		height: 100%;

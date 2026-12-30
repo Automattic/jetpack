@@ -2,145 +2,41 @@ import {
 	ContrastChecker,
 	FontSizePicker,
 	InspectorControls,
+	PanelColorSettings,
 	__experimentalBorderRadiusControl as BorderRadiusControl, // eslint-disable-line @wordpress/no-unsafe-wp-apis
-	__experimentalColorGradientControl as ColorGradientControl, // eslint-disable-line @wordpress/no-unsafe-wp-apis
 } from '@wordpress/block-editor';
 import {
+	BaseControl, // eslint-disable-line @wordpress/use-recommended-components -- The other labels in these panels are core's, so this one has to be too.
 	BorderBoxControl,
 	BoxControl,
 	Button,
-	ColorIndicator,
-	Dropdown,
-	Flex,
-	FlexItem,
 	PanelBody,
 	PanelRow,
-	TabPanel,
-	__experimentalDropdownContentWrapper as DropdownContentWrapper, // eslint-disable-line @wordpress/no-unsafe-wp-apis
-	__experimentalHStack as HStack, // eslint-disable-line @wordpress/no-unsafe-wp-apis
 	__experimentalToggleGroupControl as ToggleGroupControl, // eslint-disable-line @wordpress/no-unsafe-wp-apis
 	__experimentalToggleGroupControlOption as ToggleGroupControlOption, // eslint-disable-line @wordpress/no-unsafe-wp-apis
 	__experimentalToolsPanel as ToolsPanel, // eslint-disable-line @wordpress/no-unsafe-wp-apis
 	__experimentalToolsPanelItem as ToolsPanelItem, // eslint-disable-line @wordpress/no-unsafe-wp-apis
-	__experimentalZStack as ZStack, // eslint-disable-line @wordpress/no-unsafe-wp-apis
 } from '@wordpress/components';
 import { useCallback, useMemo } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
 /**
- * One row of color settings, modeled after the standard Color panel's "Button"
- * row: a label + 1–N small color swatches that opens a popover with full
- * pickers when clicked. Used for grouping related colors (e.g. Active tab's
- * background + text) so they read as a single conceptual setting.
- */
-const COMPOUND_POPOVER_PROPS = { placement: 'left-start', offset: 36 };
-
-/**
- * Render a row in our color settings panels with the same look as the
- * standard "Color (Block support panel)" rows: a labeled-indicators toggle
- * button (slightly overlapping swatches via ZStack with offset:-8) inside a
- * ToolsPanelItem so that the standard
- * `block-editor-tools-panel-color-gradient-settings__item` styles (borders,
- * rounded corners, kebab-menu reset) apply for free.
+ * The color rows of one style panel, labeled like the other controls in it.
  *
- * Accepts 1+ settings; one setting renders one swatch, two render an
- * overlapping pair (matches the standard "Button" row).
- *
- * @param {object}   props          - Component props.
- * @param {string}   props.label    - Row label shown next to the swatches.
- * @param {object[]} props.settings - Color settings for this row, each with `label`, `value`, `onChange`.
- * @return {Element} The rendered ToolsPanelItem.
+ * @param {object}   props               - Component props.
+ * @param {object[]} props.colorSettings - One `label`, `value` and `onChange` per row.
+ * @return {Element} The color rows.
  */
-const CompoundColorRow = ( { label, settings } ) => {
-	const hasValue = useCallback( () => settings.some( s => !! s.value ), [ settings ] );
-	const onDeselect = useCallback( () => settings.forEach( s => s.onChange() ), [ settings ] );
-
-	const renderToggle = useCallback(
-		( { isOpen, onToggle } ) => (
-			<Button
-				onClick={ onToggle }
-				aria-expanded={ isOpen }
-				aria-label={ label }
-				__next40pxDefaultSize
-			>
-				<HStack justify="flex-start">
-					<ZStack isLayered={ false } offset={ -8 }>
-						{ settings.map( ( s, i ) => (
-							<Flex key={ i } expanded={ false }>
-								<ColorIndicator colorValue={ s.value } />
-							</Flex>
-						) ) }
-					</ZStack>
-					<FlexItem className="block-editor-panel-color-gradient-settings__color-name">
-						{ label }
-					</FlexItem>
-				</HStack>
-			</Button>
-		),
-		[ label, settings ]
-	);
-
-	const renderContent = useCallback( () => {
-		if ( settings.length === 1 ) {
-			return (
-				<DropdownContentWrapper paddingSize="none">
-					<div className="block-editor-panel-color-gradient-settings__dropdown-content">
-						<ColorGradientControl
-							label={ settings[ 0 ].label }
-							colorValue={ settings[ 0 ].value }
-							onColorChange={ settings[ 0 ].onChange }
-						/>
-					</div>
-				</DropdownContentWrapper>
-			);
-		}
-		// 2+ settings: tabbed UI matching the standard "Button" row. The
-		// `block-editor-panel-color-gradient-settings__dropdown-content` wrapper
-		// is required for core CSS to set the picker to width: 260px / padding: 16px.
-		const tabs = settings.map( s => ( {
-			name: s.label.toLowerCase().replace( /\s+/g, '-' ),
-			title: s.label,
-		} ) );
-		return (
-			<DropdownContentWrapper paddingSize="none">
-				<div className="block-editor-panel-color-gradient-settings__dropdown-content">
-					<TabPanel tabs={ tabs }>
-						{ tab => {
-							const setting = settings.find(
-								s => s.label.toLowerCase().replace( /\s+/g, '-' ) === tab.name
-							);
-							return (
-								<ColorGradientControl
-									label={ setting.label }
-									colorValue={ setting.value }
-									onColorChange={ setting.onChange }
-									showTitle={ false }
-								/>
-							);
-						} }
-					</TabPanel>
-				</div>
-			</DropdownContentWrapper>
-		);
-	}, [ settings ] );
-
-	return (
-		<ToolsPanelItem
-			className="block-editor-tools-panel-color-gradient-settings__item"
-			label={ label }
-			hasValue={ hasValue }
-			onDeselect={ onDeselect }
-			isShownByDefault
-		>
-			<Dropdown
-				popoverProps={ COMPOUND_POPOVER_PROPS }
-				className="block-editor-tools-panel-color-gradient-settings__dropdown"
-				renderToggle={ renderToggle }
-				renderContent={ renderContent }
-			/>
-		</ToolsPanelItem>
-	);
-};
+const ColorRows = ( { colorSettings } ) => (
+	<div>
+		<BaseControl.VisualLabel>{ __( 'Colors', 'jetpack' ) }</BaseControl.VisualLabel>
+		<PanelColorSettings
+			showTitle={ false }
+			colorSettings={ colorSettings.map( setting => ( { ...setting, clearable: true } ) ) }
+			__experimentalIsRenderedInSidebar
+		/>
+	</div>
+);
 
 const StyleControls = ( { attributes, setAttributes } ) => {
 	const {
@@ -190,68 +86,63 @@ const StyleControls = ( { attributes, setAttributes } ) => {
 		};
 	}, [ setAttributes ] );
 
-	const activeTabSettings = useMemo(
+	const tabColorSettings = useMemo(
 		() => [
 			{
-				label: __( 'Text', 'jetpack' ),
+				label: __( 'Active tab text', 'jetpack' ),
 				value: activeTabTextColor,
 				onChange: set.activeTabTextColor,
 			},
 			{
-				label: __( 'Background', 'jetpack' ),
+				label: __( 'Active tab background', 'jetpack' ),
 				value: activeTabBackgroundColor,
 				onChange: set.activeTabBackgroundColor,
 			},
-		],
-		[ activeTabBackgroundColor, activeTabTextColor, set ]
-	);
-
-	const inactiveTabSettings = useMemo(
-		() => [
 			{
-				label: __( 'Text', 'jetpack' ),
+				label: __( 'Inactive tab text', 'jetpack' ),
 				value: inactiveTabTextColor,
 				onChange: set.inactiveTabTextColor,
 			},
 			{
-				label: __( 'Background', 'jetpack' ),
+				label: __( 'Inactive tab background', 'jetpack' ),
 				value: inactiveTabBackgroundColor,
 				onChange: set.inactiveTabBackgroundColor,
 			},
-		],
-		[ inactiveTabBackgroundColor, inactiveTabTextColor, set ]
-	);
-
-	const tabBorderSettings = useMemo(
-		() => [
 			{
 				label: __( 'Tab border', 'jetpack' ),
 				value: tabBorderColor,
 				onChange: set.tabBorderColor,
 			},
 		],
-		[ tabBorderColor, set ]
+		[
+			activeTabTextColor,
+			activeTabBackgroundColor,
+			inactiveTabTextColor,
+			inactiveTabBackgroundColor,
+			tabBorderColor,
+			set,
+		]
 	);
 
-	const selectedAmountSettings = useMemo(
+	const amountColorSettings = useMemo(
 		() => [
 			{
-				label: __( 'Text', 'jetpack' ),
+				label: __( 'Selected text', 'jetpack' ),
 				value: selectedAmountTextColor,
 				onChange: set.selectedAmountTextColor,
 			},
 			{
-				label: __( 'Background', 'jetpack' ),
+				label: __( 'Selected background', 'jetpack' ),
 				value: selectedAmountBackgroundColor,
 				onChange: set.selectedAmountBackgroundColor,
 			},
 			{
-				label: __( 'Outline', 'jetpack' ),
+				label: __( 'Selected outline', 'jetpack' ),
 				value: selectedAmountOutlineColor,
 				onChange: set.selectedAmountOutlineColor,
 			},
 		],
-		[ selectedAmountBackgroundColor, selectedAmountTextColor, selectedAmountOutlineColor, set ]
+		[ selectedAmountTextColor, selectedAmountBackgroundColor, selectedAmountOutlineColor, set ]
 	);
 
 	const noop = useCallback( () => {}, [] );
@@ -353,30 +244,7 @@ const StyleControls = ( { attributes, setAttributes } ) => {
 						</ToggleGroupControl>
 					</ToolsPanelItem>
 				</ToolsPanel>
-				<ToolsPanel
-					className="color-block-support-panel"
-					label={ __( 'Colors', 'jetpack' ) }
-					resetAll={ noop }
-					hasInnerWrapper
-					headingLevel={ 3 }
-					__experimentalFirstVisibleItemClass="first"
-					__experimentalLastVisibleItemClass="last"
-				>
-					<div className="color-block-support-panel__inner-wrapper">
-						<CompoundColorRow
-							label={ __( 'Active Tab', 'jetpack' ) }
-							settings={ activeTabSettings }
-						/>
-						<CompoundColorRow
-							label={ __( 'Inactive Tab', 'jetpack' ) }
-							settings={ inactiveTabSettings }
-						/>
-						<CompoundColorRow
-							label={ __( 'Tab Border', 'jetpack' ) }
-							settings={ tabBorderSettings }
-						/>
-					</div>
-				</ToolsPanel>
+				<ColorRows colorSettings={ tabColorSettings } />
 				<ContrastChecker
 					backgroundColor={ activeTabBackgroundColor }
 					textColor={ activeTabTextColor }
@@ -431,22 +299,7 @@ const StyleControls = ( { attributes, setAttributes } ) => {
 				initialOpen={ false }
 				className="jp-donations-style-panel"
 			>
-				<ToolsPanel
-					className="color-block-support-panel"
-					label={ __( 'Colors', 'jetpack' ) }
-					resetAll={ noop }
-					hasInnerWrapper
-					headingLevel={ 3 }
-					__experimentalFirstVisibleItemClass="first"
-					__experimentalLastVisibleItemClass="last"
-				>
-					<div className="color-block-support-panel__inner-wrapper">
-						<CompoundColorRow
-							label={ __( 'Selected Amount', 'jetpack' ) }
-							settings={ selectedAmountSettings }
-						/>
-					</div>
-				</ToolsPanel>
+				<ColorRows colorSettings={ amountColorSettings } />
 				<ContrastChecker
 					backgroundColor={ selectedAmountBackgroundColor }
 					textColor={ selectedAmountTextColor }

@@ -1,0 +1,4 @@
+Significance: patch
+Type: security
+
+Google Analytics: Only send purchase tracking from the order-received page when the visitor has the order's key, and is logged in as the customer for account orders.

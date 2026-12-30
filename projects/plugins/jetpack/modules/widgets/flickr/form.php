@@ -69,9 +69,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<?php for ( $i = 1; $i <= 10; ++$i ) { ?>
 			<option
 				<?php selected( $instance['items'], $i ); ?>
-				value="<?php echo esc_attr( $i ); ?>"
+				value="<?php echo (int) $i; // @phan-suppress-current-line PhanRedundantConditionInLoop -- Redundant cast to make phpcs happy. ?>"
 			>
-				<?php echo esc_html( $i ); ?>
+				<?php echo (int) $i; // @phan-suppress-current-line PhanRedundantConditionInLoop -- Redundant cast to make phpcs happy. ?>
 			</option>
 		<?php } ?>
 	</select>

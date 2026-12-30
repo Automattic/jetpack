@@ -3,11 +3,36 @@
  */
 import {
 	buildVideoPressURL,
+	getGuidPathSegment,
 	pickVideoBlockAttributesFromUrl,
 	getVideoNameFromUrl,
+	getVideoPressUrl,
 	removeFileNameExtension,
 	isVideoPressUrl,
 } from '..';
+
+describe( 'getGuidPathSegment', () => {
+	it( 'returns a VideoPress GUID unchanged', () => {
+		expect( getGuidPathSegment( 'xyrdcYF4' ) ).toBe( 'xyrdcYF4' );
+	} );
+
+	it.each( [
+		'xyrdcYF4/..',
+		'../xyrdcYF4',
+		'xyrd.YF4',
+		'xyrdcYF4?a=b',
+		'xyrd&YF4',
+		'xyrdcYF4#a',
+		'xyrd%2F4',
+		'xyrd YF4',
+		'',
+		'xyrdcYF',
+		'xyrdcYF4a',
+		undefined,
+	] )( 'refuses %p', value => {
+		expect( () => getGuidPathSegment( value as string ) ).toThrow( 'Invalid VideoPress GUID.' );
+	} );
+} );
 
 describe( 'buildVideoPressURL', () => {
 	it( 'should return empty object when invalid URL', () => {
@@ -77,6 +102,18 @@ describe( 'pickVideoBlockAttributesFromUrl', () => {
 	it( 'should return empty object when not valid URL', () => {
 		const attributes = pickVideoBlockAttributesFromUrl( 'not-valid-url' );
 		expect( attributes ).toStrictEqual( {} );
+	} );
+
+	it( 'reads back whether the title is hidden', () => {
+		const url = 'https://videopress.com/v/7GMaYckU';
+		expect( pickVideoBlockAttributesFromUrl( `${ url }?title=0` ).showTitle ).toBe( false );
+		expect( pickVideoBlockAttributesFromUrl( url ) ).not.toHaveProperty( 'showTitle' );
+	} );
+
+	it( 'mentions the title in a URL only when it is hidden', () => {
+		expect( getVideoPressUrl( '7GMaYckU', { showTitle: false } ) ).toContain( 'title=false' );
+		expect( getVideoPressUrl( '7GMaYckU', { showTitle: true } ) ).not.toContain( 'title=' );
+		expect( getVideoPressUrl( '7GMaYckU', {} ) ).not.toContain( 'title=' );
 	} );
 
 	it( 'should return controls attribute False from controls=0', () => {

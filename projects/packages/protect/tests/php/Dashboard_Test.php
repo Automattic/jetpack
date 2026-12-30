@@ -11,6 +11,7 @@ use Automattic\Jetpack\Admin_UI\Admin_Menu;
 use Automattic\Jetpack\Admin_UI\Admin_Shell;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Current_Plan;
+use Automattic\Jetpack\Protect\Sections\History;
 use Automattic\Jetpack\Protect\Sections\Scan;
 use Automattic\Jetpack\Protect_Status\Plan;
 use Automattic\Jetpack\Protect_Status\Protect_Status;
@@ -48,6 +49,9 @@ class Dashboard_Test extends BaseTestCase {
 		self::reset_sections();
 		remove_all_actions( 'admin_menu' );
 		remove_all_actions( 'rest_api_init' );
+		$GLOBALS['wp_rest_server'] = null;
+		remove_all_filters( 'jetpack_protect_dashboard_scan_upgrade_only' );
+		remove_all_filters( 'jetpack_feature_upgrade' );
 		remove_all_actions( 'doing_it_wrong_run' );
 		remove_all_filters( 'doing_it_wrong_trigger_error' );
 		remove_all_actions( 'admin_enqueue_scripts' );
@@ -305,6 +309,52 @@ class Dashboard_Test extends BaseTestCase {
 		$this->assertSame( $expected ?? $default, $link );
 	}
 
+	public function test_upgrade_only_boot_data_excludes_scan_results_and_honors_an_empty_upgrade_url() {
+		add_filter( 'jetpack_protect_dashboard_scan_upgrade_only', '__return_true' );
+		add_filter( 'jetpack_feature_upgrade', static fn() => array( 'url' => '' ) );
+		Dashboard::register_section( new Scan() );
+
+		$this->assertSame(
+			array(
+				'hasPlan'     => false,
+				'upgradeOnly' => true,
+				'url'         => '',
+			),
+			Dashboard::get_initial_state()['scan']
+		);
+	}
+
+	public function test_standalone_scan_purchase_overrides_upgrade_only() {
+		add_filter( 'jetpack_protect_dashboard_scan_upgrade_only', '__return_true' );
+		update_option( Current_Plan::SITE_PRODUCTS_OPTION, array( array( 'product_slug' => 'jetpack_scan_yearly' ) ) );
+		Plan::has_required_plan( true );
+
+		$this->assertTrue( ( new Scan() )->get_state()['hasPlan'] );
+	}
+
+	public function test_upgrade_only_denies_scan_routes_to_administrators_but_leaves_settings_available() {
+		add_filter( 'jetpack_protect_dashboard_scan_upgrade_only', '__return_true' );
+		Dashboard::register_section( new Scan() );
+		Dashboard::register_section( new History() );
+		$GLOBALS['wp_rest_server'] = null;
+		wp_set_current_user(
+			wp_insert_user(
+				array(
+					'user_login' => 'scan_admin',
+					'user_pass'  => 'password',
+					'role'       => 'administrator',
+				)
+			)
+		);
+
+		$base = '/jetpack/v4/protect-dashboard/';
+		foreach ( array( 'scan', 'history', 'threat-count', 'scan/ignored', 'scan/threats/1/file', 'scan/threats/1/row', 'scan/threats/1/fix' ) as $route ) {
+			$this->assertSame( 403, rest_do_request( $base . $route )->get_status(), $route );
+		}
+		$this->assertSame( 403, rest_do_request( new \WP_REST_Request( 'POST', $base . 'scan' ) )->get_status() );
+		$this->assertSame( 200, rest_do_request( $base . 'settings' )->get_status() );
+	}
+
 	public function test_init_announces_the_dashboard() {
 		$this->assertGreaterThan( 0, did_action( 'jetpack_protect_dashboard_initialized' ) );
 	}
@@ -363,6 +413,17 @@ class Dashboard_Test extends BaseTestCase {
 		$output = ob_get_clean();
 
 		$this->assertStringContainsString( 'could not be loaded because its assets are missing', $output );
+	}
+
+	/**
+	 * A guest whose page can't boot gets no data, so its state isn't built for nothing.
+	 */
+	public function test_guest_data_is_empty_when_the_build_is_missing() {
+		if ( function_exists( Dashboard::RENDER_FUNCTION ) ) {
+			$this->markTestSkipped( 'Needs the wp-build output not to be loaded.' );
+		}
+
+		$this->assertSame( '', Dashboard::get_guest_data_script() );
 	}
 
 	/**

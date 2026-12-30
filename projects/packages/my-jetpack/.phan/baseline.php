@@ -14,9 +14,9 @@ return [
     // PhanTypeMismatchReturnProbablyReal : 7 occurrences
     // PhanNonClassMethodCall : 4 occurrences
     // PhanPluginMixedKeyNoKey : 2 occurrences
-    // PhanTypeMismatchReturnNullable : 2 occurrences
     // PhanTypeMismatchArgumentNullableInternal : 1 occurrence
     // PhanTypeMismatchReturn : 1 occurrence
+    // PhanTypeMismatchReturnNullable : 1 occurrence
     // PhanTypeSuspiciousNonTraversableForeach : 1 occurrence
 
     // Currently, file_suppressions and directory_suppressions are the only supported suppressions
@@ -33,7 +33,7 @@ return [
         'src/products/class-module-product.php' => ['PhanTypeMismatchReturnProbablyReal'],
         'src/products/class-product.php' => ['PhanAbstractStaticMethodCallInStatic', 'PhanTypeMismatchArgumentNullable'],
         'src/products/class-scan.php' => ['PhanTypeMismatchArgumentNullable'],
-        'src/products/class-search.php' => ['PhanTypeMismatchArgumentNullable', 'PhanTypeMismatchReturnNullable'],
+        'src/products/class-search.php' => ['PhanTypeMismatchArgumentNullable'],
         'src/products/class-security.php' => ['PhanTypeMismatchArgumentNullable'],
         'src/products/class-starter.php' => ['PhanTypeMismatchArgumentNullable'],
         'src/products/class-stats.php' => ['PhanTypeMismatchArgumentNullable', 'PhanTypeMismatchArgumentNullableInternal'],

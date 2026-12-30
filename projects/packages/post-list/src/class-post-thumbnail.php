@@ -51,7 +51,7 @@ class Post_Thumbnail {
 
 		// Escape values just in case.
 		return array(
-			'id'    => esc_attr( $image_id ),
+			'id'    => (int) $image_id,
 			'url'   => esc_url( $image_url ),
 			'thumb' => esc_url( $image_thumb ),
 			'alt'   => esc_attr( $image_alt ),

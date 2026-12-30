@@ -33,19 +33,23 @@ function ExternalConnection( { service } ) {
 	const [ accountName, setAccountName ] = useState( config.accountName );
 	const [ profileImage, setProfileImage ] = useState( config.profileImage );
 	const [ isTogglingConnection, setTogglingConnection ] = useState( false );
+	const [ disconnectFailed, setDisconnectFailed ] = useState( false );
 
 	const toggleConnection = async () => {
 		setTogglingConnection( true );
+		setDisconnectFailed( false );
 
 		if ( isConnected ) {
 			const data = await fetchData( {
 				action: 'jetpack_delete_external_connection',
 				service,
 				_ajax_nonce: config.deleteNonce,
-			} );
+			} ).catch( () => ( {} ) );
 			setTogglingConnection( false );
 			if ( data.deleted ) {
 				setIsConnected( false );
+			} else {
+				setDisconnectFailed( true );
 			}
 			return;
 		}
@@ -108,15 +112,31 @@ function ExternalConnection( { service } ) {
 						{ __( 'Sign up', 'jetpack-external-connections' ) }
 					</a>
 				) }
-				<button
-					className="button-secondary"
-					type="button"
-					onClick={ toggleConnection }
-					disabled={ isTogglingConnection }
-				>
-					{ buttonText }
-				</button>
+				{ isConnected && config.disconnectUrl ? (
+					<a
+						className="button-secondary"
+						href={ config.disconnectUrl }
+						target="_blank"
+						rel="noopener noreferrer"
+					>
+						{ __( 'Disconnect on WordPress.com', 'jetpack-external-connections' ) }
+					</a>
+				) : (
+					<button
+						className="button-secondary"
+						type="button"
+						onClick={ toggleConnection }
+						disabled={ isTogglingConnection }
+					>
+						{ buttonText }
+					</button>
+				) }
 			</div>
+			{ disconnectFailed && (
+				<div className="notice notice-error inline" role="alert">
+					<p>{ __( 'Could not disconnect. Please try again.', 'jetpack-external-connections' ) }</p>
+				</div>
+			) }
 			{ ExtraSettings && <ExtraSettings isConnected={ isConnected } /> }
 		</>
 	);

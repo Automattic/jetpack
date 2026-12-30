@@ -777,7 +777,14 @@ class Sender {
 		$sync_module = Modules::get_module( $module_name );
 		$codec       = $this->get_codec();
 
-		return $codec->encode( $sync_module->get_object_by_id( $object_type, $id ) );
+		// Flagged like the other sends, so readers that hide content from visitors return the object.
+		$was_syncing = Settings::$is_syncing;
+		Settings::set_is_syncing( true );
+		try {
+			return $codec->encode( $sync_module->get_object_by_id( $object_type, $id ) );
+		} finally {
+			Settings::set_is_syncing( $was_syncing );
+		}
 	}
 
 	/**

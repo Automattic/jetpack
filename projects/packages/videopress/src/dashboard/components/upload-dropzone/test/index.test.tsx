@@ -29,7 +29,8 @@ jest.mock( '@wordpress/data', () => ( {
 
 const mockRunUpgrade = jest.fn();
 
-const AT_LIMIT_MESSAGE = 'You’ve reached the free plan’s 1-video limit. Upgrade to upload more.';
+const AT_LIMIT_MESSAGE =
+	'You’ve reached the free plan’s 5-video limit. Delete a video or upgrade to upload more.';
 
 // Real container bytes, not `[ 'x' ]`: the filter these files pass through
 // reads the header and checks it against the extension.

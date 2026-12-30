@@ -1,11 +1,12 @@
-/* This project does not load jest-dom, so its matchers are not available here. */
-/* eslint-disable jest-dom/prefer-in-document */
-import { act, render, within } from '@testing-library/react';
+/* This project does not load jest-dom or user-event, so neither is available here. */
+/* eslint-disable jest-dom/prefer-in-document, testing-library/prefer-user-event */
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import {
 	LOCATION_CHANGE_EVENT,
 	SETTINGS_SLOT_ID,
 	SUBPAGE_SLOT_ID,
 	SPEED_TEST_COMPLETE_EVENT,
+	TOP_NOTICE_SLOT_ID,
 } from '../../../../../../_inc/runtime-contract';
 import ModernApp from './modern-app';
 
@@ -30,12 +31,31 @@ jest.mock( '$features/critical-css/critical-css-context/critical-css-context-pro
 	__esModule: true,
 	default: ( { children }: { children: React.ReactNode } ) => children,
 } ) );
+jest.mock( '$features/critical-css/regenerate-top-notice/regenerate-top-notice', () => ( {
+	__esModule: true,
+	default: ( { onRegenerate }: { onRegenerate: () => void } ) => (
+		<button data-testid="top-notice" onClick={ onRegenerate } />
+	),
+} ) );
 jest.mock( './modern-settings', () => {
 	const NoticeManager = jest.requireActual( '$features/notice/manager' ).default;
 	return {
 		__esModule: true,
-		default: ( { hidden, active = true }: { hidden?: boolean; active?: boolean } ) => (
+		default: ( {
+			hidden,
+			active = true,
+			pageLoadingOpen,
+			onPageLoadingOpenChange,
+		}: {
+			hidden?: boolean;
+			active?: boolean;
+			pageLoadingOpen: boolean;
+			onPageLoadingOpenChange: ( open: boolean ) => void;
+		} ) => (
 			<div data-testid="settings" data-active={ String( active ) } hidden={ hidden }>
+				<button onClick={ () => onPageLoadingOpenChange( false ) }>
+					{ pageLoadingOpen ? 'Page loading open' : 'Page loading closed' }
+				</button>
 				<NoticeManager />
 			</div>
 		),
@@ -74,14 +94,16 @@ const renderApp = () => {
 	const slots = {
 		settings: document.createElement( 'div' ),
 		subpage: document.createElement( 'div' ),
+		topNotice: document.createElement( 'div' ),
 	};
 	slots.settings.id = SETTINGS_SLOT_ID;
 	slots.subpage.id = SUBPAGE_SLOT_ID;
-	document.body.append( slots.settings, slots.subpage );
+	slots.topNotice.id = TOP_NOTICE_SLOT_ID;
+	document.body.append( slots.topNotice, slots.settings, slots.subpage );
 
 	return {
 		slots,
-		...render( <ModernApp subpageSlot={ slots.subpage } />, {
+		...render( <ModernApp subpageSlot={ slots.subpage } topNoticeSlot={ slots.topNotice } />, {
 			container: slots.settings,
 			reactStrictMode: true,
 		} ),
@@ -98,6 +120,15 @@ describe( 'ModernApp', () => {
 
 	afterEach( () => {
 		document.body.innerHTML = '';
+	} );
+
+	it( 'opens a closed Page loading card when Regenerate starts from the top notice', () => {
+		renderApp();
+		fireEvent.click( screen.getByText( 'Page loading open' ) );
+		expect( screen.getByText( 'Page loading closed' ) ).toBeTruthy();
+
+		fireEvent.click( screen.getByTestId( 'top-notice' ) );
+		expect( screen.getByText( 'Page loading open' ) ).toBeTruthy();
 	} );
 
 	it( 'delivers one completion snackbar across roots and cleans up its StrictMode listener', () => {
@@ -129,10 +160,11 @@ describe( 'ModernApp', () => {
 		}
 	} );
 
-	it( 'renders Settings in the slot it mounts into, leaving the sub-page slot empty', () => {
+	it( 'renders Settings and the top notice in their slots, leaving the sub-page slot empty', () => {
 		const { slots } = renderApp();
 
 		expect( within( slots.settings ).getByTestId( 'settings' ) ).toBeTruthy();
+		expect( within( slots.topNotice ).getByTestId( 'top-notice' ) ).toBeTruthy();
 		expect( within( slots.subpage ).queryByTestId( 'subpage' ) ).toBeNull();
 	} );
 
@@ -302,6 +334,56 @@ describe( 'ModernApp', () => {
 		expect( mockRecordBoostEvent.mock.calls.map( ( [ name ] ) => name ) ).toEqual( [
 			'page_view_overview',
 		] );
+	} );
+
+	it.each( [ 'popstate', 'hashchange', LOCATION_CHANGE_EVENT ] )(
+		"leaves another dashboard's URL alone on %s while the admin shell keeps Boost mounted",
+		event => {
+			mockShouldGetStarted = true;
+			window.history.replaceState( null, '', `${ BASE_URL }#/getting-started` );
+			const { slots } = renderApp();
+			const social = 'http://localhost/wp-admin/admin.php?page=jetpack-social';
+
+			act( () => {
+				window.history.pushState( null, '', social );
+				window.dispatchEvent( new Event( event ) );
+			} );
+
+			expect( window.location.href ).toBe( social );
+			expect( within( slots.subpage ).getByText( 'getting-started' ) ).toBeTruthy();
+		}
+	);
+
+	it( 'sends onboarding users to Getting Started once Boost first mounted on another dashboard is shown', () => {
+		mockShouldGetStarted = true;
+		const social = 'http://localhost/wp-admin/admin.php?page=jetpack-social';
+		window.history.replaceState( null, '', social );
+		renderApp();
+		expect( window.location.href ).toBe( social );
+
+		act( () => {
+			window.history.pushState( null, '', BASE_URL );
+			window.dispatchEvent( new PopStateEvent( 'popstate' ) );
+		} );
+
+		expect( window.location.href ).toBe( `${ BASE_URL }#/getting-started` );
+	} );
+
+	it( 'does not send onboarding users from Purchase Success once Boost first mounted on another dashboard is shown', () => {
+		mockShouldGetStarted = true;
+		window.history.replaceState(
+			null,
+			'',
+			'http://localhost/wp-admin/admin.php?page=jetpack-social'
+		);
+		renderApp();
+
+		act( () => {
+			window.history.pushState( null, '', `${ BASE_URL }#/purchase-successful` );
+			window.dispatchEvent( new PopStateEvent( 'popstate' ) );
+		} );
+
+		expect( window.location.hash ).toBe( '#/purchase-successful' );
 	} );
 
 	it( 'leaves the onboarding page itself alone', () => {

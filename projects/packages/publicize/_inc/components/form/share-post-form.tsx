@@ -3,15 +3,22 @@ import { useDispatch } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
 import clsx from 'clsx';
 import { useCallback, type FC, type ReactNode } from 'react';
+import { useSharedMessageField } from '../../hooks/use-shared-message-field';
 import useSocialMediaMessage from '../../hooks/use-social-media-message';
 import { store as socialStore } from '../../social-store';
 import { hasSocialPaidFeatures } from '../../utils';
 import { useIsSocialNote } from '../../utils/use-is-social-note';
 import MediaSectionV2 from '../media-section-v2';
-import MessageBoxControl from '../message-box-control';
+import MessageBoxControl, { getPlaceholdersHelp } from '../message-box-control';
+import { ResetToTemplateButton } from './reset-to-template-button';
 import styles from './styles.module.scss';
 import { UpgradeNotice } from './upgrade-notice';
 import type { AttachedMedia, JetpackSocialOptions, SIGSettings } from '../../utils/types';
+
+const EMPTY_USES_DEFAULTS_HELP = __(
+	'Leave empty to use the default message for each account.',
+	'jetpack-publicize-pkg'
+);
 
 export type SharePostFormProps = {
 	/** Data for tracking analytics */
@@ -111,17 +118,28 @@ export const SharePostForm: FC< SharePostFormProps > = ( {
 	attachmentToggleMode,
 	upgradeNotice,
 } ) => {
-	const {
-		message: storeMessage,
-		updateMessage: storeUpdateMessage,
-		maxLength,
-	} = useSocialMediaMessage();
+	const { maxLength } = useSocialMediaMessage();
+	const shared = useSharedMessageField();
 	const isSocialNote = useIsSocialNote();
 	const hasPaidFeatures = hasSocialPaidFeatures();
 
-	// Use props if provided, otherwise fall back to store values
-	const message = messageProp !== undefined ? messageProp : storeMessage;
-	const updateMessage = onMessageChange ?? storeUpdateMessage;
+	// Use props if provided, otherwise fall back to the "Same for all" message.
+	const isMessageControlled = messageProp !== undefined;
+	const message = isMessageControlled ? messageProp : shared.message;
+	const updateMessage = onMessageChange ?? shared.onChange;
+
+	let help = messageHelp;
+	if ( help === undefined && ! isMessageControlled && hasPaidFeatures ) {
+		if ( message === '' ) {
+			help = EMPTY_USES_DEFAULTS_HELP;
+		} else if ( shared.hasSavedMessage ) {
+			help = (
+				<>
+					{ getPlaceholdersHelp() } <ResetToTemplateButton onClick={ shared.reset } />
+				</>
+			);
+		}
+	}
 
 	// Check if we're in "controlled" mode for media (props provided)
 	const isMediaControlled = onMediaChange !== undefined;
@@ -150,7 +168,7 @@ export const SharePostForm: FC< SharePostFormProps > = ( {
 						onChange={ updateMessage }
 						message={ message }
 						placeholder={ messagePlaceholder }
-						help={ messageHelp }
+						help={ help }
 						analyticsData={ analyticsData }
 						disabled={ disabled }
 					/>

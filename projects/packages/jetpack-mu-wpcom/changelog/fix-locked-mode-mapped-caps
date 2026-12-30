@@ -1,0 +1,4 @@
+Significance: patch
+Type: security
+
+Locked Mode: Stop users from editing or deleting existing posts, pages and categories, or removing users, while Locked Mode is on.

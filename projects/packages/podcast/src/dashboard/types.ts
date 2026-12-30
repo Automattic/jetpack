@@ -1,5 +1,5 @@
 export type PodcatcherId =
-	'pocketcasts' | 'apple' | 'spotify' | 'youtube' | 'amazon' | 'podcastindex';
+	'pocketcasts' | 'apple' | 'spotify' | 'youtube' | 'amazon' | 'iheartradio' | 'podcastindex';
 
 export type PodcastShowUrls = Record< PodcatcherId, string >;
 
@@ -15,6 +15,7 @@ export interface PodcastSettings {
 	podcasting_summary: string;
 	podcasting_copyright: string;
 	podcasting_explicit: boolean;
+	podcasting_show_type: 'episodic' | 'serial';
 	podcasting_image: string;
 	podcasting_image_id: number;
 	podcasting_category_1: string;
@@ -27,6 +28,7 @@ export interface PodcastSettings {
 	// Read-only: canonical category feed URL derived server-side via
 	// get_term_feed_link(). Never sent back in an update.
 	podcasting_feed_url: string;
+	podcasting_redirect_url: string;
 }
 
 // `podcasting_show_urls` is Partial because the server merges patches into the
@@ -49,15 +51,8 @@ export interface Episode {
 	excerpt: { rendered: string };
 	featured_media: number;
 	categories: number[];
-	_embedded?: {
-		'wp:featuredmedia'?: Array< {
-			id: number;
-			source_url: string;
-			media_details?: {
-				sizes?: Record< string, { source_url: string } >;
-			};
-		} >;
-	};
+	// Thumbnail of the episode block's cover art, else the featured image; empty when it has neither.
+	jetpack_podcast_cover_art?: string;
 }
 
 export interface EpisodeStats {

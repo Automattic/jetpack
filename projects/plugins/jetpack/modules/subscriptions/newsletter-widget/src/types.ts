@@ -1,3 +1,9 @@
+declare module '@automattic/jetpack-script-data' {
+	interface JetpackScriptData {
+		newsletter?: { subscribersUrl?: string | null };
+	}
+}
+
 export type SubscriberTotals = {
 	all: number;
 	paid: number;

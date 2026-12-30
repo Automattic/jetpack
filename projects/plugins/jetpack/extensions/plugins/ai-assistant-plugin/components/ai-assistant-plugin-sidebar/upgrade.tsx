@@ -2,6 +2,7 @@
  * External dependencies
  */
 import { useAnalytics } from '@automattic/jetpack-shared-extension-utils';
+import { formatNumber } from '@automattic/number-formatters';
 import { Button } from '@wordpress/components';
 import { createInterpolateElement, useCallback } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
@@ -38,12 +39,12 @@ export default function Upgrade( {
 		'jetpack'
 	);
 	const tierLimitUpgradePrompt = sprintf(
-		/* translators: %d: the request limit for the current tier/plan */
+		/* translators: %s: the formatted request limit for the current tier/plan */
 		__(
-			'You have reached the limit of <strong>%d requests</strong>. <button><span>Upgrade to continue generating feedback.</span></button>',
+			'You have reached the limit of <strong>%s requests</strong>. <button><span>Upgrade to continue generating feedback.</span></button>',
 			'jetpack'
 		),
-		requestLimit
+		formatNumber( requestLimit )
 	);
 
 	const messageForVip = createInterpolateElement(

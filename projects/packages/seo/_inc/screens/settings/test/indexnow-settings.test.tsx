@@ -26,6 +26,68 @@ async function openSettings() {
 }
 
 beforeEach( () => jest.resetAllMocks() );
+afterEach( () => {
+	delete ( window as unknown as { JetpackScriptData?: unknown } ).JetpackScriptData;
+} );
+
+it( 'draws the preloaded toggle at once and keeps a save for the next visit', async () => {
+	( window as unknown as { JetpackScriptData: unknown } ).JetpackScriptData = {
+		seo: { preload: { '/jetpack/v4/seo/indexnow': { body: status } } },
+	};
+	apiFetch.mockResolvedValueOnce( status );
+	const { unmount } = render( <IndexnowSettings isSaving={ false } /> );
+	const toggle = screen.getByRole( 'switch', {
+		name: 'Notify search engines when content changes',
+	} );
+	expect( screen.queryByText( /Loading search engine notification/ ) ).not.toBeInTheDocument();
+	await waitFor( () => expect( apiFetch ).toHaveBeenCalledTimes( 1 ) );
+	apiFetch.mockResolvedValueOnce( { ...status, enabled: true } );
+	// eslint-disable-next-line testing-library/prefer-user-event -- Match the existing settings tests.
+	fireEvent.click( toggle );
+	await waitFor( () => expect( toggle ).toBeChecked() );
+	unmount();
+	apiFetch.mockImplementationOnce( () => new Promise( () => {} ) );
+	render( <IndexnowSettings isSaving={ false } /> );
+	expect(
+		screen.getByRole( 'switch', { name: 'Notify search engines when content changes' } )
+	).toBeChecked();
+} );
+
+it( 'neither reads nor saves until a save that outlived the previous tab settles', async () => {
+	apiFetch.mockResolvedValueOnce( status );
+	const { unmount } = render( <IndexnowSettings isSaving={ false } /> );
+	const first = await screen.findByRole( 'switch', {
+		name: 'Notify search engines when content changes',
+	} );
+	let finishSave: ( value: unknown ) => void = () => {};
+	apiFetch.mockImplementationOnce(
+		() =>
+			new Promise( resolve => {
+				finishSave = resolve;
+			} )
+	);
+	// eslint-disable-next-line testing-library/prefer-user-event -- Match the existing settings tests.
+	fireEvent.click( first );
+	unmount();
+	( window as unknown as { JetpackScriptData: unknown } ).JetpackScriptData = {
+		seo: { preload: { '/jetpack/v4/seo/indexnow': { body: status } } },
+	};
+	apiFetch.mockImplementationOnce( () => new Promise( () => {} ) );
+	render( <IndexnowSettings isSaving={ false } /> );
+	const toggle = screen.getByRole( 'switch', {
+		name: 'Notify search engines when content changes',
+	} );
+	await waitFor( () => expect( toggle ).toHaveAttribute( 'aria-disabled', 'true' ) );
+	// eslint-disable-next-line testing-library/prefer-user-event -- Match the existing settings tests.
+	fireEvent.click( toggle );
+	expect( apiFetch ).toHaveBeenCalledTimes( 2 );
+	await act( async () => {
+		finishSave( { ...status, enabled: true } );
+	} );
+	await waitFor( () => expect( toggle ).toBeChecked() );
+	expect( toggle ).not.toHaveAttribute( 'aria-disabled', 'true' );
+	expect( apiFetch ).toHaveBeenCalledTimes( 3 );
+} );
 
 it( 'keeps the opt-in off after a rejected save, then permits a retry', async () => {
 	apiFetch.mockResolvedValueOnce( status );

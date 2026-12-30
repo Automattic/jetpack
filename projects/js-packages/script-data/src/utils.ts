@@ -136,5 +136,5 @@ export function getSiteType(): SiteType {
  * @return Whether the current user has that capability.
  */
 export function currentUserCan( capability: keyof CurrentUserData[ 'capabilities' ] ): boolean {
-	return getScriptData()?.user.current_user.capabilities[ capability ];
+	return getScriptData()?.user?.current_user?.capabilities?.[ capability ] ?? false;
 }

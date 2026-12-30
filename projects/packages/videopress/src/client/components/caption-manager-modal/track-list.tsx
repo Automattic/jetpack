@@ -4,7 +4,7 @@
 import { Button } from '@wordpress/components';
 import { useViewportMatch } from '@wordpress/compose';
 import { __ } from '@wordpress/i18n';
-import { download, pencil, replace, trash } from '@wordpress/icons';
+import { chevronDown, chevronUp, download, pencil, replace, trash } from '@wordpress/icons';
 /**
  * Types
  */
@@ -22,7 +22,7 @@ export type ManagedTrackRow = {
 	metaLabels: string[];
 	isGenerated: boolean;
 	isReady: boolean;
-	/** Whether the row offers Edit — ready, and not a generated track whose language already has a manual track. */
+	/** Whether the row offers Edit and Replace file — ready, and not a generated track whose language already has a manual track. */
 	isEditable: boolean;
 	track: VideoTextTrack;
 };
@@ -47,17 +47,19 @@ export type CaptionTrackRow = ManagedTrackRow | DraftTrackRow;
  * whole list; keyed actions also mark their own row as busy.
  */
 export type TrackListBusy =
-	{ action: 'upload' | 'publish' } | { action: 'delete' | 'download'; key: string } | null;
+	{ action: 'upload' | 'publish' } | { action: 'delete' | 'download' | 'move'; key: string } | null;
 
 type TrackListProps = {
 	rows: CaptionTrackRow[];
 	isLoading: boolean;
+	canLoadContent: boolean;
 	emptyMessage: string;
 	busy: TrackListBusy;
 	onEditManaged: ( track: VideoTextTrack ) => void;
 	onReplaceManaged: ( track: VideoTextTrack ) => void;
 	onDownloadManaged: ( track: VideoTextTrack ) => void;
 	onDeleteManaged: ( track: VideoTextTrack ) => void;
+	onMoveManaged: ( track: VideoTextTrack, direction: -1 | 1 ) => void;
 	onEditDraft: ( captionTrack: SavedCaptionTrack ) => void;
 	onDeleteDraft: ( captionTrack: SavedCaptionTrack ) => void;
 };
@@ -69,12 +71,14 @@ type TrackListProps = {
  * @param props                   - Component props.
  * @param props.rows              - Merged track rows to render.
  * @param props.isLoading         - Whether the caption tracks are still loading.
+ * @param props.canLoadContent    - Whether managed rows may fetch their file (Edit, Download).
  * @param props.emptyMessage      - Message shown when there are no tracks.
  * @param props.busy              - Mutation currently in flight, if any.
  * @param props.onEditManaged     - Edit a managed track.
  * @param props.onReplaceManaged  - Replace a managed track's file.
  * @param props.onDownloadManaged - Download a managed track.
  * @param props.onDeleteManaged   - Delete a managed track.
+ * @param props.onMoveManaged     - Move a managed track up (-1) or down (1).
  * @param props.onEditDraft       - Edit a draft track.
  * @param props.onDeleteDraft     - Delete a draft track.
  * @return The track list, or the empty/loading placeholder.
@@ -82,12 +86,14 @@ type TrackListProps = {
 export default function TrackList( {
 	rows,
 	isLoading,
+	canLoadContent,
 	emptyMessage,
 	busy,
 	onEditManaged,
 	onReplaceManaged,
 	onDownloadManaged,
 	onDeleteManaged,
+	onMoveManaged,
 	onEditDraft,
 	onDeleteDraft,
 }: TrackListProps ): ReactElement {
@@ -148,6 +154,10 @@ export default function TrackList( {
 					);
 				}
 
+				// The API orders the tracks of each kind on their own.
+				const sameKindKeys = rows
+					.filter( other => other.type === 'managed' && other.track.kind === row.track.kind )
+					.map( other => other.key );
 				const isDownloading = busy?.action === 'download' && busy.key === row.key;
 
 				return (
@@ -157,13 +167,33 @@ export default function TrackList( {
 							{ row.metaLabels.length ? <span>{ row.metaLabels.join( ' · ' ) }</span> : null }
 						</div>
 						<div className="videopress-caption-manager__track-actions">
+							{ sameKindKeys.length > 1 && (
+								<>
+									<Button
+										size="small"
+										icon={ chevronUp }
+										label={ __( 'Move up', 'jetpack-videopress-pkg' ) }
+										accessibleWhenDisabled
+										disabled={ isBusy || sameKindKeys[ 0 ] === row.key }
+										onClick={ () => onMoveManaged( row.track, -1 ) }
+									/>
+									<Button
+										size="small"
+										icon={ chevronDown }
+										label={ __( 'Move down', 'jetpack-videopress-pkg' ) }
+										accessibleWhenDisabled
+										disabled={ isBusy || sameKindKeys[ sameKindKeys.length - 1 ] === row.key }
+										onClick={ () => onMoveManaged( row.track, 1 ) }
+									/>
+								</>
+							) }
 							<Button
 								variant="link"
 								icon={ pencil }
 								label={ __( 'Edit', 'jetpack-videopress-pkg' ) }
 								showTooltip={ isCompact }
 								onClick={ () => onEditManaged( row.track ) }
-								disabled={ isBusy || ! row.isEditable }
+								disabled={ isBusy || ! row.isEditable || ! canLoadContent }
 							>
 								{ isCompact ? null : __( 'Edit', 'jetpack-videopress-pkg' ) }
 							</Button>
@@ -173,7 +203,7 @@ export default function TrackList( {
 								label={ __( 'Replace file', 'jetpack-videopress-pkg' ) }
 								showTooltip={ isCompact }
 								onClick={ () => onReplaceManaged( row.track ) }
-								disabled={ isBusy || ! row.isReady || row.isGenerated }
+								disabled={ isBusy || ! row.isEditable }
 							>
 								{ isCompact ? null : __( 'Replace file', 'jetpack-videopress-pkg' ) }
 							</Button>
@@ -184,7 +214,7 @@ export default function TrackList( {
 								showTooltip={ isCompact }
 								isBusy={ isDownloading }
 								onClick={ () => onDownloadManaged( row.track ) }
-								disabled={ isBusy || ! row.isReady }
+								disabled={ isBusy || ! row.isReady || ! canLoadContent }
 							>
 								{ isCompact ? null : __( 'Download', 'jetpack-videopress-pkg' ) }
 							</Button>

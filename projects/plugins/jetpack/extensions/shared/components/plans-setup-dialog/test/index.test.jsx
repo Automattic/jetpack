@@ -6,6 +6,7 @@ import PlansSetupDialog from '../index';
 const mockAutosaveAndRedirect = jest.fn();
 
 jest.mock( '@automattic/jetpack-shared-extension-utils', () => ( {
+	getJetpackData: () => ( {} ),
 	useAutosaveAndRedirect: () => ( { autosaveAndRedirect: mockAutosaveAndRedirect } ),
 } ) );
 

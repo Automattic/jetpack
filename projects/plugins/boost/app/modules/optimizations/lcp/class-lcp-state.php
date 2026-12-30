@@ -135,8 +135,8 @@ class LCP_State {
 	}
 
 	/**
-	 * Set the state to analyzed if all pages are done. Should be called wherever
-	 * a page's state is updated.
+	 * Set the state to analyzed if all pages are done, or keep it pending if not.
+	 * Should be called wherever a page's state is updated.
 	 */
 	private function maybe_set_analyzed() {
 		if ( empty( $this->state['pages'] ) ) {
@@ -148,6 +148,9 @@ class LCP_State {
 
 		if ( $is_done ) {
 			$this->state['status'] = self::ANALYSIS_STATES['analyzed'];
+		} elseif ( empty( $this->state['status_error'] ) ) {
+			// A late result shows that a run read as timed out is still going.
+			$this->state['status'] = self::ANALYSIS_STATES['pending'];
 		}
 	}
 
@@ -243,6 +246,19 @@ class LCP_State {
 	 * @since 3.13.1
 	 */
 	public function get() {
+		return $this->get_state( true );
+	}
+
+	/**
+	 * Re-read the state from the database, where another request may have changed it.
+	 *
+	 * @since $$next-version$$
+	 * @return array Current LCP state
+	 */
+	public function refresh() {
+		// get_option() would otherwise return the copy cached earlier in this request.
+		wp_cache_delete( 'jetpack_boost_ds_lcp_state', 'options' );
+
 		return $this->get_state( true );
 	}
 }

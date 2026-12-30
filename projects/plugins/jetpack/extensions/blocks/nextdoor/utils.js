@@ -4,7 +4,7 @@ export const REGEX = /(^|\/\/|www\.)(nextdoor\.[^"']*)/i;
 // Matches hosts where "nextdoor" is the registrable domain (nextdoor.com, nextdoor.co.uk, ...).
 export const HOST_REGEX = /(^|\.)nextdoor\.[a-z]{2,3}(\.[a-z]{2})?$/i;
 
-const PATH_REGEX = /([^/]+$)/;
+const PATH_REGEX = /^\/(?:p|embed)\/([^/]+)\/*$/;
 
 const getEmbedUrlFromPostUrl = postUrl => {
 	let urlObject;

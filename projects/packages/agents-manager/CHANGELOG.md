@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.14.0] - 2026-12-28
+### Added
+- Add the `agents_manager_should_pre_render_sidebar` filter, so an integration whose variant mounts no app can skip the pre-rendered open sidebar, and make `passes_admin_checks()` and `is_block_editor()` public. [#56245]
+
+## [0.13.1] - 2026-12-21
+### Changed
+- Update package dependencies. [#56457]
+
+## [0.13.0] - 2026-12-16
+### Added
+- Pass on whether the user turned off the site tools for AI agents. A failed request for the state now returns an error instead of the defaults. [#56200]
+
+### Changed
+- Update package dependencies. [#55217]
+
+## [0.12.15] - 2026-12-10
+### Changed
+- Update dependencies. [#56025]
+
+## [0.12.14] - 2026-12-07
+### Changed
+- Update package dependencies. [#55595] [#55619]
+
 ## [0.12.13] - 2026-11-23
 ### Fixed
 - Atomic: Read the WordPress.com blog ID through Jetpack_Options, so that a migrated site gets its own ID. [#54739]
@@ -200,6 +223,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Agents Manager: Allow overriding variant and sectionName through filters [#49283]
 - Initial version, extracted from Jetpack MU WPCOM to its own package for external consumption. [#49202]
 
+[0.14.0]: https://github.com/Automattic/jetpack-agents-manager/compare/v0.13.1...v0.14.0
+[0.13.1]: https://github.com/Automattic/jetpack-agents-manager/compare/v0.13.0...v0.13.1
+[0.13.0]: https://github.com/Automattic/jetpack-agents-manager/compare/v0.12.15...v0.13.0
+[0.12.15]: https://github.com/Automattic/jetpack-agents-manager/compare/v0.12.14...v0.12.15
+[0.12.14]: https://github.com/Automattic/jetpack-agents-manager/compare/v0.12.13...v0.12.14
 [0.12.13]: https://github.com/Automattic/jetpack-agents-manager/compare/v0.12.12...v0.12.13
 [0.12.12]: https://github.com/Automattic/jetpack-agents-manager/compare/v0.12.11...v0.12.12
 [0.12.11]: https://github.com/Automattic/jetpack-agents-manager/compare/v0.12.10...v0.12.11

@@ -192,6 +192,31 @@ describe( 'createNumberFormatters()', () => {
 				} );
 			} );
 		} );
+
+		describe( 'isolateDirection', () => {
+			// Compared with the plain output, since ICU builds differ: Node formats `ckb` itself but `dv` as `en`.
+			const isolate = ( value: string ) =>
+				String.fromCharCode( 0x2068 ) + value + String.fromCharCode( 0x2069 );
+
+			it.each( [
+				[ 'ckb', -5, {}, true ],
+				[ 'dv', 5, { signForPositive: true }, true ],
+				[ 'ckb', 5, {}, false ],
+				[ 'ckb', -5, { isolateDirection: false }, false ],
+				[ 'he', -5, {}, false ],
+				[ 'en', -5, {}, false ],
+			] )( 'in %s formats %s with %o isolated: %s', ( locale, number, options, isolated ) => {
+				const formatters = createNumberFormatters();
+				formatters.setLocale( locale );
+				const plain = formatters.formatCurrency( number, 'USD', {
+					...options,
+					isolateDirection: false,
+				} );
+				expect( formatters.formatCurrency( number, 'USD', options ) ).toBe(
+					isolated ? isolate( plain ) : plain
+				);
+			} );
+		} );
 	} );
 
 	describe( 'getCurrencyObject()', () => {
@@ -209,6 +234,7 @@ describe( 'createNumberFormatters()', () => {
 				integer: '9.800.900',
 				fraction: ',32',
 				sign: '',
+				localizedSign: '',
 				hasNonZeroFraction: true,
 				floatValue: 9800900.32,
 			} );
@@ -226,6 +252,7 @@ describe( 'createNumberFormatters()', () => {
 					integer: '9,800,900',
 					fraction: '.32',
 					sign: '',
+					localizedSign: '',
 					hasNonZeroFraction: true,
 					floatValue: 9800900.32,
 				} );
@@ -242,6 +269,7 @@ describe( 'createNumberFormatters()', () => {
 					integer: '9,800,900',
 					fraction: '.32',
 					sign: '',
+					localizedSign: '',
 					hasNonZeroFraction: true,
 					floatValue: 9800900.32,
 				} );

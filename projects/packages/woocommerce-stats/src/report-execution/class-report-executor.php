@@ -55,7 +55,7 @@ class Report_Executor {
 	 * @param array         $params        The report's query params, without the proxy's own.
 	 * @param string|null   $provider      The validated `provider` param, `AUTO` for the site's setting, or null when the request names none.
 	 * @param bool          $force_refresh Whether to skip caches.
-	 * @param string[]|null $fields        Summary fields the caller reads, or null for the whole report.
+	 * @param string[]|null $fields        Contract fields the caller reads, or null for the whole report.
 	 * @return array|WP_Error The handler's payload with the report headers, or an error: `unknown_report` (404),
 	 *                        `fields_not_described`, `unknown_field`, `unsupported_provider`, `unsupported_fields`,
 	 *                        `unsupported_parameter` (422), `contract_violation` (502), the provider's or the handler's.
@@ -164,7 +164,10 @@ class Report_Executor {
 			'unsupported_provider',
 			/* translators: %s: provider name, such as wpcom or local. */
 			sprintf( __( 'This report cannot be served by the %s provider.', 'jetpack-woocommerce-stats-pkg' ), $name ),
-			array( 'status' => 422 )
+			array(
+				'status'  => 422,
+				'refusal' => Report_Refusal::SOURCE,
+			)
 		);
 	}
 
@@ -221,7 +224,10 @@ class Report_Executor {
 				'unsupported_parameter',
 				/* translators: %s: comma-separated query param names. */
 				sprintf( __( 'This provider cannot apply: %s.', 'jetpack-woocommerce-stats-pkg' ), implode( ', ', $unsupported ) ),
-				array( 'status' => 422 )
+				array(
+					'status'  => 422,
+					'refusal' => Report_Refusal::SOURCE,
+				)
 			);
 		}
 
@@ -231,7 +237,10 @@ class Report_Executor {
 				'unsupported_fields',
 				/* translators: %s: comma-separated field names. */
 				sprintf( __( 'This provider cannot produce: %s.', 'jetpack-woocommerce-stats-pkg' ), implode( ', ', $unsupported ) ),
-				array( 'status' => 422 )
+				array(
+					'status'  => 422,
+					'refusal' => Report_Refusal::SOURCE,
+				)
 			);
 		}
 
@@ -239,7 +248,8 @@ class Report_Executor {
 	}
 
 	/**
-	 * Requested fields a successful answer lacks from its `summary`; checked only when the caller named fields.
+	 * Requested fields a successful answer lacks from its `summary` and, on a report whose contract
+	 * names its `row`, from any of its `data` rows; checked only when the caller named fields.
 	 *
 	 * @param array          $payload The handler's payload.
 	 * @param Report_Request $request The request.
@@ -250,10 +260,28 @@ class Report_Executor {
 			return array();
 		}
 
-		$summary = ( (array) $payload['data'] )['summary'] ?? null;
-		$present = is_object( $summary ) || is_array( $summary ) ? array_keys( (array) $summary ) : array();
+		$body    = (array) $payload['data'];
+		$missing = array_diff( $request->fields, self::get_keys( $body['summary'] ?? null ) );
+		$rows    = isset( $request->definition->semantics['row'] ) ? $body['data'] ?? null : null;
+		if ( $missing && is_array( $rows ) ) {
+			$lacking = array();
+			foreach ( $rows as $row ) {
+				$lacking = array_merge( $lacking, array_diff( $missing, self::get_keys( $row ) ) );
+			}
+			$missing = array_unique( $lacking );
+		}
 
-		return array_values( array_diff( $request->fields, $present ) );
+		return array_values( $missing );
+	}
+
+	/**
+	 * The keys of a decoded JSON object.
+	 *
+	 * @param mixed $value An object or array, or anything else for none.
+	 * @return array
+	 */
+	private static function get_keys( $value ) {
+		return is_object( $value ) || is_array( $value ) ? array_keys( (array) $value ) : array();
 	}
 
 	/**

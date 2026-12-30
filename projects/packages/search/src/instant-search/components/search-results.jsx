@@ -3,9 +3,15 @@ import clsx from 'clsx';
 import * as React from 'react';
 import { Component, Fragment } from 'react';
 import { getConstrastingColor } from '../lib/colors';
-import { MULTISITE_NO_GROUP_VALUE, OVERLAY_FOCUS_ANCHOR_ID } from '../lib/constants';
+import {
+	MULTISITE_NO_GROUP_VALUE,
+	OVERLAY_FOCUS_ANCHOR_ID,
+	OVERLAY_SEARCH_BOX_INPUT_CLASS_NAME,
+	RELEVANCE_SORT_KEY,
+	RESULT_FORMAT_PRODUCT,
+} from '../lib/constants';
 import { getErrorMessage } from '../lib/errors';
-import { getAvailableStaticFilters } from '../lib/filters';
+import { getAvailableStaticFilters, getWidenScope } from '../lib/filters';
 import AnswersPanel from './answers-panel';
 import Gridicon from './gridicon';
 import JetpackColophon from './jetpack-colophon';
@@ -47,6 +53,60 @@ class SearchResults extends Component {
 		return widgets.length > 0;
 	}
 
+	getEmptyStateWidenScope() {
+		const { total } = this.props.response;
+		if (
+			total !== 0 ||
+			this.props.hasError ||
+			this.props.isLoading ||
+			this.props.isQueryPending ||
+			! this.props.searchQuery ||
+			! this.props.onWidenScope
+		) {
+			return null;
+		}
+		return getWidenScope( this.props.staticFilters );
+	}
+
+	onClickWidenScope = event => {
+		const widenScope = this.getEmptyStateWidenScope();
+		if ( ! widenScope ) {
+			return;
+		}
+		this.props.onWidenScope( widenScope.filterId, widenScope.value );
+		// Keep keyboard focus in the overlay once the button unmounts; on a tap it would open the phone keyboard.
+		if ( event?.detail === 0 ) {
+			document.getElementsByClassName( OVERLAY_SEARCH_BOX_INPUT_CLASS_NAME )[ 0 ]?.focus();
+		}
+	};
+
+	/**
+	 * Title for a search with no search text.
+	 *
+	 * @param {boolean} isLoading - Whether the results are still loading.
+	 * @return {string} The title.
+	 */
+	getEmptySearchTitle( isLoading ) {
+		const isRelevanceSort = this.props.sort === RELEVANCE_SORT_KEY;
+		const isProductFormat = this.props.resultFormat === RESULT_FORMAT_PRODUCT;
+
+		// The product format stands in for a WooCommerce shop, whose relevance sort boosts best sellers;
+		// elsewhere it ranks newer posts first. Dummy args stop Terser merging each pair into one call.
+		if ( isRelevanceSort && isProductFormat ) {
+			return isLoading
+				? __( 'Loading popular results…', 'jetpack-search-pkg' )
+				: __( 'Showing popular results', 'jetpack-search-pkg', /* dummy arg */ 0 );
+		}
+		if ( ! isProductFormat && ( isRelevanceSort || this.props.sort === 'newest' ) ) {
+			return isLoading
+				? __( 'Loading recent posts…', 'jetpack-search-pkg' )
+				: __( 'Showing recent posts', 'jetpack-search-pkg', /* dummy arg */ 0 );
+		}
+		return isLoading
+			? __( 'Loading…', 'jetpack-search-pkg' )
+			: __( 'Showing all results', 'jetpack-search-pkg', /* dummy arg */ 0 );
+	}
+
 	getSearchTitle() {
 		const { total = 0, corrected_query = false } = this.props.response;
 		const hasQuery = this.props.searchQuery !== '';
@@ -64,13 +124,22 @@ class SearchResults extends Component {
 		if ( this.props.isLoading || this.props.isQueryPending || ! hasCompletedSearch ) {
 			// searchQuery is null (not '') before the query string initializes.
 			if ( ! this.props.searchQuery ) {
-				return __( 'Loading popular results…', 'jetpack-search-pkg' );
+				return this.getEmptySearchTitle( true );
 			}
 
 			return __( 'Searching…', 'jetpack-search-pkg', /* dummy arg to avoid bad minification */ 0 );
 		}
 
 		if ( total === 0 || this.props.hasError ) {
+			const widenScope = this.getEmptyStateWidenScope();
+			if ( widenScope?.currentName ) {
+				return sprintf(
+					/* translators: %1$s: name of the current search scope, such as a site name. %2$s: search query. */
+					__( 'Nothing in %1$s matches “%2$s”', 'jetpack-search-pkg' ),
+					widenScope.currentName,
+					this.props.searchQuery
+				);
+			}
 			return __( 'No results found', 'jetpack-search-pkg' );
 		}
 
@@ -129,7 +198,7 @@ class SearchResults extends Component {
 			);
 		}
 
-		return __( 'Showing popular results', 'jetpack-search-pkg' );
+		return this.getEmptySearchTitle( false );
 	}
 
 	renderPrimaryTopSection() {
@@ -200,9 +269,24 @@ class SearchResults extends Component {
 			( this.props.staticFilters &&
 				this.props.staticFilters.group_id &&
 				this.props.staticFilters.group_id !== MULTISITE_NO_GROUP_VALUE );
+		const widenScope = this.getEmptyStateWidenScope();
 
 		return (
 			<Fragment>
+				{ widenScope && (
+					<div className="jetpack-instant-search__search-results-widen-scope">
+						<button
+							type="button"
+							className="jetpack-instant-search__search-results-widen-scope-button"
+							onClick={ this.onClickWidenScope }
+						>
+							{ widenScope.label }
+						</button>
+						<p className="jetpack-instant-search__search-results-widen-scope-hint">
+							{ __( 'Or check the spelling, or try fewer words.', 'jetpack-search-pkg' ) }
+						</p>
+					</div>
+				) }
 				{ hasResults && hasCorrectedQuery && (
 					<p className="jetpack-instant-search__search-results-unused-query">
 						{

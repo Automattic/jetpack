@@ -50,8 +50,10 @@ function jetpack_shortcodereverse_smartframe( $content ) {
 		return $content;
 	}
 
+	// The image ID ends where the rest of the tag matches, and can't go past another SmartFrame URL.
+	$end = '(?:\sdata-width="\d+(?:%|px)"\s)?(?:data-max-width="\d+(?:%|px))?"></script>';
 	// phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript
-	$regexp     = '!<script\ssrc="https://embed\.smartframe\.(?:io|net)/(\w+)\.js"\sdata-image-id="(.*?)"(?:\sdata-width="(?:\d+(?:%|px))"\s)?(?:data-max-width="(\d+(%|px)))?"></script>!i';
+	$regexp     = '#<script\ssrc="https://embed\.smartframe\.(?:io|net)/(\w+)\.js"\sdata-image-id="((?:[^"\n]++|"(?!' . $end . '|https://embed\.smartframe\.))*+)"(?:\sdata-width="(?:\d+(?:%|px))"\s)?(?:data-max-width="(\d+(%|px)))?"></script>#i';
 	$regexp_ent = str_replace( '&amp;#0*58;', '&amp;#0*58;|&#0*58;', htmlspecialchars( $regexp, ENT_NOQUOTES ) );
 
 	foreach ( compact( 'regexp', 'regexp_ent' ) as $regexp ) {

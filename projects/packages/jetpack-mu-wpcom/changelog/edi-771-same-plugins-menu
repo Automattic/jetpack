@@ -1,0 +1,4 @@
+Significance: minor
+Type: changed
+
+Plugins: Remove the Marketplace menu item and show Add Plugin on every site, whatever its admin interface.

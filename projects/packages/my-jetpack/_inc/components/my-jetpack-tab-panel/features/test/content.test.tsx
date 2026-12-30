@@ -179,6 +179,21 @@ describe( 'FeaturesContent', () => {
 	} );
 
 	it.each( [
+		[ 'Sitemaps, open graph', 'open graph' ],
+		[ 'MCP and Connectors', 'mcp and connectors' ],
+		[ 'MCP and Connectors', 'connectors' ],
+	] )( 'finds a feature with keywords %s by searching for %s', ( keywords, search ) => {
+		mockStates = [
+			{
+				...activeStats,
+				feature: { ...activeStats.feature, search_terms: keywords },
+			} as FeatureState,
+		];
+		renderAt( `/features?search=${ encodeURIComponent( search ) }` );
+		expect( screen.getByText( 'grid card' ) ).toBeInTheDocument();
+	} );
+
+	it.each( [
 		'module_tag=Writing',
 		'search=artificial%20intelligence',
 		'search=artificial%20intelligence&module_tag=Writing',

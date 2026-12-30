@@ -1,14 +1,19 @@
 import { renderHook } from '@testing-library/react';
 import {
+	setPendingInfoNotice,
 	setPendingSuccessNotice,
 	consumePendingSuccessNotice,
 	useReplayPendingNotice,
 } from '../pending-notice';
 
 const mockCreateSuccessNotice = jest.fn();
+const mockCreateInfoNotice = jest.fn();
 jest.mock( '@wordpress/notices', () => ( { store: 'core/notices' } ) );
 jest.mock( '@wordpress/data', () => ( {
-	useDispatch: () => ( { createSuccessNotice: mockCreateSuccessNotice } ),
+	useDispatch: () => ( {
+		createSuccessNotice: mockCreateSuccessNotice,
+		createInfoNotice: mockCreateInfoNotice,
+	} ),
 } ) );
 
 describe( 'pending-notice', () => {
@@ -29,19 +34,22 @@ describe( 'pending-notice', () => {
 		expect( consumePendingSuccessNotice() ).toBeNull();
 	} );
 
-	it( 'replays a pending notice on mount', () => {
-		setPendingSuccessNotice( 'Forms activated successfully!' );
+	it.each( [
+		[ 'success', setPendingSuccessNotice, mockCreateSuccessNotice, mockCreateInfoNotice ],
+		[ 'info', setPendingInfoNotice, mockCreateInfoNotice, mockCreateSuccessNotice ],
+	] )( 'replays a pending %s notice on mount', ( _name, setPending, create, createOther ) => {
+		setPending( 'A message.' );
 
 		renderHook( () => useReplayPendingNotice() );
 
-		expect( mockCreateSuccessNotice ).toHaveBeenCalledWith( 'Forms activated successfully!', {
-			type: 'snackbar',
-		} );
+		expect( create ).toHaveBeenCalledWith( 'A message.', { type: 'snackbar' } );
+		expect( createOther ).not.toHaveBeenCalled();
 	} );
 
 	it( 'shows no notice when none is pending', () => {
 		renderHook( () => useReplayPendingNotice() );
 
 		expect( mockCreateSuccessNotice ).not.toHaveBeenCalled();
+		expect( mockCreateInfoNotice ).not.toHaveBeenCalled();
 	} );
 } );

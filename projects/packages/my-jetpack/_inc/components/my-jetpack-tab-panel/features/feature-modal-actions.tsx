@@ -1,13 +1,22 @@
 import { __ } from '@wordpress/i18n';
 import { Badge, Button, ButtonLink, Stack } from '@wordpress/ui';
-import { useCallback, useEffect, useRef } from 'react';
+import { getQueryArg } from '@wordpress/url';
+import { useCallback, useEffect, useId, useRef } from 'react';
 import { useModuleActivation } from '../../module-toggle';
 import { getSwitchLabel } from '../utils';
 import { ConnectButton, InstallButton, JetpackButton } from './feature-action';
 import { UpgradeButton } from './feature-paid';
-import { getFeatureManageUrl, getForcedReason, offersConnect } from './feature-state';
+import {
+	getFeatureManageUrl,
+	getForcedReason,
+	isFeaturePageMissing,
+	isPlanLocked,
+	offersConnect,
+	useUserNotConnected,
+} from './feature-state';
 import { useFeaturesTracking } from './features-tracking-context';
 import { getFeatureUnavailableReason } from './module-availability';
+import { StartForFreeButton } from './start-for-free-button';
 import { useFeaturePlugin } from './use-main-features';
 import type { FeatureState } from './feature-state';
 import type { MyJetpackModule } from '../../../types';
@@ -16,20 +25,22 @@ type SwitchButtonProps = {
 	isOn: boolean;
 	name: string;
 	disabled: boolean;
-	onClick: () => void;
+	onClick?: () => void;
+	describedby?: string;
 };
 
 /**
  * The modal's Activate/Deactivate button, whichever mechanism switches the feature.
  *
- * @param {SwitchButtonProps} props          - The component props.
- * @param {boolean}           props.isOn     - Whether the feature is on.
- * @param {string}            props.name     - The feature's name, for the label.
- * @param {boolean}           props.disabled - Whether a switch is in flight.
- * @param {Function}          props.onClick  - Flips the feature.
+ * @param {SwitchButtonProps} props             - The component props.
+ * @param {boolean}           props.isOn        - Whether the feature is on.
+ * @param {string}            props.name        - The feature's name, for the label.
+ * @param {boolean}           props.disabled    - Whether a switch is in flight, or the plan locks it.
+ * @param {Function}          props.onClick     - Flips the feature.
+ * @param {string}            props.describedby - Id of the element saying why it is disabled.
  * @return The rendered component.
  */
-function SwitchButton( { isOn, name, disabled, onClick }: SwitchButtonProps ) {
+function SwitchButton( { isOn, name, disabled, onClick, describedby }: SwitchButtonProps ) {
 	const deactivateText = __( 'Deactivate', 'jetpack-my-jetpack' );
 	const activateText = __( 'Activate', 'jetpack-my-jetpack' );
 
@@ -40,6 +51,7 @@ function SwitchButton( { isOn, name, disabled, onClick }: SwitchButtonProps ) {
 			disabled={ disabled }
 			onClick={ onClick }
 			aria-label={ getSwitchLabel( isOn, name ) }
+			aria-describedby={ describedby }
 		>
 			{ isOn ? deactivateText : activateText }
 		</Button>
@@ -134,8 +146,9 @@ type FeatureModalActionsProps = {
 };
 
 /**
- * What the modal offers: Open once running, Connect when only the account is missing (Deactivate
- * while still on), the switch, Install or Install Jetpack, and Upgrade where a plan sells more.
+ * What the modal offers: Open once running, or Connect where its page needs this user's account,
+ * Connect when only the account is missing (Deactivate while still on), the switch (disabled where
+ * the host's plan locks it), Install or Install Jetpack, and Upgrade where a plan sells more.
  *
  * @param {FeatureModalActionsProps} props       - The component props.
  * @param {FeatureState}             props.state - Live state for the feature.
@@ -145,10 +158,25 @@ export function FeatureModalActions( { state }: FeatureModalActionsProps ) {
 	const { feature, control } = state;
 	const manageUrl = getFeatureManageUrl( state );
 	const isActive = state.status === 'active';
+	// The AI Hub also manages MCP, which works independently of the editor tools.
+	const opensAiHub =
+		feature.slug === 'jetpack-ai' && getQueryArg( manageUrl, 'page' ) === 'jetpack-ai';
 	const pluginName = feature.plugin_name || feature.name;
 	const forcedReason = getForcedReason( state );
-	const unavailable = getFeatureUnavailableReason( state );
+	const locked = isPlanLocked( state );
+	const forcedId = useId();
+	// A plan lock's reason already covers the module's own.
+	const unavailable = locked ? undefined : getFeatureUnavailableReason( state );
 	const connectFirst = offersConnect( state );
+	const userNotConnected = useUserNotConnected();
+	// Some products only register their page for a connected user.
+	const connectToOpen =
+		isActive &&
+		userNotConnected &&
+		! connectFirst &&
+		! locked &&
+		! unavailable &&
+		isFeaturePageMissing( state );
 	// Waiting for an account, the switch only stays to turn off a feature already on, and
 	// until that request lands, so the button being pressed does not vanish under the click.
 	const showSwitch =
@@ -174,10 +202,14 @@ export function FeatureModalActions( { state }: FeatureModalActionsProps ) {
 
 	return (
 		<>
-			{ isActive && manageUrl ? (
+			{ ( isActive || opensAiHub ) && manageUrl ? (
 				<ButtonLink href={ manageUrl } variant="solid" size="compact" onClick={ onManageClick }>
 					{ __( 'Open', 'jetpack-my-jetpack' ) }
 				</ButtonLink>
+			) : null }
+
+			{ connectToOpen ? (
+				<ConnectButton state={ state } origin="modal" disabled={ state.isSwitching } />
 			) : null }
 
 			{ forcedReason ? (
@@ -185,12 +217,24 @@ export function FeatureModalActions( { state }: FeatureModalActionsProps ) {
 					{ unavailable && unavailable !== forcedReason ? (
 						<Badge intent="medium">{ unavailable }</Badge>
 					) : null }
-					<Badge intent="medium">{ forcedReason }</Badge>
+					<Badge id={ forcedId } intent="medium">
+						{ forcedReason }
+					</Badge>
 				</Stack>
 			) : null }
 
+			{ locked ? (
+				<SwitchButton isOn={ false } name={ feature.name } disabled describedby={ forcedId } />
+			) : null }
+
 			{ connectFirst ? (
-				<ConnectButton state={ state } origin="modal" buttonRef={ connectRef } />
+				// Connect leaves the page, so it stays disabled while this feature's switch request runs.
+				<ConnectButton
+					state={ state }
+					origin="modal"
+					buttonRef={ connectRef }
+					disabled={ state.isSwitching }
+				/>
 			) : null }
 
 			{ control.kind === 'module' && showSwitch ? (
@@ -206,7 +250,7 @@ export function FeatureModalActions( { state }: FeatureModalActionsProps ) {
 				/>
 			) : null }
 
-			{ control.kind === 'install-plugin' && ! control.blocked ? (
+			{ control.kind === 'install-plugin' && ! control.blocked && ! locked ? (
 				<InstallButton
 					state={ state }
 					origin="modal"
@@ -230,6 +274,10 @@ export function FeatureModalActions( { state }: FeatureModalActionsProps ) {
 
 			{ control.kind === 'install-jetpack' && ! control.blocked ? (
 				<JetpackButton state={ state } origin="modal" installed={ control.installed } />
+			) : null }
+
+			{ control.kind === 'free-product' ? (
+				<StartForFreeButton state={ state } origin="modal" />
 			) : null }
 
 			<UpgradeButton state={ state } />

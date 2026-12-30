@@ -7,6 +7,9 @@
 
 namespace Automattic\Jetpack\PaypalPayments;
 
+use Automattic\Jetpack\Connection\Manager;
+use Automattic\Jetpack\Connection\Tokens;
+use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -65,6 +68,11 @@ class PayPal_Admin_Page_Test extends TestCase {
 		PayPal_OAuth::delete_credentials();
 		delete_option( PayPal_OAuth::ENVIRONMENT_OPTION_KEY );
 		delete_transient( PayPal_OAuth::TOKEN_TRANSIENT_KEY );
+		PayPal_Partner_Onboarding::cleanup();
+		delete_option( 'jetpack_private_options' );
+		\Jetpack_Options::delete_option( 'id' );
+		( new Manager() )->reset_connection_status();
+		Constants::clear_constants();
 		delete_transient( 'paypal_admin_notice_' . get_current_user_id() );
 		remove_all_filters( 'pre_http_request' );
 		remove_all_filters( 'posts_pre_query' );
@@ -561,6 +569,43 @@ class PayPal_Admin_Page_Test extends TestCase {
 		$output = ob_get_clean();
 
 		$this->assertStringContainsString( 'notice-error', $output );
+	}
+
+	/**
+	 * Test render_page shows only the unavailable notice when WordPress.com refuses live PayPal.
+	 */
+	public function test_render_page_shows_only_unavailable_notice_when_live_paypal_is_off() {
+		wp_set_current_user( $this->create_admin_user() );
+		PayPal_OAuth::set_environment( 'production' );
+		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
+		( new Tokens() )->update_blog_token( 'test.blogtoken' );
+		\Jetpack_Options::update_option( 'id', 1234 );
+		update_option( PayPal_Partner_Onboarding::MERCHANT_ID_OPTION_KEY, 'MERCHANT1', false );
+		update_option( PayPal_Partner_Onboarding::ONBOARDING_METHOD_OPTION_KEY, PayPal_Partner_Onboarding::ONBOARDING_METHOD, false );
+
+		add_filter(
+			'pre_http_request',
+			function () {
+				return array(
+					'response' => array( 'code' => 403 ),
+					'body'     => wp_json_encode(
+						array(
+							'code'    => 'platform_production_not_enabled',
+							'message' => 'Live PayPal is off.',
+						),
+						JSON_UNESCAPED_SLASHES
+					),
+				);
+			}
+		);
+
+		ob_start();
+		PayPal_Admin_Page::render_page();
+		$output = ob_get_clean();
+
+		$this->assertStringContainsString( 'notice-warning', $output );
+		$this->assertStringContainsString( 'PayPal is temporarily unavailable. Please try again later.', $output );
+		$this->assertStringNotContainsString( 'wp-list-table', $output );
 	}
 
 	// --- render_page: delete confirmation ---
@@ -1328,10 +1373,139 @@ class PayPal_Admin_Page_Test extends TestCase {
 		PayPal_Admin_Page::render_page();
 		$output = ob_get_clean();
 
-		$this->assertStringContainsString( 'Variants', $output );
-		$this->assertStringContainsString( 'Color', $output );
-		$this->assertStringContainsString( 'Black', $output );
-		$this->assertStringContainsString( 'White', $output );
+		$this->assertStringContainsString( '<tr><th scope="row">Variants</th><td>Color: Black, White</td></tr>', $output );
+	}
+
+	/**
+	 * Test detail view shows each priced option's price in the Variants row.
+	 *
+	 * @dataProvider provide_priced_option_resources
+	 *
+	 * @param array  $resource The resource PayPal returns.
+	 * @param string $variants The expected Variants cell.
+	 */
+	#[DataProvider( 'provide_priced_option_resources' )]
+	public function test_detail_view_shows_option_prices( array $resource, $variants ) {
+		$output = $this->render_detail_view( $resource );
+
+		$this->assertStringContainsString( '<tr><th scope="row">Variants</th><td>' . $variants . '</td></tr>', $output );
+	}
+
+	/**
+	 * Links priced per option, each with its expected Variants cell.
+	 *
+	 * @return array<string, array{0: array, 1: string}>
+	 */
+	public static function provide_priced_option_resources() {
+		$markup = self::get_per_option_resource();
+		$markup['line_items'][0]['variants']['dimensions'][0]['options'][0]['label'] = '<b>x</b>';
+
+		$discounted                               = self::get_per_option_resource();
+		$discounted['line_items'][0]['discounts'] = array(
+			array(
+				'type'  => 'FLAT',
+				'value' => '1',
+			),
+		);
+
+		return array(
+			'dollars'                 => array( self::get_per_option_resource(), 'Size: Small $24.50, Medium $29.50, Large $34.50 | Color: Red, Blue' ),
+			'yen'                     => array( self::get_per_option_yen_resource(), 'Size: Small ¥1000, Large ¥2000' ),
+			'label markup'            => array( $markup, 'Size: &lt;b&gt;x&lt;/b&gt; $24.50, Medium $29.50, Large $34.50 | Color: Red, Blue' ),
+			'dollars with a discount' => array( $discounted, 'Size: Small $24.50, Medium $29.50, Large $34.50 | Color: Red, Blue' ),
+		);
+	}
+
+	/**
+	 * Test detail view shows the handling fee in the link's currency.
+	 */
+	public function test_detail_view_shows_handling_in_the_link_currency() {
+		$output = $this->render_detail_view( self::get_per_option_yen_resource() );
+
+		$this->assertStringContainsString( '<tr><th scope="row">Handling</th><td>¥400</td></tr>', $output );
+	}
+
+	/**
+	 * Test detail view shows the Configuration card for a link whose only setting is a handling fee or a discount.
+	 *
+	 * @dataProvider provide_handling_and_discounts
+	 *
+	 * @param string $key   The line item key PayPal returns.
+	 * @param string $type  The handling or discount type.
+	 * @param string $value The handling or discount value.
+	 * @param string $row   The expected row.
+	 */
+	#[DataProvider( 'provide_handling_and_discounts' )]
+	public function test_detail_view_shows_the_configuration_card_for_a_handling_or_discount_only_link( $key, $type, $value, $row ) {
+		$resource                          = $this->get_sample_resource();
+		$resource['line_items'][0][ $key ] = array(
+			array(
+				'type'  => $type,
+				'value' => $value,
+			),
+		);
+
+		$output = $this->render_detail_view( $resource );
+
+		$this->assertStringContainsString( $row, $output );
+	}
+
+	/**
+	 * A handling fee and discounts, each with the row it shows.
+	 *
+	 * @return array<string, array{0: string, 1: string, 2: string, 3: string}>
+	 */
+	public static function provide_handling_and_discounts() {
+		return array(
+			'handling'            => array( 'handling', 'FLAT', '4.00', '<tr><th scope="row">Handling</th><td>$4.00</td></tr>' ),
+			'flat discount'       => array( 'discounts', 'FLAT', '1', '<tr><th scope="row">Discount</th><td>$1 discount</td></tr>' ),
+			'percentage discount' => array( 'discounts', 'PERCENTAGE', '10', '<tr><th scope="row">Discount</th><td>10% discount</td></tr>' ),
+		);
+	}
+
+	/**
+	 * Test detail view omits the Configuration card for a blank handling or discount value.
+	 *
+	 * @dataProvider provide_amount_keys
+	 *
+	 * @param string $key The line item key PayPal returns.
+	 */
+	#[DataProvider( 'provide_amount_keys' )]
+	public function test_detail_view_omits_configuration_card_for_a_blank_amount( $key ) {
+		$resource                          = $this->get_sample_resource();
+		$resource['line_items'][0][ $key ] = array(
+			array(
+				'type'  => 'FLAT',
+				'value' => ' ',
+			),
+		);
+
+		$output = $this->render_detail_view( $resource );
+
+		$this->assertStringContainsString( '<tr><th scope="row">Product Name</th><td>Premium Widget</td></tr>', $output );
+		$this->assertStringNotContainsString( 'Configuration', $output );
+	}
+
+	/**
+	 * Line item keys for a handling fee and a discount.
+	 *
+	 * @return array<string, array{0: string}>
+	 */
+	public static function provide_amount_keys() {
+		return array(
+			'handling' => array( 'handling' ),
+			'discount' => array( 'discounts' ),
+		);
+	}
+
+	/**
+	 * Test detail view omits the Discount row from the Configuration card of a link without a discount.
+	 */
+	public function test_detail_view_omits_the_discount_row_when_unset() {
+		$output = $this->render_detail_view( self::get_per_option_resource() );
+
+		$this->assertStringContainsString( '<h3>Configuration</h3>', $output );
+		$this->assertStringNotContainsString( 'Discount', $output );
 	}
 
 	/**

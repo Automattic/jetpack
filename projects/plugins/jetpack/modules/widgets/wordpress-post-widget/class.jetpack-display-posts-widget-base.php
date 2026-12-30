@@ -266,7 +266,7 @@ abstract class Jetpack_Display_Posts_Widget__Base extends WP_Widget {
 			<select name="<?php echo esc_attr( $this->get_field_name( 'number_of_posts' ) ); ?>">
 				<?php
 				for ( $i = 1; $i <= 10; $i++ ) {
-					echo '<option value="' . esc_attr( $i ) . '" ' . selected( $number_of_posts, $i ) . '>' . esc_html( $i ) . '</option>';
+					echo '<option value="' . ( (int) $i ) . '" ' . selected( $number_of_posts, $i ) . '>' . ( (int) $i ) . '</option>'; // @phan-suppress-current-line PhanRedundantConditionInLoop -- Redundant casts to make phpcs happy.
 				}
 				?>
 			</select>

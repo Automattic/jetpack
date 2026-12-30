@@ -270,8 +270,6 @@ class Plugins extends Module {
 	 * Handle plugin ajax edit in the administration.
 	 *
 	 * @access public
-	 *
-	 * @todo Update this method to use WP_Filesystem instead of fopen/fclose.
 	 */
 	public function plugin_edit_ajax() {
 		// This validation is based on wp_edit_theme_plugin_file().
@@ -320,13 +318,6 @@ class Plugins extends Module {
 			return;
 		}
 
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
-		$file_pointer = fopen( $real_file, 'w+' );
-		if ( false === $file_pointer ) {
-			return;
-		}
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
-		fclose( $file_pointer );
 		/**
 		 * This action is documented already in this file
 		 */

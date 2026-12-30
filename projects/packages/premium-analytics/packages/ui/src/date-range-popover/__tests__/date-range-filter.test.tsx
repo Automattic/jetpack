@@ -3,6 +3,7 @@ import { type DateRange } from '@jetpack-premium-analytics/datetime';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
+import { rejectOffsetTimeZones } from '../../../../../tests/js/intl-test-utils';
 import { DateRangePopoverContent } from '../date-range-filter';
 
 const JULY_2026: DateRange = {
@@ -137,5 +138,54 @@ describe( 'DateRangePopoverContent selection', () => {
 
 		expect( day( 9 ) ).toBeDisabled();
 		expect( day( 10 ) ).toBeEnabled();
+	} );
+} );
+
+describe( 'DateRangePopoverContent where Intl rejects UTC offsets', () => {
+	const zone = '+05:30';
+	let restore: () => void;
+	let clock: jest.SpyInstance | undefined;
+
+	beforeEach( () => {
+		restore = rejectOffsetTimeZones();
+	} );
+
+	afterEach( () => {
+		restore();
+		clock?.mockRestore();
+	} );
+
+	// Site times 23:30 and 00:15, which run the calendar at +05:00 and +06:00.
+	it.each( [
+		[ '2026-07-10T18:00:00Z', 10 ],
+		[ '2026-07-10T18:45:00Z', 11 ],
+	] )( 'shows and reports the site days at %s, with today on July %i', async ( now, today ) => {
+		clock = jest.spyOn( Date, 'now' ).mockReturnValue( Date.parse( now ) );
+		const user = userEvent.setup();
+		const { onChange } = renderContent( {
+			timeZone: zone,
+			range: {
+				from: new TZDate( 2026, 6, 5, zone ),
+				to: new TZDate( 2026, 6, 10, 23, 59, 59, 999, zone ),
+			},
+			earliestDate: new TZDate( 2026, 6, 3, zone ),
+		} );
+
+		expect( isSelected( 4 ) || isSelected( 11 ) ).toBe( false );
+		expect( isSelected( 5 ) && isSelected( 10 ) ).toBe( true );
+		expect( day( 2 ) ).toBeDisabled();
+		expect( day( 3 ) ).toBeEnabled();
+		expect( day( today ).ariaLabel ).toMatch( /^Today/ );
+
+		await user.click( day( 20 ) );
+		await user.click( day( 22 ) );
+
+		expect( onChange ).toHaveBeenCalledWith(
+			{ from: new TZDate( 2026, 6, 20, zone ), to: new TZDate( 2026, 6, 22, zone ) },
+			'custom'
+		);
+
+		await user.click( screen.getByRole( 'button', { name: /next month/i } ) );
+		expect( screen.getByRole( 'grid', { name: /August 2026/ } ) ).toBeInTheDocument();
 	} );
 } );

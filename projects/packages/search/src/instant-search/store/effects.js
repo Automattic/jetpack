@@ -181,6 +181,8 @@ function updateStaticFilterQueryString( action ) {
 		return;
 	}
 
+	// A pending query write holds the old URL and would drop this filter when it fires.
+	debouncedSetQuery.flush();
 	const queryObject = getQuery();
 	queryObject[ action.name ] = action.value;
 	setQuery( queryObject );

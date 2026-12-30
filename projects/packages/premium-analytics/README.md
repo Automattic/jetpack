@@ -31,6 +31,8 @@ capability-gated admin page serves the dashboard.
   to the client and rendered, and how another plugin registers one.
 - [Dashboard widget types](docs/dashboard-widgets.md): how a widget type is registered, filtered,
   served to the client and imported, and how another plugin registers one.
+- [Report data policy](docs/report-data-policy.md): how a consumer says what the data of a report
+  offers, and how the date controls reflect it.
 
 ## Extending the dashboard from another plugin
 

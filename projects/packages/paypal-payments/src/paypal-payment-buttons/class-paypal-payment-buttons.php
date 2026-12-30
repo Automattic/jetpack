@@ -1047,7 +1047,7 @@ class PayPal_Payment_Buttons {
 	 * @param array $attributes The link's block attributes.
 	 * @return string "10% discount" or "$2.00 discount".
 	 */
-	private static function discount_label( array $attributes ) {
+	public static function discount_label( array $attributes ) {
 		$discount = trim( (string) ( $attributes['discountValue'] ?? '' ) );
 
 		if ( 'PERCENTAGE' === ( $attributes['discountType'] ?? '' ) ) {
@@ -1195,8 +1195,6 @@ class PayPal_Payment_Buttons {
 			$block_style    = self::style_attr( self::get_margin_style( $attributes ) );
 			$frame_style    = self::style_attr( self::get_qr_frame_style( $attributes ) );
 			$download_label = esc_html__( 'Download QR Code', 'jetpack-paypal-payments' );
-			$copy_label     = esc_html__( 'Copy Link', 'jetpack-paypal-payments' );
-			$copied_label   = esc_attr__( 'Copied!', 'jetpack-paypal-payments' );
 
 			// An empty caption falls back to the default rather than drawing a
 			// blank line, the same way the button label does.
@@ -1218,25 +1216,19 @@ class PayPal_Payment_Buttons {
 			// nothing else.
 			return sprintf(
 				'<div %1$s>
-	<div class="jetpack-paypal-button jetpack-paypal-button--qr-format"%7$s>
+	<div class="jetpack-paypal-button jetpack-paypal-button--qr-format"%5$s>
 		<div class="jetpack-paypal-button__qr-standalone">
-			<div class="jetpack-paypal-button__qr-frame"%8$s>
-				<canvas class="jetpack-paypal-button__qr-canvas jetpack-paypal-button__qr-canvas--standalone" width="%9$d" height="%9$d" data-qr-url="%3$s"></canvas>
+			<div class="jetpack-paypal-button__qr-frame"%6$s>
+				<canvas class="jetpack-paypal-button__qr-canvas jetpack-paypal-button__qr-canvas--standalone" width="%7$d" height="%7$d" data-qr-url="%3$s"></canvas>
 			</div>
 			%2$s
-			<div class="jetpack-paypal-button__qr-link">
-				<input type="text" readonly class="jetpack-paypal-button__qr-link-input" value="%3$s" />
-				<button type="button" class="jetpack-paypal-button__qr-copy" data-copy-label="%4$s" data-copied-label="%5$s">%4$s</button>
-			</div>
-			<button type="button" class="jetpack-paypal-button__qr-download">%6$s</button>
+			<button type="button" class="jetpack-paypal-button__qr-download">%4$s</button>
 		</div>
 	</div>
 </div>',
 				$wrapper_attributes,
 				$caption_html,
 				esc_attr( $action_url ),
-				$copy_label,
-				$copied_label,
 				$download_label,
 				$block_style,
 				$frame_style,
@@ -1573,7 +1565,14 @@ class PayPal_Payment_Buttons {
 		$hosted_button_id = $attributes['hostedButtonId'] ?? '';
 		$button_text      = $attributes['buttonText'] ?? '';
 
-		if ( empty( $button_type ) || empty( $hosted_button_id ) ) {
+		if ( empty( $button_type ) ) {
+			return;
+		}
+
+		// The id lands in a CSS selector and the PayPal URL path, so allow only PayPal's id format.
+		// Trimmed first: early versions of the editor saved ids with stray whitespace.
+		$hosted_button_id = is_string( $hosted_button_id ) ? trim( $hosted_button_id ) : '';
+		if ( ! preg_match( '/^[A-Za-z0-9_-]+$/', $hosted_button_id ) ) {
 			return;
 		}
 
@@ -1965,19 +1964,14 @@ class PayPal_Payment_Buttons {
 	}
 
 	/**
-	 * Register the PayPal REST routes when the API-managed buttons are enabled.
+	 * Register the PayPal REST routes.
 	 *
-	 * The flag is read here rather than in init_rest_api() so a filter added
-	 * after the bootstrap ran still decides.
+	 * Access is checked per request.
 	 *
 	 * @since 0.9.0
 	 * @return void
 	 */
 	public static function register_rest_routes() {
-		if ( ! self::is_api_managed_enabled() ) {
-			return;
-		}
-
 		PayPal_REST_Controller::register_routes();
 	}
 

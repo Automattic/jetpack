@@ -28,6 +28,15 @@ describe( 'buildLeaderboardChartData', () => {
 		).toBe( false );
 	} );
 
+	it( 'passes a row’s further figures through under their metric', () => {
+		const data = buildLeaderboardChartData( [
+			{ id: 'a', label: 'Alpha', value: 80, figures: { blocked: { value: 5, previousValue: 2 } } },
+			{ id: 'b', label: 'Beta', value: 40 },
+		] );
+
+		expect( data[ 0 ].figures ).toEqual( { blocked: { value: 5, previousValue: 2 } } );
+	} );
+
 	it( 'keeps the first maxRows rows', () => {
 		const data = buildLeaderboardChartData( ROWS, { maxRows: 2 } );
 
@@ -43,6 +52,24 @@ describe( 'buildLeaderboardChartData', () => {
 		expect( screen.queryByRole( 'link' ) ).not.toBeInTheDocument();
 		expect( screen.queryByRole( 'img' ) ).not.toBeInTheDocument();
 		expect( row.onClick ).toBeUndefined();
+	} );
+
+	it( 'hands a heading to the chart as a plain label with no action', () => {
+		const [ heading ] = buildLeaderboardChartData(
+			[
+				{
+					id: 'h',
+					label: 'Section',
+					value: 3,
+					heading: true,
+					children: [ { id: 'c', label: 'Child', value: 1 } ],
+				},
+			],
+			{ drillDown: { onSelect: jest.fn(), rowAriaLabel: row => row.label } }
+		);
+
+		expect( heading ).toMatchObject( { label: 'Section', heading: true, currentValue: 3 } );
+		expect( heading.onClick ).toBeUndefined();
 	} );
 
 	it( 'turns a row with children into a drill-down when asked, over its own action', () => {

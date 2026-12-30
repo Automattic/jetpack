@@ -10,6 +10,7 @@
 namespace Automattic\Jetpack\VideoPress;
 
 use Automattic\Jetpack\Connection\Client;
+use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Constants;
 use WP_Error;
 use WP_REST_Controller;
@@ -51,6 +52,10 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 						'description' => __( 'The post id for the attachment.', 'jetpack-videopress-pkg' ),
 						'type'        => 'integer',
 						'required'    => true,
+					),
+					'guid'            => array(
+						'description' => __( 'The VideoPress GUID the attachment must have. The update is rejected when it does not match.', 'jetpack-videopress-pkg' ),
+						'type'        => 'string',
 					),
 					'title'           => array(
 						'description'       => __( 'The title of the video.', 'jetpack-videopress-pkg' ),
@@ -155,31 +160,26 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 					),
 					'methods'             => WP_REST_Server::EDITABLE,
 					'callback'            => array( $this, 'videopress_block_update_poster' ),
-					'permission_callback' => function ( $request ) {
-						// Authorize the poster write against the specific video rather
-						// than the site-wide upload_files capability alone, so an author
-						// cannot overwrite the poster of another user's video by guid.
-						//
-						// upload_files is kept as a floor: for an attachment
-						// (post_status 'inherit') core maps edit_post to edit_posts for
-						// the post author, which a Contributor has and which does not
-						// imply the media rights this route needs.
-						if ( ! Data::can_perform_action() || ! current_user_can( 'upload_files' ) ) {
-							return false;
-						}
-
-						$attachment_id = self::get_video_attachment_id( $request->get_param( 'video_guid' ) );
-						if ( ! $attachment_id ) {
-							return new WP_Error(
-								'videopress_attachment_not_found',
-								__( 'This video could not be found in the Media Library. Restore it from the trash, if available, and try again.', 'jetpack-videopress-pkg' ),
-								array( 'status' => 403 )
-							);
-						}
-
-						return current_user_can( 'edit_post', $attachment_id );
-					},
+					'permission_callback' => array( $this, 'can_edit_video' ),
 				),
+			)
+		);
+
+		// AI chapter suggestions route.
+		register_rest_route(
+			$this->namespace,
+			$this->rest_base . '/(?P<video_guid>[A-Za-z0-9]{8})/chapter-suggestions',
+			array(
+				'args'                => array(
+					'video_guid' => array(
+						'description' => __( 'The VideoPress GUID.', 'jetpack-videopress-pkg' ),
+						'type'        => 'string',
+						'required'    => true,
+					),
+				),
+				'methods'             => array( WP_REST_Server::READABLE, WP_REST_Server::CREATABLE, WP_REST_Server::DELETABLE ),
+				'callback'            => array( $this, 'videopress_chapter_suggestions' ),
+				'permission_callback' => array( $this, 'can_edit_video' ),
 			)
 		);
 
@@ -291,6 +291,10 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 							'description' => __( 'If videos should render an inline player from one shared script instead of one frame per video', 'jetpack-videopress-pkg' ),
 							'type'        => 'boolean',
 						),
+						'videopress_download_disabled'     => array(
+							'description' => __( 'If downloads should be turned off for every video, overriding each video’s own setting', 'jetpack-videopress-pkg' ),
+							'type'        => 'boolean',
+						),
 						'videopress_share_menu_disabled'   => array(
 							'description' => __( 'If the share menu should be hidden on every video, overriding each video’s own setting', 'jetpack-videopress-pkg' ),
 							'type'        => 'boolean',
@@ -373,6 +377,7 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 		$auto_subtitles_disabled = $request->get_param( 'videopress_auto_subtitles_disabled' );
 		$player_preload_disabled = $request->get_param( 'videopress_player_preload_disabled' );
 		$inline_player_enabled   = $request->get_param( 'videopress_inline_player_enabled' );
+		$download_disabled       = $request->get_param( 'videopress_download_disabled' );
 		$share_menu_disabled     = $request->get_param( 'videopress_share_menu_disabled' );
 
 		$ignored = array();
@@ -402,6 +407,10 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 
 		if ( null !== $inline_player_enabled ) {
 			update_option( 'videopress_inline_player_enabled', $inline_player_enabled );
+		}
+
+		if ( null !== $download_disabled ) {
+			update_option( 'videopress_download_disabled', $download_disabled );
 		}
 
 		if ( null !== $share_menu_disabled ) {
@@ -730,6 +739,9 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 
 		if ( ! defined( 'IS_WPCOM' ) || ! IS_WPCOM ) {
 			$found_guid = get_post_meta( $post_id, 'videopress_guid', true );
+			if ( ! $found_guid && $this->restore_missing_guid( $post_id, $video_guid ) ) {
+				$found_guid = $video_guid;
+			}
 		} else {
 			$blog_id    = get_current_blog_id();
 			$info       = video_get_info_by_blogpostid( $blog_id, $post_id );
@@ -741,6 +753,58 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 		}
 
 		return rest_ensure_response( array( 'video-belong-to-site' => $found_guid === $video_guid ) );
+	}
+
+	/**
+	 * Restore the VideoPress GUID of a video attachment that lost it, once WordPress.com
+	 * confirms that the video belongs to this site and to this attachment.
+	 *
+	 * Without the GUID the site treats its own video as someone else's: the editor locks its
+	 * settings and videopress_block_update_meta() refuses to save them.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param int    $post_id    The attachment ID.
+	 * @param string $video_guid The VideoPress GUID.
+	 * @return bool Whether the GUID was restored.
+	 */
+	private function restore_missing_guid( $post_id, $video_guid ) {
+		$attachment = get_post( $post_id );
+		if ( ! $attachment || 'attachment' !== $attachment->post_type || ! str_starts_with( $attachment->post_mime_type, 'video/' ) ) {
+			return false;
+		}
+
+		$site_id = Connection_Manager::get_site_id( true );
+		if ( ! $site_id ) {
+			return false;
+		}
+
+		$result = Client::wpcom_json_api_request_as_blog( 'videos/' . $video_guid );
+		if ( is_wp_error( $result ) || 200 !== wp_remote_retrieve_response_code( $result ) ) {
+			return false;
+		}
+
+		$video = json_decode( wp_remote_retrieve_body( $result ), true );
+		if (
+			! is_array( $video )
+			|| ( $video['guid'] ?? '' ) !== $video_guid
+			|| (int) ( $video['blog_id'] ?? 0 ) !== $site_id
+			|| (int) ( $video['post_id'] ?? 0 ) !== (int) $post_id
+		) {
+			return false;
+		}
+
+		update_post_meta( $post_id, 'videopress_guid', $video_guid );
+
+		// VideoPress attachments also keep the video's details in their metadata.
+		$meta = wp_get_attachment_metadata( $post_id );
+		$meta = is_array( $meta ) ? $meta : array();
+		if ( 'video/videopress' === $attachment->post_mime_type && empty( $meta['videopress'] ) ) {
+			$meta['videopress'] = $video;
+			wp_update_attachment_metadata( $post_id, $meta );
+		}
+
+		return true;
 	}
 
 	/**
@@ -818,6 +882,85 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 
 		$attachment = videopress_get_post_by_guid( $video_guid );
 		return $attachment ? (int) $attachment->ID : 0;
+	}
+
+	/**
+	 * Whether the current user may change the video the request's guid names.
+	 *
+	 * Checks edit_post on the video so an author can't change another user's; upload_files stays a floor
+	 * because core maps an attachment author's edit_post to edit_posts, which Contributors have.
+	 *
+	 * @param WP_REST_Request $request The request object.
+	 * @return bool|WP_Error
+	 */
+	public function can_edit_video( $request ) {
+		if ( ! Data::can_perform_action() || ! current_user_can( 'upload_files' ) ) {
+			return false;
+		}
+
+		$attachment_id = self::get_video_attachment_id( $request->get_param( 'video_guid' ) );
+		if ( ! $attachment_id ) {
+			return new WP_Error(
+				'videopress_attachment_not_found',
+				__( 'This video could not be found in the Media Library. Restore it from the trash, if available, and try again.', 'jetpack-videopress-pkg' ),
+				array( 'status' => 403 )
+			);
+		}
+
+		return current_user_can( 'edit_post', $attachment_id );
+	}
+
+	/**
+	 * Read, ask for or dismiss the video's AI chapter suggestion on WordPress.com,
+	 * which keeps it apart from the video's chapters until the creator accepts it.
+	 *
+	 * @param WP_REST_Request $request The request object.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function videopress_chapter_suggestions( $request ) {
+		// The answer WordPress.com gives for a site without the feature: the editor shows nothing for it.
+		if ( ! Initializer::is_chapter_suggestions_enabled() ) {
+			return rest_ensure_response(
+				array(
+					'enabled' => false,
+					'status'  => 'none',
+				)
+			);
+		}
+
+		$result = Client::wpcom_json_api_request_as_blog(
+			'videos/' . $request->get_param( 'video_guid' ) . '/chapter-suggestions',
+			'2',
+			array( 'method' => $request->get_method() ),
+			null,
+			'wpcom'
+		);
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		$status = (int) wp_remote_retrieve_response_code( $result );
+		$body   = json_decode( wp_remote_retrieve_body( $result ), true );
+		if ( ! is_array( $body ) ) {
+			return new WP_Error(
+				'videopress_chapter_suggestions_failed',
+				__( 'WordPress.com did not answer the chapter suggestions request.', 'jetpack-videopress-pkg' ),
+				array(
+					'status'          => 502,
+					'upstream_status' => $status,
+				)
+			);
+		}
+
+		if ( $status >= 400 ) {
+			return new WP_Error(
+				is_string( $body['code'] ?? null ) ? $body['code'] : 'videopress_chapter_suggestions_failed',
+				is_string( $body['message'] ?? null ) ? $body['message'] : '',
+				array( 'status' => $status )
+			);
+		}
+
+		return rest_ensure_response( $body );
 	}
 
 	/**
@@ -1001,15 +1144,23 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 	 */
 	public function videopress_block_update_meta( $request ) {
 		$json_params = $request->get_json_params();
-		$post_id     = $json_params['id'];
+		$post_id     = $json_params['id'] ?? null;
 
 		// The site setting overrides every video, so drop attempts to turn sharing on and keep the stored value.
 		if ( ! empty( $json_params['display_embed'] ) && Data::get_videopress_share_menu_disabled() ) {
 			unset( $json_params['display_embed'] );
 		}
 
+		// Likewise, the download setting overrides every video: drop attempts to allow downloads and keep the stored value.
+		if ( ! empty( $json_params['allow_download'] ) && Data::get_videopress_download_disabled() ) {
+			unset( $json_params['allow_download'] );
+		}
+
 		if ( ! defined( 'IS_WPCOM' ) || ! IS_WPCOM ) {
 			$guid = get_post_meta( $post_id, 'videopress_guid', true );
+			if ( $guid && ! Utils::attachment_has_guid( $post_id, $guid ) ) {
+				$guid = '';
+			}
 		} else {
 			$blog_id = get_current_blog_id();
 			$info    = video_get_info_by_blogpostid( $blog_id, $post_id );
@@ -1022,6 +1173,15 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 					'error',
 					__( 'This attachment cannot be updated yet.', 'jetpack-videopress-pkg' )
 				)
+			);
+		}
+
+		// Callers that only know the id (dashboard, uploader) send no guid.
+		if ( isset( $json_params['guid'] ) && $json_params['guid'] !== $guid ) {
+			return new WP_Error(
+				'videopress_guid_mismatch',
+				__( 'The video does not match this attachment.', 'jetpack-videopress-pkg' ),
+				array( 'status' => 400 )
 			);
 		}
 
@@ -1106,7 +1266,7 @@ class WPCOM_REST_API_V2_Endpoint_VideoPress extends WP_REST_Controller {
 					$should_update_meta                  = true;
 				}
 
-				if ( isset( $json_params['rating'] ) && isset( $meta['videopress']['rating'] ) && videopress_is_valid_video_rating( $json_params['rating'] ) ) {
+				if ( isset( $json_params['rating'] ) && videopress_is_valid_video_rating( $json_params['rating'] ) ) {
 					$meta['videopress']['rating'] = $json_params['rating'];
 					$should_update_meta           = true;
 

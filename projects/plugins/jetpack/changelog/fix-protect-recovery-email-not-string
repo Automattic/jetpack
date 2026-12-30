@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Login protection: Catch PHP error when the recovery form is sent with a malformed email field.

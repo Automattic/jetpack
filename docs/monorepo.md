@@ -441,8 +441,9 @@ If `.extra.autorelease` is set to an object, the following are recognized:
 
 * `.extra.autorelease.slug`: Base name for the zip file, and the name of the base directory inside. If this is omitted, `.extra.wp-plugin-slug` or `.extra.beta-plugin-slug` will be used. If that is also not set, the portion of `.name` after the `/` will be used.
 * `.extra.autorelease.titlefmt`: Format for the release title. Must contain a single `%s`, which will be replaced with the version tagged. If omitted, the release title will simply be the version number.
+* `.extra.autorelease.rolling-release`: If `true`, a rolling release is created from trunk hourly when trunk has changed, and rolling releases older than a day are deleted. Note that crons are a best-effort and not guaranteed by GitHub to stay on schedule. A rolling release can also be created manually by running the workflow on trunk.
 
-Versions with a prerelease suffix (e.g. `1.2-beta` or `1.2-a.3`) are marked as prereleases on GitHub, except for rolling releases, which are always marked "Latest".
+Versions with a prerelease suffix (e.g. `1.2-beta` or `1.2-a.3`) are marked as prereleases on GitHub. This includes rolling releases, which always carry an `-alpha` suffix.
 
 Note the following will also be done by the build process:
 
@@ -563,8 +564,6 @@ In addition to the above, after creating the mirror repo,
 ### Creating a new plugin
 
 In addition to the above, after creating the mirror repo,
-* Add a first version of a `composer.json` file to the mirror repo.
-* Add the plugin to Packagist, just like for Composer packages above, for folks who want to consume it through Composer.
 * Add an entry for the new plugin in the Beta server settings. Find extra details on this process in the Jetpack Beta Builder repository. More information: PCYsg-gDE-p2
 
 ### Importing an existing repo

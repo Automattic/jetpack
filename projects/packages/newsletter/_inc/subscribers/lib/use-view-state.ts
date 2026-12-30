@@ -26,6 +26,7 @@ const FILTER_VALUE_TO_FIELD: Record< SubscribersFilter, string > = {
 	reader_subscriber: 'subscription_status',
 	unconfirmed_subscriber: 'subscription_status',
 	blocked_subscriber: 'subscription_status',
+	imported: 'source',
 };
 
 const VALID_SORT_FIELDS: SubscribersSortField[] = [

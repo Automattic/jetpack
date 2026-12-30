@@ -22,6 +22,11 @@ export type TopPerformingProductsAttributes = Record< never, never >;
 type TopPerformingProductsRenderAttributes = TopPerformingProductsAttributes &
 	Partial< ReportParamsFieldAttributes >;
 
+const PRODUCTS_REQUEST = {
+	provider: 'auto',
+	reportFields: [ 'product_id', 'product_name', 'product_net_revenue' ],
+} as const;
+
 /**
  * The Top performing products widget: physical products by net revenue.
  *
@@ -35,6 +40,7 @@ export default function TopPerformingProductsRender( {
 		<WidgetRoot attributes={ attributes }>
 			<ProductLeaderboard
 				filter={ PHYSICAL_PRODUCTS_FILTER }
+				request={ PRODUCTS_REQUEST }
 				errorText={ __(
 					"We couldn't load product data. Please try again in a moment.",
 					'jetpack-woocommerce-stats-pkg'

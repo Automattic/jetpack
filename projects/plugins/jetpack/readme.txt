@@ -1,14 +1,14 @@
 === Jetpack - AI Agents & MCP, Security, Backup & Analytics ===
 Contributors: automattic, adamkheckler, adrianmoldovanwp, aduth, akirk, allendav, alternatekev, andy, annamcphee, annezazu, apeatling, arcangelini, arsihasi, azaozz, barry, batmoo, beaulebens, bindlegirl, biskobe, bjorsch, blobaugh, brbrr, brileyhooper, cainm, cena, cfinke, cgastrell, chaselivingston, chellycat, clickysteve, csonnek, danielbachhuber, daniloercoli, davoraltman, delawski, designsimply, dkmyta, dllh, dlocc, drawmyface, dsmart, dun2mis, dzver, ebinnion, egregor, eliorivero, enej, eoigal, erania-pinnera, ethitter, fgiannar, gcorne, georgestephanis, gibrown, goldsounds, hew, hugobaeta, hypertextranch, iammattthomas, iandunn, joen, jblz, jeffgolenski, jeherve, jennywp, jenia, jessefriedman, jgs, jkudish, jmdodd, joanrho, johnjamesjacoby, jshreve, kbrownkd, keoshi, koke, kraftbj, lancewillett, leogermani, lhkowalski, lschuyler, macmanx, martinremy, matt, mattwiebe, matveb, maverick3x6, mcsf, mdawaffe, mdbitz, MichaelArestad, migueluy, miguelxavierpenha, mikeyarce, mkaz, nancythanki, nickmomrik, njweller, nunyvega, obenland, oskosk, pento, professor44, rachelsquirrel, rdcoll, renatoagds, retrofox, richardmtl, richardmuscat, robertbpugh, roccotripaldi, ryanc413, samhotchkiss, samiff, scarstocea, scottsweb, sdixon194, sdquirk, sermitr, simison, stephdau, thehenridev, tmoorewp, tyxla, Viper007Bond, westi, williamvianas, wpkaren, yoavf, zinigor
 Tags: AI, MCP, security, backup, migration
-Stable tag: 16.5-a.5
-Requires at least: 7.0
+Stable tag: 16.6-a.3
+Requires at least: 7.1
 Requires PHP: 7.4
-Tested up to: 7.1
+Tested up to: 7.2
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
-Connect ChatGPT, Claude, or another AI agent to your site. Plus backup, malware scan, firewall, stats, CDN, and SEO tools in one plugin.
+The lean, all-in-one WordPress plugin. Work with any AI agent, including ChatGPT and Claude. Plus backup, malware scan, firewall, stats, CDN, and SEO.
 
 == Description ==
 
@@ -78,7 +78,7 @@ Get clear site statistics without being a data scientist.
 Jetpack AI works right in the WordPress editor. Give it a prompt and it drafts posts, pages, lists, and tables, then helps you edit and translate them.
 
 * Write a first draft from a prompt without leaving the editor.
-* Change the tone, fix spelling and grammar, or make text shorter or longer.
+* Change the tone, simplify the wording, or make text shorter or longer.
 * Translate your content into many languages.
 
 = Speed and performance =
@@ -279,105 +279,68 @@ There are opportunities for developers at all levels to contribute. [Learn more 
 
 
 == Changelog ==
-### 16.5-a.5 - 2026-11-23
-#### Major Enhancements
-- Stats: Replace the classic Stats page with the new Stats. The Stats menu and old Stats links now open the new Stats.
-
+### 16.6-a.3 - 2026-12-28
 #### Enhancements
-- Abilities: Make Jetpack's abilities available to AI agents by default, including Stats, Backup, Newsletter, Monitor, Social, modules and connection status. Return false from the jetpack_wp_abilities_enabled filter to turn them off.
-- Backup: Load the Backup page faster on return visits by caching the storage figures and plan check for five minutes.
-- My Jetpack: Let a host, such as WordPress.com, send the plan purchase and manage links to its own plans, or hide either link.
-- My Jetpack: Link the Help tab to WordPress.com support on WordPress.com sites.
-- My Jetpack: Offer to turn a switched-off feature back on when its page is opened, instead of showing an error.
-- My Jetpack: Say which parts of Forms need a WordPress.com connection on an offline site.
-- Newsletter: Add an Email Design screen under Appearance for editing how newsletter emails look.
-- Newsletter: Explain why the Email Design screen can't open, rather than asking for a reload, when the site isn't offered it or your WordPress.com account isn't connected.
-- Podcast: Load the media library only when choosing a cover image, so the dashboard loads less on each visit.
-- Premium Analytics: Add an Items sold widget to the WooCommerce analytics dashboard.
-- Premium Analytics: Add a time-since-send control to the opens and clicks charts on the post page's email tabs: the first 24 hours by the hour, the first week or 30 days by the day, or all time by the month.
-- Premium Analytics: Add a zoom-out button beside the date arrows that returns to the period a chart was zoomed in from.
-- Premium Analytics: Reload the analytics dashboard once when part of it fails to load after an update, instead of showing an error. WordPress.com sites only.
-- Premium Analytics: Rename the Stats v2 page options menu to Stats options, and show it on the report, connect and upgrade pages so Settings can be reached from every page.
-- Protect: Clarify the advice for a vulnerability whose report names no fixed version, and suggest contacting the developer about a suspected false positive.
-- Safe Mode: Show the Jetpack Safe Mode admin bar item while the choice is still pending, style it on the front end of the site too, and have it open My Jetpack from Jetpack pages that can't show the Safe Mode screen.
-- Search: Reduce database queries when loading Instant Search on sites without a persistent object cache.
-- SEO: Add a filter to change how many items llms.txt lists per content type.
-- SEO: Add automatic search engine notifications for content changes.
-- SEO: Improve access to SEO settings.
-- SEO: Make manual SEO settings and output available on WordPress.com sites without a paid plan.
-- SEO: Reduce storage used by pending search engine notifications.
-- Settings: Reuse the site's purchases already loaded for other Jetpack pages instead of asking WordPress.com for them again.
-- Social: Load the media library only when choosing a default image, so the dashboard loads less on each visit.
-- Stats: Load the Stats page faster.
-- Stats: Remove the WordPress.com Reader "Show post views for this site" setting, which no longer has any effect.
-- VideoPress: Load the Library page with fewer requests.
-- VideoPress: Load the media library only when uploading a video thumbnail, so the dashboard loads less on each visit.
-- VideoPress: Show portrait videos in a tall player on the video details page instead of a small letterboxed one.
-- VideoPress: Turn on the VideoPress module instead of installing the VideoPress plugin when you start for free in My Jetpack.
+- Admin: Give the SEO and Protect overview cards the same width on wide screens.
+- Connection: Explain in Site Health when WordPress.com gets an unexpected response from the site, instead of offering a reconnect that cannot fix it.
+- Connection: Warn before the connection owner is demoted on the Users screens, with the option to transfer the connection first, and hand the connection to another connected administrator when the owner is deleted.
+- External Media: Allow selecting up to 50 Google Photos, Pexels, or Openverse items at once, and show a notice when the limit is reached.
+- Jetpack AI: Add the Jetpack connection menu, with the site's AI request usage, to the page header.
+- Jetpack AI: Show paid plans their request usage and reset date on the Overview.
+- Jetpack AI: Update the look of the available requests bar on the Overview.
+- My Jetpack: Offer free Jetpack Search next to the upgrade on WordPress.com plans without Search.
+- Newsletter: Add a "Send a welcome email" option when adding or importing subscribers, off by default on private, Coming Soon, and staging sites.
+- Newsletter: Add an Email tracking setting to send newsletter emails without open and click tracking.
+- Newsletter: Add paywall rules for posts by category or tag.
+- Newsletter: Clarify the Reply-to settings and link to the support guide.
+- Newsletter: Show the suggestion to add a domain or mailbox on its own line under a confirmed reply-to address.
+- Newsletter: Show which paywall rule applies to a post and let authors choose a different audience or return to the rule.
+- Newsletter: Warn before deleting a category or tag used by a paywall rule.
+- Premium Analytics: Show the Payment status widget as unavailable on a store that reports only from its own data, since only WordPress.com reports paid and unpaid sales, and show the connect message instead of an error on a store not connected to WordPress.com.
+- Sharing: Let AI agents add or remove the Sharing Buttons and Like blocks on block themes, even with the Sharing and Likes modules off.
+- Social: On WordPress.com Atomic sites, send upgrade prompts to the WordPress.com plans that include Social's paid features.
+- VideoPress: Add an ability that lets AI agents delete a video, and let them find the posts that embed it first.
 
 #### Bug fixes
-- About page: Fetch the page's data only when the About page loads, not on other admin pages.
-- Admin menu: Keep links to the WordPress.com dashboard in the WordPress.com sidebar instead of dropping them.
-- Admin pages: Show the footer's Features and Help links on WordPress.com sites that have My Jetpack, and stop linking the header to My Jetpack on sites that hide it.
-- AI: Make the MCP Read and Write "Enable all" switch also turn site-published abilities on or off.
-- AI: Show a site's own abilities on the MCP Read and Write views on WordPress.com sites with plugins, as WordPress.com does.
-- Blogging Prompts: Fix prompts starting a day off when requesting a specific year with a month-and-day start date.
-- Carousel: Hide decorative overlay icons from screen readers so accessibility checkers no longer report them as missing alternative text.
-- Custom Content Types: Show the description and Learn More link in Settings > Writing.
-- Don't install a plugin for a user who can't install plugins, such as when plugin installs are turned off.
-- Forms: Link required checkbox, radio, rating and image choice groups to their error message for screen readers.
-- Forms: Match the whole email address when exporting or erasing personal data, so addresses that only share a prefix are no longer included.
-- Forms: Open the Responses tab without a delay when switching from the Forms tab, and the other way around.
-- Forms: Return focus to the phone field's country selector when its dropdown is closed with Escape.
-- Infinite Scroll: Keep duotone filters on images in posts loaded as you scroll.
-- Jetpack AI: Hide SEO suggestions and settings when metadata generation is unavailable.
-- Jetpack AI: Keep the "Improve with AI" tools for people who cannot turn on the WordPress Agent, instead of linking them to a page they cannot open.
-- JSON API: Fix missing footnotes and other blocks that require post context in rendered posts.
-- Markdown: Keep Markdown for posts off after a Jetpack update when it was turned off.
-- Markdown block: Fit tables and code blocks to the width of a subscription email, so they no longer make it scroll sideways. Tables now span the full width with equal columns.
-- Memberships: Avoid an extra database query on capability checks for comments, users and terms.
-- My Jetpack: Fix the Learn more, Manage and Connect buttons on recommendation cards, which did nothing.
-- My Jetpack: Show the same threat count on the Protect card as the Protect page, one per vulnerable plugin or theme.
-- Newsletter: Show subscriber-only posts to readers already logged in to WordPress.com on sites with a custom domain, without a click.
-- Newsletter: Show the automatically added Subscribe and Subscriber Login blocks in the Site Editor on WordPress.com sites with plugins.
-- Premium Analytics: Draw all 24 hours when today's bar is opened from the Traffic chart, as classic Stats did.
-- Premium Analytics: Draw the legend labels and values in breakdown charts such as Devices, and the links in a video's Used on posts & pages card, at the same 14px size as the rest of the widget text.
-- Premium Analytics: Fix short figures such as 9.5 lakh showing as 9 lakh in Hindi and other locales with their own units.
-- Premium Analytics: Fix the date arrows landing on a partial day, week or month after clicking today's chart bar.
-- Premium Analytics: Keep the days, the Locations tab and the video an old Stats link names when it opens the dashboard.
-- Premium Analytics: Mark the posts and pages published in the selected period in Top pages, as classic Stats did.
-- Premium Analytics: Name a whole month by its month and year in chart tooltips, not by its first day.
-- Premium Analytics: Open the matching report for old Stats links to a summary page, such as referrers or search terms, and today by the hour for the old hourly Traffic link, instead of the Traffic tab or the dashboard root.
-- Premium Analytics: Stop the customize buttons covering the breadcrumb trail on a narrow screen.
-- Reader: Explain failed repost embeds and add source links when the editor allows replacement.
-- REST API: Switching the site language to English through the settings endpoint now returns the normal settings response and saves the other settings sent with it.
-- Safe Mode: Show the WordPress.com address correctly instead of reversed after Safe Mode checks the connection again.
-- Safe Mode: Stop showing the Safe Mode screen to non-admins once an admin has chosen to stay in Safe Mode.
-- Search: Hide the "Use license key" link where it can't be used, such as in Offline Mode.
-- Search: Load the Search block styles only on pages that show the blocks, on sites that turn off on-demand block assets.
-- SEO: Allow posts and supported custom post types to be marked for inclusion in llms.txt.
-- SEO: Detect static files when WordPress is installed in a subdirectory.
-- SEO: Fix console errors when switching between dashboard tabs.
-- SEO: Fix IndexNow verification and delivery when a site's address resolves as HTTP or HTTPS.
-- SEO: Identify the active SEO plugin before enabling SEO tools.
-- SEO: Keep `llms.txt` from redirecting to posts, including before generation is enabled.
-- SEO: Manage WordPress.com third-party sharing preferences from SEO settings.
-- SEO: Stop including Query Loop block text in meta descriptions when Open Graph tags are off.
-- SEO: Stop including Query Loop block text in the Article structured data description when Open Graph tags are off.
-- SEO: Support automatic Google verification through the hosting platform when available.
-- SEO: Warn when site visibility restricts search indexing in Settings and the SEO dashboard.
-- Settings: Fix the admin menu showing as an empty dark panel when opened on phones.
-- Settings: Hide the Security tab when the Jetpack Protect plugin shows the Protect page.
-- Settings: Load the privacy and custom content type settings once when the page opens, instead of up to three times.
-- Settings: Stop errors in the browser console when the Settings page loads.
-- Sharing: Tell screen readers that the More button is a button and whether its panel is open.
-- Site Chat: Pass the site language to the chat so its opening text and starter questions can be shown in that language.
-- Stats: Show the upgrade page prices in your local currency when your WordPress.com account is not connected to the site.
-- Subscribe overlay: Keep the form reachable on wide and short screens by capping the top margin and letting the overlay scroll.
-- Subscriptions: Avoid adding a duplicate Subscribe block to navigation menus.
-- VideoPress: Apply the post's password check to private video access.
-- VideoPress: Fix bulk-deleting many videos from the Media Library timing out; deletion now shows progress and lists any item that could not be deleted.
-- VideoPress: Stop legacy VideoPress video blocks from marking templates and posts as changed every time the editor loads.
+- Activity Log: Hide "Restore backup" on WordPress.com plans without self-serve backups.
+- Dashboards: Stop pages from flashing and zooming in when opened from another admin page.
+- Goodreads: Accept user IDs and bookshelf links, improve lookup errors, and show a fallback link when books cannot load.
+- Instagram widget: Cache the token status check so front-end page renders no longer make a request to WordPress.com each time.
+- Jetpack AI: Hide the request usage on the Overview while Jetpack AI is turned off.
+- Jetpack AI: Stop showing the free plan upgrade prompt in the editor's "Improve with AI" panel when a paid plan reaches its fair usage limit.
+- Media: Keep the original image when a restored image is edited again, so it can always be restored.
+- Monetize: Warn in the Stripe disconnect dialog that paid posts stay locked and explain how to unlock them.
+- My Jetpack: Leave out the Open link on Blaze Ads where the site cannot use Blaze, such as before launch.
+- My Jetpack: Link the Protect card to the Protect page on sites without a Scan plan.
+- My Jetpack: Offer Connect instead of a broken Open link when a feature's page needs the current admin's WordPress.com account.
+- My Jetpack: Offer the Backup upgrade on WordPress.com Personal and Premium sites instead of showing Backup as included and active.
+- My Jetpack: On WordPress.com sites, show Social as included only on plans with its paid features, Business and up.
+- My Jetpack: Stop listing spelling and grammar correction as a Jetpack AI feature, since it is off by default.
+- My Jetpack: Stop showing a link on the Jetpack AI page that can't work while the site isn't connected.
+- My Jetpack: Update the Features tab right after a product is activated on the Overview, without a reload.
+- Newsletter: Clarify the manual-review message in the Add Subscribers window.
+- Newsletter: Fix the newsletter categories description, which said posts outside the selected categories are not emailed.
+- Newsletter: Keep other edits when a setting fails to save, and save quick changes in order.
+- Newsletter: Show the "Newsletter is off" screen instead of a blank page when Newsletter is turned off.
+- Newsletter: Show the site's categories as soon as you click the Categories field in Add subscribers.
+- Newsletter: Support jumping directly to the Welcome email message section in Newsletter settings.
+- Podcast: Show podcasts set up before the new dashboard as already configured instead of prompting to set them up again.
+- Podcast: Use UTC dates for all stats date-picker presets and calendar bounds so Today works in every time zone.
+- Podcast Episode block: Stop lazy loading square cover art that shows near the top of the page.
+- Podcast Player: Load each podcast feed once per page, so pages with many players on one feed no longer run out of memory.
+- Premium Analytics: Show a funnel-shaped loading state in the store conversion rate widgets, so they no longer change shape when the data arrives.
+- Premium Analytics: Stop offering a retry in Traffic widgets when a retry can't load the data.
+- Related Posts: Fix the block failing to display when Related Posts is enabled by default.
+- REST API: Prevent a fatal error when a request passes an array for a parameter that expects one of a fixed set of values.
+- Sharing: Fix galleries disappearing from themes that use get_post_gallery() when Sharing is enabled.
+- Sitemaps: Prevent redirect loops and missing sitemap files when the homepage URL has a different path.
+- Slideshow: Show slideshows in posts loaded by infinite scroll or the Load More button.
+- Social: Keep paragraph breaks from a manual post excerpt in social previews.
+- Subscribe block: Left-align the "Subscribed" button by default and keep it centered in the automatic end-of-post placement.
+- Subscriptions: Fix a fatal error when saving posts, or viewing subscriber-only ones, on sites that remove the Paywall block.
+- Tiled Gallery: Use the editor's theme color for the selected image outline.
+- VideoPress: Upload subtitle files dropped anywhere on the caption manager, instead of opening them in the browser.
+- WordAds: Show ad settings instead of an upgrade offer when the site already has access through Jetpack Creator or a bundle.
 
 --------
 

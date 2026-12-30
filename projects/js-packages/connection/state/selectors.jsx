@@ -36,6 +36,7 @@ const connectionSelectors = {
 	getUseDefaultProtectedOwnerUi: state => state.useDefaultProtectedOwnerUi ?? null,
 
 	getCanTakeOwnerSlot: state => state.canTakeOwnerSlot ?? null,
+	getCanChangeOwner: state => state.canChangeOwner ?? null,
 
 	// Null outside Safe Mode, and from a server that predates it.
 	getIdentityCrisis: state => state.identityCrisis ?? null,

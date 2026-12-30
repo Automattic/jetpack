@@ -5,6 +5,81 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.22.0] - 2026-12-28
+### Added
+- Add a Paywall rules card to manage subscriber access by category or tag. [#56525]
+- Add REST endpoints for confirming a custom reply-to address with WordPress.com. [#55824]
+- Settings: Add an Email tracking toggle to send newsletter emails without open and click tracking. [#56303]
+- Settings: Suggest a domain or mailbox under a confirmed custom reply-to address on WordPress.com sites. [#55855]
+- Subscribers: Add a "Send a welcome email" option when adding or importing subscribers, off by default on private, Coming Soon, and staging sites. [#56486]
+
+### Changed
+- Settings: Clarify the Reply-to options, link to the support guide, and add a feature flag for a custom reply-to address. [#55849]
+- Settings: Show the reply-to domain and mailbox suggestion on its own line, without custom styles. [#56630]
+- Subscribers: Show the "Send a welcome email" option as a toggle, matching the categories toggle. [#56538]
+
+### Fixed
+- Fix the newsletter categories description, which said posts outside the selected categories are not emailed. [#56578]
+- Scroll to the matching paywall rule when an author follows the View rule link from the editor. [#56527]
+- Settings: Add a #welcome-email anchor to the Welcome email message card. [#56613]
+- Settings: Keep other edits when a setting fails to save, and save quick changes in order. [#56561]
+- Show the "Newsletter is off" screen instead of a blank page when Newsletter is turned off. [#56562]
+- Subscribers: Clarify the manual-review message in the Add Subscribers window. [#56563]
+- Subscribers: Show the site's categories as soon as you click the Categories field in Add subscribers. [#56529]
+
+## [0.21.1] - 2026-12-21
+### Changed
+- Settings: Show "Edit rules" links by default for the subscription overlay, pop-up and floating button. [#56217]
+- Update package dependencies. [#56457]
+
+### Fixed
+- Settings: Clarify how to clear category and tag rules for the subscription pop-up and floating button. [#56220]
+- Show "Tracking off" instead of 0% for open and click rates on newsletter posts sent with email tracking disabled, and exclude untracked sends from aggregate rates. [#56304]
+- Subscribers: Fix wide empty gap between the selection checkbox and Name column when newer Gutenberg table styles load on the page. [#56417]
+- Subscribers: Prevent subscriber avatars from shrinking on rows with long email addresses. [#56430]
+
+## [0.21.0] - 2026-12-16
+### Added
+- Add a toggle under Comments to enable or disable the post-comment subscription pop-up. [#56106]
+- Settings: Add an "Edit rules" dialog for the floating subscribe button, behind the `newsletter-form-rules` feature flag, which is off by default, and record when a form's rules are saved. [#55912]
+- Settings: Add an "Edit rules" dialog for the homepage subscription overlay, behind the `newsletter-form-rules` feature flag, which is off by default. [#55791]
+- Settings: Add an option to keep the floating Subscribe button on the homepage, pages and archives when limiting it to selected posts. [#56218]
+- Settings: Add the subscription pop-up to the "Edit rules" dialog, behind the `newsletter-form-rules` feature flag, which is off by default. [#55910]
+- Settings: Let the Edit rules dialog include or exclude categories, tags and other taxonomies on posts, for forms that take them. No form uses it yet. [#55912]
+- Subscribers: Add an Imported filter, so you can find and remove only imported subscribers. [#55966]
+
+### Changed
+- Action Bar: Remove the duplicate subscription confirmation notice now handled by the confirmation toast. [#56110]
+- Settings: Show "Preview and edit" for the homepage overlay, pop-up and floating button as soon as they are ticked, opening it in a new tab while there are unsaved changes. [#55909]
+- Subscribers: Simplify the CSV link in the bulk remove dialog, and give the notices above the subscriber list the page's side and top spacing. [#55965]
+- Update package dependencies. [#55217]
+
+### Fixed
+- Settings: Distinguish categories with the same name in subscription pop-up and floating button rules. [#56199]
+- Settings: Explain that the subscription forms under "Homepage and posts" can only be edited with a block theme. [#55928]
+- Settings: Open Plans for the current site when upgrading from subscription form rules. [#56191]
+- Subscribers: Stop polling a stalled bulk removal, and tidy the bulk remove code. [#56022]
+
+## [0.20.0] - 2026-12-07
+### Added
+- Add a `jetpack_newsletter_payment_plans_url` filter for where the Paid newsletter card's plan buttons go, and open the new-tier form from "Add plans". [#55612]
+- Show a notice on the Subscribers and Settings tabs when the site owner's unconfirmed account email is blocking new subscribers. [#55686]
+
+### Changed
+- Subscribers: Tell owners that paid subscribers are not refunded in the bulk remove dialog. [#55869]
+- Update package dependencies. [#55595] [#55619] [#55621]
+
+### Fixed
+- Subscribers: Fix bulk remove restart advice, stalled job handling, and the typed count confirmation. [#55804]
+- Subscribers: Inset the bulk remove notice and give its progress bar a visible height. [#55868]
+
+## [0.19.2] - 2026-11-30
+### Changed
+- Admin shell: Decide whether the dashboard joins the shell with the same check that registers its page. [#55310]
+
+### Fixed
+- Subscribers: Show "Remove subscribers" on the bulk removal button until the count loads, say why a click before then does nothing, and stop retrying a removal status check that cannot succeed. [#54992]
+
 ## [0.19.1] - 2026-11-23
 ### Changed
 - Admin shell: Let Newsletter join the shell on WordPress.com Simple sites too. [#55085]
@@ -504,6 +579,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Update package dependencies. [#46143]
 
+[0.22.0]: https://github.com/Automattic/jetpack-newsletter/compare/v0.21.1...v0.22.0
+[0.21.1]: https://github.com/Automattic/jetpack-newsletter/compare/v0.21.0...v0.21.1
+[0.21.0]: https://github.com/Automattic/jetpack-newsletter/compare/v0.20.0...v0.21.0
+[0.20.0]: https://github.com/Automattic/jetpack-newsletter/compare/v0.19.2...v0.20.0
+[0.19.2]: https://github.com/Automattic/jetpack-newsletter/compare/v0.19.1...v0.19.2
 [0.19.1]: https://github.com/Automattic/jetpack-newsletter/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/Automattic/jetpack-newsletter/compare/v0.18.5...v0.19.0
 [0.18.5]: https://github.com/Automattic/jetpack-newsletter/compare/v0.18.4...v0.18.5

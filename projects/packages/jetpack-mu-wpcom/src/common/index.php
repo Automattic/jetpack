@@ -15,6 +15,7 @@ use Automattic\Jetpack\Terms_Of_Service;
 use Automattic\Jetpack\Tracking;
 
 require_once __DIR__ . '/wpcom-enqueue-dynamic-script/class-wpcom-enqueue-dynamic-script.php';
+require_once __DIR__ . '/custom-domain.php';
 
 /**
  * Returns ISO 639 conforming locale string.

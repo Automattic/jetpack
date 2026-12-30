@@ -120,7 +120,7 @@ class WPCOM_REST_API_V2_Endpoint_Mailchimp extends WP_REST_Controller {
 			return new WP_Error(
 				'unavailable_site_id',
 				__( 'Sorry, something is wrong with your Jetpack connection.', 'jetpack' ),
-				403
+				array( 'status' => 403 )
 			);
 		}
 		$connect_url = '/wp-admin/options-writing.php';
@@ -145,7 +145,7 @@ class WPCOM_REST_API_V2_Endpoint_Mailchimp extends WP_REST_Controller {
 			return new WP_Error(
 				'unavailable_site_id',
 				__( 'Sorry, something is wrong with your Jetpack connection.', 'jetpack' ),
-				403
+				array( 'status' => 403 )
 			);
 		}
 
@@ -154,7 +154,7 @@ class WPCOM_REST_API_V2_Endpoint_Mailchimp extends WP_REST_Controller {
 			return new WP_Error(
 				'mailchimp_not_connected',
 				__( 'Your site is not connected to Mailchimp yet.', 'jetpack' ),
-				403
+				array( 'status' => 403 )
 			);
 		}
 
@@ -175,7 +175,7 @@ class WPCOM_REST_API_V2_Endpoint_Mailchimp extends WP_REST_Controller {
 			return new WP_Error(
 				'unavailable_site_id',
 				__( 'Sorry, something is wrong with your Jetpack connection.', 'jetpack' ),
-				403
+				array( 'status' => 403 )
 			);
 		}
 
@@ -186,6 +186,14 @@ class WPCOM_REST_API_V2_Endpoint_Mailchimp extends WP_REST_Controller {
 			$api                   = new MailchimpApi( $site_id, get_current_user_id() );
 			$settings              = $api::get_settings( $site_id );
 			$settings['audiences'] = $api->get_lists();
+			// The failure record is newer than this endpoint on WordPress.com.
+			if ( method_exists( $api, 'get_subscribe_failure' ) ) {
+				// @phan-suppress-next-line PhanUndeclaredStaticMethod -- Newer than the WPCOM stubs; checked via method_exists().
+				$failure = $api::get_subscribe_failure( $site_id );
+				if ( $failure ) {
+					$settings['subscribe_failure'] = $failure;
+				}
+			}
 		} else {
 			$path     = sprintf( '/sites/%d/mailchimp/settings', $site_id );
 			$response = Client::wpcom_json_api_request_as_user( $path, '1.1', array(), null, 'rest' );

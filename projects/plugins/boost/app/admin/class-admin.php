@@ -91,7 +91,7 @@ class Admin {
 	/**
 	 * Ready Boost's routes and page data while another dashboard's page is open, without the screen ID alias.
 	 *
-	 * Skips admin_init()'s premium feature refresh, since a guest must not write options; Boost's own page load still runs it.
+	 * Refreshes the cached plan only when My Jetpack reports a different one, and leaves Cloud CSS activation to Boost's own page load.
 	 *
 	 * @since 4.9.0
 	 *
@@ -105,7 +105,9 @@ class Admin {
 		}
 		$this->register_wp_build();
 
-		// On the host page the shell removes these again; the guest endpoint runs them.
+		// On the host page the shell removes these again; the guest endpoint, which a menu hover also requests, runs them.
+		// Runs before DataSync adds the page data at the default priority, so that data reads the refreshed plan.
+		add_action( 'admin_enqueue_scripts', array( Premium_Features::class, 'refresh_if_contradicted' ), 1 );
 		$this->add_enqueue_hooks();
 		// Boost's own page attaches the DataSync state when it renders the page body, which the guest endpoint doesn't print.
 		Data_Sync::get_instance( JETPACK_BOOST_DATASYNC_NAMESPACE )->attach_to_plugin( 'jetpack-boost-admin', 'admin_enqueue_scripts' );
@@ -387,22 +389,22 @@ class Admin {
 	/**
 	 * Whether the modern dashboard is enabled. It always is, now that the legacy dashboard is gone.
 	 *
-	 * @deprecated $$next-version$$
+	 * @deprecated 4.10.0
 	 *
 	 * @return bool Always true.
 	 */
 	public static function is_modernization_enabled() {
-		_deprecated_function( __METHOD__, 'jetpack-boost-$$next-version$$' );
+		_deprecated_function( __METHOD__, 'jetpack-boost-4.10.0' );
 		return true;
 	}
 
 	/**
 	 * Render the page body the legacy dashboard used to mount into.
 	 *
-	 * @deprecated $$next-version$$ Renders the missing-build notice, since the legacy dashboard is gone.
+	 * @deprecated 4.10.0 Renders the missing-build notice, since the legacy dashboard is gone.
 	 */
 	public function render_settings() {
-		_deprecated_function( __METHOD__, 'jetpack-boost-$$next-version$$' );
+		_deprecated_function( __METHOD__, 'jetpack-boost-4.10.0' );
 		$this->render_missing_build_notice();
 	}
 }

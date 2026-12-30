@@ -44,10 +44,22 @@ class Share_Image {
 		if ( 0 === $value ) {
 			return $response;
 		}
-		if ( ! current_user_can( 'upload_files' ) || ! current_user_can( 'edit_post', $value ) || ! self::image( $value ) ) {
-			return new WP_Error( 'jetpack_seo_invalid_share_image', __( 'Choose a JPEG, PNG, GIF or WebP image from the Media Library.', 'jetpack-seo' ), array( 'status' => 400 ) );
+		return self::get_selection_error( $value ) ?? $response;
+	}
+
+	/**
+	 * Explain why the current user can't use an attachment as a site image.
+	 *
+	 * @since 0.16.0
+	 *
+	 * @param int $id Attachment ID.
+	 * @return WP_Error|null Null when the attachment can be used.
+	 */
+	public static function get_selection_error( $id ) {
+		if ( current_user_can( 'upload_files' ) && current_user_can( 'edit_post', $id ) && self::image( $id ) ) {
+			return null;
 		}
-		return $response;
+		return new WP_Error( 'jetpack_seo_invalid_share_image', __( 'Choose a JPEG, PNG, GIF or WebP image from the Media Library.', 'jetpack-seo' ), array( 'status' => 400 ) );
 	}
 
 	/**

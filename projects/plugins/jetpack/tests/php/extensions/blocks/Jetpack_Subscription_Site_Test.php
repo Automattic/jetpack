@@ -155,6 +155,36 @@ class Jetpack_Subscription_Site_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Keep wpautop intact on classic themes when an excerpt runs before the post content.
+	 */
+	public function test_classic_theme_post_end_preserves_wpautop_after_excerpt() {
+		switch_theme( 'default' );
+		update_option( 'jetpack_subscriptions_subscribe_post_end_enabled', true );
+		Jetpack_Subscription_Site::init()->handle_subscribe_block_placements();
+
+		$post_id = self::factory()->post->create(
+			array(
+				'post_status'  => 'publish',
+				'post_content' => "First paragraph.\n\nSecond paragraph.",
+				'post_excerpt' => '',
+			)
+		);
+		$this->go_to( get_permalink( $post_id ) );
+		the_post();
+
+		$excerpt   = get_the_excerpt();
+		$content   = apply_filters( 'the_content', get_the_content() );
+		$follow_up = apply_filters( 'the_content', "Third paragraph.\n\nFourth paragraph." );
+
+		$this->assertStringContainsString( '<p>First paragraph.</p>', $content );
+		$this->assertStringContainsString( '<p>Second paragraph.</p>', $content );
+		$this->assertStringContainsString( 'Discover more from', $content );
+		$this->assertStringNotContainsString( 'Discover more from', $excerpt );
+		$this->assertStringContainsString( '<p>Third paragraph.</p>', $follow_up );
+		$this->assertStringContainsString( '<p>Fourth paragraph.</p>', $follow_up );
+	}
+
+	/**
 	 * @return array
 	 */
 	public static function data_navigation_post_types() {

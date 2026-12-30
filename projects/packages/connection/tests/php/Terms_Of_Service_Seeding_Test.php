@@ -9,6 +9,8 @@
 namespace Automattic\Jetpack;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use WorDBless\BaseTestCase;
 
 /**
@@ -89,5 +91,35 @@ class Terms_Of_Service_Seeding_Test extends BaseTestCase {
 		$this->assertFalse( (bool) $this->read() );
 		$this->assertNotSame( 'MISSING', get_option( self::OPTION, 'MISSING' ), 'Option should remain present.' );
 		$this->assertFalse( (bool) get_option( self::OPTION ) );
+	}
+
+	/**
+	 * An older Jetpack_Options without option_exists() must still give the stored value.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_reads_value_with_older_jetpack_options() {
+		$this->assertFalse( class_exists( 'Jetpack_Options', false ), 'The current class must not be loaded yet.' );
+
+		$older_class = new class() {
+			/**
+			 * Reads an option.
+			 *
+			 * @param string $name Option name.
+			 * @return mixed
+			 */
+			public static function get_option( $name ) {
+				return get_option( 'jetpack_' . $name, false );
+			}
+		};
+		class_alias( get_class( $older_class ), 'Jetpack_Options' );
+
+		$this->assertFalse( $this->read() );
+
+		add_option( self::OPTION, true );
+		$this->assertTrue( (bool) $this->read() );
 	}
 }

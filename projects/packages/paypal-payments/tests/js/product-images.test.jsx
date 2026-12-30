@@ -152,7 +152,12 @@ describe( 'ProductImages', () => {
 	} );
 
 	it.each( [
-		[ 'a GIF', { mime: 'image/gif' }, 'photo-1.jpg is not a JPEG, PNG, BMP or TIFF image.' ],
+		[ 'a GIF', { mime: 'image/gif' }, 'photo-1.jpg is not a JPEG, PNG or BMP image.' ],
+		[
+			'a TIFF',
+			{ filename: 'photo.tiff', mime: 'image/tiff' },
+			'photo.tiff is not a JPEG, PNG or BMP image.',
+		],
 		[ 'a file over 12 MB', { filesizeInBytes: 13 * 1024 * 1024 }, 'photo-1.jpg is over 12 MB.' ],
 		[
 			'an image too wide',

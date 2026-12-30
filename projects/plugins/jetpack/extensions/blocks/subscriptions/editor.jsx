@@ -105,14 +105,9 @@ const NewsletterEditor = () => {
 			<SubscribePanels openPreviewModal={ () => openPreviewModal( 'newsletter_panel' ) } />
 			{ shouldShowNewsletterMenu() && (
 				<>
-					{ PluginPreviewMenuItem ? (
-						<PluginPreviewMenuItem
-							onClick={ () => openPreviewModal( 'preview_menu' ) }
-							icon={ send }
-						>
-							{ __( 'Email preview', 'jetpack' ) }
-						</PluginPreviewMenuItem>
-					) : null }
+					<PluginPreviewMenuItem onClick={ () => openPreviewModal( 'preview_menu' ) } icon={ send }>
+						{ __( 'Email preview', 'jetpack' ) }
+					</PluginPreviewMenuItem>
 					<NewsletterPreviewModal
 						isOpen={ isPreviewModalOpen }
 						onClose={ closePreviewModal }

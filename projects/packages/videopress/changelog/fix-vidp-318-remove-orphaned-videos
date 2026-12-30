@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Media Library: Allow removing a video that belongs to another WordPress.com site, such as after a site migration, instead of refusing every time.

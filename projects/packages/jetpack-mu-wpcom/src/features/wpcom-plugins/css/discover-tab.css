@@ -1,0 +1,56 @@
+/**
+ * The Discover tab on Add Plugins: its section headings and their cards.
+ *
+ * The cards are core's `.plugin-card`, sized by core's CSS. Each section
+ * lays them out as core lays out #the-list, which only the other tabs have.
+ */
+
+.wpcom-discover {
+	margin-block-start: 24px;
+}
+
+.wpcom-discover-section + .wpcom-discover-section {
+	margin-block-start: 40px;
+}
+
+.wpcom-discover-section__header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: 4px 24px;
+	margin-block-end: 16px;
+}
+
+.plugin-install-php .wpcom-discover-section__title {
+	margin: 0;
+	font-size: 20px;
+	line-height: 1.4;
+	font-weight: 600;
+}
+
+.wpcom-discover-section__description {
+	margin: 0;
+	color: #646970;
+}
+
+.wpcom-discover-section__browse {
+	white-space: nowrap;
+}
+
+/*
+ * Core's dependency notice, which Calypso doesn't show either. Kept where core
+ * disables Install Now until the dependency is installed, as it says why.
+ */
+.wpcom-discover-section .plugin-card:not(:has(.install-now.button-disabled)) .plugin-dependencies {
+	display: none;
+}
+
+.plugin-install-php .wpcom-discover-section__cards {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 16px;
+	border: 0;
+	background: none;
+	box-shadow: none;
+}

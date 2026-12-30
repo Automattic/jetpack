@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Cloud CSS and Optimize LCP Images: Keep the existing optimizations when a request to regenerate them fails, and retry failed Cloud CSS requests every hour.

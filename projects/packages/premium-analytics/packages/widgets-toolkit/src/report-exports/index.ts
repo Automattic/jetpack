@@ -26,6 +26,19 @@ export {
 } from './authors';
 export { aggregateClickRows, clicksCsvExporter, type ClickRow } from './clicks';
 export {
+	AI_PAGES_REPORT_ROW_LIMIT,
+	aiPagesCsvExporter,
+	buildAiPageRecords,
+	type AiPageRecord,
+} from './ai-pages';
+export {
+	aiCompaniesCsvExporter,
+	flattenAiCompanyRows,
+	getAiBotLabel,
+	getAiCompanyLabel,
+	type AiCompanyRecord,
+} from './ai-companies';
+export {
 	flattenReferrerRows,
 	getReferrerSpamDomain,
 	referrersCsvExporter,
@@ -34,7 +47,15 @@ export {
 export { annualInsightsCsvExporter } from './annual-insights';
 export { commentsAuthorsCsvExporter, commentsPostsCsvExporter, toCommentRows } from './comments';
 export { EMAILS_REPORT_ROW_LIMIT, emailsCsvExporter } from './emails';
-export { TAGS_REPORT_ROW_LIMIT, tagsCsvExporter } from './tags';
+export {
+	getTagColumnLabel,
+	getTagsReportSection,
+	TAGS_REPORT_ROW_LIMIT,
+	TAGS_TERM_TYPES,
+	tagsCsvExporter,
+	tagsCsvExportersByType,
+	type TagsReportSection,
+} from './tags';
 export {
 	LOCATIONS_GEO_MODES,
 	buildLocationRows,

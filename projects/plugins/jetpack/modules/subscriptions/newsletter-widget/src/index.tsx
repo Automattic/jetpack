@@ -14,6 +14,7 @@ declare global {
 			showHeader?: boolean;
 			showChart?: boolean;
 			newsletterSettingsUrl?: string;
+			monetizeUrl?: string;
 		};
 	}
 }
@@ -34,6 +35,7 @@ document.addEventListener( 'DOMContentLoaded', () => {
 		showHeader,
 		showChart,
 		newsletterSettingsUrl,
+		monetizeUrl,
 	} = window.jetpackNewsletterWidgetConfigData || {};
 	const { suffix: site } = jpDataUtils.getSiteData();
 	const adminUrl = jpDataUtils.getAdminUrl();
@@ -57,6 +59,7 @@ document.addEventListener( 'DOMContentLoaded', () => {
 			showHeader={ showHeader }
 			showChart={ showChart }
 			newsletterSettingsUrl={ newsletterSettingsUrl }
+			monetizeUrl={ monetizeUrl }
 		/>
 	);
 } );

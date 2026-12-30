@@ -123,6 +123,7 @@ class Jetpack_Sitemap_Manager {
 		add_action( 'jetpack_activate_module_sitemaps', array( __CLASS__, 'callback_invalidate_index_cache' ) );
 		add_action( 'jetpack_deactivate_module_sitemaps', array( __CLASS__, 'callback_invalidate_index_cache' ) );
 		add_action( 'deleted_post', array( __CLASS__, 'callback_sitemap_deleted' ), 10, 2 );
+		add_action( 'deleted_post', array( $this, 'callback_action_news_post_deleted' ), 10, 2 );
 
 		// Add generator to wp_cron task list.
 		$this->schedule_sitemap_generation();
@@ -134,12 +135,12 @@ class Jetpack_Sitemap_Manager {
 			20
 		);
 
-		// The news sitemap is cached; here we add a callback to
-		// flush the cached news sitemap when a post is published.
+		// Keep cached news entries in sync with publication changes.
 		add_action(
-			'publish_post',
-			array( $this, 'callback_action_flush_news_sitemap_cache' ),
-			10
+			'transition_post_status',
+			array( $this, 'callback_action_news_publication_changed' ),
+			10,
+			3
 		);
 
 		// In case we need to purge all sitemaps, we do this.
@@ -186,8 +187,19 @@ class Jetpack_Sitemap_Manager {
 			return;
 		}
 
+		global $wp_rewrite;
+
+		$target  = jetpack_sitemap_uri();
+		$request = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
 		$this->prevent_caching();
-		wp_safe_redirect( jetpack_sitemap_uri(), 301, 'Jetpack' );
+
+		// Core also maps /sitemap.xml to sitemap=index, so redirecting it would loop. Let core render its index instead.
+		if ( $wp_rewrite->using_permalinks() && wp_parse_url( $target, PHP_URL_PATH ) === explode( '?', $request, 2 )[0] ) {
+			remove_action( 'template_redirect', 'redirect_canonical' );
+			return;
+		}
+
+		wp_safe_redirect( $target, 301, 'Jetpack' );
 		exit;
 	}
 
@@ -369,7 +381,6 @@ class Jetpack_Sitemap_Manager {
 	private function prevent_caching() {
 		nocache_headers();
 		if ( function_exists( 'batcache_cancel' ) ) {
-			// @phan-suppress-next-line PhanUndeclaredFunction -- Optional Batcache API, guarded above.
 			batcache_cancel();
 		}
 	}
@@ -476,6 +487,14 @@ class Jetpack_Sitemap_Manager {
 					$xml_content_type,
 					$sitemap_content
 				);
+			}
+
+			if ( 'sitemap-labels.css' === $request['sitemap_name'] ) {
+				$this->serve_raw_and_die( 'text/css', Jetpack_Sitemap_Stylist::sitemap_labels_css() );
+			}
+
+			if ( 'sitemap.css' === $request['sitemap_name'] ) {
+				$this->serve_raw_and_die( 'text/css', Jetpack_Sitemap_Stylist::sitemap_css() );
 			}
 
 			// Catch sitemap xsl.
@@ -722,6 +741,36 @@ class Jetpack_Sitemap_Manager {
 	}
 
 	/**
+	 * Invalidate news when an included post enters, leaves, or updates publication.
+	 *
+	 * @since 16.5
+	 * @param string  $new_status New post status.
+	 * @param string  $old_status Previous post status.
+	 * @param WP_Post $post Updated post.
+	 */
+	public function callback_action_news_publication_changed( $new_status, $old_status, $post ) {
+		if ( 'publish' !== $new_status && 'publish' !== $old_status ) {
+			return;
+		}
+		/** This filter is documented in modules/sitemaps/sitemap-librarian.php. */
+		$post_types = apply_filters( 'jetpack_sitemap_news_sitemap_post_types', array( 'page', 'post' ) );
+		if ( in_array( $post->post_type, (array) $post_types, true ) ) {
+			$this->callback_action_flush_news_sitemap_cache();
+		}
+	}
+
+	/**
+	 * Invalidate news after an included published post is permanently deleted.
+	 *
+	 * @since 16.5
+	 * @param int     $post_id Deleted post ID.
+	 * @param WP_Post $post Deleted post.
+	 */
+	public function callback_action_news_post_deleted( $post_id, $post ) {
+		$this->callback_action_news_publication_changed( 'delete', $post->post_status, $post );
+	}
+
+	/**
 	 * Callback to delete the news sitemap cache.
 	 *
 	 * @access public
@@ -729,6 +778,7 @@ class Jetpack_Sitemap_Manager {
 	 */
 	public function callback_action_flush_news_sitemap_cache() {
 		delete_transient( 'jetpack_news_sitemap_xml' );
+		delete_transient( 'jetpack_news_sitemap_xml_v2' );
 	}
 
 	/**

@@ -79,8 +79,8 @@ export const LockedBuckets: Story = {
 			lockedOptions={ [ 'week', 'month' ] }
 			lockUpsell={ {
 				description: 'Group your charts by week, month, quarter or year.',
-				supportUrl: '',
-				upgradeUrl: 'https://wordpress.com/plans',
+				linkUrl: '',
+				action: { label: 'Upgrade', url: 'https://wordpress.com/plans' },
 			} }
 			initialValue="day"
 		/>

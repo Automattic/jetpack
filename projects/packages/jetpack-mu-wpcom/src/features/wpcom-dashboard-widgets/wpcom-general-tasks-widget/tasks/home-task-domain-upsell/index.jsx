@@ -1,12 +1,13 @@
-import apiFetch from '@wordpress/api-fetch';
-import { useState, useEffect, createInterpolateElement } from '@wordpress/element';
+import { useState, useEffect, useRef, createInterpolateElement } from '@wordpress/element';
 import { __, isRTL, sprintf } from '@wordpress/i18n';
 import { addQueryArgs } from '@wordpress/url';
 
-export default ( { siteDomain, sitePlan } ) => {
-	const [ domains, setDomains ] = useState( [] );
+export default ( { siteDomain, sitePlan, domainUpsellImg } ) => {
+	const ref = useRef( null );
+	const [ domains, setDomains ] = useState( null );
 	useEffect( () => {
-		const path = addQueryArgs( `/rest/v1.1/domains/suggestions`, {
+		// The endpoint needs no login and allows any origin, so this works on Simple and Atomic alike.
+		const url = addQueryArgs( 'https://public-api.wordpress.com/rest/v1.1/domains/suggestions', {
 			query: siteDomain.split( '.' )[ 0 ],
 			quantity: 1,
 			vendor: 'domain-upsell',
@@ -14,21 +15,33 @@ export default ( { siteDomain, sitePlan } ) => {
 			include_dotblogsubdomain: false,
 			include_wordpressdotcom: false,
 		} );
-		apiFetch( { path, global: true } ).then( setDomains );
+		fetch( url )
+			.then( response => ( response.ok ? response.json() : [] ) )
+			.then( suggestions => setDomains( Array.isArray( suggestions ) ? suggestions : [] ) )
+			.catch( () => setDomains( [] ) );
 	}, [ siteDomain ] );
 
-	if ( domains.length === 0 ) {
-		return null;
+	// With nothing to suggest, an empty "Suggestions" box would be worse than none.
+	useEffect( () => {
+		const postbox = ref.current?.closest( '.postbox' );
+		if ( domains?.length === 0 && postbox ) {
+			postbox.hidden = true;
+		}
+	}, [ domains ] );
+
+	if ( ! domains?.length ) {
+		return <div ref={ ref } />;
 	}
 
 	const domain = domains[ 0 ].domain_name;
 	const cart = [ `domain_reg:${ domain }` ];
 
-	if ( ! sitePlan || sitePlan.product_slug.includes( 'monthly' ) ) {
+	// Only free sites get a plan too: the cart refuses one below the site's current plan.
+	if ( ! sitePlan ) {
 		cart.push( 'personal' );
 	}
 
-	const getLink = `http://wordpress.com/checkout/${ siteDomain }/${ cart.join( ',' ) }`;
+	const getLink = `https://wordpress.com/checkout/${ siteDomain }/${ cart.join( ',' ) }`;
 	const searchLink = addQueryArgs( 'https://wordpress.com/setup/domain-and-plan', {
 		siteSlug: siteDomain,
 	} );
@@ -73,11 +86,7 @@ export default ( { siteDomain, sitePlan } ) => {
 						{ domain }
 					</text>
 				</svg>
-				<img
-					src="https://wordpress.com/calypso/images/illustration--feature-domain-upsell-3eff1284ca73c71a3c77.svg"
-					alt={ domain }
-					style={ { width: '100%' } }
-				/>
+				<img src={ domainUpsellImg } alt={ domain } style={ { width: '100%' } } />
 			</div>
 			<div>
 				<a href={ getLink } className="button button-primary">

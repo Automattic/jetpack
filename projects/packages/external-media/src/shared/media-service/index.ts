@@ -218,9 +218,6 @@ const isInserterOpened = (): boolean => {
 };
 
 const registerInInserter = ( mediaCategoryProvider: () => object ) =>
-	// Remove as soon @types/wordpress__block-editor is up to date
-	// eslint-disable-next-line
-	// @ts-ignore
 	dispatch( 'core/block-editor' )?.registerInserterMediaCategory?.( mediaCategoryProvider() );
 
 /**
@@ -312,10 +309,15 @@ export const setGooglePhotosPickeCachedSessionId = ( sessionId: string | null ) 
 	);
 };
 
+// Google picker session ids are opaque `[A-Za-z0-9_-]` tokens; ignore anything else.
+const isValidPickerSessionId = ( sessionId: string | null ): sessionId is string =>
+	!! sessionId && /^[A-Za-z0-9_-]+$/.test( sessionId );
+
 /**
  * Get Google Photos Picker session id from cookies
- * @return {string | null} Google Photos Picker session id
+ * @return {string | null} Google Photos Picker session id, or null if missing or malformed.
  */
 export const getGooglePhotosPickerCachedSessionId = () => {
-	return wpCookies.get( GOOGLE_PHOTOS_PICKER_SESSION );
+	const sessionId = wpCookies.get( GOOGLE_PHOTOS_PICKER_SESSION );
+	return isValidPickerSessionId( sessionId ) ? sessionId : null;
 };

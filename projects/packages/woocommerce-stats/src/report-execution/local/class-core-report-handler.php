@@ -14,9 +14,9 @@ use WP_REST_Request;
 use WP_REST_Response;
 
 /**
- * Runs a core stats route in-process as the current user, so core's own capability check applies,
- * and maps its totals and intervals into `summary` and `data` rows. A subclass names the route,
- * the controller and the field map.
+ * Runs a core report route in-process as the current user, so core's own capability check applies,
+ * and maps its totals and intervals, or the rows it lists, into `summary` and `data` rows. A subclass
+ * names the route, the controller, the shape, the field map and any params a field needs.
  *
  * @internal
  *
@@ -49,6 +49,16 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 	private const MAX_INTERVALS = 500;
 
 	/**
+	 * Rows per page of a list: core builds the details of every row, so the page of its own products table.
+	 */
+	private const ROWS_PER_PAGE = 25;
+
+	/**
+	 * Most rows one request may read through for the ones `keeps_row()` keeps.
+	 */
+	private const MAX_ROWS = 500;
+
+	/**
 	 * Core REST route, such as `/wc-analytics/reports/revenue/stats`.
 	 *
 	 * @var string
@@ -70,12 +80,33 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 	protected $fields = array();
 
 	/**
+	 * Contract field => core params of its own, such as a `customer_type`. Fields with the same params share a run of the route.
+	 *
+	 * @var array<string, array<string, mixed>>
+	 */
+	protected $field_params = array();
+
+	/**
+	 * `intervals` for a stats route's totals and intervals, or `rows` for a route that lists rows, such as products.
+	 *
+	 * @var string
+	 */
+	protected $shape = 'intervals';
+
+	/**
+	 * Core params every run sends, such as the order of a list's rows.
+	 *
+	 * @var array<string, mixed>
+	 */
+	protected $core_params = array();
+
+	/**
 	 * {@inheritDoc}
 	 */
 	public function get_capability() {
 		return array(
 			'fields' => array_keys( $this->fields ),
-			'params' => array( 'from', 'to', 'interval', 'date_type' ),
+			'params' => array( 'from', 'to', $this->get_size_param(), 'date_type' ),
 		);
 	}
 
@@ -85,9 +116,9 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 	 * @param Report_Request $request The request.
 	 */
 	public function supports( Report_Request $request ) {
-		$query = self::to_core_query( $request );
-		if ( is_wp_error( $query ) ) {
-			return $query;
+		$query = self::to_core_query( $request, $this->get_size_param() );
+		if ( is_wp_error( $query ) || 'rows' === $this->shape ) {
+			return is_wp_error( $query ) ? $query : true;
 		}
 
 		$count = self::count_intervals( $query['after'], $query['before'], $query['interval'] );
@@ -106,7 +137,10 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 		return new WP_Error(
 			'local_unavailable',
 			__( 'This version of WooCommerce does not provide this report.', 'jetpack-woocommerce-stats-pkg' ),
-			array( 'status' => 503 )
+			array(
+				'status'  => 503,
+				'refusal' => Report_Refusal::SOURCE,
+			)
 		);
 	}
 
@@ -116,7 +150,7 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 	 * @param Report_Request $request The request.
 	 */
 	public function run( Report_Request $request ) {
-		$query = self::to_core_query( $request );
+		$query = self::to_core_query( $request, $this->get_size_param() );
 		if ( is_wp_error( $query ) ) {
 			return $query;
 		}
@@ -125,7 +159,7 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 		$query  = array(
 			'after'  => $bounds['after']->format( 'c' ),
 			'before' => $bounds['before']->format( 'c' ),
-		) + $query + array(
+		) + $query + $this->core_params + array(
 			'orderby'  => 'date',
 			'order'    => 'asc',
 			'per_page' => self::PER_PAGE,
@@ -133,7 +167,153 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 		if ( $request->force_refresh ) {
 			$query['force_cache_refresh'] = true;
 		}
+		if ( 'rows' === $this->shape ) {
+			return $this->run_rows( $request, $query );
+		}
 
+		$summary = array();
+		$rows    = array();
+		foreach ( $this->get_runs( $request->get_requested_fields() ) as $run ) {
+			$report = $this->fetch_report( $run['params'] + $query );
+			if ( is_wp_error( $report ) ) {
+				return $report;
+			}
+
+			$summary += self::map_fields( $report['totals'], $run['fields'] );
+			foreach ( $report['intervals'] as $interval ) {
+				// By id, not position: core can list the repeated hour of a clock change once in one run and twice in another.
+				$id          = $interval['interval'];
+				$rows[ $id ] = ( $rows[ $id ] ?? array(
+					'time_interval' => $id,
+					'date_start'    => self::to_site_iso( $interval['date_start'] ),
+					'date_end'      => self::to_site_iso( $interval['date_end'] ),
+				) ) + self::map_fields( $interval['subtotals'] ?? array(), $run['fields'] );
+			}
+		}
+
+		return array(
+			'data'    => array(
+				'summary' => $summary + array(
+					'date_start' => $query['after'],
+					'date_end'   => $query['before'],
+				),
+				'data'    => array_values( $rows ),
+			),
+			'status'  => 200,
+			'headers' => array(),
+		);
+	}
+
+	/**
+	 * Whether a row of a list route belongs in the answer, for a filter core can't apply.
+	 *
+	 * @param array          $row     A core row.
+	 * @param Report_Request $request The request.
+	 * @return bool
+	 */
+	protected function keeps_row( array $row, Report_Request $request ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable -- A subclass reads them.
+		return true;
+	}
+
+	/**
+	 * The rows of a list route in core's order, the first `limit` that `keeps_row()` keeps, with the dates as summary.
+	 *
+	 * @param Report_Request $request The request.
+	 * @param array          $query   Query params, with the `limit` and without the page.
+	 * @return array|WP_Error
+	 */
+	private function run_rows( Report_Request $request, array $query ) {
+		$limit = $query['limit'];
+		unset( $query['limit'] );
+		$query['per_page'] = self::ROWS_PER_PAGE;
+
+		$rows = array();
+		$page = 1;
+		do {
+			$response = $this->core_request( $query + array( 'page' => $page ) );
+			if ( is_wp_error( $response ) ) {
+				return $response;
+			}
+
+			foreach ( self::to_array( $response->get_data() ) as $row ) {
+				if ( count( $rows ) < $limit && $this->keeps_row( (array) $row, $request ) ) {
+					$rows[] = self::map_fields( (array) ( $row['extended_info'] ?? array() ) + (array) $row, $this->fields );
+				}
+			}
+			$pages = (int) ( $response->get_headers()['X-WP-TotalPages'] ?? 1 );
+			$more  = count( $rows ) < $limit && ++$page <= $pages;
+		} while ( $more && $page <= intdiv( self::MAX_ROWS, self::ROWS_PER_PAGE ) );
+
+		// Rows left unread could rank among the ones kept, so a short list would be wrong.
+		if ( $more ) {
+			return new WP_Error(
+				'unsupported_parameter',
+				/* translators: %d: the most rows read. */
+				sprintf( __( 'This filter keeps too few of the first %d rows. Pick a shorter range.', 'jetpack-woocommerce-stats-pkg' ), self::MAX_ROWS ),
+				array(
+					'status'  => 422,
+					'refusal' => Report_Refusal::SOURCE,
+				)
+			);
+		}
+
+		return array(
+			'data'    => array(
+				'summary' => array(
+					'date_start' => $query['after'],
+					'date_end'   => $query['before'],
+				),
+				'data'    => $rows,
+			),
+			'status'  => 200,
+			'headers' => array(),
+		);
+	}
+
+	/**
+	 * The param that sizes the answer: the interval of a stats route, or the most rows a list returns.
+	 *
+	 * @return string `interval` or `limit`.
+	 */
+	private function get_size_param() {
+		return 'rows' === $this->shape ? 'limit' : 'interval';
+	}
+
+	/**
+	 * The runs of the core route that the requested fields need, each with every field it can produce.
+	 *
+	 * @param string[] $requested Contract fields asked for.
+	 * @return array<string, array{params: array<string, mixed>, fields: array<string, string|string[]>}>
+	 */
+	private function get_runs( array $requested ) {
+		$runs = array();
+		foreach ( $this->fields as $field => $source ) {
+			$params = $this->field_params[ $field ] ?? array();
+			$key    = (string) wp_json_encode( $params, JSON_UNESCAPED_SLASHES );
+
+			$runs[ $key ] ??= array(
+				'params' => $params,
+				'fields' => array(),
+			);
+
+			$runs[ $key ]['fields'][ $field ] = $source;
+		}
+
+		return array_filter(
+			$runs,
+			static function ( $run ) use ( $requested ) {
+				return (bool) array_intersect( $requested, array_keys( $run['fields'] ) );
+			}
+		);
+	}
+
+	/**
+	 * Run the core route page by page.
+	 *
+	 * @param array $query Query params, without the page.
+	 * @return array{totals: array, intervals: array[]}|WP_Error
+	 */
+	private function fetch_report( array $query ) {
 		$totals    = null;
 		$intervals = array();
 		$page      = 1;
@@ -153,37 +333,22 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 			}
 		} while ( ++$page <= $pages );
 
-		$data = array();
-		foreach ( $intervals as $interval ) {
-			$data[] = array(
-				'time_interval' => $interval['interval'],
-				'date_start'    => self::to_site_iso( $interval['date_start'] ),
-				'date_end'      => self::to_site_iso( $interval['date_end'] ),
-			) + $this->map_fields( $interval['subtotals'] ?? array() );
-		}
-
 		return array(
-			'data'    => array(
-				'summary' => $this->map_fields( $totals ) + array(
-					'date_start' => $query['after'],
-					'date_end'   => $query['before'],
-				),
-				'data'    => $data,
-			),
-			'status'  => 200,
-			'headers' => array(),
+			'totals'    => $totals,
+			'intervals' => $intervals,
 		);
 	}
 
 	/**
-	 * The request's range, interval and date type as core's params, the bounds as instants in the store's zone.
+	 * The request's range, size and date type as core's params, the bounds as instants in the store's zone.
 	 *
 	 * @param Report_Request $request The request.
-	 * @return array|WP_Error `after`, `before`, `interval` and `date_type`, or a 400.
+	 * @param string         $size    `interval`, or `limit` for a list.
+	 * @return array|WP_Error `after`, `before`, the size and `date_type`, or a 400.
 	 */
-	private static function to_core_query( Report_Request $request ) {
+	protected static function to_core_query( Report_Request $request, $size ) {
 		$params = $request->params;
-		foreach ( array( 'from', 'to', 'interval' ) as $name ) {
+		foreach ( array( 'from', 'to', $size ) as $name ) {
 			if ( ! isset( $params[ $name ] ) ) {
 				return new WP_Error(
 					'missing_parameter',
@@ -198,7 +363,7 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 		$values    = array(
 			'from'      => self::to_bound( $params['from'], '00:00:00' ),
 			'to'        => self::to_bound( $params['to'], '23:59:59' ),
-			'interval'  => in_array( $params['interval'], self::INTERVALS, true ) ? $params['interval'] : null,
+			$size       => 'limit' === $size ? self::to_limit( $params['limit'] ) : ( in_array( $params['interval'], self::INTERVALS, true ) ? $params['interval'] : null ),
 			'date_type' => null === $date_type ? self::get_store_date_type() : ( is_string( $date_type ) ? self::DATE_TYPES[ $date_type ] ?? null : null ),
 		);
 		$invalid   = array_search( null, $values, true );
@@ -214,9 +379,27 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 		return array(
 			'after'     => $values['from'],
 			'before'    => $values['to'],
-			'interval'  => $values['interval'],
+			$size       => $values[ $size ],
 			'date_type' => $values['date_type'],
 		);
+	}
+
+	/**
+	 * A list's `limit` as a count of rows, up to one page of core's.
+	 *
+	 * @param mixed $limit The param.
+	 * @return int|null Null when it isn't a count from 1 to `PER_PAGE`.
+	 */
+	private static function to_limit( $limit ) {
+		$options = array(
+			'options' => array(
+				'min_range' => 1,
+				'max_range' => self::PER_PAGE,
+			),
+			'flags'   => FILTER_NULL_ON_FAILURE,
+		);
+
+		return filter_var( $limit, FILTER_VALIDATE_INT, $options );
 	}
 
 	/**
@@ -268,20 +451,22 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 	/**
 	 * A core row in contract fields, as the strings WordPress.com sends. A field core lacks stays absent.
 	 *
-	 * @param array $row Core totals or interval subtotals.
+	 * @param array                          $row    Core totals or interval subtotals.
+	 * @param array<string, string|string[]> $fields The fields to map, as in `$fields`.
 	 * @return array
 	 */
-	private function map_fields( array $row ) {
+	private static function map_fields( array $row, array $fields ) {
 		$mapped = array();
-		foreach ( $this->fields as $field => $source ) {
+		foreach ( $fields as $field => $source ) {
 			list( $core_field, $count_field ) = (array) $source + array( 1 => null );
 			if ( ! array_key_exists( $core_field, $row ) ) {
 				continue;
 			}
 
 			// Core casts an average over no orders to 0; WordPress.com sends null.
-			$empty            = null === $row[ $core_field ] || ( null !== $count_field && empty( $row[ $count_field ] ) );
-			$mapped[ $field ] = $empty ? null : (string) wp_json_encode( $row[ $core_field ], JSON_UNESCAPED_SLASHES );
+			$value            = $row[ $core_field ];
+			$empty            = null === $value || ( null !== $count_field && empty( $row[ $count_field ] ) );
+			$mapped[ $field ] = $empty ? null : ( is_string( $value ) ? $value : (string) wp_json_encode( $value, JSON_UNESCAPED_SLASHES ) );
 		}
 
 		return $mapped;
@@ -331,7 +516,10 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 			'too_many_intervals',
 			/* translators: %d: the most intervals allowed. */
 			sprintf( __( 'This range needs more than %d intervals. Pick a shorter range or a larger interval.', 'jetpack-woocommerce-stats-pkg' ), self::MAX_INTERVALS ),
-			array( 'status' => 422 )
+			array(
+				'status'  => 422,
+				'refusal' => Report_Refusal::SOURCE,
+			)
 		);
 	}
 
@@ -354,21 +542,33 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 	private function core_request( array $query ) {
 		$request = new WP_REST_Request( 'GET', $this->core_route );
 		$request->set_query_params( $query );
-		$response = rest_do_request( $request );
 
-		if ( ! $response->is_error() ) {
-			return $response;
+		// Core's orders/stats route drops `date_type`, though its data store applies it; the revenue route passes it on.
+		$set_date_type = static function ( $args ) use ( $query ) {
+			return is_array( $args ) ? array( 'date_type' => $query['date_type'] ) + $args : $args;
+		};
+		add_filter( 'woocommerce_analytics_orders_stats_query_args', $set_date_type );
+		try {
+			$response = rest_do_request( $request );
+			if ( ! $response->is_error() ) {
+				return $response;
+			}
+
+			$error = $response->as_error();
+			if ( 404 === $response->get_status() && 'rest_no_route' === $error->get_error_code() ) {
+				return new WP_Error(
+					'local_unavailable',
+					__( 'WooCommerce does not serve this report on this site.', 'jetpack-woocommerce-stats-pkg' ),
+					array(
+						'status'  => 503,
+						'refusal' => Report_Refusal::SOURCE,
+					)
+				);
+			}
+
+			return $error;
+		} finally {
+			remove_filter( 'woocommerce_analytics_orders_stats_query_args', $set_date_type );
 		}
-
-		$error = $response->as_error();
-		if ( 404 === $response->get_status() && 'rest_no_route' === $error->get_error_code() ) {
-			return new WP_Error(
-				'local_unavailable',
-				__( 'WooCommerce does not serve this report on this site.', 'jetpack-woocommerce-stats-pkg' ),
-				array( 'status' => 503 )
-			);
-		}
-
-		return $error;
 	}
 }

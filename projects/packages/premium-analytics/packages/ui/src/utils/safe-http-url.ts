@@ -3,9 +3,8 @@
  *
  * @param url                   - The candidate URL.
  * @param options               - Guard options.
- * @param options.allowRelative - Also accept a root-relative path. Only the file-download
- *                              sinks need it: the endpoint falls back to a root-relative
- *                              `relative_url` when it omits `download_url`.
+ * @param options.allowRelative - Also accept a root-relative path, for an endpoint that returns
+ *                              paths on the site itself rather than whole addresses.
  * @return The safe URL, otherwise null.
  */
 export function safeHttpUrl(

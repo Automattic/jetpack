@@ -25,7 +25,7 @@ jest.unstable_mockModule( '@automattic/jetpack-script-data', () => ( {
 // ./component.tsx seeds the owner.
 window.JP_CONNECTION_INITIAL_STATE = {
 	userConnectionData: {
-		currentUser: { isMaster: false, permissions: { manage_options: false } },
+		currentUser: { isConnected: true, isMaster: false, permissions: { manage_options: false } },
 	},
 } as typeof window.JP_CONNECTION_INITIAL_STATE;
 
@@ -38,15 +38,6 @@ describe( 'ManageConnectionDialog, for a non-owner', () => {
 		isOpen: true,
 		onClose: jest.fn(),
 		onUnlinked: jest.fn(),
-		connectedUser: {
-			currentUser: {
-				id: 2,
-				username: 'editor',
-				isConnected: true,
-				isMaster: false,
-				permissions: { manage_options: false },
-			},
-		},
 	};
 
 	beforeEach( () => {

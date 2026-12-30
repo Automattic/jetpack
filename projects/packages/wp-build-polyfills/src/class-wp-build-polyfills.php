@@ -224,7 +224,7 @@ class WP_Build_Polyfills {
 	/**
 	 * Add the site-data request used by WordPress 7.1.
 	 *
-	 * @since $$next-version$$
+	 * @since 0.8.0
 	 * @param array $paths REST API paths to preload.
 	 * @return array REST API paths to preload.
 	 */

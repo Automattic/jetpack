@@ -434,15 +434,16 @@ class Block_Editor {
 	 * @param array     $blocks Parsed blocks.
 	 * @param bool|null $render Null while saving; at render, whether embeds and images may draw.
 	 * @param int       $images Images kept so far.
+	 * @param int       $embeds Embeds kept so far.
 	 * @return array
 	 */
-	private static function allowed( array $blocks, $render = null, &$images = 0 ) {
+	private static function allowed( array $blocks, $render = null, &$images = 0, &$embeds = 0 ) {
 		$kept = array();
 
 		foreach ( $blocks as $block ) {
 			// Verbum's editor also offered captions on both; this one keeps their text.
 			if ( 'core/image' === $block['blockName'] || 'core/embed' === $block['blockName'] ) {
-				$media = 'core/embed' === $block['blockName'] ? Embeds::block( $block, $render ) : Images::block( $block, $render, $images );
+				$media = 'core/embed' === $block['blockName'] ? Embeds::block( $block, $render, $embeds ) : Images::block( $block, $render, $images );
 
 				if ( $media ) {
 					$kept[] = $media;
@@ -490,7 +491,7 @@ class Block_Editor {
 				}
 
 				// An image or embed in a quote can come back as more than one block.
-				foreach ( self::allowed( array( array_shift( $inner ) ), $render, $images ) as $child ) {
+				foreach ( self::allowed( array( array_shift( $inner ) ), $render, $images, $embeds ) as $child ) {
 					$block['innerBlocks'][]  = $child;
 					$block['innerContent'][] = null;
 				}

@@ -10,6 +10,7 @@ import {
 	sanitizeStatsSearchTermsResponse,
 	sanitizeStatsSingleVideoResponse,
 	sanitizeStatsTagsResponse,
+	sanitizeStatsTopAiUrlsResponse,
 	sanitizeStatsTopAuthorsResponse,
 	sanitizeStatsTopPostsResponse,
 	sanitizeStatsUtmResponse,
@@ -212,6 +213,12 @@ const CASES: Array< [ string, () => unknown ] > = [
 					DAY_QUERY
 				)
 			),
+	],
+	[
+		'AI pages',
+		() =>
+			sanitizeStatsTopAiUrlsResponse( [ { url: '/tips/', ai_requests: 1, title: ENCODED } ] )
+				.data[ 0 ].title,
 	],
 	[
 		'post detail',

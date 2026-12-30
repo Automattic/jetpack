@@ -41,6 +41,15 @@ class Feedback {
 	public const STATUS_READ = 'closed';
 
 	/**
+	 * Comment type for notes left on a response.
+	 *
+	 * @since 8.5.0
+	 *
+	 * @var string
+	 */
+	public const NOTE_COMMENT_TYPE = 'jetpack_form_note';
+
+	/**
 	 * Meta key used to store the source post ID on feedback posts.
 	 *
 	 * @var string
@@ -217,9 +226,8 @@ class Feedback {
 	protected $fields = array();
 
 	/**
-	 * Static cache for feedback fields.
-	 *
-	 * This is used to avoid recomputing the feedback fields for the same post ID.
+	 * Feedback objects already loaded, keyed by blog ID and then post ID, since on multisite
+	 * another site can have a response with the same post ID.
 	 *
 	 * @var array
 	 */
@@ -393,13 +401,14 @@ class Feedback {
 			return null;
 		}
 
-		if ( isset( self::$feedback_fields[ $feedback_post->ID ] ) ) {
-			return self::$feedback_fields[ $feedback_post->ID ];
+		$blog_id = get_current_blog_id();
+		if ( isset( self::$feedback_fields[ $blog_id ][ $feedback_post->ID ] ) ) {
+			return self::$feedback_fields[ $blog_id ][ $feedback_post->ID ];
 		}
 
 		$instance = new self();
 		$instance->load_from_post( $feedback_post );
-		self::$feedback_fields[ $feedback_post->ID ] = $instance;
+		self::$feedback_fields[ $blog_id ][ $feedback_post->ID ] = $instance;
 		return $instance;
 	}
 
@@ -1763,7 +1772,30 @@ class Feedback {
 		 * recommends JSON_UNESCAPED_SLASHES alone for database-field writes. That
 		 * guidance assumes the write is not KSES-filtered; this one is.
 		 */
-		return addslashes( wp_json_encode( $fields_to_serialize, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG ) );
+		$json = (string) wp_json_encode( $fields_to_serialize, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG );
+
+		return addslashes( self::escape_brackets_in_json_strings( $json ) );
+	}
+
+	/**
+	 * Escape `[` inside JSON string values as a JSON unicode escape, so no stored value reads as a shortcode if post_content is ever rendered.
+	 *
+	 * Structural array brackets sit outside strings and are left alone; json_decode() restores the original values.
+	 *
+	 * @param string $json Encoded JSON.
+	 * @return string
+	 */
+	private static function escape_brackets_in_json_strings( $json ) {
+		$escaped_bracket = sprintf( '\u%04X', ord( '[' ) );
+		$escaped         = preg_replace_callback(
+			'/"[^"\\\\]*+(?:\\\\.[^"\\\\]*+)*+"/',
+			static function ( $matches ) use ( $escaped_bracket ) {
+				return str_replace( '[', $escaped_bracket, $matches[0] );
+			},
+			$json
+		);
+
+		return $escaped ?? $json;
 	}
 
 	/**

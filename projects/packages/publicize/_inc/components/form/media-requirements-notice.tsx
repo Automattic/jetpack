@@ -4,7 +4,7 @@ import { useSelect } from '@wordpress/data';
 import { Fragment, useMemo } from '@wordpress/element';
 import { __, _x } from '@wordpress/i18n';
 import { Link } from '@wordpress/ui';
-import { getErrorLabel } from '../../hooks/use-media-restrictions/constants';
+import { getErrorHelp, getErrorLabel } from '../../hooks/use-media-restrictions/constants';
 import { ValidationErrors } from '../../hooks/use-media-restrictions/types';
 import { store as socialStore } from '../../social-store';
 import { useServiceLabel } from '../services/use-service-label';
@@ -86,6 +86,10 @@ export const MediaRequirementsNotice: FC< MediaRequirementsNoticeProps > = ( {
 					);
 				} ) }
 			</ul>
+			{ Object.keys( errorTypesToServicesMap ).map( errorType => {
+				const help = getErrorHelp( errorType );
+				return help ? <p key={ errorType }>{ help }</p> : null;
+			} ) }
 			<Link openInNewTab href={ getRedirectUrl( 'jetpack-social-media-support-information' ) }>
 				{ __( 'Troubleshooting tips', 'jetpack-publicize-pkg' ) }
 			</Link>

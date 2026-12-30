@@ -19,6 +19,7 @@ use Automattic\Jetpack\Sync\Modules;
 use Automattic\Jetpack\Sync\Queue;
 use Automattic\Jetpack\Sync\Settings;
 use Automattic\Jetpack\Waf\Brute_Force_Protection\Brute_Force_Protection_Shared_Functions;
+use Automattic\Jetpack\Waf\Waf_Multisite;
 
 if ( ! class_exists( 'WP_CLI_Command' ) ) {
 	return;
@@ -675,6 +676,10 @@ class Jetpack_CLI extends WP_CLI_Command {
 		}
 		switch ( $action ) {
 			case 'allow':
+				if ( class_exists( Waf_Multisite::class ) && Waf_Multisite::is_shared() && get_current_blog_id() !== (int) get_main_site_id() ) {
+					WP_CLI::error( Waf_Multisite::get_site_error() );
+				}
+
 				$allow  = array();
 				$new_ip = $args[1];
 
@@ -734,8 +739,11 @@ class Jetpack_CLI extends WP_CLI_Command {
 				 */
 				if ( isset( $args[1] ) && 'clear' === $args[1] ) {
 					if ( ! empty( $allow ) ) {
-						$allow = array();
-						Brute_Force_Protection_Shared_Functions::save_allow_list( $allow ); // @todo Need to update function name in the Protect module.
+						$allow  = array();
+						$result = Brute_Force_Protection_Shared_Functions::save_allow_list( $allow ); // @todo Need to update function name in the Protect module.
+						if ( is_wp_error( $result ) ) {
+							WP_CLI::error( $result );
+						}
 						WP_CLI::success( __( 'Cleared all IPs from the always allow list.', 'jetpack' ) );
 					} else {
 						WP_CLI::line( __( 'Always allow list is empty.', 'jetpack' ) );
@@ -1189,16 +1197,20 @@ class Jetpack_CLI extends WP_CLI_Command {
 	 *
 	 * @synopsis <token_json> [--partner_tracking_id=<partner_tracking_id>]
 	 *
+	 * @deprecated 16.6 Use tools/partner-cancel.sh from the Jetpack repository, which keeps the partner token out of WordPress.
+	 *
 	 * @param array $args Positional args.
 	 * @param array $named_args Named args.
 	 */
 	public function partner_cancel( $args, $named_args ) {
+		_deprecated_function( __METHOD__, 'jetpack-16.6' );
+		$this->warn_partner_command_deprecated( 'partner-cancel.sh' );
+
 		list( $token_json ) = $args;
 
 		$token = $token_json ? json_decode( $token_json ) : null;
 		if ( ! $token ) {
-			/* translators: %s is the invalid JSON string */
-			$this->partner_provision_error( new WP_Error( 'missing_access_token', sprintf( __( 'Invalid token JSON: %s', 'jetpack' ), $token_json ) ) );
+			$this->partner_provision_error( new WP_Error( 'missing_access_token', __( 'Invalid token JSON.', 'jetpack' ) ) );
 		}
 
 		if ( isset( $token->error ) ) {
@@ -1282,16 +1294,20 @@ class Jetpack_CLI extends WP_CLI_Command {
 	 *
 	 * @synopsis <token_json> [--wpcom_user_id=<user_id>] [--plan=<plan_name>] [--force_register=<register>] [--force_connect=<force_connect>] [--home_url=<home_url>] [--site_url=<site_url>] [--wpcom_user_email=<wpcom_user_email>] [--partner_tracking_id=<partner_tracking_id>]
 	 *
+	 * @deprecated 16.6 Use tools/partner-provision.sh from the Jetpack repository, which keeps the partner token out of WordPress.
+	 *
 	 * @param array $args Positional args.
 	 * @param array $named_args Named args.
 	 */
 	public function partner_provision( $args, $named_args ) {
+		_deprecated_function( __METHOD__, 'jetpack-16.6' );
+		$this->warn_partner_command_deprecated( 'partner-provision.sh' );
+
 		list( $token_json ) = $args;
 
 		$token = $token_json ? json_decode( $token_json ) : null;
 		if ( ! $token ) {
-			/* translators: %s is the invalid JSON string */
-			$this->partner_provision_error( new WP_Error( 'missing_access_token', sprintf( __( 'Invalid token JSON: %s', 'jetpack' ), $token_json ) ) );
+			$this->partner_provision_error( new WP_Error( 'missing_access_token', __( 'Invalid token JSON.', 'jetpack' ) ) );
 		}
 
 		if ( isset( $token->error ) ) {
@@ -1305,6 +1321,7 @@ class Jetpack_CLI extends WP_CLI_Command {
 
 		require_once JETPACK__PLUGIN_DIR . '_inc/class.jetpack-provision.php';
 
+		// @phan-suppress-next-line PhanDeprecatedFunction -- Both are deprecated together.
 		$body_json = Jetpack_Provision::partner_provision( $token->access_token, $named_args );
 
 		if ( is_wp_error( $body_json ) ) {
@@ -1371,6 +1388,7 @@ class Jetpack_CLI extends WP_CLI_Command {
 
 			// Clear sitemap-related transients
 			delete_transient( 'jetpack_news_sitemap_xml' );
+			delete_transient( 'jetpack_news_sitemap_xml_v2' );
 			delete_transient( 'jetpack-sitemap-state-lock' );
 			WP_CLI::success( __( 'Purged all sitemap data and cleared sitemap transients.', 'jetpack' ) );
 		}
@@ -1438,7 +1456,7 @@ class Jetpack_CLI extends WP_CLI_Command {
 
 		( new Tokens() )->update_user_token( $current_user_id, sprintf( '%s.%d', $named_args['token'], $current_user_id ), $is_connection_owner );
 
-		WP_CLI::log( wp_json_encode( $named_args, JSON_UNESCAPED_SLASHES ) );
+		WP_CLI::log( wp_json_encode( array( 'token' => '[redacted]' ) + $named_args, JSON_UNESCAPED_SLASHES ) );
 
 		if ( $is_connection_owner ) {
 			/**
@@ -1953,6 +1971,21 @@ class Jetpack_CLI extends WP_CLI_Command {
 	private function get_api_host() {
 		$env_api_host = getenv( 'JETPACK_START_API_HOST', true );
 		return $env_api_host ? 'https://' . $env_api_host : JETPACK__WPCOM_JSON_API_BASE;
+	}
+
+	/**
+	 * Warn that a command taking the partner token is deprecated. Warnings go to stderr, so the JSON output stays valid.
+	 *
+	 * @param string $script Script that replaces the command.
+	 */
+	private function warn_partner_command_deprecated( $script ) {
+		WP_CLI::warning(
+			sprintf(
+				/* translators: %s is the name of a script */
+				__( 'This command is deprecated and will be removed. Any code running on this site can read the partner token passed to it. Use %s from the Jetpack repository instead.', 'jetpack' ),
+				$script
+			)
+		);
 	}
 
 	/**

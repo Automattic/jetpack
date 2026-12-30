@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Commerce: Keep Activity Log and Monetize on for new stores, by updating wc-calypso-bridge to 2.11.12.

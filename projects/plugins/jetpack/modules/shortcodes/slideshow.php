@@ -279,7 +279,7 @@ class Jetpack_Slideshow_Shortcode {
 			'jetpack-slideshow',
 			Assets::get_file_url_for_environment( '_inc/build/shortcodes/js/slideshow-shortcode.min.js', 'modules/shortcodes/js/slideshow-shortcode.js' ),
 			array( 'jquery', 'jetpack-shortcode-deps' ),
-			'20260915',
+			'20261219',
 			true
 		);
 		wp_enqueue_style(

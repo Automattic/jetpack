@@ -5,6 +5,7 @@
 
 use Automattic\Jetpack\Admin_UI\Admin_Menu;
 use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Scan;
 use Automattic\Jetpack\Redirect;
 use Automattic\Jetpack\Status\Cache;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -40,11 +41,13 @@ class Jetpack_Security_Menu_Matrix_Test extends WP_UnitTestCase {
 		Jetpack_Options::update_option( 'blog_token', 'asdasd.123123' );
 		Jetpack_Options::update_option( 'user_tokens', array( $user_id => "honey.badger.$user_id" ) );
 
-		// The Protect page is being built behind this flag, which is removed when it ships.
-		add_filter( 'jetpack_feature_flag_enabled_jetpack-protect-dashboard', '__return_true' );
-
 		// The wpcomsh run loads jetpack-mu-wpcom, which would drop the module, since the test site's plan has no Scan.
 		remove_filter( 'jetpack_get_available_modules', array( 'Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Scan', 'filter_available_modules' ) );
+
+		// It also registers its Protect upgrade page wherever the Protect page is off.
+		if ( class_exists( WPCOM_Scan::class ) ) {
+			remove_action( 'admin_menu', array( WPCOM_Scan::class, 'register_page' ), WPCOM_Scan::REGISTER_PRIORITY );
+		}
 	}
 
 	/**

@@ -109,17 +109,17 @@ const defaultPostData = {
 	url: 'https://example.com/post',
 	image: 'https://example.com/image.jpg',
 	excerpt: 'Test excerpt',
+	isManualExcerpt: true,
 	media: [],
 	message: '',
 };
 
 /**
  * Mock the chained useSelect calls inside the hook so each one returns its expected
- * shape: postId, featuredImageId, messageTemplate, then the rendered slice.
+ * shape: postId, featuredImageId, legacy source, then the rendered slice.
  *
  * @param opts                   - Per-test overrides.
  * @param opts.postId            - Post id returned to the editor-store useSelect.
- * @param opts.messageTemplate   - Saved site message template.
  * @param opts.legacySource      - Exact fallback body source for feature-off previews.
  * @param opts.rendered          - String returned for the rendered slice, or null to signal "no slice yet".
  * @param opts.hyperlinks        - Source-aware hyperlinks returned with the rendered message.
@@ -128,7 +128,6 @@ const defaultPostData = {
 function mockSelectCalls(
 	opts: {
 		postId?: number;
-		messageTemplate?: string;
 		legacySource?: string;
 		rendered?: string | null;
 		hyperlinks?: Array< { text: string; href: string; occurrence?: number } >;
@@ -137,7 +136,6 @@ function mockSelectCalls(
 ) {
 	const {
 		postId = 42,
-		messageTemplate = '',
 		legacySource = '',
 		rendered = null,
 		hyperlinks = [],
@@ -146,7 +144,6 @@ function mockSelectCalls(
 	mockUseSelect
 		.mockReturnValueOnce( postId )
 		.mockReturnValueOnce( 0 )
-		.mockReturnValueOnce( messageTemplate )
 		.mockReturnValueOnce( legacySource )
 		.mockReturnValueOnce( { rendered, renderedHyperlinks: hyperlinks, isLoadingRendered } );
 }

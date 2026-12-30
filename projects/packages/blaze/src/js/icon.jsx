@@ -1,4 +1,4 @@
-import { SVG, Path, G } from '@wordpress/components';
+import { SVG, Path, G } from '@wordpress/primitives';
 
 /**
  * Blaze Fire Icon.

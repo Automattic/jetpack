@@ -379,6 +379,48 @@ class Connections_Post_Field_Test extends TestCase {
 	}
 
 	/**
+	 * Templates must not be returned as saved messages, or saving the post freezes them.
+	 *
+	 * @dataProvider provide_saved_connection_messages
+	 * @param string|null $saved_message Per-connection message saved on the post, if any.
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'provide_saved_connection_messages' )]
+	public function test_get_returns_only_saved_messages( $saved_message ) {
+		$this->publicize->method( 'has_paid_features' )
+			->willReturn( true );
+		$this->set_active_plan_features( array( 'social-enhanced-publishing' ) );
+		$this->set_cached_connection_with_template( 'Connection template' );
+		update_option( 'jetpack_social_message_template', 'Site template' );
+		$this->reregister_publicize_post_meta();
+		update_post_meta( $this->draft_id, Publicize_Base::POST_CUSTOMIZE_PER_NETWORK, true );
+		if ( null !== $saved_message ) {
+			update_post_meta( $this->draft_id, Publicize_Base::POST_CONNECTION_OVERRIDES, array( 'facebook-1000' => array( 'message' => $saved_message ) ) );
+		}
+
+		$request = new WP_REST_Request( 'GET', sprintf( '/wp/v2/posts/%d', $this->draft_id ) );
+		$request->set_param( 'context', 'edit' );
+		$data = $this->server->dispatch( $request )->get_data();
+
+		$connection = wp_list_filter( $data['jetpack_publicize_connections'], array( 'connection_id' => 'facebook-1000' ) );
+		$this->assertCount( 1, $connection );
+		$this->assertSame( $saved_message, ( (array) reset( $connection ) )['message'] ?? null );
+		$this->assertSame( '', $data['meta']['jetpack_publicize_message'] );
+	}
+
+	/**
+	 * Data provider for test_get_returns_only_saved_messages.
+	 *
+	 * @return array
+	 */
+	public static function provide_saved_connection_messages() {
+		return array(
+			'untouched' => array( null ),
+			'typed'     => array( 'Typed for this post' ),
+			'cleared'   => array( '' ),
+		);
+	}
+
+	/**
 	 * Test the response of a post
 	 */
 	public function test_response() {

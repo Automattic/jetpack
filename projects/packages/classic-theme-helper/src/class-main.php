@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class Main {
 
-	const PACKAGE_VERSION = '0.15.14';
+	const PACKAGE_VERSION = '0.15.20';
 
 	/**
 	 * Modules to include.

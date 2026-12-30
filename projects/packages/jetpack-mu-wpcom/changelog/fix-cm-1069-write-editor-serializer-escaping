@@ -1,0 +1,4 @@
+Significance: patch
+Type: security
+
+Write: Keep text that looks like HTML as plain text, save nested container blocks separately, and drop unsupported video embeds when saving a post.

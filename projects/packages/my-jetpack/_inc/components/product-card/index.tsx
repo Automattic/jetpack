@@ -1,7 +1,8 @@
 import { __ } from '@wordpress/i18n';
 import clsx from 'clsx';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useContext, useEffect, useId, useState } from 'react';
 import { PRODUCT_STATUSES } from '../../constants';
+import { PageViewContext } from '../../context/page-view-context';
 import { useAllProducts } from '../../data/products/use-all-products';
 import useProductsByOwnership from '../../data/products/use-products-by-ownership';
 import useAnalytics from '../../hooks/use-analytics';
@@ -13,6 +14,7 @@ import ActionButton from '../action-button';
 import SecondaryButton from '../action-button/secondary-button';
 import Card from '../card';
 import LoadingBlock from '../loading-block';
+import usePlanLock from '../product-cards-section/overview-item/use-plan-lock';
 import PriceComponent from './pricing-component';
 import RecommendationActions from './recommendation-actions';
 import Status from './status';
@@ -73,6 +75,7 @@ const ProductCard: FC< ProductCardProps > = props => {
 	let { secondaryAction } = props;
 
 	const [ isTracksFired, setIsTracksFired ] = useState( false );
+	const isPageViewRecorded = useContext( PageViewContext );
 	const {
 		data: { ownedProducts },
 	} = useProductsByOwnership();
@@ -87,6 +90,15 @@ const ProductCard: FC< ProductCardProps > = props => {
 	const isAbsent =
 		status === PRODUCT_STATUSES.ABSENT || status === PRODUCT_STATUSES.ABSENT_WITH_PLAN;
 	const isPurchaseRequired = status === PRODUCT_STATUSES.NEEDS_PLAN;
+	// The card keeps its own actions while the lock is still unknown, and swaps when it arrives.
+	const { lock: planLock } = usePlanLock( slug, __( 'Activate', 'jetpack-my-jetpack' ) );
+	// A product that needs a plan keeps the card's own offer of one.
+	const lock = isPurchaseRequired ? null : planLock;
+	const lockReasonId = useId();
+	// As ActionButton does, so a locked card's buttons are named after the product too.
+	const lockLabelledBy = ( id: string ) => `${ id } ${ getProductCardTitleId( slug ) }`;
+	const lockActionId = `${ lockReasonId }-action`;
+	const lockUpgradeId = `${ lockReasonId }-upgrade`;
 
 	const containerClassName = clsx( {
 		[ styles.plugin_absent ]: isAbsent,
@@ -109,6 +121,7 @@ const ProductCard: FC< ProductCardProps > = props => {
 			properties: { from: connectFrom },
 		},
 		from: connectFrom,
+		trackingPlacement: 'product_card',
 	} );
 	const isLoading =
 		isActionLoading || ( siteIsRegistering && status === PRODUCT_STATUSES.SITE_CONNECTION_ERROR );
@@ -153,7 +166,7 @@ const ProductCard: FC< ProductCardProps > = props => {
 	 */
 	useEffect( () => {
 		const isDataReady = ! isDataLoading && ! isAllProductsLoading;
-		const shouldTrackEvent = isDataReady && ! isTracksFired;
+		const shouldTrackEvent = isPageViewRecorded && isDataReady && ! isTracksFired;
 
 		if ( ! shouldTrackEvent ) {
 			return;
@@ -170,6 +183,7 @@ const ProductCard: FC< ProductCardProps > = props => {
 		slug,
 		status,
 		customLoadTracks,
+		isPageViewRecorded,
 		isDataLoading,
 		isAllProductsLoading,
 		isTracksFired,
@@ -227,8 +241,31 @@ const ProductCard: FC< ProductCardProps > = props => {
 						isInstallingStandalone={ false }
 						isOwned={ isOwned }
 						suppressNeedsAttention={ slug === 'protect' }
+						lockedReason={ lock?.reason }
+						id={ lockReasonId }
 					/>
-					{ admin && (
+					{ admin && lock && (
+						<div className={ styles.buttons }>
+							<SecondaryButton
+								id={ lockActionId }
+								aria-labelledby={ lockLabelledBy( lockActionId ) }
+								label={ lock.actionLabel }
+								disabled
+								aria-describedby={ lockReasonId }
+							/>
+							{ lock.upgrade && (
+								<SecondaryButton
+									id={ lockUpgradeId }
+									aria-labelledby={ lockLabelledBy( lockUpgradeId ) }
+									variant="primary"
+									label={ lock.upgrade.label }
+									href={ lock.upgrade.href }
+									onClick={ lock.upgrade.onClick }
+								/>
+							) }
+						</div>
+					) }
+					{ admin && ! lock && (
 						<div className={ clsx( styles.buttons, isForcedOff && styles[ 'is-forced-off' ] ) }>
 							{ secondaryAction && secondaryAction?.positionFirst && (
 								<SecondaryButton { ...secondaryAction } />

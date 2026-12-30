@@ -18,6 +18,7 @@ import * as React from 'react';
 /**
  * Internal dependencies
  */
+import FeedbackComments from '../../src/dashboard/components/feedback-comments';
 import PreviewFile from '../../src/dashboard/components/inspector/preview-file';
 import ResponseFieldsIterator from '../../src/dashboard/components/inspector/response-fields';
 import ResponseMeta from '../../src/dashboard/components/inspector/response-meta';
@@ -28,6 +29,7 @@ import useFormRecord from '../../src/dashboard/hooks/use-form-record.ts';
 import useMarkAsReadOnView from '../../src/dashboard/hooks/use-mark-as-read-on-view.ts';
 import { useMarkAsSpam } from '../../src/dashboard/hooks/use-mark-as-spam.ts';
 import FormsPage from '../../src/dashboard/wp-build/components/page';
+import useConfigValue from '../../src/hooks/use-config-value.ts';
 import SingleResponseBreadcrumbs from './breadcrumbs.tsx';
 import SingleResponseActions from './page-actions.tsx';
 import pickResponseRecord from './pick-record.ts';
@@ -96,6 +98,7 @@ function Stage(): React.JSX.Element {
 	const { receiveEntityRecords } = useDispatch( coreStore ) as unknown as DispatchActions;
 	const [ previewFile, setPreviewFile ] = useState< PreviewFileItem | null >( null );
 	const [ isImageLoading, setIsImageLoading ] = useState( true );
+	const isNotesEnabled = useConfigValue( 'isNotesEnabled' ) ?? false;
 
 	const responseQuery = useMemo( () => getResponseQuery( id ), [ id ] );
 
@@ -347,6 +350,8 @@ function Stage(): React.JSX.Element {
 					<ResponseMeta response={ response } />
 
 					<ResponseFieldsIterator fields={ response.fields } onFilePreview={ handleFilePreview } />
+
+					{ isNotesEnabled && <FeedbackComments key={ response.id } postId={ response.id } /> }
 				</div>
 			</div>
 

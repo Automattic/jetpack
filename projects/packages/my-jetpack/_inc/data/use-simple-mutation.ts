@@ -2,19 +2,12 @@ import { useMutation } from '@tanstack/react-query';
 import apiFetch from '@wordpress/api-fetch';
 import { addQueryArgs } from '@wordpress/url';
 import { useFetchingErrorNotice } from './notices/use-fetching-error-notice';
-import type { UseMutationOptions, UseMutateFunction } from '@tanstack/react-query';
+import type { UseMutationOptions } from '@tanstack/react-query';
 import type { APIFetchOptions } from '@wordpress/api-fetch';
 
 export type APIFetchOptionsWithQueryParams = APIFetchOptions & {
 	queryParams?: Record< string, string | Array< string > | object >;
 };
-
-export type MutateCallback = UseMutateFunction<
-	void,
-	Error,
-	APIFetchOptionsWithQueryParams | void,
-	unknown
->;
 
 /**
  * Executes a mutation with the specified parameters and options. This hook is designed
@@ -23,18 +16,21 @@ export type MutateCallback = UseMutateFunction<
  * an error notice if the mutation encounters an error.
  *
  * @template T The type of data expected to be returned by the mutation.
- * @param {object}                                                     params                - The parameters for executing the mutation.
- * @param {string}                                                     params.name           - A unique name for the mutation, used as part of the mutation key.
- * @param {APIFetchOptions}                                            params.query          - The options to be passed to the API fetch function for the mutation.
- * @param {Pick<UseMutationOptions, 'onSuccess'|'onMutate'|'onError'>} [params.options]      - Optional. Mutation options from react-query, currently supports the 'onSuccess', 'onMutate' and 'onError' options.
- * @param {string}                                                     [params.errorMessage] - Optional. A custom error message that can be displayed if the mutation fails.
+ * @param {object}                 params                - The parameters for executing the mutation.
+ * @param {string}                 params.name           - A unique name for the mutation, used as part of the mutation key.
+ * @param {APIFetchOptions}        params.query          - The options to be passed to the API fetch function for the mutation.
+ * @param {QueryParams['options']} [params.options]      - Optional. Mutation options from react-query, currently supports the 'onSuccess', 'onMutate', 'onError', 'retry' and 'retryDelay' options.
+ * @param {string}                 [params.errorMessage] - Optional. A custom error message that can be displayed if the mutation fails.
  * @return {import('@tanstack/react-query').UseMutationResult<T>} The result object from the useMutation hook, containing data and state information about the mutation (e.g., isPending, isError).
  */
 
 type QueryParams< T, E, V > = {
 	name: string;
 	query: APIFetchOptions< true >;
-	options?: Pick< UseMutationOptions< T, E, V >, 'onSuccess' | 'onMutate' | 'onError' >;
+	options?: Pick<
+		UseMutationOptions< T, E, V >,
+		'onSuccess' | 'onMutate' | 'onError' | 'retry' | 'retryDelay'
+	>;
 	errorMessage?: string;
 };
 const useSimpleMutation = <

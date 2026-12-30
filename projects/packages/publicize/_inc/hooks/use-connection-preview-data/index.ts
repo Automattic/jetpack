@@ -158,22 +158,8 @@ export function useConnectionPreviewData( connection: Connection ): ConnectionPr
 
 	const templatesEnabled = hasSocialPaidFeatures();
 	const { items, postIntent } = useRenderMessageInputs();
-	const siteMessageTemplate = useSelect(
-		select =>
-			templatesEnabled ? ( select( socialStore ).getSocialSettings().messageTemplate ?? '' ) : '',
-		[ templatesEnabled ]
-	);
-	/*
-	 * Mirror `useRenderMessageItems` exactly: in per-network mode fall back to
-	 * the saved site template (not `globalMessage`) when the connection has no
-	 * per-post override; in global mode use `globalMessage`. Keeping this
-	 * identical to the items array's rule ensures `currentRenderItem.message`
-	 * matches `baseMessage` and `isDebouncingRenderedMessage` doesn't stay
-	 * stuck true.
-	 */
-	const baseMessage = (
-		isPerNetworkMode ? ( connection.message ?? siteMessageTemplate ) : globalMessage
-	).trim();
+	// Keep identical to `useRenderMessageInputs`, or `isDebouncingRenderedMessage` stays stuck true.
+	const baseMessage = ( isPerNetworkMode ? ( connection.message ?? '' ) : globalMessage ).trim();
 	const legacyHyperlinkSource = useSelect(
 		select => {
 			if ( templatesEnabled || connection.service_name !== 'bluesky' ) {

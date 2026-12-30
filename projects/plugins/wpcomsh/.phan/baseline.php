@@ -10,11 +10,11 @@
 return [
     // # Issue statistics:
     // PhanPluginMixedKeyNoKey : 50+ occurrences
-    // PhanUndeclaredStaticMethod : 30+ occurrences
+    // PhanUndeclaredStaticMethod : 35+ occurrences
     // PhanUndeclaredClassMethod : 6 occurrences
+    // PhanTypeMismatchArgument : 5 occurrences
     // PhanTypeMismatchArgumentNullable : 5 occurrences
     // PhanUndeclaredConstant : 5 occurrences
-    // PhanTypeMismatchArgument : 4 occurrences
     // PhanTypeArraySuspiciousNullable : 3 occurrences
     // PhanDeprecatedProperty : 2 occurrences
     // PhanContextNotObject : 1 occurrence
@@ -42,6 +42,7 @@ return [
         'tests/ActivityPubTest.php' => ['PhanUndeclaredClassMethod'],
         'tests/FrontendNoticesTest.php' => ['PhanUndeclaredStaticMethod'],
         'tests/PlanNoticesTest.php' => ['PhanDeprecatedProperty', 'PhanPluginUseReturnValueInternalKnown', 'PhanUndeclaredStaticMethod'],
+        'tests/StorageNoticesTest.php' => ['PhanUndeclaredStaticMethod'],
         'tests/WpcomFeaturesTest.php' => ['PhanTypeMismatchArgument', 'PhanUndeclaredStaticMethod'],
         'tests/WpcomSitePurchaseTest.php' => ['PhanUndeclaredStaticMethod'],
         'tests/feature-manager/FeatureHookTest.php' => ['PhanUndeclaredStaticMethod'],

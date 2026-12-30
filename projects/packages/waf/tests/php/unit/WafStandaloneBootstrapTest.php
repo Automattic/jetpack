@@ -17,6 +17,7 @@ interface WafStandaloneBootstrapTest_filesystem_mock {
 	public function is_dir( $path );
 	public function mkdir( $path );
 	public function put_contents( $path, $contents );
+	public function size( $path );
 }
 
 // phpcs:ignore PEAR.NamingConventions.ValidClassName.Invalid
@@ -29,6 +30,9 @@ class WafStandaloneBootstrapTest_real_filesystem implements WafStandaloneBootstr
 	}
 	public function put_contents( $path, $contents ) {
 		return false !== file_put_contents( $path, $contents );
+	}
+	public function size( $path ) {
+		return file_exists( $path ) ? filesize( $path ) : false;
 	}
 }
 
@@ -50,7 +54,7 @@ final class WafStandaloneBootstrapTest extends PHPUnit\Framework\TestCase {
 	 */
 	protected function tearDown(): void {
 		if ( $this->content_dir ) {
-			foreach ( glob( $this->content_dir . '/jetpack-waf/{,rules/}*.php', GLOB_BRACE ) as $file ) {
+			foreach ( glob( $this->content_dir . '/jetpack-waf/{.htaccess,*.php,rules/*.php}', GLOB_BRACE ) as $file ) {
 				unlink( $file );
 			}
 			foreach ( array( $this->content_dir . '/jetpack-waf/rules', $this->content_dir . '/jetpack-waf', $this->content_dir ) as $dir ) {
@@ -398,9 +402,13 @@ final class WafStandaloneBootstrapTest extends PHPUnit\Framework\TestCase {
 			->with( '/awesome/dir/jetpack-waf' )
 			->willReturn( true );
 
-		$filesystem_mock->expects( $this->once() )
-			->method( 'put_contents' )
-			->willReturn( true );
+		$written = array();
+		$filesystem_mock->method( 'put_contents' )->willReturnCallback(
+			function ( $path ) use ( &$written ) {
+				$written[] = basename( $path );
+				return true;
+			}
+		);
 
 		global $wp_filesystem;
 		$wp_filesystem = $filesystem_mock;
@@ -412,6 +420,8 @@ final class WafStandaloneBootstrapTest extends PHPUnit\Framework\TestCase {
 		$sut->expects( $this->once() )->method( 'initialize_filesystem' );
 
 		$sut->generate();
+
+		$this->assertSame( array( '.htaccess', 'index.php', 'bootstrap.php' ), $written );
 	}
 
 	/**

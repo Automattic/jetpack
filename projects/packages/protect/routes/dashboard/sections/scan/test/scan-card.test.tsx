@@ -55,7 +55,7 @@ describe( 'ScanCard without Scan', () => {
 	it.each( [
 		[
 			twoHoursAgo,
-			'Last scan 2 hours ago',
+			'Last checked 2 hours ago',
 			`${ twoHoursAgo.replace( ' ', 'T' ) }.000Z`,
 			expect.stringMatching( /^\w{3} \d{1,2}, \d{4} \d{1,2}:\d{2} [AP]M$/ ),
 		],
@@ -63,7 +63,8 @@ describe( 'ScanCard without Scan', () => {
 	] )( 'shows when the site was last scanned, from %s', ( lastChecked, text, dateTime, title ) => {
 		renderCard( { lastChecked } );
 
-		const badge = screen.queryByText( /^Last scan / );
+		// The all-clear message below says the same, ending with a period.
+		const badge = screen.queryByText( /^Last checked [^.]*$/ );
 		expect( badge?.textContent ?? null ).toBe( text );
 		expect( badge?.getAttribute( 'datetime' ) ?? null ).toBe( dateTime );
 		expect( badge?.getAttribute( 'title' ) ?? null ).toEqual( title );
@@ -105,6 +106,7 @@ describe( 'ScanCard with Scan', () => {
 		renderCard( { hasPlan: true } );
 
 		expect( screen.getByText( 'No threats found' ) ).toBeInTheDocument();
+		expect( screen.getByText( /^Last scan / ) ).toBeInTheDocument();
 		await expect( screen.findByText( 'View scan history' ) ).resolves.toBeInTheDocument();
 		expect( screen.queryByRole( 'link', { name: 'Upgrade' } ) ).not.toBeInTheDocument();
 	} );
@@ -157,6 +159,21 @@ describe( 'ScanCard with Scan', () => {
 		expect( screen.getByRole( 'heading', { name: 'Scanning…' } ) ).toBeInTheDocument();
 		expect( screen.getByRole( 'heading', { level: 2, name: 'Scan results' } ) ).toBeInTheDocument();
 		await expect( screen.findByText( 'View scan history' ) ).resolves.toBeInTheDocument();
+	} );
+
+	it( 'counts what is installed while a first check runs, not what the last one covered', () => {
+		renderCard( {
+			scanning: true,
+			lastChecked: null,
+			pluginsChecked: 0,
+			themesChecked: 0,
+			pluginsInstalled: 4,
+			themesInstalled: 1,
+		} );
+
+		expect(
+			screen.getByText( /Checking 4 plugins and 1 theme for vulnerabilities\./ )
+		).toBeInTheDocument();
 	} );
 } );
 
@@ -281,5 +298,19 @@ describe( 'Severity filter', () => {
 
 	it.each( [ undefined, null ] )( 'puts a threat whose severity is %p under Unknown', severity => {
 		expect( getLevel( { id: 1, severity } ) ).toBe( 'unknown' );
+	} );
+} );
+
+describe( 'ScanCard all clear', () => {
+	it.each( [
+		[ 'free', false, 'Last checked 2 hours ago.' ],
+		[ 'Scan', true, 'Last scanned 2 hours ago.' ],
+	] )( 'says when the site was last checked, %s', async ( _, hasPlan, text ) => {
+		renderCard( { hasPlan, lastChecked: checkedAgo( 2 * HOUR_IN_MS ) } );
+
+		await expect( screen.findByText( text ) ).resolves.toHaveAttribute(
+			'title',
+			expect.stringMatching( /^\w{3} \d{1,2}, \d{4} \d{1,2}:\d{2} [AP]M$/ )
+		);
 	} );
 } );

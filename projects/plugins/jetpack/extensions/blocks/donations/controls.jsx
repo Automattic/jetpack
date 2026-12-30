@@ -25,7 +25,6 @@ import {
 	ToggleControl,
 	__experimentalToggleGroupControl as ToggleGroupControl, // eslint-disable-line @wordpress/no-unsafe-wp-apis
 	__experimentalToggleGroupControlOption as ToggleGroupControlOption, // eslint-disable-line @wordpress/no-unsafe-wp-apis
-	__experimentalToolsPanel as ToolsPanel, // eslint-disable-line @wordpress/no-unsafe-wp-apis
 	__experimentalToolsPanelItem as ToolsPanelItem, // eslint-disable-line @wordpress/no-unsafe-wp-apis
 	ToolbarGroup,
 	ToolbarItem,
@@ -41,6 +40,7 @@ import {
 	minimumTransactionAmountForCurrency,
 	SUPPORTED_CURRENCIES,
 } from '../../shared/currencies';
+import getMonetizeUrl from '../../shared/get-monetize-url';
 import { store as membershipProductsStore } from '../../store/membership-products';
 import { TRIGGER_ICONS } from './icons';
 import { firstShownInterval } from './utils';
@@ -63,6 +63,10 @@ const Controls = props => {
 		[]
 	);
 	const stripeConnected = ! stripeConnectUrl;
+	const earningsUrl = getMonetizeUrl(
+		'overview',
+		`https://wordpress.com/earn/${ getSiteFragment() }`
+	);
 
 	const recordSettingChange = useCallback(
 		( settingName, settingValue ) => {
@@ -476,11 +480,13 @@ const Controls = props => {
 							</FlexBlock>
 						</Flex>
 					) }
-					<p style={ { marginTop: 24 } }>
-						<ExternalLink href={ `https://wordpress.com/earn/${ getSiteFragment() }` }>
-							{ __( 'View donation earnings', 'jetpack' ) }
-						</ExternalLink>
-					</p>
+					{ earningsUrl && (
+						<p style={ { marginTop: 24 } }>
+							<ExternalLink href={ earningsUrl }>
+								{ __( 'View donation earnings', 'jetpack' ) }
+							</ExternalLink>
+						</p>
+					) }
 					<p>
 						<ExternalLink href={ getRedirectUrl( 'jetpack-support-donation-block-stripe-reqs' ) }>
 							{ __( 'View Stripe requirements', 'jetpack' ) }
@@ -525,42 +531,36 @@ const Controls = props => {
 			</InspectorControls>
 			{ displayMode !== 'modal' && (
 				<InspectorControls group="border">
-					<ToolsPanel
+					<ToolsPanelItem
 						label={ __( 'Border', 'jetpack' ) }
-						resetAll={ () =>
-							setAttributes( { blockBorder: undefined, blockBorderRadius: undefined } )
-						}
+						hasValue={ () => !! blockBorder }
+						onDeselect={ () => setAttributes( { blockBorder: undefined } ) }
+						resetAllFilter={ () => ( { blockBorder: undefined } ) }
+						isShownByDefault
 						panelId={ clientId }
 					>
-						<ToolsPanelItem
+						<BorderBoxControl
 							label={ __( 'Border', 'jetpack' ) }
-							hasValue={ () => !! blockBorder }
-							onDeselect={ () => setAttributes( { blockBorder: undefined } ) }
-							isShownByDefault
-							panelId={ clientId }
-						>
-							<BorderBoxControl
-								label={ __( 'Border', 'jetpack' ) }
-								value={ blockBorder }
-								onChange={ value => setAttributes( { blockBorder: value } ) }
-								enableAlpha
-								enableStyle
-								__next40pxDefaultSize
-							/>
-						</ToolsPanelItem>
-						<ToolsPanelItem
-							label={ __( 'Radius', 'jetpack' ) }
-							hasValue={ () => !! blockBorderRadius }
-							onDeselect={ () => setAttributes( { blockBorderRadius: undefined } ) }
-							isShownByDefault
-							panelId={ clientId }
-						>
-							<BorderRadiusControl
-								values={ blockBorderRadius }
-								onChange={ value => setAttributes( { blockBorderRadius: value } ) }
-							/>
-						</ToolsPanelItem>
-					</ToolsPanel>
+							value={ blockBorder }
+							onChange={ value => setAttributes( { blockBorder: value } ) }
+							enableAlpha
+							enableStyle
+							__next40pxDefaultSize
+						/>
+					</ToolsPanelItem>
+					<ToolsPanelItem
+						label={ __( 'Radius', 'jetpack' ) }
+						hasValue={ () => !! blockBorderRadius }
+						onDeselect={ () => setAttributes( { blockBorderRadius: undefined } ) }
+						resetAllFilter={ () => ( { blockBorderRadius: undefined } ) }
+						isShownByDefault
+						panelId={ clientId }
+					>
+						<BorderRadiusControl
+							values={ blockBorderRadius }
+							onChange={ value => setAttributes( { blockBorderRadius: value } ) }
+						/>
+					</ToolsPanelItem>
 				</InspectorControls>
 			) }
 		</>

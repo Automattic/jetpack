@@ -1,4 +1,9 @@
-import { buildSuggestionsUrl, fetchSuggestions, parseTaxonomyFromUrl } from '../suggestions-api';
+import {
+	buildSuggestionsUrl,
+	fetchSuggestions,
+	getSafeNavigationUrl,
+	parseTaxonomyFromUrl,
+} from '../suggestions-api';
 
 const SITE_ID = '12345';
 
@@ -156,7 +161,7 @@ describe( 'fetchSuggestions', () => {
 		expect( items[ 2 ] ).toEqual( {
 			type: 'post',
 			text: 'Getting Started',
-			url: '/getting-started/',
+			url: 'https://example.com/getting-started/',
 		} );
 	} );
 
@@ -173,12 +178,15 @@ describe( 'fetchSuggestions', () => {
 		expect( items[ 0 ].text ).toBe( 'kept' );
 	} );
 
-	it( 'drops post / taxonomy items without a url', async () => {
+	it( 'drops post / taxonomy items without an http(s) url', async () => {
 		global.fetch.mockReturnValue(
 			makeResponse( {
 				query_suggestions: [],
-				taxonomy_suggestions: [ { text: 'No URL' } ],
-				title_suggestions: [ { text: 'No URL post' } ],
+				taxonomy_suggestions: [ { text: 'No URL' }, { text: 'Bad', url: 'javascript:alert(1)' } ],
+				title_suggestions: [
+					{ text: 'No URL post' },
+					{ text: 'Bad post', url: 'data:text/html,x' },
+				],
 			} )
 		);
 		const items = await fetchSuggestions( baseArgs );
@@ -243,5 +251,26 @@ describe( 'fetchSuggestions', () => {
 		abort.name = 'AbortError';
 		global.fetch.mockRejectedValue( abort );
 		await expect( fetchSuggestions( baseArgs ) ).rejects.toMatchObject( { name: 'AbortError' } );
+	} );
+} );
+
+describe( 'getSafeNavigationUrl', () => {
+	it.each( [
+		'javascript:alert(1)',
+		' JaVaScRiPt:alert(1)',
+		'java\nscript:alert(1)',
+		'data:text/html,<script>alert(1)</script>',
+		'',
+		null,
+	] )( 'rejects %p', url => {
+		expect( getSafeNavigationUrl( url, 'https://example.com/search/' ) ).toBeNull();
+	} );
+
+	it.each( [
+		[ 'https://example.com/a-post/', 'https://example.com/a-post/' ],
+		[ 'http://example.com/a-post/', 'http://example.com/a-post/' ],
+		[ '/category/news/', 'https://example.com/category/news/' ],
+	] )( 'accepts %p', ( url, expected ) => {
+		expect( getSafeNavigationUrl( url, 'https://example.com/search/' ) ).toBe( expected );
 	} );
 } );

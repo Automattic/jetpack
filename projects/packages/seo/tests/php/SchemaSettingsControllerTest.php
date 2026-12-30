@@ -352,6 +352,16 @@ class SchemaSettingsControllerTest extends TestCase {
 		$this->assertSame( '', $data['localBusiness']['priceRange'] );
 	}
 
+	/** A bad identifier fails without clearing the previous value. */
+	public function test_update_item_rejects_non_http_person_identifier() {
+		$identifier = 'https://jane.example/about/#person';
+		Schema_Settings::update( array( 'person' => array( 'identifier' => $identifier ) ) );
+		$request = new WP_REST_Request( 'POST', '/jetpack/v4/seo/schema-settings' );
+		$request->set_body_params( array( 'person' => array( 'identifier' => 'ftp://jane.example/profile' ) ) );
+		$this->assertSame( 'jetpack_seo_invalid_person_identifier', Schema_Settings_Controller::update_item( $request )->get_error_code() );
+		$this->assertSame( $identifier, Schema_Settings_Controller::get_item()->get_data()['person']['identifier'] );
+	}
+
 	/**
 	 * Posting only Organization preserves other stored schema settings.
 	 */
@@ -384,6 +394,58 @@ class SchemaSettingsControllerTest extends TestCase {
 		$this->assertTrue( $data['localBusiness']['enabled'] );
 		$this->assertSame( '123 Main St', $data['localBusiness']['address']['streetAddress'] );
 		$this->assertFalse( $data['breadcrumbList']['enabled'] );
+	}
+
+	/**
+	 * The Person image round-trips as the form sends it, an unsupported file is refused
+	 * without touching the saved image, and null clears it. A form still holding a
+	 * since-deleted image can save.
+	 */
+	public function test_person_image_saves_rejects_unsupported_files_and_clears() {
+		wp_set_current_user( $this->make_user( array( 'role' => 'administrator' ) )->ID );
+		$image_id = wp_insert_attachment( array( 'post_mime_type' => 'image/png' ), 'headshot.png' );
+		wp_update_attachment_metadata(
+			$image_id,
+			array(
+				'file'   => 'headshot.png',
+				'width'  => 800,
+				'height' => 600,
+			)
+		);
+		$svg_id = wp_insert_attachment( array( 'post_mime_type' => 'image/svg+xml' ), 'headshot.svg' );
+
+		$saved = $this->save_person_image( array( 'id' => $image_id ) );
+		$this->assertSame( 200, $saved->get_status() );
+		$this->assertSame( $image_id, $saved->get_data()['person']['image']['id'] );
+		$this->assertStringEndsWith( '/headshot.png', $saved->get_data()['person']['image']['src'] );
+		$this->assertSame( $image_id, Schema_Settings::get_person()['image'] );
+
+		$this->assertSame( 400, $this->save_person_image( array( 'id' => $svg_id ) )->get_status() );
+		$this->assertSame( $image_id, Schema_Settings::get_person()['image'] );
+
+		$this->assertNull( $this->save_person_image( null )->get_data()['person']['image'] );
+		$this->assertSame( 0, Schema_Settings::get_person()['image'] );
+
+		$this->save_person_image( array( 'id' => $image_id ) );
+		wp_delete_attachment( $image_id, true );
+		$this->assertSame( 200, $this->save_person_image( array( 'id' => $image_id ) )->get_status() );
+	}
+
+	/**
+	 * Save a Person image through the REST route.
+	 *
+	 * @param array|null $image Image as the settings form sends it.
+	 * @return WP_REST_Response
+	 */
+	private function save_person_image( $image ) {
+		$request = new WP_REST_Request( 'POST', '/jetpack/v4/seo/schema-settings' );
+		$request->set_header( 'Content-Type', 'application/json' );
+		$request->set_body( wp_json_encode( array( 'person' => array( 'image' => $image ) ), JSON_UNESCAPED_SLASHES ) );
+		$register_routes = array( Schema_Settings_Controller::class, 'register_routes' );
+		add_action( 'rest_api_init', $register_routes );
+		do_action( 'rest_api_init' );
+		remove_action( 'rest_api_init', $register_routes );
+		return rest_get_server()->dispatch( $request );
 	}
 
 	/**

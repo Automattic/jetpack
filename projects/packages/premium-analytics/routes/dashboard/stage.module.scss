@@ -19,16 +19,6 @@
 	[class*="__widget-header"][class*="__overlay"] {
 		--wp-ui-card-padding: var(--wpds-dimension-padding-lg);
 	}
-
-	// The footer strip takes its height from its content: a compact control
-	// makes it 12px taller than a text-only one, and it grows when the CSV
-	// download arrives. Pin it to the text-only strip, a 20px line in 12px of
-	// padding each side, where a 32px control still fits centered.
-	// TODO: remove once WordPress/gutenberg#85231 lands.
-	[class*="__widget-footer"] {
-		block-size: 44px;
-		padding-block: 0;
-	}
 }
 
 /*
@@ -71,6 +61,31 @@
 	// resolves. Mirrors the reports stage's centered loading state.
 	min-block-size: 240px;
 	block-size: 100%;
+
+	// The admin shell marks its mount busy while its own loading bar is up.
+	[data-shell-page][aria-busy="true"] & {
+		visibility: hidden;
+	}
+}
+
+// Flex column so the section panel fills the remaining viewport height and
+// scrolls internally instead of collapsing to its content height. Otherwise
+// the panel grows with the widget grid, and the grid (fixed row height)
+// resizes it back, so the two oscillate while resizing a widget (flicker).
+.sections {
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 auto;
+	min-block-size: 0;
+
+	// The section's scroll container, so `Page`'s sticky header stays out of
+	// the scroll flow until the tabs move into its navigation slot (WOOA7S-1931).
+	overflow-y: auto;
+
+	// Own stacking context, so in-panel layers (the pinned section header,
+	// widget focus rings) never compete with the page header above.
+	position: relative;
+	z-index: 0;
 }
 
 .content {
@@ -108,4 +123,9 @@
 		display: flex;
 		flex-direction: column;
 	}
+}
+
+// The same gap the widget grid puts between its tiles.
+.sectionFooterPromo:not(:empty) {
+	margin-block-start: var(--wpds-dimension-gap-lg);
 }

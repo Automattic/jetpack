@@ -99,6 +99,7 @@ class Jetpack_Ads_Settings_Home_Test extends WP_UnitTestCase {
 		$this->assertSame( self::expected_url( 'monetize' ), Jetpack::module_configuration_url( 'wordads' ) );
 
 		remove_all_filters( 'jetpack_feature_flag_enabled_' . Dashboard::FEATURE_FLAG );
+		add_filter( 'jetpack_feature_flag_enabled_' . Dashboard::FEATURE_FLAG, '__return_false' );
 		$this->assertStringEndsWith( 'page=jetpack-settings#/settings?term=wordads', Jetpack::module_configuration_url( 'wordads' ) );
 	}
 
@@ -137,9 +138,7 @@ class Jetpack_Ads_Settings_Home_Test extends WP_UnitTestCase {
 	 */
 	private function arrange( array $site ) {
 		add_filter( 'jetpack_feature_flag_enabled_' . Initializer::SETTINGS_CONSOLIDATION_FLAG, empty( $site['consolidation'] ) ? '__return_false' : '__return_true' );
-		if ( ! empty( $site['monetize'] ) ) {
-			add_filter( 'jetpack_feature_flag_enabled_' . Dashboard::FEATURE_FLAG, '__return_true' );
-		}
+		add_filter( 'jetpack_feature_flag_enabled_' . Dashboard::FEATURE_FLAG, empty( $site['monetize'] ) ? '__return_false' : '__return_true' );
 		if ( ! empty( $site['active'] ) ) {
 			Jetpack_Options::update_option( 'active_modules', array( 'monetize', 'wordads' ) );
 		}

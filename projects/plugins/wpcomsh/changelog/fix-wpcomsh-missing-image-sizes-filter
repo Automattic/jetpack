@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Images: Fix a PHP warning and invalid image sizes on sites where a plugin changes resized image dimensions.

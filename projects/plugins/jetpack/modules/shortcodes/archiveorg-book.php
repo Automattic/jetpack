@@ -81,11 +81,11 @@ function jetpack_archiveorg_book_shortcode( $atts ) {
 	}
 
 	return sprintf(
-		'<div class="embed-archiveorg-book" style="text-align:center;"><iframe title="%s" src="%s" width="%s" height="%s" style="border:0;" webkitallowfullscreen="true" mozallowfullscreen="true" allowfullscreen></iframe></div>',
+		'<div class="embed-archiveorg-book" style="text-align:center;"><iframe title="%s" src="%s" width="%d" height="%d" style="border:0;" webkitallowfullscreen="true" mozallowfullscreen="true" allowfullscreen></iframe></div>',
 		esc_attr__( 'Archive.org Book', 'jetpack' ),
 		esc_url( "https://archive.org/stream/{$id}?ui=embed#mode/1up" ),
-		esc_attr( $width ),
-		esc_attr( $height )
+		$width,
+		$height
 	);
 }
 

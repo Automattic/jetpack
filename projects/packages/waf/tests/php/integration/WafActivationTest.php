@@ -6,6 +6,7 @@
  */
 
 use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Waf\Rules_API_Exception;
 use Automattic\Jetpack\Waf\Waf_Constants;
 use Automattic\Jetpack\Waf\Waf_Initializer;
 use Automattic\Jetpack\Waf\Waf_Rules_Manager;
@@ -35,12 +36,28 @@ final class WafActivationTest extends WorDBless\BaseTestCase {
 	 * @return array
 	 */
 	public function return_sample_response() {
-		$sample_response = (object) array(
-			'data' => "<?php\n", // empty rules file
-		);
+		return $this->rules_response( "<?php\n" ); // empty rules file
+	}
 
+	/**
+	 * Return a wpcom rules response whose rules call a function the rules compiler never emits.
+	 *
+	 * @return array
+	 */
+	public function return_unexpected_rules_response() {
+		return $this->rules_response( "<?php\nupdate_option( 'jetpack_waf_test_marker', 1 );\n" );
+	}
+
+	/**
+	 * Build a successful wpcom rules response.
+	 *
+	 * @param string $rules Rules file contents.
+	 *
+	 * @return array
+	 */
+	private function rules_response( $rules ) {
 		return array(
-			'body'     => wp_json_encode( $sample_response, JSON_UNESCAPED_SLASHES ),
+			'body'     => wp_json_encode( array( 'data' => $rules ), JSON_UNESCAPED_SLASHES ),
 			'response' => array(
 				'code'    => 200,
 				'message' => '',
@@ -164,6 +181,47 @@ final class WafActivationTest extends WorDBless\BaseTestCase {
 
 		// Clean up.
 		remove_filter( 'filesystem_method', array( $this, 'return_invalid_filesystem_method' ) );
+	}
+
+	/**
+	 * Test that rules outside the compiler's shapes are not written to disk.
+	 */
+	public function testUnexpectedRulesAreNotWritten() {
+		Waf_Constants::define_entrypoint();
+		add_filter( 'pre_http_request', array( $this, 'return_sample_response' ) );
+		Waf_Rules_Manager::generate_automatic_rules();
+		remove_filter( 'pre_http_request', array( $this, 'return_sample_response' ) );
+		$rules_file = Waf_Runner::get_waf_file_path( Waf_Rules_Manager::AUTOMATIC_RULES_FILE );
+
+		add_filter( 'pre_http_request', array( $this, 'return_unexpected_rules_response' ) );
+		try {
+			Waf_Rules_Manager::generate_automatic_rules();
+			$this->fail( 'Expected the rules to be rejected.' );
+		} catch ( Rules_API_Exception $e ) {
+			$this->assertSame( "<?php\n", file_get_contents( $rules_file ) );
+		} finally {
+			remove_filter( 'pre_http_request', array( $this, 'return_unexpected_rules_response' ) );
+		}
+	}
+
+	/**
+	 * Test that rejected rules don't stop IP list changes from being written.
+	 */
+	public function testIpListsAreWrittenWhenRulesAreRejected() {
+		Waf_Constants::define_entrypoint();
+		update_option( Waf_Rules_Manager::IP_BLOCK_LIST_ENABLED_OPTION_NAME, true );
+		update_option( Waf_Rules_Manager::IP_BLOCK_LIST_OPTION_NAME, '198.51.100.7' );
+
+		add_filter( 'pre_http_request', array( $this, 'return_unexpected_rules_response' ) );
+		try {
+			Waf_Rules_Manager::generate_all();
+			$this->fail( 'Expected the rules to be rejected.' );
+		} catch ( Rules_API_Exception $e ) {
+			$this->assertStringContainsString( '198.51.100.7', file_get_contents( Waf_Runner::get_waf_file_path( Waf_Rules_Manager::IP_BLOCK_RULES_FILE ) ) );
+			$this->assertStringContainsString( 'block-ip.php', file_get_contents( Waf_Runner::get_waf_file_path( JETPACK_WAF_ENTRYPOINT ) ) );
+		} finally {
+			remove_filter( 'pre_http_request', array( $this, 'return_unexpected_rules_response' ) );
+		}
 	}
 
 	/**

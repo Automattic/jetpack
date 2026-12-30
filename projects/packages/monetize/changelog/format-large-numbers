@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Payments: Format character counts with locale-aware number separators.

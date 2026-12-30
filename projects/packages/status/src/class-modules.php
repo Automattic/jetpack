@@ -481,6 +481,11 @@ class Modules {
 			$this->update_active( array_merge( $this->get_saved_active(), array( $module ) ) );
 		}
 
+		// On multisite, not everyone can turn on the main site's firewall.
+		if ( 'waf' === $module && is_multisite() && ! in_array( $module, $this->get_saved_active(), true ) ) {
+			return false;
+		}
+
 		if ( $redirect ) {
 			wp_safe_redirect( ( new Paths() )->admin_url( 'page=jetpack' ) );
 		}

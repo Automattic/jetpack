@@ -6,7 +6,6 @@ const destSvgDir = 'build/svg-clean';
 const fs = require( 'fs' );
 const path = require( 'path' );
 const process = require( 'process' );
-const { glob } = require( 'glob' );
 const { optimize } = require( 'svgo' );
 
 const svgo_config = {
@@ -73,7 +72,7 @@ process.chdir( rootDir );
 // Make destination dir as needed.
 fs.mkdirSync( destSvgDir, { recursive: true } );
 
-const srcFiles = glob.sync( srcSvgDir + '/*.svg' ).sort();
+const srcFiles = fs.globSync( srcSvgDir + '/*.svg' ).sort();
 for ( const srcFile of srcFiles ) {
 	const data = fs.readFileSync( srcFile, 'utf8' );
 	const optimizedData = optimize( data, {

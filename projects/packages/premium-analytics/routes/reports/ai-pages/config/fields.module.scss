@@ -1,0 +1,6 @@
+/* A path has no spaces, so it would set the column's minimum width. */
+.page {
+	min-inline-size: 0;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}

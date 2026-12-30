@@ -34,6 +34,12 @@ describe( 'recordPageView', () => {
 		[
 			'overview',
 			undefined,
+			{ upgradeOnly: true },
+			[ 'jetpack_protect_admin_page_view', { has_plan: false } ],
+		],
+		[
+			'overview',
+			undefined,
 			{ error: true },
 			[ 'jetpack_protect_admin_page_view', { has_plan: false, check_status: 'error' } ],
 		],

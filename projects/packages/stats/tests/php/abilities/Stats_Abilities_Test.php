@@ -8,13 +8,17 @@
 namespace Automattic\Jetpack\Stats\Abilities;
 
 use Automattic\Jetpack\Constants;
+use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Stats\Main;
 use Automattic\Jetpack\Stats\Options;
+use Automattic\Jetpack\Stats\Plan_Window;
 use Automattic\Jetpack\Stats\Settings;
 use Automattic\Jetpack\Stats\StatsBaseTestCase;
 use Automattic\Jetpack\Stats\WPCOM_Stats;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 /**
  * Unit tests for Stats_Abilities registration and execution.
@@ -25,9 +29,11 @@ use PHPUnit\Framework\Attributes\DataProvider;
  *
  * @covers \Automattic\Jetpack\Stats\Abilities\Stats_Abilities
  * @covers \Automattic\Jetpack\Stats\Settings
+ * @covers \Automattic\Jetpack\Stats\Plan_Window
  */
 #[CoversClass( Stats_Abilities::class )]
 #[CoversClass( Settings::class )]
+#[CoversClass( Plan_Window::class )]
 class Stats_Abilities_Test extends StatsBaseTestCase {
 
 	/**
@@ -106,6 +112,7 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	 */
 	public function tear_down() {
 		Constants::clear_single_constant( 'IS_WPCOM' );
+		Constants::clear_single_constant( 'WPCOM_IS_VIP_ENV' );
 		remove_filter( 'jetpack_wp_abilities_enabled', '__return_true' );
 		remove_all_filters( 'jetpack_wp_abilities_should_register' );
 		remove_all_filters( 'jetpack_stats_abilities_wpcom_stats' );
@@ -130,17 +137,13 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	 * Remove our category + abilities from the registry so tests don't bleed.
 	 */
 	private function deregister_category_and_abilities(): void {
-		if ( function_exists( 'wp_has_ability' ) && function_exists( 'wp_unregister_ability' ) ) {
-			foreach ( array_keys( Stats_Abilities::get_abilities() ) as $slug ) {
-				if ( wp_has_ability( $slug ) ) {
-					wp_unregister_ability( $slug );
-				}
+		foreach ( array_keys( Stats_Abilities::get_abilities() ) as $slug ) {
+			if ( wp_has_ability( $slug ) ) {
+				wp_unregister_ability( $slug );
 			}
 		}
-		if ( function_exists( 'wp_has_ability_category' ) && function_exists( 'wp_unregister_ability_category' ) ) {
-			if ( wp_has_ability_category( Stats_Abilities::CATEGORY_SLUG ) ) {
-				wp_unregister_ability_category( Stats_Abilities::CATEGORY_SLUG );
-			}
+		if ( wp_has_ability_category( Stats_Abilities::CATEGORY_SLUG ) ) {
+			wp_unregister_ability_category( Stats_Abilities::CATEGORY_SLUG );
 		}
 	}
 
@@ -320,10 +323,6 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	}
 
 	public function test_register_abilities_registers_every_slug_with_auto_injected_category(): void {
-		if ( ! function_exists( 'wp_get_abilities' ) ) {
-			$this->markTestSkipped( 'Abilities API not available.' );
-		}
-
 		$this->with_simulated_action(
 			'wp_abilities_api_categories_init',
 			static function () {
@@ -343,10 +342,6 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	}
 
 	public function test_per_ability_allow_list_filter_is_respected(): void {
-		if ( ! function_exists( 'wp_get_ability' ) ) {
-			$this->markTestSkipped( 'Abilities API not available.' );
-		}
-
 		add_filter(
 			'jetpack_wp_abilities_should_register',
 			static function ( $enabled, $type, $slug ) {
@@ -634,10 +629,13 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 			'emails empty end' => array( 'get_email_stats', array( 'end_date' => '' ), 'jetpack_stats_invalid_date' ),
 			'email missing'    => array( 'get_email_detail', array(), 'jetpack_stats_missing_post_id' ),
 			'email no post'    => array( 'get_email_detail', array( 'post_id' => 999999 ), 'jetpack_stats_post_not_found' ),
+			'email draft'      => array( 'get_email_detail', array( 'post_id' => 'draft' ), 'jetpack_stats_post_not_found' ),
+			'views private'    => array( 'get_post_views', array( 'post_id' => 'private' ), 'jetpack_stats_post_not_found' ),
 			'detail missing'   => array( 'get_post_detail', array( 'post_id' => '0' ), 'jetpack_stats_missing_post_id' ),
 			'detail no post'   => array( 'get_post_detail', array( 'post_id' => 999999 ), 'jetpack_stats_post_not_found' ),
 			'detail private'   => array( 'get_post_detail', array( 'post_id' => 'private' ), 'jetpack_stats_post_not_found' ),
 			'detail draft'     => array( 'get_post_detail', array( 'post_id' => 'draft' ), 'jetpack_stats_post_not_found' ),
+			'detail feedback'  => array( 'get_post_detail', array( 'post_id' => 'feedback' ), 'jetpack_stats_post_not_found' ),
 			'video missing'    => array( 'get_video_stats', array( 'video_id' => 0 ), 'jetpack_stats_missing_video_id' ),
 			'video date'       => array(
 				'get_video_stats',
@@ -648,7 +646,18 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 				'jetpack_stats_invalid_date',
 			),
 			'video no video'   => array( 'get_video_stats', array( 'video_id' => 999999 ), 'jetpack_stats_video_not_found' ),
+			'video private'    => array( 'get_video_stats', array( 'video_id' => 'private' ), 'jetpack_stats_video_not_found' ),
 			'ads date'         => array( 'get_ad_stats', array( 'date' => $bad_day ), 'jetpack_stats_invalid_date' ),
+			'history from'     => array( 'download_history', array( 'from' => $bad_day ), 'jetpack_stats_invalid_date' ),
+			'history to'       => array( 'download_history', array( 'to' => $bad_day ), 'jetpack_stats_invalid_date' ),
+			'history order'    => array(
+				'download_history',
+				array(
+					'from' => '2026-05-02',
+					'to'   => '2026-05-01',
+				),
+				'jetpack_stats_invalid_date',
+			),
 		);
 	}
 
@@ -663,12 +672,17 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	 */
 	#[DataProvider( 'provide_invalid_reader_input' )]
 	public function test_reader_refuses_invalid_input( string $reader, array $input, string $code ): void {
-		// A post the subscriber cannot open on the site, named by its status.
-		if ( in_array( $input['post_id'] ?? null, array( 'private', 'draft' ), true ) ) {
-			$input['post_id'] = wp_insert_post(
+		// A post or video the subscriber cannot open on the site, named by its status, or by a type that has no page.
+		$key   = isset( $input['video_id'] ) ? 'video_id' : 'post_id';
+		$named = $input[ $key ] ?? null;
+		if ( in_array( $named, array( 'private', 'draft', 'feedback' ), true ) ) {
+			$pageless = 'feedback' === $named;
+			register_post_type( 'feedback', array( 'public' => false ) );
+			$input[ $key ] = wp_insert_post(
 				array(
 					'post_title'  => 'Unannounced',
-					'post_status' => $input['post_id'],
+					'post_type'   => $pageless ? 'feedback' : ( 'video_id' === $key ? 'attachment' : 'post' ),
+					'post_status' => $pageless ? 'publish' : $named,
 				)
 			);
 			wp_set_current_user( self::$subscriber_id );
@@ -676,6 +690,7 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 		$this->filter_wpcom_stats( array() );
 
 		$result = Stats_Abilities::$reader( $input );
+		unregister_post_type( 'feedback' );
 
 		$this->assertInstanceOf( \WP_Error::class, $result );
 		$this->assertSame( $code, $result->get_error_code() );
@@ -685,6 +700,90 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 		$result = Stats_Abilities::get_top_content( array() );
 		$this->assertInstanceOf( \WP_Error::class, $result );
 		$this->assertSame( 'jetpack_stats_missing_type', $result->get_error_code() );
+	}
+
+	public function test_post_lists_leave_out_posts_the_reader_cannot_open(): void {
+		$admin_id = wp_insert_user(
+			array(
+				'user_login' => 'abilities_list_admin',
+				'user_pass'  => 'pass',
+				'role'       => 'administrator',
+			)
+		);
+		$post_of  = static function ( string $status ) use ( $admin_id ) {
+			return wp_insert_post(
+				array(
+					'post_title'  => 'Plans',
+					'post_status' => $status,
+					'post_author' => $admin_id,
+				)
+			);
+		};
+		$public   = $post_of( 'publish' );
+		$private  = $post_of( 'private' );
+		$row      = static function ( int $id, int $views ) {
+			return array(
+				'id'    => $id,
+				'title' => 'Plans',
+				'views' => $views,
+				'href'  => 'https://x/?p=' . $id,
+			);
+		};
+		$this->filter_wpcom_stats(
+			array(
+				'get_top_posts'     => self::days_fixture( 'postviews', array( $row( $private, 90 ), $row( $public, 40 ) ) ),
+				'get_email_summary' => array( 'posts' => array( $row( $private, 90 ), $row( $public, 40 ) ) ),
+				'get_utm_views'     => array( 'top_utm_values' => array( 'email' => 130 ) ),
+				'get_utm_top_posts' => array( 'top_posts' => array( $row( $private, 90 ), $row( $public, 40 ) ) ),
+				'get_video_details' => array(
+					'pages_detail' => array(
+						array( 'url' => home_url( '/?p=' . $private ) ),
+						array( 'url' => home_url( '/?p=' . $public ) ),
+					),
+				),
+			) + self::overview_responses()
+		);
+		wp_set_current_user(
+			wp_insert_user(
+				array(
+					'user_login' => 'abilities_list_reader',
+					'user_pass'  => 'pass',
+					'role'       => 'subscriber',
+				)
+			)
+		);
+
+		$top_content = Stats_Abilities::get_top_content(
+			array(
+				'type' => 'posts',
+				'date' => '2026-04-23',
+			)
+		);
+		$top_one     = Stats_Abilities::get_top_content(
+			array(
+				'type' => 'posts',
+				'date' => '2026-04-23',
+				'max'  => 1,
+			)
+		);
+		$utm         = Stats_Abilities::get_top_content(
+			array(
+				'type'      => 'utm',
+				'utm_param' => 'utm_source',
+				'max'       => 2,
+				'expand'    => true,
+			)
+		);
+		$video       = Stats_Abilities::get_video_stats( array( 'video_id' => (string) wp_insert_post( array( 'post_type' => 'attachment' ) ) ) );
+		$overview    = Stats_Abilities::get_site_overview();
+		$emails      = Stats_Abilities::get_email_stats();
+
+		$this->assertSame( array( $public ), array_column( $top_content['items'], 'id' ) );
+		$this->assertTrue( $top_one['truncated'], 'a hidden row still shows WordPress.com had more' );
+		$this->assertSame( array( $public ), array_column( $utm['items'][0]['children'], 'id' ) );
+		$this->assertSame( array( home_url( '/?p=' . $public ) ), array_column( $video['pages'], 'url' ) );
+		$this->assertSame( $public, $overview['top_post']['id'] );
+		$this->assertSame( array( $public ), array_column( $emails['posts'], 'id' ) );
 	}
 
 	public function test_get_top_content_posts_uniform_shape(): void {
@@ -1480,7 +1579,12 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	}
 
 	public function test_get_post_views_accepts_numeric_string(): void {
-		$post_id = wp_insert_post( array( 'post_title' => 'Hello' ) );
+		$post_id = wp_insert_post(
+			array(
+				'post_title'  => 'Hello',
+				'post_status' => 'publish',
+			)
+		);
 		$this->filter_wpcom_stats(
 			array(
 				'get_post_views' => array(
@@ -1552,7 +1656,12 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	 */
 	#[DataProvider( 'provide_post_view_periods' )]
 	public function test_get_post_views_totals_days_into_the_requested_periods( string $period, array $daily, array $expected ): void {
-		$post_id = wp_insert_post( array( 'post_title' => 'Hello' ) );
+		$post_id = wp_insert_post(
+			array(
+				'post_title'  => 'Hello',
+				'post_status' => 'publish',
+			)
+		);
 		$this->filter_wpcom_stats(
 			array(
 				'get_post_views' => array(
@@ -1576,7 +1685,12 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	}
 
 	public function test_get_post_views_reports_unknown_views_without_a_total(): void {
-		$post_id = wp_insert_post( array( 'post_title' => 'Hello' ) );
+		$post_id = wp_insert_post(
+			array(
+				'post_title'  => 'Hello',
+				'post_status' => 'publish',
+			)
+		);
 		$this->filter_wpcom_stats( array( 'get_post_views' => array( 'data' => array() ) ) );
 
 		$result = Stats_Abilities::get_post_views(
@@ -1672,6 +1786,337 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 				'visitors' => 70,
 			),
 			$result['series'][0]
+		);
+	}
+
+	/**
+	 * Sites and requests the plan window covers, and those it refuses.
+	 *
+	 * @return array<string, array{0: string[], 1: array, 2: bool, 3?: bool}> Active plan features, get-visits input, whether it is refused, whether the site is on VIP.
+	 */
+	public static function plan_window_cases(): array {
+		$limited = array( 'akismet' );
+		$long    = array(
+			'period' => 'day',
+			'num'    => 31,
+		);
+		return array(
+			'full history'                             => array( array( 'akismet', 'stats-full-history' ), $long, false ),
+			'without full history, last 30 days'       => array( $limited, array( 'num' => 30 ), false ),
+			'without full history, 31 days'            => array( $limited, $long, true ),
+			'without full history, compared'           => array(
+				$limited,
+				array(
+					'num'     => 7,
+					'compare' => 'previous-period',
+				),
+				false,
+			),
+			'without full history, last year compared' => array(
+				$limited,
+				array(
+					'num'     => 7,
+					'compare' => 'previous-year',
+				),
+				true,
+			),
+			'plan not synced'                          => array( array(), $long, false ),
+			'VIP without full history'                 => array( $limited, $long, false, true ),
+		);
+	}
+
+	/**
+	 * @dataProvider plan_window_cases
+	 */
+	#[DataProvider( 'plan_window_cases' )]
+	public function test_get_visits_follows_the_plan_window( array $features, array $input, bool $refused, bool $vip = false ): void {
+		Constants::set_constant( 'WPCOM_IS_VIP_ENV', $vip );
+		Current_Plan::update_from_site_record( array( 'plan' => array( 'features' => array( 'active' => $features ) ) ) );
+		$this->filter_wpcom_stats(
+			array(
+				'get_visits' => array(
+					'fields' => array( 'period', 'views' ),
+					'data'   => array(),
+				),
+			)
+		);
+
+		$result = Stats_Abilities::get_visits( $input );
+
+		delete_option( 'jetpack_active_plan' );
+		if ( ! $refused ) {
+			$this->assertIsArray( $result );
+			return;
+		}
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'jetpack_stats_requires_plan', $result->get_error_code() );
+		$earliest = gmdate( 'Y-m-d', strtotime( current_time( 'Y-m-d' ) . ' -29 days' ) );
+		$this->assertSame(
+			array(
+				'status'        => 403,
+				'feature'       => 'history',
+				'earliest_date' => $earliest,
+			),
+			$result->get_error_data()
+		);
+		$this->assertStringContainsString( $earliest, $result->get_error_message() );
+	}
+
+	/**
+	 * Features WordPress.com knows and those the site has, with the days of history the site gets.
+	 *
+	 * @return array<string, array{0: string[], 1: string[], 2: ?int, 3?: string[]}> The last item is the active features of an Atomic site's cached plan.
+	 */
+	public static function wpcom_feature_cases(): array {
+		$feature = array( 'stats-full-history' );
+		$plan    = array( 'akismet' );
+		return array(
+			'feature not yet on WordPress.com'          => array( array(), array(), null ),
+			'site has the feature'                      => array( $feature, $feature, null ),
+			'site lacks the feature'                    => array( $feature, array(), 30 ),
+			'Atomic site has the feature'               => array( $feature, $feature, null, $plan ),
+			'Atomic site has the feature in its plan'   => array( $feature, array(), null, array_merge( $plan, $feature ) ),
+			'Atomic site lacks the feature in its plan' => array( $feature, array(), 30, $plan ),
+		);
+	}
+
+	/**
+	 * @dataProvider wpcom_feature_cases
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[DataProvider( 'wpcom_feature_cases' )]
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_wpcom_site_follows_the_feature( array $known, array $site, ?int $days, ?array $atomic_plan = null ): void {
+		require_once dirname( __DIR__ ) . '/mocks/wpcom-features-mock.php';
+		$GLOBALS['jetpack_stats_test_wpcom_features'] = array(
+			'exists' => $known,
+			'site'   => $site,
+		);
+		if ( null === $atomic_plan ) {
+			Constants::set_constant( 'IS_WPCOM', true );
+		} else {
+			Constants::set_constant( 'ATOMIC_SITE_ID', 1 );
+			Constants::set_constant( 'ATOMIC_CLIENT_ID', 1 );
+			Constants::set_constant( 'WPCOMSH__PLUGIN_FILE', true );
+			Current_Plan::update_from_site_record( array( 'plan' => array( 'features' => array( 'active' => $atomic_plan ) ) ) );
+		}
+
+		$this->assertSame( $days, Plan_Window::get_days() );
+	}
+
+	/**
+	 * What WordPress.com answers when a stale plan without full history is refreshed.
+	 *
+	 * @return array<string, array{0: ?string[], 1: bool}> Active features WordPress.com answers, or null when the refresh fails; whether 31 days are refused.
+	 */
+	public static function stale_plan_cases(): array {
+		return array(
+			'refreshed with full history'    => array( array( 'akismet', 'stats-full-history' ), false ),
+			'refreshed without full history' => array( array( 'akismet' ), true ),
+			'refresh failed'                 => array( null, false ),
+		);
+	}
+
+	/**
+	 * @dataProvider stale_plan_cases
+	 */
+	#[DataProvider( 'stale_plan_cases' )]
+	public function test_a_stale_plan_is_refreshed_before_limiting_history( ?array $refreshed, bool $refused ): void {
+		update_option( Current_Plan::PLAN_OPTION, array( 'features' => array( 'active' => array( 'akismet' ) ) ) );
+		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
+		$respond = static function () use ( $refreshed ) {
+			return null === $refreshed
+				? new \WP_Error( 'http_request_failed' )
+				: array(
+					'response' => array( 'code' => 200 ),
+					'body'     => wp_json_encode( array( 'plan' => array( 'features' => array( 'active' => $refreshed ) ) ), JSON_UNESCAPED_SLASHES ),
+				);
+		};
+		add_filter( 'pre_http_request', $respond );
+		$this->filter_wpcom_stats(
+			array(
+				'get_visits' => array(
+					'fields' => array( 'period', 'views' ),
+					'data'   => array(),
+				),
+			)
+		);
+
+		$result = Stats_Abilities::get_visits(
+			array(
+				'period' => 'day',
+				'num'    => 31,
+			)
+		);
+
+		remove_filter( 'pre_http_request', $respond );
+		$this->assertSame( $refused, is_wp_error( $result ) );
+	}
+
+	/**
+	 * Each dated reader, with a window that starts before a limited plan's 30 days.
+	 *
+	 * @return array<string, array{0: string, 1: array}> Reader method, input.
+	 */
+	public static function dated_reader_cases(): array {
+		$long = array(
+			'period' => 'day',
+			'num'    => 31,
+		);
+		return array(
+			'top content'  => array( 'get_top_content', array( 'type' => 'posts' ) + $long ),
+			'post views'   => array( 'get_post_views', array( 'post_id' => 1 ) + $long ),
+			'followers'    => array( 'get_followers', $long ),
+			'author views' => array( 'get_author_views', array( 'author_id' => 1 ) + $long ),
+			'video stats'  => array( 'get_video_stats', array( 'video_id' => 1 ) + $long ),
+			'ad stats'     => array( 'get_ad_stats', $long ),
+		);
+	}
+
+	/**
+	 * @dataProvider dated_reader_cases
+	 */
+	#[DataProvider( 'dated_reader_cases' )]
+	public function test_dated_readers_refuse_days_before_the_plan_window( string $method, array $input ): void {
+		Current_Plan::update_from_site_record( array( 'plan' => array( 'features' => array( 'active' => array( 'akismet' ) ) ) ) );
+
+		$result = Stats_Abilities::$method( $input );
+
+		delete_option( 'jetpack_active_plan' );
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'jetpack_stats_requires_plan', $result->get_error_code() );
+	}
+
+	/**
+	 * Download-history inputs, with the WordPress.com read and the page each one returns.
+	 *
+	 * @return array<string, array{0: array, 1: array, 2: string, 3: string, 4: ?string}> Input, get_visits args, `from`, `to`, `next_from`.
+	 */
+	public static function download_history_cases(): array {
+		return array(
+			'months since the site was created'        => array(
+				array( 'to' => '2026-11-30' ),
+				array( 'month', 81, '2026-11-30' ),
+				'2020-03-15',
+				'2026-11-30',
+				null,
+			),
+			'created after to in the site\'s timezone' => array(
+				array( 'to' => '2020-03-14' ),
+				array( 'month', 1, '2020-03-14' ),
+				'2020-03-14',
+				'2020-03-14',
+				null,
+			),
+			'days beyond one page'                     => array(
+				array(
+					'period' => 'day',
+					'from'   => '2025-01-01',
+					'to'     => '2026-11-30',
+				),
+				array( 'day', 366, '2026-01-01' ),
+				'2025-01-01',
+				'2026-01-01',
+				'2026-01-02',
+			),
+			'weeks from a Wednesday'                   => array(
+				array(
+					'period' => 'week',
+					'from'   => '2026-11-04',
+					'to'     => '2026-11-30',
+				),
+				array( 'week', 5, '2026-11-30' ),
+				'2026-11-04',
+				'2026-11-30',
+				null,
+			),
+			'quarters'                                 => array(
+				array(
+					'period' => 'quarter',
+					'from'   => '2025-02-10',
+					'to'     => '2026-11-30',
+				),
+				array( 'quarter', 8, '2026-11-30' ),
+				'2025-02-10',
+				'2026-11-30',
+				null,
+			),
+			'years'                                    => array(
+				array(
+					'period' => 'year',
+					'from'   => '2020-03-15',
+					'to'     => '2026-11-30',
+				),
+				array( 'year', 7, '2026-11-30' ),
+				'2020-03-15',
+				'2026-11-30',
+				null,
+			),
+		);
+	}
+
+	/**
+	 * @dataProvider download_history_cases
+	 */
+	#[DataProvider( 'download_history_cases' )]
+	public function test_download_history_pages_the_whole_history_on_a_limited_plan( array $input, array $read, string $from, string $to, ?string $next_from ): void {
+		// A site without full history, which the other readers limit to the last 30 days.
+		set_transient( 'jetpack_assumed_site_creation_date', '2020-03-15 10:00:00' );
+		Current_Plan::update_from_site_record( array( 'plan' => array( 'features' => array( 'active' => array( 'akismet' ) ) ) ) );
+		$requests = $this->filter_wpcom_stats(
+			array(
+				'get_visits' => array(
+					'fields' => array( 'period', 'views', 'visitors', 'likes', 'comments' ),
+					'data'   => array( array( '2020-03-01', 10, 4, 1, 2 ) ),
+				),
+			)
+		);
+
+		$result = Stats_Abilities::download_history( $input );
+
+		delete_transient( 'jetpack_assumed_site_creation_date' );
+		delete_option( 'jetpack_active_plan' );
+		$this->assertSame(
+			array(
+				'unit'        => $read[0],
+				'quantity'    => $read[1],
+				'date'        => $read[2],
+				'stat_fields' => 'views,visitors,likes,comments',
+			),
+			$requests['get_visits']
+		);
+		$this->assertSame( array( $from, $to, $next_from ), array( $result['from'], $result['to'], $result['next_from'] ) );
+		$this->assertSame(
+			array(
+				'date'     => '2020-03-01',
+				'views'    => 10,
+				'visitors' => 4,
+				'likes'    => 1,
+				'comments' => 2,
+			),
+			$result['series'][0]
+		);
+	}
+
+	public function test_get_top_content_names_a_type_the_plan_lacks(): void {
+		$this->filter_wpcom_stats(
+			array(
+				'get_views_by_location' => new \WP_Error( 'stats_error', 'The plan for 19734 does not allow fetching Geolocation stats', array( 'status' => 403 ) ),
+			)
+		);
+
+		$result = Stats_Abilities::get_top_content( array( 'type' => 'regions' ) );
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'jetpack_stats_requires_plan', $result->get_error_code() );
+		$this->assertSame(
+			array(
+				'status'  => 403,
+				'feature' => 'regions',
+			),
+			$result->get_error_data()
 		);
 	}
 
@@ -2543,7 +2988,12 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	}
 
 	public function test_get_email_detail_breaks_one_email_down(): void {
-		$post_id   = wp_insert_post( array( 'post_title' => 'Launch' ) );
+		$post_id   = wp_insert_post(
+			array(
+				'post_title'  => 'Launch',
+				'post_status' => 'publish',
+			)
+		);
 		$responses = array(
 			'opens/rate'               => array(
 				'total_sends'  => 200,
@@ -2869,6 +3319,41 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 		$this->assertSame( $errors, $result['errors'] ?? array() );
 	}
 
+	public function test_get_post_detail_keeps_comments_behind_the_post_password(): void {
+		$post_id = wp_insert_post(
+			array(
+				'post_title'    => 'Members only',
+				'post_status'   => 'publish',
+				'post_password' => 'opensesame',
+			)
+		);
+		$this->stub_post_detail_stats( null );
+		add_filter(
+			'comments_pre_query',
+			static function () {
+				return array(
+					new \WP_Comment(
+						(object) array(
+							'comment_ID'      => 1,
+							'comment_author'  => 'Reader',
+							'comment_content' => 'Between us',
+							'comment_date'    => '2026-11-03 10:00:00',
+						)
+					),
+				);
+			}
+		);
+
+		wp_set_current_user( self::$subscriber_id );
+		$reader = Stats_Abilities::get_post_detail( array( 'post_id' => $post_id ) );
+		wp_set_current_user( self::$admin_id );
+		$editor = Stats_Abilities::get_post_detail( array( 'post_id' => $post_id ) );
+
+		$this->assertSame( 'Members only', $reader['post']['title'] );
+		$this->assertNull( $reader['comments']['recent'] );
+		$this->assertSame( array( 'Between us' ), array_column( $editor['comments']['recent'], 'excerpt' ) );
+	}
+
 	public function test_get_post_detail_asks_nothing_about_email_for_a_page(): void {
 		// Someone who can open a private page on the site can read its report.
 		wp_set_current_user( self::$admin_id );
@@ -3096,7 +3581,12 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 
 	public function test_every_reader_names_the_site_it_read(): void {
 		\Jetpack_Options::update_option( 'id', 1234 );
-		$post_id = wp_insert_post( array( 'post_title' => 'Hello' ) );
+		$post_id = wp_insert_post(
+			array(
+				'post_title'  => 'Hello',
+				'post_status' => 'publish',
+			)
+		);
 		$this->filter_wpcom_stats(
 			self::overview_responses() + array(
 				'get_post_views'          => array( 'views' => 5 ),
@@ -3122,7 +3612,12 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	}
 
 	public function test_every_reader_defines_the_metrics_it_returns(): void {
-		$post_id = wp_insert_post( array( 'post_title' => 'Hello' ) );
+		$post_id = wp_insert_post(
+			array(
+				'post_title'  => 'Hello',
+				'post_status' => 'publish',
+			)
+		);
 		$this->filter_wpcom_stats(
 			self::overview_responses() + array(
 				'get_clicks'              => self::days_fixture( 'clicks', array() ),

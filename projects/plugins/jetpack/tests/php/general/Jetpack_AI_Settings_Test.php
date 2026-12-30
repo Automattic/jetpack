@@ -16,8 +16,6 @@ use Automattic\Jetpack\Modules;
 use Automattic\Jetpack\Status\Cache as Status_Cache;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
-use PHPUnit\Framework\Attributes\PreserveGlobalState;
-use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 /**
  * Class Jetpack_AI_Settings_Test
@@ -192,10 +190,6 @@ class Jetpack_AI_Settings_Test extends \WP_UnitTestCase {
 	 * The Atomic waiver covers only the master gate; the host gate still applies.
 	 */
 	public function test_host_gate_enforced_for_ordinary_atomic_request() {
-		if ( ! function_exists( 'wp_supports_ai' ) ) {
-			$this->markTestSkipped( 'wp_supports_ai() is not available in this WordPress version.' );
-		}
-
 		$this->force_atomic_site();
 		add_filter( 'wp_supports_ai', '__return_false' );
 
@@ -235,10 +229,6 @@ class Jetpack_AI_Settings_Test extends \WP_UnitTestCase {
 	 * The host gate is final in is_ai_enabled() too.
 	 */
 	public function test_is_ai_enabled_host_gate_is_final() {
-		if ( ! function_exists( 'wp_supports_ai' ) ) {
-			$this->markTestSkipped( 'wp_supports_ai() is not available in this WordPress version.' );
-		}
-
 		add_filter( 'wp_supports_ai', '__return_false' );
 		add_filter( 'jetpack_ai_enabled', '__return_true', PHP_INT_MAX );
 
@@ -289,15 +279,54 @@ class Jetpack_AI_Settings_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * A filter that strips `ai` from the active list forces it off.
+	 * A filter that strips `ai` from the active list forces it off wherever the module is acted on.
+	 *
+	 * @dataProvider module_enforcing_sites
+	 *
+	 * @param bool $is_internal_atomic Whether the site is Atomic in internal testing.
 	 */
-	public function test_master_forced_off_when_a_filter_removes_the_module() {
+	#[DataProvider( 'module_enforcing_sites' )]
+	public function test_master_forced_off_when_a_filter_removes_the_module( $is_internal_atomic ) {
 		Constants::set_constant( 'IS_WPCOM', false );
+		if ( $is_internal_atomic ) {
+			$this->force_internal_testing_env();
+		}
 		\Jetpack_Options::update_option( 'active_modules', array( 'ai' ) );
 		$this->force_ai_module_inactive();
 
 		$this->assertFalse( Jetpack_AI_Settings::is_master_enabled(), 'Precondition: the filter reports the master off.' );
 		$this->assertSame( 'modules', Jetpack_AI_Settings::get_master_forced_off_route() );
+	}
+
+	/**
+	 * @return array Whether the site is Atomic in internal testing.
+	 */
+	public static function module_enforcing_sites() {
+		return array(
+			'self-hosted'             => array( false ),
+			'Atomic internal testing' => array( true ),
+		);
+	}
+
+	/**
+	 * Ordinary Atomic does not act on the module, so a filtered-out module holds nothing off.
+	 */
+	public function test_module_filter_is_not_a_forced_off_route_on_ordinary_atomic() {
+		$this->force_atomic_site();
+		\Jetpack_Options::update_option( 'active_modules', array( 'ai' ) );
+		$this->force_ai_module_inactive();
+
+		$this->assertSame( '', Jetpack_AI_Settings::get_master_forced_off_route() );
+	}
+
+	/**
+	 * The `jetpack_ai_enabled` filter turns AI off on every host, ordinary Atomic included.
+	 */
+	public function test_filter_is_still_a_forced_off_route_on_ordinary_atomic() {
+		$this->force_atomic_site();
+		add_filter( 'jetpack_ai_enabled', '__return_false' );
+
+		$this->assertSame( 'filter', Jetpack_AI_Settings::get_master_forced_off_route() );
 	}
 
 	/**
@@ -435,9 +464,6 @@ class Jetpack_AI_Settings_Test extends \WP_UnitTestCase {
 	 * @param string $hook `wp_supports_ai` or `jetpack_ai_enabled`.
 	 */
 	private function turn_ai_off_through( $hook ) {
-		if ( 'wp_supports_ai' === $hook && ! function_exists( 'wp_supports_ai' ) ) {
-			$this->markTestSkipped( 'wp_supports_ai() is not available in this WordPress version.' );
-		}
 		add_filter( $hook, '__return_false' );
 	}
 
@@ -660,34 +686,10 @@ class Jetpack_AI_Settings_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * Host gate via core's wp_supports_ai(), when this WordPress version has it.
+	 * Host gate via core's wp_supports_ai().
 	 */
 	public function test_host_gate_via_wp_supports_ai() {
-		if ( ! function_exists( 'wp_supports_ai' ) ) {
-			$this->markTestSkipped( 'wp_supports_ai() is not available in this WordPress version.' );
-		}
-
 		add_filter( 'wp_supports_ai', '__return_false' );
-
-		$this->assertFalse( Jetpack_AI_Settings::host_allows_ai() );
-		$this->assertFalse( apply_filters( 'jetpack_ai_enabled', true ) );
-	}
-
-	/**
-	 * Host gate via the WP_AI_SUPPORT constant, for WordPress versions that
-	 * predate wp_supports_ai(). Separate process so the constant does not leak.
-	 *
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 */
-	#[RunInSeparateProcess]
-	#[PreserveGlobalState( false )]
-	public function test_host_gate_via_constant() {
-		if ( function_exists( 'wp_supports_ai' ) ) {
-			$this->markTestSkipped( 'wp_supports_ai() exists here; the constant fallback path is not reachable.' );
-		}
-
-		define( 'WP_AI_SUPPORT', false );
 
 		$this->assertFalse( Jetpack_AI_Settings::host_allows_ai() );
 		$this->assertFalse( apply_filters( 'jetpack_ai_enabled', true ) );
@@ -714,12 +716,10 @@ class Jetpack_AI_Settings_Test extends \WP_UnitTestCase {
 
 		update_option( 'jetpack_ai_writing_assistant_enabled', 0 );
 		update_option( 'jetpack_ai_image_editor_enabled', 0 );
-		update_option( 'jetpack_ai_feature_clip_enabled', 0 );
 		update_option( 'jetpack_ai_seo_enabled', 0 );
 
 		$this->assertTrue( Jetpack_AI_Settings::is_feature_enabled( 'writing_assistant' ) );
 		$this->assertTrue( Jetpack_AI_Settings::is_feature_enabled( 'image_editor' ) );
-		$this->assertTrue( Jetpack_AI_Settings::is_feature_enabled( 'feature_clip' ) );
 		$this->assertTrue( Jetpack_AI_Settings::is_feature_enabled( 'ai_seo' ) );
 	}
 
@@ -732,12 +732,10 @@ class Jetpack_AI_Settings_Test extends \WP_UnitTestCase {
 
 		update_option( 'jetpack_ai_writing_assistant_enabled', 0 );
 		update_option( 'jetpack_ai_image_editor_enabled', 0 );
-		update_option( 'jetpack_ai_feature_clip_enabled', 0 );
 		update_option( 'jetpack_ai_seo_enabled', 0 );
 
 		$this->assertFalse( Jetpack_AI_Settings::is_feature_enabled( 'writing_assistant' ) );
 		$this->assertFalse( Jetpack_AI_Settings::is_feature_enabled( 'image_editor' ) );
-		$this->assertFalse( Jetpack_AI_Settings::is_feature_enabled( 'feature_clip' ) );
 		$this->assertFalse( Jetpack_AI_Settings::is_feature_enabled( 'ai_seo' ) );
 	}
 

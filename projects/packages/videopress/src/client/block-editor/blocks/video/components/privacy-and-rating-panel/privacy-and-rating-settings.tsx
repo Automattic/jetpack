@@ -35,6 +35,7 @@ export default function PrivacyAndRatingSettings( {
 }: PrivacyAndRatingPanelProps ): ReactElement {
 	const { privacySetting, rating, allowDownload, displayEmbed } = attributes;
 	const shareMenuDisabledForSite = Boolean( window?.videoPressEditorState?.shareMenuDisabled );
+	const downloadDisabledForSite = Boolean( window?.videoPressEditorState?.downloadDisabled );
 
 	const privacyLabels = {
 		private: _x( 'Site Default (Private)', 'VideoPress privacy setting', 'jetpack-videopress-pkg' ),
@@ -116,11 +117,11 @@ export default function PrivacyAndRatingSettings( {
 
 			<ToggleControl
 				label={ __( 'Allow download', 'jetpack-videopress-pkg' ) }
-				checked={ allowDownload }
+				checked={ allowDownload && ! downloadDisabledForSite }
 				onChange={ value => {
 					setAttributes( { allowDownload: value } );
 				} }
-				disabled={ ! videoBelongToSite }
+				disabled={ ! videoBelongToSite || downloadDisabledForSite }
 				__nextHasNoMarginBottom={ true }
 			/>
 

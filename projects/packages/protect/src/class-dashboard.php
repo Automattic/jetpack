@@ -11,6 +11,8 @@ use Automattic\Jetpack\Admin_UI\Admin_Menu;
 use Automattic\Jetpack\Admin_UI\Admin_Shell;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Modules;
+use Automattic\Jetpack\Protect\Abilities\Firewall_Abilities;
+use Automattic\Jetpack\Protect\Abilities\Protect_Abilities;
 use Automattic\Jetpack\Protect_Status\Plan;
 use Automattic\Jetpack\Protect_Status\Scan_Status;
 use Automattic\Jetpack\Protect_Status\Status as Protect_Status;
@@ -35,7 +37,7 @@ class Dashboard {
 	 *
 	 * @var string
 	 */
-	const PACKAGE_VERSION = '0.7.1';
+	const PACKAGE_VERSION = '0.9.1';
 
 	/**
 	 * Sidebar menu slug, shared with the Jetpack Protect plugin so the page address never changes.
@@ -58,11 +60,6 @@ class Dashboard {
 	 * @var string
 	 */
 	const RENDER_FUNCTION = 'jetpack_protect_jetpack_protect_dashboard_wp_admin_render_page';
-
-	/**
-	 * Carries what render() prints in the page body when the dashboard loads as an admin shell guest.
-	 */
-	const GUEST_DATA_HANDLE = 'jetpack-protect-dashboard-data';
 
 	/**
 	 * Sets the flag the page's Tracks client records under.
@@ -131,6 +128,14 @@ class Dashboard {
 		}
 		Threat_Count::init();
 		Settings::init();
+		// On plugins_loaded, so any plugin can turn abilities off with `jetpack_wp_abilities_enabled`.
+		if ( did_action( 'plugins_loaded' ) ) {
+			Protect_Abilities::init();
+			Firewall_Abilities::init();
+		} else {
+			add_action( 'plugins_loaded', array( Protect_Abilities::class, 'init' ) );
+			add_action( 'plugins_loaded', array( Firewall_Abilities::class, 'init' ) );
+		}
 		add_action( 'add_option_' . Scan_Status::OPTION_NAME, array( Dashboard_Threats::class, 'prune_on_stored_scan' ), 10, 2 );
 		add_action( 'update_option_' . Scan_Status::OPTION_NAME, array( Dashboard_Threats::class, 'prune_on_stored_scan' ), 10, 2 );
 
@@ -312,7 +317,36 @@ class Dashboard {
 	}
 
 	/**
-	 * Where a site without Scan can buy it.
+	 * Whether the host manages scanning and offers only an upgrade in place of results and settings.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return bool
+	 */
+	public static function is_scan_upgrade_only() {
+		/**
+		 * Filters whether sites without a Scan plan see only an upgrade in the Scan section.
+		 *
+		 * @since $$next-version$$
+		 *
+		 * @param bool $upgrade_only Whether to withhold Scan results and controls. Default false.
+		 */
+		return apply_filters( 'jetpack_protect_dashboard_scan_upgrade_only', false ) && ! self::has_scan_plan();
+	}
+
+	/**
+	 * Whether the current user can access Scan results and controls.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return bool
+	 */
+	public static function can_manage_scan() {
+		return self::can_manage() && ! self::is_scan_upgrade_only();
+	}
+
+	/**
+	 * Where a site without Scan can buy it, or an empty string when the host disallows upgrades.
 	 *
 	 * @return string
 	 */
@@ -328,6 +362,11 @@ class Dashboard {
 			'protect-dashboard',
 			false
 		);
+
+		// An explicit empty URL means the host cannot sell a plan to this site.
+		if ( is_array( $upgrade ) && '' === ( $upgrade['url'] ?? null ) && self::is_scan_upgrade_only() ) {
+			return '';
+		}
 
 		$url = is_array( $upgrade ) ? esc_url_raw( (string) ( $upgrade['url'] ?? '' ) ) : '';
 
@@ -390,7 +429,8 @@ class Dashboard {
 				'subtitle' => '',
 			),
 			'capability'   => 'manage_options',
-			'handles'      => array( self::GUEST_DATA_HANDLE, 'jetpack-script-data', 'jp-tracks', 'wp-jp-i18n-loader' ),
+			'handles'      => array( 'jetpack-script-data', 'jp-tracks', 'wp-jp-i18n-loader' ),
+			'data'         => array( __CLASS__, 'get_guest_data_script' ),
 			'load'         => array( __CLASS__, 'load_as_admin_shell_guest' ),
 		);
 		return $members;
@@ -420,7 +460,6 @@ class Dashboard {
 		}
 		add_filter( 'jetpack_admin_js_script_data', array( __CLASS__, 'add_tracks_identity' ), 20 );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_tracks_transport' ) );
-		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_guest_initial_state' ) );
 	}
 
 	/**
@@ -434,19 +473,23 @@ class Dashboard {
 	}
 
 	/**
-	 * Attach what render() prints in the page body to a script, since the guest endpoint prints no body.
+	 * What render() prints in the page body, for the admin shell's guest endpoint, which prints no body.
 	 *
-	 * @since 0.7.0
+	 * @since 0.7.2
 	 *
-	 * @return void
+	 * @return string
 	 */
-	public static function enqueue_guest_initial_state() {
-		wp_register_script( self::GUEST_DATA_HANDLE, false, array(), self::PACKAGE_VERSION, true );
-		wp_enqueue_script( self::GUEST_DATA_HANDLE );
-		wp_add_inline_script( self::GUEST_DATA_HANDLE, self::get_initial_state_script(), 'before' );
-		if ( self::can_use_analytics() ) {
-			wp_add_inline_script( self::GUEST_DATA_HANDLE, self::TRACKS_STATE_SCRIPT, 'before' );
+	public static function get_guest_data_script() {
+		// The build failed to load, so the page can't boot and its state needn't be built.
+		if ( ! function_exists( self::RENDER_FUNCTION ) ) {
+			return '';
 		}
+
+		$script = self::get_initial_state_script();
+		if ( self::can_use_analytics() ) {
+			$script .= "\n" . self::TRACKS_STATE_SCRIPT;
+		}
+		return $script;
 	}
 
 	/**

@@ -2,8 +2,8 @@
 Contributors: automattic, annezazu, apokalyptik, bjorsch, briancolinger, dsmart, georgestephanis, initsogar, jeherve, josephscott, miguelxavierpenha, rachelsquirrel, rdcoll, sdixon194, shaunandrews, thingalon, viper007bond, williamvianas, xknown
 Tags: security, malware, virus, archive, back up, back ups, backup, backups, scanning, restore, wordpress backup, site backup, website backup
 Requires at least: 5.2
-Tested up to: 7.1
-Stable tag: 5.0.0
+Tested up to: 7.2
+Stable tag: 5.0.1
 Requires PHP: 7.4
 License: GPLv2
 
@@ -32,19 +32,12 @@ View our full list of FAQs at [http://help.vaultpress.com/faq/](http://help.vaul
 A Jetpack VaultPress subscription is for a single WordPress site.
 
 == Changelog ==
-### 5.0.0 - 2026-10-14
+### 5.0.1 - 2026-12-10
 #### Changed
-- Internal: No longer require automattic/jetpack-changelogger as a per-project dev dependency.
-- Remove unneeded development and documentation files from the published plugin.
-- Sidebar: Register the VaultPress menu item through Jetpack's admin menu API so it sorts with the other Jetpack pages.
-- Tested up to WordPress 7.1.
+- Tested up to WordPress 7.2.
 - Update package dependencies.
-
-#### Removed
-- Updated PHP version requirements to PHP 7.4 or newer.
-
-#### Fixed
-- Phan: Address PhanPluginDuplicateConditionalNullCoalescing violations.
+- Update the recommended Jetpack bundles in the plugin description.
+- Update TOS links
 
 --------
 

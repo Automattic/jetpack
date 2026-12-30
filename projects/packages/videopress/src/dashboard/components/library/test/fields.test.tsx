@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { makeLibraryItem } from '../../../test-utils/library-item';
 import { libraryFields } from '../fields';
 import { UploadActionsProvider } from '../upload-actions-context';
@@ -16,6 +17,7 @@ const getField = ( id: string ): Field< LibraryItem > => {
 describe( 'title field upload pill', () => {
 	const uploadActions = {
 		promoteLocal: jest.fn(),
+		cancelUpload: jest.fn(),
 		retryUpload: jest.fn(),
 		openVideoDetails: jest.fn(),
 	};
@@ -43,6 +45,20 @@ describe( 'title field upload pill', () => {
 		expect( screen.getByText( 'Conversion failed' ) ).toBeInTheDocument();
 		expect( screen.queryByText( 'Upload failed' ) ).not.toBeInTheDocument();
 		expect( screen.queryByText( /^Processing/ ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'offers Upload to VideoPress next to an idle local row only', async () => {
+		const { unmount } = renderTitle( makeLibraryItem( { id: '7', type: 'local' } ) );
+		await userEvent.click( screen.getByRole( 'button', { name: 'Upload to VideoPress' } ) );
+		expect( uploadActions.promoteLocal ).toHaveBeenCalledWith( '7' );
+		unmount();
+
+		renderTitle(
+			makeLibraryItem( { type: 'local', upload: { status: 'uploading', progress: 40 } } )
+		);
+		expect(
+			screen.queryByRole( 'button', { name: 'Upload to VideoPress' } )
+		).not.toBeInTheDocument();
 	} );
 
 	it( 'points a connection-caused failure at the connection notice', () => {
@@ -106,5 +122,24 @@ describe( 'orientation field', () => {
 			'landscape'
 		);
 		expect( field.getValue?.( { item: makeLibraryItem( { orientation: null } ) } ) ).toBe( '' );
+	} );
+} );
+
+describe( 'file size field', () => {
+	const renderSize = ( fileSizeBytes: number ) => {
+		const SizeRender = getField( 'fileSize' ).render as React.ComponentType< {
+			item: LibraryItem;
+		} >;
+		return render( <SizeRender item={ makeLibraryItem( { fileSizeBytes } ) } /> );
+	};
+
+	it( 'shows the size', () => {
+		const { container } = renderSize( 64359641 );
+		expect( container ).toHaveTextContent( '61.4 MB' );
+	} );
+
+	it( 'shows a dash instead of 0 B when the size is not known', () => {
+		const { container } = renderSize( 0 );
+		expect( container ).toHaveTextContent( '—' );
 	} );
 } );

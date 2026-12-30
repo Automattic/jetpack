@@ -59,7 +59,7 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List extends WP_REST_Controller {
 					'callback'            => array( $this, 'add_subscribers' ),
 					'permission_callback' => array( $this, 'permission_check' ),
 					'args'                => array(
-						'emails'     => array(
+						'emails'             => array(
 							'type'              => 'array',
 							'items'             => array( 'type' => 'string' ),
 							'required'          => true,
@@ -67,10 +67,14 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List extends WP_REST_Controller {
 								return is_array( $value ) && count( $value ) > 0;
 							},
 						),
-						'categories' => array(
+						'categories'         => array(
 							'type'    => 'array',
 							'items'   => array( 'type' => 'integer' ),
 							'default' => array(),
+						),
+						// No default: when it's absent, WP.com applies the site's welcome email default.
+						'send_welcome_email' => array(
+							'type' => 'boolean',
 						),
 					),
 				),
@@ -128,6 +132,10 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List extends WP_REST_Controller {
 							'type'     => 'integer',
 							'required' => true,
 							'minimum'  => 1,
+						),
+						'cancel_paid'    => array(
+							'type'     => 'boolean',
+							'required' => true,
 						),
 					),
 				),
@@ -246,11 +254,35 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List extends WP_REST_Controller {
 
 		register_rest_route(
 			$this->namespace,
+			'/subscribers/welcome-email-default',
+			array(
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'get_welcome_email_default' ),
+					'permission_callback' => array( $this, 'permission_check' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			$this->namespace,
 			'/subscribers/totals',
 			array(
 				array(
 					'methods'             => WP_REST_Server::READABLE,
 					'callback'            => array( $this, 'get_subscriber_totals' ),
+					'permission_callback' => array( $this, 'permission_check' ),
+				),
+			)
+		);
+
+		register_rest_route(
+			$this->namespace,
+			'/subscribers/owner-email-status',
+			array(
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'get_owner_email_status' ),
 					'permission_callback' => array( $this, 'permission_check' ),
 				),
 			)
@@ -327,23 +359,26 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List extends WP_REST_Controller {
 					'args'                => array(
 						// Exactly one of user_id / email identifies the subscriber; add_comp()
 						// enforces that, since the schema can't express "one or the other".
-						'user_id'       => array(
+						'user_id'            => array(
 							'type'    => 'integer',
 							'default' => 0,
 							'minimum' => 0,
 						),
-						'email'         => array(
+						'email'              => array(
 							'type'   => 'string',
 							'format' => 'email',
 						),
-						'plan_id'       => array(
+						'plan_id'            => array(
 							'type'     => 'integer',
 							'required' => true,
 							'minimum'  => 1,
 						),
-						'no_expiration' => array(
+						'no_expiration'      => array(
 							'type'    => 'boolean',
 							'default' => false,
+						),
+						'send_welcome_email' => array(
+							'type' => 'boolean',
 						),
 					),
 				),
@@ -487,6 +522,22 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List extends WP_REST_Controller {
 	}
 
 	/**
+	 * Proxy GET /wpcom/v2/sites/{blog_id}/subscribers/owner-email-status: whether the site owner's
+	 * WordPress.com account email is unconfirmed, which blocks every new subscriber.
+	 *
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function get_owner_email_status() {
+		$blog_id = Connection_Manager::get_site_id();
+
+		if ( is_wp_error( $blog_id ) ) {
+			return $blog_id;
+		}
+
+		return $this->wpcom_get( sprintf( '/sites/%d/subscribers/owner-email-status', (int) $blog_id ) );
+	}
+
+	/**
 	 * Remove a subscriber by cancelling any paid subscriptions and deleting both the WPCOM
 	 * follower and email follower records, mirroring Calypso's `useSubscriberRemoveMutation`.
 	 *
@@ -560,8 +611,8 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List extends WP_REST_Controller {
 	/**
 	 * Proxy POST /wpcom/v2/sites/{blog_id}/subscribers/bulk-remove, which starts a background job
 	 * on WP.com that saves a backup and then removes every subscriber matching `filters` and
-	 * `search` (everyone with the default filter). Paid subscriptions are always cancelled, as
-	 * with the single remove route.
+	 * `search` (everyone with the default filter). `cancel_paid` says whether paid subscriptions
+	 * are cancelled too.
 	 *
 	 * The job refuses to start when the list no longer holds `expected_count` subscribers, or
 	 * when another removal is running. Those errors come back with their WP.com code and data
@@ -589,7 +640,7 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List extends WP_REST_Controller {
 					'filters'        => array_values( array_map( 'strval', (array) $request->get_param( 'filters' ) ) ),
 					'search'         => (string) $request->get_param( 'search' ),
 					'expected_count' => (int) $request->get_param( 'expected_count' ),
-					'cancel_paid'    => true,
+					'cancel_paid'    => (bool) $request->get_param( 'cancel_paid' ),
 				),
 				JSON_UNESCAPED_SLASHES
 			),
@@ -829,6 +880,9 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List extends WP_REST_Controller {
 		if ( ! empty( $categories ) ) {
 			$body['categories'] = $categories;
 		}
+		if ( null !== $request->get_param( 'send_welcome_email' ) ) {
+			$body['send_welcome_email'] = (bool) $request->get_param( 'send_welcome_email' );
+		}
 
 		// JSON body, not the form encoding Calypso submits: WP.com's Jetpack signature verifier
 		// canonicalizes `application/x-www-form-urlencoded` bodies differently from the Jetpack
@@ -884,6 +938,22 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List extends WP_REST_Controller {
 		}
 
 		return $this->wpcom_get( sprintf( '/sites/%d/subscribers/import', (int) $blog_id ) );
+	}
+
+	/**
+	 * Proxy GET /wpcom/v2/sites/{blog_id}/subscribers/welcome-email-default — whether adding
+	 * subscribers sends them a welcome email when the request doesn't say, and why.
+	 *
+	 * @return WP_REST_Response|WP_Error `{ send_welcome_email, reason }`.
+	 */
+	public function get_welcome_email_default() {
+		$blog_id = Connection_Manager::get_site_id();
+
+		if ( is_wp_error( $blog_id ) ) {
+			return $blog_id;
+		}
+
+		return $this->wpcom_get( sprintf( '/sites/%d/subscribers/welcome-email-default', (int) $blog_id ) );
 	}
 
 	/**
@@ -982,9 +1052,14 @@ class WPCOM_REST_API_V2_Endpoint_Subscribers_List extends WP_REST_Controller {
 			);
 		}
 
-		$body = $no_expiration
-			? wp_json_encode( array( 'no_expiration' => true ), JSON_UNESCAPED_SLASHES )
-			: null;
+		$payload = array();
+		if ( $no_expiration ) {
+			$payload['no_expiration'] = true;
+		}
+		if ( null !== $request->get_param( 'send_welcome_email' ) ) {
+			$payload['send_welcome_email'] = (bool) $request->get_param( 'send_welcome_email' );
+		}
+		$body = $payload ? wp_json_encode( $payload, JSON_UNESCAPED_SLASHES ) : null;
 
 		// WP.com rawurldecode()s this segment, so an email has to arrive encoded — `%d` would
 		// flatten it to 0.

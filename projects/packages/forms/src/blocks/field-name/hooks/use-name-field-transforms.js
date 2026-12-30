@@ -32,7 +32,10 @@ const getDefaultLabelForId = id => {
 export default function useNameFieldTransforms( { clientId, fieldVariant } ) {
 	const prevVariantRef = useRef( fieldVariant );
 	const isTransforming = !! fieldVariant && prevVariantRef.current !== fieldVariant;
-	const { updateBlockAttributes } = useDispatch( blockEditorStore );
+	// From no variant to one is the load-time backfill, which must not dirty the entity.
+	const isBackfill = isTransforming && ! prevVariantRef.current;
+	const { updateBlockAttributes, __unstableMarkNextChangeAsNotPersistent } =
+		useDispatch( blockEditorStore );
 	const baseId = fieldVariant || NAME_ID;
 	const finalLabel = getDefaultLabelForId( baseId );
 
@@ -66,17 +69,37 @@ export default function useNameFieldTransforms( { clientId, fieldVariant } ) {
 	// Set HTML ID on the name field block.
 	useEffect( () => {
 		if ( isTransforming ) {
+			if ( isBackfill ) {
+				__unstableMarkNextChangeAsNotPersistent();
+			}
 			updateBlockAttributes( clientId, { id: finalId } );
 		}
-	}, [ finalId, clientId, updateBlockAttributes, isTransforming ] );
+	}, [
+		finalId,
+		clientId,
+		updateBlockAttributes,
+		isTransforming,
+		isBackfill,
+		__unstableMarkNextChangeAsNotPersistent,
+	] );
 
 	// Set label on the label block.
 	useEffect( () => {
 		if ( ! labelClientId || ! isTransforming ) {
 			return;
 		}
+		if ( isBackfill ) {
+			__unstableMarkNextChangeAsNotPersistent();
+		}
 		updateBlockAttributes( labelClientId, { label: finalLabel } );
-	}, [ finalLabel, labelClientId, updateBlockAttributes, isTransforming ] );
+	}, [
+		finalLabel,
+		labelClientId,
+		updateBlockAttributes,
+		isTransforming,
+		isBackfill,
+		__unstableMarkNextChangeAsNotPersistent,
+	] );
 
 	// Track previous variant.
 	useEffect( () => {

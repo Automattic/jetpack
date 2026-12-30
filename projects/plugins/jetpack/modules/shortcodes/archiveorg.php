@@ -120,11 +120,11 @@ function jetpack_archiveorg_shortcode( $atts ) {
 	}
 
 	return sprintf(
-		'<div class="embed-archiveorg" style="text-align:center;"><iframe title="%s" src="%s" width="%s" height="%s" style="border:0;" webkitallowfullscreen="true" mozallowfullscreen="true" allowfullscreen></iframe></div>',
+		'<div class="embed-archiveorg" style="text-align:center;"><iframe title="%s" src="%s" width="%d" height="%d" style="border:0;" webkitallowfullscreen="true" mozallowfullscreen="true" allowfullscreen></iframe></div>',
 		esc_attr__( 'Archive.org', 'jetpack' ),
 		esc_url( $url ),
-		esc_attr( $width ),
-		esc_attr( $height )
+		$width,
+		$height
 	);
 }
 

@@ -24,4 +24,9 @@ describe( 'containingBackup', () => {
 		expect( containingBackup( data, '1792200000' ) ).toBeNull();
 		expect( containingBackup( null, '1792244435.274' ) ).toBeNull();
 	} );
+
+	it( "finds nothing when the counts name a backup other than the row's own", () => {
+		expect( containingBackup( data, '1792247000.5', 1792244301 )?.period ).toBe( 1792244301 );
+		expect( containingBackup( data, '1792247000.5', 1792246900 ) ).toBeNull();
+	} );
 } );

@@ -17,5 +17,9 @@ return make_phan_config(
 		'exclude_file_regex' => array(
 			'build/',
 		),
+		// The wpcom stubs declare the function this file stands in for.
+		'exclude_file_list'  => array(
+			'tests/php/stubs/functions-wpcom-purchases.php',
+		),
 	)
 );

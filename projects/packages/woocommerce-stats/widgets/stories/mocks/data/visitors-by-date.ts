@@ -10,7 +10,7 @@ import {
 } from './interval-buckets';
 
 /** The share of sessions that come from distinct visitors, so visitors always read below sessions. */
-const VISITOR_SHARE = 0.62;
+export const VISITOR_SHARE = 0.62;
 
 type VisitorTotals = { sessions: number; visitors: number };
 

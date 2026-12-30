@@ -6,6 +6,8 @@
  * @since 16.1
  */
 
+use PHPUnit\Framework\Attributes\DataProvider;
+
 /** Include the random-redirect.php module. */
 require_once __DIR__ . '/../../../../modules/theme-tools/random-redirect.php';
 
@@ -52,6 +54,7 @@ class Random_Redirect_Test extends WP_UnitTestCase {
 	 */
 	public function tear_down() {
 		remove_filter( 'wp_redirect', array( $this, 'intercept_redirect' ) );
+		unregister_post_type( 'rr_hidden_type' );
 		unset( $_GET['random'], $_GET['random_post_type'], $_GET['random_cat_id'] );
 		unset( $_POST['random_redirect_test'] );
 		parent::tear_down();
@@ -178,6 +181,44 @@ class Random_Redirect_Test extends WP_UnitTestCase {
 		$_GET['random_post_type'] = 'page';
 
 		$this->assertSame( get_permalink( $page_id ), $this->get_redirect_location() );
+	}
+
+	/**
+	 * Post types hidden from visitors, like Sensei's private messages, are never a redirect target.
+	 *
+	 * @param array $args Post type registration arguments.
+	 * @dataProvider hidden_post_type_args
+	 */
+	#[DataProvider( 'hidden_post_type_args' )]
+	public function test_hidden_post_type_does_not_redirect( $args ) {
+		register_post_type( 'rr_hidden_type', $args );
+		self::factory()->post->create( array( 'post_type' => 'rr_hidden_type' ) );
+		$_GET['random']           = '1';
+		$_GET['random_post_type'] = 'rr_hidden_type';
+
+		$this->assertNull( $this->get_redirect_location() );
+	}
+
+	/**
+	 * Data provider for test_hidden_post_type_does_not_redirect.
+	 *
+	 * @return array
+	 */
+	public static function hidden_post_type_args() {
+		return array(
+			'viewable, excluded from search' => array(
+				array(
+					'public'              => true,
+					'exclude_from_search' => true,
+				),
+			),
+			'searchable, not viewable'       => array(
+				array(
+					'public'              => false,
+					'exclude_from_search' => false,
+				),
+			),
+		);
 	}
 
 	/**

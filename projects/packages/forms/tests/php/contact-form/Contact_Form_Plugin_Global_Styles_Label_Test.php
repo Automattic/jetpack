@@ -149,7 +149,7 @@ class Contact_Form_Plugin_Global_Styles_Label_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Before WP 7.1 core sanitizes the `label` element away, so this is every site's state today.
+	 * Before WP 7.2 core sanitizes the `label` element away, so this is the default state there.
 	 */
 	public function test_enqueue_attaches_nothing_when_the_resolver_has_no_label_styles() {
 		wp_register_style( 'grunion.css', 'https://example.org/grunion.css', array(), '1.0' );
@@ -160,7 +160,7 @@ class Contact_Form_Plugin_Global_Styles_Label_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Core's resolver drops `label` before WP 7.1, so stand in for the Gutenberg one, which is preferred.
+	 * Core's resolver drops `label` before WP 7.2, so stand in for the Gutenberg one, which is preferred.
 	 */
 	public function test_enqueue_attaches_the_mirror_when_the_site_has_label_styles() {
 		if ( class_exists( 'WP_Theme_JSON_Resolver_Gutenberg' ) ) {

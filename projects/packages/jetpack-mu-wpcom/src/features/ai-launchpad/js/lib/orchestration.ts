@@ -80,7 +80,8 @@ export function asksForAiTool( search: string ): boolean {
 }
 
 /**
- * The `GET /wpcom/v2/ai-launchpad` path for this page, forwarding `all_tasks` and `start=ai-tool`.
+ * The `GET /wpcom/v2/ai-launchpad` path for this page, forwarding `all_tasks` and `start=ai-tool`, and asking
+ * for the WordPress Agent banner, which the server computes only for a read that asks.
  *
  * @param search - The page's `location.search` string.
  * @return The read path.
@@ -93,6 +94,6 @@ export function readPath( search: string ): string {
 	if ( asksForAiTool( search ) ) {
 		query.set( 'start', AI_TOOL_START );
 	}
-	const args = query.toString();
-	return args ? `/wpcom/v2/ai-launchpad?${ args }` : '/wpcom/v2/ai-launchpad';
+	query.set( 'agent_teaser', '1' );
+	return `/wpcom/v2/ai-launchpad?${ query.toString() }`;
 }

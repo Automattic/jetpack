@@ -18,7 +18,7 @@ import { DataViews } from '@wordpress/dataviews';
 import { __, sprintf } from '@wordpress/i18n';
 import { Notice } from '@wordpress/ui';
 import fastDeepEqual from 'fast-deep-equal/es6';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { config } from '../../config';
 import {
 	activityLogQuery,
@@ -30,6 +30,7 @@ import { usePersistentView } from '../../hooks/use-persistent-view';
 import { usePresetFilters } from '../../hooks/use-preset-filters';
 import { DateRangePicker, DateRangePickerPlaceholder } from '../DateRangePicker';
 import { formatYmd, parseYmdLocal } from '../DateRangePicker/datetime';
+import { LockedDataViewsUI } from './LockedDataViewsUI';
 import { UpsellCallout } from './UpsellCallout';
 import { useActivityActions } from './actions';
 import { transformActivityLogEntry } from './activity-transformer';
@@ -179,48 +180,6 @@ export default function ActivityLog() {
 		presetFilters
 	);
 	const { tracks } = useAnalytics();
-	const wrapperRef = useRef< HTMLDivElement >( null );
-
-	// On free tier, neutralize DataViews' real search + filter cluster
-	// (the `.dataviews__search` Stack rendered by `DataViews`'s default
-	// UI). We let DataViews ship its own toolbar so the page tracks
-	// upstream changes for free, then mark the cluster `inert` — which
-	// blocks pointer + keyboard interaction and removes descendants from
-	// the a11y tree in one shot — and add a `title` attribute that
-	// surfaces the upgrade nudge as a native browser tooltip on hover.
-	// Tradeoff: Firefox suppresses `title` tooltips inside an inert
-	// subtree, so the nudge doesn't appear there; accepted per #48527.
-	// `MutationObserver` re-applies after DataViews remounts the toolbar
-	// / re-renders the input (e.g., on initial fetch resolution or
-	// layout switch) so React's render doesn't strip the attributes.
-	useEffect( () => {
-		if ( hasActivityLogsAccess ) {
-			return;
-		}
-
-		const wrapper = wrapperRef.current;
-		if ( ! wrapper ) {
-			return;
-		}
-
-		const tooltipText = __( 'Upgrade your plan to use this feature.', 'jetpack-activity-log' );
-
-		const apply = ( root: ParentNode ) => {
-			const cluster = root.querySelector< HTMLElement >( '.dataviews__search' );
-			if ( ! cluster || cluster.hasAttribute( 'inert' ) ) {
-				return;
-			}
-
-			cluster.setAttribute( 'inert', '' );
-			cluster.setAttribute( 'title', tooltipText );
-		};
-
-		apply( wrapper );
-		const observer = new MutationObserver( () => apply( wrapper ) );
-		observer.observe( wrapper, { subtree: true, childList: true } );
-
-		return () => observer.disconnect();
-	}, [ hasActivityLogsAccess ] );
 
 	// Date-range defaults to "Last 7 days" anchored at the site's calendar
 	// today (not the browser's) — matches Calypso's `getDefaultDateRange`.
@@ -382,13 +341,21 @@ export default function ActivityLog() {
 		totalPages: hasActivityLogsAccess ? ( activityLogData?.totalPages ?? 0 ) : 0,
 	};
 
-	const fields = useActivityFields( {
+	const activityFields = useActivityFields( {
 		gmtOffset,
 		timezoneString,
 		activityLogTypes: groupCountsData?.groups,
 		actors: actorsData?.actors,
 		isAllAiAgentsActive: actorIdValues.includes( ALL_AI_AGENTS_ACTOR_ID ),
 	} );
+	// Without this, the table's column menus offer "Add filter" on the free tier too.
+	const fields = useMemo(
+		() =>
+			hasActivityLogsAccess
+				? activityFields
+				: activityFields.map( field => ( { ...field, filterBy: false as const } ) ),
+		[ activityFields, hasActivityLogsAccess ]
+	);
 
 	const actions = useActivityActions( { isLoading: isFetching, tracks } );
 
@@ -486,7 +453,7 @@ export default function ActivityLog() {
 	// Mounting the picker as an admin-ui `actions` slot places it in the
 	// AdminPage header alongside the title/subtitle — matches MSD's
 	// layout for the logs pages. The free tier ignores dates server-side,
-	// so it gets an empty, disabled picker rather than a range.
+	// so it gets an empty, locked picker rather than a range.
 	const headerActions = hasActivityLogsAccess ? (
 		<DateRangePicker
 			start={ dateRange.start }
@@ -497,9 +464,7 @@ export default function ActivityLog() {
 			locale={ locale }
 		/>
 	) : (
-		<DateRangePickerPlaceholder
-			tooltipText={ __( 'Upgrade your plan to filter by date.', 'jetpack-activity-log' ) }
-		/>
+		<DateRangePickerPlaceholder />
 	);
 
 	return (
@@ -514,7 +479,6 @@ export default function ActivityLog() {
 			unwrapped
 		>
 			<div
-				ref={ wrapperRef }
 				className={
 					'jp-activity-log__dataviews-wrapper' +
 					( hasActivityLogsAccess ? '' : ' jp-activity-log__dataviews-wrapper--free-tier' ) +
@@ -574,15 +538,7 @@ export default function ActivityLog() {
 						defaultLayouts={ DEFAULT_LAYOUTS }
 						onChangeView={ onChangeView }
 						onReset={ isViewModified ? onResetView : false }
-						// On the free tier, lock the perPage selector to the
-						// capped size. DataViews keeps rendering its real
-						// toolbar (search + filter toggle + cog); the
-						// search/filter cluster is neutralized by the
-						// `aria-disabled` + `tabindex="-1"` overlay
-						// applied in the effect above — Calypso's
-						// equivalent switch at logs-activity/dataviews/
-						// index.tsx:201-208 hides them, but we want the
-						// upgrade affordance to be discoverable on hover.
+						// On the free tier, lock the perPage selector to the capped size.
 						config={
 							hasActivityLogsAccess
 								? undefined
@@ -595,7 +551,9 @@ export default function ActivityLog() {
 									: __( 'No activities', 'jetpack-activity-log' ) }
 							</p>
 						}
-					/>
+					>
+						{ hasActivityLogsAccess ? undefined : <LockedDataViewsUI /> }
+					</DataViews>
 					{ ! hasActivityLogsAccess && ! isFetching && logData.length > 0 && <UpsellCallout /> }
 				</div>
 			</div>

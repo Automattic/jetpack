@@ -1,4 +1,5 @@
 import { getScriptData } from '@automattic/jetpack-script-data';
+import apiFetch from '@wordpress/api-fetch';
 import { useEffect, useMemo } from '@wordpress/element';
 import { useLibrary } from './use-library';
 import { useOnboardingCounts } from './use-onboarding-counts';
@@ -16,14 +17,14 @@ import type { View } from '@wordpress/dataviews';
  * emptied library, and the library count catches a user whose flag is cold
  * (new browser, cleared storage, a site that had videos before this shipped).
  *
- * TODO(VIDP-###): localStorage is the MVP; this should move to user meta so it
- * survives browsers.
+ * TODO(VIDP-424): the publish and library flags are still localStorage; they
+ * should move to user meta too. The onboarding dismissal already has (see
+ * `hasSeenOnboarding`).
  */
 export type FirstRunState = 'first-run' | 'home';
 
 // Every flag here is per-site *and* per-user: two accounts sharing a browser,
 // or one account across two sites, must not inherit each other's first run.
-const ONBOARDING_SEEN_KEY_PREFIX = 'jetpack-videopress-onboarding-seen';
 const FIRST_PUBLISH_KEY_PREFIX = 'jetpack-videopress-first-publish';
 const LIBRARY_SEEN_KEY_PREFIX = 'jetpack-videopress-library-seen';
 
@@ -98,14 +99,43 @@ export function hasSeenOnboarding(): boolean {
 		return true;
 	}
 
-	return readFlag( ONBOARDING_SEEN_KEY_PREFIX, false );
+	const onboardingSeen =
+		typeof JPVIDEOPRESS_INITIAL_STATE !== 'undefined'
+			? JPVIDEOPRESS_INITIAL_STATE?.currentUser?.onboardingSeen
+			: undefined;
+
+	return onboardingSeen === true;
 }
 
 /**
- * Save the onboarding-modal dismissal flag, ignoring unavailable storage.
+ * Store the onboarding-modal dismissal flag for this user (VIDP-424).
+ *
+ * @param seen - Whether the modal has been dismissed.
+ */
+function setOnboardingSeen( seen: boolean ): void {
+	if ( typeof window === 'undefined' ) {
+		return;
+	}
+
+	// Keeps this page in step with the saved value for `hasSeenOnboarding`.
+	if (
+		typeof JPVIDEOPRESS_INITIAL_STATE !== 'undefined' &&
+		JPVIDEOPRESS_INITIAL_STATE?.currentUser
+	) {
+		JPVIDEOPRESS_INITIAL_STATE.currentUser.onboardingSeen = seen;
+	}
+
+	// A failed save only means the modal may greet this user again on a later load.
+	apiFetch( { path: '/videopress/v1/onboarding', method: 'POST', data: { seen } } ).catch(
+		() => undefined
+	);
+}
+
+/**
+ * Save the onboarding-modal dismissal flag.
  */
 export function saveDismissal(): void {
-	writeFlag( ONBOARDING_SEEN_KEY_PREFIX );
+	setOnboardingSeen( true );
 }
 
 /**
@@ -114,15 +144,7 @@ export function saveDismissal(): void {
  * will, and hand-clearing localStorage is nobody's workflow.
  */
 export function clearDismissal(): void {
-	if ( typeof window === 'undefined' ) {
-		return;
-	}
-
-	try {
-		window.localStorage.removeItem( getScopedStorageKey( ONBOARDING_SEEN_KEY_PREFIX ) );
-	} catch {
-		// Unavailable storage means there was nothing persisted to clear.
-	}
+	setOnboardingSeen( false );
 }
 
 /**

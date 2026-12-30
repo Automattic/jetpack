@@ -2,8 +2,6 @@
 	"name": "automattic/js-idc",
 	"description": "Jetpack IDC package.",
 	"license": "GPL-2.0-or-later",
-	"require": {},
-	"scripts": {},
 	"repositories": [
 		{
 			"type": "path",

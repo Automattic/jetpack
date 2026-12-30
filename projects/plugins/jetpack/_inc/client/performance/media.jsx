@@ -44,6 +44,12 @@ class Media extends Component {
 		} );
 	};
 
+	toggleDownloadSetting = () => {
+		this.props.updateOptions( {
+			videopress_download_disabled: ! this.props.getOptionValue( 'videopress_download_disabled' ),
+		} );
+	};
+
 	render() {
 		const foundVideoPress = this.props.isModuleFound( 'videopress' );
 
@@ -65,17 +71,12 @@ class Media extends Component {
 		const shouldDisplayStorage =
 			hasVideoPressFeature && ! hasVideoPressUnlimitedStorage && null !== videoPressStorageUsed;
 
-		const bannerText =
-			! hasVideoPressFeature && null !== videoPressStorageUsed && 0 === videoPressStorageUsed
-				? __(
-						'1 free video available. Upgrade now to unlock more videos and 1TB of storage.',
-						'jetpack'
-					)
-				: __(
-						'You have used your free video. Upgrade now to unlock more videos and 1TB of storage.',
-						'jetpack',
-						/* dummy arg to avoid bad minification */ 0
-					);
+		// The free plan hosts 5 videos. The storage used can't tell how many of them are left, so
+		// the banner names the plan rather than a count.
+		const bannerText = __(
+			'The free plan includes 5 videos. Delete one to open a slot, or upgrade now to unlock more videos and 1TB of storage.',
+			'jetpack'
+		);
 
 		const videoPressSettings = (
 			<SettingsGroup
@@ -160,6 +161,21 @@ class Media extends Component {
 								label={
 									<span className="jp-form-toggle-explanation">
 										{ __( 'Video Sharing: Allow each video to show its share menu', 'jetpack' ) }
+									</span>
+								}
+							/>
+							<ToggleControl
+								__nextHasNoMarginBottom
+								id="videopress-download"
+								disabled={
+									! this.props.getOptionValue( 'videopress' ) ||
+									this.props.isSavingAnyOption( 'videopress_download_disabled' )
+								}
+								checked={ ! this.props.getOptionValue( 'videopress_download_disabled' ) }
+								onChange={ this.toggleDownloadSetting }
+								label={
+									<span className="jp-form-toggle-explanation">
+										{ __( 'Video Downloads: Allow each video to offer a download', 'jetpack' ) }
 									</span>
 								}
 							/>

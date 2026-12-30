@@ -8,7 +8,9 @@
  * @phpcs:disable Generic.Files.OneObjectStructurePerFile.MultipleFound
  */
 
+use Automattic\Jetpack\Constants;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 
 require_once JETPACK__PLUGIN_DIR . 'class.json-api-endpoints.php';
@@ -42,6 +44,13 @@ class Jetpack_Base_Json_Api_Endpoints_Test extends WP_UnitTestCase {
 	 * @var int
 	 */
 	private static $contributor_user_id;
+
+	/**
+	 * Whether Jetpack_Data was defined by this test's stub.
+	 *
+	 * @var bool
+	 */
+	private static $jetpack_data_stubbed = false;
 
 	/**
 	 * Inserts globals needed to initialize the endpoint.
@@ -346,6 +355,179 @@ class Jetpack_Base_Json_Api_Endpoints_Test extends WP_UnitTestCase {
 			'https://gravatar.com/johndoe',
 			$author->URL, // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase
 			'Gravatar URL with username (not email) should not be modified.'
+		);
+	}
+
+	/**
+	 * Test get_author() wpcom_id and wpcom_login resolution on WordPress.com.
+	 *
+	 * @dataProvider provide_wpcom_author_data_cases
+	 * @group json-api
+	 *
+	 * @param string $comment_id         Comment ID on the WP_Comment fixture.
+	 * @param bool   $use_direct_user_id Whether the comment already has a WordPress.com user_id.
+	 * @param bool   $author_wpcom_data  Value of the author_wpcom_data query parameter.
+	 * @param bool   $stub_resolves      Whether Jetpack_Data::get_comment_author() returns a user ID.
+	 * @param bool   $is_jetpack_site    Whether the is_jetpack_site filter reports a synced Jetpack site.
+	 * @param bool   $expect_wpcom_data  Whether wpcom_id and wpcom_login should be populated.
+	 */
+	#[Group( 'json-api' )]
+	#[DataProvider( 'provide_wpcom_author_data_cases' )]
+	public function test_get_author_wpcom_data_on_wpcom( $comment_id, $use_direct_user_id, $author_wpcom_data, $stub_resolves, $is_jetpack_site, $expect_wpcom_data ) {
+		if ( ! class_exists( 'Jetpack_Data' ) ) {
+			eval( // phpcs:ignore Squiz.PHP.Eval.Discouraged, MediaWiki.Usage.ForbiddenFunctions.eval -- Define minimal WPCOM-only Jetpack_Data stub for testing.
+				'class Jetpack_Data {
+					public static function get_comment_author( $blog_id, $comment ) {
+						return apply_filters( "jetpack_test_comment_author", false, $blog_id, $comment );
+					}
+				}'
+			);
+			self::$jetpack_data_stubbed = true;
+		}
+
+		if ( ! self::$jetpack_data_stubbed ) {
+			$this->markTestSkipped( 'Jetpack_Data is already defined without test stub.' );
+		}
+
+		$endpoint = new Jetpack_JSON_API_Dummy_Base_Endpoint(
+			array(
+				'stat'             => 'dummy',
+				'query_parameters' => array( 'author_wpcom_data' => '(bool)' ),
+			)
+		);
+
+		$comment_data                       = new stdClass();
+		$comment_data->comment_ID           = $comment_id;
+		$comment_data->comment_author_email = 'john.doe@example.com';
+		$comment_data->comment_author       = 'John Doe';
+		$comment_data->comment_author_url   = 'https://example.com';
+		$comment_data->user_id              = $use_direct_user_id ? (string) self::$contributor_user_id : '0';
+		$comment_data->comment_author_IP    = '';
+		$comment                            = new WP_Comment( $comment_data );
+
+		$stub_user_id = $use_direct_user_id ? self::$super_admin_user_id : self::$contributor_user_id;
+		if ( $stub_resolves ) {
+			add_filter(
+				'jetpack_test_comment_author',
+				static function ( $author_id, $blog_id, $passed_comment ) use ( $comment, $stub_user_id ) {
+					if ( get_current_blog_id() === $blog_id && $comment === $passed_comment ) {
+						return $stub_user_id;
+					}
+					return $author_id;
+				},
+				10,
+				3
+			);
+		}
+
+		// load-jetpack.php hooks is_jetpack_site to true, so override it at a later priority for both cases.
+		add_filter( 'is_jetpack_site', $is_jetpack_site ? '__return_true' : '__return_false', 99 );
+
+		try {
+			Constants::set_constant( 'IS_WPCOM', true );
+			$endpoint->api->query = array( 'author_wpcom_data' => $author_wpcom_data );
+
+			$author = $endpoint->get_author( $comment );
+
+			if ( $expect_wpcom_data ) {
+				$this->assertSame( $use_direct_user_id ? self::$contributor_user_id : 0, $author->ID );
+				$this->assertSame( $use_direct_user_id ? 'john_doe' : '', $author->login );
+				$this->assertSame( self::$contributor_user_id, $author->wpcom_id ?? null );
+				$this->assertSame( 'john_doe', $author->wpcom_login ?? null );
+			} else {
+				$this->assertObjectNotHasProperty( 'wpcom_id', $author );
+				$this->assertObjectNotHasProperty( 'wpcom_login', $author );
+			}
+		} finally {
+			Constants::clear_single_constant( 'IS_WPCOM' );
+			$endpoint->api->query = array();
+		}
+	}
+
+	/**
+	 * Data provider for test_get_author_wpcom_data_on_wpcom.
+	 *
+	 * @return array
+	 */
+	public static function provide_wpcom_author_data_cases() {
+		return array(
+			'synced jetpack comment resolves via Jetpack_Data' => array( '42', false, true, true, true, true ),
+			'guest comment omits wpcom data'           => array( '42', false, true, false, true, false ),
+			'author_wpcom_data false omits wpcom data' => array( '42', false, false, true, true, false ),
+			'direct user_id takes precedence over Jetpack_Data' => array( '42', true, true, true, true, true ),
+			'unsaved comment with empty comment_ID omits wpcom data' => array( '0', false, true, true, true, false ),
+			'simple site guest comment skips Jetpack_Data lookup' => array( '42', false, true, true, false, false ),
+			'simple site direct user_id resolves'      => array( '42', true, true, true, false, true ),
+		);
+	}
+
+	/**
+	 * Test get_author() on non-WPCOM Jetpack sites only resolves connected data when user_id is non-zero.
+	 *
+	 * @dataProvider provide_jetpack_author_data_cases
+	 * @group json-api
+	 *
+	 * @param bool $has_user_id       Whether the comment has a local user_id.
+	 * @param bool $expect_wpcom_data Whether wpcom_id and wpcom_login should be populated.
+	 */
+	#[Group( 'json-api' )]
+	#[DataProvider( 'provide_jetpack_author_data_cases' )]
+	public function test_get_author_wpcom_data_on_jetpack_site( $has_user_id, $expect_wpcom_data ) {
+		$endpoint = new Jetpack_JSON_API_Dummy_Base_Endpoint(
+			array(
+				'stat'             => 'dummy',
+				'query_parameters' => array( 'author_wpcom_data' => '(bool)' ),
+			)
+		);
+
+		$comment_data                       = new stdClass();
+		$comment_data->comment_ID           = '42';
+		$comment_data->comment_author_email = 'john.doe@example.com';
+		$comment_data->comment_author       = 'John Doe';
+		$comment_data->comment_author_url   = 'https://example.com';
+		$comment_data->user_id              = $has_user_id ? (string) self::$super_admin_user_id : '0';
+		$comment_data->comment_author_IP    = '';
+		$comment                            = new WP_Comment( $comment_data );
+
+		$transient_key = 'jetpack_connected_user_data_' . self::$super_admin_user_id;
+		try {
+			wp_set_current_user( self::$super_admin_user_id );
+			Jetpack_Options::update_option(
+				'user_tokens',
+				array( self::$super_admin_user_id => 'token.secret.' . self::$super_admin_user_id )
+			);
+			set_transient(
+				$transient_key,
+				array(
+					'ID'    => 987654,
+					'login' => 'connected_admin',
+				)
+			);
+
+			$endpoint->api->query = array( 'author_wpcom_data' => true );
+			$author               = $endpoint->get_author( $comment );
+
+			if ( $expect_wpcom_data ) {
+				$this->assertSame( 987654, $author->wpcom_id ?? null );
+				$this->assertSame( 'connected_admin', $author->wpcom_login ?? null );
+			} else {
+				$this->assertObjectNotHasProperty( 'wpcom_id', $author );
+				$this->assertObjectNotHasProperty( 'wpcom_login', $author );
+			}
+		} finally {
+			$endpoint->api->query = array();
+		}
+	}
+
+	/**
+	 * Data provider for test_get_author_wpcom_data_on_jetpack_site.
+	 *
+	 * @return array
+	 */
+	public static function provide_jetpack_author_data_cases() {
+		return array(
+			'anonymous comment does not fall back to current connected user' => array( false, false ),
+			'logged-in comment author resolves connected user data'          => array( true, true ),
 		);
 	}
 

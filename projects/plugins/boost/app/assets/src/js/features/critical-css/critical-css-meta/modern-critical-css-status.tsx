@@ -6,11 +6,13 @@ import { getProvidersWithErrors } from '../lib/critical-css-errors';
 import { useRegenerateCriticalCssAction } from '../lib/stores/critical-css-state';
 import type { CriticalCssState } from '../lib/stores/critical-css-state-types';
 import TimeAgo from '../time-ago/time-ago';
-import { useTooltipLayer } from '$features/module/surface';
+import { tooltipLayer } from '$features/module/tooltip-layer';
 import ProgressBar from '$features/ui/progress-bar/progress-bar';
 import { subpageHref } from '$lib/modern/routes';
 import { recordBoostEvent } from '$lib/utils/analytics';
 import styles from './modern-critical-css-status.module.scss';
+
+export const CRITICAL_CSS_STATUS_ID = 'jb-critical-css-status';
 
 type Props = {
 	cssState: CriticalCssState;
@@ -20,7 +22,6 @@ type Props = {
 
 export default function ModernCriticalCssStatus( { cssState, isGenerating, progress }: Props ) {
 	const regenerateAction = useRegenerateCriticalCssAction();
-	const tooltipLayer = useTooltipLayer();
 	const generating = isGenerating || cssState.status === 'pending';
 	const idle = cssState.status === 'not_generated';
 	const successCount = cssState.providers.filter(
@@ -37,7 +38,12 @@ export default function ModernCriticalCssStatus( { cssState, isGenerating, progr
 
 	return (
 		<Stack direction="column" gap="md">
-			<div className={ styles.well } data-testid="critical-css-meta">
+			<div
+				id={ CRITICAL_CSS_STATUS_ID }
+				className={ styles.well }
+				tabIndex={ -1 }
+				data-testid="critical-css-meta"
+			>
 				<Stack direction="column" gap="sm">
 					<Stack direction="row" justify="space-between" align="center" gap="sm">
 						<Stack direction="row" align="center" gap="sm">

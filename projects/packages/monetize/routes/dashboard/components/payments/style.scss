@@ -15,6 +15,16 @@
 		margin-block-start: var(--wpds-dimension-gap-lg);
 	}
 
+	&__free-tier-note {
+		font-style: italic;
+	}
+
+	// Room for the checkbox's 24px hit area, which otherwise overflows
+	// the dialog's 3px bottom padding into a scrollbar.
+	&__checkbox-row {
+		padding-block-end: var(--wpds-dimension-padding-xs);
+	}
+
 	// The slot shrinks to fit by default, which wraps the button's label.
 	&__input-action {
 		flex-shrink: 0;
@@ -31,8 +41,4 @@
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
 	gap: var(--wpds-dimension-gap-lg);
-}
-
-.jp-monetize-payments__advanced {
-	padding-block-start: var(--wpds-dimension-gap-md);
 }

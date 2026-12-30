@@ -128,7 +128,11 @@ describe( 'useSearchSuggestions', () => {
 		expect( q ).toEqual( { type: 'query', text: 'react hooks' } );
 		expect( t.type ).toBe( 'taxonomy' );
 		expect( t.text ).toBe( 'News' );
-		expect( p ).toEqual( { type: 'post', text: 'Getting Started', url: '/getting-started/' } );
+		expect( p ).toEqual( {
+			type: 'post',
+			text: 'Getting Started',
+			url: 'https://example.com/getting-started/',
+		} );
 	} );
 
 	it( 'parses taxonomy and slug from WPCOM-style URL (?taxonomy=category&term=unix)', async () => {

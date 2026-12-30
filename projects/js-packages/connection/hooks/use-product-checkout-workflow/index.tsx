@@ -5,6 +5,7 @@ import debugFactory from 'debug';
 import { useEffect, useState, useMemo } from 'react';
 import useConnection from '../../components/use-connection';
 import getCalypsoOrigin from '../../helpers/get-calypso-origin';
+import { assignLocation } from '../../state/assignLocation';
 import { STORE_ID } from '../../state/store.jsx';
 import type { UseProductCheckoutWorkflowProps } from './types';
 
@@ -40,6 +41,7 @@ export default function useProductCheckoutWorkflow(
 		quantity = null,
 		from,
 		useBlogIdSuffix = false,
+		checkoutBackUrl,
 	}: UseProductCheckoutWorkflowProps = {} as UseProductCheckoutWorkflowProps
 ) {
 	debug( 'productSlug is %s', productSlug );
@@ -99,6 +101,9 @@ export default function useProductCheckoutWorkflow(
 		if ( ! isUserConnected ) {
 			productCheckoutUrl.searchParams.set( 'unlinked', '1' );
 		}
+		if ( checkoutBackUrl ) {
+			productCheckoutUrl.searchParams.set( 'checkoutBackUrl', checkoutBackUrl );
+		}
 
 		return productCheckoutUrl;
 	}, [
@@ -113,6 +118,7 @@ export default function useProductCheckoutWorkflow(
 		adminUrl,
 		useBlogIdSuffix,
 		blogID,
+		checkoutBackUrl,
 	] );
 
 	debug( 'isRegistered is %s', isRegistered );
@@ -120,34 +126,35 @@ export default function useProductCheckoutWorkflow(
 	debug( 'connectAfterCheckout is %s', connectAfterCheckout );
 	debug( 'checkoutUrl is %s', checkoutUrl );
 
-	const handleAfterRegistration = ( redirect = null ) => {
-		return Promise.resolve(
-			siteProductAvailabilityHandler && siteProductAvailabilityHandler()
-		).then( siteHasWpcomProduct => {
-			if ( redirect ) {
-				checkoutUrl.searchParams.set( 'redirect_to', redirect );
-			}
+	// Inside the chain so a sync throw is caught too.
+	const handleAfterRegistration = ( redirect: string | null = null ) => {
+		return Promise.resolve()
+			.then( () => siteProductAvailabilityHandler?.() )
+			.then( siteHasWpcomProduct => {
+				if ( redirect ) {
+					checkoutUrl.searchParams.set( 'redirect_to', redirect );
+				}
 
-			if ( siteHasWpcomProduct ) {
-				debug( 'handleAfterRegistration: Site has a product associated' );
-				return handleConnectUser();
-			}
-			debug(
-				'handleAfterRegistration: Site does not have a product associated. Redirecting to checkout %s',
-				checkoutUrl
-			);
-			window.location.href = checkoutUrl.toString();
-		} );
+				if ( siteHasWpcomProduct ) {
+					debug( 'handleAfterRegistration: Site has a product associated' );
+					return handleConnectUser();
+				}
+				debug(
+					'handleAfterRegistration: Site does not have a product associated. Redirecting to checkout %s',
+					checkoutUrl
+				);
+				assignLocation( checkoutUrl.toString() );
+			} );
 	};
 
-	const connectAfterCheckoutFlow = ( redirect = null ) => {
+	const connectAfterCheckoutFlow = ( redirect: string | null = null ) => {
 		if ( redirect ) {
 			checkoutUrl.searchParams.set( 'redirect_to', redirect );
 		}
 
 		debug( 'Redirecting to connectAfterCheckout flow: %s', checkoutUrl );
 
-		window.location.href = checkoutUrl.toString();
+		assignLocation( checkoutUrl.toString() );
 	};
 
 	/**

@@ -57,7 +57,7 @@ export default function DetailsPanel( {
 
 	return (
 		<PanelBody title={ __( 'Details', 'jetpack-videopress-pkg' ) }>
-			{ ! videoBelongToSite && (
+			{ videoBelongToSite === false && (
 				<Notice status="warning" isDismissible={ false } className="not-belong-to-site-notice">
 					{ __(
 						'This video is not owned by this site. You can still embed it and customize the player, but you won’t be able to edit the video.',

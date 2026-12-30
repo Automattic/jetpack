@@ -224,8 +224,6 @@ class Themes extends Module {
 
 	/**
 	 * Handler for AJAX theme editing.
-	 *
-	 * @todo Refactor to use WP_Filesystem instead of fopen()/fclose().
 	 */
 	public function theme_edit_ajax() {
 		// This validation is based on wp_edit_theme_plugin_file().
@@ -313,14 +311,6 @@ class Themes extends Module {
 		if ( ! is_writable( $real_file ) ) {
 			return;
 		}
-
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
-		$file_pointer = fopen( $real_file, 'w+' );
-		if ( false === $file_pointer ) {
-			return;
-		}
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
-		fclose( $file_pointer );
 
 		$theme_data = array(
 			'name'    => $theme->get( 'Name' ),

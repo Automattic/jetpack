@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Devices: Give each device a fixed color, so it matches between the half ring and the bar chart.

@@ -93,6 +93,7 @@ export const signIn = async (
 					code: data.code,
 					name: typeof data.name === 'string' ? data.name : '',
 					avatar: ( typeof data.avatar === 'string' && data.avatar ) || identity.defaultAvatar,
+					subscribedBlog: data.subscribed_blog === true,
 				} );
 			}
 

@@ -184,4 +184,16 @@ class Videopress_Product_Test extends TestCase {
 
 		$this->assertFalse( Videopress::is_standalone_plugin_active() );
 	}
+
+	/**
+	 * With the standalone plugin active and the module off, a site with no owner reads Inactive, as one with an owner does.
+	 */
+	public function test_status_without_user_connection_with_the_module_off() {
+		( new Tokens() )->update_blog_token( 'test.test.1' );
+		Jetpack_Options::update_option( 'id', 123 );
+		update_option( 'active_plugins', array( 'jetpack/jetpack.php', Videopress::get_installed_plugin_filename() ) );
+
+		$this->assertSame( Products::STATUS_USER_CONNECTION_ERROR, Videopress::get_status() );
+		$this->assertSame( Products::STATUS_MODULE_DISABLED, Videopress::get_status_without_account() );
+	}
 }

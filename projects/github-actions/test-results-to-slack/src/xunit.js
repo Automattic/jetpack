@@ -3,6 +3,7 @@ import { getInput } from '@actions/core';
 import { glob } from 'glob';
 import { parseStringPromise } from 'xml2js';
 import { debug } from './debug.js';
+import { escapeMrkdwn } from './escape-mrkdwn.js';
 
 /**
  * Parses xUnit XML reports and returns details about the failed tests.
@@ -211,15 +212,4 @@ function toArray( value ) {
 	}
 
 	return Array.isArray( value ) ? value : [ value ];
-}
-
-/**
- * Escapes the characters Slack parses as mentions and links in mrkdwn text.
- *
- * @see https://docs.slack.dev/messaging/formatting-message-text/#escaping
- * @param {string} text - untrusted report text.
- * @return {string} text safe to embed in mrkdwn.
- */
-function escapeMrkdwn( text ) {
-	return text.replace( /&/g, '&amp;' ).replace( /</g, '&lt;' ).replace( />/g, '&gt;' );
 }

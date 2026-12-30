@@ -1,4 +1,4 @@
-import { expect, within } from 'storybook/test';
+import { expect } from 'storybook/test';
 import {
 	createStoryWidgetType,
 	DEFAULT_WIDGET_DASHBOARD_STORY_ARGS,
@@ -7,7 +7,10 @@ import {
 	storyReportParams,
 	WidgetDashboardWithWidget as WidgetDashboardWithWidgetStory,
 	widgetDashboardWithWidgetArgTypes,
+	withinWidgetCanvas,
+	withMockedSite,
 	withWidgetCanvas,
+	WOO_REPORT_PATHS,
 	type WidgetDashboardWithWidgetControls,
 } from '../../stories/shared';
 import SalesByDeviceRender from '../render';
@@ -19,7 +22,7 @@ import type { ComponentProps, ComponentType } from 'react';
 registerWooReportMocks();
 
 const SALES_BY_DEVICE_RENDER_MODULE = 'storybook/sales-by-device';
-const ATTRIBUTION_REPORT_PATH = 'analytics/reports/order-attribution/device/summary';
+const ATTRIBUTION_REPORT_PATH = WOO_REPORT_PATHS.orderAttributionDevice;
 
 const storyWidgetType = createStoryWidgetType( widgetManifest );
 
@@ -75,7 +78,8 @@ function SalesByDeviceDashboardStory( {
 const meta = {
 	title: 'Packages/WooCommerce Stats/Widgets/SalesByDevice',
 	component: SalesByDeviceRender,
-	tags: [ 'autodocs' ],
+	tags: [ 'autodocs', 'mocked-site' ],
+	beforeEach: withMockedSite,
 	argTypes: storyControlArgTypes,
 	parameters: {
 		docs: {
@@ -98,7 +102,7 @@ export const Default: Story = {
 	args: { withComparison: false },
 	decorators: [ withWidgetCanvas ],
 	play: async ( { canvasElement } ) => {
-		const canvas = within( canvasElement );
+		const canvas = withinWidgetCanvas( canvasElement );
 
 		await expect( await canvas.findByText( 'Mobile' ) ).toBeVisible();
 		await expect( await canvas.findByText( 'Unassigned' ) ).toBeVisible();
@@ -116,7 +120,7 @@ export const Loading: Story = {
 	args: { withComparison: false },
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
-	beforeEach: forceWooReportState( ATTRIBUTION_REPORT_PATH, 'loading' ),
+	...forceWooReportState( ATTRIBUTION_REPORT_PATH, 'loading' ),
 };
 
 export const Empty: Story = {
@@ -124,7 +128,7 @@ export const Empty: Story = {
 	args: { withComparison: false },
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
-	beforeEach: forceWooReportState( ATTRIBUTION_REPORT_PATH, 'empty' ),
+	...forceWooReportState( ATTRIBUTION_REPORT_PATH, 'empty' ),
 };
 
 export const ErrorState: Story = {
@@ -132,7 +136,7 @@ export const ErrorState: Story = {
 	args: { withComparison: false },
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
-	beforeEach: forceWooReportState( ATTRIBUTION_REPORT_PATH, 'error' ),
+	...forceWooReportState( ATTRIBUTION_REPORT_PATH, 'error' ),
 };
 
 export const ErrorRetryable: Story = {
@@ -140,7 +144,7 @@ export const ErrorRetryable: Story = {
 	args: { withComparison: false },
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
-	beforeEach: forceWooReportState( ATTRIBUTION_REPORT_PATH, 'error-retryable' ),
+	...forceWooReportState( ATTRIBUTION_REPORT_PATH, 'error-retryable' ),
 };
 
 export const WidgetDashboardWithWidget: DashboardStory = {

@@ -195,7 +195,7 @@ class Jetpack_WPCOM_AI_Marker {
 		/**
 		 * Filters how many seconds a tool may run.
 		 *
-		 * @since $$next-version$$
+		 * @since 6.12.0
 		 *
 		 * @param int|float $seconds The time limit.
 		 */
@@ -303,7 +303,7 @@ class Jetpack_WPCOM_AI_Marker {
 			/**
 			 * Filters whether to send an AI marker error to Logstash.
 			 *
-			 * @since $$next-version$$
+			 * @since 6.12.0
 			 *
 			 * @param bool   $enabled Whether to send the entry. Default true.
 			 * @param string $message The error.

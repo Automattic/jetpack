@@ -268,20 +268,37 @@ class Channel_Data_Test extends BaseTestCase {
 
 	public function test_members_and_visitors_do_not_share_cached_search_results() {
 		$visitor = Channel_Data::cache_key( 'videos', 'acquisition' );
-		wp_set_current_user(
-			wp_insert_user(
-				array(
-					'user_login' => 'member',
-					'user_pass'  => 'pass',
-					'role'       => 'subscriber',
+		$user    = function ( $login, $role ) {
+			wp_set_current_user(
+				wp_insert_user(
+					array(
+						'user_login' => $login,
+						'user_pass'  => 'pass',
+						'role'       => $role,
+					)
 				)
-			)
-		);
+			);
+		};
+		$user( 'member', 'subscriber' );
 		$member = Channel_Data::cache_key( 'videos', 'acquisition' );
 		$all    = Channel_Data::cache_key( 'videos' );
+		$user( 'member2', 'subscriber' );
+		$member2 = Channel_Data::cache_key( 'videos', 'acquisition' );
+		$user( 'uploader', 'author' );
+		$uploader = Channel_Data::cache_key( 'videos', 'acquisition' );
+		add_filter( 'videopress_is_current_user_authed_for_video', '__return_true' );
+		$filtered = Channel_Data::cache_key( 'videos', 'acquisition' );
+		$user( 'member3', 'subscriber' );
+		$filtered3 = Channel_Data::cache_key( 'videos', 'acquisition' );
 		wp_set_current_user( 0 );
+		$filtered_visitor = Channel_Data::cache_key( 'videos', 'acquisition' );
+		remove_all_filters( 'videopress_is_current_user_authed_for_video' );
 
 		$this->assertNotSame( $visitor, $member );
+		$this->assertSame( $member, $member2, 'Subscribers share cached search results.' );
+		$this->assertNotSame( $member, $uploader, 'Uploaders match transcripts subscribers may not read.' );
+		$this->assertNotSame( $filtered, $filtered3, 'A site access filter can decide per user.' );
+		$this->assertSame( $visitor, $filtered_visitor, 'Visitors keep one shared key.' );
 		$this->assertSame( Channel_Data::cache_key( 'videos' ), $all, 'Unsearched lists stay shared.' );
 	}
 }

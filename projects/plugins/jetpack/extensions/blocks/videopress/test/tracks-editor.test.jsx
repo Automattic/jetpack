@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import apiFetch from '@wordpress/api-fetch';
 import { useState } from '@wordpress/element';
-import TracksEditor, { uploadTrackForGuid } from '../tracks-editor';
+import TracksEditor, { deleteTrackForGuid, uploadTrackForGuid } from '../tracks-editor';
 
 jest.mock( '@wordpress/block-editor', () => ( {
 	MediaUploadCheck: ( { children } ) => <>{ children }</>,
@@ -152,10 +153,10 @@ describe( 'uploadTrackForGuid', () => {
 			tmpFile: new File( [ 'content' ], 'test.srt', { type: 'application/x-subrip' } ),
 		};
 
-		uploadTrackForGuid( track, 'test-guid' );
+		uploadTrackForGuid( track, 'abcDEF12' );
 
 		expect( mockUpload ).toHaveBeenCalledWith(
-			'test-guid',
+			'abcDEF12',
 			'subtitles',
 			'en',
 			'English',
@@ -163,5 +164,61 @@ describe( 'uploadTrackForGuid', () => {
 		);
 
 		delete window.videoPressUploadTrack;
+	} );
+} );
+
+describe( 'track request paths', () => {
+	const track = {
+		kind: 'subtitles',
+		srcLang: 'en',
+		label: 'English',
+		tmpFile: new File( [], 'a.vtt' ),
+	};
+	const requests = [
+		[
+			'uploadTrackForGuid',
+			uploadTrackForGuid,
+			'videoPressUploadTrack',
+			'/videos/abcDEF12/tracks',
+		],
+		[
+			'deleteTrackForGuid',
+			deleteTrackForGuid,
+			'videoPressDeleteTrack',
+			'/videos/abcDEF12/tracks/delete',
+		],
+	];
+
+	beforeEach( () => {
+		apiFetch.mockReset().mockResolvedValue( {} );
+	} );
+
+	afterEach( () => {
+		delete window.videoPressUploadTrack;
+		delete window.videoPressDeleteTrack;
+	} );
+
+	it.each( requests )(
+		'%s requests the path of a valid guid',
+		async ( _name, request, _helper, path ) => {
+			await request( track, 'abcDEF12' );
+
+			expect( apiFetch ).toHaveBeenCalledWith( expect.objectContaining( { path } ) );
+		}
+	);
+
+	describe.each( [ '../../sites/1/posts', 'abc' ] )( 'with the crafted guid %p', guid => {
+		it.each( requests )( '%s rejects without a request', async ( _name, request, helper ) => {
+			await expect( request( track, guid ) ).rejects.toThrow( 'Invalid video ID.' );
+
+			// The Jetpack transport is picked when the upload helper is on window.
+			const windowHelper = jest.fn();
+			window.videoPressUploadTrack = windowHelper;
+			window[ helper ] = windowHelper;
+			await expect( request( track, guid ) ).rejects.toThrow( 'Invalid video ID.' );
+
+			expect( apiFetch ).not.toHaveBeenCalled();
+			expect( windowHelper ).not.toHaveBeenCalled();
+		} );
 	} );
 } );

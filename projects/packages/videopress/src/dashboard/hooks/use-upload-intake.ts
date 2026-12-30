@@ -2,7 +2,10 @@ import { useDispatch } from '@wordpress/data';
 import { useCallback } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { store as noticesStore } from '@wordpress/notices';
-import { FREE_TIER_AT_LIMIT_MESSAGE } from '../components/free-tier-notice/constants';
+import {
+	FREE_TIER_AT_LIMIT_MESSAGE,
+	VIDEOPRESS_NOT_ON_PLAN_MESSAGE,
+} from '../components/free-tier-notice/constants';
 import {
 	INVALID_FILE_NOTICE_ID,
 	NOT_A_VIDEO_MESSAGE,
@@ -24,7 +27,7 @@ export function useUploadIntake(
 	location: Exclude< UploadRefusalLocation, 'library_dropzone' >,
 	onStarted?: ( ids: string[] ) => void
 ): ( files: File[] ) => number {
-	const { isFree, isUnlimited, limit, videoCount, knownVideoCount } = useFreeTier();
+	const { isFree, isIneligible, isUnlimited, limit, videoCount, knownVideoCount } = useFreeTier();
 	const { startUpload } = useUpload();
 	const { createErrorNotice } = useDispatch( noticesStore );
 	const runUpgrade = useVideoPressUpgrade( 'upload_limit' );
@@ -38,6 +41,18 @@ export function useUploadIntake(
 					counts: { attempted: files.length, skipped: files.length - eligibleFiles.length },
 				} );
 			}
+			if ( isIneligible ) {
+				recordUploadRefusal( location, {
+					reason: 'plan_limit',
+					counts: { attempted: files.length, skipped: files.length },
+				} );
+				createErrorNotice( VIDEOPRESS_NOT_ON_PLAN_MESSAGE, {
+					actions: [ { label: __( 'Upgrade', 'jetpack-videopress-pkg' ), onClick: runUpgrade } ],
+					type: 'snackbar',
+				} );
+				return 0;
+			}
+
 			const decision = planVideoDrop( files, {
 				isFree,
 				isUnlimited,
@@ -97,6 +112,7 @@ export function useUploadIntake(
 		},
 		[
 			location,
+			isIneligible,
 			isFree,
 			isUnlimited,
 			limit,

@@ -61,6 +61,7 @@ $status-size: 8px;
 
 .priceContainer {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: baseline;
 	gap: calc(var(--spacing-base) * 0.5);
 	margin-bottom: var(--spacing-base);

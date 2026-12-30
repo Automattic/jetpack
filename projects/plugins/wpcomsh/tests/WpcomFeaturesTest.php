@@ -21,6 +21,7 @@ class WpcomFeaturesTest extends WP_UnitTestCase {
 		$this->assertTrue( wpcom_site_has_feature( WPCOM_Features::FREE_BLOG ) );
 
 		$this->assertFalse( wpcom_site_has_feature( WPCOM_Features::PREMIUM_THEMES ) );
+		$this->assertFalse( wpcom_site_has_feature( WPCOM_Features::PAYWALL_RULES ) );
 		$this->assertFalse( WPCOM_Features::has_feature( WPCOM_Features::PREMIUM_THEMES, array(), true ) );
 	}
 
@@ -31,11 +32,13 @@ class WpcomFeaturesTest extends WP_UnitTestCase {
 		$purchase = array( 'product_slug' => 'business-bundle' );
 		Atomic_Persistent_Data::set( 'WPCOM_PURCHASES', wp_json_encode( array( $purchase ), JSON_UNESCAPED_SLASHES ) );
 
-		$this->assertTrue( wpcom_site_has_feature( WPCOM_Features::CONCIERGE_BUSINESS ) );
-		$this->assertFalse( wpcom_site_has_feature( WPCOM_Features::ECOMMERCE_MANAGED_PLUGINS ) );
-
-		// Cleanup.
-		Atomic_Persistent_Data::delete( 'WPCOM_PURCHASES' );
+		try {
+			$this->assertTrue( wpcom_site_has_feature( WPCOM_Features::CONCIERGE_BUSINESS ) );
+			$this->assertTrue( wpcom_site_has_feature( WPCOM_Features::PAYWALL_RULES ) );
+			$this->assertFalse( wpcom_site_has_feature( WPCOM_Features::ECOMMERCE_MANAGED_PLUGINS ) );
+		} finally {
+			Atomic_Persistent_Data::delete( 'WPCOM_PURCHASES' );
+		}
 	}
 
 	/**

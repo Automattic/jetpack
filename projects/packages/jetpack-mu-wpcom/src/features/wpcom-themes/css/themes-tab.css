@@ -120,3 +120,35 @@
 		grid-column: 1 / -1;
 	}
 }
+
+/**
+ * A partner theme's screenshot, linked to its demo in place of the frame.
+ */
+.theme-install-overlay .wpcom-themes-tab__demo {
+	position: absolute;
+	inset: 0;
+	overflow-y: auto;
+	padding: 24px;
+	text-align: center;
+	text-decoration: none;
+}
+
+/* Kept in view while a full-length screenshot scrolls under it. */
+.theme-install-overlay .wpcom-themes-tab__demo-button {
+	position: sticky;
+	inset-block-start: 0;
+	z-index: 1;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.theme-install-overlay .wpcom-themes-tab__demo img {
+	display: block;
+	box-sizing: border-box;
+	max-inline-size: 100%;
+	block-size: auto;
+	margin-block-start: 24px;
+	margin-inline: auto;
+	border: 1px solid #dcdcde;
+}

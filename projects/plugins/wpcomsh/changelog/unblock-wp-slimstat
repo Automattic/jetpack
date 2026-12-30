@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Incompatible Plugins: unblock SlimStat Analytics (wp-slimstat/wp-slimstat.php). Its default client-side tracking doesn't write to the database on page load, and 6.1.4 fixed the per-hit GeoIP option write.

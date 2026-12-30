@@ -67,6 +67,14 @@ describe( 'metricTabsToCsv', () => {
 			[ '"Date","VIEWS"', '"2026-03-01","5"' ],
 		],
 		[
+			'no column for a metric that carries a message',
+			[
+				tab( 'visitors', [], { message: { description: 'Visitors are not available.' } } ),
+				tab( 'views', [ { date: DAY_1, value: 5 } ] ),
+			],
+			[ '"Date","VIEWS"', '"2026-03-01","5"' ],
+		],
+		[
 			'no previous period',
 			[
 				tab( 'views', [ { date: DAY_1, value: 5 } ], {

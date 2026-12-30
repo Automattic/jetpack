@@ -12,3 +12,6 @@ packages/**       production-exclude
 shims/**          production-exclude
 types/**          production-exclude
 widgets/**        production-exclude
+
+# Keep docs in the mirror repo, but leave them out of its export archives.
+docs/ export-ignore

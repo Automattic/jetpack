@@ -15,6 +15,7 @@
  */
 
 use Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Abstract_Token_Subscription_Service;
+use Automattic\Jetpack\Extensions\Premium_Content\Subscription_Service\Jetpack_Token_Subscription_Service;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\CoversFunction;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -28,9 +29,11 @@ require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/subscriptions/subscription
 /**
  * @covers Jetpack_Memberships
  * @covers ::Automattic\Jetpack\Extensions\Subscriptions\reject_unknown_access_level
+ * @covers ::Automattic\Jetpack\Extensions\Subscriptions\hide_footnotes_from_rest
  */
 #[CoversClass( Jetpack_Memberships::class )]
 #[CoversFunction( 'Automattic\\Jetpack\\Extensions\\Subscriptions\\reject_unknown_access_level' )]
+#[CoversFunction( 'Automattic\\Jetpack\\Extensions\\Subscriptions\\hide_footnotes_from_rest' )]
 class Jetpack_Subscriptions_Access_Level_Meta_Test extends WP_UnitTestCase {
 	use \Automattic\Jetpack\PHPUnit\WP_UnitTestCase_Fix;
 
@@ -43,6 +46,41 @@ class Jetpack_Subscriptions_Access_Level_Meta_Test extends WP_UnitTestCase {
 	public function set_up() {
 		parent::set_up();
 		Jetpack_Memberships::clear_post_access_level_cache();
+	}
+
+	public function test_reader_access_is_separate_for_matching_post_ids_on_two_sites() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Needs multisite.' );
+		}
+
+		$public = get_current_blog_id();
+		$locked = self::factory()->blog->create();
+		$user   = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+		$post   = self::factory()->post->create( array( 'import_id' => 93001 ) );
+		switch_to_blog( $locked );
+		try {
+			$this->assertSame( $post, self::factory()->post->create( array( 'import_id' => $post ) ) );
+			update_post_meta( $post, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_SUBSCRIBERS );
+		} finally {
+			restore_current_blog();
+		}
+
+		wp_set_current_user( $user );
+		$service = $this->createStub( Jetpack_Token_Subscription_Service::class );
+		$service->method( 'visitor_can_view_content' )->willReturnCallback( static fn() => get_current_blog_id() === $public );
+		$service->method( 'visitor_has_subscription_access' )->willReturn( false );
+		add_filter( 'earn_premium_content_subscription_service', static fn() => $service, 20 );
+
+		foreach ( array( $public, $locked, $public ) as $site ) {
+			switch_to_blog( $site );
+			try {
+				$this->assertSame( $public === $site, Jetpack_Memberships::user_can_view_post( $post ) );
+				$this->assertSame( $public === $site, Jetpack_Memberships::user_has_subscription_access( $post ) );
+				$this->assertSame( $public === $site, Jetpack_Memberships::user_is_paid_subscriber( array( 7 ) ) );
+			} finally {
+				restore_current_blog();
+			}
+		}
 	}
 
 	/**
@@ -283,6 +321,68 @@ class Jetpack_Subscriptions_Access_Level_Meta_Test extends WP_UnitTestCase {
 
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertSame( 'After', get_post( $post_id )->post_title );
+	}
+
+	/**
+	 * @dataProvider provide_footnotes_visibility
+	 *
+	 * @param string      $route_base   REST collection route.
+	 * @param string      $post_type    Post type to create.
+	 * @param string      $content      Post content.
+	 * @param string      $access_level Stored access level, or '' for none.
+	 * @param string|null $role         Role of the requesting user, or null when logged out.
+	 * @param bool        $is_visible   Whether the footnotes should be returned.
+	 * @return void
+	 */
+	#[DataProvider( 'provide_footnotes_visibility' )]
+	public function test_rest_hides_footnotes_from_visitors_who_cannot_read_the_post( $route_base, $post_type, $content, $access_level, $role, $is_visible ) {
+		Jetpack_Options::update_option( 'active_modules', array( 'subscriptions' ) );
+		register_subscription_block();
+		// The test case resets registered meta between tests, so core's registration from `init` is gone.
+		register_block_core_footnotes_post_meta();
+
+		$post_id   = self::factory()->post->create(
+			array(
+				'post_type'    => $post_type,
+				'post_content' => $content,
+			)
+		);
+		$footnotes = array(
+			array(
+				'id'      => 'fn-1',
+				'content' => 'FOOTNOTE-SECRET',
+			),
+		);
+		update_post_meta( $post_id, 'footnotes', wp_slash( wp_json_encode( $footnotes, JSON_UNESCAPED_SLASHES ) ) );
+		update_post_meta( $post_id, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, $access_level );
+		if ( $role ) {
+			wp_set_current_user( self::factory()->user->create( array( 'role' => $role ) ) );
+		}
+
+		// A fresh server fires `rest_api_init` again, which an earlier test's server already did.
+		$GLOBALS['wp_rest_server'] = null;
+		$response                  = rest_get_server()->dispatch( new WP_REST_Request( 'GET', $route_base . $post_id ) );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame(
+			$is_visible ? '[{"id":"fn-1","content":"FOOTNOTE-SECRET"}]' : '',
+			$response->get_data()['meta']['footnotes']
+		);
+	}
+
+	/**
+	 * Data provider for the REST footnotes test.
+	 *
+	 * @return array
+	 */
+	public static function provide_footnotes_visibility() {
+		$paywall = '<!-- wp:paragraph --><p>Intro</p><!-- /wp:paragraph --><!-- wp:jetpack/paywall /--><!-- wp:footnotes /-->';
+		return array(
+			'subscribers post, logged out'   => array( '/wp/v2/posts/', 'post', '', Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_SUBSCRIBERS, null, false ),
+			'Paywall block page, logged out' => array( '/wp/v2/pages/', 'page', $paywall, '', null, false ),
+			'public post, logged out'        => array( '/wp/v2/posts/', 'post', '', '', null, true ),
+			'subscribers post, editor'       => array( '/wp/v2/posts/', 'post', '', Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_SUBSCRIBERS, 'editor', true ),
+		);
 	}
 
 	/**

@@ -507,6 +507,81 @@ class REST_Endpoints_Test extends TestCase {
 	}
 
 	/**
+	 * A failed check of the registration endpoint during restore leaves the existing site connection in place.
+	 *
+	 * @dataProvider provide_failed_restore_preflights
+	 *
+	 * @param array|\WP_Error $reply         The reply to the check.
+	 * @param string          $expected_code The error code restore must return.
+	 */
+	#[DataProvider( 'provide_failed_restore_preflights' )]
+	public function test_site_restore_checks_registration_before_disconnecting( $reply, $expected_code ) {
+		Jetpack_Options::update_options(
+			array(
+				'id'                           => self::BLOG_ID,
+				'blog_token'                   => self::BLOG_TOKEN,
+				'fallback_no_verify_ssl_certs' => 1,
+			)
+		);
+		Jetpack_Options::delete_option( array( 'master_user', 'user_tokens' ) );
+		$this->reset_connection_status();
+		$attempts = array();
+		$respond  = static function ( $response, $args ) use ( &$attempts, $reply ) {
+			$attempts[] = array( $args['method'], $args['sslverify'], $args['timeout'] );
+			return $reply;
+		};
+		add_filter( 'pre_http_request', $respond, 10, 2 );
+		add_filter( 'jetpack_connection_disconnect_site_wpcom_offline_mode', '__return_true' );
+		try {
+			$result = ( new Manager() )->restore();
+		} finally {
+			remove_filter( 'pre_http_request', $respond );
+			remove_filter( 'jetpack_connection_disconnect_site_wpcom_offline_mode', '__return_true' );
+		}
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( $expected_code, $result->get_error_code() );
+		$this->assertSame( self::BLOG_ID, Jetpack_Options::get_option( 'id' ) );
+		$this->assertSame( self::BLOG_TOKEN, Jetpack_Options::get_option( 'blog_token' ) );
+		$this->assertSame( array( array( 'HEAD', true, 15 ) ), $attempts );
+	}
+
+	/**
+	 * Replies to the restore check that must stop restore, and the error each returns.
+	 *
+	 * @return array
+	 */
+	public static function provide_failed_restore_preflights() {
+		return array(
+			'transport error'     => array( new \WP_Error( 'http_request_failed', 'Certificate verification failed.' ), 'register_http_request_failed' ),
+			'service unavailable' => array(
+				array(
+					'headers'  => array(),
+					'body'     => '',
+					'response' => array( 'code' => 503 ),
+				),
+				'wpcom_5??',
+			),
+			'rate limited'        => array(
+				array(
+					'headers'  => array(),
+					'body'     => '',
+					'response' => array( 'code' => 429 ),
+				),
+				'wpcom_bad_response',
+			),
+			'no status'           => array(
+				array(
+					'headers'  => array(),
+					'body'     => '',
+					'response' => array( 'code' => false ),
+				),
+				'wpcom_bad_response',
+			),
+		);
+	}
+
+	/**
 	 * A non-admin without `jetpack_connect_user` still cannot use `connection/reconnect`.
 	 */
 	public function test_connection_reconnect_rejects_non_admin_without_connect_user() {
@@ -2094,6 +2169,18 @@ class REST_Endpoints_Test extends TestCase {
 			return $response;
 		}
 
+		// WordPress.com answers a HEAD request to the registration endpoint with 405.
+		if ( 'HEAD' === $args['method'] ) {
+			return array(
+				'headers'  => new CaseInsensitiveDictionary( array( 'allow' => 'POST' ) ),
+				'body'     => '',
+				'response' => array(
+					'code'    => 405,
+					'message' => 'Method Not Allowed',
+				),
+			);
+		}
+
 		return self::get_register_request_mock_response();
 	}
 
@@ -2637,31 +2724,15 @@ class REST_Endpoints_Test extends TestCase {
 
 		$_SERVER['REQUEST_METHOD'] = 'POST';
 
-		$_GET['_for']      = 'jetpack';
-		$_GET['token']     = $token;
-		$_GET['timestamp'] = $timestamp;
-		$_GET['nonce']     = $nonce;
-		$_GET['body-hash'] = $body_hash;
-		$_GET['signature'] = base64_encode(
-			hash_hmac(
-				'sha1',
-				implode(
-					"\n",
-					$data  = array(
-						$token,
-						$timestamp,
-						$nonce,
-						$body_hash,
-						'POST',
-						'anything.example',
-						'80',
-						'',
-					)
-				) . "\n",
-				'blogtoken',
-				true
-			)
-		);
+		$_GET['_for']            = 'jetpack';
+		$_GET['token']           = $token;
+		$_GET['timestamp']       = $timestamp;
+		$_GET['nonce']           = $nonce;
+		$_GET['body-hash']       = $body_hash;
+		$_SERVER['HTTP_HOST']    = 'anything.example';
+		$_SERVER['REQUEST_URI']  = '/?' . http_build_query( array_diff_key( $_GET, array( 'signature' => true ) ) );
+		$_GET['signature']       = ( new \Jetpack_Signature( strtok( $_GET['token'], ':' ) . '.blogtoken', 0 ) )->sign_request( $_GET['token'], (int) $_GET['timestamp'], $_GET['nonce'], $_GET['body-hash'], 'POST', 'http://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'], null, false );
+		$_SERVER['REQUEST_URI'] .= '&signature=' . rawurlencode( $_GET['signature'] );
 
 		Connection_Rest_Authentication::init()->wp_rest_authenticate( false );
 	}

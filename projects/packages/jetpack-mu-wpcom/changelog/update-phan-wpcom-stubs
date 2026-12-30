@@ -1,5 +1,5 @@
 Significance: patch
-Type: fixed
-Comment: Remove no-longer-needed Phan suppression comments.
+Type: changed
+Comment: Remove Phan suppression comment.
 
 

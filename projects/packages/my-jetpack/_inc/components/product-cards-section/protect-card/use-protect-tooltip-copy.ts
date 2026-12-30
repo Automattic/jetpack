@@ -1,3 +1,5 @@
+import { isWpcomPlatformSite } from '@automattic/jetpack-script-data';
+import { formatNumber } from '@automattic/number-formatters';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { useCallback, useMemo, createElement, type ReactElement } from 'react';
@@ -24,6 +26,7 @@ export type TooltipContent = {
 export const useProtectTooltipCopy = ( data: ProtectData ): TooltipContent => {
 	const slug = PRODUCT_SLUGS.PROTECT;
 	const { detail } = useProduct( slug );
+	const isWpcomPlatform = isWpcomPlatformSite();
 	const {
 		standalonePluginInfo,
 		hasPaidPlanForProduct: hasProtectPaidPlan,
@@ -33,7 +36,7 @@ export const useProtectTooltipCopy = ( data: ProtectData ): TooltipContent => {
 	const { recordEvent } = useAnalytics();
 	const { plugins, themes } = getMyJetpackWindowInitialState();
 	const { plugins: fromScanPlugins, themes: fromScanThemes, threats = [] } = data?.scanData || {};
-	const numThreats = threats.length;
+	const numThreats = data?.threatCount ?? threats.length;
 	const {
 		jetpack_waf_automatic_rules: hasAutomaticRules,
 		blocked_logins: blockedLoginsCount,
@@ -44,10 +47,13 @@ export const useProtectTooltipCopy = ( data: ProtectData ): TooltipContent => {
 	const themesCount = fromScanThemes?.length || Object.keys( themes ).length;
 
 	const criticalThreatCount: number = useMemo( () => {
+		if ( typeof data?.criticalThreatCount === 'number' ) {
+			return data.criticalThreatCount;
+		}
 		return threats.length
 			? threats.reduce( ( accum, threat ) => ( threat.severity >= 5 ? accum + 1 : accum ), 0 )
 			: 0;
-	}, [ threats ] );
+	}, [ data?.criticalThreatCount, threats ] );
 
 	const settingsLink = useMemo( () => {
 		if ( isStandaloneActive ) {
@@ -211,10 +217,15 @@ export const useProtectTooltipCopy = ( data: ProtectData ): TooltipContent => {
 			active,
 			host: {
 				title: __( 'Firewall: On', 'jetpack-my-jetpack' ),
-				text: __(
-					'Your hosting provider runs a firewall for your site, so you’re all set.',
-					'jetpack-my-jetpack'
-				),
+				text: isWpcomPlatform
+					? __(
+							'WordPress.com provides a firewall for your site, so you’re all set.',
+							'jetpack-my-jetpack'
+						)
+					: __(
+							'Your host provides a firewall for your site, so you’re all set.',
+							'jetpack-my-jetpack'
+						),
 			},
 			inactive: {
 				title: __( 'Firewall: Inactive', 'jetpack-my-jetpack' ),
@@ -239,6 +250,7 @@ export const useProtectTooltipCopy = ( data: ProtectData ): TooltipContent => {
 		hasProtectPaidPlan,
 		firewallSettingsLink,
 		trackFirewallSettingsLinkClick,
+		isWpcomPlatform,
 	] );
 
 	return {
@@ -251,14 +263,14 @@ export const useProtectTooltipCopy = ( data: ProtectData ): TooltipContent => {
 					'jetpack-my-jetpack'
 				),
 				sprintf(
-					/* translators: %d is the number of plugins installed on the site. */
-					_n( '%d plugin', '%d plugins', pluginsCount, 'jetpack-my-jetpack' ),
-					pluginsCount
+					/* translators: %s is the formatted number of plugins installed on the site. */
+					_n( '%s plugin', '%s plugins', pluginsCount, 'jetpack-my-jetpack' ),
+					formatNumber( pluginsCount )
 				),
 				sprintf(
-					/* translators: %d is the number of themes installed on the site. */
-					_n( '%d theme', '%d themes', themesCount, 'jetpack-my-jetpack' ),
-					themesCount
+					/* translators: %s is the formatted number of themes installed on the site. */
+					_n( '%s theme', '%s themes', themesCount, 'jetpack-my-jetpack' ),
+					formatNumber( themesCount )
 				)
 			),
 		},
@@ -275,9 +287,9 @@ export const useProtectTooltipCopy = ( data: ProtectData ): TooltipContent => {
 											'jetpack-my-jetpack'
 										),
 										sprintf(
-											/* translators: %d is the number of detected scan threats on the site. */
-											_n( '%d threat', '%d threats', numThreats, 'jetpack-my-jetpack' ),
-											numThreats
+											/* translators: %s is the formatted number of detected scan threats on the site. */
+											_n( '%s threat', '%s threats', numThreats, 'jetpack-my-jetpack' ),
+											formatNumber( numThreats )
 										),
 										criticalThreatCount,
 										isStandaloneActive ? 'Protect' : 'Scan'
@@ -297,9 +309,9 @@ export const useProtectTooltipCopy = ( data: ProtectData ): TooltipContent => {
 											'jetpack-my-jetpack'
 										),
 										sprintf(
-											/* translators: %d is the number of detected scan threats on the site. */
-											_n( '%d threat', '%d threats', numThreats, 'jetpack-my-jetpack' ),
-											numThreats
+											/* translators: %s is the formatted number of detected scan threats on the site. */
+											_n( '%s threat', '%s threats', numThreats, 'jetpack-my-jetpack' ),
+											formatNumber( numThreats )
 										),
 										isStandaloneActive ? 'Protect' : 'Scan'
 									),

@@ -39,11 +39,6 @@ export const EmbedCodePanel = () => {
 		return null;
 	}
 
-	// PluginPostStatusInfo may not be available in older WordPress versions.
-	if ( ! PluginPostStatusInfo ) {
-		return null;
-	}
-
 	const embedCode = getEmbedCode( postId );
 	const shortcode = getShortcode( postId );
 

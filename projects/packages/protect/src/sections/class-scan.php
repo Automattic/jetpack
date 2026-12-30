@@ -105,6 +105,14 @@ class Scan implements Dashboard_Section {
 	 * @return array
 	 */
 	public function get_state() {
+		if ( Dashboard::is_scan_upgrade_only() ) {
+			return array(
+				'hasPlan'     => false,
+				'upgradeOnly' => true,
+				'url'         => Dashboard::get_scan_upgrade_url(),
+			);
+		}
+
 		$has_plan = Dashboard::has_scan_plan();
 		// Fetched first: has_credentials() reads the report this caches.
 		$report = self::get_scan_report( $has_plan );
@@ -195,12 +203,12 @@ class Scan implements Dashboard_Section {
 				array(
 					'methods'             => WP_REST_Server::READABLE,
 					'callback'            => array( __CLASS__, 'get_scan' ),
-					'permission_callback' => array( Dashboard::class, 'can_manage' ),
+					'permission_callback' => array( Dashboard::class, 'can_manage_scan' ),
 				),
 				array(
 					'methods'             => WP_REST_Server::CREATABLE,
 					'callback'            => array( __CLASS__, 'start_scan' ),
-					'permission_callback' => array( Dashboard::class, 'can_manage' ),
+					'permission_callback' => array( Dashboard::class, 'can_manage_scan' ),
 				),
 			)
 		);
@@ -270,7 +278,7 @@ class Scan implements Dashboard_Section {
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
 				'callback'            => array( __CLASS__, 'delete_software' ),
-				'permission_callback' => array( Dashboard::class, 'can_manage' ),
+				'permission_callback' => array( Dashboard::class, 'can_manage_scan' ),
 				'args'                => array(
 					'type' => array(
 						'type'     => 'string',
@@ -357,7 +365,7 @@ class Scan implements Dashboard_Section {
 	 * @return bool|WP_Error
 	 */
 	public static function can_act_on_threats() {
-		if ( ! Dashboard::can_manage() ) {
+		if ( ! Dashboard::can_manage_scan() ) {
 			return false;
 		}
 		if ( ! Dashboard::has_scan_plan() ) {
@@ -1224,15 +1232,35 @@ class Scan implements Dashboard_Section {
 			&& ! ( $has_plan && 'idle' === $status->status );
 
 		return array(
-			'error'          => false,
-			'checksEnabled'  => true,
-			'scanning'       => $is_initializing || in_array( $status->status, self::SCANNING_STATUSES, true ),
-			'lastChecked'    => $status->last_checked,
-			'lastScanFailed' => ! empty( $status->last_scan_failed ),
-			'progress'       => isset( $status->current_progress ) ? (int) $status->current_progress : null,
-			'pluginsChecked' => count( get_plugins() ),
-			'themesChecked'  => count( wp_get_themes() ),
-			'threats'        => Dashboard_Threats::format_all( Dashboard_Threats::without_resolved( $status->threats, Dashboard_Threats::get_scanned_at( $status ) ) ),
+			'error'            => false,
+			'checksEnabled'    => true,
+			'scanning'         => $is_initializing || in_array( $status->status, self::SCANNING_STATUSES, true ),
+			'lastChecked'      => $status->last_checked,
+			'lastScanFailed'   => ! empty( $status->last_scan_failed ),
+			'progress'         => isset( $status->current_progress ) ? (int) $status->current_progress : null,
+			'pluginsChecked'   => self::count_checked( $status->plugins ), // @phan-suppress-current-line PhanDeprecatedProperty -- The report's only record of what it checked.
+			'themesChecked'    => self::count_checked( $status->themes ), // @phan-suppress-current-line PhanDeprecatedProperty -- The report's only record of what it checked.
+			// What a scan about to run will check, which the last one may not have covered.
+			'pluginsInstalled' => count( (array) $status->plugins ), // @phan-suppress-current-line PhanDeprecatedProperty -- Every installed plugin, checked or not.
+			'themesInstalled'  => count( (array) $status->themes ), // @phan-suppress-current-line PhanDeprecatedProperty -- Every installed theme, checked or not.
+			'threats'          => Dashboard_Threats::format_all( Dashboard_Threats::without_resolved( $status->threats, Dashboard_Threats::get_scanned_at( $status ) ) ),
+		);
+	}
+
+	/**
+	 * How many of a report's plugins or themes its last check covered at their installed version.
+	 *
+	 * @param array $extensions Extension_Model objects from the report.
+	 * @return int
+	 */
+	private static function count_checked( $extensions ) {
+		return count(
+			array_filter(
+				(array) $extensions,
+				function ( $extension ) {
+					return ! empty( $extension->checked );
+				}
+			)
 		);
 	}
 }

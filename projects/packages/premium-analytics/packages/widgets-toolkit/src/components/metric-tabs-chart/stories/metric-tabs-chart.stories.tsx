@@ -1,3 +1,4 @@
+import { Stack } from '@jetpack-premium-analytics/externals';
 import { search } from '@jetpack-premium-analytics/icons';
 import { withChartTheme } from '../../../stories/with-chart-theme';
 import { ChartEmptyState } from '../../chart-empty-state';
@@ -28,7 +29,9 @@ const PREVIOUS_DATES = [
 	new Date( '2026-05-31' ),
 ];
 
-/** Pair a value series with a set of dates. */
+/**
+ * Pair a value series with a set of dates.
+ */
 const points = ( dates: Date[], values: number[] ) =>
 	dates.map( ( date, index ) => ( { date, value: values[ index ] } ) );
 
@@ -63,29 +66,26 @@ const withCanvas: Decorator = Story => (
 	</div>
 );
 
-const WidgetCard = ( {
-	width,
-	height,
-	children,
-}: {
+type WidgetCardProps = {
 	width: string;
 	height: string;
 	children: React.ReactNode;
-} ) => (
-	<div
+};
+
+const WidgetCard = ( { width, height, children }: WidgetCardProps ) => (
+	<Stack
+		direction="column"
 		style={ {
 			width,
 			height,
 			border: '1px solid var(--wpds-color-stroke-surface-neutral-weak)',
 			borderRadius: 'var(--wpds-border-radius-md)',
 			background: 'var(--wpds-color-background-surface-neutral)',
-			display: 'flex',
-			flexDirection: 'column',
 			overflow: 'hidden',
 		} }
 	>
 		<div style={ { position: 'relative', flex: 1, minHeight: 0 } }>{ children }</div>
-	</div>
+	</Stack>
 );
 
 const meta = {
@@ -188,6 +188,33 @@ export const Empty: Story = {
 		empty: (
 			<ChartEmptyState icon={ search } text="We couldn’t find results for this time period." />
 		),
+	},
+};
+
+/**
+ * A metric that carries a message: its card shows the icon, the title and the badge where the value would be, and its chart area the description over the action in place of the chart.
+ */
+export const MetricWithMessage: Story = {
+	args: {
+		metrics: [
+			METRICS[ 0 ],
+			{
+				...METRICS[ 1 ],
+				value: null,
+				previousValue: undefined,
+				current: [],
+				previous: undefined,
+				message: {
+					icon: 'jpa/lock',
+					title: 'Unavailable',
+					badge: 'Preview',
+					description: 'This metric is not available for the selected period.',
+					action: { label: 'Learn more', href: 'https://example.com/learn-more' },
+				},
+			},
+		],
+		dataFormat: DATA_FORMAT,
+		defaultMetricKey: 'paid',
 	},
 };
 

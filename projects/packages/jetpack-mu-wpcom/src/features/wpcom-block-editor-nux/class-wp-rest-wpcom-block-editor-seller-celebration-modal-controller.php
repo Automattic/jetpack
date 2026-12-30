@@ -95,7 +95,7 @@ class WP_REST_WPCOM_Block_Editor_Seller_Celebration_Modal_Controller extends \WP
 	 */
 	public function set_has_seen_seller_celebration_modal( $request ) {
 		$params = $request->get_json_params();
-		update_option( 'has_seen_seller_celebration_modal', $params['has_seen_seller_celebration_modal'] );
-		return rest_ensure_response( array( 'has_seen_seller_celebration_modal' => $params['has_seen_seller_celebration_modal'] ) );
+		update_option( 'has_seen_seller_celebration_modal', $params['has_seen_seller_celebration_modal'] ?? null );
+		return rest_ensure_response( array( 'has_seen_seller_celebration_modal' => $params['has_seen_seller_celebration_modal'] ?? null ) );
 	}
 }

@@ -97,7 +97,11 @@ jest.mock( '../feature-state', () => ( {
 	} ),
 	// Nothing here is forced by a host, which is what leaves the switches on show.
 	getForcedReason: () => null,
+	isPlanLocked: () => false,
+	getHostUpgradeUrl: jest.requireActual( '../feature-state' ).getHostUpgradeUrl,
 	useAccountConnected: () => false,
+	useUserNotConnected: () => false,
+	isFeaturePageMissing: () => false,
 	isPlanExpired: () => false,
 	getFeatureManageUrl: ( state: FeatureState ) => state.feature.manage_url || '',
 	offersConnect: jest.requireActual( '../feature-state' ).offersConnect,

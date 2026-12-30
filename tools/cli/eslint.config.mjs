@@ -23,5 +23,11 @@ export default defineConfig(
 			'package-json/require-repository': 'off',
 			'package-json/require-attribution': 'off',
 		},
+	},
+	{
+		files: [ 'tests/data/**/composer.json' ],
+		rules: {
+			'composer-json/require-properties': 'off',
+		},
 	}
 );

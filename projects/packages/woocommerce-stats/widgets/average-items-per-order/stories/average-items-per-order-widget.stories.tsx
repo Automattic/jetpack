@@ -1,4 +1,4 @@
-import { expect, within } from 'storybook/test';
+import { expect } from 'storybook/test';
 import {
 	createStoryWidgetType,
 	DEFAULT_WIDGET_DASHBOARD_STORY_ARGS,
@@ -7,7 +7,10 @@ import {
 	storyReportParams,
 	WidgetDashboardWithWidget as WidgetDashboardWithWidgetStory,
 	widgetDashboardWithWidgetArgTypes,
+	withinWidgetCanvas,
+	withMockedSite,
 	withWidgetCanvas,
+	WOO_REPORT_PATHS,
 	type WidgetDashboardWithWidgetControls,
 } from '../../stories/shared';
 import AverageItemsPerOrderRender from '../render';
@@ -19,7 +22,7 @@ import type { ComponentProps, ComponentType } from 'react';
 registerWooReportMocks();
 
 const AVERAGE_ITEMS_PER_ORDER_RENDER_MODULE = 'storybook/average-items-per-order';
-const ORDERS_REPORT_PATH = 'analytics/reports/orders/by-date';
+const ORDERS_REPORT_PATH = WOO_REPORT_PATHS.ordersByDate;
 
 const storyWidgetType = createStoryWidgetType( widgetManifest );
 
@@ -91,7 +94,8 @@ function AverageItemsPerOrderDashboardStory( {
 const meta = {
 	title: 'Packages/WooCommerce Stats/Widgets/AverageItemsPerOrder',
 	component: AverageItemsPerOrderRender,
-	tags: [ 'autodocs' ],
+	tags: [ 'autodocs', 'mocked-site' ],
+	beforeEach: withMockedSite,
 	argTypes: storyControlArgTypes,
 	parameters: {
 		docs: {
@@ -115,7 +119,7 @@ export const Default: Story = {
 	args: { withComparison: false, chartType: 'line' },
 	decorators: [ withWidgetCanvas ],
 	play: async ( { canvasElement } ) => {
-		const canvas = within( canvasElement );
+		const canvas = withinWidgetCanvas( canvasElement );
 
 		await expect( await canvas.findByText( '2.30' ) ).toBeVisible();
 	},
@@ -132,7 +136,7 @@ export const Loading: Story = {
 	args: { withComparison: false, chartType: 'line' },
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
-	beforeEach: forceWooReportState( ORDERS_REPORT_PATH, 'loading' ),
+	...forceWooReportState( ORDERS_REPORT_PATH, 'loading' ),
 };
 
 export const Empty: Story = {
@@ -140,7 +144,7 @@ export const Empty: Story = {
 	args: { withComparison: false, chartType: 'line' },
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
-	beforeEach: forceWooReportState( ORDERS_REPORT_PATH, 'empty' ),
+	...forceWooReportState( ORDERS_REPORT_PATH, 'empty' ),
 };
 
 export const ErrorState: Story = {
@@ -148,7 +152,7 @@ export const ErrorState: Story = {
 	args: { withComparison: false, chartType: 'line' },
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
-	beforeEach: forceWooReportState( ORDERS_REPORT_PATH, 'error' ),
+	...forceWooReportState( ORDERS_REPORT_PATH, 'error' ),
 };
 
 export const ErrorRetryable: Story = {
@@ -156,7 +160,15 @@ export const ErrorRetryable: Story = {
 	args: { withComparison: false, chartType: 'line' },
 	tags: [ '!autodocs' ],
 	decorators: [ withWidgetCanvas ],
-	beforeEach: forceWooReportState( ORDERS_REPORT_PATH, 'error-retryable' ),
+	...forceWooReportState( ORDERS_REPORT_PATH, 'error-retryable' ),
+};
+
+export const NeedsConnection: Story = {
+	render: renderAverageItemsPerOrderWidget,
+	args: { withComparison: false, chartType: 'line' },
+	tags: [ '!autodocs' ],
+	decorators: [ withWidgetCanvas ],
+	...forceWooReportState( ORDERS_REPORT_PATH, 'needs-connection' ),
 };
 
 export const WidgetDashboardWithWidget: DashboardStory = {

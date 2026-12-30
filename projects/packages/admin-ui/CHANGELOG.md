@@ -5,6 +5,63 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.18.4] - 2026-12-28
+### Changed
+- Internal updates.
+
+## [0.18.3] - 2026-12-21
+### Changed
+- Update package dependencies. [#56457]
+
+## [0.18.2] - 2026-12-17
+### Changed
+- Internal updates.
+
+## [0.18.1] - 2026-12-16
+### Changed
+- Update package dependencies. [#55217]
+
+### Fixed
+- Admin shell: Keep a dashboard's snackbars, such as a save confirmation, from showing on the next dashboard after a switch. [#56099]
+- Admin shell: Make sure a dashboard that stops listening for a window event no longer hears it. [#56165]
+- Admin shell: Move focus to the page heading and announce the page as soon as a dashboard you return to is on screen, without waiting for its feature check. A page whose feature turns out to be off says so in the tab title. [#56097]
+- Admin shell: When a dashboard's feature turns out to be off, keep the site name in the tab title on translated sites, move focus to the card even if the page had no heading, and announce the same title the tab shows. [#56160]
+
+## [0.18.0] - 2026-12-10
+### Changed
+- Remove design token fallback for WordPress <7.1. [#55960]
+
+### Fixed
+- Admin shell: Make sure screen readers hear the page title, and focus reaches the heading, after going back from a page with a dialog open. [#55599]
+
+## [0.17.2] - 2026-12-04
+### Changed
+- Update dependencies.
+
+## [0.17.1] - 2026-12-02
+### Changed
+- Update dependencies.
+
+## [0.17.0] - 2026-12-01
+### Changed
+- Admin shell: Switch between Jetpack dashboards without a page load by default. Add `?jetpack_admin_shell=0` to a URL to turn it off for that page load. [#55406]
+- Update package dependencies. [#55595]
+
+### Fixed
+- Admin shell: Keep showing a dashboard's loading header and progress bar when you leave it and come back before it opens. [#55607]
+
+## [0.16.0] - 2026-11-30
+### Added
+- Admin shell: Add an optional member `data` key for the page data a guest dashboard needs. [#55309]
+- Admin shell: Show a progress bar in the content area while a dashboard loads. [#55311]
+
+### Changed
+- Admin shell: Save the CSS and theme styles that dashboard headers share once, and keep saved headers only for the browser tab that saved them. [#55202]
+- Admin shell: Stop sending each dashboard the shared script data the current page already has. [#55314]
+
+### Fixed
+- Stop the media library and dashboard switching from running scripts the page already loaded, which unstyled the media library and broke saving on WordPress.com Simple sites. [#55349]
+
 ## [0.15.0] - 2026-11-23
 ### Added
 - Add a media library endpoint, so dashboards can load the media library when it is first opened instead of on every page load. [#55120]
@@ -493,6 +550,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Fixing menu visibility issues.
 
+[0.18.4]: https://github.com/Automattic/jetpack-admin-ui/compare/0.18.3...0.18.4
+[0.18.3]: https://github.com/Automattic/jetpack-admin-ui/compare/0.18.2...0.18.3
+[0.18.2]: https://github.com/Automattic/jetpack-admin-ui/compare/0.18.1...0.18.2
+[0.18.1]: https://github.com/Automattic/jetpack-admin-ui/compare/0.18.0...0.18.1
+[0.18.0]: https://github.com/Automattic/jetpack-admin-ui/compare/0.17.2...0.18.0
+[0.17.2]: https://github.com/Automattic/jetpack-admin-ui/compare/0.17.1...0.17.2
+[0.17.1]: https://github.com/Automattic/jetpack-admin-ui/compare/0.17.0...0.17.1
+[0.17.0]: https://github.com/Automattic/jetpack-admin-ui/compare/0.16.0...0.17.0
+[0.16.0]: https://github.com/Automattic/jetpack-admin-ui/compare/0.15.0...0.16.0
 [0.15.0]: https://github.com/Automattic/jetpack-admin-ui/compare/0.14.16...0.15.0
 [0.14.16]: https://github.com/Automattic/jetpack-admin-ui/compare/0.14.15...0.14.16
 [0.14.15]: https://github.com/Automattic/jetpack-admin-ui/compare/0.14.14...0.14.15

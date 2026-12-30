@@ -502,6 +502,7 @@ class Jetpack_Sync_Meta_Test extends Jetpack_Sync_TestBase {
 	public function test_get_objects_by_id_max_query_length_exceeded() {
 		$module        = Modules::get_module( 'meta' );
 		$long_meta_key = str_repeat( 'X', $module::MAX_DB_QUERY_LENGTH );
+		Settings::update_settings( array( 'post_meta_whitelist' => array( $this->whitelisted_post_meta, $long_meta_key ) ) );
 		// We are not actually adding the meta, only in $config so that it produces a long DB query.
 		$config = array(
 			array(

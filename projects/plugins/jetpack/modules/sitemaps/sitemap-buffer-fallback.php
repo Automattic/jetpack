@@ -10,6 +10,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
 
+require_once __DIR__ . '/sitemap-stylist.php';
+
 /**
  * A buffer for constructing master sitemap xml files.
  *
@@ -128,7 +130,7 @@ abstract class Jetpack_Sitemap_Buffer_Fallback extends Jetpack_Sitemap_Buffer {
 			} elseif ( $value === null ) {
 				$string .= "<$tag />";
 			} else {
-				$string .= "<$tag>" . htmlspecialchars( $value, ENT_COMPAT ) . "</$tag>";
+				$string .= "<$tag>" . htmlspecialchars( self::strip_invalid_xml_chars( $value ), ENT_COMPAT ) . "</$tag>";
 			}
 		}
 

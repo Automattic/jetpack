@@ -26,6 +26,7 @@ import UploadProgress from '../../src/dashboard/components/video-details/upload-
 import { useVideoDetailsForm } from '../../src/dashboard/components/video-details/use-video-details-form';
 import VideoDetailsCard from '../../src/dashboard/components/video-details/video-details-card';
 import VideoInfoCard from '../../src/dashboard/components/video-details/video-info-card';
+import VideoStatsCard from '../../src/dashboard/components/video-details/video-stats-card';
 import VideoNav from '../../src/dashboard/components/video-nav';
 import { useAdminShellLeaveGuard } from '../../src/dashboard/hooks/use-admin-shell-leave-guard';
 import { useDeleteVideo } from '../../src/dashboard/hooks/use-delete-video';
@@ -36,6 +37,7 @@ import { useUpload } from '../../src/dashboard/hooks/use-upload';
 import { useUploadUnloadGuard } from '../../src/dashboard/hooks/use-upload-unload-guard';
 import { useInvalidateVideo, useVideo } from '../../src/dashboard/hooks/use-video';
 import { isChaptersEditorEnabled } from '../../src/dashboard/utils/chapters-editor';
+import { getVideoPressPlanAccess } from '../../src/dashboard/utils/plan-access';
 import { isTrimCutEnabled } from '../../src/dashboard/utils/trim-cut';
 import { uploadToLibraryItem } from '../../src/dashboard/utils/upload-to-library-item';
 import './style.scss';
@@ -160,6 +162,7 @@ const Editor = ( {
 	const { createInfoNotice } = useDispatch( noticesStore );
 	const { hasConnectionError } = useConnectionErrorNotice();
 	const shareMenuDisabled = useSettings().data?.videoPressShareMenuDisabled ?? false;
+	const downloadDisabled = useSettings().data?.videoPressDownloadDisabled ?? false;
 	const isPendingUpload = Boolean( upload && video.id === upload.id );
 	const showVideoNav = isChaptersEditorEnabled() || isTrimCutEnabled();
 
@@ -334,6 +337,7 @@ const Editor = ( {
 						className="vp-video-details__inspector"
 						aria-label={ __( 'Video settings', 'jetpack-videopress-pkg' ) }
 					>
+						{ ! isPendingUpload && <VideoStatsCard videoId={ video.id } /> }
 						{ isPendingUpload ? (
 							<PendingCard title={ __( 'Video info', 'jetpack-videopress-pkg' ) } />
 						) : (
@@ -344,6 +348,10 @@ const Editor = ( {
 							displayEmbed={ values.displayEmbed }
 							allowDownloads={ values.allowDownloads }
 							shareMenuDisabledForSite={ shareMenuDisabled }
+							downloadDisabledForSite={ downloadDisabled }
+							showPlanChangeNotice={
+								video.privacy === 'private' && getVideoPressPlanAccess() === false
+							}
 							onChange={ update }
 						/>
 						<RatingCard value={ values.rating } onChange={ onRatingChange } />

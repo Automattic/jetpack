@@ -157,7 +157,11 @@ class Universal {
 			return $command_array;
 		}
 
-		$order          = new \WC_Order( $order_id );
+		$order = Utils::get_order_received_order( $order_id );
+		if ( null === $order ) {
+			return $command_array;
+		}
+
 		$order_currency = $order->get_currency();
 		$command        = "ga( 'set', '&cu', '" . esc_js( $order_currency ) . "' );";
 		array_push( $command_array, $command );
@@ -205,6 +209,8 @@ class Universal {
 	 *
 	 * @see https://github.com/woocommerce/woocommerce/wiki/High-Performance-Order-Storage-Upgrade-Recipe-Book
 	 *
+	 * @phan-suppress PhanUndeclaredClassMethod
+	 *
 	 * @since jetpack-13.1
 	 * @param array $command_array Array of commands.
 	 * @return array `$command_array` with additional commands conditionally added.
@@ -217,10 +223,8 @@ class Universal {
 			return $command_array;
 		}
 
-		// @phan-suppress-next-line PhanUndeclaredFunction
-		$order = \wc_get_order( $order_id );
-
-		if ( false === $order ) {
+		$order = Utils::get_order_received_order( $order_id );
+		if ( null === $order ) {
 			return $command_array;
 		}
 

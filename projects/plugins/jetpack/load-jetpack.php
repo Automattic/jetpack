@@ -49,6 +49,7 @@ require_once JETPACK__PLUGIN_DIR . 'modules/seo-tools/class-jetpack-seo-titles.p
 require_once JETPACK__PLUGIN_DIR . 'modules/seo-tools/class-jetpack-seo-posts.php';
 require_once JETPACK__PLUGIN_DIR . 'modules/verification-tools/verification-tools-utils.php';
 require_once JETPACK__PLUGIN_DIR . 'modules/shortcodes/shortcode-utils.php'; // Shortcodes are often referenced in other modules, so making it available early.
+require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships-paywall-rules.php';
 
 require_once JETPACK__PLUGIN_DIR . 'class-jetpack-xmlrpc-methods.php';
 Jetpack_XMLRPC_Methods::init();
@@ -107,6 +108,14 @@ if ( class_exists( \Automattic\Jetpack\Sharing_Likes\Initializer::class ) ) {
 	\Automattic\Jetpack\Sharing_Likes\Settings\Post_Handler::init();
 }
 
+// Not loaded from the Sharing or Likes module, since switching a feature to its block turns its module off.
+// Another plugin's autoloader can serve a sharing-likes package from before the template placements these abilities read.
+if ( method_exists( \Automattic\Jetpack\Sharing_Likes\Hooked_Blocks\Hooked_Blocks::class, 'is_managed_by_template' ) ) {
+	require_once JETPACK__PLUGIN_DIR . 'modules/sharedaddy/abilities/class-sharing-abilities.php';
+	// When modules load, so any plugin can turn abilities off with `jetpack_wp_abilities_enabled`.
+	add_action( 'after_setup_theme', array( \Automattic\Jetpack\Plugin\Abilities\Sharing_Abilities::class, 'init' ), -2 );
+}
+
 // Play nice with https://wp-cli.org/.
 if ( defined( 'WP_CLI' ) && WP_CLI ) {
 	require_once JETPACK__PLUGIN_DIR . 'class.jetpack-cli.php';
@@ -123,7 +132,6 @@ if ( is_admin() ) {
 
 add_action( 'updating_jetpack_version', array( 'Jetpack', 'activate_subscriptions_module_for_existing_sites' ), 10, 2 );
 add_action( 'updating_jetpack_version', array( 'Jetpack', 'cleanup_seo_module_state_options' ) );
-add_action( 'updating_jetpack_version', array( 'Jetpack', 'seed_seo_visibility_cohort' ), 10, 2 );
 add_filter( 'is_jetpack_site', '__return_true' );
 
 require_once JETPACK__PLUGIN_DIR . '3rd-party/3rd-party.php';

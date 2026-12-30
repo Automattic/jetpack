@@ -14,12 +14,26 @@
 	},
 	"category": "stats",
 	"presentation": "framed",
-	"actions": [
+	"attributes": [
 		{
-			"id": "view-all",
-			"label": "View all",
+			"id": "termType",
+			"type": "jpa/toggle-group",
+			"label": "View",
 			"relevance": "high",
-			"href": "admin.php?page=jetpack-premium-analytics-wp-admin&p=%2Freports%2Ftags"
+			"elements": [
+				{
+					"value": "all",
+					"label": "All"
+				},
+				{
+					"value": "tag",
+					"label": "Tags"
+				},
+				{
+					"value": "category",
+					"label": "Categories"
+				}
+			]
 		}
 	]
 }

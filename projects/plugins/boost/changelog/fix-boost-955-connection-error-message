@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Cloud CSS: Show a plain message instead of the raw connection error when a request to generate Critical CSS cannot be confirmed.

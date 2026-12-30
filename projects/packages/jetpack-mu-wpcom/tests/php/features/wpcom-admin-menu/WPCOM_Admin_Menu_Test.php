@@ -10,6 +10,7 @@ use Automattic\Jetpack\Jetpack_Mu_Wpcom;
 use Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Scan;
 use Automattic\Jetpack\Monetize\Dashboard as Monetize_Dashboard;
 use Automattic\Jetpack\Status\Cache as Status_Cache;
+use Brain\Monkey\Functions;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
@@ -97,6 +98,8 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 	 */
 	public function tear_down() {
 		Constants::clear_single_constant( 'IS_WPCOM' );
+		Constants::clear_single_constant( 'JETPACK__VERSION' );
+		remove_all_filters( 'jetpack_get_available_standalone_modules' );
 		Status_Cache::clear();
 		remove_all_filters( 'rsm_jetpack_ui_modernization_newsletter' );
 		remove_all_filters( 'rsm_jetpack_ui_modernization_backup' );
@@ -516,6 +519,19 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * The package skips the shell on Simple, so this package adds the page, and only while it shows the native page.
+	 */
+	public function test_activity_log_joins_the_admin_shell_with_the_native_page() {
+		require_once __DIR__ . '/fixtures/class-jetpack-activity-log.php';
+
+		$this->assertArrayHasKey( 'jetpack-activity-log', wpcom_add_activity_log_admin_shell_member( array() ) );
+
+		add_filter( 'jetpack_feature_flag_enabled_' . WPCOM_NATIVE_ACTIVITY_LOG_FLAG, '__return_false' );
+		$this->assertSame( array(), wpcom_add_activity_log_admin_shell_member( array() ) );
+		remove_filter( 'jetpack_feature_flag_enabled_' . WPCOM_NATIVE_ACTIVITY_LOG_FLAG, '__return_false' );
+	}
+
+	/**
 	 * Exactly one Backup entry shows: wp-admin's once the flag is on and the page exists, else Calypso's.
 	 *
 	 * @dataProvider provide_backup_entry_cases
@@ -570,21 +586,25 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Protect shows beside Calypso's Scan, in the menu's A to Z order, whichever page serves it.
+	 * Protect replaces Calypso's Scan wherever a visible entry serves it; Scan stays where nothing does.
 	 *
 	 * @dataProvider provide_protect_entry_cases
 	 *
-	 * @param string   $served_by 'protect page', 'upgrade prompt', or 'nothing'.
+	 * @param string   $served_by 'protect page', 'hidden protect page', 'upgrade prompt', or 'nothing'.
 	 * @param string[] $expected  The visible entries, in menu order.
 	 */
 	#[DataProvider( 'provide_protect_entry_cases' )]
-	public function test_jetpack_submenu_shows_protect_beside_scan( $served_by, $expected ) {
+	public function test_jetpack_submenu_shows_scan_until_protect_replaces_it( $served_by, $expected ) {
 		global $submenu;
 
 		\Jetpack_Options::update_option( 'id', 200 );
 		$submenu['jetpack'][] = array( 'Search', 'manage_options', 'jetpack-search', 'Search' );
 		if ( 'protect page' === $served_by ) {
 			$submenu['jetpack'][] = array( 'Protect', 'manage_options', 'jetpack-protect', 'Protect' );
+		}
+		if ( 'hidden protect page' === $served_by ) {
+			// As wpcom_hide_submenu_page() leaves an entry it hides.
+			$submenu['jetpack'][] = array( 'Protect', 'manage_options', 'jetpack-protect', 'Protect', 'hide-if-js' );
 		}
 		if ( 'upgrade prompt' === $served_by ) {
 			WPCOM_Scan::register_page();
@@ -610,26 +630,39 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 	 */
 	public static function provide_protect_entry_cases() {
 		return array(
-			'Protect page'   => array( 'protect page', array( 'jetpack-protect', 'calypso', 'jetpack-search' ) ),
-			'upgrade prompt' => array( 'upgrade prompt', array( 'jetpack-protect', 'calypso', 'jetpack-search' ) ),
-			// As while the dashboard's feature flag is off on a plan that includes Scan.
-			'nothing'        => array( 'nothing', array( 'calypso', 'jetpack-search' ) ),
+			'Protect page'        => array( 'protect page', array( 'jetpack-protect', 'jetpack-search' ) ),
+			'upgrade prompt'      => array( 'upgrade prompt', array( 'jetpack-protect', 'jetpack-search' ) ),
+			// A hidden entry doesn't replace Scan.
+			'hidden Protect page' => array( 'hidden protect page', array( 'calypso', 'jetpack-search' ) ),
+			// As on WoA while the owner has the Protect dashboard switched off, or its feature flag
+			// is off on a plan that includes Scan: Scan stays as the way back in.
+			'nothing'             => array( 'nothing', array( 'calypso', 'jetpack-search' ) ),
 		);
 	}
 
 	/**
-	 * Jetpack > Monetize opens the wp-admin page once it has loaded, and Calypso otherwise.
+	 * Jetpack > Monetize opens the wp-admin page once it has loaded, nothing where a WoA owner turned the module off, and Calypso otherwise.
 	 *
 	 * @dataProvider provide_monetize_page_states
 	 *
-	 * @param bool   $loaded   Whether the Monetize page loaded.
-	 * @param string $expected The Jetpack > Monetize item's slug, `%domain%` standing for the site's.
+	 * @param bool        $loaded    Whether the Monetize page loaded.
+	 * @param string|null $version   The Jetpack version, or null for none.
+	 * @param bool        $available Whether Jetpack offers the `monetize` module.
+	 * @param bool        $active    Whether the module is on.
+	 * @param string|null $expected  The Jetpack > Monetize item's slug, `%domain%` standing for the site's, or null for no item.
 	 */
 	#[DataProvider( 'provide_monetize_page_states' )]
-	public function test_jetpack_submenu_opens_monetize_where_its_page_loaded( $loaded, $expected ) {
+	public function test_jetpack_submenu_opens_monetize_where_its_page_loaded( $loaded, $version, $available, $active, $expected ) {
 		global $submenu;
 
 		\Jetpack_Options::update_option( 'id', 200 );
+		\Jetpack_Options::update_option( 'active_modules', $active ? array( 'monetize' ) : array() );
+		if ( null !== $version ) {
+			Constants::set_constant( 'JETPACK__VERSION', $version );
+		}
+		if ( $available ) {
+			add_filter( 'jetpack_get_available_standalone_modules', fn( $modules ) => array_merge( $modules, array( 'monetize' ) ) );
+		}
 		if ( $loaded ) {
 			Monetize_Dashboard::init();
 		}
@@ -637,7 +670,7 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 		wpcom_add_jetpack_submenu();
 
 		$monetize = array_values( array_filter( $submenu['jetpack'], fn( $item ) => 'Monetize' === $item[0] ) );
-		$this->assertSame( array( str_replace( '%domain%', self::$domain, $expected ) ), array_column( $monetize, 2 ) );
+		$this->assertSame( null === $expected ? array() : array( str_replace( '%domain%', self::$domain, $expected ) ), array_column( $monetize, 2 ) );
 	}
 
 	/**
@@ -646,9 +679,15 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 	 * @return array[]
 	 */
 	public static function provide_monetize_page_states() {
+		$earn = 'https://wordpress.com/earn/%domain%';
+
 		return array(
-			'page loaded'     => array( true, Monetize_Dashboard::MENU_SLUG ),
-			'page not loaded' => array( false, 'https://wordpress.com/earn/%domain%' ),
+			'page loaded'                         => array( true, '16.5', true, true, Monetize_Dashboard::MENU_SLUG ),
+			'page not loaded, no Jetpack'         => array( false, null, false, false, $earn ),
+			'Jetpack 16.5, module off'            => array( false, '16.5', true, false, null ),
+			'Jetpack 16.5 beta, module off'       => array( false, '16.5-beta', true, false, $earn ),
+			'Jetpack 16.5, module unavailable'    => array( false, '16.5', false, false, $earn ),
+			'Jetpack 16.5, module on, not loaded' => array( false, '16.5', true, true, $earn ),
 		);
 	}
 
@@ -907,6 +946,105 @@ class WPCOM_Admin_Menu_Test extends \WorDBless\BaseTestCase {
 			array_column( $submenu['tools.php'], 0 )
 		);
 		$this->assertArrayNotHasKey( 'missing.php', $submenu );
+	}
+
+	/**
+	 * On Simple sites, Plugins is a plain link when Add Plugin would be its only item, and a menu otherwise.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 * @dataProvider provide_plugins_menu_items
+	 *
+	 * @param bool   $hides_installed Whether WordPress.com hides Installed Plugins, as it does except for super admins.
+	 * @param string $expected        The slug the Plugins menu ends up with.
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	#[DataProvider( 'provide_plugins_menu_items' )]
+	public function test_simple_plugins_menu_with_one_item_is_a_link( $hides_installed, $expected ) {
+		global $menu;
+
+		$this->build_simple_plugins_menu( $hides_installed );
+
+		$this->assertSame( array( $expected ), array_column( $menu, 2 ) );
+	}
+
+	/**
+	 * Data provider for test_simple_plugins_menu_with_one_item_is_a_link().
+	 *
+	 * @return array
+	 */
+	public static function provide_plugins_menu_items() {
+		return array(
+			'only Add Plugin'                  => array( true, 'plugins.php?page=wpcom-install-plugin' ),
+			'Installed Plugins and Add Plugin' => array( false, 'plugins.php' ),
+		);
+	}
+
+	/**
+	 * The Plugins link is highlighted on the Add Plugins screen.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_simple_plugins_link_is_highlighted() {
+		global $parent_file;
+
+		$this->build_simple_plugins_menu( true );
+
+		// As wp-admin/menu-header.php finds the menu to highlight.
+		$parent_file = apply_filters( 'parent_file', 'plugins.php' );
+		get_admin_page_parent();
+
+		$this->assertSame( 'plugins.php?page=wpcom-install-plugin', $parent_file );
+	}
+
+	/**
+	 * An administrator can open the Add Plugins screen behind the Plugins link.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_simple_plugins_link_opens() {
+		$this->build_simple_plugins_menu( true );
+
+		$this->assertTrue( user_can_access_admin_page() );
+	}
+
+	/**
+	 * Builds the Plugins menu an administrator of a Simple site gets, on the Add Plugins screen.
+	 *
+	 * @param bool $hides_installed Whether WordPress.com hides Installed Plugins.
+	 */
+	private function build_simple_plugins_menu( $hides_installed ) {
+		global $menu, $submenu, $pagenow, $plugin_page;
+
+		define( 'IS_WPCOM', true );
+		Functions\when( 'wpcom_plugins_display_marketplace' )->justReturn();
+		wp_set_current_user(
+			wp_insert_user(
+				array(
+					'user_login' => 'simple_admin_user',
+					'user_pass'  => 'pass',
+					'user_email' => 'simple_admin@example.com',
+					'role'       => 'administrator',
+				)
+			)
+		);
+		$menu        = array();
+		$submenu     = array();
+		$pagenow     = 'plugins.php';
+		$plugin_page = 'wpcom-install-plugin';
+
+		wpcom_add_plugins_menu();
+		if ( $hides_installed ) {
+			wpcom_hide_submenu_page( 'plugins.php', 'plugins.php' );
+		}
+		wpcom_collapse_plugins_menu();
 	}
 
 	/**

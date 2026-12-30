@@ -1,4 +1,10 @@
+var videoPressGuidRegex = /^[a-zA-Z0-9]{8}$/;
+
 window.videoPressUploadPoster = function ( guid, data ) {
+	if ( typeof guid !== 'string' || ! videoPressGuidRegex.test( guid ) ) {
+		return Promise.reject( new Error( 'Invalid VideoPress GUID.' ) );
+	}
+
 	return new Promise( function ( resolve, reject ) {
 		wp.media.ajax( 'videopress-get-upload-token', { async: true } ).done( function ( response ) {
 			// Set auth header with upload token.
@@ -36,6 +42,10 @@ window.videoPressUploadPoster = function ( guid, data ) {
 };
 
 window.videoPressGetPoster = function ( guid ) {
+	if ( typeof guid !== 'string' || ! videoPressGuidRegex.test( guid ) ) {
+		return Promise.reject( new Error( 'Invalid VideoPress GUID.' ) );
+	}
+
 	const getPosterRequest = ( resolve, reject, jwt = null ) => {
 		let url = 'https://public-api.wordpress.com/rest/v1.1/videos/' + guid + '/poster';
 		if ( jwt && jwt.length ) {
@@ -72,6 +82,10 @@ window.videoPressGetPoster = function ( guid ) {
 };
 
 window.videoPressUploadTrack = function ( guid, kind, srcLang, label, tmpFile ) {
+	if ( typeof guid !== 'string' || ! videoPressGuidRegex.test( guid ) ) {
+		return Promise.reject( new Error( 'Invalid VideoPress GUID.' ) );
+	}
+
 	return new Promise( function ( resolve, reject ) {
 		wp.media
 			.ajax( 'videopress-get-upload-token', { async: true, data: { filename: tmpFile.name } } ) // todo: maybe remove filename from here (not needed)
@@ -112,6 +126,10 @@ window.videoPressUploadTrack = function ( guid, kind, srcLang, label, tmpFile ) 
 };
 
 window.videoPressDeleteTrack = function ( guid, kind, srcLang ) {
+	if ( typeof guid !== 'string' || ! videoPressGuidRegex.test( guid ) ) {
+		return Promise.reject( new Error( 'Invalid VideoPress GUID.' ) );
+	}
+
 	return new Promise( function ( resolve, reject ) {
 		wp.media.ajax( 'videopress-get-upload-token', { async: true } ).done( function ( response ) {
 			// Set auth header with upload token.

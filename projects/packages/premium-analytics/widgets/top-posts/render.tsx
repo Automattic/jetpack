@@ -17,6 +17,7 @@ import {
 	WidgetState,
 	archivesCsvExporter,
 	buildLeaderboardRow,
+	describeError,
 	getArchiveGroupLabel,
 	getArchiveTypeLabel,
 	postsPagesCsvExporter,
@@ -97,7 +98,13 @@ function resolveRowAction(
 	onDrillDown?: ( row: TopPostRow ) => void
 ): LeaderboardRowActionWithTrailing {
 	if ( ! row.children?.length ) {
-		return { kind: 'postLink', id: row.postId, href: row.href, search: detailSearch };
+		return {
+			kind: 'postLink',
+			id: row.postId,
+			href: row.href,
+			postType: row.type,
+			search: detailSearch,
+		};
 	}
 
 	if ( ! onDrillDown ) {
@@ -249,7 +256,7 @@ function TopPostsReport() {
 
 	// Row matching, capping, and comparison-overlap gating live in the data
 	// layer's merge helper (see AGENTS.md), which appends the homepage entry on top of `max`.
-	const { primary, comparisonRows, hasComparison, isLoading, isFetching, isError, refetch } =
+	const { primary, comparisonRows, hasComparison, isLoading, isFetching, isError, error, refetch } =
 		useStatsTopPosts( statsParams, { maxRows: WIDGET_ROW_LIMIT } );
 
 	const rows = useMemo(
@@ -266,7 +273,7 @@ function TopPostsReport() {
 		section: 'posts-pages',
 		csv: {
 			exporter: postsPagesCsvExporter,
-			status: { isLoading, isFetching, isError: primary.isError },
+			status: { isLoading, isError: primary.isError },
 			rowCount: rows.length,
 		},
 	} );
@@ -280,13 +287,13 @@ function TopPostsReport() {
 				// only surface the error when nothing is on screen.
 				isError={ rows.length === 0 && isError }
 				isEmpty={ rows.length === 0 }
-				error={ {
-					description: __(
+				error={ describeError( error, {
+					retryDescription: __(
 						"We couldn't load posts and pages. Please try again in a moment.",
 						'jetpack-premium-analytics-pkg'
 					),
-					actions: [ { label: __( 'Retry', 'jetpack-premium-analytics-pkg' ), onClick: refetch } ],
-				} }
+					onRetry: refetch,
+				} ) }
 				renderLoading={ <LeaderboardSkeleton rows={ WIDGET_ROW_LIMIT } /> }
 			>
 				<TopPostsLeaderboard
@@ -340,7 +347,7 @@ function ArchivesReport() {
 
 	// Row matching (per level, so same-named terms under different parents can't
 	// cross-match), capping, and comparison gating live in the merge helper (see AGENTS.md).
-	const { primary, comparisonRows, hasComparison, isLoading, isFetching, isError, refetch } =
+	const { primary, comparisonRows, hasComparison, isLoading, isFetching, isError, error, refetch } =
 		useStatsArchives( reportParams, { maxRows: WIDGET_ROW_LIMIT } );
 
 	const rows = useMemo(
@@ -414,7 +421,7 @@ function ArchivesReport() {
 		section: 'archives',
 		csv: {
 			exporter: archivesCsvExporter,
-			status: { isLoading, isFetching, isError: primary.isError },
+			status: { isLoading, isError: primary.isError },
 			rowCount: rows.length,
 		},
 	} );
@@ -429,13 +436,13 @@ function ArchivesReport() {
 				// failure and only surface the error when there is nothing to show.
 				isError={ rows.length === 0 && isError }
 				isEmpty={ activeRows.length === 0 }
-				error={ {
-					description: __(
+				error={ describeError( error, {
+					retryDescription: __(
 						"We couldn't load archives. Please try again in a moment.",
 						'jetpack-premium-analytics-pkg'
 					),
-					actions: [ { label: __( 'Retry', 'jetpack-premium-analytics-pkg' ), onClick: refetch } ],
-				} }
+					onRetry: refetch,
+				} ) }
 				renderLoading={ <LeaderboardSkeleton rows={ WIDGET_ROW_LIMIT } /> }
 			>
 				<TopPostsLeaderboard

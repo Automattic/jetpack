@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Read the WordPress.com blog ID and the connection owner through Jetpack_Options, so that a migrated site gets its own ID and keeps its owner protected.

@@ -1,9 +1,10 @@
 import { formatCurrency, formatNumber } from '@automattic/number-formatters';
 import { dateI18n } from '@wordpress/date';
 import { __, _x } from '@wordpress/i18n';
-import { Card, Notice, Skeleton, Stack, Text } from '@wordpress/ui';
+import { Badge, Card, Notice, Skeleton, Stack, Text } from '@wordpress/ui';
 import { useMemo } from 'react';
 import DataTable from './data-table';
+import type { BadgeIntent } from './payments-card';
 import type { AdsEarnings, EarningStatus, EarningsPeriod } from '../../data/wordads';
 import type { WpcomApiError } from '../../data/wpcom-request';
 import type { Field } from '@wordpress/dataviews';
@@ -17,6 +18,15 @@ const STATUS_LABELS: Record< EarningStatus, () => string > = {
 	internal: () => __( 'Internal', 'jetpack-monetize' ),
 	'missing-tax-info': () => __( 'Pending (missing tax info)', 'jetpack-monetize' ),
 	'invalid-paypal': () => __( 'Pending (invalid PayPal)', 'jetpack-monetize' ),
+};
+
+// The colors of Premium Analytics' WordAds earnings table.
+const STATUS_INTENTS: Record< EarningStatus, BadgeIntent > = {
+	unpaid: 'high',
+	paid: 'stable',
+	internal: 'draft',
+	'missing-tax-info': 'medium',
+	'invalid-paypal': 'medium',
 };
 
 /**
@@ -68,6 +78,11 @@ function getPeriodFields( showAdsServed: boolean ): Field< EarningsPeriod >[] {
 			id: 'status',
 			label: __( 'Status', 'jetpack-monetize' ),
 			getValue: ( { item } ) => getStatusLabel( item.status ),
+			render: ( { item } ) => (
+				<Badge intent={ item.status ? STATUS_INTENTS[ item.status ] : 'none' }>
+					{ getStatusLabel( item.status ) }
+				</Badge>
+			),
 		},
 	];
 	return showAdsServed ? fields : fields.filter( field => field.id !== 'adsServed' );
@@ -168,6 +183,9 @@ export default function EarningsCard( {
 								</Stack>
 							) ) }
 						</div>
+						<Text variant="body-sm">
+							{ __( 'Ad earnings are paid in US dollars.', 'jetpack-monetize' ) }
+						</Text>
 						{ tables.map( table => (
 							<HistoryTable key={ table.title } { ...table } />
 						) ) }

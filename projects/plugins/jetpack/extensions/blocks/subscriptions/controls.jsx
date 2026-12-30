@@ -1,4 +1,4 @@
-import { getAdminUrl, isSimpleSite } from '@automattic/jetpack-script-data';
+import { getAdminUrl } from '@automattic/jetpack-script-data';
 import { useModuleStatus } from '@automattic/jetpack-shared-extension-utils';
 import { formatNumberCompact } from '@automattic/number-formatters';
 import {
@@ -34,7 +34,6 @@ import {
 	DEFAULT_SPACING_VALUE,
 	DEFAULT_FONTSIZE_VALUE,
 	DEFAULT_SUBSCRIBE_PLACEHOLDER,
-	DEFAULT_SUCCESS_MESSAGE,
 } from './constants';
 
 export default function SubscriptionControls( {
@@ -66,7 +65,6 @@ export default function SubscriptionControls( {
 	buttonWidth,
 	isButtonOnlyStyle,
 	subscribePlaceholder = DEFAULT_SUBSCRIBE_PLACEHOLDER,
-	successMessage = DEFAULT_SUCCESS_MESSAGE,
 } ) {
 	const { isModuleActive: isPublicizeEnabled } = useModuleStatus( 'publicize' );
 
@@ -354,15 +352,6 @@ export default function SubscriptionControls( {
 							}
 						) }
 					</p>
-				) }
-				{ ! isSimpleSite() && (
-					<TextareaControl
-						__nextHasNoMarginBottom={ true }
-						value={ successMessage }
-						label={ __( 'Success message', 'jetpack' ) }
-						help={ __( 'Edit the message displayed when a user subscribes.', 'jetpack' ) }
-						onChange={ newSuccessMessage => setAttributes( { successMessage: newSuccessMessage } ) }
-					/>
 				) }
 				{ areNewsletterCategoriesEnabled && availableNewsletterCategories.length > 0 && (
 					<>

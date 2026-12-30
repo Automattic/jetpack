@@ -29,6 +29,7 @@ function ConnectScreenRequiredPlan( {
 	children,
 	priceBefore,
 	priceAfter,
+	priceDetails,
 	pricingIcon,
 	pricingTitle,
 	pricingCurrencyCode = 'USD',
@@ -72,6 +73,7 @@ function ConnectScreenRequiredPlan( {
 			buttonLabel={ buttonLabel }
 			priceBefore={ priceBefore }
 			priceAfter={ priceAfter }
+			priceDetails={ priceDetails }
 			pricingIcon={ pricingIcon }
 			pricingTitle={ pricingTitle }
 			pricingCurrencyCode={ pricingCurrencyCode }

@@ -1,8 +1,7 @@
 import { PricingCard, TermsOfService } from '@automattic/jetpack-components';
-import { Spinner } from '@wordpress/components';
 import { createInterpolateElement } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { Button, Stack } from '@wordpress/ui';
+import { Button, Spinner, Stack } from '@wordpress/ui';
 import clsx from 'clsx';
 import debugFactory from 'debug';
 import ConnectScreenAction from '../action';
@@ -21,6 +20,7 @@ type SharedProps = Pick<
 	| 'children'
 	| 'priceBefore'
 	| 'priceAfter'
+	| 'priceDetails'
 	| 'pricingIcon'
 	| 'pricingTitle'
 	| 'pricingCurrencyCode'
@@ -59,6 +59,7 @@ function ConnectScreenRequiredPlanVisual( props: Props ) {
 		children,
 		priceBefore,
 		priceAfter,
+		priceDetails,
 		pricingIcon,
 		pricingTitle,
 		pricingCurrencyCode = 'USD',
@@ -75,6 +76,7 @@ function ConnectScreenRequiredPlanVisual( props: Props ) {
 
 	debug( 'props are %o', props );
 
+	const loginLabel = __( 'Log in to get started', 'jetpack-connection-js' );
 	const withSubscription = createInterpolateElement(
 		__( 'Already have a subscription? <connectButton/>', 'jetpack-connection-js' ),
 		{
@@ -85,8 +87,9 @@ function ConnectScreenRequiredPlanVisual( props: Props ) {
 					onClick={ handleButtonClick }
 					disabled={ buttonIsLoading }
 					aria-busy={ buttonIsLoading }
+					aria-label={ buttonIsLoading ? loginLabel : undefined }
 				>
-					{ buttonIsLoading ? <Spinner /> : __( 'Log in to get started', 'jetpack-connection-js' ) }
+					{ buttonIsLoading ? <Spinner /> : loginLabel }
 				</Button>
 			),
 		}
@@ -113,6 +116,7 @@ function ConnectScreenRequiredPlanVisual( props: Props ) {
 						priceBefore={ priceBefore }
 						currencyCode={ pricingCurrencyCode }
 						priceAfter={ priceAfter }
+						priceDetails={ priceDetails }
 					>
 						<TermsOfService agreeButtonLabel={ buttonLabel } />
 						<ConnectScreenAction

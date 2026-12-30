@@ -7,6 +7,8 @@ import { LinkPreviewData } from '../use-link-preview-post-data/types';
  */
 export type PostPreviewData = LinkPreviewData & {
 	excerpt: string;
+	/** Whether `excerpt` is the post's manual excerpt rather than the content fallback. */
+	isManualExcerpt: boolean;
 	media: Array< {
 		type: string;
 		url: string;

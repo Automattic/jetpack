@@ -2,6 +2,7 @@ import { createContext, useContext } from '@wordpress/element';
 
 export type UploadActions = {
 	promoteLocal: ( id: string ) => void;
+	cancelUpload: ( id: string ) => void;
 	retryUpload: ( id: string ) => void;
 	openVideoDetails: ( id: string ) => void;
 };

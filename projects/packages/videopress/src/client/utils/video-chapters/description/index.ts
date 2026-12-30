@@ -87,7 +87,7 @@ function normalizeTitle( raw: string ): string {
  * @param seconds - Total seconds.
  * @return Formatted duration.
  */
-function formatDuration( seconds: number ): string {
+export function formatDuration( seconds: number ): string {
 	const safe = Math.max( 0, Math.floor( seconds ) );
 	const h = Math.floor( safe / 3600 );
 	const m = Math.floor( ( safe % 3600 ) / 60 );

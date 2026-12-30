@@ -28,7 +28,11 @@ export function parsePostId( input ) {
  * @return {string} HTML-attribute-safe string.
  */
 export function escapeAttr( str ) {
-	return str.replace( /&/g, '&amp;' ).replace( /"/g, '&quot;' );
+	return String( str )
+		.replace( /&/g, '&amp;' )
+		.replace( /"/g, '&quot;' )
+		.replace( /</g, '&lt;' )
+		.replace( />/g, '&gt;' );
 }
 
 /**
@@ -141,4 +145,31 @@ export function describeSaveError( err ) {
 	const status = err.data && typeof err.data.status === 'number' ? err.data.status : null;
 	const message = String( err.message || '' ).slice( 0, MAX_ERROR_MESSAGE_LENGTH );
 	return { code: String( code ), status, message };
+}
+
+/**
+ * Verify an Interactivity API action was triggered by a trusted user event on
+ * one of the editor's own UI controls rather than a directive lifecycle
+ * callback or an element inside the editable post body.
+ *
+ * @param {Event|undefined} event           - DOM event passed to the action.
+ * @param {string}          controlSelector - CSS selector for the expected control.
+ * @param {string}          [eventType]     - Optional required event type (e.g. 'click').
+ * @return {boolean} True only for a trusted event on the expected control outside `.bw-content`.
+ */
+export function isTrustedControlEvent( event, controlSelector, eventType ) {
+	if ( ! event || event.isTrusted !== true ) {
+		return false;
+	}
+	if ( eventType && event.type !== eventType ) {
+		return false;
+	}
+	const el = event.currentTarget;
+	if ( ! el || typeof el.matches !== 'function' || typeof el.closest !== 'function' ) {
+		return false;
+	}
+	if ( el.closest( '.bw-content' ) ) {
+		return false;
+	}
+	return el.matches( controlSelector );
 }

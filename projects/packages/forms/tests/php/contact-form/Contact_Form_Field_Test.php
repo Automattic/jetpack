@@ -1755,6 +1755,82 @@ class Contact_Form_Field_Test extends BaseTestCase {
 	}
 
 	/**
+	 * A rating field with no styles and no star color emits no style attribute and no stray quote.
+	 */
+	public function test_rating_field_emits_no_style_attribute_when_unstyled() {
+		$field = $this->get_new_field_instance(
+			array(
+				'type' => 'rating',
+				'id'   => 'rating-id',
+			)
+		);
+
+		$processor = new \WP_HTML_Tag_Processor( $field->render() );
+		$this->assertTrue( $processor->next_tag( 'fieldset' ) );
+		$this->assertEqualsCanonicalizing( array( 'aria-describedby', 'class', 'id' ), $processor->get_attribute_names_with_prefix( '' ) );
+	}
+
+	/**
+	 * The fieldset's style attribute holds the star color variable first, then the field's other declarations.
+	 *
+	 * @dataProvider rating_field_style_value_provider
+	 *
+	 * @param array  $attributes Field attributes.
+	 * @param string $expected   Expected (decoded) style attribute value.
+	 */
+	#[DataProvider( 'rating_field_style_value_provider' )]
+	public function test_rating_field_style_attribute_value( $attributes, $expected ) {
+		$field = $this->get_new_field_instance(
+			array_merge(
+				array(
+					'type' => 'rating',
+					'id'   => 'rating-id',
+				),
+				$attributes
+			)
+		);
+
+		$processor = new \WP_HTML_Tag_Processor( $field->render() );
+		$this->assertTrue( $processor->next_tag( 'fieldset' ) );
+		$this->assertSame( $expected, $processor->get_attribute( 'style' ) );
+	}
+
+	/**
+	 * Data provider for test_rating_field_style_attribute_value.
+	 *
+	 * @return array
+	 */
+	public static function rating_field_style_value_provider() {
+		$var = '--jetpack--contact-form--rating-star-color: ';
+
+		return array(
+			'explicit color'       => array(
+				array(
+					'inputcolor'    => 'red',
+					'fieldfontsize' => '12px',
+				),
+				$var . 'red; font-size: 12px;',
+			),
+			'legacy rgba color'    => array( array( 'inputcolor' => 'rgba(255,0,0,.5)' ), $var . 'rgba(255,0,0,.5);' ),
+			'block color'          => array( array( 'inputstyles' => 'color: hsl(0 100% 50%); font-size: 12px' ), $var . 'hsl(0 100% 50%); font-size: 12px;' ),
+			'base preset class'    => array(
+				array(
+					'inputclasses' => 'has-base-color',
+					'inputstyles'  => 'font-size: 12px',
+				),
+				$var . 'var(--wp--preset--color--base); font-size: 12px;',
+			),
+			'contrast preset'      => array( array( 'inputclasses' => 'has-contrast-color' ), $var . 'var(--wp--preset--color--contrast);' ),
+			'accent preset class'  => array( array( 'inputclasses' => 'has-accent-3-color' ), $var . 'var(--wp--preset--color--accent-3);' ),
+			'bordercolor'          => array( array( 'bordercolor' => 'red" data-probe' ), 'border-color: red" data-probe;' ),
+			'fieldbackgroundcolor' => array( array( 'fieldbackgroundcolor' => 'red" data-probe' ), 'background-color: red" data-probe;' ),
+			'stray quote'          => array( array( 'inputstyles' => 'font-family: "a" data-probe' ), 'font-family: "a" data-probe;' ),
+			'quoted value'         => array( array( 'inputstyles' => 'font-family: "Foo Bar"' ), 'font-family: "Foo Bar";' ),
+			'first colon only'     => array( array( 'inputstyles' => 'background: url(http://e.test/a.png); nocolonhere' ), 'background: url(http://e.test/a.png);' ),
+		);
+	}
+
+	/**
 	 * A group's fieldset points at its error message, and that id is emitted exactly once.
 	 *
 	 * @param string $type       Field type.
@@ -1806,5 +1882,177 @@ class Contact_Form_Field_Test extends BaseTestCase {
 		}
 
 		return $cases;
+	}
+
+	/**
+	 * The figcaption gets exactly one id, the one the option's aria-describedby names.
+	 *
+	 * @param string $id       Field id.
+	 * @param string $letter   Option letter.
+	 * @param string $open_tag Figcaption opening tag in the image block.
+	 * @dataProvider image_select_figcaption_id_provider
+	 */
+	#[DataProvider( 'image_select_figcaption_id_provider' )]
+	public function test_image_select_figcaption_id_is_literal( $id, $letter, $open_tag ) {
+		$caption = '<figure class="wp-block-image"><img src="https://example.com/a.jpg" alt=""/>' . $open_tag . 'Uno</figcaption></figure>';
+		$option  = array(
+			'letter' => $letter,
+			'label'  => 'Uno',
+			'image'  => array(
+				'blockName'    => 'core/image',
+				'attrs'        => array(),
+				'innerBlocks'  => array(),
+				'innerHTML'    => $caption,
+				'innerContent' => array( $caption ),
+			),
+		);
+		$field   = $this->get_new_field_instance(
+			array(
+				'type'        => 'image-select',
+				'id'          => $id,
+				'label'       => 'Pick',
+				'optionsdata' => wp_json_encode( array( $option ), JSON_UNESCAPED_SLASHES ),
+			)
+		);
+		$html    = $field->render();
+
+		$processor = new \WP_HTML_Tag_Processor( $html );
+		$this->assertTrue( $processor->next_tag( 'figcaption' ) );
+		$this->assertEqualsCanonicalizing( array( 'class', 'id' ), $processor->get_attribute_names_with_prefix( '' ) );
+		$figcaption_id = $id . '-' . $letter . '-figcaption';
+		$this->assertSame( $figcaption_id, $processor->get_attribute( 'id' ) );
+
+		$input = new \WP_HTML_Tag_Processor( $html );
+		$this->assertTrue( $input->next_tag( array( 'class_name' => 'jetpack-input-image-option__input' ) ) );
+		$this->assertContains( $figcaption_id, explode( ' ', $input->get_attribute( 'aria-describedby' ) ) );
+	}
+
+	/**
+	 * Field ids, option letters and caption markup that a string splice gets wrong.
+	 *
+	 * @return array
+	 */
+	public static function image_select_figcaption_id_provider() {
+		$payload = '<figcaption class="wp-element-caption x onfocus=alert(1) zz">';
+		return array(
+			'dollar in field id'      => array( 'zq$1', 'A', $payload ),
+			'dollar zero in field id' => array( 'zq$0', 'A', $payload ),
+			'braced in field id'      => array( 'zq${1}', 'A', $payload ),
+			'backslash in field id'   => array( 'zq\\1', 'A', $payload ),
+			'dollar in option letter' => array( 'zq', '$1', $payload ),
+			'caption already has id'  => array( 'zq', 'A', '<figcaption id="cap" class="wp-element-caption">' ),
+		);
+	}
+
+	/**
+	 * Renders an image-select field with one option, using the given image block if any.
+	 *
+	 * @param string|null $block_name Image block name, or null for an option without an image.
+	 * @param array       $attrs      Image block attributes.
+	 * @param string      $inner_html Image block markup.
+	 * @return string
+	 */
+	private function render_image_select_option( $block_name, $attrs = array(), $inner_html = '' ) {
+		$option = array(
+			'letter' => 'A',
+			'label'  => 'Uno',
+		);
+		if ( null !== $block_name ) {
+			$option['image'] = array(
+				'blockName'    => $block_name,
+				'attrs'        => $attrs,
+				'innerBlocks'  => array(),
+				'innerHTML'    => $inner_html,
+				'innerContent' => array( $inner_html ),
+			);
+		}
+		$field = $this->get_new_field_instance(
+			array(
+				'type'        => 'image-select',
+				'id'          => 'pick',
+				'label'       => 'Pick',
+				'optionsdata' => wp_json_encode( array( $option ), JSON_UNESCAPED_SLASHES ),
+			)
+		);
+		return $field->render();
+	}
+
+	/**
+	 * The option image is limited to allowed markup after the block renders, not only before.
+	 */
+	public function test_image_select_option_image_keeps_only_allowed_markup() {
+		register_block_type(
+			'jetpack-test/option-image',
+			array(
+				'render_callback' => static function () {
+					return '<figure class="wp-block-image size-full"><img src="https://example.com/a.jpg" alt="Alt text" class="wp-image-7" data-marker="kept" marker-attr="dropped"/><input type="hidden" name="marker-input" value="1"/><figcaption class="wp-element-caption">Uno</figcaption></figure>';
+				},
+			)
+		);
+		$html = '';
+		try {
+			$html = $this->render_image_select_option( 'jetpack-test/option-image' );
+		} finally {
+			unregister_block_type( 'jetpack-test/option-image' );
+		}
+
+		$this->assertStringNotContainsString( 'marker-input', $html );
+		$this->assertStringNotContainsString( 'marker-attr', $html );
+
+		$processor = new \WP_HTML_Tag_Processor( $html );
+		$this->assertTrue( $processor->next_tag( array( 'class_name' => 'wp-block-image' ) ) );
+		$this->assertTrue( $processor->has_class( 'size-full' ) );
+		$this->assertTrue( $processor->next_tag( 'img' ) );
+		$this->assertSame( 'https://example.com/a.jpg', $processor->get_attribute( 'src' ) );
+		$this->assertSame( 'Alt text', $processor->get_attribute( 'alt' ) );
+		$this->assertSame( 'wp-image-7', $processor->get_attribute( 'class' ) );
+		$this->assertSame( 'kept', $processor->get_attribute( 'data-marker' ) );
+		$this->assertTrue( $processor->next_tag( 'figcaption' ) );
+	}
+
+	/**
+	 * A core/image option image with the lightbox on in global settings keeps its expand button and icon.
+	 */
+	public function test_image_select_option_image_keeps_lightbox_button() {
+		$enable_lightbox = static function ( $theme_json ) {
+			return $theme_json->update_with(
+				array(
+					'version'  => 3,
+					'settings' => array( 'blocks' => array( 'core/image' => array( 'lightbox' => array( 'enabled' => true ) ) ) ),
+				)
+			);
+		};
+		add_filter( 'wp_theme_json_data_default', $enable_lightbox );
+		wp_clean_theme_json_cache();
+		$html = '';
+		try {
+			$html = $this->render_image_select_option(
+				'core/image',
+				array(),
+				'<figure class="wp-block-image"><img src="https://example.com/a.jpg" alt=""/></figure>'
+			);
+		} finally {
+			remove_filter( 'wp_theme_json_data_default', $enable_lightbox );
+			wp_clean_theme_json_cache();
+		}
+
+		$this->assertSame( 1, preg_match( '#<button[^>]*lightbox-trigger.*?</button>#s', $html, $button ) );
+		$processor = new \WP_HTML_Tag_Processor( $button[0] );
+		$this->assertTrue( $processor->next_tag( 'button' ) );
+		$this->assertSame( 'dialog', $processor->get_attribute( 'aria-haspopup' ) );
+		$this->assertSame( 'actions.showLightbox', $processor->get_attribute( 'data-wp-on--click' ) );
+		$this->assertTrue( $processor->next_tag( 'svg' ) );
+		$this->assertTrue( $processor->next_tag( 'path' ) );
+		$this->assertNotEmpty( $processor->get_attribute( 'd' ) );
+	}
+
+	/**
+	 * An option without an image keeps its placeholder, whose src is a data: URL.
+	 */
+	public function test_image_select_option_without_image_keeps_placeholder() {
+		$processor = new \WP_HTML_Tag_Processor( $this->render_image_select_option( null ) );
+		$this->assertTrue( $processor->next_tag( array( 'class_name' => 'jetpack-input-image-option__empty-image' ) ) );
+		$this->assertTrue( $processor->next_tag( 'img' ) );
+		$this->assertStringStartsWith( 'data:image/gif;base64,', $processor->get_attribute( 'src' ) );
 	}
 } // end class

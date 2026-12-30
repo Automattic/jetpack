@@ -1,3 +1,4 @@
+const { browsers: mdnBrowsers } = require( '@mdn/browser-compat-data' );
 const browserslist = require( 'browserslist' );
 const debug = require( 'debug' );
 const { rules: esRules } = require( 'eslint-plugin-es-x' );
@@ -57,15 +58,48 @@ function getBrowsers( options = {} ) {
 }
 
 /**
+ * Validate MDN browser codes and coerce their versions.
+ *
+ * @param {object} browsers - MDN browser codes mapped to a version or array of versions.
+ * @return {object} Browsers mapped to sorted arrays of versions.
+ */
+function normalizeBrowsers( browsers ) {
+	const ret = {};
+	for ( const [ browser, vers ] of Object.entries( browsers ) ) {
+		if ( ! Object.hasOwn( mdnBrowsers, browser ) ) {
+			throw new Error( `Unknown MDN browser code: ${ browser }` );
+		}
+		ret[ browser ] = ( Array.isArray( vers ) ? vers : [ vers ] ).map( v => {
+			const ver = semver.coerce( v );
+			if ( ! ver ) {
+				throw new Error( `Invalid version for ${ browser }: ${ v }` );
+			}
+			return ver.version;
+		} );
+		ret[ browser ].sort( semver.compare );
+	}
+	if ( Object.values( ret ).every( vers => vers.length === 0 ) ) {
+		warn( 'No versions given in browsers, so no feature-dependent rules will be enabled' );
+	}
+	return ret;
+}
+
+/**
  * Get the es-x rule configurations.
  *
  * @param {object}       options          - Options.
  * @param {boolean|null} options.builtins - If true, only rules with "javascript.builtins" paths are checked. If false, such rules are not checked. If null/undefined, all may be checked.
  * @param {string}       options.query    - Browserslist query.
+ * @param {object}       options.browsers - MDN browser codes mapped to a version or array of versions, used instead of `query`.
  * @return {object} Rules configuration.
  */
 function getRules( options = {} ) {
-	const browsers = getAllBrowsers( options );
+	if ( options.browsers && options.query != null ) {
+		throw new Error( 'getRules takes either query or browsers, not both' );
+	}
+	const browsers = options.browsers
+		? normalizeBrowsers( options.browsers )
+		: getAllBrowsers( options );
 	const ret = {};
 	for ( const rule of Object.keys( esRules ) ) {
 		ret[ `es-x/${ rule }` ] = needsCheck( rule, browsers, options ) ? 2 : 0;

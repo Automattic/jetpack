@@ -1,10 +1,12 @@
+import { CONNECTION_FROM } from '@automattic/jetpack-connection/connection-from';
+import { getUserConnectionUrl } from '@automattic/jetpack-connection/get-user-connection-url';
+import { formatNumber } from '@automattic/number-formatters';
 import apiFetch from '@wordpress/api-fetch';
 import { getSettings, gmdateI18n } from '@wordpress/date';
 import { useCallback, useEffect, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { Badge, Button, Link, Skeleton, Stack, Text, Tooltip, VisuallyHidden } from '@wordpress/ui';
 import { CardRow, ProtectCard, SettingsErrorRow, UnavailableCard } from '../../components/card';
-import formatNumber from '../../components/format-number';
 import TabLink from '../../components/tab-link';
 import isModuleActive from '../../data/is-module-active';
 import { recordEvent } from '../../data/tracks';
@@ -15,11 +17,18 @@ import type { CardStatus } from '../../components/card';
 import './style.scss';
 
 const UPTIME_PATH = '/jetpack/v4/protect-dashboard/uptime';
-const CONNECT_URL = 'admin.php?page=my-jetpack#/connection';
+const CONNECT_FROM = CONNECTION_FROM.jetpackProtectDashboardMonitor;
+// A site that isn't registered needs the Connectors card, which records the Terms of Service.
+const SITE_CONNECT_URL = 'options-connectors.php?connector=wordpress_com';
 const MINUTES_PER_DAY = 1440;
 const onConnect = () =>
-	recordEvent( 'jetpack_protect_monitor_connect_link_click', { use_beacon: true } );
-const PERCENT = { style: 'percent', maximumFractionDigits: 3 } as const;
+	recordEvent( 'jetpack_protect_monitor_connect_link_click', {
+		from: CONNECT_FROM,
+		use_beacon: true,
+	} );
+const PERCENT = {
+	numberFormatOptions: { style: 'percent', maximumFractionDigits: 3 },
+} as const;
 
 /** Opens the Settings tab at this section's card. */
 const SETTINGS_PARAMS = { section: 'monitor' };
@@ -168,8 +177,16 @@ export default function MonitorCard( { state: monitor, settings, openTab }: Moni
 
 	const title = __( 'Downtime monitoring', 'jetpack-protect-pkg' );
 	const { data: toggleData } = useMonitorToggleData( settings );
-	const connectLink = (
-		<Link href={ CONNECT_URL } onClick={ onConnect }>
+	// Nothing can connect in offline mode, and the direct link doesn't check for it.
+	const connectLink = monitor?.offlineMode ? null : (
+		<Link
+			href={
+				monitor?.siteConnected
+					? getUserConnectionUrl( { from: CONNECT_FROM, redirect_url: window.location.href } )
+					: SITE_CONNECT_URL
+			}
+			onClick={ onConnect }
+		>
 			{ __( 'Connect your account', 'jetpack-protect-pkg' ) }
 		</Link>
 	);

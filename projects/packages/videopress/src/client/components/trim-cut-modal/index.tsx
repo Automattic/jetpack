@@ -367,10 +367,11 @@ function LoadedModal( props: TrimCutModalProps ) {
  * @return The trim-and-cut modal.
  */
 export default function TrimCutModal( props: TrimCutModalProps ) {
-	const modal = <LoadedModal { ...props } />;
 	return (
 		<QueryClientProvider client={ client }>
-			{ ThemeProvider ? <ThemeProvider>{ modal }</ThemeProvider> : modal }
+			<ThemeProvider>
+				<LoadedModal { ...props } />
+			</ThemeProvider>
 		</QueryClientProvider>
 	);
 }

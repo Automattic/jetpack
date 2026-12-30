@@ -4,6 +4,8 @@
  * @package
  */
 
+import { createBlock, registerBlockType, unregisterBlockType } from '@wordpress/blocks';
+import metadata from '../../src/paypal-payment-buttons/block.json';
 import {
 	forgetExistingLinks,
 	getExistingLinks,
@@ -72,6 +74,20 @@ const variantsWithPrices = prices => ( {
 		},
 	],
 } );
+
+/**
+ * Priced variants with the group and its first option renamed.
+ *
+ * @param {string} name  - The group name.
+ * @param {string} label - The first option's label.
+ * @return {object} Variants structure.
+ */
+const shirtVariants = ( name, label ) => {
+	const [ dim ] = variantsWithPrices( priced ).dimensions;
+	return {
+		dimensions: [ { ...dim, name, options: [ { ...dim.options[ 0 ], label }, dim.options[ 1 ] ] } ],
+	};
+};
 
 /**
  * Collaborators the sync writes through, recorded for the assertions.
@@ -389,6 +405,22 @@ describe( 'isReadyForPayPal', () => {
 		expect( heldBackReason( attributes ) ).toBe( REQUIRED_FIELD_ERROR );
 	} );
 
+	// The field shows PayPal's copy, so the notice names the field.
+	it.each( [
+		[
+			'a product id',
+			{ productId: 'x'.repeat( 51 ) },
+			'Product ID must be 50 characters or fewer.',
+		],
+		[
+			'a customer note label',
+			{ customerNotes: [ { label: 'x'.repeat( 128 ), required: false } ] },
+			'Customer note label must be 127 characters or fewer.',
+		],
+	] )( 'names the field in the notice for %s over the limit', ( _name, overrides, message ) => {
+		expect( heldBackReason( { ...product, ...overrides } ) ).toBe( message );
+	} );
+
 	it( 'reports the variant error ahead of a blank customer note', () => {
 		const attributes = {
 			...product,
@@ -696,6 +728,45 @@ describe( 'syncBlocksBeforeSave', () => {
 		);
 	} );
 
+	describe( 'an empty or partly filled block', () => {
+		// What the editor has for a block just inserted.
+		registerBlockType( metadata.name, { ...metadata, save: () => null } );
+		const inserted = createBlock( metadata.name ).attributes;
+		unregisterBlockType( metadata.name );
+
+		it.each( [
+			// New payment button keeps the style choices.
+			[ 'with only style choices', { ...inserted, format: 'QR', buttonTextColor: '#000000' } ],
+			[ 'with a new empty customer notes list', { ...inserted, customerNotes: [] } ],
+		] )( 'quietly skips a block %s', async ( _, attributes ) => {
+			const deps = fakeDeps();
+
+			await syncBlocksBeforeSave( [ { clientId: 'a', attributes } ], deps );
+
+			expect( deps.reportHeldBack ).not.toHaveBeenCalled();
+			expect( deps.request ).not.toHaveBeenCalled();
+		} );
+
+		it.each( [
+			[ 'a name', { productName: 'Widget' }, 'Price is required.' ],
+			[ 'a price', { price: '5.00' }, 'Product name is required.' ],
+			[
+				'an image',
+				{ imageUrl: 'https://example.com/widget.png', imageId: 7 },
+				'Product name is required.',
+			],
+		] )( 'says why a block with only %s is held back', async ( _, filled, reason ) => {
+			const deps = fakeDeps();
+
+			await syncBlocksBeforeSave(
+				[ { clientId: 'a', attributes: { ...inserted, ...filled } } ],
+				deps
+			);
+
+			expect( deps.reportHeldBack ).toHaveBeenCalledWith( expect.anything(), reason );
+		} );
+	} );
+
 	it( 'names an option group error as the reason', async () => {
 		const deps = fakeDeps();
 		const variants = {
@@ -741,6 +812,59 @@ describe( 'syncBlocksBeforeSave', () => {
 		);
 	} );
 
+	// PayPal reads back the names trimmed, as they were sent.
+	const trimmedReadBack = {
+		id: 'PLB-NEW1',
+		attributes: { ...product, variantsEnabled: true, variants: shirtVariants( 'Shirt', 'Red' ) },
+	};
+
+	it.each( [
+		[ 'the create', {}, () => Promise.resolve( trimmedReadBack ), [ 'POST' ] ],
+		[
+			'the replacement',
+			{ isApiManaged: true, resourceId: 'PLB-GONE1' },
+			( { method } ) =>
+				'PUT' === method
+					? Promise.reject( { code: 'paypal_api_resource_not_found', data: { status: 404 } } )
+					: Promise.resolve( trimmedReadBack ),
+			[ 'PUT', 'POST' ],
+		],
+		[
+			'the stacked update',
+			{ isApiManaged: true, resourceId: 'PLB-NEW1', format: 'STACKED' },
+			() => Promise.resolve( trimmedReadBack ),
+			[ 'PUT' ],
+		],
+	] )(
+		'skips the next save after %s with spaced names',
+		async ( _label, payment, respond, methods ) => {
+			const block = {
+				...product,
+				...payment,
+				variantsEnabled: true,
+				variants: shirtVariants( ' Shirt ', ' Red ' ),
+			};
+			const deps = fakeDeps( respond );
+			if ( payment.resourceId ) {
+				recordPaymentRead( 'a', payment.resourceId );
+			}
+			await syncBlocksBeforeSave( [ { clientId: 'a', attributes: block } ], deps );
+			const written = Object.assign(
+				{},
+				...deps.updateBlockAttributes.mock.calls.map( ( [ , updates ] ) => updates )
+			);
+
+			const changed = await syncBlocksBeforeSave(
+				[ { clientId: 'a', attributes: { ...block, ...written } } ],
+				deps
+			);
+
+			expect( deps.requests.map( r => r.method ) ).toEqual( methods );
+			expect( deps.reportHeldBack ).not.toHaveBeenCalled();
+			expect( changed ).toBe( false );
+		}
+	);
+
 	describe( 'a block that already has a payment', () => {
 		const saved = { ...product, isApiManaged: true, resourceId: 'PLB-KEEP1' };
 		/**
@@ -773,6 +897,64 @@ describe( 'syncBlocksBeforeSave', () => {
 			expect( deps.updateBlockAttributes ).not.toHaveBeenCalled();
 			// The read recorded no values, so the PUT counts as a change.
 			expect( deps.reportSaved ).toHaveBeenCalledWith( false );
+		} );
+
+		it( 'updates the payment with trimmed names and writes them to the block', async () => {
+			const deps = fakeDeps( stored );
+			const variants = shirtVariants( ' Shirt ', ' Red ' );
+
+			const changed = await syncBlocksBeforeSave(
+				[ { clientId: 'a', attributes: { ...saved, variantsEnabled: true, variants } } ],
+				deps
+			);
+
+			expect( changed ).toBe( true );
+			expect( deps.requests[ 0 ].data.line_items[ 0 ].variants.dimensions[ 0 ] ).toMatchObject( {
+				name: 'Shirt',
+				options: [ { label: 'Red' }, { label: 'Option 2' } ],
+			} );
+			expect( deps.updateBlockAttributes.mock.calls ).toEqual( [
+				[ 'a', { variants: shirtVariants( 'Shirt', 'Red' ) } ],
+			] );
+		} );
+
+		it( 'keeps a name changed while PayPal saves the update', async () => {
+			const block = {
+				...saved,
+				variantsEnabled: true,
+				variants: shirtVariants( ' Shirt ', 'Red' ),
+			};
+			const onBlock = { ...block };
+			const deps = fakeDeps( () => {
+				onBlock.variants = shirtVariants( 'Shirt', 'Blue' );
+				return Promise.resolve( {} );
+			} );
+			deps.updateBlockAttributes.mockImplementation( ( clientId, updates ) =>
+				Object.assign( onBlock, updates )
+			);
+
+			await syncBlocksBeforeSave( [ { clientId: 'a', attributes: block } ], deps );
+
+			expect( onBlock.variants ).toEqual( shirtVariants( 'Shirt', 'Blue' ) );
+		} );
+
+		// The trimmed body matches the last one sent, so only the block needs the trim.
+		it( 'trims the names on the block when only the space around one changed', async () => {
+			const deps = fakeDeps( stored );
+			const block = name => ( {
+				clientId: 'a',
+				attributes: { ...saved, variantsEnabled: true, variants: shirtVariants( name, 'Red' ) },
+			} );
+			await syncBlocksBeforeSave( [ block( ' Shirt ' ) ], deps );
+			deps.updateBlockAttributes.mockClear();
+
+			const changed = await syncBlocksBeforeSave( [ block( ' Shirt' ) ], deps );
+
+			expect( deps.requests ).toHaveLength( 1 );
+			expect( changed ).toBe( true );
+			expect( deps.updateBlockAttributes.mock.calls ).toEqual( [
+				[ 'a', { variants: shirtVariants( 'Shirt', 'Red' ) } ],
+			] );
 		} );
 
 		describe( 'sharing a payment with a stacked block', () => {
@@ -1291,6 +1473,19 @@ describe( 'the card revision', () => {
 		recordPaymentRead( 'block-0', 'PLB-1', { ...product, variantsEnabled: true, variants } );
 
 		await save( [ { variantsEnabled: true, variants: normalizeResourceVariants( variants ) } ] );
+
+		expect( getCardRevision( 'PLB-1' ) ).toBe( 0 );
+	} );
+
+	// PayPal stores names trimmed, so the payment's names are unchanged.
+	it( 'stays put when only the space around a name changes', async () => {
+		recordPaymentRead( 'block-0', 'PLB-1', {
+			...product,
+			variantsEnabled: true,
+			variants: shirtVariants( 'Shirt', 'Red' ),
+		} );
+
+		await save( [ { variantsEnabled: true, variants: shirtVariants( ' Shirt ', ' Red ' ) } ] );
 
 		expect( getCardRevision( 'PLB-1' ) ).toBe( 0 );
 	} );

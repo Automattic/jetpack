@@ -9,6 +9,7 @@ import {
 import { isWpcomPlatformSite } from '@automattic/jetpack-script-data';
 import { useAnalytics } from '@automattic/jetpack-shared-extension-utils';
 import { WpcomSupportLink } from '@automattic/jetpack-shared-extension-utils/components';
+import { formatNumber } from '@automattic/number-formatters';
 import { TextareaControl, Button, Notice, BaseControl } from '@wordpress/components';
 import { useDispatch, useSelect } from '@wordpress/data';
 import {
@@ -140,9 +141,9 @@ function AiPostExcerpt() {
 	const currentExcerpt = suggestion || excerpt;
 	const numberOfWords = count( currentExcerpt, 'words' );
 	const helpNumberOfWords = sprintf(
-		// Translators: %1$d is the number of words in the excerpt.
-		_n( '%1$d word', '%1$d words', numberOfWords, 'jetpack' ),
-		numberOfWords
+		// Translators: %1$s is the formatted number of words in the excerpt.
+		_n( '%1$s word', '%1$s words', numberOfWords, 'jetpack' ),
+		formatNumber( numberOfWords )
 	);
 
 	const isGenerateButtonDisabled =

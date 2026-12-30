@@ -23,7 +23,7 @@ use Jetpack_Tracks_Client;
  */
 class Settings {
 
-	const PACKAGE_VERSION = '0.19.1';
+	const PACKAGE_VERSION = '0.22.0';
 
 	const ADMIN_PAGE_SLUG = 'jetpack-newsletter';
 
@@ -49,6 +49,16 @@ class Settings {
 	 * than getting an independent one.
 	 */
 	const OVERVIEW_FEATURE_FLAG = 'newsletter-overview';
+
+	/**
+	 * Feature flag for the custom reply-to address option. Off until WordPress.com's confirmation flow ships.
+	 */
+	const CUSTOM_REPLY_TO_FEATURE_FLAG = 'newsletter-custom-reply-to';
+
+	/**
+	 * Feature flag for the "Edit rules" links on the subscribe forms that show by themselves.
+	 */
+	const FORM_RULES_FEATURE_FLAG = 'newsletter-form-rules';
 
 	/**
 	 * Whether the class has been initialized
@@ -86,7 +96,26 @@ class Settings {
 			)
 		);
 
+		Feature_Flags::register(
+			self::CUSTOM_REPLY_TO_FEATURE_FLAG,
+			array(
+				'default'     => false,
+				'description' => 'Let site admins send newsletter replies to a confirmed email address of their choice.',
+				'owner'       => 'jetpack-newsletter',
+			)
+		);
+
+		Feature_Flags::register(
+			self::FORM_RULES_FEATURE_FLAG,
+			array(
+				'default'     => true,
+				'description' => 'Show "Edit rules" for when the subscribe overlay, pop-up and floating button appear.',
+				'owner'       => 'jetpack-newsletter',
+			)
+		);
+
 		Subscriber_Stats_Controller::register();
+		Reply_To_Controller::register();
 	}
 
 	/**
@@ -128,6 +157,21 @@ class Settings {
 			'jetpack_show_newsletter_menu_item',
 			true
 		);
+	}
+
+	/**
+	 * Whether the menu code registers the Newsletter page, and so whether the admin shell may serve it.
+	 *
+	 * @return bool
+	 */
+	private function should_add_menu() {
+		// Simple sites need no Jetpack connection.
+		if ( ! ( new Host() )->is_wpcom_simple() && ! ( new Connection_Manager() )->is_connected() ) {
+			return false;
+		}
+
+		// The modernized screen is only useful while the subscriptions module is on; the legacy one keeps its page.
+		return ! self::is_modernized() || $this->is_subscriptions_active();
 	}
 
 	/**
@@ -221,6 +265,11 @@ class Settings {
 			return;
 		}
 
+		// The dashboard's styles would hide the "Newsletter is off" screen.
+		if ( ! ( new Modules() )->is_active( 'subscriptions' ) ) {
+			return;
+		}
+
 		self::load_wp_build_with_screen_alias();
 	}
 
@@ -231,15 +280,7 @@ class Settings {
 	 * add_wp_admin_submenu() called from wpcom-admin-menu.php instead.
 	 */
 	public function add_wp_admin_menu() {
-		// On sites using Jetpack, only show the menu if the site is connected.
-		if ( ! ( new Connection_Manager() )->is_connected() ) {
-			return;
-		}
-
-		// On the modernized dashboard, the Newsletter screen is only useful when the
-		// subscriptions module is active, so skip registering the menu entirely when it
-		// is off. Gated on the modernization flag to leave legacy behavior unchanged.
-		if ( self::is_modernized() && ! $this->is_subscriptions_active() ) {
+		if ( ! $this->should_add_menu() ) {
 			return;
 		}
 
@@ -295,10 +336,7 @@ class Settings {
 	 * (999999) when the Jetpack menu already exists.
 	 */
 	public function add_wp_admin_submenu() {
-		// On the modernized dashboard, the Newsletter screen is only useful when the
-		// subscriptions module is active, so skip registering the menu entirely when it
-		// is off. Gated on the modernization flag to leave legacy behavior unchanged.
-		if ( self::is_modernized() && ! $this->is_subscriptions_active() ) {
+		if ( ! $this->should_add_menu() ) {
 			return;
 		}
 
@@ -330,13 +368,11 @@ class Settings {
 	 * @return array
 	 */
 	public function add_admin_shell_member( $members ) {
-		// The menu's gates, since admin-ajax never builds it; Simple's menu has no connection check.
 		if (
 			! file_exists( self::wp_build_index_path() )
 			|| ! self::is_modernized()
 			|| ! $this->should_show_menu_item()
-			|| ! $this->is_subscriptions_active()
-			|| ( ! ( new Host() )->is_wpcom_simple() && ! ( new Connection_Manager() )->is_connected() )
+			|| ! $this->should_add_menu()
 		) {
 			return $members;
 		}
@@ -403,13 +439,26 @@ class Settings {
 		$current_user = wp_get_current_user();
 		$theme        = wp_get_theme();
 
-		$host                   = new Host();
-		$status                 = new Status();
-		$site_suffix            = $status->get_site_suffix();
-		$blog_id                = (int) $host->get_wpcom_site_id();
-		$is_wpcom               = $host->is_wpcom_platform();
-		$is_block_theme         = wp_is_block_theme();
-		$setup_payment_plan_url = ( $is_wpcom ? 'https://wordpress.com/earn/payments/' : 'https://cloud.jetpack.com/monetize/payments/' ) . $site_suffix;
+		$host           = new Host();
+		$status         = new Status();
+		$site_suffix    = $status->get_site_suffix();
+		$blog_id        = (int) $host->get_wpcom_site_id();
+		$is_wpcom       = $host->is_wpcom_platform();
+		$is_block_theme = wp_is_block_theme();
+
+		$default_payment_plan_url = ( $is_wpcom ? 'https://wordpress.com/earn/payments/' : 'https://cloud.jetpack.com/monetize/payments/' ) . $site_suffix;
+		/**
+		 * Filters where the Paid newsletter card's "Add plans" and "Manage plans" buttons go.
+		 *
+		 * @since 0.20.0
+		 *
+		 * @param string $url The site's Payments page on WordPress.com or Jetpack Cloud.
+		 */
+		$filtered_payment_plan_url = apply_filters( 'jetpack_newsletter_payment_plans_url', $default_payment_plan_url );
+		$setup_payment_plan_url    = is_string( $filtered_payment_plan_url ) ? esc_url_raw( $filtered_payment_plan_url ) : '';
+		if ( '' === $setup_payment_plan_url ) {
+			$setup_payment_plan_url = $default_payment_plan_url;
+		}
 
 		$wp_admin_subscriber_management_enabled = self::is_wp_admin_subscriber_management_enabled();
 
@@ -428,6 +477,9 @@ class Settings {
 			'subscriberManagementUrl'         => $this->get_subscriber_management_url( $wp_admin_subscriber_management_enabled, $is_wpcom, $site_suffix, $blog_id ),
 			'subscriberManagementEnabled'     => (bool) $wp_admin_subscriber_management_enabled,
 			'overviewEnabled'                 => Feature_Flags::is_enabled( self::OVERVIEW_FEATURE_FLAG ),
+			'customReplyToEnabled'            => Feature_Flags::is_enabled( self::CUSTOM_REPLY_TO_FEATURE_FLAG ),
+			'replyToEmail'                    => $this->get_reply_to_email(),
+			'formRulesEnabled'                => Feature_Flags::is_enabled( self::FORM_RULES_FEATURE_FLAG ),
 			'isSubscriptionSiteEditSupported' => $is_block_theme,
 			'setupPaymentPlansUrl'            => $setup_payment_plan_url,
 			'isSitePublic'                    => ! $status->is_private_site() && ! $status->is_coming_soon(),
@@ -435,6 +487,16 @@ class Settings {
 		);
 
 		return $data;
+	}
+
+	/**
+	 * The site's stored confirmed reply-to address.
+	 *
+	 * @return string The address, or an empty string.
+	 */
+	private function get_reply_to_email() {
+		$email = get_option( Reply_To_Controller::REPLY_TO_EMAIL_OPTION, '' );
+		return is_string( $email ) && is_email( $email ) ? $email : '';
 	}
 
 	/**

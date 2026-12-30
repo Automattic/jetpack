@@ -120,9 +120,9 @@ function expectHeldHeader( slug: string, header: Declared[ 'header' ], frames: H
 async function firstVisit( page: Page, slug: string ): Promise< HeaderFrame[] > {
 	await openMember( page, HOST );
 	await page.evaluate( () =>
-		Object.keys( localStorage )
+		Object.keys( sessionStorage )
 			.filter( key => key.startsWith( 'jetpack-admin-shell-header:' ) )
-			.forEach( key => localStorage.removeItem( key ) )
+			.forEach( key => sessionStorage.removeItem( key ) )
 	);
 	await page.reload();
 	await waitForShown( page, HOST );
@@ -143,7 +143,8 @@ const inMenu = async ( page: Page, slugs: string[] ) => {
 	return slugs.filter( ( slug, i ) => slug !== HOST && linked[ i ] > 0 );
 };
 
-test.describe( 'Admin shell: stand-in header', () => {
+// Alone for its memory: in CI, WebKit's process grew to 10 GB over this test's page loads.
+test.describe( 'Admin shell: stand-in header', { tag: '@alone' }, () => {
 	test.beforeEach( async ( { page } ) => {
 		await installShellProbe( page );
 		await page.route( /admin-ajax\.php\?.*action=jetpack_admin_shell_guest/, async route => {

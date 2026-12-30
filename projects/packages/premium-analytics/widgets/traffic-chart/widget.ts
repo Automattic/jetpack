@@ -125,7 +125,6 @@ export default {
 			id: 'chartType',
 			getValue: ( { item }: { item: TrafficChartAttributes } ) =>
 				item.chartType ?? defaultChartType(),
-			// The switch's choice also goes where Stats v1 kept it, for the wp-admin Stats widget.
 			setValue: ( { value }: { value: TrafficChartType } ) => {
 				saveStatsV1ChartType( value );
 				return { chartType: value };

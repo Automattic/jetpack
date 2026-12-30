@@ -29,9 +29,13 @@ class Utils {
 			array(
 				'autoplay'            => false,
 				'controls'            => true,
+				'showTitle'           => true,
 				'loop'                => false,
 				'muted'               => false,
-				'playsinline'         => false,
+				// On by default: an iPhone plays a video in the page only when
+				// asked to, and opens the system's fullscreen player otherwise,
+				// without the VideoPress controls.
+				'playsinline'         => true,
 				'poster'              => '',
 				'preload'             => 'metadata',
 				'seekbarColor'        => '',
@@ -61,6 +65,11 @@ class Utils {
 			'sblc'            => $video_press_url_options['seekbarLoadingColor'],
 			'useAverageColor' => (int) $video_press_url_options['useAverageColor'],
 		);
+
+		// Only when hidden, so the URLs of existing embeds, and their oEmbed caches, stay as they are.
+		if ( ! $video_press_url_options['showTitle'] ) {
+			$query_args['title'] = 0;
+		}
 
 		if ( ! empty( $video_press_url_options['poster'] ) ) {
 			$query_args['posterUrl'] = rawurlencode( $video_press_url_options['poster'] );
@@ -101,5 +110,27 @@ class Utils {
 			return $matches[1];
 		}
 		return null;
+	}
+
+	/**
+	 * Whether VideoPress stored a GUID on an attachment, under the exact `videopress_guid` key.
+	 *
+	 * Placeholders get that meta before transcoding fills in the metadata, so a metadata GUID only has to agree when present.
+	 *
+	 * @since 0.67.0
+	 *
+	 * @param int    $attachment_id Attachment ID.
+	 * @param string $guid          VideoPress GUID.
+	 * @return bool
+	 */
+	public static function attachment_has_guid( $attachment_id, $guid ) {
+		if ( ! is_string( $guid ) || '' === $guid || ! in_array( $guid, (array) get_post_meta( $attachment_id, 'videopress_guid', false ), true ) ) {
+			return false;
+		}
+
+		$meta      = wp_get_attachment_metadata( $attachment_id );
+		$meta_guid = is_array( $meta ) && isset( $meta['videopress']['guid'] ) ? $meta['videopress']['guid'] : '';
+
+		return '' === $meta_guid || $meta_guid === $guid;
 	}
 }

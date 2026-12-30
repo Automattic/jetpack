@@ -1,16 +1,14 @@
+import { formatNumber } from '@automattic/number-formatters';
 import { CheckboxControl } from '@wordpress/components';
 import { useMergeRefs } from '@wordpress/compose';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from '@wordpress/element';
 import { __, _n, isRTL, sprintf } from '@wordpress/i18n';
-// The upstream names don't describe what they draw: `file` is a folder
-// glyph, `page` is a document one, and there is no `folder` export.
-// `tests/file-browser-icons.test.tsx` holds these aliases in place.
 import {
 	Icon,
 	chevronLeft,
 	chevronRight,
 	chevronDown,
-	file as folderIcon,
+	folder as folderIcon,
 	page as fileIcon,
 } from '@wordpress/icons';
 import { Spinner, Stack, Text } from '@wordpress/ui';
@@ -538,9 +536,9 @@ export default function FileBrowser( {
 						/>
 						<Text variant="body-sm" className="jpb-text-muted" id={ selectionCountId }>
 							{ sprintf(
-								/* translators: %d count of selected items (files + opaque folders) */
-								_n( '%d item selected', '%d items selected', selectedCount, 'jetpack-backup-pkg' ),
-								selectedCount
+								/* translators: %s formatted count of selected items (files + opaque folders) */
+								_n( '%s item selected', '%s items selected', selectedCount, 'jetpack-backup-pkg' ),
+								formatNumber( selectedCount )
 							) }
 						</Text>
 					</Stack>

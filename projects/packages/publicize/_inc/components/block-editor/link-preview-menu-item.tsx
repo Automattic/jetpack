@@ -15,11 +15,6 @@ export function LinkPreviewMenuItem() {
 	const openModal = useCallback( () => setIsModalOpen( true ), [] );
 	const closeModal = useCallback( () => setIsModalOpen( false ), [] );
 
-	// PluginPreviewMenuItem is only available in WordPress 6.7 and later.
-	if ( ! PluginPreviewMenuItem ) {
-		return null;
-	}
-
 	return (
 		<>
 			<PluginPreviewMenuItem icon={ share } onClick={ openModal }>

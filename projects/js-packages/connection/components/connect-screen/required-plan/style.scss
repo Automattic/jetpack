@@ -87,13 +87,6 @@
 			&:not([data-disabled]) {
 				cursor: pointer;
 			}
-
-			// @wordpress/components Spinner ships with `margin: 5px 11px 0`
-			// for use inside button chrome we no longer have. Zero it out
-			// so the spinner sits flush in the inline-flex row.
-			.components-spinner {
-				margin: 0;
-			}
 		}
 	}
 }

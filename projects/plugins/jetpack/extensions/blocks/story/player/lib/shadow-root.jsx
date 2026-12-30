@@ -7,7 +7,7 @@ export default function ShadowRoot( {
 	enabled,
 	delegatesFocus = false,
 	mode = 'open',
-	globalStyleElements = [],
+	globalStyleElements = '',
 	adoptedStyleSheets = null,
 	mountOnElement = null,
 	children,
@@ -18,10 +18,11 @@ export default function ShadowRoot( {
 	const rootElement = mountOnElement || parentElement;
 	const [ shadowRoot, setShadowRoot ] = useState( null );
 
+	// Only a selector for the page's own style elements is accepted, never element-like objects.
 	const styleElements =
-		typeof globalStyleElements === 'string'
+		typeof globalStyleElements === 'string' && globalStyleElements
 			? [ ...document.querySelectorAll( globalStyleElements ) ]
-			: globalStyleElements;
+			: [];
 	const useShadow = shadowRootSupported && enabled && styleElements.length > 0;
 
 	const placeholderRef = useCallback( placeholderElement => {

@@ -14,13 +14,16 @@ import {
 	// eslint-disable-next-line @wordpress/no-unsafe-wp-apis
 	__experimentalVStack as VStack,
 } from '@wordpress/components';
+import { useDispatch } from '@wordpress/data';
 import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
+import { store as noticesStore } from '@wordpress/notices';
 import { Card } from '@wordpress/ui';
 import CategoryPicker from '../category-picker';
 import { usePodcastSettings, useUpdatePodcastSettings } from '../hooks/use-podcast-settings';
 import { getValidationIssues } from '../hooks/use-validation-issues';
 import CoverImageControl from './cover-image-control';
+import FeedRedirectCard from './feed-redirect-card';
 import './style.scss';
 import { TOPICS } from './topics';
 import type { PodcastSettings, PodcastSettingsUpdate } from '../types';
@@ -31,7 +34,13 @@ const EXPLICIT_OPTIONS: Array< { label: string; value: string } > = [
 	{ label: __( 'Yes', 'jetpack-podcast' ), value: 'yes' },
 ];
 
+const SHOW_TYPE_OPTIONS: Array< { label: string; value: string } > = [
+	{ label: __( 'Episodic', 'jetpack-podcast' ), value: 'episodic' },
+	{ label: __( 'Serial', 'jetpack-podcast' ), value: 'serial' },
+];
+
 const feedLimitMax = getScriptData()?.podcast?.feed_limit_max;
+const redirectSiteHosts = getScriptData()?.podcast?.redirect_site_hosts;
 
 // Flatten the Apple Podcasts topic tree into one searchable token list for
 // `FormTokenField`. Display strings use `Primary » Subtopic` (matching
@@ -124,7 +133,8 @@ const SettingsTab = ( { onAfterDisable }: SettingsTabProps = {} ) => {
 	const { data: settings, isLoading } = usePodcastSettings();
 	// Controls lock while a save is in flight: they autosave as you leave each
 	// one, so a second edit landing mid-request would race it and be lost.
-	const { mutate: saveSettings, isPending: isSaving } = useUpdatePodcastSettings();
+	const { mutate: saveSettings, mutateAsync, isPending: isSaving } = useUpdatePodcastSettings();
+	const { createSuccessNotice } = useDispatch( noticesStore );
 
 	const [ draft, setDraft ] = useState< PodcastSettings | null >( null );
 	const [ confirmDisable, setConfirmDisable ] = useState( false );
@@ -308,6 +318,11 @@ const SettingsTab = ( { onAfterDisable }: SettingsTabProps = {} ) => {
 		( value: string ) => commitChoice( { podcasting_explicit: value === 'yes' } ),
 		[ commitChoice ]
 	);
+	const handleShowTypeChange = useCallback(
+		( value: string ) =>
+			commitChoice( { podcasting_show_type: value === 'serial' ? 'serial' : 'episodic' } ),
+		[ commitChoice ]
+	);
 	const handleCoverSelect = useCallback(
 		( id: number, url: string ) =>
 			commitChoice( { podcasting_image: url, podcasting_image_id: id } ),
@@ -389,6 +404,43 @@ const SettingsTab = ( { onAfterDisable }: SettingsTabProps = {} ) => {
 		setConfirmDisable( false );
 		saveSettings( { podcasting_category_id: 0 }, { onSuccess: () => onAfterDisable?.() } );
 	}, [ saveSettings, onAfterDisable ] );
+
+	const handleRedirectSave = useCallback(
+		async ( url: string ): Promise< string | null > => {
+			const previousUrl = savedSettings.current?.podcasting_redirect_url ?? '';
+			try {
+				const record = await mutateAsync( { podcasting_redirect_url: url }, { silent: true } );
+				acceptSaved( record );
+				if ( url && url !== previousUrl && record.podcasting_redirect_url === previousUrl ) {
+					return __(
+						"Could not save this redirect URL. Enter a valid URL starting with https:// or http:// that isn't your current podcast feed.",
+						'jetpack-podcast'
+					);
+				}
+				const enabledMsg = __(
+					'Feed redirect saved. Your feed may take a few minutes to update.',
+					'jetpack-podcast'
+				);
+				const removedMsg = __(
+					'Feed redirect removed. Your feed may take a few minutes to update.',
+					'jetpack-podcast'
+				);
+				createSuccessNotice( url ? enabledMsg : removedMsg, { type: 'snackbar' } );
+				return null;
+			} catch {
+				const saveErrorMsg = __(
+					'Could not save this redirect URL. Please try again.',
+					'jetpack-podcast'
+				);
+				const removeErrorMsg = __(
+					'Could not remove the feed redirect. Please try again.',
+					'jetpack-podcast'
+				);
+				return url ? saveErrorMsg : removeErrorMsg;
+			}
+		},
+		[ mutateAsync, acceptSaved, createSuccessNotice ]
+	);
 
 	if ( isLoading || ! draft ) {
 		return null;
@@ -541,6 +593,19 @@ const SettingsTab = ( { onAfterDisable }: SettingsTabProps = {} ) => {
 							options={ EXPLICIT_OPTIONS }
 							disabled={ isLocked }
 						/>
+						<SelectControl
+							__next40pxDefaultSize
+							__nextHasNoMarginBottom
+							label={ __( 'Show type', 'jetpack-podcast' ) }
+							help={ __(
+								'Episodic shows play in any order. Serial shows are meant to be heard oldest to newest, and Apple Podcasts orders them that way.',
+								'jetpack-podcast'
+							) }
+							value={ draft.podcasting_show_type }
+							onChange={ handleShowTypeChange }
+							options={ SHOW_TYPE_OPTIONS }
+							disabled={ isLocked }
+						/>
 						<TextControl
 							__next40pxDefaultSize
 							__nextHasNoMarginBottom
@@ -571,6 +636,19 @@ const SettingsTab = ( { onAfterDisable }: SettingsTabProps = {} ) => {
 					</VStack>
 				</Card.Content>
 			</Card.Root>
+
+			{ ( draft.podcasting_category_id > 0 ||
+				Boolean( draft.podcasting_feed_url ) ||
+				Boolean( draft.podcasting_redirect_url ) ) && (
+				<FeedRedirectCard
+					redirectUrl={ draft.podcasting_redirect_url }
+					feedUrl={ draft.podcasting_feed_url }
+					categoryId={ draft.podcasting_category_id }
+					siteHosts={ redirectSiteHosts }
+					disabled={ isLocked }
+					onSave={ handleRedirectSave }
+				/>
+			) }
 
 			<Card.Root>
 				<Card.Header>

@@ -20,7 +20,7 @@ import {
 	setPostEmailSentState,
 } from './actions';
 import { API_STATE_CONNECTED, API_STATE_NOTCONNECTED } from './constants';
-import { onError } from './utils';
+import { canManageProducts, onError } from './utils';
 
 const EXECUTION_KEY = 'membership-products-resolver-getProducts';
 const SUBSCRIBER_COUNT_EXECUTION_KEY = 'membership-products-resolver-getSubscriberCounts';
@@ -202,7 +202,7 @@ const createDefaultProduct = async (
 };
 
 const shouldCreateDefaultProduct = response =>
-	! response.products.length && response.connected_account_id;
+	! response.products.length && response.connected_account_id && canManageProducts();
 
 const setDefaultProductIfNeeded = ( selectedProductIds, setSelectedProductIds, select ) => {
 	if ( selectedProductIds.length > 0 ) {

@@ -13,6 +13,7 @@ declare global {
 			tier_amounts_template: string;
 			currency: string;
 		};
+		newspackIsBlockTheme?: boolean;
 		grecaptcha: any;
 		newspackReaderActivation: {
 			on: Function;
@@ -96,6 +97,7 @@ declare global {
 	};
 
 	type HomepageArticlesAttributes = {
+		includedPostStatuses: string[];
 		postsToShow: number;
 		authors: AuthorId[];
 		categories: CategoryId[];

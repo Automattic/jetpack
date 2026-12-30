@@ -5,10 +5,13 @@
 			event.preventDefault();
 
 			// Print the DIV.
-			$( this ).closest( '.jetpack-recipe' ).printThis( {
-				pageTitle: jetpack_recipes_vars.pageTitle,
-				loadCSS: jetpack_recipes_vars.loadCSS,
-			} );
+			$( this )
+				.closest( '.jetpack-recipe' )
+				.printThis( {
+					// printThis expects HTML here, but the title is plain text.
+					pageTitle: $( '<div>' ).text( jetpack_recipes_vars.pageTitle ).html(),
+					loadCSS: jetpack_recipes_vars.loadCSS,
+				} );
 		} );
 	} );
 } )( jQuery );

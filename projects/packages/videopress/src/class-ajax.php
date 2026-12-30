@@ -175,12 +175,7 @@ class AJAX {
 		}
 
 		$video_blog_id = $this->get_videopress_blog_id();
-		$args          = array(
-			'method' => 'POST',
-		);
-
-		$endpoint = "sites/{$video_blog_id}/media/videopress-upload-jwt";
-		$result   = Client::wpcom_json_api_request_as_blog( $endpoint, 'v2', $args, null, 'wpcom' );
+		$result        = VideoPressToken::request_upload_jwt( $video_blog_id );
 		if ( is_wp_error( $result ) ) {
 			// @phan-suppress-next-line PhanTypeMismatchArgumentProbablyReal -- It takes null, but its phpdoc only says int.
 			wp_send_json_error( array( 'message' => __( 'Could not obtain a VideoPress upload JWT. Please try again later.', 'jetpack-videopress-pkg' ) ), null, JSON_UNESCAPED_SLASHES );

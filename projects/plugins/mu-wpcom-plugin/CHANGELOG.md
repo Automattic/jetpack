@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 2.15.0 - 2026-12-11
+### Added
+- Admin bar: Add a "Free domain" upsell chip, shown in wp-admin and the omnibar, and hide the matching free-to-paid and monthly-to-annual sidebar notices for users in the omnibar upsell experiment treatment. [#51815]
+
+### Changed
+- Updated composer.lock. [#55257]
+- Update package dependencies. [#53448] [#54117] [#54666] [#55889]
+
 ## 2.14.0 - 2026-10-14
 ### Added
 - Add stats wp abbilities [#48286]

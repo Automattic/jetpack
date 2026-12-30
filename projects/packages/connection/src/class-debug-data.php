@@ -99,8 +99,8 @@ class Debug_Data {
 				'private' => false,
 			),
 			'ssl_cert'                 => array(
-				'label'   => 'Jetpack SSL Verification Bypass',
-				'value'   => Jetpack_Options::get_option( 'fallback_no_verify_ssl_certs' ) ? 'Yes' : 'No',
+				'label'   => 'Jetpack legacy SSL fallback flag',
+				'value'   => Jetpack_Options::get_option( 'fallback_no_verify_ssl_certs' ) ? 'Saved, not applied: reset to 0 on the next request to WordPress.com' : 'Not set',
 				'private' => false,
 			),
 			'time_diff'                => array(

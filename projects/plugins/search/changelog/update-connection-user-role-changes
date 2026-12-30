@@ -1,0 +1,4 @@
+Significance: minor
+Type: changed
+
+Connection: When the connection owner is no longer an administrator, hand the connection to another connected administrator where the site allows it.

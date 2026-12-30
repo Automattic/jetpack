@@ -1,5 +1,5 @@
 import { __, sprintf } from '@wordpress/i18n';
-import { AlertDialog, CheckboxControl } from '@wordpress/ui';
+import { AlertDialog, CheckboxControl, Text } from '@wordpress/ui';
 import { useCallback, useState } from 'react';
 import { DeleteProductsError, useDeleteProducts } from '../../data/memberships';
 import { showSuccessSnackbar } from '../../data/notices';
@@ -9,12 +9,21 @@ import type { Plan } from './plans';
 /**
  * Confirms deleting a plan, optionally cancelling its subscriptions.
  *
- * @param props         - Component props.
- * @param props.plan    - The plan, with a tier's annual product.
- * @param props.onClose - Called once the dialog should go.
+ * @param props               - Component props.
+ * @param props.plan          - The plan, with a tier's annual product.
+ * @param props.hidesFreeTier - Whether deleting it takes the free tier out of the list.
+ * @param props.onClose       - Called once the dialog should go.
  * @return The dialog.
  */
-export default function DeletePlanDialog( { plan, onClose }: { plan: Plan; onClose: () => void } ) {
+export default function DeletePlanDialog( {
+	plan,
+	hidesFreeTier = false,
+	onClose,
+}: {
+	plan: Plan;
+	hidesFreeTier?: boolean;
+	onClose: () => void;
+} ) {
 	const [ cancelSubscriptions, setCancelSubscriptions ] = useState( false );
 	const [ remainingIds, setRemainingIds ] = useState( () => [
 		plan.product.id,
@@ -69,7 +78,18 @@ export default function DeletePlanDialog( { plan, onClose }: { plan: Plan; onClo
 				) }
 				confirmButtonText={ __( 'Delete', 'jetpack-monetize' ) }
 			>
-				<div className="jp-monetize-payments__delete-options">
+				{ hidesFreeTier && (
+					<Text
+						render={ <div /> }
+						className="jp-monetize-payments__delete-options jp-monetize-payments__free-tier-note"
+					>
+						{ __(
+							'Removing this newsletter subscription plan will also remove the free newsletter tier. Add another paid newsletter plan to bring it back.',
+							'jetpack-monetize'
+						) }
+					</Text>
+				) }
+				<div className="jp-monetize-payments__delete-options jp-monetize-payments__checkbox-row">
 					<CheckboxControl
 						label={ __( 'Cancel existing subscriptions', 'jetpack-monetize' ) }
 						checked={ cancelSubscriptions }

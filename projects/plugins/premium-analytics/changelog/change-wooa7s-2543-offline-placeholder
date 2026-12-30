@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Show the loading state while offline instead of the previous period's data, its CSV download, or a false "No data found".

@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Locations: Retry loading the map when Google's chart loader fails to download, instead of showing "Loading map" until the page is reloaded.

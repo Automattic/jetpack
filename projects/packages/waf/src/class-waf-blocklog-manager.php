@@ -17,6 +17,16 @@ class Waf_Blocklog_Manager {
 	const BLOCKLOG_OPTION_NAME_HAS_BLOCKED          = 'jetpack_waf_has_blocked';
 
 	/**
+	 * Starts the log file, so requesting it runs this and shows nothing. Without the halt, PHP would parse the whole log.
+	 */
+	const LOG_HEADER = "<?php exit; __halt_compiler();\n";
+
+	/**
+	 * PHP reads the whole file into memory when it's requested, and tools that read the log may refuse a larger one.
+	 */
+	const LOG_MAX_SIZE = 10 * 1024 * 1024;
+
+	/**
 	 * Database connection.
 	 *
 	 * @var \mysqli|null
@@ -29,7 +39,25 @@ class Waf_Blocklog_Manager {
 	 * @return string The waf-blocklog file path.
 	 */
 	public static function get_blocklog_file_path() {
-		return trailingslashit( JETPACK_WAF_DIR ) . 'waf-blocklog';
+		return JETPACK_WAF_DIR . '/waf-blocklog.php';
+	}
+
+	/**
+	 * Delete the log that earlier versions kept in a file any visitor could download.
+	 *
+	 * @since 0.33.3
+	 *
+	 * @return void
+	 */
+	public static function delete_legacy_log() {
+		$file_path = JETPACK_WAF_DIR . '/waf-blocklog';
+
+		// phpcs:disable WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions -- Another request may have deleted it.
+		// An emptied file that can't be deleted is left as it is, rather than rewritten on every request.
+		if ( is_file( $file_path ) && ! @unlink( $file_path ) && is_file( $file_path ) && @filesize( $file_path ) ) {
+			@file_put_contents( $file_path, '' );
+		}
+		// phpcs:enable WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions
 	}
 
 	/**
@@ -101,6 +129,8 @@ class Waf_Blocklog_Manager {
 
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 
+		$charset_collate = $wpdb->get_charset_collate();
+
 		$sql = "
 		CREATE TABLE {$wpdb->prefix}jetpack_waf_blocklog (
 			log_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -109,7 +139,7 @@ class Waf_Blocklog_Manager {
 			reason longtext NOT NULL,
 			PRIMARY KEY (log_id),
 			KEY timestamp (timestamp)
-		)
+		) $charset_collate;
 		";
 
 		dbDelta( $sql );
@@ -503,21 +533,58 @@ class Waf_Blocklog_Manager {
 	 * @return array The headers.
 	 */
 	public static function get_request_headers() {
-		$all_headers     = getallheaders();
-		$exclude_headers = array( 'Authorization', 'Cookie', 'Proxy-Authorization', 'Set-Cookie' );
+		$exclude_headers = array( 'authorization', 'cookie', 'proxy-authorization', 'set-cookie' );
 
-		foreach ( $exclude_headers as $header ) {
-			unset( $all_headers[ $header ] );
-		}
-
-		return $all_headers;
+		return array_filter(
+			getallheaders(),
+			function ( $header ) use ( $exclude_headers ) {
+				return ! in_array( strtolower( $header ), $exclude_headers, true );
+			},
+			ARRAY_FILTER_USE_KEY
+		);
 	}
 
 	/**
-	 * Write block logs. We won't write to the file if it exceeds 100 mb.
+	 * Append a blocked request to the log file, starting the log over when it's full.
 	 *
-	 * @param string $rule_id The rule ID that triggered the block.
-	 * @param string $reason  The reason for the block.
+	 * @param array $log_data Log data.
+	 *
+	 * @return void
+	 */
+	private static function write_blocklog_file( $log_data ) {
+		$fp = fopen( self::get_blocklog_file_path(), 'a+' );
+		if ( ! $fp ) {
+			return;
+		}
+
+		try {
+			flock( $fp, LOCK_EX );
+
+			// The log is a PHP file holding visitors' input, so `JSON_HEX_TAG` keeps PHP tags out of it.
+			$line = json_encode( $log_data, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG ) . "\n";
+
+			if ( strlen( self::LOG_HEADER . $line ) > self::LOG_MAX_SIZE ) {
+				return;
+			}
+
+			rewind( $fp );
+			$has_header = self::LOG_HEADER === fread( $fp, strlen( self::LOG_HEADER ) );
+			if ( ! $has_header || fstat( $fp )['size'] + strlen( $line ) > self::LOG_MAX_SIZE ) {
+				ftruncate( $fp, 0 );
+				$line = self::LOG_HEADER . $line;
+			}
+
+			fwrite( $fp, $line );
+		} finally {
+			fclose( $fp );
+		}
+	}
+
+	/**
+	 * Write block logs.
+	 *
+	 * @param int|string $rule_id The rule ID that triggered the block.
+	 * @param string     $reason  The reason for the block.
 	 *
 	 * @return void
 	 */
@@ -538,20 +605,7 @@ class Waf_Blocklog_Manager {
 		}
 
 		if ( defined( 'JETPACK_WAF_SHARE_DATA' ) && JETPACK_WAF_SHARE_DATA ) {
-			$file_path   = JETPACK_WAF_DIR . '/waf-blocklog';
-			$file_exists = file_exists( $file_path );
-
-			if ( ! $file_exists || filesize( $file_path ) < ( 100 * 1024 * 1024 ) ) {
-				$fp = fopen( $file_path, 'a+' );
-
-				if ( $fp ) {
-					try {
-						fwrite( $fp, json_encode( $log_data, JSON_UNESCAPED_SLASHES ) . "\n" );
-					} finally {
-						fclose( $fp );
-					}
-				}
-			}
+			self::write_blocklog_file( $log_data );
 		}
 
 		self::write_daily_summary();

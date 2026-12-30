@@ -7,6 +7,9 @@ export class StatsResponseShapeError extends Error {}
 const TABLES_NOT_READY_RETRIES = 20;
 const TABLES_NOT_READY_RETRY_DELAY = 3000;
 
+// Set by a product package on a failure no retry can heal; see `ReportQuery` in the SDK.
+const NO_RETRY = Symbol.for( 'jetpack-premium-analytics.no-retry' );
+
 /**
  * Extract HTTP status code from common API error shapes.
  *
@@ -118,7 +121,11 @@ export function isUserRetryableError( error: unknown ): boolean {
  * current user/session, so retrying only delays the widget-specific error UI.
  */
 export function shouldRetryApiError( failureCount: number, error: unknown ): boolean {
-	if ( error instanceof StatsResponseShapeError || isAnalyticsSchemaOutdated( error ) ) {
+	if (
+		error instanceof StatsResponseShapeError ||
+		isAnalyticsSchemaOutdated( error ) ||
+		( typeof error === 'object' && error !== null && NO_RETRY in error )
+	) {
 		return false;
 	}
 

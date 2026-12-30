@@ -6,6 +6,9 @@ import type { ReactNode } from 'react';
 // My Jetpack's `my-jetpack-header-controls` script renders the controls into this element.
 export const HEADER_CONTROLS_CONTAINER_ID = 'jp-my-jetpack-header-controls';
 
+// Sent on `window` with the AI usage endpoint's response as `detail.data`; the README describes when.
+export const AI_USAGE_CHANGE_EVENT = 'jetpack-my-jetpack:ai-usage-change';
+
 /**
  * Whether the `my-jetpack-header-controls` flag is on.
  *

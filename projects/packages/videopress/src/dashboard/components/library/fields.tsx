@@ -1,8 +1,8 @@
 import { getSettings as getDateSettings } from '@wordpress/date';
 import { __, sprintf } from '@wordpress/i18n';
 import { Icon, mobile } from '@wordpress/icons';
-import { Badge, Stack, Text } from '@wordpress/ui';
-import { useProcessingProgress } from '../../hooks/use-processing-progress';
+import { Badge, Button, Stack, Text } from '@wordpress/ui';
+import { useIsVideoUnavailable, useProcessingProgress } from '../../hooks/use-processing-progress';
 import { formatBytes, formatDuration } from '../../utils/format';
 import ThumbnailField from './thumbnail-field';
 import { useUploadActions } from './upload-actions-context';
@@ -93,12 +93,14 @@ const privacyLabel = ( privacy: LibraryItem[ 'privacy' ] ): string => {
 };
 
 const TitleCell = ( { item }: { item: LibraryItem } ) => {
-	const { upload, type, isProcessing, guid, isPrivate } = item;
+	const { promoteLocal } = useUploadActions();
+	const { id, upload, type, isProcessing, guid, isPrivate } = item;
 	const processingProgress = useProcessingProgress(
 		guid,
 		isPrivate,
 		type === 'videopress' && upload.status === 'idle' && isProcessing
 	);
+	const isUnavailable = useIsVideoUnavailable( item );
 	let pill: { intent: BadgeIntent; label: string } | null = null;
 	if ( upload.status === 'uploading' || upload.status === 'promoting' ) {
 		pill = {
@@ -131,6 +133,8 @@ const TitleCell = ( { item }: { item: LibraryItem } ) => {
 		};
 	} else if ( item.conversionFailed ) {
 		pill = { intent: 'high', label: __( 'Conversion failed', 'jetpack-videopress-pkg' ) };
+	} else if ( isUnavailable ) {
+		pill = { intent: 'high', label: __( 'Video unavailable', 'jetpack-videopress-pkg' ) };
 	} else if ( isProcessing ) {
 		pill = {
 			intent: 'informational',
@@ -157,6 +161,11 @@ const TitleCell = ( { item }: { item: LibraryItem } ) => {
 		<Stack direction="row" gap="sm" align="center" className="vp-library__title-cell">
 			<TitleText item={ item } />
 			<Badge intent={ pill.intent }>{ pill.label }</Badge>
+			{ type === 'local' && upload.status === 'idle' ? (
+				<Button variant="outline" size="compact" onClick={ () => promoteLocal( id ) }>
+					{ __( 'Upload to VideoPress', 'jetpack-videopress-pkg' ) }
+				</Button>
+			) : null }
 		</Stack>
 	);
 };
@@ -245,7 +254,7 @@ export const libraryFields: Field< LibraryItem >[] = [
 		id: 'fileSize',
 		label: __( 'File size', 'jetpack-videopress-pkg' ),
 		getValue: ( { item } ) => item.fileSizeBytes,
-		render: ( { item } ) => formatBytes( item.fileSizeBytes ),
+		render: ( { item } ) => ( item.fileSizeBytes > 0 ? formatBytes( item.fileSizeBytes ) : '—' ),
 		enableSorting: false,
 	},
 ];

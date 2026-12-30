@@ -19,7 +19,6 @@ class Admin_Menu extends Base_Admin_Menu {
 	 */
 	public function reregister_menu_items() {
 		$this->add_appearance_menu();
-		$this->add_plugins_menu();
 		$this->add_users_menu();
 
 		// Remove Links Manager menu since its usage is discouraged. https://github.com/Automattic/wp-calypso/issues/51188.
@@ -127,19 +126,6 @@ class Admin_Menu extends Base_Admin_Menu {
 	}
 
 	/**
-	 * Adds Plugins menu.
-	 */
-	public function add_plugins_menu() {
-		if ( self::CLASSIC_VIEW === $this->get_preferred_view( 'plugins.php' ) ) {
-			return;
-		}
-		$this->hide_submenu_page( 'plugins.php', 'plugin-install.php' );
-		$this->hide_submenu_page( 'plugins.php', 'plugin-editor.php' );
-
-		$this->update_menu( 'plugins.php', 'https://wordpress.com/plugins/' . $this->domain );
-	}
-
-	/**
 	 * Adds Users menu.
 	 */
 	public function add_users_menu() {
@@ -174,9 +160,6 @@ class Admin_Menu extends Base_Admin_Menu {
 		}
 
 		$nudge = $this->get_upsell_nudge();
-
-		$nudge = apply_filters( 'jetpack_masterbar_upsell_nudge', $nudge );
-
 		if ( ! $nudge ) {
 			return;
 		}

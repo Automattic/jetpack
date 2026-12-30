@@ -1,7 +1,7 @@
 /**
  * External dependencies
  */
-import { VisuallyHidden } from '@jetpack-premium-analytics/externals';
+import { Tooltip, VisuallyHidden } from '@jetpack-premium-analytics/externals';
 import clsx from 'clsx';
 import { useId } from 'react';
 /**
@@ -16,6 +16,32 @@ import { LeaderboardLabel, type LeaderboardRowMedia } from './leaderboard-label'
 import styles from './leaderboard-label.module.scss';
 import type { LeaderboardVariant } from './leaderboard-variant';
 import type { MouseEvent, ReactElement } from 'react';
+
+// The mark is a narrow target, so its tooltip opens sooner than the default.
+const MARK_TOOLTIP_DELAY = 100;
+
+/**
+ * The mark sits above the stretched title, so a click on it still opens the title, in a
+ * new tab when the reader held a modifier key.
+ *
+ * @param event - The click on the mark.
+ */
+function forwardMarkClickToTitle( event: MouseEvent< HTMLSpanElement > ) {
+	const { ctrlKey, metaKey, shiftKey, altKey } = event;
+	event.currentTarget.parentElement
+		?.querySelector< HTMLElement >( `:scope > .${ styles.titleLink }` )
+		?.dispatchEvent(
+			new window.MouseEvent( 'click', {
+				bubbles: true,
+				cancelable: true,
+				view: window,
+				ctrlKey,
+				metaKey,
+				shiftKey,
+				altKey,
+			} )
+		);
+}
 
 type LeaderboardRowLabelLink = Pick< InternalLinkProps, 'to' | 'params' | 'search' >;
 
@@ -34,6 +60,8 @@ export type LeaderboardRowAction =
 			id?: number | string;
 			/** Public URL. The "View" action beside a title that opens the detail page; the link itself otherwise. */
 			href?: string | null;
+			/** Post type of the row, so a type with a report page of its own opens that page. */
+			postType?: string;
 			/**
 			 * Required, so a row cannot silently open the detail page on its own
 			 * default range. Pass `{}` to navigate without a window on purpose.
@@ -195,11 +223,32 @@ export function LeaderboardRow( {
 	const rowLinkClassName = clsx( styles.rowLink, variant === 'bars' && styles.bars );
 	const trailing = trailingAction && <span className={ styles.rowAction }>{ trailingAction }</span>;
 	const markId = useId();
-	// The row draws the bar; this names it for the title link's description.
+	// The hidden copy describes the title link, so the popup stays out of the reading order.
 	const mark = indicator && (
-		<VisuallyHidden render={ <span /> } id={ markId }>
-			{ indicator }
-		</VisuallyHidden>
+		<Tooltip.Root>
+			<Tooltip.Trigger
+				delay={ MARK_TOOLTIP_DELAY }
+				render={
+					// eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- Mouse-only fallback; the title link carries keyboard access.
+					<span
+						className={ styles.mark }
+						data-testid="leaderboard-row-mark"
+						onClick={ forwardMarkClickToTitle }
+					/>
+				}
+			>
+				<VisuallyHidden render={ <span /> } id={ markId }>
+					{ indicator }
+				</VisuallyHidden>
+			</Tooltip.Trigger>
+			<Tooltip.Popup
+				aria-hidden="true"
+				tabIndex={ undefined }
+				data-testid="leaderboard-row-mark-tooltip"
+			>
+				{ indicator }
+			</Tooltip.Popup>
+		</Tooltip.Root>
 	);
 
 	if ( action.kind === 'postLink' || action.kind === 'videoLink' ) {
@@ -215,6 +264,7 @@ export function LeaderboardRow( {
 			) : undefined;
 		const titleLinkProps = {
 			id: action.id,
+			postType: action.kind === 'postLink' ? action.postType : undefined,
 			label,
 			link: action.href,
 			search: action.search,
@@ -226,7 +276,7 @@ export function LeaderboardRow( {
 		// chrome goes on a wrapper and the title keeps the tooltip.
 		if ( liveUrl !== undefined || trailing || mark ) {
 			return (
-				<span className={ clsx( rowClassName, mark && styles.indicated ) }>
+				<span className={ rowClassName }>
 					{ mark }
 					<TitleLink
 						{ ...titleLinkProps }

@@ -183,5 +183,6 @@ describe( 'Subscribers', () => {
 			screen.findByText( /You don’t have any paid subscribers yet/ )
 		).resolves.toBeVisible();
 		expect( screen.queryByRole( 'button', { name: 'View options' } ) ).not.toBeInTheDocument();
+		expect( screen.getByRole( 'link', { name: /start a paid newsletter/ } ) ).toBeVisible();
 	} );
 } );

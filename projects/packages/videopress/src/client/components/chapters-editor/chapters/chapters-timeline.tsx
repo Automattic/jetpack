@@ -38,6 +38,7 @@ import ChapterTrack from './chapter-track';
 import './style.scss';
 import type { ChaptersSession, ChaptersSessionAction } from '../state/chapters-session';
 import type { HistoryAction } from '../state/history';
+import type { StagedSuggestion } from '../suggestions/staging';
 import type { ReactElement } from 'react';
 
 export type ChaptersTimelineProps = {
@@ -77,6 +78,8 @@ export type ChaptersTimelineProps = {
 	 * a notice.
 	 */
 	readOnly?: boolean;
+	/** AI suggestions on offer, previewed between the chapters. */
+	suggestions?: StagedSuggestion[];
 };
 
 /**
@@ -114,6 +117,7 @@ function nowChapterTitle( session: ChaptersSession, currentMs: number ): string 
  * @param props.onScrubEnd       - The scrub gesture ended.
  * @param props.shortcutsEnabled - Whether the document-level shortcuts attach.
  * @param props.readOnly         - Whether a manual VTT locks editing.
+ * @param props.suggestions      - AI suggestions on offer, to preview.
  * @return The timeline element.
  */
 export default function ChaptersTimeline( {
@@ -128,6 +132,7 @@ export default function ChaptersTimeline( {
 	onScrubEnd,
 	shortcutsEnabled = true,
 	readOnly = false,
+	suggestions,
 }: ChaptersTimelineProps ): ReactElement {
 	const durationMs = session.durationMs;
 
@@ -232,7 +237,14 @@ export default function ChaptersTimeline( {
 					},
 					{
 						id: 'chapters',
-						element: <ChapterTrack session={ session } pxPerMs={ pxPerMs } dispatch={ dispatch } />,
+						element: (
+							<ChapterTrack
+								session={ session }
+								suggestions={ suggestions }
+								pxPerMs={ pxPerMs }
+								dispatch={ dispatch }
+							/>
+						),
 					},
 				] }
 				overlay={ ( { pxPerMs, contentRef } ) =>

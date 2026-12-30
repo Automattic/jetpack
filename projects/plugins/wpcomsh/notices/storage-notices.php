@@ -6,6 +6,61 @@
  */
 
 /**
+ * Whether WordPress.com records that this site is part of a production and staging pair (`WPCOM_HAS_STAGING_SITE`).
+ *
+ * @return bool
+ */
+function wpcomsh_has_staging_site() {
+	$value = wpcomsh_get_atomic_persistent_data()->WPCOM_HAS_STAGING_SITE; // phpcs:ignore WordPress.NamingConventions.ValidVariableName
+
+	return $value !== null && (bool) json_decode( $value );
+}
+
+/**
+ * Appends a note that the plan's storage is split evenly between the production and staging sites.
+ *
+ * @param string $message The storage usage message.
+ *
+ * @return string
+ */
+function wpcomsh_add_staging_storage_note( $message ) {
+	if ( ! wpcomsh_has_staging_site() ) {
+		return $message;
+	}
+
+	$note = get_option( 'wpcom_is_staging_site' )
+		? __( 'This staging site and its production site split your plan’s storage in half.', 'wpcomsh' )
+		: __( 'This site and its staging site split your plan’s storage in half.', 'wpcomsh' );
+
+	return sprintf(
+		'%1$s %2$s <a href="%3$s" target="_blank" rel="noopener noreferrer">%4$s</a>',
+		$message,
+		$note,
+		esc_url( 'https://wordpress.com/support/how-to-create-a-staging-site/' ),
+		esc_html__( 'Learn more', 'wpcomsh' )
+	);
+}
+
+/**
+ * Appends a note that VideoPress videos don't count toward the upload limit, when VideoPress is active.
+ *
+ * @param string $message The storage usage message.
+ *
+ * @return string
+ */
+function wpcomsh_add_videopress_storage_note( $message ) {
+	if (
+		! class_exists( 'Jetpack' )
+		|| ! Jetpack::is_module_active( 'videopress' )
+		|| ! wpcom_site_has_feature( WPCOM_Features::VIDEOPRESS )
+	) {
+		return $message;
+	}
+
+	return $message . ' ' . __( 'Videos uploaded to VideoPress don’t count toward this limit.', 'wpcomsh' );
+}
+
+/**
  * Adds an admin notice if the site's space_used is 95% or higher of its space_quota.
  */
 function wpcomsh_storage_notices() {
@@ -47,6 +102,8 @@ function wpcomsh_storage_notices() {
 		size_format( $space_quota, 1 ),
 		number_format_i18n( ( $space_used / $space_quota ) * 100.0 )
 	);
+	$message = wpcomsh_add_videopress_storage_note( $message );
+	$message = wpcomsh_add_staging_storage_note( $message );
 
 	printf(
 		'<div class="notice notice-%s">
@@ -87,6 +144,8 @@ function wpcomsh_display_disk_space_usage() {
 		size_format( $space_quota, 1 ),
 		number_format_i18n( ( $space_used / $space_quota ) * 100.0 )
 	);
+	$message = wpcomsh_add_videopress_storage_note( $message );
+	$message = wpcomsh_add_staging_storage_note( $message );
 
 	printf( '<p>%s</p>', wp_kses_post( $message ) );
 }

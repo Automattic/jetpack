@@ -35,6 +35,11 @@ elif [[ "$GITHUB_REF" == "refs/heads/trunk" ]]; then
 	fi
 	GIT_SUFFIX=$( git log -1 --format="%ct.g%h" . )
 	TAG="$CURRENT_VER+rolling.$GIT_SUFFIX"
+	# Plugins with low traffic and cron-based rolling releases enabled may have had no changes.
+	if gh release view "$TAG" &> /dev/null; then
+		echo "::notice::Rolling release $TAG already exists; nothing to do."
+		exit 0
+	fi
 else
 	echo "::error::Expected GITHUB_REF like \`refs/tags/v1.2.3\` or \`refs/tags/1.2.3\` or \`refs/heads/trunk\` for rolling releases, got \`$GITHUB_REF\`"
 	exit 1
@@ -138,10 +143,7 @@ fi
 
 echo "::group::Creating release"
 ARGS=()
-# Rolling tags have an `-alpha` suffix, but consumers rely on them being "Latest".
-if [[ -n "$ROLLING_MODE" ]]; then
-	ARGS+=( --latest )
-elif [[ "$TAG" == *-* ]]; then
+if [[ "$TAG" == *-* ]]; then
 	ARGS+=( --prerelease )
 fi
 gh release create "$TAG" "$SLUG.zip" \

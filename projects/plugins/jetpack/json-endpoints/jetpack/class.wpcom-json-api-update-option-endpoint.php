@@ -1,5 +1,7 @@
 <?php // phpcs:ignore WordPress.Files.FileName.InvalidClassFileName
 
+use Automattic\Jetpack\Waf\Waf_Multisite;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
 }
@@ -52,6 +54,21 @@ class WPCOM_JSON_API_Update_Option_Endpoint extends WPCOM_JSON_API_Get_Option_En
 			$this->option_value = $input['option_value'];
 		}
 
-		return parent::validate_input( $object );
+		$valid = parent::validate_input( $object );
+		$error = null;
+		if ( true === $valid && $this->site_option && method_exists( Waf_Multisite::class, 'get_network_option_error' ) ) {
+			$error = Waf_Multisite::get_network_option_error( $this->option_name );
+		} elseif ( true === $valid && ! $this->site_option && method_exists( Waf_Multisite::class, 'filter_changes' ) ) {
+			$changes = Waf_Multisite::filter_changes( array( $this->option_name => $this->option_value ) );
+			$error   = is_wp_error( $changes ) ? $changes : null;
+		}
+
+		if ( $error ) {
+			// The JSON API reads a scalar status from the error data, not a REST-style array.
+			$data = $error->get_error_data();
+			return new WP_Error( $error->get_error_code(), $error->get_error_message(), $data['status'] ?? 400 );
+		}
+
+		return $valid;
 	}
 }

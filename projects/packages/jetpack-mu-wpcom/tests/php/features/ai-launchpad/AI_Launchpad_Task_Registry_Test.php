@@ -402,20 +402,18 @@ class AI_Launchpad_Task_Registry_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * On a Simple site the discovery CTA points at the Calypso page for that plugin, since Simple has no
-	 * wp-admin installer. Runs in a separate process so IS_WPCOM does not leak.
+	 * On a Simple site, which has no core plugin-install.php, the discovery CTA finds the plugin in Add
+	 * Plugins. Runs in a separate process so IS_WPCOM does not leak.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 */
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_plugin_discovery_ctas_target_calypso_on_simple() {
+	public function test_plugin_discovery_ctas_lead_to_add_plugins_on_simple() {
 		define( 'IS_WPCOM', true );
 
-		$this->assertSame(
-			'/plugins/sensei-lms/' . rawurlencode( wpcom_get_site_slug() ),
-			$this->build_card( 'install_sensei_lms', '' )['calypso_path']
-		);
+		$expected = admin_url( 'plugins.php?page=wpcom-install-plugin&s=sensei-lms&tab=search&type=term' );
+		$this->assertSame( $expected, $this->build_card( 'install_sensei_lms', '' )['calypso_path'] );
 	}
 }

@@ -54,6 +54,8 @@ When the subscriptions module is active, a notice is added to the wp-admin **Set
 
 `Reader_Link::activate_on_connection()` auto-activates the `wpcom-reader` module when a site is first connected to WordPress.com. It skips activation if modules were previously initialized (e.g., the user disconnected and reconnected), respecting prior module choices.
 
+The Jetpack plugin calls it on `jetpack_site_registered`, which only fires when Jetpack does the registration. When another plugin, such as WooCommerce, registered the site first, Jetpack turns the module on itself, the first time it sets up modules after being activated.
+
 ## Daily Writing Prompt widget
 
 `Writing_Prompt_Widget::init()` registers a `Daily Writing Prompt` dashboard widget for users who can `manage_options`. The widget renders a hydration container and enqueues the `writing-prompt` build assets, which mount a React app that fetches the latest blogging prompts from `/wpcom/v3/blogging-prompts` and lets the user jump into answering one.

@@ -57,7 +57,7 @@ class Connection_Abilities extends Registrar {
 		return array(
 			// "Jetpack" is a product name and should not be translated.
 			'label'       => 'Jetpack',
-			'description' => __( 'Abilities provided by Jetpack.', 'jetpack-connection' ),
+			'description' => 'Abilities provided by Jetpack.',
 		);
 	}
 
@@ -82,10 +82,7 @@ class Connection_Abilities extends Registrar {
 	private static function spec_get_connection_status(): array {
 		return array(
 			'label'               => __( 'Get Jetpack connection status', 'jetpack-connection' ),
-			'description'         => __(
-				'Return the site-level Jetpack connection state in one call. Shape: { site_registered, user_connected, master_user, blog_id, registration_url, connection_version }. `site_registered` is true when the site has a blog id and a blog token. `user_connected` is true when at least one user has linked their WordPress.com account. `master_user` is the local user id of the connection owner (the user who registered the site), or null if there is no owner. `blog_id` is the WordPress.com site id, or null when the site has not been registered. `registration_url` is the wp-admin URL the site owner should visit to register the site when `site_registered` is false; null once the site is registered. `connection_version` is the running Jetpack Connection package version. Read-only and idempotent — safe to poll.',
-				'jetpack-connection'
-			),
+			'description'         => 'Return the site-level Jetpack connection state in one call. Shape: { site_registered, user_connected, master_user, blog_id, registration_url, connection_version }. `site_registered` is true when the site has a blog id and a blog token. `user_connected` is true when at least one user has linked their WordPress.com account. `master_user` is the local user id of the connection owner (the user who registered the site), or null if there is no owner. `blog_id` is the WordPress.com site id, or null when the site has not been registered. `registration_url` is the wp-admin URL the site owner should visit to register the site when `site_registered` is false; null once the site is registered. `connection_version` is the running Jetpack Connection package version. Read-only and idempotent — safe to poll.',
 			'input_schema'        => array(
 				'type'                 => 'object',
 				'additionalProperties' => false,

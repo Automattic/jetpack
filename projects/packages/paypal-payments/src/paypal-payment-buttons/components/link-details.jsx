@@ -4,6 +4,7 @@
  * @package
  */
 
+import { formatNumber } from '@automattic/number-formatters';
 import { DropdownMenu, PanelBody } from '@wordpress/components';
 import { Fragment } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
@@ -19,6 +20,7 @@ import { linkPrice } from '../utils/link-price';
  * @param {object}       props.attributes    - Block attributes.
  * @param {Element|null} props.notices       - Notices about the link itself, shown above the name.
  * @param {Function}     props.onEdit        - Open the form.
+ * @param {boolean}      props.canEdit       - Whether Edit can run: PayPal is connected.
  * @param {Function}     props.onChangeLink  - Open the picker of the account's other links.
  * @param {boolean}      props.canChangeLink - Whether there is another link to switch to, or the
  *                                           list is still being read.
@@ -30,6 +32,7 @@ export default function LinkDetails( {
 	attributes,
 	notices,
 	onEdit,
+	canEdit,
 	onChangeLink,
 	canChangeLink,
 	onDelete,
@@ -54,6 +57,7 @@ export default function LinkDetails( {
 							title: __( 'Edit', 'jetpack-paypal-payments' ),
 							icon: pencil,
 							onClick: onEdit,
+							isDisabled: ! canEdit,
 						},
 						{
 							title: __( 'Change item', 'jetpack-paypal-payments' ),
@@ -92,9 +96,9 @@ export function LinkDetailsList( { attributes, resource } ) {
 	let usedOn = unknown;
 	if ( typeof resource?.embeds === 'number' ) {
 		usedOn = sprintf(
-			/* translators: %d: number of published posts embedding the payment button */
-			_n( '%d published post', '%d published posts', resource.embeds, 'jetpack-paypal-payments' ),
-			resource.embeds
+			/* translators: %s: formatted number of published posts embedding the payment button */
+			_n( '%s published post', '%s published posts', resource.embeds, 'jetpack-paypal-payments' ),
+			formatNumber( resource.embeds )
 		);
 	}
 

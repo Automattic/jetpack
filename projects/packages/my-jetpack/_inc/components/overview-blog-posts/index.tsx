@@ -3,6 +3,7 @@ import { __ } from '@wordpress/i18n';
 import { tip } from '@wordpress/icons';
 import { Link, Stack, Text } from '@wordpress/ui';
 import clsx from 'clsx';
+import { useCallback, useState } from 'react';
 import { QUERY_BLOG_POSTS_KEY, REST_API_BLOG_POSTS_ENDPOINT } from '../../data/constants';
 import useSimpleQuery from '../../data/use-simple-query';
 import OverviewSection from '../product-cards-section/overview-section';
@@ -16,6 +17,27 @@ type BlogPost = {
 	excerpt: string;
 	excerpt_is_automatic: boolean;
 	thumbnail: string | null;
+};
+
+/**
+ * A post's thumbnail, or the empty tile when it has none or its image fails to load.
+ *
+ * @param props     - Component props.
+ * @param props.src - The thumbnail URL, if any.
+ * @return The thumbnail image, or the empty tile.
+ */
+const PostThumbnail: FC< { src: string | null } > = ( { src } ) => {
+	// Remembering the failed URL, not a flag, lets a new URL for the same post try again.
+	const [ failedSrc, setFailedSrc ] = useState< string | null >( null );
+	const onError = useCallback( () => setFailedSrc( src ), [ src ] );
+
+	if ( ! src || src === failedSrc ) {
+		return <span className={ clsx( styles.thumbnail, styles[ 'thumbnail--empty' ] ) } />;
+	}
+
+	return (
+		<img className={ styles.thumbnail } src={ src } alt="" loading="lazy" onError={ onError } />
+	);
 };
 
 /**
@@ -40,11 +62,7 @@ const OverviewBlogPosts: FC = () => {
 				<ul className={ styles.list }>
 					{ posts.map( post => (
 						<li className={ styles.post } key={ post.link }>
-							{ post.thumbnail ? (
-								<img className={ styles.thumbnail } src={ post.thumbnail } alt="" loading="lazy" />
-							) : (
-								<span className={ clsx( styles.thumbnail, styles[ 'thumbnail--empty' ] ) } />
-							) }
+							<PostThumbnail src={ post.thumbnail } />
 							<Stack direction="column" gap="xs" className={ styles.text }>
 								<Text variant="heading-md" className={ styles.title } render={ <div /> }>
 									<Link

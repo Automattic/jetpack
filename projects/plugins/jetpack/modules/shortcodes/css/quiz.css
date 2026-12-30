@@ -46,7 +46,9 @@ div.jetpack-quiz div.jetpack-quiz-answer.wrong div.jetpack-quiz-explanation {
 	margin-top: 1em;
 }
 
+/* stylelint-disable-next-line selector-no-deprecated */
 div.jetpack-quiz div.jetpack-quiz-answer.correct div.jetpack-quiz-explanation tt,
+/* stylelint-disable-next-line selector-no-deprecated */
 div.jetpack-quiz div.jetpack-quiz-answer.wrong div.jetpack-quiz-explanation tt {
 	font-size: 85%;
 }

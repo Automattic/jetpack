@@ -111,6 +111,16 @@ export function trackOverviewClick( feature: string, target: 'learn-more' | 'upg
 }
 
 /**
+ * Record a click on the transaction fee's upgrade link.
+ *
+ * @param tab        - The tab the fee shows on.
+ * @param commission - The site's fee, as a fraction.
+ */
+export function trackFeeUpgradeClick( tab: 'overview' | 'payments', commission: number ) {
+	record( 'jetpack_monetize_fee_upgrade_click', { tab, commission } );
+}
+
+/**
  * Record an action on the Payments tab.
  *
  * @param action     - What was done, e.g. `stripe_connect_click`.
@@ -152,6 +162,8 @@ export function trackSubscribersEvent(
  *
  * @param action - What was done, e.g. `upgrade_click`.
  */
-export function trackAdsEvent( action: 'upgrade_click' | 'setup_click' | 'join' | 'payout_click' ) {
+export function trackAdsEvent(
+	action: 'upgrade_click' | 'enable_click' | 'join' | 'payout_click'
+) {
 	record( `jetpack_monetize_ads_${ action }`, {} );
 }

@@ -444,6 +444,7 @@ export class PingHubBridge {
 			response = await apiFetch< { token: string } >( {
 				path: '/wpcom/v2/rtc/pinghub-token',
 				method: 'POST',
+				data: { post_id: window.jetpackRTC?.currentPostId },
 			} );
 		} catch {
 			const elapsed = Date.now() - start;

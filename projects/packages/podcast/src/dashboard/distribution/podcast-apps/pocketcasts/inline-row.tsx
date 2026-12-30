@@ -1,7 +1,14 @@
 import jetpackAnalytics from '@automattic/jetpack-analytics';
 import { ExternalLink, Notice } from '@wordpress/components';
-import { useCallback, useEffect, useMemo, useRef } from '@wordpress/element';
+import {
+	createInterpolateElement,
+	useCallback,
+	useEffect,
+	useMemo,
+	useRef,
+} from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
+import { Link, Text } from '@wordpress/ui';
 import { getConnectUrl, isSiteConnected } from '../../../connection';
 import { usePodcastSettings } from '../../../hooks/use-podcast-settings';
 import { DirectoryRow } from '../../directory-list';
@@ -103,6 +110,25 @@ const PocketCastsRow = ( { app, state, blockedReason, onFirstSave }: PodcastAppR
 				<Notice status={ result.state === 'active' ? 'success' : 'info' } isDismissible={ false }>
 					{ result.message || SENT_MESSAGE }
 				</Notice>
+			) }
+
+			{ ( effectiveState === 'active' || effectiveState === 'pending' ) && (
+				<Text variant="body-sm" className="podcast__pocketcasts-help">
+					{ createInterpolateElement(
+						__(
+							'Pocket Casts checks your feed on its own schedule. Changes usually show up within 20 minutes and new artwork within 24 hours. There is no account to create or listing to claim. <link>Pocket Casts guide for podcast authors</link>',
+							'jetpack-podcast'
+						),
+						{
+							link: (
+								<Link
+									href="https://support.pocketcasts.com/knowledge-base/how-to-update-a-podcast-for-authors/"
+									openInNewTab
+								/>
+							),
+						}
+					) }
+				</Text>
 			) }
 
 			{ result?.state === 'rejected' && (

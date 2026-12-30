@@ -2,7 +2,10 @@ import { PRODUCT_STATUSES } from '../../../../constants';
 import {
 	getFeatureManageUrl,
 	getForcedReason,
+	isPlanLocked,
+	isProductPlanLocked,
 	offersConnect,
+	offersFreeProduct,
 	resolveFeatureState,
 } from '../feature-state';
 import { PRODUCT_MODULES } from '../mappings';
@@ -33,6 +36,16 @@ const resolve = (
 	modules: Record< string, MyJetpackModule > = {}
 ) => resolveFeatureState( feature, jetpack, undefined, modules, {} );
 
+const hostUrl = 'https://wordpress.com/checkout/example.com/jetpack_search';
+
+const searchProduct = {
+	slug: 'search',
+	status: PRODUCT_STATUSES.NEEDS_PLAN,
+	pricingForUi: { wpcomFreeProductSlug: 'jetpack_search_free' },
+	hasFreePlanForProduct: false,
+	hasPaidPlanForProduct: false,
+} as ProductCamelCase;
+
 describe( 'resolveFeatureState', () => {
 	describe( 'with Jetpack active', () => {
 		it( 'switches a Jetpack feature by its module', () => {
@@ -57,6 +70,29 @@ describe( 'resolveFeatureState', () => {
 					.kind
 			).toBe( 'module' );
 		} );
+
+		// Inactive is the plugin turning off, before the modules list drops the flag.
+		it.each( [
+			[ 'active', 'active' ],
+			[ 'inactive', 'inactive' ],
+		] as const )(
+			'switches by the plugin, %s, when only that plugin forces the module on',
+			( pluginStatus, status ) => {
+				const feature = buildFeature( {
+					in_jetpack: true,
+					module: 'videopress',
+					plugin: 'jetpack-videopress',
+					plugin_status: pluginStatus,
+				} );
+				const state = resolve( feature, 'active', {
+					videopress: buildModule( { module: 'videopress', forcedOnByPlugin: true } ),
+				} );
+
+				expect( state.control ).toEqual( { kind: 'plugin', plugin: 'jetpack-videopress' } );
+				expect( state.status ).toBe( status );
+				expect( getForcedReason( state ) ).toBeNull();
+			}
+		);
 
 		it( 'offers Install for a feature only its standalone plugin provides', () => {
 			const state = resolve( buildFeature( { plugin: 'jetpack-protect' } ), 'active' );
@@ -362,15 +398,105 @@ describe( 'resolveFeatureState, for a module the plan does not cover', () => {
 		}
 	);
 
-	it( 'still offers the plugin when nothing forced the module', () => {
-		const unforced = {
-			search: buildModule( { module: 'search', available: false, activated: false } ),
-		};
+	const unforced = {
+		search: buildModule( { module: 'search', available: false, activated: false } ),
+	};
 
+	const searchSoldByHost = {
+		...search,
+		upgrade: { path: '', name: 'Jetpack Search', url: hostUrl },
+	} as MainFeature;
+
+	it( 'still offers the plugin when nothing forced the module', () => {
 		const state = resolve( search, 'active', unforced );
 		expect( state.control ).toEqual( { kind: 'install-plugin', plugin: 'jetpack-search' } );
 		expect( state.moduleUnavailableReason ).toBe( 'Unavailable' );
 		expect( getForcedReason( state ) ).toBeNull();
+	} );
+
+	it( 'offers Start for free in place of Install, unlocked', () => {
+		const state = resolveFeatureState( searchSoldByHost, 'active', searchProduct, unforced, {} );
+		expect( state.control ).toEqual( { kind: 'free-product' } );
+		expect( state.status ).toBe( 'inactive' );
+		expect( isPlanLocked( state ) ).toBe( false );
+	} );
+
+	it( 'offers the plugin, not Start for free, without Jetpack to answer the grant', () => {
+		const state = resolveFeatureState( searchSoldByHost, 'inactive', searchProduct, {}, {} );
+		expect( state.control.kind ).toBe( 'install-plugin' );
+	} );
+
+	// The page seeds every product from its initial state, which has no status or pricing yet.
+	const seededSearch = {
+		slug: 'search',
+		name: 'Search',
+		hasFreeOffering: true,
+		hostMaySell: true,
+	} as ProductCamelCase;
+
+	it.each( [
+		[ 'waits while the products load', true, true ],
+		[ 'falls back to the locked row once they fail', false, false ],
+	] )( '%s', ( _name, productsLoading, pending ) => {
+		const state = resolveFeatureState(
+			searchSoldByHost,
+			'active',
+			seededSearch,
+			unforced,
+			{},
+			false,
+			false,
+			productsLoading
+		);
+		expect( Boolean( state.pending ) ).toBe( pending );
+	} );
+
+	it.each( [
+		[ 'Search the plan already runs', 'search', true ],
+		[ 'another product the plan locks', 'videopress', false ],
+	] )( 'does not wait on the products for %s', ( _name, slug, available ) => {
+		const state = resolveFeatureState(
+			{ ...searchSoldByHost, slug, product: slug } as MainFeature,
+			'active',
+			{ ...seededSearch, slug } as ProductCamelCase,
+			{ [ slug ]: buildModule( { module: slug, available, activated: false } ) },
+			{},
+			false,
+			false,
+			true
+		);
+		expect( state.pending ).toBeUndefined();
+	} );
+} );
+
+describe( 'offersFreeProduct', () => {
+	it.each( [
+		[ 'Search without a plan where the host sells it', hostUrl, searchProduct, true ],
+		[ 'a host that sells nothing here', '', searchProduct, false ],
+		[ 'no host', null, searchProduct, false ],
+		[ 'a site on free Search', hostUrl, { ...searchProduct, hasFreePlanForProduct: true }, false ],
+		[ 'a site on paid Search', hostUrl, { ...searchProduct, hasPaidPlanForProduct: true }, false ],
+		[
+			'Search with its plan',
+			hostUrl,
+			{ ...searchProduct, status: PRODUCT_STATUSES.ACTIVE } as ProductCamelCase,
+			false,
+		],
+		[
+			'another product with a free product',
+			hostUrl,
+			{ ...searchProduct, slug: 'stats' } as ProductCamelCase,
+			false,
+		],
+		[
+			'Search with no free product to sell',
+			hostUrl,
+			{ ...searchProduct, pricingForUi: {} } as ProductCamelCase,
+			false,
+		],
+		[ 'a product not loaded yet', hostUrl, undefined, false ],
+	] )( 'answers for %s', ( _name, url, product, expected ) => {
+		expect( offersFreeProduct( url, product ) ).toBe( expected );
 	} );
 } );
 
@@ -614,6 +740,29 @@ it( 'keeps offline management links only for pages registered on this site', () 
 	}
 } );
 
+it.each( [
+	[ 'keeps the link to a registered page', [ 'jetpack-podcast' ], true ],
+	[ 'drops the link to an unregistered page', [ 'stats' ], false ],
+	[ 'keeps the link when no page list was sent', undefined, true ],
+	[ 'keeps the link for a feature switched on since load', [ 'stats' ], true, true ],
+] )( 'online, %s', ( _, availableAdminPages, linked, switchedOnSinceLoad = false ) => {
+	const previousData = window.JetpackScriptData;
+	window.JetpackScriptData = {
+		myJetpack: { availableAdminPages },
+	} as unknown as typeof previousData;
+	try {
+		const manage_url = 'https://example.com/wp-admin/admin.php?page=jetpack-podcast';
+		const state = {
+			...resolve( buildFeature( { manage_url } ), 'active' ),
+			switchedOnSinceLoad,
+		};
+
+		expect( getFeatureManageUrl( state ) ).toBe( linked ? manage_url : '' );
+	} finally {
+		window.JetpackScriptData = previousData;
+	}
+} );
+
 describe( 'account-dependent features', () => {
 	it.each( [
 		[ 'activity-log', 'activity-log', '', {}, 'module' ],
@@ -775,4 +924,37 @@ describe( 'account-dependent features without an active Jetpack', () => {
 			expect( state.accountNeeded ).toBe( accountNeeded );
 		}
 	);
+} );
+
+describe( 'isProductPlanLocked', () => {
+	const notSupported = buildModule( {
+		module: 'videopress',
+		available: false,
+		activated: false,
+		unavailable_reason: 'Not supported by current plan',
+	} );
+
+	it.each( [
+		[ 'a product that needs a plan', PRODUCT_STATUSES.NEEDS_PLAN, undefined, true ],
+		[ 'an off module the plan cannot run', PRODUCT_STATUSES.MODULE_DISABLED, notSupported, true ],
+		[ 'an on module the plan cannot run', PRODUCT_STATUSES.CAN_UPGRADE, notSupported, true ],
+		[ 'a free tier the plan runs', PRODUCT_STATUSES.CAN_UPGRADE, buildModule(), false ],
+		[ 'a product with no module', PRODUCT_STATUSES.CAN_UPGRADE, undefined, false ],
+		[
+			'a module the host forced off',
+			PRODUCT_STATUSES.MODULE_DISABLED,
+			{ ...notSupported, override: 'inactive' as const },
+			false,
+		],
+		[ 'an expired plan', PRODUCT_STATUSES.EXPIRED, notSupported, false ],
+		[ 'a missing account', PRODUCT_STATUSES.USER_CONNECTION_ERROR, notSupported, false ],
+	] )( 'locks %s only where a host answers', ( _name, status, $module, locked ) => {
+		const answers = [ 'https://wordpress.com/setup/plan-upgrade', '', null, undefined ];
+
+		expect(
+			answers.map( hostPurchaseUrl =>
+				isProductPlanLocked( { status, hostPurchaseUrl } as ProductCamelCase, $module )
+			)
+		).toEqual( [ locked, locked, false, false ] );
+	} );
 } );

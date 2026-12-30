@@ -28,7 +28,10 @@ class Wpcom_Report_Provider implements Report_Provider {
 		return new WP_Error(
 			'needs_connection',
 			__( 'Connect this site to WordPress.com to see this report.', 'jetpack-woocommerce-stats-pkg' ),
-			array( 'status' => 503 )
+			array(
+				'status'  => 503,
+				'refusal' => Report_Refusal::CONNECTION,
+			)
 		);
 	}
 }

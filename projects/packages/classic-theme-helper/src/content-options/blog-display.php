@@ -41,9 +41,11 @@ if ( ! function_exists( 'jetpack_blog_display_custom_excerpt' ) ) {
 	 *
 	 * @since 9.7.0 Deprecated $content parameter.
 	 *
-	 * @param string $content Post content. Deprecated.
+	 * @param string      $content          Deprecated and ignored.
+	 * @param string|null $rendered_content Post content after the access gates on `the_content` ran. Used only for gated posts.
+	 * @return string Excerpt markup, or '' when no part of a gated post's body is available.
 	 */
-	function jetpack_blog_display_custom_excerpt( $content = '' ) {
+	function jetpack_blog_display_custom_excerpt( $content = '', $rendered_content = null ) {
 		if ( ! empty( $content ) ) {
 			_doing_it_wrong(
 				'jetpack_blog_display_custom_excerpt',
@@ -58,9 +60,29 @@ if ( ! function_exists( 'jetpack_blog_display_custom_excerpt' ) ) {
 		}
 
 		if ( empty( $post->post_excerpt ) ) {
-			$text = strip_shortcodes( $post->post_content );
+			$text = $post->post_content;
+			// The access gates filter rendered content, never this raw body, so excerpt what they left for this visitor.
+			$gated = false;
+			if ( class_exists( '\Automattic\Jetpack\SEO\Content_Gate' ) && method_exists( '\Automattic\Jetpack\SEO\Content_Gate', 'public_teaser' ) ) {
+				// Callers handle the password, so only access settings send a post down the gated path.
+				$without_password                = clone $post;
+				$without_password->post_password = '';
+				$gated                           = \Automattic\Jetpack\SEO\Content_Gate::is_gated( $without_password );
+			}
+			if ( $gated ) {
+				if ( post_password_required( $post ) ) {
+					return '';
+				}
+				// Drop the "Continue reading" link get_the_content() adds at a more tag.
+				$text = is_string( $rendered_content ) ? preg_replace( '#<a [^>]*class="more-link"[^>]*>.*?</a>#is', '', $rendered_content ) : \Automattic\Jetpack\SEO\Content_Gate::public_teaser( $post );
+			}
+			$text = strip_shortcodes( $text );
 			$text = str_replace( ']]>', ']]&gt;', $text );
 			$text = wp_strip_all_tags( $text );
+			if ( $gated && '' === trim( $text ) ) {
+				// An empty excerpt makes the caller show the content instead, so give it an empty paragraph.
+				return is_string( $rendered_content ) ? '<p></p>' : '';
+			}
 			/** This filter is documented in wp-includes/formatting.php */
 			$excerpt_length = apply_filters( 'excerpt_length', 55 );
 			$excerpt_length = is_numeric( $excerpt_length ) ? (int) $excerpt_length : 55;
@@ -98,7 +120,7 @@ if ( ! function_exists( 'jetpack_blog_display_custom_excerpt' ) ) {
 
 }
 
-if ( ! function_exists( 'jetpack_the_content_to_the_excerptt' ) ) {
+if ( ! function_exists( 'jetpack_the_content_to_the_excerpt' ) ) {
 
 	/**
 	 * Display Excerpt instead of Content.
@@ -110,7 +132,7 @@ if ( ! function_exists( 'jetpack_the_content_to_the_excerptt' ) ) {
 			if ( post_password_required() ) {
 				$excerpt = sprintf( '<p>%s</p>', esc_html__( 'There is no excerpt because this is a protected post.', 'jetpack-classic-theme-helper' ) );
 			} else {
-				$excerpt = jetpack_blog_display_custom_excerpt();
+				$excerpt = jetpack_blog_display_custom_excerpt( '', $content );
 			}
 		}
 		if ( empty( $excerpt ) ) {
@@ -166,7 +188,7 @@ if ( ! function_exists( 'jetpack_the_content_customizer' ) ) {
 			if ( post_password_required() ) {
 				$excerpt = sprintf( '<p>%s</p>', esc_html__( 'There is no excerpt because this is a protected post.', 'jetpack-classic-theme-helper' ) );
 			} else {
-				$excerpt = jetpack_blog_display_custom_excerpt();
+				$excerpt = jetpack_blog_display_custom_excerpt( '', $content );
 			}
 		}
 		if ( empty( $excerpt ) ) {

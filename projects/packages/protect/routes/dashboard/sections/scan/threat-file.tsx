@@ -1,3 +1,4 @@
+import { formatNumber } from '@automattic/number-formatters';
 import apiFetch from '@wordpress/api-fetch';
 import { useCopyToClipboard } from '@wordpress/compose';
 import { dateI18n } from '@wordpress/date';
@@ -10,7 +11,7 @@ import {
 	useSyncExternalStore,
 } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { arrowDown, check, copySmall } from '@wordpress/icons';
+import { arrowDown, check, copy } from '@wordpress/icons';
 import {
 	AlertDialog,
 	Button,
@@ -294,7 +295,7 @@ function CopyButton( { text, label }: { text: string; label: string } ) {
 					/>
 				}
 			>
-				<Icon icon={ copied ? check : copySmall } size={ 24 } />
+				<Icon icon={ copied ? check : copy } size={ 24 } />
 			</Tooltip.Trigger>
 			<Tooltip.Popup>{ shown }</Tooltip.Popup>
 		</Tooltip.Root>
@@ -420,14 +421,14 @@ function FileActions( {
 		alsoFixed =
 			' ' +
 			sprintf(
-				/* translators: %d is how many other threats Scan found in the same file. */
+				/* translators: %s is how many other threats Scan found in the same file. */
 				_n(
-					'The %d other threat in this file is marked fixed too.',
-					'The %d other threats in this file are marked fixed too.',
+					'The %s other threat in this file is marked fixed too.',
+					'The %s other threats in this file are marked fixed too.',
 					others,
 					'jetpack-protect-pkg'
 				),
-				others
+				formatNumber( others )
 			);
 	}
 	// The threat leaves the lists once its file is dealt with, so the inspector can't show it.
@@ -452,13 +453,13 @@ function FileActions( {
 				? sprintf(
 						/* translators: 1: a file name, such as "index.php". 2: how many threats were marked fixed. */
 						_n(
-							'Deleted %1$s and marked %2$d threat fixed.',
-							'Deleted %1$s and marked %2$d threats fixed.',
+							'Deleted %1$s and marked %2$s threat fixed.',
+							'Deleted %1$s and marked %2$s threats fixed.',
 							fixed,
 							'jetpack-protect-pkg'
 						),
 						name,
-						fixed
+						formatNumber( fixed )
 					)
 				: sprintf(
 						/* translators: %s is a file name, such as "index.php". */
@@ -482,13 +483,13 @@ function FileActions( {
 					? sprintf(
 							/* translators: 1: a file name, such as "index.php". 2: how many threats were marked fixed. */
 							_n(
-								'Restored the original %1$s and marked %2$d threat fixed.',
-								'Restored the original %1$s and marked %2$d threats fixed.',
+								'Restored the original %1$s and marked %2$s threat fixed.',
+								'Restored the original %1$s and marked %2$s threats fixed.',
 								fixed,
 								'jetpack-protect-pkg'
 							),
 							name,
-							fixed
+							formatNumber( fixed )
 						)
 					: sprintf(
 							/* translators: %s is a file name, such as "index.php". */
@@ -596,9 +597,9 @@ function FoldButton( {
 	return (
 		<Button variant="unstyled" className="jp-protect-threat-file__fold" onClick={ onClick }>
 			{ sprintf(
-				/* translators: %d is how many lines are hidden. */
-				_n( 'Show %d more line', 'Show %d more lines', count, 'jetpack-protect-pkg' ),
-				count
+				/* translators: %s is how many lines are hidden. */
+				_n( 'Show %s more line', 'Show %s more lines', count, 'jetpack-protect-pkg' ),
+				formatNumber( count )
 			) }
 		</Button>
 	);

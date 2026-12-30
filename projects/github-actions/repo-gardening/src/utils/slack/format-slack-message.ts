@@ -1,3 +1,4 @@
+import escapeMrkdwn from './escape-mrkdwn.ts';
 import type { IssuesEvent } from '../../types.ts';
 import type { ChatPostMessageArguments } from '@slack/web-api';
 
@@ -35,11 +36,11 @@ function formatSlackMessage(
 				type: 'section',
 				text: {
 					type: 'mrkdwn',
-					text: `<${ html_url }|${ title }>`,
+					text: `<${ html_url }|${ escapeMrkdwn( title ) }>`,
 				},
 			},
 		],
-		text: `${ message } -- <${ html_url }|${ title }>`, // Fallback text for display in notifications.
+		text: `${ message } -- <${ html_url }|${ escapeMrkdwn( title ) }>`, // Fallback text for display in notifications.
 		mrkdwn: true, // Formatting of the fallback text.
 		unfurl_links: false,
 		unfurl_media: false,

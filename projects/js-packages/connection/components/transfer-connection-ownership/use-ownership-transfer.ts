@@ -123,6 +123,8 @@ export interface UseOwnershipTransferArgs {
 	trackingContext?: string;
 	/** Where on the page the flow sits, sent as `placement` when set. */
 	trackingPlacement?: ConnectionPlacement;
+	/** Local user IDs to leave out of the candidates. */
+	excludeCandidateIds?: number[];
 }
 
 export type { ConnectionOwnerCandidate };
@@ -139,6 +141,7 @@ export default function useOwnershipTransfer( {
 	onTransferred,
 	trackingContext,
 	trackingPlacement,
+	excludeCandidateIds,
 }: UseOwnershipTransferArgs ) {
 	const [ candidates, setCandidates ] = useState< ConnectionOwnerCandidate[] | null >( null );
 	const [ selectedId, setSelectedId ] = useState< number | null >( null );
@@ -170,10 +173,12 @@ export default function useOwnershipTransfer( {
 
 				// WordPress stores display names HTML-encoded.
 				const list = Array.isArray( result )
-					? ( result as ConnectionOwnerCandidate[] ).map( candidate => ( {
-							...candidate,
-							displayName: decodeEntities( candidate.displayName ),
-						} ) )
+					? ( result as ConnectionOwnerCandidate[] )
+							.filter( candidate => ! excludeCandidateIds?.includes( candidate.id ) )
+							.map( candidate => ( {
+								...candidate,
+								displayName: decodeEntities( candidate.displayName ),
+							} ) )
 					: [];
 
 				setCandidates( list );
@@ -203,7 +208,7 @@ export default function useOwnershipTransfer( {
 		return () => {
 			ignore = true;
 		};
-		// Fetch once on mount; the tracking context is not a reason to refetch.
+		// Fetch once on mount; neither the tracking context nor the exclusions are a reason to refetch.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [] );
 

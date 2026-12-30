@@ -16,6 +16,7 @@ let mockPostId = 42;
 const mockMediaPlaceholder = jest.fn( ( { children } ) => <div>{ children }</div> );
 const mockUploadError = jest.fn( () => null );
 const mockUploadProgress = jest.fn( () => null );
+const mockLockSaving = jest.fn();
 const mockRecordingFile = new File( [ 'recorded video' ], 'recording.mp4', { type: 'video/mp4' } );
 
 jest.mock( '../../../../../../components/video-recording', () => ( {
@@ -72,6 +73,10 @@ jest.mock( '../../../../../../hooks/use-resumable-uploader', () => options => {
 		error: null,
 	};
 } );
+jest.mock(
+	'../../../../../../hooks/use-lock-saving-while-uploading',
+	() => isUploading => mockLockSaving( isUploading )
+);
 jest.mock( '../../../../../../hooks/use-uploader', () => ( {
 	uploadFromLibrary: ( ...args ) => mockUploadFromLibrary( ...args ),
 } ) );
@@ -173,6 +178,18 @@ describe( 'VideoPressUploader — direct uploads', () => {
 		}
 	);
 
+	it( 'holds saving while the upload runs and releases it when the upload fails', async () => {
+		mockUploadHandler.mockImplementation( () => {} );
+		renderUploader();
+		expect( mockLockSaving ).toHaveBeenLastCalledWith( false );
+
+		await act( async () => lastProps( mockMediaPlaceholder ).onSelect( file ) );
+		expect( mockLockSaving ).toHaveBeenLastCalledWith( true );
+
+		await act( async () => lastProps( mockResumableUploader ).onError( new Error( 'Network' ) ) );
+		expect( mockLockSaving ).toHaveBeenLastCalledWith( false );
+	} );
+
 	it.each( [
 		{ code: 'rest_cannot_edit', data: { status: 403 } },
 		{ code: 'rest_post_invalid_id', data: { status: 404 } },
@@ -269,8 +286,41 @@ describe( 'VideoPressUploader — media library selection', () => {
 		expect( mockApiFetch ).toHaveBeenCalledWith(
 			expect.objectContaining( { path: 'videopress/v1/upload/10', method: 'GET' } )
 		);
-		expect( mockUploadFromLibrary ).toHaveBeenCalledWith( 10, 'block_editor' );
+		expect( mockUploadFromLibrary ).toHaveBeenCalledWith( 10, 'block_editor', {
+			onProgress: expect.any( Function ),
+			signal: expect.any( AbortSignal ),
+		} );
 		expect( mockPromoteOnSimple ).not.toHaveBeenCalled();
+	} );
+
+	it( 'shows how much of a library video has reached VideoPress', async () => {
+		mockApiFetch.mockResolvedValue( { status: 'resume', bytes_uploaded: 25, file_size: 100 } );
+		mockUploadFromLibrary.mockReturnValue( new Promise( () => {} ) );
+
+		renderUploader();
+		await act( async () => {
+			lastProps( mockMediaPlaceholder ).onSelect( libraryAttachment );
+		} );
+		expect( lastProps( mockUploadProgress ).progress ).toBe( 25 );
+
+		const { onProgress } = mockUploadFromLibrary.mock.calls[ 0 ][ 2 ];
+		act( () => onProgress( 60, 100 ) );
+		expect( lastProps( mockUploadProgress ).progress ).toBe( 60 );
+	} );
+
+	it( 'stops a library upload when replacing the video is cancelled', async () => {
+		mockApiFetch.mockResolvedValue( { status: 'new', bytes_uploaded: 0, file_size: 100 } );
+		mockUploadFromLibrary.mockReturnValue( new Promise( () => {} ) );
+		const onReplaceCancel = jest.fn();
+
+		renderUploader( { isReplacing: true, onReplaceCancel } );
+		await act( async () => {
+			lastProps( mockMediaPlaceholder ).onSelect( libraryAttachment );
+		} );
+		act( () => lastProps( mockUploadProgress ).onReplaceCancel() );
+
+		expect( mockUploadFromLibrary.mock.calls[ 0 ][ 2 ].signal.aborted ).toBe( true );
+		expect( onReplaceCancel ).toHaveBeenCalled();
 	} );
 
 	it( 'shows the promote failure and Retry re-runs the promote instead of crashing', async () => {

@@ -36,6 +36,10 @@
 			"type": "boolean",
 			"default": true
 		},
+		"showTitle": {
+			"type": "boolean",
+			"default": true
+		},
 		"loop": {
 			"type": "boolean"
 		},
@@ -47,7 +51,8 @@
 			"type": "boolean"
 		},
 		"playsinline": {
-			"type": "boolean"
+			"type": "boolean",
+			"default": true
 		},
 		"preload": {
 			"type": "string",

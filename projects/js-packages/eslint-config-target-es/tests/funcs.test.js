@@ -84,6 +84,32 @@ describe( 'getRules', () => {
 		} );
 	} );
 
+	test.each( [ undefined, null ] )( 'With Deno 1.37 and query %p', query => {
+		const rules = funcs.getRules( { query, browsers: { deno: '1.37' } } );
+		expect( rules ).toMatchObject( {
+			'es-x/no-array-fromasync': 2,
+			'es-x/no-using-declarations': 0,
+		} );
+	} );
+
+	test( 'With Bun 1.1.0, builtins only', () => {
+		const rules = funcs.getRules( { browsers: { bun: [ '1.1.0' ] }, builtins: true } );
+		expect( rules ).toMatchObject( {
+			'es-x/no-array-fromasync': 0,
+			'es-x/no-map-groupby': 0,
+			'es-x/no-promise-try': 2,
+			'es-x/no-regexp-escape': 2,
+		} );
+	} );
+
+	test.each( [
+		[ { browsers: { opera_mini: '80' } }, 'Unknown MDN browser code: opera_mini' ],
+		[ { browsers: { deno: 'latest' } }, 'Invalid version for deno: latest' ],
+		[ { browsers: { deno: '1.37' }, query: 'ie 11' }, 'either query or browsers, not both' ],
+	] )( 'Throws for %j', ( options, message ) => {
+		expect( () => funcs.getRules( options ) ).toThrow( message );
+	} );
+
 	test( 'Builtins only', () => {
 		const rules = funcs.getRules( { query: 'ie 11', builtins: true } );
 		expect( rules ).toMatchObject( {

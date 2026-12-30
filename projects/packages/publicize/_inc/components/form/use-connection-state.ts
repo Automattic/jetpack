@@ -1,24 +1,19 @@
 import { useCallback } from '@wordpress/element';
 import { useMemo } from 'react';
-import useAttachedMedia from '../../hooks/use-attached-media';
-import useFeaturedImage from '../../hooks/use-featured-image';
 import useMediaDetails from '../../hooks/use-media-details';
 import useMediaRestrictions from '../../hooks/use-media-restrictions';
 import { NO_MEDIA_ERROR } from '../../hooks/use-media-restrictions/constants';
 import usePublicizeConfig from '../../hooks/use-publicize-config';
 import useSocialMediaConnections from '../../hooks/use-social-media-connections';
+import useValidatedMediaId from '../../hooks/use-validated-media-id';
 import { Connection } from '../../social-store/types';
 
 export const useConnectionState = () => {
 	const { connections } = useSocialMediaConnections();
 	const { isPublicizeEnabled, isPublicizeDisabledBySitePlan } = usePublicizeConfig();
-	const { attachedMedia } = useAttachedMedia();
-	const featuredImageId = useFeaturedImage();
-	const mediaId = attachedMedia[ 0 ]?.id || featuredImageId;
-
 	const { validationErrors, isConvertible } = useMediaRestrictions(
 		connections,
-		useMediaDetails( mediaId )[ 0 ]
+		useMediaDetails( useValidatedMediaId() )[ 0 ]
 	);
 
 	/**

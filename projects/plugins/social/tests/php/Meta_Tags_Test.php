@@ -113,12 +113,26 @@ class Meta_Tags_Test extends BaseTestCase {
 
 	/**
 	 * Test that meta tags don't get rendered when a conflicting plugin is active.
+	 *
+	 * @dataProvider open_graph_conflicting_plugins_provider
+	 * @param string $plugin Conflicting plugin file.
 	 */
-	public function test_meta_tags_dont_get_rendered_when_conflicting_plugin_is_active() {
+	#[DataProvider( 'open_graph_conflicting_plugins_provider' )]
+	public function test_meta_tags_dont_get_rendered_when_conflicting_plugin_is_active( $plugin ) {
 		Monkey\Functions\when( 'is_singular' )->justReturn( true );
 		$this->assertTrue( $this->meta_tags->should_render_meta_tags() );
-		update_option( 'active_plugins', array( 'og-tags/og-tags.php' ) );
+		update_option( 'active_plugins', array( $plugin ) );
 		$this->assertFalse( $this->meta_tags->should_render_meta_tags() );
+	}
+
+	/**
+	 * @return array<string, string[]>
+	 */
+	public static function open_graph_conflicting_plugins_provider() {
+		return array(
+			'OG Tags' => array( 'og-tags/og-tags.php' ),
+			'OG'      => array( 'og/og.php' ),
+		);
 	}
 
 	/**
@@ -257,6 +271,14 @@ class Meta_Tags_Test extends BaseTestCase {
 				'<img src="https://example.org/jetpack-icon.jpg" />This string is exactly 197 characters long if you ignore the HTML tags, which should be removed by the function—after which we start enforcing the limit. Just making sure it works the way it should',
 				'This string is exactly 197 characters long if you ignore the HTML tags, which should be removed by the function—after which we start enforcing the limit. Just making sure it works the way it should',
 			),
+			'entity_split_by_the_limit_is_dropped'        => array(
+				str_repeat( 'abcdefgh ', 21 ) . "abcd's more words follow here.",
+				str_repeat( 'abcdefgh ', 21 ) . 'abcd…',
+			),
+			'entity_that_ends_at_the_limit_is_kept'       => array(
+				str_repeat( 'abcdefgh ', 21 ) . "'s more words follow here.",
+				str_repeat( 'abcdefgh ', 21 ) . '&#8216;…',
+			),
 		);
 	}
 
@@ -274,16 +296,94 @@ class Meta_Tags_Test extends BaseTestCase {
 
 		wp_update_post(
 			array(
-				'ID'           => self::$post,
-				'post_type'    => Automattic\Jetpack\Social\Note::JETPACK_SOCIAL_NOTE_CPT,
-				'post_title'   => '',
-				'post_content' => $content,
+				'ID'         => self::$post,
+				'post_type'  => Automattic\Jetpack\Social\Note::JETPACK_SOCIAL_NOTE_CPT,
+				'post_title' => '',
 			)
 		);
 		$post = get_post( self::$post );
+		// Not saved with the post, because WorDBless can't save non-Latin text.
+		$post->post_content = $content;
 		setup_postdata( $post );
 
 		$this->assertEquals( $note_title, $this->meta_tags->get_og_title_for_social_notes() );
+	}
+
+	/**
+	 * Where WordPress counts characters instead of words, it can split an entity before we shorten the text.
+	 *
+	 * @dataProvider wp_trim_words_suffix_provider
+	 * @param string $suffix What WordPress adds to shortened text.
+	 */
+	#[DataProvider( 'wp_trim_words_suffix_provider' )]
+	public function test_entity_split_by_wordpress_is_dropped( $suffix ) {
+		$text      = str_repeat( 'あ', 52 ) . "'" . str_repeat( 'い', 40 );
+		$translate = function ( $translation, $text ) use ( $suffix ) {
+			return '&hellip;' === $text ? $suffix : $translation;
+		};
+
+		add_filter( 'gettext', $translate, 10, 2 );
+		list( $description, $title ) = $this->get_description_and_note_title_where_characters_are_counted( $text );
+		remove_filter( 'gettext', $translate, 10 );
+
+		$this->assertSame( str_repeat( 'あ', 52 ) . $suffix, $description );
+		$this->assertSame( str_repeat( 'あ', 52 ) . '…', $title );
+	}
+
+	/**
+	 * A theme can make excerpts so short that the title doesn't need shortening again.
+	 */
+	public function test_entity_split_by_short_excerpt_is_dropped_from_note_title() {
+		$excerpt_length = function () {
+			return 40;
+		};
+
+		add_filter( 'excerpt_length', $excerpt_length );
+		list( , $title ) = $this->get_description_and_note_title_where_characters_are_counted( str_repeat( 'あ', 37 ) . "'" . str_repeat( 'い', 40 ) );
+		remove_filter( 'excerpt_length', $excerpt_length );
+
+		$this->assertSame( str_repeat( 'あ', 37 ) . ' [&hellip;]', $title );
+	}
+
+	/**
+	 * Gets the description and note title for a text, as in a language where WordPress counts characters.
+	 *
+	 * @param string $text The text.
+	 * @return string[] The description and the note title.
+	 */
+	private function get_description_and_note_title_where_characters_are_counted( $text ) {
+		global $post, $wp_locale;
+
+		$post               = get_post( self::$post );
+		$post->post_content = $text;
+		setup_postdata( $post );
+
+		$charset         = function () {
+			return 'UTF-8';
+		};
+		$word_count_type = $wp_locale->word_count_type;
+
+		add_filter( 'pre_option_blog_charset', $charset );
+		$wp_locale->word_count_type = 'characters_including_spaces';
+
+		try {
+			return array( $this->meta_tags->get_description( $text ), $this->meta_tags->get_og_title_for_social_notes() );
+		} finally {
+			$wp_locale->word_count_type = $word_count_type;
+			remove_filter( 'pre_option_blog_charset', $charset );
+		}
+	}
+
+	/**
+	 * Suffixes used by WordPress translations.
+	 *
+	 * @return array<string, string[]>
+	 */
+	public static function wp_trim_words_suffix_provider() {
+		return array(
+			'default'             => array( '&hellip;' ),
+			'Traditional Chinese' => array( '...' ),
+		);
 	}
 
 	/**
@@ -345,6 +445,26 @@ class Meta_Tags_Test extends BaseTestCase {
 			'leading_non_word_56'                => array(
 				'@#$#$@%#$%@#$%@#$%#$%#$%#$^#$^%#$%#$%#$%#$%#$%%Thisisate',
 				'@#$#$@%#$%@#$%@#$%#$%#$%#$^#$^%#$%#$%#$%#$%#$%%Thisisat' . $ellipsis,
+			),
+			'entity_at_the_limit'                => array(
+				'This is a fairly long social note and I think that we&#8217;re done here',
+				'This is a fairly long social note and I think that' . $ellipsis,
+			),
+			'short_word_then_long_link'          => array(
+				'Read https://example.com/2026/12/08/a-very-long-post-slug-that-goes-on-and-on/',
+				'Read https://example.com/2026/12/08/a-very-long-post-sl' . $ellipsis,
+			),
+			'non_latin_under_the_limit'          => array(
+				'これは日本語のとても長いソーシャルノートのテキストです。',
+				'これは日本語のとても長いソーシャルノートのテキストです。',
+			),
+			'non_latin_words'                    => array(
+				'Сегодня мы выпустили новую версию плагина и хотим рассказать о ней подробнее',
+				'Сегодня мы выпустили новую версию плагина и хотим' . $ellipsis,
+			),
+			'non_latin_entity_at_the_limit'      => array(
+				str_repeat( 'あ', 53 ) . '&amp;' . str_repeat( 'い', 10 ),
+				str_repeat( 'あ', 53 ) . $ellipsis,
 			),
 		);
 	}

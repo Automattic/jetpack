@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Format the count of images being inserted with locale-aware number separators.

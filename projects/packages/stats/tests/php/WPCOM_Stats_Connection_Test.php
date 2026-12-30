@@ -182,8 +182,7 @@ class WPCOM_Stats_Connection_Test extends StatsBaseTestCase {
 		add_filter( 'pre_http_request', $respond, 10, 3 );
 		try {
 			( new WPCOM_Stats() )->$method( ...$args );
-			// The connection appends its signature after the query.
-			$this->assertSame( $url, preg_replace( '/[?&]token=.*$/', '', $requested ) );
+			$this->assertSame( $url, $requested );
 		} finally {
 			remove_filter( 'pre_http_request', $respond );
 		}
@@ -205,6 +204,35 @@ class WPCOM_Stats_Connection_Test extends StatsBaseTestCase {
 			$response = ( new WPCOM_Stats() )->get_device_views( 'browser' );
 			$this->assertSame( 'This report needs a paid plan.', $response->get_error_message() );
 			$this->assertSame( array( 'status' => 403 ), $response->get_error_data() );
+		} finally {
+			remove_filter( 'pre_http_request', $refuse );
+		}
+	}
+
+	/**
+	 * A plan refusal keeps its code and the first day the plan covers, whoever reads it.
+	 */
+	public function test_plan_refusal_keeps_its_code_and_data() {
+		\Automattic\Jetpack\Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
+		$refuse = static function () {
+			return array(
+				'response' => array( 'code' => 403 ),
+				'body'     => '{"error":"jetpack_stats_requires_plan","message":"This plan covers the last 30 days.","data":{"feature":"history","earliest_date":"2026-11-22"}}',
+			);
+		};
+		add_filter( 'pre_http_request', $refuse );
+		try {
+			$response = ( new WPCOM_Stats() )->get_visits();
+			$this->assertSame( 'jetpack_stats_requires_plan', $response->get_error_code() );
+			$this->assertSame( 'This plan covers the last 30 days.', $response->get_error_message() );
+			$this->assertSame(
+				array(
+					'feature'       => 'history',
+					'earliest_date' => '2026-11-22',
+					'status'        => 403,
+				),
+				$response->get_error_data()
+			);
 		} finally {
 			remove_filter( 'pre_http_request', $refuse );
 		}

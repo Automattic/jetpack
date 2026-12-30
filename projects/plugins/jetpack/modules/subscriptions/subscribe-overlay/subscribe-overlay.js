@@ -1,11 +1,15 @@
+/* global JetpackSubscribeFormRules, JetpackSubscribeOverlay */
 const { domReady } = wp;
 
 domReady( function () {
 	const overlay = document.querySelector( '.jetpack-subscribe-overlay' );
-	const overlayDismissedCookie = 'jetpack_post_subscribe_overlay_dismissed';
+	// A page cached before an update can load this script without its data or the helper.
+	if ( ! overlay || ! window.JetpackSubscribeFormRules || ! window.JetpackSubscribeOverlay ) {
+		return;
+	}
+
+	const formRules = new JetpackSubscribeFormRules( JetpackSubscribeOverlay );
 	const skipUrlParam = 'jetpack_skip_subscription_popup';
-	const hasOverlayDismissedCookie =
-		document.cookie && document.cookie.indexOf( overlayDismissedCookie ) > -1;
 
 	// Subscriber ended up here e.g. from emails:
 	// we won't show the overlay to them in future since they most likely are already a subscriber.
@@ -14,21 +18,21 @@ domReady( function () {
 		if ( url.searchParams.has( skipUrlParam ) ) {
 			url.searchParams.delete( skipUrlParam );
 			window.history.replaceState( {}, '', url );
-			setOverlayDismissedCookie();
+			formRules.markShown();
 			return true;
 		}
 
 		return false;
 	}
 
-	if ( ! overlay || hasOverlayDismissedCookie || skipOverlay() ) {
+	if ( formRules.isWaiting() || skipOverlay() ) {
 		return;
 	}
 
 	const close = overlay.querySelector( '.jetpack-subscribe-overlay__close' );
 	close.onclick = function ( event ) {
 		event.preventDefault();
-		closeOverlay();
+		dismissOverlay( 'close_button' );
 	};
 
 	const toContent = overlay.querySelector( '.jetpack-subscribe-overlay__to-content' );
@@ -36,27 +40,31 @@ domReady( function () {
 	if ( toContent ) {
 		toContent.onclick = function ( event ) {
 			event.preventDefault();
-			closeOverlay();
+			dismissOverlay( 'skip_link' );
 		};
 	}
 
 	// When the form is submitted, and next modal loads, it'll fire "subscription-modal-loaded" signalling that this form can be hidden.
-	const form = overlay.querySelector( 'form' );
-	if ( form ) {
-		form.addEventListener( 'subscription-modal-loaded', closeOverlay );
+	const subscribeForm = overlay.querySelector( 'form' );
+	if ( subscribeForm ) {
+		subscribeForm.addEventListener( 'subscription-modal-loaded', () => {
+			closeOverlay();
+			formRules.recordSubscribed();
+		} );
 	}
 
 	function closeOverlayOnEscapeKeydown( event ) {
 		if ( event.key === 'Escape' ) {
-			closeOverlay();
+			dismissOverlay( 'escape' );
 		}
 	}
 
-	function openOverlay() {
+	function openOverlay( trigger ) {
 		overlay.classList.add( 'open' );
 		document.body.classList.add( 'jetpack-subscribe-overlay-open' );
-		setOverlayDismissedCookie();
+		formRules.markShown();
 		window.addEventListener( 'keydown', closeOverlayOnEscapeKeydown );
+		formRules.recordShown( trigger );
 	}
 
 	function closeOverlay() {
@@ -65,9 +73,10 @@ domReady( function () {
 		window.removeEventListener( 'keydown', closeOverlayOnEscapeKeydown );
 	}
 
-	function setOverlayDismissedCookie() {
-		document.cookie = `${ overlayDismissedCookie }=true; path=/;`;
+	function dismissOverlay( method ) {
+		closeOverlay();
+		formRules.recordDismissed( method );
 	}
 
-	openOverlay();
+	formRules.onTrigger( openOverlay );
 } );

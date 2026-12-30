@@ -212,33 +212,35 @@ class WP_Build_Admin_Frame_Test extends BaseTestCase {
 	}
 
 	/**
-	 * While leaving for a view transition, every boot surface with an old-only animation is unnamed.
+	 * During a cross-document view transition, every boot surface with an unpaired animation is unnamed.
 	 */
-	public function test_styles_unname_boot_surfaces_while_leaving_the_page() {
+	public function test_styles_unname_boot_surfaces_while_navigating() {
 		ob_start();
 		WP_Build_Admin_Frame::print_styles();
 		$css = ob_get_clean();
 
 		$rule = $this->css_block(
 			$css,
-			'html.wp-build-admin-frame-leaving :is(.boot-layout--single-page, [class*="__layout-single-page"]) :is([class*="__stage"], [class*="__inspector"], [class*="__canvas"], .interface-interface-skeleton__header, .interface-interface-skeleton__sidebar)'
+			'html.wp-build-admin-frame-navigating :is(.boot-layout--single-page, [class*="__layout-single-page"]) :is([class*="__stage"], [class*="__inspector"], [class*="__canvas"], .interface-interface-skeleton__header, .interface-interface-skeleton__sidebar)'
 		);
 		$this->assertStringContainsString( 'view-transition-name: none !important;', $rule );
 	}
 
 	/**
-	 * The script marks the root while leaving for a view transition and clears it on reveal.
+	 * The script marks the root on both pages of a view transition and clears it when the transition ends.
 	 */
-	public function test_script_marks_the_root_while_leaving_for_a_view_transition() {
+	public function test_script_marks_the_root_during_a_view_transition() {
 		ob_start();
 		WP_Build_Admin_Frame::print_script();
 		$js = ob_get_clean();
 
 		$this->assertStringContainsString( "window.addEventListener( 'pageswap'", $js );
 		$this->assertStringContainsString( 'event.viewTransition', $js );
-		$this->assertStringContainsString( "document.documentElement.classList.add( 'wp-build-admin-frame-leaving' )", $js );
+		$this->assertStringContainsString( "document.documentElement.classList.add( 'wp-build-admin-frame-navigating' )", $js );
 		$this->assertStringContainsString( "window.addEventListener( 'pagereveal'", $js );
-		$this->assertStringContainsString( "document.documentElement.classList.remove( 'wp-build-admin-frame-leaving' )", $js );
+		$this->assertStringContainsString( "classes.add( 'wp-build-admin-frame-navigating' )", $js );
+		$this->assertStringContainsString( 'event.viewTransition.finished.then( done, done )', $js );
+		$this->assertStringContainsString( "classes.remove( 'wp-build-admin-frame-navigating' )", $js );
 		$this->assertStringNotContainsString( 'viewTransitionName', $js );
 	}
 

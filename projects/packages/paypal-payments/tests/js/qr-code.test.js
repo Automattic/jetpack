@@ -15,21 +15,6 @@ jest.mock( 'qrcode', () => ( { toCanvas: jest.fn( () => Promise.resolve() ) } ) 
 
 const PAYMENT_URL = 'https://www.paypal.com/ncp/payment/PLB-QR123?at_code=WooNCPS_Ecom_Wordpress';
 
-// jsdom has no clipboard. The copy button acts on the write promise resolving.
-Object.defineProperty( navigator, 'clipboard', {
-	value: { writeText: jest.fn( () => Promise.resolve() ) },
-	writable: true,
-} );
-
-/**
- * Let the clipboard write promise settle so the button label updates.
- *
- * @return {Promise} Resolves once the pending microtasks have run.
- */
-function flushClipboard() {
-	return Promise.resolve();
-}
-
 /**
  * Render the QR format's markup and run the script against it.
  *
@@ -43,10 +28,6 @@ function setUpStandaloneQr( qrUrl = PAYMENT_URL ) {
 					<canvas class="jetpack-paypal-button__qr-canvas jetpack-paypal-button__qr-canvas--standalone"${
 						qrUrl ? ` data-qr-url="${ qrUrl }"` : ''
 					}></canvas>
-					<div class="jetpack-paypal-button__qr-link">
-						<input type="text" readonly class="jetpack-paypal-button__qr-link-input" value="${ PAYMENT_URL }" />
-						<button type="button" class="jetpack-paypal-button__qr-copy" data-copy-label="Copy Link" data-copied-label="Copied!">Copy Link</button>
-					</div>
 					<button type="button" class="jetpack-paypal-button__qr-download">Download QR Code</button>
 				</div>
 			</div>
@@ -58,7 +39,6 @@ function setUpStandaloneQr( qrUrl = PAYMENT_URL ) {
 describe( 'QR code frontend script', () => {
 	beforeEach( () => {
 		QRCode.toCanvas.mockClear();
-		navigator.clipboard.writeText.mockClear();
 	} );
 
 	afterEach( () => {
@@ -82,38 +62,5 @@ describe( 'QR code frontend script', () => {
 		setUpStandaloneQr( '' );
 
 		expect( QRCode.toCanvas ).not.toHaveBeenCalled();
-	} );
-
-	it( 'copies the payment link', async () => {
-		setUpStandaloneQr();
-
-		document.querySelector( '.jetpack-paypal-button__qr-copy' ).click();
-		await flushClipboard();
-
-		expect( navigator.clipboard.writeText ).toHaveBeenCalledWith( PAYMENT_URL );
-	} );
-
-	it( 'confirms the copy on the button, then puts the label back', async () => {
-		jest.useFakeTimers();
-		setUpStandaloneQr();
-		const copyBtn = document.querySelector( '.jetpack-paypal-button__qr-copy' );
-
-		copyBtn.click();
-		await flushClipboard();
-		expect( copyBtn ).toHaveTextContent( 'Copied!' );
-
-		jest.advanceTimersByTime( 2000 );
-		expect( copyBtn ).toHaveTextContent( 'Copy Link' );
-
-		jest.useRealTimers();
-	} );
-
-	it( 'leaves the copy button alone when the canvas has no URL', async () => {
-		setUpStandaloneQr( '' );
-
-		document.querySelector( '.jetpack-paypal-button__qr-copy' ).click();
-		await flushClipboard();
-
-		expect( navigator.clipboard.writeText ).not.toHaveBeenCalled();
 	} );
 } );

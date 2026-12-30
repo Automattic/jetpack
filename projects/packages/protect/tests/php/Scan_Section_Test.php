@@ -8,6 +8,7 @@
 namespace Automattic\Jetpack\Protect;
 
 use Automattic\Jetpack\Protect\Sections\Scan;
+use Automattic\Jetpack\Protect_Models\Extension_Model;
 use Automattic\Jetpack\Protect_Models\Status_Model;
 use Automattic\Jetpack\Protect_Models\Threat_Model;
 use Automattic\Jetpack\Protect_Status\Protect_Status;
@@ -61,6 +62,8 @@ class Scan_Section_Test extends BaseTestCase {
 		remove_all_filters( 'map_meta_cap' );
 		remove_all_filters( 'pre_http_request' );
 		wp_set_current_user( 0 );
+		remove_all_filters( 'jetpack_protect_dashboard_scan_upgrade_only' );
+		remove_all_filters( 'jetpack_feature_upgrade' );
 		remove_all_filters( 'jetpack_protect_dashboard_scan_upsell_variant' );
 		remove_all_filters( 'jetpack_protect_threat_ignoring_enabled' );
 		remove_all_actions( 'rest_api_init' );
@@ -93,6 +96,21 @@ class Scan_Section_Test extends BaseTestCase {
 			$reflection->setAccessible( true );
 		}
 		return $reflection->invoke( null, ...$args );
+	}
+
+	public function test_upgrade_only_replaces_a_cached_report_with_the_host_upgrade_link() {
+		update_option( Scan_Status::OPTION_NAME, maybe_serialize( (object) array( 'state' => 'idle' ) ) );
+		add_filter( 'jetpack_protect_dashboard_scan_upgrade_only', '__return_true' );
+		add_filter( 'jetpack_feature_upgrade', static fn() => array( 'url' => 'https://example.com/upgrade' ) );
+
+		$this->assertSame(
+			array(
+				'hasPlan'     => false,
+				'upgradeOnly' => true,
+				'url'         => 'https://example.com/upgrade',
+			),
+			( new Scan() )->get_state()
+		);
 	}
 
 	/**
@@ -730,6 +748,41 @@ class Scan_Section_Test extends BaseTestCase {
 
 		$this->assertSame( $has_plan, $report['checksEnabled'] );
 		$this->assertSame( $has_plan ? '2026-11-05 10:00:00' : null, $report['lastChecked'] );
+	}
+
+	/**
+	 * Test that the report counts only the plugins and themes its check covered, and separately everything installed now.
+	 *
+	 * @dataProvider provide_plans
+	 *
+	 * @param bool $has_plan Whether the site has a Scan plan.
+	 */
+	#[DataProvider( 'provide_plans' )]
+	public function test_checked_counts_leave_out_what_the_check_has_not_covered( $has_plan ) {
+		$extension           = function ( $type, $slug, $checked ) {
+			return new Extension_Model(
+				array(
+					'type'    => $type,
+					'slug'    => $slug,
+					'checked' => $checked,
+				)
+			);
+		};
+		Scan_Status::$status = new Status_Model(
+			array(
+				'status'       => 'idle',
+				'last_checked' => '2026-11-05 10:00:00',
+				'plugins'      => array( $extension( 'plugins', 'a/a.php', true ), $extension( 'plugins', 'b/b.php', false ) ),
+				'themes'       => array( $extension( 'themes', 'one', true ), $extension( 'themes', 'two', false ), $extension( 'themes', 'three', true ) ),
+			)
+		);
+
+		$report = self::call( 'get_scan_report', $has_plan );
+
+		$this->assertSame( 1, $report['pluginsChecked'] );
+		$this->assertSame( 2, $report['themesChecked'] );
+		$this->assertSame( 2, $report['pluginsInstalled'] );
+		$this->assertSame( 3, $report['themesInstalled'] );
 	}
 
 	/**

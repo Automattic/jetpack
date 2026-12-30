@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Google Analytics: Stop leaving a "missing the tracking ID" comment in the page source after Google Analytics is turned off.

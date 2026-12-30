@@ -18,7 +18,9 @@ const THICKBOX_IDS = '[id^="TB_"], [data-wpcom-tb-id]';
  */
 export function keepDetailsModals( doc ) {
 	const $ = jQuery;
-	const grid = doc.querySelector( '#the-list' );
+	// The Discover tab draws its cards in sections, with no #the-list.
+	const grid =
+		doc.querySelector( '#the-list' ) ?? doc.querySelector( '[data-wpcom-plugins-tab="discover"]' );
 	const removeModal = window.tb_remove;
 
 	if ( ! grid || typeof removeModal !== 'function' ) {

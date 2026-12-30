@@ -30,8 +30,11 @@ class Functions_Service_Test extends Base_TestCase {
 		}
 		require_once __DIR__ . '/../../../../app/lib/minify/loader.php';
 
+		if ( ! defined( 'DAY_IN_SECONDS' ) ) {
+			define( 'DAY_IN_SECONDS', 24 * 60 * 60 );
+		}
 		if ( ! defined( 'MONTH_IN_SECONDS' ) ) {
-			define( 'MONTH_IN_SECONDS', 30 * 24 * 60 * 60 );
+			define( 'MONTH_IN_SECONDS', 30 * DAY_IN_SECONDS );
 		}
 
 		Functions\when( 'get_option' )->justReturn( false );
@@ -56,13 +59,23 @@ class Functions_Service_Test extends Base_TestCase {
 		);
 	}
 
-	public function test_404_tester_when_404_file_exists() {
-		// Create mock 404 file
-		$cache_dir = Config::get_static_cache_dir_path();
-		if ( ! is_dir( $cache_dir ) ) {
-			mkdir( $cache_dir, 0775, true );
+	/**
+	 * @dataProvider provide_404_tester_cases
+	 */
+	#[DataProvider( 'provide_404_tester_cases' )]
+	public function test_404_tester_passes_only_when_its_own_request_writes_the_marker( $marker_before, $request_writes_marker, $expected, $marker_deletable = true ) {
+		$marker = $this->make_marker_dir() . '/404';
+		if ( $marker_before ) {
+			file_put_contents( $marker, '1' );
+			touch( $marker, time() - 100 );
 		}
-		file_put_contents( $cache_dir . '/404', '1' );
+		Functions\when( 'wp_delete_file' )->alias(
+			function ( $file ) use ( $marker_deletable ) {
+				if ( $marker_deletable && file_exists( $file ) ) {
+					unlink( $file );
+				}
+			}
+		);
 
 		Functions\expect( 'home_url' )
 			->once()
@@ -71,34 +84,63 @@ class Functions_Service_Test extends Base_TestCase {
 
 		Functions\expect( 'wp_remote_get' )
 			->once()
-			->with( 'http://example.com/wp-content/boost-cache/static/testing_404.js' );
-
-		Functions\expect( 'wp_delete_file' )
-			->once()
-			->with( $cache_dir . '/404' );
+			->with( 'http://example.com/wp-content/boost-cache/static/testing_404.js' )
+			->andReturnUsing(
+				function () use ( $marker, $request_writes_marker ) {
+					if ( $request_writes_marker ) {
+						file_put_contents( $marker, '1' );
+					}
+				}
+			);
 
 		Functions\expect( 'update_site_option' )
 			->once()
-			->with( 'jetpack_boost_static_minification', 1 );
+			->with( 'jetpack_boost_static_minification', $expected );
 
-		$this->assertSame( 1, jetpack_boost_404_tester() );
+		$this->assertSame( $expected, jetpack_boost_404_tester() );
+		if ( $marker_deletable ) {
+			$this->assertFileDoesNotExist( $marker );
+		}
 	}
 
-	public function test_404_tester_when_404_file_does_not_exist() {
-		Functions\expect( 'home_url' )
-			->once()
-			->with( '/wp-content/boost-cache/static/testing_404.js' )
-			->andReturn( 'http://example.com/wp-content/boost-cache/static/testing_404.js' );
+	public static function provide_404_tester_cases() {
+		return array(
+			'request writes the marker'         => array( false, true, 1 ),
+			'request writes no marker'          => array( false, false, 0 ),
+			'stale marker, request writes none' => array( true, false, 0 ),
+			'undeletable stale marker, request rewrites it' => array( true, true, 1, false ),
+			'undeletable stale marker, request writes none' => array( true, false, 0, false ),
+		);
+	}
 
-		Functions\expect( 'wp_remote_get' )
-			->once()
-			->with( 'http://example.com/wp-content/boost-cache/static/testing_404.js' );
+	/**
+	 * @dataProvider provide_404_handler_paths
+	 */
+	#[DataProvider( 'provide_404_handler_paths' )]
+	public function test_404_handler_writes_marker_only_for_the_exact_tester_path( $home, $request_uri, $expect_marker ) {
+		Functions\when( 'home_url' )->alias(
+			function ( $path = '' ) use ( $home ) {
+				return $home . $path;
+			}
+		);
+		Functions\when( 'is_404' )->justReturn( true );
+		$this->make_marker_dir();
 
-		Functions\expect( 'update_site_option' )
-			->once()
-			->with( 'jetpack_boost_static_minification', 0 );
+		jetpack_boost_check_404_handler( $request_uri );
 
-		$this->assertSame( 0, jetpack_boost_404_tester() );
+		$this->assertSame( $expect_marker, file_exists( Config::get_static_cache_dir_path() . '/404' ) );
+	}
+
+	public static function provide_404_handler_paths() {
+		return array(
+			'exact path'                              => array( 'http://example.com', '/wp-content/boost-cache/static/testing_404.js', true ),
+			'exact path, subfolder'                   => array( 'http://example.com/blog', '/blog/wp-content/boost-cache/static/testing_404.js', true ),
+			'path with a prefix'                      => array( 'http://example.com', '/blog/wp-content/boost-cache/static/testing_404.js', false ),
+			'path with a suffix'                      => array( 'http://example.com', '/wp-content/boost-cache/static/testing_404.js.min.js', false ),
+			'path starting with //host'               => array( 'http://example.com', '//x/wp-content/boost-cache/static/testing_404.js', false ),
+			'path starting with //host, with a query' => array( 'http://example.com', '//x/wp-content/boost-cache/static/testing_404.js?a=b', false ),
+			'exact path with a query'                 => array( 'http://example.com', '/wp-content/boost-cache/static/testing_404.js?x=1', true ),
+		);
 	}
 
 	public function test_404_tester_disabled_by_constant() {
@@ -249,7 +291,58 @@ class Functions_Service_Test extends Base_TestCase {
 			? $this->fallback_output( self::LIST_ID )
 			: jetpack_boost_build_minify_output( '/wp-content/boost-cache/static/' . self::LIST_ID . '.min.js' );
 
-		$this->assertSame( "one();\ntwo();", $output['content'] );
+		$this->assertSame( "one()\n;\ntwo()\n;", $output['content'] );
+	}
+
+	/**
+	 * @dataProvider provide_routes
+	 */
+	#[DataProvider( 'provide_routes' )]
+	public function test_trailing_line_comment_cannot_swallow_script_separator( $route ) {
+		$first  = str_repeat( 'var a=0;', 70 ) . "(function(){})()\n//# sourceMappingURL=a.js.map";
+		$second = '(function(){window.ready=true})()';
+		$this->write_fixture( 'a.js', $first );
+		$this->write_fixture( 'b.min.js', $second );
+		$this->mock_stored_paths( array( '/a.js', '/b.min.js' ) );
+
+		$output = 'fallback' === $route
+			? $this->fallback_output( self::LIST_ID )
+			: jetpack_boost_build_minify_output( '/wp-content/boost-cache/static/' . self::LIST_ID . '.min.js' );
+
+		$this->assertSame( "$first\n;\n$second\n;", $output['content'] );
+	}
+
+	/**
+	 * @dataProvider provide_scripts
+	 */
+	#[DataProvider( 'provide_scripts' )]
+	public function test_script_is_minified_unless_already_minified( $route, $file, $content, $expected ) {
+		$this->write_fixture( $file, $content );
+		$this->mock_stored_paths( array( '/' . $file ) );
+
+		$output = 'fallback' === $route
+			? $this->fallback_output( self::LIST_ID )
+			: jetpack_boost_build_minify_output( '/wp-content/boost-cache/static/' . self::LIST_ID . '.min.js' );
+
+		$this->assertSame( $expected, $output['content'] );
+	}
+
+	public static function provide_scripts() {
+		$minified = 'let t=this.else;if(t){t=!0}' . str_repeat( 'var a=true;', 50 );
+		$cases    = array(
+			'unminified script'                  => array( 'one.js', "var one = true;\nvar two = 2;\n", "var one=!0;var two=2\n;" ),
+			'minified content without .min name' => array( 'wc-schema-parser.js', $minified, $minified . "\n;" ),
+			'.min.js name'                       => array( 'one.min.js', "var one = true;\n", "var one = true;\n\n;" ),
+		);
+
+		$rows = array();
+		foreach ( self::provide_routes() as $route_name => $route ) {
+			foreach ( $cases as $case_name => $case ) {
+				$rows[ "$case_name, $route_name" ] = array_merge( $route, $case );
+			}
+		}
+
+		return $rows;
 	}
 
 	/**
@@ -336,6 +429,29 @@ class Functions_Service_Test extends Base_TestCase {
 		$this->assertSame( $id, jetpack_boost_page_optimize_get_issued_list( implode( ',', $paths ) . '?m=1' )->get_cache_id() );
 	}
 
+	public function test_stored_paths_option_renews_at_midnight_utc() {
+		$this->write_fixture( 'one.css', 'a{color:red}' );
+		$midnight = 20000 * DAY_IN_SECONDS;
+		$now      = 0;
+		\Patchwork\redefine(
+			'time',
+			static function () use ( &$now ) {
+				return $now;
+			}
+		);
+
+		$options = array();
+		foreach ( array( $midnight + 1, $midnight + DAY_IN_SECONDS - 1, $midnight + DAY_IN_SECONDS ) as $time ) {
+			$now       = $time;
+			$id        = $this->store_list( array( '/one.css' ) );
+			$options[] = get_option( 'jb_transient_concat_paths_' . $id );
+		}
+
+		$first_expiry = $midnight + MONTH_IN_SECONDS + DAY_IN_SECONDS;
+		$this->assertSame( array( $first_expiry, $first_expiry, $first_expiry + DAY_IN_SECONDS ), array_column( $options, 'expire' ) );
+		$this->assertSame( $options[0], $options[1] );
+	}
+
 	public function test_static_route_refuses_the_older_form_of_an_issued_list() {
 		$this->write_fixture( 'one.css', 'a{color:red}' );
 		$this->write_fixture( 'two.css', 'b{color:red}' );
@@ -366,12 +482,33 @@ class Functions_Service_Test extends Base_TestCase {
 		$this->assertSame( 400, $this->status_of_fallback_request( '/one.css' ) );
 	}
 
-	public function test_older_and_stored_forms_share_one_list_id() {
-		$this->write_fixture( 'one.css', 'a{color:red}' );
-		$this->write_fixture( 'two.css', 'b{color:red}' );
-		$id = $this->store_list( array( '/one.css', '/two.css' ) );
+	/**
+	 * @dataProvider provide_file_types
+	 */
+	#[DataProvider( 'provide_file_types' )]
+	public function test_older_and_stored_forms_share_one_list_id( $type ) {
+		$this->write_fixture( "one.$type", 'a' );
+		$this->write_fixture( "two.$type", 'b' );
+		$id = $this->store_list( array( "/one.$type", "/two.$type" ) );
 
-		$this->assertSame( $id, jetpack_boost_page_optimize_get_issued_list( '/one.css,/two.css?m=1' )->get_cache_id() );
+		$this->assertSame( $id, jetpack_boost_page_optimize_get_issued_list( "/one.$type,/two.$type?m=1" )->get_cache_id() );
+	}
+
+	public static function provide_file_types() {
+		return array(
+			'stylesheets' => array( 'css' ),
+			'scripts'     => array( 'js' ),
+		);
+	}
+
+	public function test_only_script_lists_use_the_script_cache_buster() {
+		foreach ( array( 'one.css', 'two.css', 'one.js', 'two.js' ) as $file ) {
+			$this->write_fixture( $file, 'a' );
+		}
+		$id_with_shared_buster = fn( $paths ) => substr( md5( implode( ',', $paths ) . '_' . max( array_map( fn( $path ) => filemtime( $this->fixtures[ $path ] ), $paths ) ) . '_2' ), 0, 10 );
+
+		$this->assertSame( $id_with_shared_buster( array( '/one.css', '/two.css' ) ), $this->store_list( array( '/one.css', '/two.css' ) ) );
+		$this->assertNotSame( $id_with_shared_buster( array( '/one.js', '/two.js' ) ), $this->store_list( array( '/one.js', '/two.js' ) ) );
 	}
 
 	public function test_older_form_and_stored_id_of_a_list_share_one_cache_key() {
@@ -711,6 +848,14 @@ class Functions_Service_Test extends Base_TestCase {
 		}
 
 		return 200;
+	}
+
+	private function make_marker_dir() {
+		$dir = Config::get_static_cache_dir_path();
+		if ( ! is_dir( $dir ) ) {
+			mkdir( $dir, 0775, true );
+		}
+		return $dir;
 	}
 
 	protected function tear_down() {

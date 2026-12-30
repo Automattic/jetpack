@@ -46,6 +46,11 @@ class WPCOM_My_Jetpack extends WPCOM_WP_Build_Page {
 	const ENQUEUE_TRACKS = true;
 
 	/**
+	 * The tools list reads the Jetpack menu, which the admin shell's guest endpoint doesn't build unless asked.
+	 */
+	const ADMIN_SHELL_NEEDS_MENU = true;
+
+	/**
 	 * Whether this page should claim its slug: everywhere but P2s, which drop the Jetpack menu.
 	 *
 	 * @return bool
@@ -207,6 +212,8 @@ class WPCOM_My_Jetpack extends WPCOM_WP_Build_Page {
 		}
 
 		$aliases = array(
+			// Jetpack > Monetize leaves Calypso's Earn page once the Monetize page loads.
+			'earn'                     => 'monetize',
 			'forms-admin'              => 'forms',
 			'forms-responses-wp-admin' => 'forms',
 		);
@@ -245,8 +252,8 @@ class WPCOM_My_Jetpack extends WPCOM_WP_Build_Page {
 			),
 			'growth'   => array(
 				'advertising'       => __( 'Promote posts across WordPress.com and Tumblr', 'jetpack-mu-wpcom' ),
-				'earn'              => __( 'Earn from ads, donations and paid content', 'jetpack-mu-wpcom' ),
 				'marketing/traffic' => __( 'Google Analytics and site verification', 'jetpack-mu-wpcom' ),
+				'monetize'          => __( 'Earn from ads, donations and paid content', 'jetpack-mu-wpcom' ),
 				'newsletter'        => __( 'Send your posts to subscribers', 'jetpack-mu-wpcom' ),
 				'seo'               => __( 'Titles and descriptions for search engines', 'jetpack-mu-wpcom' ),
 				'social'            => __( 'Share posts to your social accounts', 'jetpack-mu-wpcom' ),

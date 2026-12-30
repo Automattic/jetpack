@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Critical CSS: Suggest regenerating when Global Styles are created with styles already in them, for example by an import.

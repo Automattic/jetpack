@@ -8,6 +8,7 @@
 namespace Automattic\Jetpack;
 
 use Automattic\Jetpack\VideoPress\Playlist_Index;
+use PHPUnit\Framework\Attributes\DataProvider;
 use WorDBless\BaseTestCase;
 
 /**
@@ -268,6 +269,38 @@ class Playlist_Index_Test extends BaseTestCase {
 		Playlist_Index::index_post( $pattern->ID, $pattern );
 
 		$this->assertSame( array(), Playlist_Index::get_playlists() );
+	}
+
+	/**
+	 * A post whose body is withheld from visitors keeps its playlists out of the index.
+	 *
+	 * @dataProvider provide_gated_posts
+	 *
+	 * @param array  $args    Extra wp_insert_post() args.
+	 * @param string $prefix  Content before the playlist.
+	 * @param string $access  Newsletter access level.
+	 */
+	#[DataProvider( 'provide_gated_posts' )]
+	public function test_index_post_skips_gated_posts( $args, $prefix, $access ) {
+		$post = $this->create_post( $prefix . $this->playlist_block( array( 'playlistId' => 'gated' ) ), $args );
+		update_post_meta( $post->ID, '_jetpack_newsletter_access', $access );
+
+		Playlist_Index::index_post( $post->ID, $post );
+
+		$this->assertSame( array(), Playlist_Index::get_playlists() );
+	}
+
+	/**
+	 * Data provider for test_index_post_skips_gated_posts().
+	 *
+	 * @return array
+	 */
+	public static function provide_gated_posts() {
+		return array(
+			'password'           => array( array( 'post_password' => 'secret' ), '', 'everybody' ),
+			'subscribers access' => array( array(), '', 'subscribers' ),
+			'paywall block'      => array( array(), '<!-- wp:jetpack/paywall /-->', 'everybody' ),
+		);
 	}
 
 	/**

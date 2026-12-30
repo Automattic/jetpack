@@ -124,70 +124,70 @@ function wpcom_locked_mode_render() {
 /**
  * Removes post and page creation/editing capabilities for locked mode sites.
  *
- * @param array  $caps The user's capabilities.
+ * Matches the mapped primitive capabilities as well as the requested one, so meta capabilities
+ * such as `edit_post` or `delete_user` are removed along with the primitives they map to.
+ *
+ * @param array  $caps The primitive capabilities the requested capability maps to.
  * @param string $cap  The capability name.
  * @return array
  */
 function wpcom_lm_remove_post_capabilities( $caps, $cap ) {
-	switch ( $cap ) {
-		case 'edit_posts':
-			if ( ! defined( 'REST_API_REQUEST' ) || ! REST_API_REQUEST ) {
-				$caps = array( 'do_not_allow' );
-				break;
-			}
+	if ( 'edit_posts' === $cap && defined( 'REST_API_REQUEST' ) && REST_API_REQUEST ) {
+		// This is only called on REST API requests on sites that have the Locked Mode feature, where Locked Mode is enabled.
+		$trace = debug_backtrace( DEBUG_BACKTRACE_IGNORE_ARGS, 8 ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions
 
-			// This is only called on REST API requests on sites that have the Locked Mode feature, where Locked Mode is enabled.
-			$trace = debug_backtrace( DEBUG_BACKTRACE_IGNORE_ARGS, 8 ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions
+		/*
+		 * This targets the edit_posts check in WPCOM_JSON_API_Site_Settings_Endpoint::get_settings_response().
+		 * We still want to allow the endpoint to return the settings for the site, even if the site is in locked mode.
+		 */
+		if ( isset( $trace[7]['class'] ) && 'WPCOM_JSON_API_Site_Settings_Endpoint' === $trace[7]['class'] && 'get_settings_response' === $trace[7]['function'] ) {
+			return $caps;
+		}
+	}
 
-			// phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedIf
-			if ( isset( $trace[7]['class'] ) && 'WPCOM_JSON_API_Site_Settings_Endpoint' === $trace[7]['class'] && 'get_settings_response' === $trace[7]['function'] ) {
-				/*
-				 * This targets the edit_posts check in WPCOM_JSON_API_Site_Settings_Endpoint::get_settings_response().
-				 * We still want to allow the endpoint to return the settings for the site, even if the site is in locked mode.
-				 * So in this case we don't change the capabilities, for all other cases we do.
-				 */
-			} else {
-				$caps = array( 'do_not_allow' );
-			}
-			break;
+	$locked_caps = array(
+		'edit_posts',
+		'install_themes',
+		'switch_themes',
+		'edit_themes',
+		'delete_themes',
+		'edit_theme_options',
+		'customize',
+		'install_plugins',
+		'activate_plugins',
+		'edit_plugins',
+		'delete_plugins',
+		'edit_files',
+		'upload_files',
+		'edit_comment',
+		'moderate_comments',
+		'manage_categories',
+		'manage_links',
+		'import',
+		'edit_others_posts',
+		'edit_published_posts',
+		'publish_posts',
+		'delete_posts',
+		'delete_others_posts',
+		'delete_published_posts',
+		'delete_private_posts',
+		'edit_private_posts',
+		'edit_pages',
+		'edit_others_pages',
+		'edit_published_pages',
+		'publish_pages',
+		'delete_pages',
+		'delete_others_pages',
+		'delete_published_pages',
+		'delete_private_pages',
+		'edit_private_pages',
+		'create_users',
+		'delete_users',
+		'remove_users',
+	);
 
-		case 'install_themes':
-		case 'switch_themes':
-		case 'edit_themes':
-		case 'delete_themes':
-		case 'edit_theme_options':
-		case 'customize':
-		case 'install_plugins':
-		case 'activate_plugins':
-		case 'edit_plugins':
-		case 'delete_plugins':
-		case 'edit_files':
-		case 'upload_files':
-		case 'edit_comment':
-		case 'moderate_comments':
-		case 'manage_categories':
-		case 'manage_links':
-		case 'import':
-		case 'edit_others_posts':
-		case 'edit_published_posts':
-		case 'publish_posts':
-		case 'delete_posts':
-		case 'delete_others_posts':
-		case 'delete_published_posts':
-		case 'delete_private_posts':
-		case 'edit_private_posts':
-		case 'edit_pages':
-		case 'edit_others_pages':
-		case 'edit_published_pages':
-		case 'publish_pages':
-		case 'delete_pages':
-		case 'delete_others_pages':
-		case 'delete_published_pages':
-		case 'delete_private_pages':
-		case 'edit_private_pages':
-		case 'create_users':
-		case 'delete_users':
-			$caps = array( 'do_not_allow' );
+	if ( in_array( $cap, $locked_caps, true ) || array_intersect( $caps, $locked_caps ) ) {
+		return array( 'do_not_allow' );
 	}
 
 	return $caps;

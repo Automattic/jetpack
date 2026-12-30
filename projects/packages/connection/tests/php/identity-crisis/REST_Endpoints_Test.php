@@ -7,6 +7,7 @@ use Automattic\Jetpack\Connection\Rest_Authentication as Connection_Rest_Authent
 use Automattic\Jetpack\Connection\REST_Connector;
 use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Identity_Crisis;
+use Automattic\Jetpack\Status\Cache as Status_Cache;
 use Jetpack_Options;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -97,6 +98,7 @@ class REST_Endpoints_Test extends TestCase {
 
 		Connection_Rest_Authentication::init()->reset_saved_auth_state();
 		$this->reset_connection_status();
+		Status_Cache::clear();
 
 		// Static on Manager, so a `from` would otherwise reach every later registration in the run.
 		$extra_params = new \ReflectionProperty( Manager::class, 'extra_register_params' );
@@ -108,14 +110,22 @@ class REST_Endpoints_Test extends TestCase {
 		$this->register_body = null;
 
 		remove_all_filters( 'jetpack_idc_authorization_url' );
+		remove_all_filters( 'jetpack_is_in_safe_mode' );
 	}
 
 	/**
-	 * Testing the `/jetpack/v4/identity-crisis/confirm-safe-mode` endpoint.
+	 * Testing the `/jetpack/v4/identity-crisis/confirm-safe-mode` endpoint, which confirms only while the site is in Safe Mode.
+	 *
+	 * @dataProvider provide_confirm_safe_mode_states
+	 *
+	 * @param bool   $in_safe_mode    Whether the site is in Safe Mode.
+	 * @param int    $expected_status HTTP status the endpoint returns.
+	 * @param string $expected_code   Code the endpoint returns.
 	 */
-	public function test_confirm_safe_mode() {
-
+	#[DataProvider( 'provide_confirm_safe_mode_states' )]
+	public function test_confirm_safe_mode( $in_safe_mode, $expected_status, $expected_code ) {
 		Jetpack_Options::update_option( 'safe_mode_confirmed', false );
+		add_filter( 'jetpack_is_in_safe_mode', $in_safe_mode ? '__return_true' : '__return_false' );
 
 		$user = wp_get_current_user();
 		$user->add_cap( 'jetpack_disconnect' );
@@ -128,9 +138,21 @@ class REST_Endpoints_Test extends TestCase {
 
 		$user->remove_cap( 'jetpack_disconnect' );
 
-		$this->assertEquals( 200, $response->get_status() );
-		$this->assertEquals( 'success', $data['code'] );
-		$this->assertTrue( Jetpack_Options::get_option( 'safe_mode_confirmed' ) );
+		$this->assertSame( $expected_status, $response->get_status() );
+		$this->assertSame( $expected_code, $data['code'] );
+		$this->assertSame( $in_safe_mode, Jetpack_Options::get_option( 'safe_mode_confirmed' ) );
+	}
+
+	/**
+	 * Whether the site is in Safe Mode, and what confirm-safe-mode returns.
+	 *
+	 * @return array
+	 */
+	public static function provide_confirm_safe_mode_states() {
+		return array(
+			'in Safe Mode'     => array( true, 200, 'success' ),
+			'not in Safe Mode' => array( false, 409, 'confirm_safe_mode_not_in_safe_mode' ),
+		);
 	}
 
 	/**
@@ -156,6 +178,7 @@ class REST_Endpoints_Test extends TestCase {
 
 		Jetpack_Options::update_option( 'sync_error_idc', true );
 		Jetpack_Options::update_option( 'migrate_for_idc', false );
+		Jetpack_Options::update_option( 'safe_mode_confirmed', true );
 
 		$user = wp_get_current_user();
 		$user->add_cap( 'jetpack_disconnect' );
@@ -171,6 +194,7 @@ class REST_Endpoints_Test extends TestCase {
 		$this->assertEquals( 200, $response->get_status() );
 		$this->assertEquals( 'success', $data['code'] );
 		$this->assertFalse( Jetpack_Options::get_option( 'sync_error_idc' ) );
+		$this->assertFalse( Jetpack_Options::get_option( 'safe_mode_confirmed', false ) );
 		$this->assertTrue( Jetpack_Options::get_option( 'migrate_for_idc' ) );
 	}
 
@@ -269,6 +293,40 @@ class REST_Endpoints_Test extends TestCase {
 	}
 
 	/**
+	 * A connected site starts fresh only while in Safe Mode, so a screen left open, e.g. in another tab, can't disconnect it.
+	 *
+	 * @dataProvider provide_connected_safe_mode_states
+	 *
+	 * @param bool     $in_safe_mode    Whether the site is in Safe Mode.
+	 * @param int      $expected_status HTTP status the endpoint returns.
+	 * @param int|null $expected_code   Error code the endpoint returns, or null on success.
+	 */
+	#[DataProvider( 'provide_connected_safe_mode_states' )]
+	public function test_start_fresh_on_a_connected_site( $in_safe_mode, $expected_status, $expected_code ) {
+		Jetpack_Options::update_option( 'blog_token', 'new.blogtoken' );
+		Jetpack_Options::update_option( 'id', 42 );
+		$this->reset_connection_status();
+		add_filter( 'jetpack_is_in_safe_mode', $in_safe_mode ? '__return_true' : '__return_false' );
+
+		$response = $this->dispatch_start_fresh( array( $this, 'intercept_register_request' ) );
+
+		$this->assertSame( $expected_status, $response->get_status() );
+		$this->assertSame( $expected_code, $response->get_data()['code'] ?? null );
+	}
+
+	/**
+	 * Whether a connected site is in Safe Mode, and what start-fresh returns.
+	 *
+	 * @return array
+	 */
+	public static function provide_connected_safe_mode_states() {
+		return array(
+			'in Safe Mode'     => array( true, 200, null ),
+			'not in Safe Mode' => array( false, 409, 'start_fresh_not_in_safe_mode' ),
+		);
+	}
+
+	/**
 	 * Registration failures whose error data is empty, or the HTTP code rather than an array.
 	 *
 	 * @return array
@@ -352,6 +410,7 @@ class REST_Endpoints_Test extends TestCase {
 	#[DataProvider( 'provide_already_applied_actions' )]
 	public function test_action_already_applied_succeeds( $route, $option ) {
 		Jetpack_Options::update_option( $option, true );
+		add_filter( 'jetpack_is_in_safe_mode', '__return_true' );
 
 		$user = wp_get_current_user();
 		$user->add_cap( 'jetpack_disconnect' );
@@ -623,31 +682,15 @@ class REST_Endpoints_Test extends TestCase {
 
 		$_SERVER['REQUEST_METHOD'] = 'POST';
 
-		$_GET['_for']      = 'jetpack';
-		$_GET['token']     = $token;
-		$_GET['timestamp'] = $timestamp;
-		$_GET['nonce']     = $nonce;
-		$_GET['body-hash'] = $body_hash;
-		$_GET['signature'] = base64_encode(
-			hash_hmac(
-				'sha1',
-				implode(
-					"\n",
-					$data  = array(
-						$token,
-						$timestamp,
-						$nonce,
-						$body_hash,
-						'POST',
-						'anything.example',
-						'80',
-						'',
-					)
-				) . "\n",
-				'blogtoken',
-				true
-			)
-		);
+		$_GET['_for']            = 'jetpack';
+		$_GET['token']           = $token;
+		$_GET['timestamp']       = $timestamp;
+		$_GET['nonce']           = $nonce;
+		$_GET['body-hash']       = $body_hash;
+		$_SERVER['HTTP_HOST']    = 'anything.example';
+		$_SERVER['REQUEST_URI']  = '/?' . http_build_query( array_diff_key( $_GET, array( 'signature' => true ) ) );
+		$_GET['signature']       = ( new \Jetpack_Signature( strtok( $_GET['token'], ':' ) . '.blogtoken', 0 ) )->sign_request( $_GET['token'], (int) $_GET['timestamp'], $_GET['nonce'], $_GET['body-hash'], 'POST', 'http://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'], null, false );
+		$_SERVER['REQUEST_URI'] .= '&signature=' . rawurlencode( $_GET['signature'] );
 
 		Connection_Rest_Authentication::init()->wp_rest_authenticate( false );
 	}

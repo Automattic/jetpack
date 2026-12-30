@@ -1,0 +1,4 @@
+Significance: patch
+Type: removed
+
+Admin bar: Remove the "Free domain" upsell chip experiment, and show the free-to-paid and monthly-to-annual sidebar notices to everyone again.

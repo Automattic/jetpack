@@ -2,63 +2,61 @@
  * Internal dependencies
  */
 import { fetchReportProducts } from '../../api/report-products-fetch';
+import { safeParseFloat, safeParseInt } from '../../utils/parsing';
+import type { ReportMeta } from '../../fetch-report';
 import type { Override } from '../../utils/types';
 
 type ReportProductsResponse = Awaited< ReturnType< typeof fetchReportProducts > >;
 
-type RawProductsReportDataItem = ReportProductsResponse[ 'data' ][ number ];
-type RawProductsReportSummary = ReportProductsResponse[ 'summary' ];
+// The summary and the rows share `total_quantity`.
+const COUNT_FIELDS = [
+	'orders_count',
+	'product_id',
+	'total_orders',
+	'total_products',
+	'total_quantity',
+] as const;
+const AMOUNT_FIELDS = [ 'product_net_revenue', 'total_revenue' ] as const;
 
-type SanitizedProductsItem = Override<
-	RawProductsReportDataItem,
-	{
-		product_id: number;
-		orders_count: number;
-		product_net_revenue: number;
-		total_quantity: number;
-	}
+type ProductsField = ( typeof COUNT_FIELDS )[ number ] | ( typeof AMOUNT_FIELDS )[ number ];
+
+/** A field the serving source does not produce stays absent, so it never reads as 0. */
+type Sanitized< TRow > = Override<
+	TRow,
+	{ [ Field in keyof TRow as Field extends ProductsField ? Field : never ]: number }
 >;
 
-type SanitizedProductsSummary = Override<
-	RawProductsReportSummary,
-	{
-		total_orders: number;
-		total_products: number;
-		total_quantity: number;
-		total_revenue: number;
+function sanitizeProductsRow< TRow extends object >( row: TRow ): Sanitized< TRow > {
+	const raw = row as Partial< Record< ProductsField, string > >;
+	const figures: Partial< Record< ProductsField, number > > = {};
+
+	for ( const field of COUNT_FIELDS ) {
+		if ( raw[ field ] !== undefined ) {
+			figures[ field ] = safeParseInt( raw[ field ] );
+		}
 	}
->;
+	for ( const field of AMOUNT_FIELDS ) {
+		if ( raw[ field ] !== undefined ) {
+			figures[ field ] = safeParseFloat( raw[ field ] );
+		}
+	}
 
-function sanitizeProductItem( item: RawProductsReportDataItem ): SanitizedProductsItem {
-	return {
-		...item,
-		product_id: parseInt( item.product_id, 10 ),
-		orders_count: parseInt( item.orders_count, 10 ),
-		product_net_revenue: parseFloat( item.product_net_revenue ),
-		total_quantity: parseInt( item.total_quantity, 10 ),
-	};
-}
-
-function sanitizeProductSummary( summary: RawProductsReportSummary ): SanitizedProductsSummary {
-	return {
-		...summary,
-		total_orders: parseInt( summary.total_orders, 10 ),
-		total_products: parseInt( summary.total_products, 10 ),
-		total_quantity: parseInt( summary.total_quantity, 10 ),
-		total_revenue: parseFloat( summary.total_revenue ),
-	};
+	// Every figure the raw row carries is replaced by its parsed value.
+	return { ...row, ...figures } as Sanitized< TRow >;
 }
 
 type SanitizedProductsResponse = {
-	summary: SanitizedProductsSummary;
-	data: SanitizedProductsItem[];
+	summary: Sanitized< ReportProductsResponse[ 'summary' ] >;
+	data: Sanitized< ReportProductsResponse[ 'data' ][ number ] >[];
+	meta?: ReportMeta;
 };
 
 export const sanitizeReportProductsResponse = (
 	response: ReportProductsResponse
 ): SanitizedProductsResponse => {
 	return {
-		summary: sanitizeProductSummary( response.summary ),
-		data: ( response.data || [] ).map( sanitizeProductItem ),
+		summary: sanitizeProductsRow( response.summary ),
+		data: ( response.data || [] ).map( item => sanitizeProductsRow( item ) ),
+		meta: response.meta,
 	};
 };

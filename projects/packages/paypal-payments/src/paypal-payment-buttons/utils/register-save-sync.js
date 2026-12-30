@@ -14,8 +14,14 @@ import { addAction, addFilter } from '@wordpress/hooks';
 import { __, sprintf } from '@wordpress/i18n';
 import metadata from '../block.json';
 import { API_BASE } from './api-base';
-import { syncBlocksBeforeSave } from './sync-on-save';
+import {
+	isLegacyBlock,
+	isReadyForPayPal,
+	notSavedMessage,
+	syncBlocksBeforeSave,
+} from './sync-on-save';
 import { toast } from './toast';
+import { isForbidden } from './validation';
 
 // Successful post saves other than autosaves.
 let postSaves = 0;
@@ -59,7 +65,8 @@ export function forgetPostSaves() {
 }
 
 /**
- * Every PayPal block in the post, inner blocks included.
+ * Every PayPal block in the post, inner blocks included. Paste-code blocks are left
+ * out, since the merchant builds those buttons on PayPal.com.
  *
  * @return {Array} Blocks with clientId and attributes.
  */
@@ -69,20 +76,7 @@ function payPalBlocks() {
 	return store
 		.getClientIdsWithDescendants()
 		.map( clientId => store.getBlock( clientId ) )
-		.filter( block => block?.name === metadata.name );
-}
-
-/**
- * The site's PayPal connection.
- *
- * @return {Promise<?Object>} The `/connection` response, or null if the request fails.
- */
-async function isConnected() {
-	try {
-		return await apiFetch( { path: `${ API_BASE }/connection` } );
-	} catch {
-		return null;
-	}
+		.filter( block => block?.name === metadata.name && ! isLegacyBlock( block.attributes ) );
 }
 
 const CREATED_MESSAGE = __( 'Payment button successfully created.', 'jetpack-paypal-payments' );
@@ -187,7 +181,21 @@ export function registerSaveSync( isEnabled ) {
 				return edits;
 			}
 
-			const connection = await isConnected();
+			let connection;
+			try {
+				connection = await apiFetch( { path: `${ API_BASE }/connection` } );
+			} catch ( err ) {
+				// Only PayPal managers sync. Anyone else gets a 403 and saves without it.
+				if ( isForbidden( err ) ) {
+					return edits;
+				}
+				// Nothing was sent to PayPal.
+				const { reportError } = syncDeps();
+				blocks
+					.filter( block => isReadyForPayPal( block.attributes ) )
+					.forEach( block => reportError( block, notSavedMessage( block.attributes, err ) ) );
+				return edits;
+			}
 
 			if ( ! connection?.connected ) {
 				return edits;

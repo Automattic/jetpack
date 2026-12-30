@@ -42,3 +42,41 @@
 	color: var(--wpds-color-foreground-interactive-brand);
 	text-decoration: underline;
 }
+
+/* DataViews holds every column at 15ch, more than a number needs, and the
+ * title pays for it on a phone. Remove with WordPress/gutenberg#87226. */
+.root :global(.dataviews-view-table tbody .dataviews-view-table__cell-content-wrapper.dataviews-view-table__cell-align-end) {
+	min-inline-size: 0;
+}
+
+/* DataViews holds the title column at 15ch too, which a phone cannot
+ * afford once the numbers give way. Remove with WordPress/gutenberg#87408. */
+.root :global(.dataviews-view-table tbody .dataviews-view-table__primary-column-content:not(.dataviews-column-primary__media)),
+.root :global(.dataviews-view-table tbody .dataviews-view-table__primary-column-content .dataviews-view-table__cell-content-wrapper:not(.dataviews-column-primary__media)) {
+	min-inline-size: 8ch;
+}
+
+/* Temporary: Gutenberg #86829 fade cells land via wp-editor beside our
+ * inlined DataViews 22.0.0 CSS — lateral gutters and a double row stroke.
+ * Remove with UNI-1234 once the monorepo ships dataviews ≥ 22.2.0. */
+.root :global(.dataviews-view-table tr)::before,
+.root :global(.dataviews-view-table tr)::after {
+	content: none;
+	display: none;
+}
+
+.root :global(.dataviews-view-table tbody tr > *) {
+	background-image: none;
+}
+
+.root :global(.dataviews-view-table tbody tr) {
+	border-top-color: var(--wpds-color-stroke-surface-neutral-weak);
+}
+
+.root :global(.dataviews-view-table tr > :first-child) {
+	padding-inline-start: var(--wpds-dimension-padding-2xl);
+}
+
+.root :global(.dataviews-view-table tr > :last-child) {
+	padding-inline-end: var(--wpds-dimension-padding-2xl);
+}

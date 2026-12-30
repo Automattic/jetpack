@@ -17,6 +17,12 @@
 	}
 }
 
+// The notes panel draws a full-width top border; drop the last field's inset
+// one so the two don't stack into a double line.
+.jp-forms__inbox-response-data:has(+ .jp-forms__feedback-comments) .jp-forms__field-preview:last-child {
+	border-block-end: none;
+}
+
 .jp-forms__feedback-comments-heading {
 	font-size: 16px;
 	font-weight: 600;

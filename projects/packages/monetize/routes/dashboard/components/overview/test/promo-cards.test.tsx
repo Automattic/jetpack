@@ -30,6 +30,8 @@ const base: OverviewState = {
 	isWordAdsActive: false,
 	hasSimplePayments: true,
 	upgradeCommission: 0.02,
+	feeUpgradeUrl: '',
+	isWpcomStaging: false,
 };
 
 /**
@@ -151,8 +153,16 @@ describe( 'PromoCards', () => {
 			'href',
 			'https://example.com/upgrade'
 		);
-		expect(
-			screen.getByText( 'Available with Jetpack Creator, or a bundled plan.' )
-		).toBeVisible();
+		expect( screen.getByText( 'Available with Jetpack Pro and other paid plans.' ) ).toBeVisible();
+	} );
+
+	it( 'explains which plans unlock full posts on the subscriber-only content card', async () => {
+		setup();
+
+		await expect(
+			screen.findByText(
+				'Use the Paid Content block to restrict parts of a post or page with any payment plan. Only paid newsletter tiers unlock full posts.'
+			)
+		).resolves.toBeVisible();
 	} );
 } );

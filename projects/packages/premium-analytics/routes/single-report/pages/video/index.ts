@@ -7,14 +7,14 @@ import { __ } from '@wordpress/i18n';
  */
 import { useVideoSummary } from './use-video-summary';
 import { videoHeaderSlots } from './video-header-slots';
-import type { SingleReportAdapter } from '../adapter';
 import type { VideoSummary } from './use-video-summary';
+import type { ReportPageAdapter } from '../../../components';
 
 /**
  * The video page: the VideoPress attachment's title, poster and upload date, from the
  * single-video Stats report.
  */
-export const videoAdapter: SingleReportAdapter< VideoSummary > = {
+export const videoAdapter: ReportPageAdapter< VideoSummary > = {
 	useSummary: useVideoSummary,
 	untitledTitle: () => __( 'Untitled video', 'jetpack-premium-analytics-pkg' ),
 	headerSlots: videoHeaderSlots,

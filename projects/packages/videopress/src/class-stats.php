@@ -38,9 +38,8 @@ class Stats {
 			return $result;
 		}
 
-		$response      = $result['http_response'];
-		$response_code = $response->get_status();
-		$response_body = json_decode( $response->get_data(), true );
+		$response_code = (int) wp_remote_retrieve_response_code( $result );
+		$response_body = json_decode( wp_remote_retrieve_body( $result ), true );
 
 		if ( 200 !== $response_code ) {
 			return new WP_Error(

@@ -11,6 +11,7 @@ use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Status\Cache;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 require_once __DIR__ . '/../../src/class-open-state-store.php';
 
@@ -49,6 +50,7 @@ class Open_State_Store_Test extends \WorDBless\BaseTestCase {
 	 */
 	public function tear_down() {
 		delete_transient( 'agents_manager_open_state_' . $this->user_id );
+		remove_all_filters( 'pre_http_request' );
 		wp_set_current_user( 0 );
 		Cache::clear();
 		Constants::clear_constants();
@@ -69,13 +71,117 @@ class Open_State_Store_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * Mock a user connection by seeding the connection tokens.
+	 * Mock a user connection by seeding the connection tokens and the wpcom API base.
 	 *
 	 * @param int $user_id User ID.
 	 */
 	private function connect_user( int $user_id ) {
 		\Jetpack_Options::update_option( 'user_tokens', array( $user_id => 'test.token.' . $user_id ) );
 		\Jetpack_Options::update_option( 'id', 12345 );
+		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
+	}
+
+	/**
+	 * Tests that fetch() and update() return a failed or malformed wpcom response as an error, so it
+	 * never reads as the default state, and keep the cached state.
+	 *
+	 * @dataProvider provide_failed_responses
+	 *
+	 * @param array|\WP_Error $response The wpcom response.
+	 */
+	#[DataProvider( 'provide_failed_responses' )]
+	public function test_a_failed_response_returns_an_error( $response ) {
+		wp_set_current_user( $this->user_id );
+		$this->connect_user( $this->user_id );
+		$this->cache( array( 'agents_manager_open' => true ) );
+		add_filter( 'pre_http_request', fn() => $response );
+
+		$this->assertInstanceOf( \WP_Error::class, Open_State_Store::fetch() );
+		$this->assertInstanceOf( \WP_Error::class, Open_State_Store::update( array( 'agents_manager_open' => false ) ) );
+		$this->assertSame(
+			array(
+				'agents_manager_open'      => true,
+				'agents_manager_docked'    => false,
+				'agents_manager_minimized' => false,
+			),
+			Open_State_Store::get_cached()
+		);
+	}
+
+	/**
+	 * Failed wpcom responses.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_failed_responses() {
+		return array(
+			'request error' => array( new \WP_Error( 'http_request_failed' ) ),
+			'HTTP error'    => array(
+				array(
+					'response' => array( 'code' => 500 ),
+					'body'     => '{"code":"error"}',
+				),
+			),
+			'malformed'     => array(
+				array(
+					'response' => array( 'code' => 200 ),
+					'body'     => 'not json',
+				),
+			),
+		);
+	}
+
+	/**
+	 * Tests that fetch() returns and caches the state from a successful response, including the user's
+	 * choice to turn off the WebMCP site tools, which are on when it's not set.
+	 *
+	 * @dataProvider provide_webmcp_preferences
+	 *
+	 * @param string $body            The wpcom response body.
+	 * @param bool   $webmcp_disabled Whether the WebMCP site tools are off.
+	 */
+	#[DataProvider( 'provide_webmcp_preferences' )]
+	public function test_fetch_returns_and_caches_the_state( string $body, bool $webmcp_disabled ) {
+		wp_set_current_user( $this->user_id );
+		$this->connect_user( $this->user_id );
+		add_filter(
+			'pre_http_request',
+			fn() => array(
+				'response' => array( 'code' => 200 ),
+				'body'     => $body,
+			)
+		);
+
+		$this->assertSame(
+			array(
+				'agents_manager_open'              => true,
+				'agents_manager_docked'            => false,
+				'agents_manager_minimized'         => false,
+				'agents_manager_floating_position' => 'right',
+				'agents-manager-webmcp-disabled'   => $webmcp_disabled,
+			),
+			Open_State_Store::fetch()
+		);
+		$this->assertSame(
+			array(
+				'agents_manager_open'      => true,
+				'agents_manager_docked'    => false,
+				'agents_manager_minimized' => false,
+			),
+			Open_State_Store::get_cached()
+		);
+	}
+
+	/**
+	 * Successful wpcom responses, with and without the WebMCP site tools setting.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_webmcp_preferences() {
+		return array(
+			'turned off' => array( '{"agents_manager_open":true,"agents-manager-webmcp-disabled":true}', true ),
+			'not set'    => array( '{"agents_manager_open":true}', false ),
+		);
 	}
 
 	/**

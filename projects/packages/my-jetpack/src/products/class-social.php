@@ -10,7 +10,6 @@ namespace Automattic\Jetpack\My_Jetpack\Products;
 use Automattic\Jetpack\My_Jetpack\Hybrid_Product;
 use Automattic\Jetpack\My_Jetpack\Products;
 use Automattic\Jetpack\My_Jetpack\Wpcom_Products;
-use Automattic\Jetpack\Status\Host;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit( 0 );
@@ -197,25 +196,6 @@ class Social extends Hybrid_Product {
 			'jetpack_social_advanced_monthly',
 			'jetpack_social_advanced_bi_yearly',
 		);
-	}
-
-	/**
-	 * Checks whether the current plan (or purchases) of the site already supports the product
-	 *
-	 * @return boolean
-	 */
-	public static function has_paid_plan_for_product() {
-		if ( parent::has_paid_plan_for_product() ) {
-			return true;
-		}
-
-		// For atomic sites, do a feature check to see if the republicize feature is available
-		// This feature is available by default on all Jetpack sites
-		if ( ( new Host() )->is_woa_site() && static::does_site_have_feature( 'republicize' ) ) {
-			return true;
-		}
-
-		return false;
 	}
 
 	/**

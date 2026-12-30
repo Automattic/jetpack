@@ -462,3 +462,26 @@ describe( 'DatePeriodDropdown attention', () => {
 		);
 	} );
 } );
+
+describe( 'DatePeriodDropdown when the calendar crashes', () => {
+	let consoleError: jest.SpyInstance;
+
+	beforeEach( () => {
+		consoleError = jest.spyOn( console, 'error' ).mockImplementation( () => undefined );
+	} );
+
+	afterEach( () => consoleError.mockRestore() );
+
+	// A zone name this runtime's `Intl` does not know makes the calendar throw as it renders.
+	it( 'keeps the period list and explains the missing calendar', async () => {
+		const user = userEvent.setup();
+		renderDropdown( { timeZone: 'Mars/Olympus' } );
+		await openMenu( user, 'Last 30 days' );
+
+		await user.click( screen.getByRole( 'menuitemradio', { name: 'Custom range' } ) );
+
+		expect( screen.getByRole( 'alert' ) ).toHaveTextContent( /The calendar couldn't be shown/ );
+		expect( screen.getByRole( 'menuitemradio', { name: 'Today' } ) ).toBeInTheDocument();
+		expect( screen.getByRole( 'button', { name: 'Last 30 days' } ) ).toBeInTheDocument();
+	} );
+} );

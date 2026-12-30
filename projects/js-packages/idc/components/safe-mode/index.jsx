@@ -100,16 +100,22 @@ const SafeMode = props => {
 
 			trackAndBumpMCStats( 'confirm_safe_mode' );
 
+			const reload = () => {
+				window.location.href = removeQueryArgs(
+					window.location.href,
+					'jetpack_idc_clear_confirmation',
+					'_wpnonce'
+				);
+			};
+
 			restApi
 				.confirmIDCSafeMode()
-				.then( () => {
-					window.location.href = removeQueryArgs(
-						window.location.href,
-						'jetpack_idc_clear_confirmation',
-						'_wpnonce'
-					);
-				} )
+				.then( reload )
 				.catch( error => {
+					if ( error?.response?.code === 'confirm_safe_mode_not_in_safe_mode' ) {
+						reload();
+						return;
+					}
 					setIsActionInProgress( false );
 					setIsStayingSafe( false );
 					setErrorType( 'safe-mode' );

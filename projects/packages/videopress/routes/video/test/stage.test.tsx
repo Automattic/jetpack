@@ -177,6 +177,12 @@ jest.mock( '../../../src/dashboard/components/video-details/subtitles-card', () 
 	__esModule: true,
 	default: () => <div data-testid="subtitles-card" />,
 } ) );
+// The privacy card's plan-change notice wires the upgrade checkout, which
+// pulls in the connection package. Stage tests don't exercise the notice.
+jest.mock( '../../../src/dashboard/components/free-tier-notice', () => ( {
+	__esModule: true,
+	default: () => null,
+} ) );
 jest.mock( '../../../src/dashboard/components/video-details/privacy-sharing-card', () => {
 	const Component = jest.requireActual(
 		'../../../src/dashboard/components/video-details/privacy-sharing-card'
@@ -349,6 +355,16 @@ describe( 'video stage', () => {
 	 * equivalent and silently invert the narrow-viewport order, so pin that it
 	 * is outside.
 	 */
+	it( 'shows the stats of a saved video', async () => {
+		await renderReadyStage();
+		expect( screen.getByText( 'Stats' ) ).toBeInTheDocument();
+	} );
+
+	it( 'leaves the stats out while the video is still uploading', async () => {
+		await renderUploadingStage();
+		expect( screen.queryByText( 'Stats' ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'queues Save without a video ID and retains it across navigation', async () => {
 		const { result } = renderHook( useUpload, { wrapper: createTestWrapper( mockTestClient ) } );
 		await act( async () => {
@@ -542,7 +558,11 @@ describe( 'video stage', () => {
 				src: 'https://example.com/clip.mp4',
 			} )
 		);
-		await waitFor( () => expect( apiFetch ).toHaveBeenCalledWith( { path: '/wp/v2/media/42' } ) );
+		await waitFor( () =>
+			expect( apiFetch ).toHaveBeenCalledWith( {
+				path: expect.stringMatching( /^\/wp\/v2\/media\/42\?/ ),
+			} )
+		);
 		expect( screen.getByRole( 'status' ) ).toHaveTextContent( 'Preparing video…' );
 		expect( navigate ).not.toHaveBeenCalled();
 		expect( screen.getByLabelText( 'Title' ) ).toBe( title );
@@ -641,7 +661,11 @@ describe( 'video stage', () => {
 				src: 'https://example.com/clip.mp4',
 			} )
 		);
-		await waitFor( () => expect( apiFetch ).toHaveBeenCalledWith( { path: '/wp/v2/media/42' } ) );
+		await waitFor( () =>
+			expect( apiFetch ).toHaveBeenCalledWith( {
+				path: expect.stringMatching( /^\/wp\/v2\/media\/42\?/ ),
+			} )
+		);
 		expect( navigate ).not.toHaveBeenCalled();
 		expect( screen.getByLabelText( 'Title' ) ).toBeEnabled();
 		expect( screen.queryByText( "We couldn't find that video." ) ).not.toBeInTheDocument();
@@ -730,12 +754,15 @@ describe( 'video stage', () => {
 		expect( console ).toHaveErrored();
 	} );
 
-	it( 'renders a missing temporary upload as not found without requesting an attachment', async () => {
-		mockVideoId = 'upload-missing';
-		render( <Stage /> );
-		expect( screen.getByText( "We couldn't find that video." ) ).toBeInTheDocument();
-		expect( apiFetch ).not.toHaveBeenCalled();
-	} );
+	it.each( [ 'upload-missing', '42/..', '42?a=b' ] )(
+		'renders %p as not found without requesting an attachment',
+		async id => {
+			mockVideoId = id;
+			render( <Stage /> );
+			expect( screen.getByText( "We couldn't find that video." ) ).toBeInTheDocument();
+			expect( apiFetch ).not.toHaveBeenCalled();
+		}
+	);
 
 	it( 'keeps the player out of the settings panel', async () => {
 		await renderReadyStage();

@@ -18,6 +18,7 @@ import { MyJetpackRoutes } from '../../../constants';
 import { QUERY_GET_PROTECT_DATA_KEY, REST_API_GET_PROTECT_DATA } from '../../../data/constants';
 import useProduct from '../../../data/products/use-product';
 import useSimpleQuery from '../../../data/use-simple-query';
+import useAdminShellScreenReturn from '../../../hooks/use-admin-shell-screen-return';
 import useAnalytics from '../../../hooks/use-analytics';
 import { useGoBack } from '../../../hooks/use-go-back';
 import useMyJetpackConnection from '../../../hooks/use-my-jetpack-connection';
@@ -63,14 +64,15 @@ export default function ProtectProductPage() {
 	const totalExtensionsChecked = plugins.length + themes.length;
 	const hasPaidPlan = detail?.hasPaidPlanForProduct || false;
 
-	// Track page view
-	useEffect( () => {
+	const recordView = useCallback( () => {
 		recordEvent( 'jetpack_protect_myjetpack_product_page_view', {
 			has_paid_plan: hasPaidPlan,
 			is_connected: isSiteConnected,
 		} );
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [] ); // track only on page load
+	}, [ recordEvent, hasPaidPlan, isSiteConnected ] );
+	// eslint-disable-next-line react-hooks/exhaustive-deps -- Once on mount, as on a page load.
+	useEffect( recordView, [] );
+	useAdminShellScreenReturn( recordView );
 
 	const handleUpgradeClick = useCallback( () => {
 		recordEvent( 'jetpack_protect_upgrade_button', {

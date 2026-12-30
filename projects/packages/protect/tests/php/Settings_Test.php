@@ -62,9 +62,11 @@ class Settings_Test extends BaseTestCase {
 		Constants::clear_constants();
 		remove_all_filters( 'jetpack_get_available_standalone_modules' );
 		remove_all_filters( 'jetpack_active_modules' );
+		remove_all_filters( 'jetpack_protect_dashboard_scan_upgrade_only' );
 		remove_all_filters( 'pre_http_request' );
 		remove_all_filters( 'jetpack_sso_match_by_email' );
 		delete_option( 'jetpack_sso_match_by_email' );
+		delete_option( 'jetpack_protect_vulnerability_checks' );
 		Jetpack_Options::delete_option( array( 'active_modules', 'id', 'blog_token', 'user_tokens' ) );
 		wp_set_current_user( 0 );
 		remove_all_actions( 'rest_api_init' );
@@ -200,6 +202,46 @@ class Settings_Test extends BaseTestCase {
 		$this->assertArrayNotHasKey( 'jetpack_sso_require_two_step', $result );
 	}
 
+	public function test_upgrade_only_hides_checks_and_rejects_a_mixed_patch_before_saving_anything() {
+		add_filter( 'jetpack_protect_dashboard_scan_upgrade_only', '__return_true' );
+		$checks = 'jetpack_protect_vulnerability_checks';
+		update_option( $checks, 1 );
+
+		$result = self::save(
+			array(
+				'protect' => true,
+				$checks   => false,
+			)
+		);
+
+		$this->assertInstanceOf( WP_Error::class, $result );
+		$this->assertSame( 403, $result->get_error_data()['status'] );
+		$this->assertSame( '1', (string) get_option( $checks ) );
+		$this->assertFalse( Settings::get_settings()['protect'] );
+
+		$saved = self::save( array( 'protect' => true ) );
+		$this->assertTrue( $saved['protect'] );
+		$this->assertArrayNotHasKey( $checks, $saved );
+	}
+
+	public function test_scan_upgrade_only_keeps_other_protections_writable() {
+		add_filter( 'jetpack_protect_dashboard_scan_upgrade_only', '__return_true' );
+		$this->available = array( 'protect', 'sso', 'waf' );
+
+		$saved = self::save(
+			array(
+				'protect' => true,
+				'sso'     => true,
+				'waf'     => true,
+			)
+		);
+
+		$this->assertTrue( $saved['protect'] );
+		$this->assertTrue( $saved['sso'] );
+		$this->assertTrue( $saved['waf'] );
+		$this->assertArrayNotHasKey( 'jetpack_protect_vulnerability_checks', $saved );
+	}
+
 	public function test_module_switches_on_and_off() {
 		$on  = self::save( array( 'protect' => true ) );
 		$off = self::save( array( 'protect' => false ) );
@@ -229,6 +271,21 @@ class Settings_Test extends BaseTestCase {
 
 		$this->assertFalse( $result['jetpack_sso_match_by_email'] );
 		$this->assertFalse( Settings::get_settings()['jetpack_sso_match_by_email'] );
+	}
+
+	public function test_daily_vulnerability_check_setting_defaults_to_on_and_persists_changes() {
+		$option   = 'jetpack_protect_vulnerability_checks';
+		$settings = Settings::get_settings();
+
+		$this->assertArrayHasKey( $option, $settings );
+		$this->assertTrue( $settings[ $option ] );
+
+		$this->assertFalse( self::save( array( $option => false ) )[ $option ] );
+		$this->assertSame( '0', (string) get_option( $option ) );
+		$this->assertFalse( Settings::get_settings()[ $option ] );
+
+		$this->assertTrue( self::save( array( $option => true ) )[ $option ] );
+		$this->assertSame( '1', (string) get_option( $option ) );
 	}
 
 	public function test_sso_option_forced_by_a_filter_reports_the_forced_value() {

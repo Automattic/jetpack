@@ -1,7 +1,6 @@
 import { currentUserCan } from '@automattic/jetpack-script-data';
 import {
 	DASHBOARD_PREFERENCES_SCOPE,
-	isPlanDateLimitedSection,
 	orderSections,
 	PeriodChangeSignalProvider,
 	queryClient,
@@ -9,7 +8,13 @@ import {
 } from '@jetpack-premium-analytics/data';
 import { PRESET_CUSTOM } from '@jetpack-premium-analytics/datetime';
 import { StatsErrorBoundary } from '@jetpack-premium-analytics/error-reporting';
-import { Icon, JetpackFooter, Stack, VisuallyHidden } from '@jetpack-premium-analytics/externals';
+import {
+	Icon,
+	JetpackFooter,
+	Spinner,
+	Stack,
+	VisuallyHidden,
+} from '@jetpack-premium-analytics/externals';
 import { jetpack } from '@jetpack-premium-analytics/icons';
 import {
 	DashboardWidgetHostProvider,
@@ -25,19 +30,25 @@ import {
 	PeriodChangeStatus,
 	SectionHeader,
 	SectionTabPanel,
+	SectionTabs,
 	StatsBreadcrumbs,
 } from '@jetpack-premium-analytics/ui';
 import {
 	canSendFeedback,
 	DashboardSectionProvider,
+	PromoCard,
 	StatsOptionsMenu,
 	ResetLayoutAction,
+	TrackingPageProvider,
 	useHostLinkSearch,
+	usePromoSlot,
+	joinLayoutTypes,
 	useTrackCustomize,
+	useTrackEvent,
 	useTrackedDateRangeApply,
+	useTrackView,
 } from '@jetpack-premium-analytics/widgets-toolkit';
 import { Page } from '@wordpress/admin-ui';
-import { Spinner } from '@wordpress/components';
 import { useViewportMatch } from '@wordpress/compose';
 import { useCallback, useEffect, useMemo, useState } from '@wordpress/element';
 import { WidgetDashboard } from '@wordpress/widget-dashboard';
@@ -48,13 +59,12 @@ import {
 	isPremiumAnalyticsInitialSyncFinished,
 	isPremiumAnalyticsSiteConnected,
 } from '../site-readiness';
-import { useStatsDateLimits } from '../use-stats-date-limits';
+import { useDateLimits } from '../use-date-limits';
 import { useWidgetModules } from '../use-widget-modules';
 import { useWidgetModuleResolver, useWidgetTypesWithI18n } from '../widget-module-i18n';
 import {
 	ConnectSection,
 	DashboardNotices,
-	DashboardSections,
 	FeedbackBanner,
 	OnboardingTour,
 	onboardingTourSteps,
@@ -92,6 +102,22 @@ import type { OnboardingFlow } from './hooks/use-onboarding';
 import type { DateRange, YearSurfacePresetId } from '@jetpack-premium-analytics/datetime';
 import type { DashboardWidget } from '@wordpress/widget-dashboard';
 import type { JSX } from 'react';
+
+/**
+ * The promo registered for the end of a section, if any.
+ *
+ * @param {object} props         - The component props.
+ * @param {string} props.section - The section the promo attaches to.
+ * @return {JSX.Element} The promo's slot, empty when none applies.
+ */
+function SectionFooterPromo( { section }: { section: string } ): JSX.Element {
+	const promo = usePromoSlot( 'section-footer', section );
+
+	// Stays mounted when the promo goes: a dismissed card parks focus on this element.
+	return (
+		<div className={ styles.sectionFooterPromo }>{ promo && <PromoCard promo={ promo } /> }</div>
+	);
+}
 
 /**
  * Premium Analytics dashboard page stage component.
@@ -133,8 +159,13 @@ function Dashboard(): JSX.Element {
 	const activeSectionRecord = sections.find( section => section.slug === activeSection );
 	// The order the reader is trying in the Arrange tabs dialog: the tab bar alone follows it.
 	const [ previewOrder, setPreviewOrder ] = useState< string[] >();
-	const tabBarSections = useMemo(
-		() => orderSections( sections, previewOrder ?? [] ),
+	// Keyed by the URL-facing slug the active section state uses, not the namespaced id.
+	const sectionTabs = useMemo(
+		() =>
+			orderSections( sections, previewOrder ?? [] ).map( ( { slug, label } ) => ( {
+				id: slug,
+				label,
+			} ) ),
 		[ sections, previewOrder ]
 	);
 	const arrangeableTabs = useMemo(
@@ -162,9 +193,10 @@ function Dashboard(): JSX.Element {
 	const connectionlessSections = getConnectionlessSectionSlugs();
 	const needsConnection = ( slug: string ) =>
 		! isSiteConnected && ! connectionlessSections.includes( slug );
-	const sectionsAwaitSync = sections.some( section =>
-		isSectionAwaitingSync( section, isSyncFinished )
-	);
+	// Sync needs the connection, so a disconnected site neither watches it nor waits on it.
+	const isAwaitingSync = ( section: ( typeof sections )[ number ] ) =>
+		isSiteConnected && isSectionAwaitingSync( section, isSyncFinished );
+	const sectionsAwaitSync = sections.some( isAwaitingSync );
 	// The sync routes take manage_options; anyone else would only collect 403s.
 	const canRunSync = currentUserCan( 'manage_options' );
 	const {
@@ -193,6 +225,7 @@ function Dashboard(): JSX.Element {
 
 	const resolveWidgetModule = useWidgetModuleResolver( widgetModules );
 
+	const trackEvent = useTrackEvent();
 	const trackCustomize = useTrackCustomize( 'dashboard', activeSection );
 	// Every way into and out of edit mode arrives here: the menu below, the command
 	// palette, an empty layout, and the dashboard's own Cancel and Done.
@@ -232,6 +265,17 @@ function Dashboard(): JSX.Element {
 		}
 	}, [ editMode, canCustomizeSection, onEditChange ] );
 
+	// Recorded with the widgets the tab arrives with, so a tab's view counts its widgets' views.
+	useTrackView(
+		'jetpack_premium_analytics_section_view',
+		hasResolvedSections && isSectionCommitted ? activeSection : null,
+		{
+			surface: 'dashboard',
+			section: activeSection,
+			widget_types: needsConnection( activeSection ) ? '' : joinLayoutTypes( visibleLayout ),
+		}
+	);
+
 	const resetToDefault = useCallback( () => {
 		trackCustomize.reset();
 		// A locked section resets only what it shows, so an upgrade brings back the rest as arranged.
@@ -246,9 +290,9 @@ function Dashboard(): JSX.Element {
 		includeAll: editMode,
 	} );
 
-	const { dateLimits, offersComparison: planOffersComparison } = useStatsDateLimits(
-		isPlanDateLimitedSection( activeSection )
-	);
+	const { dateLimits, offersComparison: limitsOfferComparison } = useDateLimits( {
+		section: activeSection,
+	} );
 
 	useDateWindowNotice();
 	const lockedIntervals = dateLimits?.lockedIntervals;
@@ -269,10 +313,10 @@ function Dashboard(): JSX.Element {
 		isSectionCommitted
 	);
 
-	// Server-driven, like the surface above, and only where the plan has room for one.
+	// Server-driven, like the surface above, and only where the date limits have room for one.
 	const offersComparison =
 		offersDateComparison( dateFilterSurface, activeSectionRecord?.date_filter_options ) &&
-		planOffersComparison;
+		limitsOfferComparison;
 
 	// The tour's anchors, handed in by the elements below once they mount.
 	const [ optionsMenuFrame, setOptionsMenuFrame ] = useState< HTMLDivElement | null >( null );
@@ -587,10 +631,11 @@ function Dashboard(): JSX.Element {
 								}
 								className={ clsx( styles.dashboard, hasTightHeader && styles.tightHeader ) }
 							>
-								<DashboardSections
-									sections={ tabBarSections }
+								<SectionTabs
+									tabs={ sectionTabs }
 									value={ activeSection }
 									onChange={ setActiveSection }
+									rootClassName={ styles.sections }
 									tabListRef={ setTabListFrame }
 								>
 									{ sections.map( section => (
@@ -616,7 +661,7 @@ function Dashboard(): JSX.Element {
 											isSectionCommitted &&
 											! needsConnection( section.slug ) ? (
 												<DashboardSectionProvider section={ section.slug }>
-													<div className={ styles.body }>
+													<div className={ styles.body } data-testid="section-body">
 														<RefreshFailureNotice />
 														{ ! editMode && isSiteConnected && <DashboardNotices /> }
 
@@ -632,8 +677,7 @@ function Dashboard(): JSX.Element {
 															}
 														/>
 
-														{ isSectionAwaitingSync( section, isSyncFinished ) &&
-														! isSyncComplete ? (
+														{ isAwaitingSync( section ) && ! isSyncComplete ? (
 															<SectionSyncNotice
 																canRunSync={ canRunSync }
 																percentage={ syncStatus?.percentage ?? 0 }
@@ -647,9 +691,18 @@ function Dashboard(): JSX.Element {
 
 														{ ! isSectionLocked && <WidgetDashboard.NoWidgetsState /> }
 														<div ref={ setWidgetsFrame }>
-															<WidgetDashboard.Widgets className={ styles.widgets } />
+															<TrackingPageProvider
+																surface="dashboard"
+																section={ section.slug }
+																record={ trackEvent }
+															>
+																<WidgetDashboard.Widgets className={ styles.widgets } />
+															</TrackingPageProvider>
 														</div>
 														{ isSectionLocked && <LockedSection section={ section.slug } /> }
+														{ ! editMode && ! isSectionLocked && (
+															<SectionFooterPromo section={ section.slug } />
+														) }
 													</div>
 												</DashboardSectionProvider>
 											) : null }
@@ -657,7 +710,7 @@ function Dashboard(): JSX.Element {
 									) ) }
 
 									<JetpackFooter />
-								</DashboardSections>
+								</SectionTabs>
 
 								<WidgetDashboard.Commands />
 

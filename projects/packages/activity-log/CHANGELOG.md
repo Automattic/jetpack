@@ -5,6 +5,51 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.18] - 2026-12-28
+### Fixed
+- Hide "Restore backup" on WordPress.com plans without self-serve backups. [#56574]
+
+## [0.7.17] - 2026-12-21
+### Changed
+- Update dependencies.
+
+## [0.7.16] - 2026-12-17
+### Changed
+- Update dependencies. [#56346]
+
+## [0.7.15] - 2026-12-17
+### Changed
+- Update dependencies. [#56335]
+
+## [0.7.14] - 2026-12-16
+### Changed
+- Update package dependencies. [#55217]
+
+## [0.7.13] - 2026-12-10
+### Changed
+- Update dependencies.
+
+## [0.7.12] - 2026-12-10
+### Changed
+- Internal updates.
+
+## [0.7.11] - 2026-12-10
+### Fixed
+- Explain why search, filters and the date picker are locked on the free plan. [#55956]
+- Fix a loop that could flood the database with writes when the standalone default switches the module on. [#54756]
+
+## [0.7.10] - 2026-12-07
+### Changed
+- Update package dependencies. [#55619] [#55621]
+
+## [0.7.9] - 2026-12-01
+### Changed
+- Internal updates.
+
+## [0.7.8] - 2026-11-30
+### Changed
+- Internal updates.
+
 ## [0.7.7] - 2026-11-23
 ### Changed
 - Declare the Activity Log module on the sidebar item, so the admin shell can tell when it is switched off. [#55003]
@@ -246,6 +291,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Initial release.
 
+[0.7.18]: https://github.com/Automattic/jetpack-activity-log/compare/v0.7.17...v0.7.18
+[0.7.17]: https://github.com/Automattic/jetpack-activity-log/compare/v0.7.16...v0.7.17
+[0.7.16]: https://github.com/Automattic/jetpack-activity-log/compare/v0.7.15...v0.7.16
+[0.7.15]: https://github.com/Automattic/jetpack-activity-log/compare/v0.7.14...v0.7.15
+[0.7.14]: https://github.com/Automattic/jetpack-activity-log/compare/v0.7.13...v0.7.14
+[0.7.13]: https://github.com/Automattic/jetpack-activity-log/compare/v0.7.12...v0.7.13
+[0.7.12]: https://github.com/Automattic/jetpack-activity-log/compare/v0.7.11...v0.7.12
+[0.7.11]: https://github.com/Automattic/jetpack-activity-log/compare/v0.7.10...v0.7.11
+[0.7.10]: https://github.com/Automattic/jetpack-activity-log/compare/v0.7.9...v0.7.10
+[0.7.9]: https://github.com/Automattic/jetpack-activity-log/compare/v0.7.8...v0.7.9
+[0.7.8]: https://github.com/Automattic/jetpack-activity-log/compare/v0.7.7...v0.7.8
 [0.7.7]: https://github.com/Automattic/jetpack-activity-log/compare/v0.7.6...v0.7.7
 [0.7.6]: https://github.com/Automattic/jetpack-activity-log/compare/v0.7.5...v0.7.6
 [0.7.5]: https://github.com/Automattic/jetpack-activity-log/compare/v0.7.4...v0.7.5

@@ -11,7 +11,7 @@ import { addQueryArgs } from '@wordpress/url';
 import { useCallback } from 'react';
 import { config } from '../../config';
 import { useAnalytics } from '../../hooks/use-analytics';
-import illustrationUrl from './activity-logs-callout-illustration';
+import illustrationUrl from './activity-logs-callout-illustration.svg';
 // Stylesheet is `@use`d from `src/js/style.scss` so the rules ride the
 // main entry chunk instead of relying on a side-effect JS import.
 

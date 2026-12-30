@@ -32,6 +32,8 @@ npm-debug.log
 phpcs.xml
 .phpunit.cache
 .phpunit.result.cache
+# Build-cache manifests written by `jetpack build`.
+**/.cache/jetpack-cli-build/
 
 ## Things for Docker compose
 /tools/docker/data/*
@@ -64,6 +66,9 @@ phpcs.xml
 
 # Cursor / Playwright MCP local logs and snapshots
 .playwright-mcp/
+
+# Stylelint hack
+/.stylelintignore.built
 
 .pnpm-debug.log
 .pnpm-error.log

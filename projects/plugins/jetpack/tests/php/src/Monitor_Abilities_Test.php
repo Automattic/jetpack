@@ -10,6 +10,7 @@ use Automattic\Jetpack\WP_Abilities\Registrar;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
+require_once JETPACK__PLUGIN_DIR . 'modules/monitor/abilities/class-monitor-abilities.php';
 require_once __DIR__ . '/class-monitor-abilities-test-stub.php';
 
 /**
@@ -72,10 +73,8 @@ class Monitor_Abilities_Test extends WP_UnitTestCase {
 
 		// Unregister anything this test left behind so the singleton registry stays clean
 		// between tests (the WP Abilities Registry persists across tests within a process).
-		if ( function_exists( 'wp_unregister_ability' ) ) {
-			foreach ( array_keys( Monitor_Abilities::get_abilities() ) as $slug ) {
-				wp_unregister_ability( $slug );
-			}
+		foreach ( array_keys( Monitor_Abilities::get_abilities() ) as $slug ) {
+			wp_unregister_ability( $slug );
 		}
 		// Note: we intentionally do NOT unregister the category here — Monitor
 		// abilities live under the WordPress core `site` category, which this
@@ -104,11 +103,7 @@ class Monitor_Abilities_Test extends WP_UnitTestCase {
 		// permitted) and guarded so a re-fire — or a build where core already
 		// registered it — does not trigger an "already registered" notice.
 		$ensure_site_category = static function () {
-			if (
-				function_exists( 'wp_has_ability_category' )
-				&& function_exists( 'wp_register_ability_category' )
-				&& ! wp_has_ability_category( 'site' )
-			) {
+			if ( ! wp_has_ability_category( 'site' ) ) {
 				wp_register_ability_category(
 					'site',
 					array(
@@ -140,10 +135,6 @@ class Monitor_Abilities_Test extends WP_UnitTestCase {
 	public function test_register_category_is_a_noop() {
 		// The `site` category is owned by WordPress core; this registrar must
 		// not register a plugin-scoped category of its own.
-		if ( ! function_exists( 'wp_has_ability_category' ) ) {
-			$this->markTestSkipped( 'Abilities API not available in this WP version.' );
-		}
-
 		add_action( Registrar::CATEGORIES_INIT_ACTION, array( Monitor_Abilities::class, 'register_category' ) );
 		do_action( Registrar::CATEGORIES_INIT_ACTION );
 
@@ -254,10 +245,6 @@ class Monitor_Abilities_Test extends WP_UnitTestCase {
 	}
 
 	public function test_register_abilities_registers_every_slug() {
-		if ( ! function_exists( 'wp_get_abilities' ) || ! function_exists( 'wp_register_ability' ) ) {
-			$this->markTestSkipped( 'Abilities API not available in this WP version.' );
-		}
-
 		$this->fire_abilities_lifecycle();
 
 		$registered_slugs = array();
@@ -274,10 +261,6 @@ class Monitor_Abilities_Test extends WP_UnitTestCase {
 	}
 
 	public function test_per_ability_allow_list_filter_is_respected() {
-		if ( ! function_exists( 'wp_get_ability' ) || ! function_exists( 'wp_register_ability' ) ) {
-			$this->markTestSkipped( 'Abilities API not available in this WP version.' );
-		}
-
 		add_filter(
 			'jetpack_wp_abilities_should_register',
 			static function ( $enabled, $type, $slug ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable -- Filter signature requires this parameter even when we don't branch on it.
@@ -304,10 +287,6 @@ class Monitor_Abilities_Test extends WP_UnitTestCase {
 	}
 
 	public function test_register_abilities_auto_injects_category() {
-		if ( ! function_exists( 'wp_get_ability' ) || ! function_exists( 'wp_register_ability' ) ) {
-			$this->markTestSkipped( 'Abilities API not available in this WP version.' );
-		}
-
 		$this->fire_abilities_lifecycle();
 
 		foreach ( array_keys( Monitor_Abilities::get_abilities() ) as $slug ) {
@@ -382,6 +361,19 @@ class Monitor_Abilities_Test extends WP_UnitTestCase {
 		wp_set_current_user( $this->admin_id );
 
 		$result = Monitor_Abilities::get_monitor_status();
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'jetpack_monitor_module_inactive', $result->get_error_code() );
+	}
+
+	/**
+	 * A call without input reaches the callback (its module check) instead of failing input validation.
+	 */
+	public function test_get_monitor_status_runs_without_input() {
+		wp_set_current_user( $this->admin_id );
+		$this->fire_abilities_lifecycle();
+
+		$result = wp_get_ability( 'jetpack-monitor/get-monitor-status' )->execute();
 
 		$this->assertInstanceOf( \WP_Error::class, $result );
 		$this->assertSame( 'jetpack_monitor_module_inactive', $result->get_error_code() );
@@ -551,9 +543,7 @@ class Monitor_Abilities_Test extends WP_UnitTestCase {
 
 	/**
 	 * Happy-path: module active, user connected, both remote reads succeed.
-	 * The returned shape is the documented four-key contract with no nulls
-	 * except the (legitimate) `last_status_change=null` "no transition recorded
-	 * yet" signal.
+	 * The returned shape matches the output schema key for key.
 	 */
 	public function test_get_monitor_status_returns_full_shape_on_success() {
 		wp_set_current_user( $this->admin_id );
@@ -571,11 +561,17 @@ class Monitor_Abilities_Test extends WP_UnitTestCase {
 
 		$result = Monitor_Abilities_Test_Stub::get_monitor_status();
 
-		$this->assertIsArray( $result );
-		$this->assertTrue( $result['module_active'] );
-		$this->assertTrue( $result['user_connected'] );
-		$this->assertTrue( $result['notifications_enabled'] );
-		$this->assertSame( '2024-01-15 12:34:56', $result['last_status_change'] );
+		$this->assertSame(
+			array(
+				'notifications_enabled' => true,
+				'last_status_change'    => '2024-01-15 12:34:56',
+			),
+			$result
+		);
+		$this->assertSame(
+			array_keys( Monitor_Abilities::get_abilities()['jetpack-monitor/get-monitor-status']['output_schema']['properties'] ),
+			array_keys( $result )
+		);
 	}
 
 	/**
@@ -670,10 +666,6 @@ class Monitor_Abilities_Test extends WP_UnitTestCase {
 	 * module-management ability category, not here.
 	 */
 	public function test_abilities_are_not_registered_when_monitor_module_is_inactive() {
-		if ( ! function_exists( 'wp_get_abilities' ) ) {
-			$this->markTestSkipped( 'Abilities API not available in this WP version.' );
-		}
-
 		// Do NOT fire the lifecycle or call init() — this mirrors the real
 		// bootstrap path when monitor.php has not been included by Jetpack.
 		$registered_slugs = array();

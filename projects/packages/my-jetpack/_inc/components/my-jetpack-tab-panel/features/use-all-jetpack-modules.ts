@@ -4,7 +4,6 @@ import { useMemo } from 'react';
 import { useAllProducts } from '../../../data/products/use-all-products';
 import { isOfflineFeatures } from '../../../data/utils/offline-features';
 import { MyJetpackModule, JetpackModuleSlug } from '../../../types';
-import { getProductModules } from './mappings';
 import { useMainFeatures } from './use-main-features';
 
 const NO_MODULES: Record< string, MyJetpackModule > = {};
@@ -14,37 +13,29 @@ const offlineModuleSnapshots = new WeakMap<
 >();
 
 /**
- * Drop the forced-on override that a product's own standalone plugin causes.
+ * Drop the forced-on override that the Jetpack VideoPress plugin causes.
  *
- * VideoPress's plugin forces its module on through `jetpack_active_modules`, which reads the
- * same as a host pinning it; the plugin is the real switch, so it keeps its usual control.
+ * It is the only plugin that forces its own module on, so the plugin is the real switch and the
+ * module is flagged `forcedOnByPlugin`; any other forced-on override comes from a host.
  *
  * @param modules  - Modules keyed by slug, as the modules store returns them.
  * @param products - Products keyed by slug.
- * @return The modules, with those overrides cleared.
+ * @return The modules, with that override cleared.
  */
 export function withoutPluginForcedOverrides(
 	modules: Record< string, MyJetpackModule >,
 	products: Record< string, { standalonePluginInfo?: { isStandaloneActive: boolean } } > | undefined
 ): Record< string, MyJetpackModule > {
-	if ( ! modules || ! products ) {
+	const videopress = modules?.videopress;
+
+	if (
+		videopress?.override !== 'active' ||
+		! products?.videopress?.standalonePluginInfo?.isStandaloneActive
+	) {
 		return modules;
 	}
 
-	const productModules = getProductModules();
-	let normalized = modules;
-
-	for ( const [ slug, product ] of Object.entries( products ) ) {
-		const moduleSlug = productModules[ slug ] || slug;
-		const $module = modules[ moduleSlug ];
-
-		if ( $module?.override === 'active' && product?.standalonePluginInfo?.isStandaloneActive ) {
-			normalized = normalized === modules ? { ...modules } : normalized;
-			normalized[ moduleSlug ] = { ...$module, override: false };
-		}
-	}
-
-	return normalized;
+	return { ...modules, videopress: { ...videopress, override: false, forcedOnByPlugin: true } };
 }
 
 /**

@@ -10,7 +10,7 @@ import SettingsGroup from 'components/settings-group';
 import { getSupportUrl, openWpcomSupportDoc } from 'components/support-link';
 import analytics from 'lib/analytics';
 import { FEATURE_SIMPLE_PAYMENTS_JETPACK } from 'lib/plans/constants';
-import { getAdsSettingsUrl, isMovedOut } from 'lib/settings-consolidation';
+import { getAdsSettingsUrl, getMonetizePaymentsUrl, isMovedOut } from 'lib/settings-consolidation';
 import {
 	hasConnectedOwner as hasConnectedOwnerSelector,
 	isOfflineMode,
@@ -113,6 +113,12 @@ export function Earn( props ) {
 		return null;
 	}
 
+	const paymentsUrl =
+		getMonetizePaymentsUrl() ||
+		getRedirectUrl( 'wpcom-earn-payments', {
+			site: blogID ?? siteRawUrl,
+		} );
+
 	const paymentBlocks = () => {
 		if ( isOffline ) {
 			return (
@@ -143,9 +149,7 @@ export function Earn( props ) {
 					title={ __( 'Collect payments', 'jetpack' ) }
 					supportLink={ getRedirectUrl( 'jetpack-support-jetpack-blocks-payments-block' ) }
 					wpcomSupportLink="https://wordpress.com/support/wordpress-editor/blocks/payments/"
-					infoLink={ getRedirectUrl( 'wpcom-earn-payments', {
-						site: blogID ?? siteRawUrl,
-					} ) }
+					infoLink={ paymentsUrl }
 					infoDescription={ __(
 						'Let visitors pay for digital goods and services or make quick, pre-set donations by enabling the Payment Button block.',
 						'jetpack'
@@ -158,9 +162,7 @@ export function Earn( props ) {
 					title={ __( 'Accept donations and tips', 'jetpack' ) }
 					supportLink={ getRedirectUrl( 'jetpack-support-jetpack-blocks-donations-block' ) }
 					wpcomSupportLink="https://wordpress.com/support/wordpress-editor/blocks/donations/"
-					infoLink={ getRedirectUrl( 'wpcom-earn-payments', {
-						site: blogID ?? siteRawUrl,
-					} ) }
+					infoLink={ paymentsUrl }
 					infoDescription={ __(
 						'Accept one-time and recurring donations by enabling the Donations Form block.',
 						'jetpack'

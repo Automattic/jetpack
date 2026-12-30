@@ -18,6 +18,13 @@ describe( 'PricingCard', () => {
 		onCtaClick: jest.fn(),
 	};
 
+	it( 'shows a free introductory period when the renewal price is known', () => {
+		render( <PricingCard { ...testProps } priceAfter={ 0 } priceDetails="Free for one month" /> );
+		expect( screen.getByText( 'Free for one month' ) ).toBeInTheDocument();
+		expect( screen.getByText( '0' ) ).toBeInTheDocument();
+		cleanup();
+	} );
+
 	describe( 'Initially', () => {
 		let container;
 

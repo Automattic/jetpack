@@ -80,6 +80,7 @@ describe( 'useVideoTracks', () => {
 			expect( result.current.managedTracks.map( t => t.srcLang ) ).toEqual( [ 'server' ] )
 		);
 		expect( result.current.previewAspectRatio ).toBe( '1920 / 1080' );
+		expect( result.current.hasLoadedTracks ).toBe( true );
 	} );
 
 	it( 'keeps the prop tracks when the video info carries none', async () => {
@@ -114,6 +115,7 @@ describe( 'useVideoTracks', () => {
 		await waitFor( () =>
 			expect( result.current.managedTracks.map( t => t.srcLang ) ).toEqual( [ 'local' ] )
 		);
+		expect( result.current.hasLoadedTracks ).toBe( false );
 	} );
 
 	it( 'keeps a local edit when the cancelled fetch rejects', async () => {
@@ -155,5 +157,6 @@ describe( 'useVideoTracks', () => {
 
 		await waitFor( () => expect( onError ).toHaveBeenCalledTimes( 1 ) );
 		expect( result.current.managedTracks.map( t => t.srcLang ) ).toEqual( [ 'prop' ] );
+		expect( result.current.hasLoadedTracks ).toBe( false );
 	} );
 } );

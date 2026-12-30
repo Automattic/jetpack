@@ -43,6 +43,26 @@ export function parseTaxonomyFromUrl( url ) {
 }
 
 /**
+ * Resolve a suggestion URL for navigation, allowing only http(s) so a
+ * `javascript:` or `data:` URL in a row can never run as a navigation.
+ *
+ * @param {unknown} url    - Row URL; relative URLs resolve against `base`.
+ * @param {string}  [base] - Base URL; defaults to the current page.
+ * @return {string|null} Absolute http(s) URL, or null when it isn't one.
+ */
+export function getSafeNavigationUrl( url, base = window.location.href ) {
+	if ( typeof url !== 'string' || url === '' ) {
+		return null;
+	}
+	try {
+		const parsed = new URL( url, base );
+		return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : null;
+	} catch {
+		return null;
+	}
+}
+
+/**
  * Build the `/search-suggestions` URL. Private WPCOM sites hit the local
  * `wpcom-origin` proxy (cookies + nonce); public sites hit the public API.
  *
@@ -83,8 +103,9 @@ export function buildSuggestionsUrl( {
 
 /**
  * Normalize one API response array. Drops items with no `text`; drops
- * `post`/`taxonomy` items with no `url` (they need it for navigation /
- * taxonomy recovery). `query` items don't carry a url.
+ * `post`/`taxonomy` items without an http(s) `url` (they need it for
+ * navigation / taxonomy recovery) and resolves the rest to absolute
+ * http(s) URLs. `query` items don't carry a url.
  *
  * @param {Array<object>}             items - Raw API items.
  * @param {'query'|'post'|'taxonomy'} type  - Discriminator.
@@ -98,7 +119,7 @@ function toItems( items, type ) {
 				return null;
 			}
 			if ( type === 'post' || type === 'taxonomy' ) {
-				const itemUrl = item.url ?? null;
+				const itemUrl = getSafeNavigationUrl( item.url ?? null );
 				if ( ! itemUrl ) {
 					return null;
 				}

@@ -38,6 +38,18 @@ class REST_Onboarding {
 				),
 			)
 		);
+
+		register_rest_route(
+			'my-jetpack/v1',
+			'/site/onboarding/held-modules',
+			array(
+				array(
+					'methods'             => \WP_REST_Server::DELETABLE,
+					'callback'            => __CLASS__ . '::forget_held_modules',
+					'permission_callback' => __CLASS__ . '::permissions_callback',
+				),
+			)
+		);
 	}
 
 	/**
@@ -54,7 +66,7 @@ class REST_Onboarding {
 	}
 
 	/**
-	 * Record that setup has been settled, and how.
+	 * Record that setup has been settled, and how, and on a skip switch on the defaults the wizard held back.
 	 *
 	 * Finishing is site-wide: the flow connects the site and switches modules on, so
 	 * once it is done nobody needs the takeover again. Skipping is one person saying
@@ -66,6 +78,7 @@ class REST_Onboarding {
 	 */
 	public static function settle( $request ) {
 		$outcome    = $request->get_param( 'outcome' );
+		$requested  = $outcome;
 		$connection = new Connection_Manager();
 
 		// Accepting the terms registers the site, and My Jetpack requires at least that much.
@@ -88,6 +101,13 @@ class REST_Onboarding {
 			update_option( Initializer::ONBOARDING_COMPLETED_OPTION, true, false );
 		}
 
+		// A finish already applied the user's switches; a skip never reached them.
+		if ( 'skipped' === $requested ) {
+			Initializer::activate_held_modules();
+		} else {
+			Initializer::forget_held_modules();
+		}
+
 		// Recorded for a skip as well as a finish: someone who has been all the way
 		// through should not be offered it again on their next visit either.
 		update_user_option( get_current_user_id(), Initializer::ONBOARDING_DISMISSED_USER_OPTION, true );
@@ -99,5 +119,18 @@ class REST_Onboarding {
 				'settled'   => true,
 			)
 		);
+	}
+
+	/**
+	 * Forget the defaults the wizard held back, once the features step has applied the user's switches.
+	 *
+	 * @since 6.22.0
+	 *
+	 * @return \WP_REST_Response
+	 */
+	public static function forget_held_modules() {
+		Initializer::forget_held_modules();
+
+		return rest_ensure_response( array( 'forgotten' => true ) );
 	}
 }

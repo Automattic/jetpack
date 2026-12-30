@@ -27,7 +27,7 @@ const WPCOMSH_USER_LOGIN_SUPERSEDED = 'superseded';
  * and `wp user update` silently discard it. $expected_login makes the write a compare-and-set,
  * so a stale rename reports WPCOMSH_USER_LOGIN_SUPERSEDED rather than reverting a newer login.
  *
- * @since $$next-version$$
+ * @since 11.0.0
  *
  * @param int    $user_id        ID of the user to rename.
  * @param string $expected_login Login the caller expects the user to currently hold.
@@ -80,7 +80,7 @@ function wpcomsh_rename_user_login( $user_id, $expected_login, $new_login ) {
 	/**
 	 * Fires after a user's user_login has been renamed on this site.
 	 *
-	 * @since $$next-version$$
+	 * @since 11.0.0
 	 *
 	 * @param int    $user_id   ID of the renamed user.
 	 * @param string $old_login Login the user held before the rename.
@@ -94,7 +94,7 @@ function wpcomsh_rename_user_login( $user_id, $expected_login, $new_login ) {
 /**
  * Performs the compare-and-set, with every state read taken while the caller holds the lock.
  *
- * @since $$next-version$$
+ * @since 11.0.0
  *
  * @param int    $user_id        ID of the user to rename.
  * @param string $expected_login Login the caller expects the user to currently hold.

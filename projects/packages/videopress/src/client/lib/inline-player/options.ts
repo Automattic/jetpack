@@ -8,6 +8,7 @@ import type { PlayerOptions } from './loader';
 export type InlinePlayerAttributes = {
 	autoplay?: boolean;
 	controls?: boolean;
+	showTitle?: boolean;
 	loop?: boolean;
 	muted?: boolean;
 	playsinline?: boolean;
@@ -49,13 +50,17 @@ export function getInlinePlayerOptions(
 		loop: !! attributes.loop,
 		muted,
 		persistVolume: ! muted,
-		playsinline: !! attributes.playsinline,
+		playsinline: attributes.playsinline !== false,
 		cover: true,
 		hd: false,
 		useAverageColor: attributes.useAverageColor !== false,
 		preloadContent: preload,
 		chrome: 'v2',
 	};
+
+	if ( attributes.showTitle === false ) {
+		options.title = false;
+	}
 
 	if ( attributes.poster ) {
 		options.poster = attributes.poster;

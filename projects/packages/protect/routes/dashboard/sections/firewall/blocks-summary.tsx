@@ -1,6 +1,6 @@
+import { formatNumber, formatNumberCompact } from '@automattic/number-formatters';
 import { __ } from '@wordpress/i18n';
 import { CardRow, Stat } from '../../components/card';
-import formatNumber from '../../components/format-number';
 import type { FirewallBlocks } from './types';
 
 /**
@@ -14,11 +14,7 @@ function Count( { count }: { count: number | null } ) {
 	if ( typeof count !== 'number' ) {
 		return <>—</>;
 	}
-	return (
-		<span title={ formatNumber( count ) }>
-			{ formatNumber( count, { notation: 'compact', maximumFractionDigits: 1 } ) }
-		</span>
-	);
+	return <span title={ formatNumber( count ) }>{ formatNumberCompact( count ) }</span>;
 }
 
 /**

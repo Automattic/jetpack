@@ -28,20 +28,23 @@ class Regenerate {
 				->set_pending_providers( $providers )
 				->save();
 
-		// Get the data
-		$data = $this->state->get();
-
+		$is_refused = false;
 		if ( $this->is_cloud_css() ) {
 			// If this is a cloud CSS request, we need to trigger the generation
 			// of the CSS and return the URL to the CSS file.
-			$cloud_css = new Cloud_CSS();
-			$cloud_css->regenerate_cloud_css( Cloud_CSS::REGENERATE_REASON_USER_REQUEST, $cloud_css->get_all_providers() );
+			$cloud_css  = new Cloud_CSS();
+			$is_refused = is_wp_error( $cloud_css->regenerate_cloud_css( Cloud_CSS::REGENERATE_REASON_USER_REQUEST, $cloud_css->get_all_providers() ) );
 			Cloud_CSS_Followup::schedule();
 		}
 
-		// Clear previous Critical CSS From storage
-		$storage = new Critical_CSS_Storage();
-		$storage->clear();
+		// A refused request saves its error through another Critical_CSS_State, so read the state after it.
+		$data = $this->state->get();
+
+		// No new CSS follows a refused request, so keep serving the previous one.
+		if ( ! $is_refused ) {
+			$storage = new Critical_CSS_Storage();
+			$storage->clear();
+		}
 
 		// Dismiss admin notices
 		Regenerate_Admin_Notice::dismiss();

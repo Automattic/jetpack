@@ -59,6 +59,13 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 	const LAUNCH_TASK_IDS = array( 'site_launched', 'blog_launched', 'woo_launch_site', 'link_in_bio_launched', 'videopress_launched' );
 
 	/**
+	 * First blog ID whose launch task completes when the site was public from creation: the original no-guidance
+	 * cutoff, fixed so that moving or removing `WPCOM_LAUNCHPAD_NO_GUIDANCE_CUTOFF_BLOG_ID` can't complete older
+	 * sites' launch tasks, which also latches `OPTION_COMPLETED`.
+	 */
+	const LAUNCHED_AT_CREATION_MIN_BLOG_ID = 258712000;
+
+	/**
 	 * Tasks the AI Launchpad marks complete on CTA click, because their real signal is unreachable from wp-admin.
 	 *
 	 * Server-side allowlist so the complete-task route can only tick these ids. Mirrored client-side in model.ts.
@@ -254,8 +261,7 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 	 * WordPress.com only writes `launch-status` for a site created private or coming soon, as `unlaunched`, and flips
 	 * it to `launched` at launch. A public site without it never had anything to launch.
 	 *
-	 * Limited to sites created past the no-guidance cutoff, so the launch task of an older site doesn't flip to done
-	 * (and report a completion) on deploy.
+	 * Limited to sites from `LAUNCHED_AT_CREATION_MIN_BLOG_ID`.
 	 *
 	 * @return bool
 	 */
@@ -270,7 +276,7 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 
 		$blog_id = function_exists( 'get_wpcom_blog_id' ) ? get_wpcom_blog_id() : false;
 
-		return $blog_id && wpcom_launchpad_is_past_no_guidance_cutoff( $blog_id );
+		return $blog_id && (int) $blog_id >= self::LAUNCHED_AT_CREATION_MIN_BLOG_ID;
 	}
 
 	/**
@@ -340,15 +346,22 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 					'permission_callback' => array( $this, 'can_read' ),
 					'args'                => array(
 						// Testing aid: render the full task catalog so every task can be exercised from one site.
-						'all_tasks' => array(
+						'all_tasks'    => array(
 							'description' => 'Return the full task catalog instead of the tailored list (testing aid).',
 							'type'        => 'boolean',
 							'default'     => false,
 						),
-						'start'     => array(
+						'start'        => array(
 							'description' => 'The screen Site Setup opens on: `ai-tool` for "Which AI do you use?".',
 							'type'        => 'string',
 							'enum'        => array( 'ai-tool' ),
+						),
+						// Computing the offer enters the user in the WordPress Agent experiment, so only Site Setup, which
+						// shows the banner, asks for it; the Dashboard reads this endpoint too.
+						'agent_teaser' => array(
+							'description' => 'Whether to include the WordPress Agent banner\'s offer.',
+							'type'        => 'boolean',
+							'default'     => false,
 						),
 					),
 				),
@@ -432,6 +445,13 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 					'methods'             => WP_REST_Server::READABLE,
 					'callback'            => array( $this, 'get_mcp_connections' ),
 					'permission_callback' => array( $this, 'can_read' ),
+					'args'                => array(
+						'other_connections' => array(
+							'description' => 'Also count the AI tools connected other than ChatGPT and Claude.',
+							'type'        => 'boolean',
+							'default'     => false,
+						),
+					),
 				),
 			)
 		);
@@ -670,11 +690,13 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 		$this->maybe_mark_completed();
 
 		// The client shows the wizard when there is no AI output and ?all_tasks=1 is off (decideInitialView()
-		// in js/lib/orchestration.ts). The banner never renders there, so skip the offer and its ExPlat
-		// assignment: a user who sees only the wizard must not count as exposed. The list reads this endpoint
-		// again once the wizard finishes, and that read carries the offer.
+		// in js/lib/orchestration.ts). The banners never render there, so the offers, and the ExPlat assignments
+		// they make, are skipped while it shows. The list reads this endpoint again once the wizard finishes, and
+		// that read carries the offers. A completed list hides the banners too, so it skips the agent's offer; the
+		// DIFM offer's read is left as it was.
 		$shows_wizard      = ! is_array( $ai_output ) && ! $all_tasks;
 		$starts_on_ai_tool = $request instanceof WP_REST_Request && 'ai-tool' === $request->get_param( 'start' );
+		$offers_agent      = ! $shows_wizard && ! get_option( self::OPTION_COMPLETED ) && $request instanceof WP_REST_Request && $request->get_param( 'agent_teaser' );
 
 		$inferred_input = null;
 		if ( $shows_wizard && current_user_can( 'manage_options' ) ) {
@@ -725,6 +747,8 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 			),
 			// The free DIFM offer banner under the task list, or null when it must not show.
 			'difm_offer'         => $shows_wizard ? null : AI_Launchpad_Difm_Offer::get_offer(),
+			// The WordPress Agent teaser banner, or null when it must not show or the read did not ask for it.
+			'agent_teaser'       => $offers_agent ? AI_Launchpad_Agent_Teaser::get_offer() : null,
 			// The goals step's experiment variation, assigned only when the wizard opens on its own first step.
 			'goals_variation'    => $assigns_goals_variation ? AI_Launchpad_Bring_Your_AI_Tool::get_variation() : null,
 			// Where Back leads from a `start=ai-tool` Site Setup; built here from an allowlisted origin.
@@ -1033,6 +1057,7 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 		if ( is_wp_error( $validation ) ) {
 			return new WP_Error( 'ai_launchpad_invalid_payload', $validation->get_error_message(), array( 'status' => 422 ) );
 		}
+		'@phan-var array $payload'; // Validated by rest_validate_value_from_schema.
 
 		$last_task = end( $payload['tasks'] );
 		if ( ! in_array( $last_task['id'], self::LAUNCH_TASK_IDS, true ) ) {
@@ -1221,9 +1246,14 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 	 * `access_level` is the account-wide MCP access level shared by every tool (`full`, `read_only`, or null for a
 	 * fresh account or one tuned per tool), returned only once something is connected, since reading it is costly.
 	 *
-	 * @return array{connections: string[], access_level: string|null}|WP_Error
+	 * `other_connections` counts the connected MCP clients other than ChatGPT and Claude, only when the request asks;
+	 * otherwise, or where WordPress.com doesn't report it, null.
+	 *
+	 * @param WP_REST_Request|null $request The request.
+	 * @return array{connections: string[], access_level: string|null, other_connections: int|null}|WP_Error
 	 */
-	public function get_mcp_connections() {
+	public function get_mcp_connections( $request = null ) {
+		$counts_others = $request instanceof WP_REST_Request && true === $request->get_param( 'other_connections' );
 		if ( ! function_exists( 'wpcom_mcp_get_user_connections' ) ) {
 			$remote = $this->fetch_remote_mcp_connections();
 			if ( null === $remote && Constants::is_true( 'IS_ATOMIC' ) ) {
@@ -1234,15 +1264,30 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 					array( 'status' => 503 )
 				);
 			}
-			return $remote ?? array(
-				'connections'  => array(),
-				'access_level' => null,
-			);
+			if ( null === $remote ) {
+				return array(
+					'connections'       => array(),
+					'access_level'      => null,
+					'other_connections' => null,
+				);
+			}
+			if ( ! $counts_others ) {
+				$remote['other_connections'] = null;
+			}
+			return $remote;
+		}
+
+		$user_id = get_current_user_id();
+		// Read once when counting too, so the list and the count share it; wpcom reads it itself when given null.
+		$clients = null;
+		if ( $counts_others && function_exists( 'wpcom_mcp_get_user_connected_clients' ) ) {
+			// @phan-suppress-next-line PhanUndeclaredFunction -- wpcom-only, not yet in the wpcom stubs.
+			$clients = (array) wpcom_mcp_get_user_connected_clients( $user_id );
 		}
 
 		$connections = array();
 		// @phan-suppress-next-line PhanUndeclaredFunction -- wpcom-only, not yet in the wpcom stubs.
-		foreach ( (array) wpcom_mcp_get_user_connections( get_current_user_id() ) as $connection ) {
+		foreach ( (array) wpcom_mcp_get_user_connections( $user_id, $clients ) as $connection ) {
 			if ( ! is_array( $connection ) || ! in_array( $connection['integration'] ?? null, self::MCP_INTEGRATIONS, true ) ) {
 				continue;
 			}
@@ -1252,22 +1297,39 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 		$access_level = null;
 		if ( $connections && function_exists( 'wpcom_mcp_get_user_access_level' ) ) {
 			// @phan-suppress-next-line PhanUndeclaredFunction -- wpcom-only, not yet in the wpcom stubs.
-			$level        = wpcom_mcp_get_user_access_level( get_current_user_id() );
+			$level        = wpcom_mcp_get_user_access_level( $user_id );
 			$access_level = is_string( $level ) ? $level : null;
 		}
 
+		$other_connections = null;
+		if ( $counts_others && function_exists( 'wpcom_mcp_count_user_connections_excluding' ) ) {
+			// @phan-suppress-next-line PhanUndeclaredFunction -- wpcom-only, not yet in the wpcom stubs.
+			$other_connections = self::connection_count( wpcom_mcp_count_user_connections_excluding( $user_id, self::MCP_INTEGRATIONS, $clients ) );
+		}
+
 		return array(
-			'connections'  => $connections,
-			'access_level' => $access_level,
+			'connections'       => $connections,
+			'access_level'      => $access_level,
+			'other_connections' => $other_connections,
 		);
 	}
 
 	/**
-	 * The current user's ChatGPT and Claude connections from WordPress.com's `/me/mcp-connections`, asked as that user
-	 * from an Atomic site.
+	 * The reported count when it is a whole number of zero or more, else null.
 	 *
-	 * @return array{connections: string[], access_level: string|null}|null Null off Atomic, without a connected user, or for a
-	 *                                                                      minute after WordPress.com failed to answer.
+	 * @param mixed $count The reported count.
+	 * @return int|null
+	 */
+	private static function connection_count( $count ) {
+		return is_int( $count ) && $count >= 0 ? $count : null;
+	}
+
+	/**
+	 * The current user's ChatGPT and Claude connections and count of other AI tools, from WordPress.com's
+	 * `/me/mcp-connections`, asked as that user from an Atomic site. Null off Atomic, without a connected user, or for
+	 * a minute after WordPress.com failed to answer.
+	 *
+	 * @return array{connections: string[], access_level: string|null, other_connections: int|null}|null
 	 */
 	private function fetch_remote_mcp_connections() {
 		$user_id = get_current_user_id();
@@ -1308,8 +1370,9 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 		);
 		$level       = $data['access_level'] ?? null;
 		$result      = array(
-			'connections'  => $connections,
-			'access_level' => $connections && is_string( $level ) ? $level : null,
+			'connections'       => $connections,
+			'access_level'      => $connections && is_string( $level ) ? $level : null,
+			'other_connections' => self::connection_count( $data['other_connections'] ?? null ),
 		);
 		set_transient( $cache_key, $result, self::MCP_CACHE_TTL );
 
@@ -1840,7 +1903,7 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 					$calypso_path = wpcom_launchpad_checklists()->load_calypso_path( $definition );
 				}
 
-				// Simple sites have no reachable wp-admin plugins screen; route any plugin-screen CTA to Calypso.
+				// Simple has no core plugin screens; route any plugin-screen CTA where its Plugins menu leads.
 				$calypso_path = wpcom_ai_launchpad_to_simple_plugins_path( $calypso_path );
 			}
 
@@ -2028,7 +2091,7 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 		$calypso_path = null;
 		if ( ! $active ) {
 			// Installed-but-inactive activates from the plugins list; not-installed installs from the plugin search.
-			// On Simple both wp-admin screens are unreachable, so route through the Calypso WooCommerce plugin page.
+			// On Simple both become WooCommerce in Add Plugins.
 			$wp_admin_path = $in_progress
 				? admin_url( 'plugins.php?plugin_status=inactive' )
 				: admin_url( 'plugin-install.php?s=woocommerce&tab=search&type=term' );

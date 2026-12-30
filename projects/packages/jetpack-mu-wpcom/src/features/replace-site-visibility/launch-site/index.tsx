@@ -22,6 +22,7 @@ interface Props {
 	siteDomain: string;
 	sitePlan?: { product_slug: string; product_name?: string };
 	hasCustomDomain: boolean;
+	isTrial: boolean;
 }
 
 const LaunchSite = ( {
@@ -37,11 +38,12 @@ const LaunchSite = ( {
 	siteDomain,
 	sitePlan,
 	hasCustomDomain,
+	isTrial,
 }: Props ) => {
 	const [ , variant ] = useSiteLaunchGatingVariant();
 	const [ showPreLaunchModal, setShowPreLaunchModal ] = useState( false );
 
-	const qualifiesForPreLaunch = shouldShowPreLaunchModal( { sitePlan, hasCustomDomain } );
+	const qualifiesForPreLaunch = shouldShowPreLaunchModal( { sitePlan, hasCustomDomain, isTrial } );
 
 	// isPrivateAndUnlaunched means it is an unlaunched coming soon v1 site
 	const isPrivateAndUnlaunched = -1 === blogPublic && isUnlaunchedSite;
@@ -52,7 +54,6 @@ const LaunchSite = ( {
 		source: 'options-reading.php',
 		new: siteTitle,
 		search: 'yes',
-		ref: 'wp-admin/options-reading.php',
 	} );
 
 	const showPreviewLink = isAnyComingSoonEnabled && hasSitePreviewLink;

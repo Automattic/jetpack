@@ -30,7 +30,7 @@ jest.unstable_mockModule( '@automattic/jetpack-script-data', () => ( {
 // dispatches SET_CONNECTION_OWNER, whose reducer clears isMaster for the rest of the file.
 window.JP_CONNECTION_INITIAL_STATE = {
 	userConnectionData: {
-		currentUser: { isMaster: true, permissions: { manage_options: true } },
+		currentUser: { isConnected: true, isMaster: true, permissions: { manage_options: true } },
 	},
 } as typeof window.JP_CONNECTION_INITIAL_STATE;
 
@@ -43,15 +43,6 @@ describe( 'ManageConnectionDialog, for the connection owner', () => {
 		isOpen: true,
 		onClose: jest.fn(),
 		onUnlinked: jest.fn(),
-		connectedUser: {
-			currentUser: {
-				id: 1,
-				username: 'admin',
-				isConnected: true,
-				isMaster: true,
-				permissions: { manage_options: true },
-			},
-		},
 	};
 
 	beforeEach( () => {

@@ -1,6 +1,9 @@
 import apiFetch from '@wordpress/api-fetch';
 import { addQueryArgs } from '@wordpress/url';
 import { VideoBlockAttributes, VideoGUID } from '../../block-editor/blocks/video/types';
+import { isVideoPressGuid } from './guid';
+
+export { isVideoPressGuid, getGuidPathSegment } from './guid';
 
 const VIDEOPRESS_URL_ARGS = [
 	'autoPlay',
@@ -17,6 +20,7 @@ const VIDEOPRESS_URL_ARGS = [
 	'sbpc',
 	'sblc',
 	'resizeToParent',
+	'title',
 	'useAverageColor',
 ] as const;
 
@@ -35,6 +39,7 @@ const ARG_TO_ATTRIBUTE_MAP = {
 	sbpc: 'seekbarPlayedColor',
 	sblc: 'seekbarLoadingColor',
 	resizeToParent: 'resizeToParent',
+	title: 'showTitle',
 	useAverageColor: 'useAverageColor',
 };
 
@@ -43,6 +48,7 @@ export const getVideoPressUrl = (
 	{
 		autoplay,
 		controls,
+		showTitle,
 		loop,
 		muted,
 		playsinline,
@@ -61,6 +67,7 @@ export const getVideoPressUrl = (
 	// In order to have a cleaner URL, we only set the options differing from the default VideoPress player settings:
 	// - Autoplay: Turned off by default.
 	// - Controls: Turned on by default.
+	// - Title: Shown by default.
 	// - Loop: Turned off by default.
 	// - Muted: Turned off by default.
 	// - Plays Inline: Turned off by default.
@@ -75,6 +82,7 @@ export const getVideoPressUrl = (
 		cover: true,
 		...( autoplay && { autoPlay: true } ),
 		...( ! controls && { controls: false } ),
+		...( showTitle === false && { title: false } ),
 		...( loop && { loop: true } ),
 		...( muted && { muted: true, persistVolume: false } ),
 		...( playsinline && { playsinline: true } ),
@@ -110,21 +118,6 @@ export const pickGUIDFromUrl: ( url: string ) => null | string = url => {
 
 	return urlParts.groups.guid;
 };
-
-/**
- * Check if a string is a valid VideoPress GUID.
- *
- * @param {string} value - The string to check.
- * @return {boolean | VideoGUID} Video GUID if the string is valid, false otherwise.
- */
-export function isVideoPressGuid( value: string ): boolean | VideoGUID {
-	const guid = value.match( /^[a-zA-Z\d]{8}$/ );
-	if ( ! guid ) {
-		return false;
-	}
-
-	return guid[ 0 ];
-}
 
 type BuildVideoPressURLProps = {
 	url?: string;
@@ -281,6 +274,7 @@ export function pickVideoBlockAttributesFromUrl( url: string ): VideoBlockAttrib
 				'persistVolume',
 				'playsinline',
 				'resizeToParent',
+				'title',
 				'useAverageColor',
 			].includes( key )
 				? parseBoolean( value )

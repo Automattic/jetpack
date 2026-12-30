@@ -26,7 +26,7 @@ import InfoPopover from '../components/info-popover';
 import { ModuleToggle } from '../components/module-toggle';
 import PlanIcon from '../components/plans/plan-icon';
 import Textarea from '../components/textarea';
-import { getSiteAdminUrl } from '../state/initial-state';
+import { getSiteAdminUrl, isMultisite } from '../state/initial-state';
 import { updateWafSettings } from '../state/waf/actions';
 import {
 	getAutomaticRulesAvailable,
@@ -191,6 +191,9 @@ export const Waf = class extends Component {
 	render() {
 		const isWafActive = this.props.getOptionValue( 'waf' );
 		const unavailableInOfflineMode = this.props.isUnavailableInOfflineMode( 'waf' );
+		// Without a response, the switches would look like settings that are off.
+		const isUnavailable =
+			this.props.isMultisite && undefined === this.props.settings?.bootstrapPath;
 		const baseInputDisabledCase =
 			! isWafActive ||
 			unavailableInOfflineMode ||
@@ -502,7 +505,15 @@ export const Waf = class extends Component {
 							{ this.props.getModule( 'waf' ).description }
 						</span>
 					</ModuleToggle>
-					{ isWafActive && ! this.props.isFetchingWafSettings && (
+					{ isWafActive && ! this.props.isFetchingSettings && isUnavailable && (
+						<Text variant="body-md" render={ <p /> }>
+							{ __(
+								'These settings couldn’t be loaded. On multisite, only a network administrator can see them. They can change them on the main network’s main site.',
+								'jetpack'
+							) }
+						</Text>
+					) }
+					{ isWafActive && ! this.props.isFetchingWafSettings && ! isUnavailable && (
 						<FormFieldset className="waf__settings">
 							{ automaticRulesSettings }
 							{ ipBlockListSettings }
@@ -529,6 +540,7 @@ export default connect(
 			isProtectActive: isProtectPluginActive( state ),
 			getProtectUrl: `${ getSiteAdminUrl( state ) }admin.php?page=my-jetpack#/add-protect`,
 			isFetchingSettings: isFetchingWafSettings( state ),
+			isMultisite: isMultisite( state ),
 			isUpdatingWafSettings: isUpdatingWafSettings( state ),
 			settings: getWafSettings( state ),
 			scanUpgradeUrl: getProductDescriptionUrl( state, 'scan' ),

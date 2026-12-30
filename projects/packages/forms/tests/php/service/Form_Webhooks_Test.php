@@ -11,6 +11,7 @@ use Automattic\Jetpack\Forms\ContactForm\Contact_Form;
 use Automattic\Jetpack\Forms\ContactForm\Contact_Form_Field;
 use Automattic\Jetpack\Forms\ContactForm\Feedback;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use WorDBless\BaseTestCase;
 use WpOrg\Requests\Utility\CaseInsensitiveDictionary;
 
@@ -852,7 +853,7 @@ class Form_Webhooks_Test extends BaseTestCase {
 
 	/**
 	 * Test webhook is blocked when URL points to localhost.
-	 * SSRF protection is handled at request time by wp_safe_remote_request().
+	 * SSRF protection should block 127.0.0.0/8 at validation time.
 	 */
 	public function test_send_webhooks_blocks_localhost_urls() {
 		$form   = $this->create_mock_form(
@@ -872,20 +873,39 @@ class Form_Webhooks_Test extends BaseTestCase {
 
 		$post_id = $this->create_feedback_post( $form, $fields );
 
-		// Prevent actual network requests - return WP_Error simulating blocked private IP
+		// Prevent actual network requests - return WP_Error if filter is reached
+		$http_request_made = false;
 		add_filter(
 			'pre_http_request',
-			function () {
-				return new \WP_Error( 'http_request_not_executed', 'A valid URL was not provided.' );
+			function () use ( &$http_request_made ) {
+				$http_request_made = true;
+				return new \WP_Error( 'http_request_not_executed', 'Request should have been blocked.' );
 			}
+		);
+
+		$logged_events = array();
+		add_action(
+			'jetpack_forms_log',
+			function ( $event, $reason, $data = null ) use ( &$logged_events ) {
+				$logged_events[] = array(
+					'event'  => $event,
+					'reason' => $reason,
+					'data'   => $data,
+				);
+			},
+			10,
+			3
 		);
 
 		$webhooks = Form_Webhooks::init();
 		$webhooks->send_webhooks( $post_id, $fields, false, array() );
 
-		// wp_safe_remote_request() blocks private IPs and returns WP_Error, which gets logged
-		$error_meta = get_post_meta( $post_id, '_jetpack_forms_webhook_error', true );
-		$this->assertNotEmpty( $error_meta, 'Error should be logged for localhost URLs' );
+		$this->assertFalse( $http_request_made, 'HTTP request should not be made for loopback URLs' );
+		$this->assertCount( 1, $logged_events );
+		// @phan-suppress-next-line PhanTypeArraySuspiciousNull, PhanTypeInvalidDimOffset
+		$this->assertEquals( 'webhook_skipped', $logged_events[0]['event'] );
+		// @phan-suppress-next-line PhanTypeArraySuspiciousNull, PhanTypeInvalidDimOffset
+		$this->assertEquals( 'blocked_ip', $logged_events[0]['reason'] );
 	}
 
 	/**
@@ -1357,6 +1377,163 @@ class Form_Webhooks_Test extends BaseTestCase {
 	}
 
 	/**
+	 * Test that webhook blocks loopback and unspecified addresses however they are spelled.
+	 *
+	 * @dataProvider provide_blocked_loopback_urls
+	 *
+	 * @param string $url The webhook URL.
+	 */
+	#[DataProvider( 'provide_blocked_loopback_urls' )]
+	public function test_send_webhooks_blocks_loopback_spellings( $url ) {
+		$form   = $this->create_mock_form(
+			array(
+				'webhooks' => array(
+					array(
+						'webhook_id' => 'test-webhook',
+						'url'        => $url,
+						'format'     => 'json',
+						'method'     => 'POST',
+						'enabled'    => true,
+					),
+				),
+			)
+		);
+		$fields = array( $this->create_mock_field( $form, 'test-field', 'test value' ) );
+
+		$post_id = $this->create_feedback_post( $form, $fields );
+
+		$http_request_made = false;
+		add_filter(
+			'pre_http_request',
+			function () use ( &$http_request_made ) {
+				$http_request_made = true;
+				return new \WP_Error( 'http_request_not_executed', 'Request should have been blocked.' );
+			}
+		);
+
+		$logged_events = array();
+		add_action(
+			'jetpack_forms_log',
+			function ( $event, $reason ) use ( &$logged_events ) {
+				$logged_events[] = array( $event, $reason );
+			},
+			10,
+			2
+		);
+
+		$webhooks = Form_Webhooks::init();
+		$webhooks->send_webhooks( $post_id, $fields, false, array() );
+
+		$this->assertFalse( $http_request_made, "HTTP request should not be made for $url" );
+		$this->assertSame( array( array( 'webhook_skipped', 'blocked_ip' ) ), $logged_events );
+	}
+
+	/**
+	 * Loopback and unspecified addresses, including IPv6 forms that embed an IPv4 address.
+	 *
+	 * @return array<string, array{string}>
+	 */
+	public static function provide_blocked_loopback_urls() {
+		return array(
+			'IPv6 unspecified'         => array( 'https://[::]/webhook' ),
+			'this network 0.0.0.0/8'   => array( 'https://0.0.0.0/webhook' ),
+			'IPv4-mapped loopback'     => array( 'https://[::ffff:127.0.0.1]/webhook' ),
+			'IPv4-compatible loopback' => array( 'https://[::127.0.0.1]/webhook' ),
+			'IPv4-translated loopback' => array( 'https://[::ffff:0:7f00:1]/webhook' ),
+			'NAT64 loopback'           => array( 'https://[64:ff9b::7f00:1]/webhook' ),
+			'6to4 loopback'            => array( 'https://[2002:7f00:1::1]/webhook' ),
+		);
+	}
+
+	/**
+	 * Test that the jetpack_forms_webhook_blocked_ip filter can allow an otherwise blocked address,
+	 * and that it receives the documented arguments in the documented order.
+	 */
+	public function test_blocked_ip_filter_can_allow_loopback() {
+		$form   = $this->create_mock_form(
+			array(
+				'webhooks' => array(
+					array(
+						'webhook_id' => 'test-webhook',
+						'url'        => 'https://127.0.0.1/webhook',
+						'format'     => 'json',
+						'method'     => 'POST',
+						'enabled'    => true,
+					),
+				),
+			)
+		);
+		$fields = array( $this->create_mock_field( $form, 'test-field', 'test value' ) );
+
+		$post_id = $this->create_feedback_post( $form, $fields );
+
+		$filter_args = array();
+		add_filter(
+			'jetpack_forms_webhook_blocked_ip',
+			function ( $blocked, $ip, $url ) use ( &$filter_args ) {
+				$filter_args[] = array( $blocked, $ip, $url );
+				return false;
+			},
+			10,
+			3
+		);
+
+		$http_request_made = false;
+		add_filter(
+			'pre_http_request',
+			function () use ( &$http_request_made ) {
+				$http_request_made = true;
+				return array(
+					'response' => array( 'code' => 200 ),
+					'body'     => '{}',
+					'headers'  => new CaseInsensitiveDictionary( array( 'Content-Type' => 'application/json' ) ),
+				);
+			}
+		);
+
+		$webhooks = Form_Webhooks::init();
+		$webhooks->send_webhooks( $post_id, $fields, false, array() );
+
+		/*
+		 * pre_http_request short-circuits ahead of core's own URL check, so this asserts that the
+		 * Forms layer allowed the request, not that a loopback webhook would be delivered.
+		 */
+		$this->assertTrue( $http_request_made, 'Filter should let the request past Forms validation' );
+		$this->assertCount( 1, $filter_args, 'Filter should run once for the resolved address' );
+		// @phan-suppress-next-line PhanTypeInvalidDimOffset
+		$this->assertSame( array( true, '127.0.0.1', 'https://127.0.0.1/webhook' ), $filter_args[0] );
+	}
+
+	/**
+	 * Test that a webhook rejected at validation records the reason on the feedback post.
+	 */
+	public function test_send_webhooks_records_validation_error_on_post_meta() {
+		$form   = $this->create_mock_form(
+			array(
+				'webhooks' => array(
+					array(
+						'webhook_id' => 'test-webhook',
+						'url'        => 'https://127.0.0.1/webhook',
+						'format'     => 'json',
+						'method'     => 'POST',
+						'enabled'    => true,
+					),
+				),
+			)
+		);
+		$fields = array( $this->create_mock_field( $form, 'test-field', 'test value' ) );
+
+		$post_id = $this->create_feedback_post( $form, $fields );
+
+		$webhooks = Form_Webhooks::init();
+		$webhooks->send_webhooks( $post_id, $fields, false, array() );
+
+		$error_meta = get_post_meta( $post_id, '_jetpack_forms_webhook_error', true );
+		$this->assertNotEmpty( $error_meta, 'A blocked webhook should still leave a diagnosable trail' );
+		$this->assertStringContainsString( 'private or internal networks', $error_meta );
+	}
+
+	/**
 	 * Test that webhook blocks fc00:: addresses (part of fc00::/7 unique local range).
 	 * SSRF protection should block fc00::/8 in addition to fd00::/8.
 	 */
@@ -1400,8 +1577,7 @@ class Form_Webhooks_Test extends BaseTestCase {
 
 	/**
 	 * Test webhook is blocked when URL uses localhost hostname.
-	 * SSRF protection should block localhost - either at validation (if resolves to 127.0.0.1)
-	 * or at request time via wp_safe_remote_request().
+	 * SSRF protection should resolve localhost to 127.0.0.1 and block it at validation time.
 	 */
 	public function test_send_webhooks_blocks_localhost_hostname() {
 		$form   = $this->create_mock_form(
@@ -1421,17 +1597,13 @@ class Form_Webhooks_Test extends BaseTestCase {
 
 		$post_id = $this->create_feedback_post( $form, $fields );
 
-		// Track if HTTP request was made
+		// Prevent actual network requests - return WP_Error if filter is reached
 		$http_request_made = false;
 		add_filter(
 			'pre_http_request',
 			function () use ( &$http_request_made ) {
 				$http_request_made = true;
-				return array(
-					'response' => array( 'code' => 200 ),
-					'body'     => '{}',
-					'headers'  => new CaseInsensitiveDictionary( array( 'Content-Type' => 'application/json' ) ),
-				);
+				return new \WP_Error( 'http_request_not_executed', 'Request should have been blocked.' );
 			}
 		);
 
@@ -1452,12 +1624,12 @@ class Form_Webhooks_Test extends BaseTestCase {
 		$webhooks = Form_Webhooks::init();
 		$webhooks->send_webhooks( $post_id, $fields, false, array() );
 
-		// localhost should be blocked - either at validation or by wp_safe_remote_request
-		$error_meta = get_post_meta( $post_id, '_jetpack_forms_webhook_error', true );
-		$this->assertTrue(
-			! $http_request_made || ! empty( $error_meta ) || ! empty( $logged_events ),
-			'localhost hostname should be blocked or fail'
-		);
+		$this->assertFalse( $http_request_made, 'HTTP request should not be made for the localhost hostname' );
+		$this->assertCount( 1, $logged_events );
+		// @phan-suppress-next-line PhanTypeArraySuspiciousNull, PhanTypeInvalidDimOffset
+		$this->assertEquals( 'webhook_skipped', $logged_events[0]['event'] );
+		// @phan-suppress-next-line PhanTypeArraySuspiciousNull, PhanTypeInvalidDimOffset
+		$this->assertEquals( 'blocked_ip', $logged_events[0]['reason'] );
 	}
 
 	/**
@@ -1767,12 +1939,39 @@ class Form_Webhooks_Test extends BaseTestCase {
 
 		$post_id = $this->create_feedback_post( $form, $fields );
 
+		// Prevent actual network requests - return WP_Error if filter is reached
+		$http_request_made = false;
+		add_filter(
+			'pre_http_request',
+			function () use ( &$http_request_made ) {
+				$http_request_made = true;
+				return new \WP_Error( 'http_request_not_executed', 'Request should have been blocked.' );
+			}
+		);
+
+		$logged_events = array();
+		add_action(
+			'jetpack_forms_log',
+			function ( $event, $reason, $data = null ) use ( &$logged_events ) {
+				$logged_events[] = array(
+					'event'  => $event,
+					'reason' => $reason,
+					'data'   => $data,
+				);
+			},
+			10,
+			3
+		);
+
 		$webhooks = Form_Webhooks::init();
 		$webhooks->send_webhooks( $post_id, $fields, false, array() );
 
-		// Zero-padded localhost should be blocked by wp_safe_remote_request
-		$error_meta = get_post_meta( $post_id, '_jetpack_forms_webhook_error', true );
-		$this->assertNotEmpty( $error_meta, 'Error should be logged for zero-padded localhost URLs' );
+		$this->assertFalse( $http_request_made, 'HTTP request should not be made for zero-padded loopback URLs' );
+		$this->assertCount( 1, $logged_events );
+		// @phan-suppress-next-line PhanTypeArraySuspiciousNull, PhanTypeInvalidDimOffset
+		$this->assertEquals( 'webhook_skipped', $logged_events[0]['event'] );
+		// @phan-suppress-next-line PhanTypeArraySuspiciousNull, PhanTypeInvalidDimOffset
+		$this->assertEquals( 'blocked_ip', $logged_events[0]['reason'] );
 	}
 
 	/**

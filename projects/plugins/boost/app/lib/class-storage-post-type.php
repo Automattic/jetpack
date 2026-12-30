@@ -198,6 +198,12 @@ class Storage_Post_Type {
 	public function get( $key, $default ) {
 		$cached = get_transient( $this->transient_key( $key ) );
 		if ( $cached ) {
+			// Earlier bulk clears could leave persistent transients after deleting their backing rows.
+			if ( wp_using_ext_object_cache() && ! $this->get_post_by_name( $key ) ) {
+				delete_transient( $this->transient_key( $key ) );
+				return $default;
+			}
+
 			return $cached;
 		}
 
@@ -370,13 +376,22 @@ class Storage_Post_Type {
 	}
 
 	/**
-	 * Clear all data stored in post types using wp_cache_flush_group and a db
-	 * query. This is more efficient than deleting each item individually.
-	 * Make sure that wp_cache_supports( 'flush_group' ) returns true before
-	 * calling this method.
+	 * Clear the store in bulk when the cache supports group flushing.
+	 *
+	 * Because the direct delete skips core's cleanup, this also removes
+	 * the deleted posts and their transients from a persistent object cache.
 	 */
 	private function clear_bulk() {
 		global $wpdb;
+
+		$posts = array();
+		if ( wp_using_ext_object_cache() ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$posts = $wpdb->get_results(
+				$wpdb->prepare( "SELECT ID, post_name FROM $wpdb->posts WHERE post_type = %s", $this->post_type_slug() ),
+				OBJECT_K
+			);
+		}
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$wpdb->delete(
@@ -384,6 +399,17 @@ class Storage_Post_Type {
 			array( 'post_type' => $this->post_type_slug() ),
 			array( '%s' )
 		);
+
+		if ( wp_using_ext_object_cache() ) {
+			wp_cache_set_posts_last_changed();
+		}
+
+		if ( $posts ) {
+			wp_cache_delete_multiple( array_keys( $posts ), 'posts' );
+			foreach ( $posts as $post ) {
+				delete_transient( $this->transient_key( $post->post_name ) );
+			}
+		}
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$wpdb->query(

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createRef } from '@wordpress/element';
 import getMediaToken from '../../../lib/get-media-token';
 import CaptionPreviewPlayer from '../caption-preview-player';
@@ -11,8 +11,13 @@ jest.mock( '../../../lib/get-media-token', () =>
 jest.mock( '@wordpress/i18n', () => ( {
 	__: ( text: string ) => text,
 } ) );
+jest.mock( '@wordpress/ui', () => ( {
+	Notice: {
+		Root: ( { children }: { children: React.ReactNode } ) => <div role="alert">{ children }</div>,
+		Description: ( { children }: { children: React.ReactNode } ) => <>{ children }</>,
+	},
+} ) );
 jest.mock( '@wordpress/components', () => ( {
-	Notice: ( { children }: { children: string } ) => <div role="alert">{ children }</div>,
 	CheckboxControl: ( {
 		label,
 		checked,
@@ -192,6 +197,20 @@ describe( 'CaptionPreviewPlayer', () => {
 				'This private video may not play because its access token could not be loaded.'
 			);
 			expect( screen.getByTitle( 'Video preview' ) ).toBeInTheDocument();
+		} );
+
+		it( 'reports the token warning to the parent and clears it when it goes away', async () => {
+			const onNoticeChange = jest.fn();
+			const { rerender } = render(
+				<CaptionPreviewPlayer guid="abc123" isPrivate onNoticeChange={ onNoticeChange } />
+			);
+
+			await expect( screen.findByRole( 'alert' ) ).resolves.toBeInTheDocument();
+			expect( onNoticeChange ).toHaveBeenLastCalledWith( true );
+
+			rerender( <CaptionPreviewPlayer guid="abc123" onNoticeChange={ onNoticeChange } /> );
+
+			await waitFor( () => expect( onNoticeChange ).toHaveBeenLastCalledWith( false ) );
 		} );
 
 		it( 'keeps the tokenless embed for a public video', async () => {

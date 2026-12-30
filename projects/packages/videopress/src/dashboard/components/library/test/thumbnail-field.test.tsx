@@ -1,6 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useProcessingProgress } from '../../../hooks/use-processing-progress';
+import {
+	useIsVideoUnavailable,
+	useProcessingProgress,
+} from '../../../hooks/use-processing-progress';
 import { makeLibraryItem as item } from '../../../test-utils/library-item';
 import { setSimpleSite, unsetSimpleSite } from '../../../test-utils/simple-site';
 import { libraryFields } from '../fields';
@@ -17,10 +20,12 @@ jest.mock( '../../../hooks/use-poster-url', () => ( {
 // Avoid the socket.io connection; tests drive the returned value directly.
 jest.mock( '../../../hooks/use-processing-progress', () => ( {
 	useProcessingProgress: jest.fn( () => null ),
+	useIsVideoUnavailable: jest.fn( () => false ),
 } ) );
 
 const makeActions = ( overrides: Partial< UploadActions > = {} ): UploadActions => ( {
 	promoteLocal: jest.fn(),
+	cancelUpload: jest.fn(),
 	retryUpload: jest.fn(),
 	openVideoDetails: jest.fn(),
 	...overrides,
@@ -99,6 +104,35 @@ describe( 'ThumbnailField — grid Details access', () => {
 		} finally {
 			unsetSimpleSite();
 		}
+	} );
+
+	it( 'cancels an upload that is still sending bytes, but not one that is finishing', async () => {
+		const actions = makeActions();
+		const { unmount } = renderField(
+			<ThumbnailField
+				item={ item( {
+					id: 'upload-9',
+					type: 'local',
+					upload: { status: 'uploading', progress: 30 },
+				} ) }
+			/>,
+			actions
+		);
+		await userEvent.click( screen.getByRole( 'button', { name: 'Cancel' } ) );
+		expect( actions.cancelUpload ).toHaveBeenCalledWith( 'upload-9' );
+		unmount();
+
+		renderField(
+			<ThumbnailField
+				item={ item( {
+					id: 'upload-10',
+					type: 'local',
+					upload: { status: 'uploading', progress: 100 },
+				} ) }
+			/>,
+			actions
+		);
+		expect( screen.queryByRole( 'button', { name: 'Cancel' } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'offers Retry for a failed upload', async () => {
@@ -329,4 +363,22 @@ it( 'shows failed conversion guidance without an upload retry button', () => {
 	expect( screen.getByText( 'Delete this video and upload it again.' ) ).toBeInTheDocument();
 	expect( screen.queryByRole( 'button', { name: 'Retry' } ) ).not.toBeInTheDocument();
 	expect( screen.queryByRole( 'progressbar' ) ).not.toBeInTheDocument();
+} );
+
+describe( 'unavailable videos', () => {
+	it( 'says so in the thumbnail and the title instead of "Processing"', () => {
+		jest.mocked( useIsVideoUnavailable ).mockReturnValue( true );
+		const orphan = item( { isProcessing: true } );
+		renderField(
+			<>
+				<ThumbnailField item={ orphan } />
+				<TitleCellRender item={ orphan } />
+			</>,
+			makeActions()
+		);
+		jest.mocked( useIsVideoUnavailable ).mockReturnValue( false );
+
+		expect( screen.getAllByText( 'Video unavailable' ) ).toHaveLength( 2 );
+		expect( screen.queryByText( 'Processing' ) ).not.toBeInTheDocument();
+	} );
 } );

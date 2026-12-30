@@ -4,6 +4,34 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.5.1] - 2026-12-28
+### Changed
+- Internal updates.
+
+## [1.5.0] - 2026-12-21
+### Fixed
+- Currency: Keep the sign of a signed `formatCurrency()` amount on the correct side in right-to-left languages whose formatted amounts carry no direction marks. [#55953]
+
+## [1.4.2] - 2026-12-16
+### Changed
+- Update package dependencies. [#56164]
+
+## [1.4.1] - 2026-12-10
+### Changed
+- Update package dependencies. [#56042]
+
+## [1.4.0] - 2026-12-10
+### Added
+- Add localizedSign to CurrencyObject to preserve Unicode Bidirectional control marks for RTL currencies. [#54085]
+
+## [1.3.4] - 2026-12-04
+### Changed
+- Update package dependencies. [#55619]
+
+## [1.3.3] - 2026-11-30
+### Fixed
+- Format numbers in the full WordPress locale rather than its language alone, so a Traditional Chinese site reads 萬 instead of 万 and regional conventions such as `en_GB` or `pt_PT` apply. [#55479]
+
 ## [1.3.2] - 2026-11-17
 ### Fixed
 - Currency formatting: Add the current ISO 4217 codes BYN, MRU, SLE, SSP, STN, VES, XCG and ZWG so they no longer fall back to USD. [#54978]
@@ -219,6 +247,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Initial release
 - Basic number formatting functionality
 
+[1.5.1]: https://github.com/Automattic/number-formatters/compare/1.5.0...1.5.1
+[1.5.0]: https://github.com/Automattic/number-formatters/compare/1.4.2...1.5.0
+[1.4.2]: https://github.com/Automattic/number-formatters/compare/1.4.1...1.4.2
+[1.4.1]: https://github.com/Automattic/number-formatters/compare/1.4.0...1.4.1
+[1.4.0]: https://github.com/Automattic/number-formatters/compare/1.3.4...1.4.0
+[1.3.4]: https://github.com/Automattic/number-formatters/compare/1.3.3...1.3.4
+[1.3.3]: https://github.com/Automattic/number-formatters/compare/1.3.2...1.3.3
 [1.3.2]: https://github.com/Automattic/number-formatters/compare/1.3.1...1.3.2
 [1.3.1]: https://github.com/Automattic/number-formatters/compare/1.3.0...1.3.1
 [1.3.0]: https://github.com/Automattic/number-formatters/compare/1.2.12...1.3.0

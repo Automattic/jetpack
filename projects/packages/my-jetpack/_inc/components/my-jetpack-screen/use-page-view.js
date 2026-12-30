@@ -49,6 +49,8 @@ export default function usePageView(
 ) {
 	const { recordEvent } = useAnalytics();
 	const previousTabRef = useRef( null );
+	// Whether this view is still unrecorded: the alerts can load again during one view.
+	const isViewPendingRef = useRef( false );
 
 	const recordPageView = useCallback(
 		previousTab => {
@@ -63,10 +65,16 @@ export default function usePageView(
 		[ recordEvent, redBubbleAlerts, isRedBubbleAlertsError, currentTab ]
 	);
 
+	// Keep above the effect that records the view: effects run in order.
+	useLayoutEffect( () => {
+		isViewPendingRef.current = true;
+	}, [ currentTab ] );
+
 	// A layout effect runs before the screen's effects, so the page view is recorded first.
 	useLayoutEffect( () => {
-		if ( ! isRedBubbleAlertsLoading ) {
+		if ( ! isRedBubbleAlertsLoading && isViewPendingRef.current ) {
 			recordPageView( previousTabRef.current );
+			isViewPendingRef.current = false;
 
 			// Update previous tab for next navigation
 			previousTabRef.current = currentTab;
@@ -90,10 +98,12 @@ export default function usePageView(
 	useAdminShellReturn(
 		useCallback(
 			( { routeChanged, url } ) => {
-				if (
-					! isRedBubbleAlertsLoading &&
-					( ! routeChanged || tabOf( url ) === hiddenTabRef.current )
-				) {
+				if ( routeChanged && tabOf( url ) !== hiddenTabRef.current ) {
+					return;
+				}
+				if ( isRedBubbleAlertsLoading ) {
+					isViewPendingRef.current = true;
+				} else {
 					recordPageView( null );
 				}
 			},

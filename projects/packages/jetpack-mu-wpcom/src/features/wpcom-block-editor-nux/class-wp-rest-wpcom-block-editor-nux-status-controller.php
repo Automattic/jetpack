@@ -116,7 +116,7 @@ class WP_REST_WPCOM_Block_Editor_NUX_Status_Controller extends \WP_REST_Controll
 	 */
 	public function update_nux_status( $request ) {
 		$params     = $request->get_json_params();
-		$nux_status = $params['show_welcome_guide'] ? 'enabled' : 'dismissed';
+		$nux_status = empty( $params['show_welcome_guide'] ) ? 'dismissed' : 'enabled';
 		if ( has_action( 'wpcom_block_editor_nux_update_status' ) ) {
 			do_action( 'wpcom_block_editor_nux_update_status', $nux_status );
 		}

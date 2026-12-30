@@ -360,13 +360,15 @@ class AI_Launchpad_REST_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * A site created public past the no-guidance cutoff has no launch to do, so its launch task renders completed.
-	 * Runs in a separate process so IS_ATOMIC and the cutoff constant do not leak.
+	 * A site created public from the fixed blog ID on has no launch to do, so its launch task renders completed,
+	 * whatever the no-guidance cutoff says. Runs in a separate process so IS_ATOMIC and the cutoff constant do not
+	 * leak.
 	 *
 	 * @param string      $launch_task_id The persisted launch task id.
 	 * @param string|null $launch_status  The `launch-status` option, or null to leave it unset.
 	 * @param string      $blog_public    The `blog_public` option.
 	 * @param int         $coming_soon    The `wpcom_public_coming_soon` option.
+	 * @param int         $blog_id        The WordPress.com blog ID.
 	 * @param int|null    $cutoff         WPCOM_LAUNCHPAD_NO_GUIDANCE_CUTOFF_BLOG_ID, or null to leave it undefined.
 	 * @param bool        $expected       Whether the launch task renders completed.
 	 * @dataProvider provide_launched_at_creation_states
@@ -376,12 +378,12 @@ class AI_Launchpad_REST_Test extends \WorDBless\BaseTestCase {
 	#[DataProvider( 'provide_launched_at_creation_states' )]
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_launch_task_on_a_site_launched_at_creation( $launch_task_id, $launch_status, $blog_public, $coming_soon, $cutoff, $expected ) {
+	public function test_launch_task_on_a_site_launched_at_creation( $launch_task_id, $launch_status, $blog_public, $coming_soon, $blog_id, $cutoff, $expected ) {
 		define( 'IS_ATOMIC', true );
 		if ( null !== $cutoff ) {
 			define( 'WPCOM_LAUNCHPAD_NO_GUIDANCE_CUTOFF_BLOG_ID', $cutoff );
 		}
-		update_option( 'jetpack_options', array( 'id' => 200 ) );
+		update_option( 'jetpack_options', array( 'id' => $blog_id ) );
 		update_option( 'blog_public', $blog_public );
 		update_option( 'wpcom_public_coming_soon', $coming_soon );
 		if ( null === $launch_status ) {
@@ -404,14 +406,16 @@ class AI_Launchpad_REST_Test extends \WorDBless\BaseTestCase {
 	 */
 	public static function provide_launched_at_creation_states() {
 		return array(
-			'site_launched, created public' => array( 'site_launched', null, '1', 0, 200, true ),
-			'blog_launched, created public' => array( 'blog_launched', null, '1', 0, 200, true ),
-			'empty launch-status'           => array( 'site_launched', '', '1', 0, 200, true ),
-			'created unlaunched'            => array( 'site_launched', 'unlaunched', '1', 0, 200, false ),
-			'private'                       => array( 'site_launched', null, '-1', 0, 200, false ),
-			'coming soon'                   => array( 'site_launched', null, '0', 1, 200, false ),
-			'created before the cutoff'     => array( 'site_launched', null, '1', 0, 201, false ),
-			'no cutoff defined'             => array( 'site_launched', null, '1', 0, null, false ),
+			'site_launched, created public' => array( 'site_launched', null, '1', 0, 258712000, 258712000, true ),
+			'blog_launched, created public' => array( 'blog_launched', null, '1', 0, 258712000, 258712000, true ),
+			'empty launch-status'           => array( 'site_launched', '', '1', 0, 258712000, 258712000, true ),
+			'created unlaunched'            => array( 'site_launched', 'unlaunched', '1', 0, 258712000, 258712000, false ),
+			'private'                       => array( 'site_launched', null, '-1', 0, 258712000, 258712000, false ),
+			'coming soon'                   => array( 'site_launched', null, '0', 1, 258712000, 258712000, false ),
+			'cutoff moved to 1, older site' => array( 'site_launched', null, '1', 0, 258711999, 1, false ),
+			'cutoff moved to 1, newer site' => array( 'site_launched', null, '1', 0, 258712000, 1, true ),
+			'no cutoff defined, newer site' => array( 'site_launched', null, '1', 0, 258712000, null, true ),
+			'no cutoff defined, older site' => array( 'site_launched', null, '1', 0, 258711999, null, false ),
 		);
 	}
 
@@ -1354,25 +1358,23 @@ class AI_Launchpad_REST_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * On a Simple site, which has no wp-admin plugin screens, plugin CTAs (the WooCommerce install task's and a
-	 * catalog task's) route to Calypso. Runs in a separate process so IS_WPCOM does not leak.
+	 * On a Simple site, plugin CTAs (the WooCommerce install task's and a catalog task's) lead to Add Plugins.
+	 * Runs in a separate process so IS_WPCOM does not leak.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 */
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
-	public function test_get_routes_plugin_ctas_to_calypso_on_simple() {
+	public function test_get_routes_plugin_ctas_to_add_plugins_on_simple() {
 		define( 'IS_WPCOM', true );
-		// Resolves install_custom_plugin's catalog CTA to plugins.php.
-		update_option( 'wpcom_admin_interface', 'wp-admin' );
 		$this->seed_ai_output_with_tasks( array( 'install_custom_plugin', 'site_launched' ), 'sell' );
 
 		$paths = $this->rendered_paths();
 
-		$site = rawurlencode( wpcom_get_site_slug() );
-		$this->assertSame( '/plugins/woocommerce/' . $site, $paths['install_woocommerce'] );
-		$this->assertSame( '/plugins/' . $site, $paths['install_custom_plugin'] );
+		$add_plugins = admin_url( 'plugins.php?page=wpcom-install-plugin' );
+		$this->assertSame( $add_plugins . '&s=woocommerce&tab=search&type=term', $paths['install_woocommerce'] );
+		$this->assertSame( $add_plugins, $paths['install_custom_plugin'] );
 	}
 
 	/**
@@ -2246,8 +2248,8 @@ class AI_Launchpad_REST_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * GET /mcp-connections returns the current user's ChatGPT and Claude connections from wpcom, and nothing else, with
-	 * the account's access level.
+	 * GET /mcp-connections returns the current user's ChatGPT and Claude connections from wpcom, with the account's access
+	 * level and, when asked, how many other AI tools are connected.
 	 *
 	 * In its own process, since Brain Monkey's stubs of wpcom's functions would otherwise outlive the test that made them.
 	 *
@@ -2258,9 +2260,14 @@ class AI_Launchpad_REST_Test extends \WorDBless\BaseTestCase {
 	#[PreserveGlobalState( false )]
 	public function test_get_mcp_connections_returns_the_ai_tool_connections() {
 		$user_id = get_current_user_id();
-		\Brain\Monkey\Functions\expect( 'wpcom_mcp_get_user_connections' )
+		$clients = array( 7 => array( 'integration' => '' ) );
+		\Brain\Monkey\Functions\expect( 'wpcom_mcp_get_user_connected_clients' )
 			->once()
 			->with( $user_id )
+			->andReturn( $clients );
+		\Brain\Monkey\Functions\expect( 'wpcom_mcp_get_user_connections' )
+			->once()
+			->with( $user_id, $clients )
 			->andReturn(
 				array(
 					array(
@@ -2281,17 +2288,43 @@ class AI_Launchpad_REST_Test extends \WorDBless\BaseTestCase {
 			->once()
 			->with( $user_id )
 			->andReturn( 'read_only' );
+		\Brain\Monkey\Functions\expect( 'wpcom_mcp_count_user_connections_excluding' )
+			->once()
+			->with( $user_id, array( 'chatgpt', 'claude' ), $clients )
+			->andReturn( 1 );
 
-		$result = $this->call_api( Requests::GET, '/mcp-connections' );
+		$result = $this->call_api( Requests::GET, '/mcp-connections', null, array( 'other_connections' => '1' ) );
 
 		$this->assertSame( 200, $result->get_status() );
 		$this->assertSame(
 			array(
-				'connections'  => array( 'claude', 'chatgpt' ),
-				'access_level' => 'read_only',
+				'connections'       => array( 'claude', 'chatgpt' ),
+				'access_level'      => 'read_only',
+				'other_connections' => 1,
 			),
 			$result->get_data()
 		);
+	}
+
+	/**
+	 * GET /mcp-connections leaves out the count of other AI tools unless asked, so ChatGPT and Claude checks don't pay for it.
+	 *
+	 * In its own process, since Brain Monkey's stubs of wpcom's functions would otherwise outlive the test that made them.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_get_mcp_connections_counts_other_tools_only_when_asked() {
+		\Brain\Monkey\Functions\when( 'wpcom_mcp_get_user_connections' )->justReturn( array() );
+		\Brain\Monkey\Functions\expect( 'wpcom_mcp_get_user_connected_clients' )->never();
+		\Brain\Monkey\Functions\expect( 'wpcom_mcp_count_user_connections_excluding' )->never();
+
+		$result = $this->call_api( Requests::GET, '/mcp-connections' );
+
+		$this->assertSame( 200, $result->get_status() );
+		$this->assertNull( $result->get_data()['other_connections'] );
 	}
 
 	/**
@@ -2312,8 +2345,9 @@ class AI_Launchpad_REST_Test extends \WorDBless\BaseTestCase {
 		$this->assertSame( 200, $result->get_status() );
 		$this->assertSame(
 			array(
-				'connections'  => array(),
-				'access_level' => null,
+				'connections'       => array(),
+				'access_level'      => null,
+				'other_connections' => null,
 			),
 			$result->get_data()
 		);

@@ -1,16 +1,37 @@
 import type { IdentityCrisisAction } from '../../../hooks/use-identity-crisis-actions/types';
 
+// The `jetpack_idc_*` events send these ids, so renaming one changes their data.
+
 /** A question in the Safe Mode flow. */
 export type ChoiceStepId = 'main' | 'copy' | 'replaced';
 
+/** A step-by-step guide question: one thing the admin can check, answered by moving on. */
+export type GuideStepId = 'open_address' | 'was_it_there' | 'same_or_separate' | 'visitors_use';
+
 /** A step that explains a result and offers one action, without a question. */
-export type ResultStepId = 'two-addresses';
+export type ResultStepId = 'two-addresses' | 'ask' | 'later';
 
-export type StepId = ChoiceStepId | ResultStepId;
+export type StepId = ChoiceStepId | GuideStepId | ResultStepId;
 
-/** An answer to a question, named the same as in the `jetpack_idc_*` events' `path`. */
+/** An answer to a question. */
 export type OptionId =
 	'same' | 'old' | 'original' | 'copyof' | 'safe' | 'fresh' | 'yes' | 'no' | 'unsure';
+
+/** An answer to a guide question. */
+export type GuideAnswerId =
+	| 'forwards'
+	| 'nothing'
+	| 'loads'
+	| 'was_there'
+	| 'not_there'
+	| 'same'
+	| 'separate'
+	| 'unsure'
+	| 'other_address'
+	| 'this_address';
+
+/** A main-question statement the guide can reach. */
+export type ConclusionId = Extract< OptionId, 'old' | 'original' | 'copyof' >;
 
 /** What the flow knows about the site, built once from the Safe Mode state. */
 export interface FlowContext {
@@ -29,20 +50,38 @@ export type Option = {
 	isAvailable?: ( ctx: FlowContext ) => boolean;
 } & ( { next: StepId } | { action: IdentityCrisisAction } );
 
-/** Where the flow is. `entry` leaves room for the step-by-step guide (CONNECT-625). */
+/** A guide answer that either asks the next question or reaches a statement or result. */
+export type GuideAnswer = { id: GuideAnswerId } & (
+	{ next: GuideStepId | ResultStepId } | { conclude: ConclusionId }
+);
+
+/** Where the flow is. */
 export interface FlowState {
+	/** `guide` once the admin opens the step-by-step guide. */
 	entry: 'main' | 'guide';
 	step: StepId;
 	pick: OptionId | null;
-	/** The earlier steps and their answers, oldest first. */
-	history: Array< { step: StepId; pick: OptionId } >;
+	/** The steps left behind, oldest first. */
+	history: FlowHistoryEntry[];
 }
 
-/** A change of the flow, as the Safe Mode events describe it. */
+/** A step left behind, restored by Back. `answer` is null for a step left without answering. */
+export type FlowHistoryEntry = Pick< FlowState, 'entry' | 'step' | 'pick' > & {
+	answer: OptionId | GuideAnswerId | null;
+};
+
+/** An event a flow change sends: `jetpack_idc_question_click` or `jetpack_idc_guide_click` by `kind`, with the rest as its properties. */
 export type IdentityCrisisFlowEvent =
-	| { type: 'answer'; question: StepId; answer: OptionId }
-	| { type: 'back'; to: StepId }
-	| { type: 'support'; step: StepId; path: string };
+	| {
+			kind: 'question';
+			action: 'answer';
+			question: StepId;
+			answer: OptionId | GuideAnswerId;
+			path: string;
+	  }
+	| { kind: 'question'; action: 'back'; question: StepId; path?: string }
+	| { kind: 'guide'; action: 'open' | 'later'; question: StepId; path?: string }
+	| { kind: 'guide'; action: 'conclusion'; question: StepId; answer: OptionId; path: string };
 
 // The copy for each option and result lives in `copy.tsx`, looked up by its id.
 const CHOICE_STEPS: Readonly< Record< ChoiceStepId, readonly Option[] > > = {
@@ -67,9 +106,34 @@ const CHOICE_STEPS: Readonly< Record< ChoiceStepId, readonly Option[] > > = {
 	],
 };
 
-// The step-by-step guide reaches these too.
+// One thing to check per question; the copy lives in `copy.tsx`.
+const GUIDE_STEPS: Readonly< Record< GuideStepId, readonly GuideAnswer[] > > = {
+	open_address: [
+		{ id: 'forwards', conclude: 'old' },
+		{ id: 'nothing', next: 'was_it_there' },
+		{ id: 'loads', next: 'same_or_separate' },
+	],
+	was_it_there: [
+		{ id: 'was_there', conclude: 'old' },
+		{ id: 'not_there', next: 'ask' },
+	],
+	same_or_separate: [
+		{ id: 'same', next: 'two-addresses' },
+		{ id: 'separate', next: 'visitors_use' },
+		{ id: 'unsure', next: 'ask' },
+	],
+	visitors_use: [
+		{ id: 'other_address', conclude: 'original' },
+		{ id: 'this_address', conclude: 'copyof' },
+		{ id: 'unsure', next: 'ask' },
+	],
+};
+
+// Every result keeps Safe Mode on; the guide adds no action of its own.
 const RESULT_STEPS: Readonly< Record< ResultStepId, IdentityCrisisAction > > = {
 	'two-addresses': 'confirm-safe-mode',
+	ask: 'confirm-safe-mode',
+	later: 'confirm-safe-mode',
 };
 
 /**
@@ -80,6 +144,46 @@ const RESULT_STEPS: Readonly< Record< ResultStepId, IdentityCrisisAction > > = {
  */
 export function isChoiceStep( step: StepId ): step is ChoiceStepId {
 	return Object.hasOwn( CHOICE_STEPS, step );
+}
+
+/**
+ * Whether a step is a guide question.
+ *
+ * @param step - The step.
+ * @return True for a guide question.
+ */
+export function isGuideStep( step: StepId ): step is GuideStepId {
+	return Object.hasOwn( GUIDE_STEPS, step );
+}
+
+/**
+ * Whether a step is a result.
+ *
+ * @param step - The step.
+ * @return True for a result.
+ */
+export function isResultStep( step: StepId ): step is ResultStepId {
+	return Object.hasOwn( RESULT_STEPS, step );
+}
+
+/**
+ * Whether the guide reached a statement on the main question, so only that statement shows.
+ *
+ * @param state - The flow state.
+ * @return True for a conclusion.
+ */
+export function isConcluded( state: FlowState ): boolean {
+	return state.entry === 'guide' && state.step === 'main';
+}
+
+/**
+ * The answers of a guide question.
+ *
+ * @param step - The guide question.
+ * @return The answers, in order.
+ */
+export function getGuideAnswers( step: GuideStepId ): readonly GuideAnswer[] {
+	return GUIDE_STEPS[ step ];
 }
 
 /**
@@ -132,7 +236,39 @@ export type FlowAction =
 	| { type: 'pick'; option: OptionId }
 	| { type: 'next' }
 	| { type: 'back' }
-	| { type: 'restart'; ctx: FlowContext };
+	/** Returns to an earlier step, by its place in `history`. */
+	| { type: 'back-to'; index: number }
+	| { type: 'restart'; ctx: FlowContext }
+	| { type: 'open-guide' }
+	| { type: 'answer'; answer: GuideAnswerId }
+	| { type: 'later' };
+
+/**
+ * The current step as a history entry.
+ *
+ * @param state  - The flow state.
+ * @param answer - The answer that leaves the step, if any.
+ * @return The entry.
+ */
+function leave( state: FlowState, answer: FlowHistoryEntry[ 'answer' ] ): FlowHistoryEntry {
+	return { entry: state.entry, step: state.step, pick: state.pick, answer };
+}
+
+/**
+ * The flow as it was at an earlier step, with the steps after it forgotten.
+ *
+ * @param state - The flow state.
+ * @param index - The step's place in `history`.
+ * @return The state; the same object when there is no such step.
+ */
+function restore( state: FlowState, index: number ): FlowState {
+	const previous = Number.isInteger( index ) && index >= 0 ? state.history[ index ] : undefined;
+	if ( ! previous ) {
+		return state;
+	}
+	const { entry, step, pick } = previous;
+	return { entry, step, pick, history: state.history.slice( 0, index ) };
+}
 
 /**
  * The flow before any answer.
@@ -164,18 +300,48 @@ export function flowReducer( state: FlowState, action: FlowAction ): FlowState {
 				...state,
 				step: option.next,
 				pick: null,
-				history: [ ...state.history, { step: state.step, pick: option.id } ],
+				history: [ ...state.history, leave( state, option.id ) ],
 			};
 		}
-		case 'back': {
-			const previous = state.history.at( -1 );
-			if ( ! previous ) {
-				return state;
-			}
-			return { ...state, ...previous, history: state.history.slice( 0, -1 ) };
-		}
+		case 'back':
+			return restore( state, state.history.length - 1 );
+		case 'back-to':
+			return restore( state, action.index );
 		case 'restart':
 			return getInitialFlowState( action.ctx );
+		case 'open-guide':
+			if ( state.entry === 'guide' ) {
+				return state;
+			}
+			return {
+				entry: 'guide',
+				step: 'open_address',
+				pick: null,
+				history: [ ...state.history, leave( state, null ) ],
+			};
+		case 'answer': {
+			if ( ! isGuideStep( state.step ) ) {
+				return state;
+			}
+			const answer = GUIDE_STEPS[ state.step ].find( candidate => candidate.id === action.answer );
+			if ( ! answer ) {
+				return state;
+			}
+			const history = [ ...state.history, leave( state, answer.id ) ];
+			return 'conclude' in answer
+				? { ...state, step: 'main', pick: answer.conclude, history }
+				: { ...state, step: answer.next, pick: null, history };
+		}
+		case 'later':
+			if ( state.entry !== 'guide' || state.step === 'later' ) {
+				return state;
+			}
+			return {
+				...state,
+				step: 'later',
+				pick: null,
+				history: [ ...state.history, leave( state, null ) ],
+			};
 		default: {
 			const unhandled: never = action;
 			return unhandled;
@@ -185,10 +351,11 @@ export function flowReducer( state: FlowState, action: FlowAction ): FlowState {
 
 /**
  * The answers so far, joined by `>`, for the `jetpack_idc_*` events' `path`.
+ * The guide starts over, so its path leaves out the answers given before it.
  *
  * @param state - The flow state.
  * @param ctx   - The flow context.
- * @return E.g. `original>safe`, `same` or `detected_copy>fresh`; `none` before any answer.
+ * @return E.g. `original>safe`, `detected_copy>fresh` or `guide>loads>separate>other_address>original>safe`; `none` before any answer.
  */
 export function getPath( state: FlowState, ctx: FlowContext ): string {
 	const parts: string[] = [];
@@ -197,9 +364,93 @@ export function getPath( state: FlowState, ctx: FlowContext ): string {
 	} else if ( ctx.isDevelopmentSite ) {
 		parts.push( 'detected_copy' );
 	}
-	parts.push( ...state.history.map( entry => entry.pick ) );
+	for ( const entry of state.history ) {
+		if ( entry.entry === state.entry && entry.answer ) {
+			parts.push( entry.answer );
+		}
+	}
 	if ( state.pick ) {
 		parts.push( state.pick );
 	}
 	return parts.join( '>' ) || 'none';
+}
+
+/** A guide answer given so far, and where in `history` its question is. */
+export interface GuideTrailItem {
+	index: number;
+	answer: GuideAnswerId;
+}
+
+/**
+ * The guide answers given so far, oldest first, each leading back to its question.
+ *
+ * @param state - The flow state.
+ * @return The answers; none outside the guide.
+ */
+export function getGuideTrail( state: FlowState ): GuideTrailItem[] {
+	const items: GuideTrailItem[] = [];
+	state.history.forEach( ( entry, index ) => {
+		const answer = isGuideStep( entry.step )
+			? GUIDE_STEPS[ entry.step ].find( candidate => candidate.id === entry.answer )
+			: undefined;
+		if ( answer ) {
+			items.push( { index, answer: answer.id } );
+		}
+	} );
+	return items;
+}
+
+/**
+ * The events a change sends: an answer or Back for `jetpack_idc_question_click`; opening the guide, reaching its statement or leaving it for `jetpack_idc_guide_click`.
+ *
+ * @param state  - The flow state before the change.
+ * @param action - The change.
+ * @param ctx    - The flow context.
+ * @return The events in order; none for a pick, a restart, or a change that does not apply.
+ */
+export function getFlowEvents(
+	state: FlowState,
+	action: FlowAction,
+	ctx: FlowContext
+): IdentityCrisisFlowEvent[] {
+	const next = flowReducer( state, action );
+	if ( next === state ) {
+		return [];
+	}
+	// The answers that led to the step left; a pick isn't an answer until it moves the flow on.
+	const before = getPath( { ...state, pick: null }, ctx );
+	const path = before === 'none' ? undefined : before;
+	const question = state.step;
+	switch ( action.type ) {
+		case 'next':
+		case 'answer': {
+			const answer = action.type === 'next' ? state.pick : action.answer;
+			if ( ! answer ) {
+				return [];
+			}
+			const answerPath = getPath( { ...next, pick: null }, ctx );
+			const events: IdentityCrisisFlowEvent[] = [
+				{ kind: 'question', action: 'answer', question, answer, path: answerPath },
+			];
+			if ( action.type === 'answer' && isConcluded( next ) && next.pick ) {
+				events.push( {
+					kind: 'guide',
+					action: 'conclusion',
+					question,
+					answer: next.pick,
+					path: answerPath,
+				} );
+			}
+			return events;
+		}
+		case 'back':
+		case 'back-to':
+			return [ { kind: 'question', action: 'back', question, path } ];
+		case 'open-guide':
+			return [ { kind: 'guide', action: 'open', question, path } ];
+		case 'later':
+			return [ { kind: 'guide', action: 'later', question, path } ];
+		default:
+			return [];
+	}
 }

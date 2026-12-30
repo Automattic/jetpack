@@ -56,6 +56,7 @@ class Channel_Data {
 	const COMPACT_TEN_THOUSAND  = 10000;
 	const COMPACT_MILLION       = 1000000;
 	const DEFAULT_HANDLE_PREFIX = '@';
+	const AGE_GATED_RATINGS     = array( 'R-17', 'X-18' );
 
 	/**
 	 * Per-request cache of the video lists, keyed by blog ID, search scope and search term.
@@ -131,14 +132,25 @@ class Channel_Data {
 	}
 
 	/**
-	 * Who a search's matches are for, since members also match private videos' transcripts.
+	 * Who a search's matches are for, since transcripts match only for people who may watch the video.
+	 * Uploaders may read every transcript, and other people share theirs unless a site filter decides per user.
 	 *
 	 * @param string $search Search term.
 	 *
 	 * @return string
 	 */
 	private static function search_scope( $search ) {
-		return '' !== (string) $search && current_user_can( 'read' ) ? 'member' : 'public';
+		if ( '' === (string) $search || ! is_user_logged_in() ) {
+			return 'public';
+		}
+		if ( has_filter( 'videopress_is_current_user_authed_for_video' ) || has_filter( 'videopress_video_restriction_details' ) ) {
+			return 'user-' . get_current_user_id();
+		}
+		if ( current_user_can( 'upload_files' ) ) {
+			return 'uploader';
+		}
+		// A private site's transcripts are open to members only.
+		return current_user_can( 'read' ) ? 'member' : 'public';
 	}
 
 	/**
@@ -664,7 +676,47 @@ class Channel_Data {
 	}
 
 	/**
+	 * A video's VideoPress details, if every visitor may see them.
+	 *
+	 * On WordPress.com Simple, videopress_get_video_details() reads the videos
+	 * table directly. Unlike the public API, it also answers for videos a
+	 * logged-out visitor may not see: private ones, ones rated 17+ and ones
+	 * VideoPress no longer serves for their site. Those are withheld. Logged-out
+	 * page views are cached, so the answer is the same for every visitor,
+	 * including the site's own members. Elsewhere, the public API answers some
+	 * of those videos with an error object instead, e.g. a 17+ video asked for
+	 * without a birthdate. Those are withheld too.
+	 *
+	 * @param string $guid VideoPress GUID.
+	 *
+	 * @return object|false|null The details, false when they are withheld, null when there are none.
+	 */
+	public static function public_video_details( $guid ) {
+		if ( ! is_string( $guid ) || '' === $guid || ! function_exists( 'videopress_get_video_details' ) ) {
+			return null;
+		}
+		$details = videopress_get_video_details( $guid );
+		if ( ! is_object( $details ) || is_wp_error( $details ) ) {
+			return null;
+		}
+		if ( isset( $details->error ) || ! empty( $details->is_private ) ) {
+			return false;
+		}
+		$rating = isset( $details->rating ) && is_string( $details->rating ) ? strtoupper( trim( $details->rating ) ) : '';
+		if ( in_array( $rating, self::AGE_GATED_RATINGS, true ) ) {
+			return false;
+		}
+		if ( function_exists( 'video_should_be_served' ) && ! empty( $details->blog_id ) && ! video_should_be_served( (int) $details->blog_id, $guid ) ) {
+			return false;
+		}
+		return $details;
+	}
+
+	/**
 	 * A video's display details from VideoPress, with the attachment as fallback.
+	 *
+	 * Only this site's videos have details. A withheld video ( see
+	 * public_video_details() ) has none, and no attachment fallback either.
 	 *
 	 * @param string           $guid       VideoPress GUID.
 	 * @param int|WP_Post|null $attachment The attachment, when known.
@@ -672,13 +724,23 @@ class Channel_Data {
 	 * @return array{title: string, description: string, poster: string}
 	 */
 	public static function video_details( $guid, $attachment = null ) {
-		$details = function_exists( 'videopress_get_video_details' ) && is_string( $guid ) && '' !== $guid ? videopress_get_video_details( $guid ) : null;
-		$details = is_object( $details ) && ! is_wp_error( $details ) ? $details : null;
-		$post    = null !== $attachment ? get_post( $attachment ) : ( $guid ? get_post( Channel::attachment_id( $guid ) ) : null );
-		$post    = $post instanceof WP_Post ? $post : null;
+		$none         = array(
+			'title'       => '',
+			'description' => '',
+			'poster'      => '',
+		);
+		$attachment ??= Channel::attachment_id( $guid );
+		$post         = $attachment ? get_post( $attachment ) : null;
+		if ( ! $post instanceof WP_Post ) {
+			return $none;
+		}
+		$details = self::public_video_details( $guid );
+		if ( false === $details ) {
+			return $none;
+		}
 
-		$title       = $details && ! empty( $details->title ) ? (string) $details->title : ( $post ? get_the_title( $post ) : '' );
-		$description = $details && ! empty( $details->description ) ? (string) $details->description : ( $post ? (string) $post->post_content : '' );
+		$title       = $details && ! empty( $details->title ) ? (string) $details->title : get_the_title( $post );
+		$description = $details && ! empty( $details->description ) ? (string) $details->description : (string) $post->post_content;
 		$poster      = $details && ! empty( $details->poster ) ? (string) $details->poster : '';
 
 		return array(

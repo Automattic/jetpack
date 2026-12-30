@@ -14,6 +14,7 @@ jest.mock( '@wordpress/rich-text', () => ( {
 	removeFormat: jest.fn(),
 } ) );
 
+jest.mock( '@wordpress/block-editor', () => ( { store: {} } ) );
 jest.mock( '@wordpress/blocks', () => ( { getBlockContent: () => '' } ) );
 jest.mock( '@wordpress/data', () => ( {
 	select: () => ( {} ),

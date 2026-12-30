@@ -15,7 +15,6 @@ import { createBlock } from '@wordpress/blocks';
 import {
 	Spinner,
 	Placeholder,
-	Button,
 	withNotices,
 	ToolbarButton,
 	PanelBody,
@@ -51,6 +50,7 @@ import PlaybackPanel from './components/playback-panel';
 import Player from './components/player';
 import PosterImageBlockControl from './components/poster-image-block-control';
 import PosterPanel from './components/poster-panel';
+import PreviewError from './components/preview-error';
 import PrivacyAndRatingPanel from './components/privacy-and-rating-panel';
 import ReplaceControl from './components/replace-control';
 import TracksControl from './components/tracks-control';
@@ -151,6 +151,7 @@ export default function VideoPressEdit( {
 		loop,
 		muted,
 		controls,
+		showTitle,
 		playsinline,
 		preload,
 		useAverageColor,
@@ -174,6 +175,7 @@ export default function VideoPressEdit( {
 	const videoPressUrl = getVideoPressUrl( guid, {
 		autoplay: autoplay || posterData.previewOnHover, // enabled when `previewOnHover` is enabled.
 		controls,
+		showTitle,
 		loop,
 		muted: muted || posterData.previewOnHover, // enabled when `previewOnHover` is enabled.
 		playsinline,
@@ -205,12 +207,30 @@ export default function VideoPressEdit( {
 		posterError,
 		retryPosterGeneration,
 		videoBelongToSite,
+		setAttributesToSync,
+		chaptersDescription,
+		forceInitialState,
 	} = useSyncMedia( attributes, setAttributes );
+
+	// The chapter manager has already saved the description, so it is also the video's value now.
+	const setSavedChapters = useCallback(
+		( { description: savedDescription }: VideoBlockAttributes ) => {
+			setAttributes( { description: savedDescription } );
+			forceInitialState( { description: savedDescription } );
+		},
+		[ setAttributes, forceInitialState ]
+	);
 
 	const { filename, private_enabled_for_site: privateEnabledForSite } = videoData;
 
 	// Get video preview status.
 	const { preview, isRequestingEmbedPreview } = usePreview( videoPressUrl );
+
+	/*
+	 * VideoPress only sends a preview to other sites when sharing is on for the video,
+	 * so asking again won't help. Both values are undefined or null until they are known.
+	 */
+	const isSharingOff = videoData.display_embed === false && videoBelongToSite === false;
 
 	// Pick video properties from preview.
 	const { html: previewHtml, width: previewWidth, height: previewHeight } = preview;
@@ -312,6 +332,11 @@ export default function VideoPressEdit( {
 			return cleanRegeneratingProcessTimer();
 		}
 
+		if ( isSharingOff ) {
+			debug( 'Generating preview ➡ Sharing is off for this video' );
+			return cleanRegeneratingProcessTimer();
+		}
+
 		// Bail early (clean the timer) when preview is defined.
 		if ( preview.html ) {
 			debug( 'Generating preview ➡ Preview achieved 🎉 %o', preview );
@@ -348,6 +373,7 @@ export default function VideoPressEdit( {
 		preview,
 		videoPressUrl,
 		isRequestingEmbedPreview,
+		isSharingOff,
 	] );
 
 	const { className: blockMainClassName, ...blockProps } = useBlockProps( {
@@ -550,6 +576,7 @@ export default function VideoPressEdit( {
 	if (
 		( isRequestingEmbedPreview || ! preview.html ) &&
 		! getInlinePlayerConfig() &&
+		! isSharingOff &&
 		generatingPreviewCounter > 0 &&
 		generatingPreviewCounter < VIDEO_PREVIEW_ATTEMPTS_LIMIT
 	) {
@@ -568,33 +595,33 @@ export default function VideoPressEdit( {
 
 	// 5 - Generating video preview failed.
 	if (
-		generatingPreviewCounter >= VIDEO_PREVIEW_ATTEMPTS_LIMIT &&
+		( generatingPreviewCounter >= VIDEO_PREVIEW_ATTEMPTS_LIMIT ||
+			( isSharingOff && ! isRequestingEmbedPreview ) ) &&
 		! preview.html &&
 		! getInlinePlayerConfig()
 	) {
 		return (
 			<div { ...blockProps } className={ blockMainClassName }>
-				<PlaceholderWrapper
-					errorMessage={ __(
-						'Impossible to get a video preview after ten attempts.',
-						'jetpack-videopress-pkg'
-					) }
-					onNoticeRemove={ invalidateCachedEmbedPreview }
-				>
-					<div className="videopress-uploader__error-actions">
-						<Button variant="primary" onClick={ invalidateCachedEmbedPreview }>
-							{ __( 'Try again', 'jetpack-videopress-pkg' ) }
-						</Button>
-						<Button
-							variant="secondary"
-							onClick={ () => {
-								setAttributes( { src: undefined, id: undefined, guid: undefined } );
-							} }
-						>
-							{ __( 'Cancel', 'jetpack-videopress-pkg' ) }
-						</Button>
-					</div>
-				</PlaceholderWrapper>
+				<PreviewError
+					guid={ guid }
+					isSharingOff={ isSharingOff }
+					onRetry={ () => {
+						// Restart the attempt loop so the progress state shows again.
+						setGeneratingPreviewCounter( 1 );
+						invalidateCachedEmbedPreview();
+					} }
+					onChooseAnother={ () => {
+						setGeneratingPreviewCounter( 0 );
+						setIsUploadingFile( true );
+						setAttributes( {
+							src: undefined,
+							id: undefined,
+							guid: undefined,
+							cacheHtml: '',
+							videoRatio: undefined,
+						} );
+					} }
+				/>
 			</div>
 		);
 	}
@@ -637,7 +664,11 @@ export default function VideoPressEdit( {
 					setAttributes={ setAttributes }
 					onProcessed={ reloadProcessedVideo }
 				/>
-				<ChaptersControl attributes={ attributes } setAttributes={ setAttributes } />
+				<ChaptersControl
+					attributes={ attributes }
+					setAttributes={ setSavedChapters }
+					description={ chaptersDescription }
+				/>
 			</BlockControls>
 
 			<BlockControls group="other">
@@ -699,7 +730,8 @@ export default function VideoPressEdit( {
 					updateError={ syncError }
 					isRequestingVideoData={ isRequestingVideoData }
 					videoBelongToSite={ videoBelongToSite }
-					{ ...{ attributes, setAttributes } }
+					attributes={ attributes }
+					setAttributes={ setAttributesToSync }
 				/>
 
 				<PlaybackPanel { ...{ attributes, setAttributes, isRequestingVideoData } } />
@@ -711,13 +743,14 @@ export default function VideoPressEdit( {
 					isGeneratingPoster={ isGeneratingPoster }
 					posterError={ posterError }
 					onRetryPoster={ retryPosterGeneration }
-					videoBelongToSite={ videoBelongToSite }
+					// The poster route authorizes by guid on the server, so only a confirmed "no" disables it.
+					videoBelongToSite={ videoBelongToSite !== false }
 				/>
 
 				<PrivacyAndRatingPanel
+					setAttributes={ setAttributesToSync }
 					{ ...{
 						attributes,
-						setAttributes,
 						isRequestingVideoData,
 						privateEnabledForSite,
 						videoBelongToSite,

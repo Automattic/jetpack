@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Page Cache: Stop rebuilding the whole cache the first time the block editor opens for a theme.

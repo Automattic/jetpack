@@ -3,6 +3,7 @@
 // We avoid jest.requireActual here because @wordpress/data uses lazy getters
 // (e.g. AsyncModeProvider) that throw under Jest's module-factory evaluation.
 jest.mock( '@wordpress/data', () => ( {
+	createSelector: selector => selector,
 	// Used by src/dashboard/store/reducer/index.js
 	combineReducers:
 		reducers =>

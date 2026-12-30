@@ -476,6 +476,50 @@ class Twitter_Cards_Test extends BaseTestCase {
 	}
 
 	/**
+	 * A large card asks the CDN for a 1200px copy, since X draws it about 1000 device pixels wide.
+	 */
+	public function test_twitter_cards_tags_asks_for_a_1200px_featured_image() {
+		$post_id       = wp_insert_post(
+			array(
+				'post_title'   => 'Test Post',
+				'post_content' => 'Content.',
+				'post_status'  => 'publish',
+				'post_author'  => 1,
+			)
+		);
+		$attachment_id = wp_insert_attachment(
+			array(
+				'post_mime_type' => 'image/jpeg',
+				'post_title'     => 'Featured',
+				'post_status'    => 'inherit',
+			),
+			'featured.jpg',
+			$post_id
+		);
+		wp_update_attachment_metadata(
+			$attachment_id,
+			array(
+				'width'  => 2400,
+				'height' => 1256,
+				'file'   => 'featured.jpg',
+			)
+		);
+		set_post_thumbnail( $post_id, $attachment_id );
+
+		global $post, $wp_query;
+		$post                  = get_post( $post_id );
+		$wp_query              = new WP_Query();
+		$wp_query->is_singular = true;
+		$wp_query->is_single   = true;
+
+		$result = Twitter_Cards::twitter_cards_tags( array( 'og:description' => 'A proper description' ) );
+
+		$this->assertSame( 'summary_large_image', $result['twitter:card'] );
+		$this->assertStringContainsString( 'featured.jpg', $result['twitter:image'] );
+		$this->assertStringContainsString( 'w=1200', $result['twitter:image'] );
+	}
+
+	/**
 	 * Test that a fallback description is added when og:description is empty.
 	 */
 	public function test_twitter_cards_tags_adds_fallback_description_when_og_description_empty() {

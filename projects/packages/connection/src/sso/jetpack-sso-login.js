@@ -1,8 +1,14 @@
 document.addEventListener( 'DOMContentLoaded', () => {
+	const ssoWrap = document.getElementById( 'jetpack-sso-wrap' ),
+		loginForm = document.getElementById( 'loginform' );
+
+	// Other plugins reuse #loginform for their own steps (e.g. Two-Factor); leave those forms alone.
+	if ( ! loginForm || ! ssoWrap ) {
+		return;
+	}
+
 	const body = document.querySelector( 'body' ),
 		toggleSSO = document.querySelector( '.jetpack-sso-toggle' ),
-		ssoWrap = document.getElementById( 'jetpack-sso-wrap' ),
-		loginForm = document.getElementById( 'loginform' ),
 		overflow = document.createElement( 'div' );
 
 	overflow.className = 'jetpack-sso-clear';

@@ -11,6 +11,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use WorDBless\BaseTestCase;
 
 require_once ABSPATH . 'wp-admin/includes/plugin.php';
+require_once __DIR__ . '/../../src/default-single-report-pages.php';
 require_once __DIR__ . '/traits/trait-analytics-capabilities.php';
 
 /**
@@ -29,7 +30,7 @@ class Stats_Links_Test extends BaseTestCase {
 	 * sides of the assertion together. WorDBless pins the site URL.
 	 */
 	const DASHBOARD_URL = 'http://example.org/wp-admin/admin.php?page=jetpack-premium-analytics-wp-admin&p=%2F';
-	const DETAIL_URL    = 'http://example.org/wp-admin/admin.php?page=jetpack-premium-analytics-wp-admin&p=%2Fpost%2F123';
+	const DETAIL_URL    = 'http://example.org/wp-admin/admin.php?page=jetpack-premium-analytics-wp-admin&p=%2Freport%2Fpost%2F123';
 
 	/**
 	 * Hook the capability mapping, the way an entry point would, on a connected site.
@@ -52,6 +53,12 @@ class Stats_Links_Test extends BaseTestCase {
 		( new \Automattic\Jetpack\Connection\Manager() )->reset_connection_status();
 		$this->reset_analytics_capabilities();
 		wp_set_current_user( 0 );
+
+		$registry = new \ReflectionProperty( Single_Report_Page_Registry::class, 'instance' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$registry->setAccessible( true );
+		}
+		$registry->setValue( null, null );
 
 		parent::tear_down();
 	}
@@ -167,6 +174,69 @@ class Stats_Links_Test extends BaseTestCase {
 					'id'   => 123,
 				)
 			)
+		);
+	}
+
+	/**
+	 * @param string     $post_type The entry's post type.
+	 * @param array|null $page      Arguments of a page registered for the type, or null for none.
+	 * @param string     $path      The report page the link opens.
+	 * @dataProvider provide_post_types
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider( 'provide_post_types' )]
+	public function test_post_view_opens_the_report_page_of_the_post_type( $post_type, $page, $path ) {
+		$this->login_as( 'administrator' );
+
+		$registers_type = ! post_type_exists( $post_type );
+		if ( $registers_type ) {
+			register_post_type( $post_type, array( 'show_in_rest' => true ) );
+		}
+
+		try {
+			if ( null !== $page ) {
+				$entity = array(
+					'kind' => 'postType',
+					'name' => $post_type,
+				);
+
+				register_single_report_page( DASHBOARD_NAME, 'example/' . $post_type, array( 'entity' => $entity ) + $page );
+			}
+
+			$post_id = wp_insert_post(
+				array(
+					'post_type'  => $post_type,
+					'post_title' => 'Entry',
+				)
+			);
+
+			$this->assertSame(
+				'http://example.org/wp-admin/admin.php?page=jetpack-premium-analytics-wp-admin&p=%2Freport%2F' . $path . '%2F' . $post_id,
+				Stats_Links::filter_url(
+					self::LEGACY_URL,
+					array(
+						'view' => 'post',
+						'id'   => $post_id,
+					)
+				)
+			);
+		} finally {
+			if ( $registers_type ) {
+				unregister_post_type( $post_type );
+			}
+		}
+	}
+
+	/**
+	 * Data for test_post_view_opens_the_report_page_of_the_post_type.
+	 *
+	 * @return array
+	 */
+	public static function provide_post_types() {
+		return array(
+			'a page'                           => array( 'page', null, 'page' ),
+			'a type without a page of its own' => array( 'jpa-type', null, 'post' ),
+			'a type with a page of its own'    => array( 'jpa-type', array( 'path' => 'stories' ), 'stories' ),
+			'a type whose page is unavailable' => array( 'jpa-type', array( 'is_available' => false ), 'post' ),
 		);
 	}
 
@@ -319,10 +389,10 @@ class Stats_Links_Test extends BaseTestCase {
 			'store'                => array( '#!/stats/store/orders/day/example.org', '%2F%3Fsection%3Dwoocommerce' ),
 			'ads'                  => array( '#!/stats/ads/day/example.org', '%2F%3Fsection%3Dads' ),
 			'settings'             => array( '#!/stats/settings', '%2Fsettings' ),
-			'post'                 => array( '#!/stats/post/29/123', '%2Fpost%2F29' ),
+			'post'                 => array( '#!/stats/post/29/123', '%2Freport%2Fpost%2F29' ),
 			'post without an ID'   => array( '#!/stats/post/0/123', '%2F' ),
-			'email opens'          => array( '#!/stats/email/opens/day/29/123', '%2Fpost%2F29%3Fsection%3Demail-opens' ),
-			'email clicks'         => array( '#!/stats/email/clicks/day/29/123', '%2Fpost%2F29%3Fsection%3Demail-clicks' ),
+			'email opens'          => array( '#!/stats/email/opens/day/29/123', '%2Freport%2Fpost%2F29%3Fsection%3Demail-opens' ),
+			'email clicks'         => array( '#!/stats/email/clicks/day/29/123', '%2Freport%2Fpost%2F29%3Fsection%3Demail-clicks' ),
 			'traffic on days'      => array( '#!/stats/week/123?chartStart=2026-08-01&chartEnd=2026-08-07', '%2F%3Fsection%3Dtraffic%26' . $august ),
 			'days without zeros'   => array( '#!/stats/day/123?chartStart=2026-8-1&chartEnd=2026-8-7', '%2F%3Fsection%3Dtraffic%26' . $august ),
 			'days ending first'    => array( '#!/stats/day/123?chartStart=2026-08-07&chartEnd=2026-08-01', '%2F%3Fsection%3Dtraffic' ),
@@ -338,7 +408,8 @@ class Stats_Links_Test extends BaseTestCase {
 			'geo mode elsewhere'   => array( '#!/stats/day/referrers/123?geoMode=regions', '%2Freports%2Freferrers' ),
 			'video'                => array( '#!/stats/day/videodetails/123?post=29', '%2Freport%2Fvideo%2F29' ),
 			'video without an ID'  => array( '#!/stats/day/videodetails/123', '%2Freports%2Fvideos' ),
-			'no dashboard page'    => array( '#!/stats/purchase/123?from=x', '%2F' ),
+			'purchase'             => array( '#!/stats/purchase/123?from=jetpack-my-jetpack&productType=commercial', '%2Fupgrade%3Fsource%3Djetpack-my-jetpack' ),
+			'purchase, no source'  => array( '#!/stats/purchase/123', '%2Fupgrade' ),
 			'not a Stats fragment' => array( '#/insights', '%2F' ),
 		);
 	}

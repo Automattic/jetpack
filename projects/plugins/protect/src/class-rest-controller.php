@@ -14,6 +14,7 @@ use Automattic\Jetpack\Account_Protection\Settings as Account_Protection_Setting
 use Automattic\Jetpack\Connection\Rest_Authentication as Connection_Rest_Authentication;
 use Automattic\Jetpack\IP\Utils as IP_Utils;
 use Automattic\Jetpack\Protect_Status\REST_Controller as Protect_Status_REST_Controller;
+use Automattic\Jetpack\Waf\Waf_Multisite;
 use Automattic\Jetpack\Waf\Waf_Runner;
 use Automattic\Jetpack\Waf\Waf_Stats;
 use Jetpack_Protect;
@@ -412,6 +413,11 @@ class REST_Controller {
 
 		if ( $enable === $is_enabled ) {
 			return rest_ensure_response( true );
+		}
+
+		$error = method_exists( Waf_Multisite::class, 'get_module_error' ) ? Waf_Multisite::get_module_error() : null;
+		if ( $error ) {
+			return $error;
 		}
 
 		if ( ! $enable ) {

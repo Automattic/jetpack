@@ -16,7 +16,7 @@
 /**
  * Redirects to a random post on the site.
  *
- * @deprecated $$next-version$$ WordPress 7.2 and later handle random content redirects in core, and this loads only on older versions.
+ * @deprecated 6.12.0 WordPress 7.2 and later handle random content redirects in core, and this loads only when core does not.
  */
 function jetpack_matt_random_redirect() {
 	// Verify that the Random Redirect plugin this code is from is not active
@@ -30,6 +30,16 @@ function jetpack_matt_random_redirect() {
 
 	// Acceptable URL formats: /[...]/?random=[post type], /?random, /&random, /&random=1
 	if ( ! isset( $_GET['random'] ) && ! ( isset( $_SERVER['REQUEST_URI'] ) && in_array( strtolower( $_SERVER['REQUEST_URI'] ), array( '/&random', '/&random=1' ), true ) ) ) {
+		return;
+	}
+
+	// Private sites let robots.txt requests through, so redirecting them would expose post URLs.
+	if ( is_robots() ) {
+		return;
+	}
+
+	// The Coming Soon page renders later, on template_include, so redirecting would expose post URLs.
+	if ( function_exists( 'A8C\\FSE\\Coming_soon\\should_show_coming_soon_page' ) && \A8C\FSE\Coming_soon\should_show_coming_soon_page() ) {
 		return;
 	}
 
@@ -60,6 +70,12 @@ function jetpack_matt_random_redirect() {
 	// Don't show a random page if 'page' isn't specified as the post type specifically.
 	if ( 'page' === $post_type && is_front_page() && ! isset( $_GET['random_post_type'] ) ) {
 		$post_type = 'post';
+	}
+
+	// The raw query below skips the access checks a post type relies on, so only pick from types visitors can browse and search.
+	$post_type_object = get_post_type_object( $post_type );
+	if ( ! $post_type_object || ! is_post_type_viewable( $post_type_object ) || $post_type_object->exclude_from_search ) {
+		return;
 	}
 
 	$where[]      = 'p.post_type = %s';

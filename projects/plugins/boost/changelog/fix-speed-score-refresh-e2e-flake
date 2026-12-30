@@ -1,0 +1,5 @@
+Significance: patch
+Type: changed
+Comment: E2E tests: Mock the speed score API in the refresh test so it no longer waits on the live service.
+
+

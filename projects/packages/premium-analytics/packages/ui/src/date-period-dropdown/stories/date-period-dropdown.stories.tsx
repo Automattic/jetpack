@@ -159,8 +159,8 @@ export const PlanLimited: Story = {
 				<DateLimitUpsell
 					upsell={ {
 						description: 'See more than the last 7 days of your stats.',
-						supportUrl: '',
-						upgradeUrl: 'https://example.com/plans',
+						linkUrl: '',
+						action: { label: 'Upgrade', url: 'https://example.com/plans' },
 					} }
 				/>
 			}

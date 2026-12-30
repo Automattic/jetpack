@@ -22,8 +22,8 @@ const SUBSCRIBERS_DASHBOARD_SECTION_AVAILABLE_FILTER = 'jetpack_premium_analytic
 /**
  * Whether the Subscribers dashboard section should be exposed.
  *
- * Sites without Jetpack have no module state to check, so the section remains
- * available. Modules::is_active() also returns true on WPCOM Simple.
+ * Only the Jetpack plugin ships Newsletter, so a site without it does not get the section.
+ * Modules::is_active() also returns true on WPCOM Simple.
  *
  * @since 0.3.0
  *
@@ -35,14 +35,14 @@ function is_subscribers_dashboard_section_available() {
 		return false;
 	}
 
-	$is_available = ! class_exists( 'Jetpack' ) || ( new Modules() )->is_active( 'subscriptions' );
+	$is_available = class_exists( 'Jetpack' ) && ( new Modules() )->is_active( 'subscriptions' );
 
 	/**
 	 * Filters whether the Subscribers dashboard section is available.
 	 *
 	 * @since 0.3.0
 	 *
-	 * @param bool $is_available Whether the subscriptions module was detected in the current request.
+	 * @param bool $is_available Whether the Jetpack plugin's subscriptions module is active in the current request.
 	 */
 	return (bool) apply_filters( SUBSCRIBERS_DASHBOARD_SECTION_AVAILABLE_FILTER, $is_available );
 }
@@ -292,6 +292,44 @@ function get_subscribers_section_default_layout() {
 }
 
 /**
+ * The AI tab's default widget layout.
+ *
+ * @return array Widget instances.
+ */
+function get_ai_section_default_layout() {
+	return array(
+		get_dashboard_default_widget_instance(
+			'default-requests-by-source-widget-instance',
+			'ai-traffic/requests-by-source',
+			0,
+			'full',
+			DASHBOARD_TILE_CARD
+		),
+		get_dashboard_default_widget_instance(
+			'default-top-ai-companies-widget-instance',
+			'ai-traffic/top-ai-companies',
+			1,
+			2,
+			DASHBOARD_TILE_LIST
+		),
+		get_dashboard_default_widget_instance(
+			'default-top-ai-pages-widget-instance',
+			'ai-traffic/top-ai-pages',
+			2,
+			1,
+			DASHBOARD_TILE_LIST
+		),
+		get_dashboard_default_widget_instance(
+			'default-bot-activity-widget-instance',
+			'ai-traffic/bot-activity',
+			3,
+			1,
+			DASHBOARD_TILE_LIST
+		),
+	);
+}
+
+/**
  * Registers the default Premium Analytics dashboard sections.
  *
  * Hooked on the registration action and safe to call directly: a section already registered
@@ -310,7 +348,7 @@ function register_default_dashboard_sections( $registry = null ) {
 			'label'                    => __( 'Traffic', 'jetpack-premium-analytics-pkg' ),
 			'title'                    => __( 'Site traffic', 'jetpack-premium-analytics-pkg' ),
 			'order'                    => 10,
-			// Only the Traffic summary groups by interval, and it saves its own.
+			// The charts that group by interval (Traffic summary, Devices bars) save their own.
 			'date_filter_options'      => array(
 				'with_header_interval_control' => false,
 			),
@@ -336,8 +374,8 @@ function register_default_dashboard_sections( $registry = null ) {
 			'title'               => __( 'Subscribers stats', 'jetpack-premium-analytics-pkg' ),
 			'order'               => 30,
 			'is_available'        => __NAMESPACE__ . '\\is_subscribers_dashboard_section_available',
-			// Only the summary chart supports dates, so it owns the control. No
-			// Subscribers widget supports comparison.
+			// Only the summary chart supports dates, so it owns the control.
+			// No Subscribers widget supports comparison.
 			'date_filter_options' => array(
 				'with_date_comparison'     => false,
 				'with_header_date_control' => false,
@@ -345,11 +383,15 @@ function register_default_dashboard_sections( $registry = null ) {
 			'default_layout'      => __NAMESPACE__ . '\\get_subscribers_section_default_layout',
 		),
 		'analytics/ai'          => array(
-			'label'        => __( 'AI', 'jetpack-premium-analytics-pkg' ),
-			'title'        => __( 'AI activity', 'jetpack-premium-analytics-pkg' ),
+			'label'               => __( 'AI', 'jetpack-premium-analytics-pkg' ),
+			'title'               => __( 'AI activity', 'jetpack-premium-analytics-pkg' ),
 			// Right after Traffic, ahead of Insights.
-			'order'        => 15,
-			'is_available' => array( AI_Traffic::class, 'is_available' ),
+			'order'               => 15,
+			'is_available'        => array( AI_Traffic::class, 'is_available' ),
+			'date_filter_options' => array(
+				'with_header_interval_control' => false,
+			),
+			'default_layout'      => __NAMESPACE__ . '\\get_ai_section_default_layout',
 		),
 	);
 

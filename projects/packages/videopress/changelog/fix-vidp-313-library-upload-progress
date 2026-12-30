@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+VideoPress block: Show the real progress when a video from the Media Library is sent to VideoPress, and show an error when the upload stops moving.

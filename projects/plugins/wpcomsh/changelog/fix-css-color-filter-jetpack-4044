@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Block Editor: Check rgb() and rgba() colors in block styles more reliably, and keep comma-separated ones with decimal values.

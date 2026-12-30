@@ -9,11 +9,13 @@ import Overview from '../../_inc/overview/overview';
 import { resolveRoute } from '../../app/assets/src/js/lib/modern/routes';
 import {
 	getSubpage,
+	isBoostPage,
 	LOCATION_CHANGE_EVENT,
 	LOCATION_EVENTS,
 	ONBOARDING_CHANGE_EVENT,
 	SETTINGS_SLOT_ID,
 	SUBPAGE_SLOT_ID,
+	TOP_NOTICE_SLOT_ID,
 } from '../../_inc/runtime-contract';
 import type { Tab } from '../../_inc/runtime-contract';
 import './route.scss';
@@ -84,6 +86,9 @@ function DashboardStage() {
 
 	useEffect( () => {
 		return subscribeToLocationChange( () => {
+			if ( ! isBoostPage() ) {
+				return;
+			}
 			const next = getSubpage( window.location.hash );
 			const previous = lastSubpage.current;
 			if ( next === previous ) {
@@ -159,6 +164,7 @@ function DashboardStage() {
 			subpage={ <div id={ SUBPAGE_SLOT_ID } hidden={ subpage === null } /> }
 		>
 			<div ref={ pageRef }>
+				<div id={ TOP_NOTICE_SLOT_ID } hidden={ onboarding } />
 				{ onboarding ? (
 					<div
 						className="jetpack-boost-dashboard__loading"

@@ -51,7 +51,7 @@ export type PricingTableColumnProps = {
 	/**
 	 * Items to show in a column.
 	 */
-	children: ReactElement[];
+	children: ( ReactElement | ReactElement[] )[];
 
 	/**
 	 * Additional CSS class name to apply to the column.
@@ -66,7 +66,7 @@ export type PricingTableHeaderProps = {
 	title?: string;
 
 	/**
-	 * Items to show in a header.
+	 * Items to show in a header. If there is only one element, it sits at the bottom of the header.
 	 */
 	children: ReactNode;
 };

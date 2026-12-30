@@ -34,4 +34,10 @@ class Force_Disabled_Test extends Base_TestCase {
 		$_GET[ Module::DISABLE_MODULE_QUERY_VAR ] = 'minify_js,minify_css';
 		$this->assertFalse( $module->is_available() );
 	}
+
+	public function test_module_should_ignore_query_var_that_is_not_a_string() {
+		$module                                   = new Module( new Minify_JS() );
+		$_GET[ Module::DISABLE_MODULE_QUERY_VAR ] = array( 'minify_js' );
+		$this->assertTrue( $module->is_available() );
+	}
 }

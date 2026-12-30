@@ -148,6 +148,7 @@ it( "offers the plan a theme needs in place of core's install button", () => {
 		theme_tier: 'personal',
 		required_plan: 'personal-bundle',
 		upgrade_url: 'https://wordpress.com/checkout/example.org/example-bundle',
+		wpcom_source: 'marketplace',
 		plan_badge: 'Example plan',
 	};
 	const Theme = { prototype: { render: () => 'rendered' } };
@@ -183,7 +184,7 @@ it( "offers the plan a theme needs in place of core's install button", () => {
 		themeTier: 'personal',
 		requiredPlan: 'personal-bundle',
 		context: 'card',
-		source: 'tab',
+		source: 'marketplace',
 	} );
 } );
 
@@ -230,6 +231,67 @@ it( 'names the plan beside the author in the theme preview', () => {
 	assert.equal( install.children[ 0 ].className, 'button button-primary' );
 	assert.equal( install.children[ 0 ].dataset.context, 'preview' );
 } );
+
+for ( const [ name, isExternallyManaged ] of [
+	[ 'links a partner demo in a new tab instead of framing it', true ],
+	[ 'leaves the preview frame of a demo WordPress.com hosts', false ],
+] as const ) {
+	it( name, () => {
+		const frame = node( 'iframe' );
+		const overlay = node( 'div' );
+		overlay.querySelector = selector =>
+			selector === '.wp-full-overlay-main iframe' ? frame : null;
+		let loaded = false;
+
+		const theme = {
+			slug: 'roam',
+			name: 'Roam',
+			is_externally_managed: isExternallyManaged,
+			preview_url: 'https://roam.example.com/',
+			preview_screenshot_url: 'https://example.com/roam-screenshot.png',
+		};
+		const Preview = { prototype: { render: () => 'rendered' } };
+		const config = {
+			sort: 'wpcom',
+			label: 'Marketplace',
+			previewDemo: 'Preview demo site',
+			newTab: '(opens in a new tab)',
+			screenshotAlt: 'Screenshot of the %s theme',
+		};
+		const context = {
+			document: { querySelector: () => null, createElement: node, addEventListener: () => {} },
+			window: {
+				wpcomThemesTab: config,
+				wp: { themes: { view: { Theme: { prototype: { render: () => undefined } }, Preview } } },
+			},
+			wpcomThemesTab: config,
+		};
+		const file = new URL( './themes-tab.js', import.meta.url ).pathname;
+		vm.createContext( context );
+		new vm.Script( readFileSync( file, 'utf8' ), { filename: file } ).runInContext( context );
+
+		Preview.prototype.render.call( {
+			el: overlay,
+			model: { toJSON: () => theme },
+			iframeLoaded: () => ( loaded = true ),
+		} );
+
+		assert.equal( loaded, isExternallyManaged );
+		if ( ! isExternallyManaged ) {
+			assert.equal( frame.children.length, 0 );
+			return;
+		}
+
+		const [ link ] = frame.children as ( FakeNode & { target?: string; rel?: string } )[];
+		assert.equal( link.href, 'https://roam.example.com/' );
+		assert.equal( link.target, '_blank' );
+		assert.equal( link.rel, 'noopener noreferrer' );
+		const [ button, screenshot ] = link.children as ( FakeNode & { src?: string; alt?: string } )[];
+		assert.equal( button.textContent, 'Preview demo site' );
+		assert.equal( screenshot.src, 'https://example.com/roam-screenshot.png' );
+		assert.equal( screenshot.alt, 'Screenshot of the Roam theme' );
+	} );
+}
 
 it( 'badges a theme the plan includes without taking its install away', () => {
 	const install = node( 'a' );
@@ -318,6 +380,7 @@ it( "prices a partner theme in the reader's own currency, and sells it", async (
 			price_product: 'theme_stax_yearly',
 			price_plan: '',
 			purchase_url: 'https://wordpress.com/checkout/example.org/theme_stax_yearly',
+			wpcom_source: 'marketplace',
 		},
 		() => Promise.resolve( STORE )
 	);
@@ -333,22 +396,8 @@ it( "prices a partner theme in the reader's own currency, and sells it", async (
 		themeTier: 'partner',
 		requiredPlan: 'personal-bundle',
 		context: 'card',
-		source: 'tab',
+		source: 'marketplace',
 	} );
-} );
-
-it( 'credits a purchase offered at the top of a search to the search', async () => {
-	const { install } = await priceCard(
-		{
-			name: 'STAX',
-			price_product: 'theme_stax_yearly',
-			purchase_url: 'https://wordpress.com/checkout/example.org/theme_stax_yearly',
-			wpcom_search_slot: true,
-		},
-		() => Promise.resolve( STORE )
-	);
-
-	assert.equal( install.children[ 0 ].dataset.source, 'search' );
 } );
 
 it( 'adds the plan a site still needs, so the price is not read as the whole cost', async () => {

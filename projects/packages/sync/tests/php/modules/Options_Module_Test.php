@@ -8,6 +8,7 @@
 namespace Automattic\Jetpack\Sync;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use WorDBless\BaseTestCase;
 
 /**
@@ -59,6 +60,47 @@ class Options_Module_Test extends BaseTestCase {
 		$options = $this->options_module->get_all_options();
 
 		$this->assertSame( 'enabled', $options['late_sync_option'] );
+	}
+
+	/**
+	 * VaultPress settings hold secrets, so they must not sync even when an older plugin whitelists them.
+	 *
+	 * @dataProvider provide_whitelist_filters
+	 *
+	 * @param string $filter Whitelist filter name.
+	 */
+	#[DataProvider( 'provide_whitelist_filters' )]
+	public function test_vaultpress_settings_never_sync( $filter ) {
+		$allow_vaultpress = static function ( $options ) {
+			$options[] = 'vaultpress';
+			return $options;
+		};
+		add_filter( $filter, $allow_vaultpress );
+		update_option( 'vaultpress', array( 'secret' => 'test-fixture' ) );
+
+		try {
+			$this->options_module->update_options_whitelist();
+			$this->options_module->set_late_default();
+
+			$this->assertSame( 'OPTION-DOES-NOT-EXIST', $this->options_module->get_object_by_id( 'option', 'vaultpress' ) );
+			$this->assertArrayNotHasKey( 'vaultpress', $this->options_module->get_all_options() );
+			$this->assertFalse( $this->options_module->whitelist_options( array( 'vaultpress', 'old', 'new' ) ) );
+		} finally {
+			remove_filter( $filter, $allow_vaultpress );
+			delete_option( 'vaultpress' );
+		}
+	}
+
+	/**
+	 * Filters that add options to the Sync whitelist.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_whitelist_filters() {
+		return array(
+			'shared whitelist' => array( 'jetpack_options_whitelist' ),
+			'Sync whitelist'   => array( 'jetpack_sync_options_whitelist' ),
+		);
 	}
 
 	/**
