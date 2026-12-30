@@ -2153,7 +2153,7 @@ class Error_Handler {
 	 *
 	 * @param \WP_REST_Request $request The request sent to the WP REST API.
 	 *
-	 * @return bool
+	 * @return \WP_REST_Response
 	 */
 	public function verify_xml_rpc_error( \WP_REST_Request $request ) {
 		$error = $this->get_error_by_nonce( $request['nonce'] );

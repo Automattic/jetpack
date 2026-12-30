@@ -427,7 +427,6 @@ class Jetpack_Password_Checker {
 	 *
 	 * @param string $string the string to be broken down.
 	 * @param string $explode_delimiter delimiter.
-	 * @return null|array array of fragments, or NULL on empty string.
 	 */
 	protected function add_user_strings_to_test( $string, $explode_delimiter = ' ' ) {
 

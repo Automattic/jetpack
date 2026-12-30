@@ -416,7 +416,7 @@ class csstidy_print { // phpcs:ignore
 	 *
 	 * @param string $loc default is "output".
 	 * @access public
-	 * @return int
+	 * @return int|float
 	 * @version 1.0
 	 */
 	public function size( $loc = 'output' ) {

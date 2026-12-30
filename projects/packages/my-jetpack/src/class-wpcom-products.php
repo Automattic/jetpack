@@ -366,7 +366,7 @@ class Wpcom_Products {
 	/**
 	 * Gets the site purchases from WPCOM.
 	 *
-	 * @return object|WP_Error
+	 * @return array|null|WP_Error List of purchases, null if the response could not be decoded, or WP_Error on failure.
 	 */
 	public static function get_site_current_purchases() {
 		// Read the cache first, so a memo can never outrank a warm lookup.

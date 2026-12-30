@@ -4165,7 +4165,7 @@ class Contact_Form_Plugin {
 	 * @param int   $post_id The id of the post.
 	 * @param array $fields  An array containing the names of all the fields of the csv.
 	 *
-	 * @return string The csv row
+	 * @return array The csv row
 	 *
 	 * @deprecated This is no longer needed, as of the CSV export rewrite.
 	 */

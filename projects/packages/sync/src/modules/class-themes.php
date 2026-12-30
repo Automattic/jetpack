@@ -815,7 +815,7 @@ class Themes extends Module {
 	 *
 	 * @access private
 	 *
-	 * @return bool True if this is a theme deletion request, false otherwise.
+	 * @return array|null The `delete_theme` backtrace frame, or null if this is not a theme deletion request.
 	 */
 	private function get_delete_theme_call() {
 		// Intentional usage of `debug_backtrace()` for production needs.
@@ -836,7 +836,7 @@ class Themes extends Module {
 	 *
 	 * @access private
 	 *
-	 * @return bool True if this is a theme switch request, false otherwise.
+	 * @return int Number of times `after_switch_theme` has fired; 0 if this is not a theme switch request.
 	 */
 	private function is_theme_switch() {
 		return did_action( 'after_switch_theme' );
