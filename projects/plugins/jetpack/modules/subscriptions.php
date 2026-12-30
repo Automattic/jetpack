@@ -648,7 +648,7 @@ class Jetpack_Subscriptions {
 		$email  = isset( $_REQUEST['email'] ) ? wp_unslash( $_REQUEST['email'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated inside self::subscribe().
 
 		// A one-click yes from the comment prompt carries no address. Require POST so a link click can't subscribe a signed-in reader.
-		if ( ( ! is_string( $email ) || '' === $email ) && 'jetpack-comments-modal' === $source && isset( $_SERVER['REQUEST_METHOD'] ) && 'POST' === $_SERVER['REQUEST_METHOD'] ) {
+		if ( empty( $email ) && 'jetpack-comments-modal' === $source && isset( $_SERVER['REQUEST_METHOD'] ) && 'POST' === $_SERVER['REQUEST_METHOD'] ) {
 			$user  = wp_get_current_user();
 			$email = $user->exists() ? $user->user_email : '';
 
