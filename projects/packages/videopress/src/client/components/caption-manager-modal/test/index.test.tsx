@@ -132,8 +132,15 @@ jest.mock( '@wordpress/ui', () => ( {
 jest.mock( '@wordpress/components', () => ( {
 	Button: jest
 		.requireActual( '@wordpress/element' )
-		.forwardRef( ( { children, onClick, disabled, label }, ref ) => (
-			<button ref={ ref } aria-label={ label } onClick={ onClick } disabled={ disabled }>
+		.forwardRef( ( { children, onClick, disabled, accessibleWhenDisabled, label }, ref ) => (
+			// Like the real button, `accessibleWhenDisabled` keeps it focusable while disabled.
+			<button
+				ref={ ref }
+				aria-label={ label }
+				onClick={ disabled ? undefined : onClick }
+				disabled={ disabled && ! accessibleWhenDisabled }
+				aria-disabled={ ( disabled && accessibleWhenDisabled ) || undefined }
+			>
 				{ children ?? label }
 			</button>
 		) ),
