@@ -107,11 +107,7 @@ To get the channel ID of the channel where you'd like to post, copy one of the m
 
 ### Using `pull_request`
 
-GitHub [blocks `pull_request_target` by default](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target) in public repositories. You can use `pull_request` instead, but not both, or each task runs twice. Skip PRs from forks and runs started by Dependabot, since those get no secrets:
-
-```yaml
-if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
-```
+GitHub [blocks `pull_request_target` by default](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target) in public repositories. You can use `pull_request` instead, but not both, or each task runs twice. Skip PRs from forks and runs started by Dependabot, since those get no secrets.
 
 ### PR Checkout
 
