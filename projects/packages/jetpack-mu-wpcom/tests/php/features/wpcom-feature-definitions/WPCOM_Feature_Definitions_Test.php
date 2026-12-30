@@ -157,9 +157,11 @@ class WPCOM_Feature_Definitions_Test extends TestCase {
 			'protect-dashboard' => array(
 				'protect-dashboard',
 				array(
-					'long_description' => 'Your WordPress version, plugins and themes are checked daily against a database of known vulnerabilities, with results in your dashboard. Login attacks are blocked automatically, and WordPress.com provides a firewall for your site.',
-					'free_highlights'  => array( 'Daily checks for known vulnerabilities', 'Automatic blocking of login attacks' ),
-					'paid_highlights'  => array( 'Daily malware scanning with one-click fixes for most threats', 'Instant email alerts when a threat is found' ),
+					'long_description'          => 'WordPress.com scans your site every day, blocks login attacks automatically, and provides a firewall.',
+					'included_long_description' => 'Your WordPress version, plugins and themes are checked daily against a database of known vulnerabilities, with results in your dashboard. Login attacks are blocked automatically, and WordPress.com provides a firewall for your site.',
+					'free_highlights'           => array( 'Daily checks for known vulnerabilities', 'Automatic blocking of login attacks' ),
+					'paid_highlights'           => array( 'On-demand scans, detailed results, and scan history', 'One-click fixes for most threats', 'Instant email alerts when a threat is found' ),
+					'included_highlights'       => array( 'Daily checks for known vulnerabilities', 'Automatic blocking of login attacks', 'Daily malware scanning with one-click fixes for most threats', 'Instant email alerts when a threat is found' ),
 				),
 			),
 			'search'            => array( 'search', array( 'included_highlights' => array() ) ),

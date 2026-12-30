@@ -80,6 +80,16 @@ class WPCOM_Scan extends WPCOM_Hosting_Feature_Page {
 	}
 
 	/**
+	 * Daily background scanning alone does not include results or Scan controls.
+	 *
+	 * @since $$next-version$$
+	 * @return bool
+	 */
+	public static function is_scan_upgrade_only() {
+		return ! self::has_feature();
+	}
+
+	/**
 	 * Whether WoA offers the Jetpack plugin's Protect dashboard: with self-serve Scan, or on any plan once My Jetpack's gate lifts.
 	 *
 	 * @return bool
