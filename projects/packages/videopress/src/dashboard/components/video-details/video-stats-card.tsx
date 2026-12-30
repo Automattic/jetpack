@@ -1,3 +1,4 @@
+import { formatNumber } from '@automattic/number-formatters';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { Card, Skeleton, Stack, Text } from '@wordpress/ui';
 import { useVideoStats, VIDEO_STATS_DAYS } from '../../hooks/use-video-stats';
@@ -8,8 +9,6 @@ import type { ReactElement } from 'react';
 type Props = {
 	videoId: string;
 };
-
-const NUMBER_FORMATTER = new Intl.NumberFormat();
 
 /**
  * How this video did over the last 30 days: the same three metrics the Stats
@@ -25,11 +24,11 @@ export default function VideoStatsCard( { videoId }: Props ): ReactElement {
 	const items = [
 		{
 			label: __( 'Views', 'jetpack-videopress-pkg' ),
-			value: data && NUMBER_FORMATTER.format( data.views ),
+			value: data && formatNumber( data.views ),
 		},
 		{
 			label: __( 'Impressions', 'jetpack-videopress-pkg' ),
-			value: data && NUMBER_FORMATTER.format( data.impressions ),
+			value: data && formatNumber( data.impressions ),
 		},
 		{
 			label: __( 'Watch time', 'jetpack-videopress-pkg' ),
