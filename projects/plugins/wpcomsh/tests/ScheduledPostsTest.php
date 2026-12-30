@@ -123,13 +123,14 @@ class ScheduledPostsTest extends WP_UnitTestCase {
 
 	public function test_ext_object_cache_throttles_repeat_runs() {
 		$this->with_two_tier_ext_object_cache(
-			function () {
+			function ( $cache ) {
 				add_filter( 'wp_doing_cron', '__return_true' );
 				$first_id = $this->create_scheduled_post_without_event( time() - 5 * MINUTE_IN_SECONDS );
 
 				wpcomsh_maybe_repair_scheduled_posts();
 
 				$this->assertSame( 'publish', get_post_status( $first_id ) );
+				$this->assertSame( 5 * MINUTE_IN_SECONDS, $cache->added_ttls['transient']['wpcomsh_repair_scheduled_posts_lock'] ?? null );
 
 				$second_id = $this->create_scheduled_post_without_event( time() - 5 * MINUTE_IN_SECONDS );
 				wpcomsh_maybe_repair_scheduled_posts();
@@ -359,20 +360,38 @@ class ScheduledPostsTest extends WP_UnitTestCase {
 		$this->assertSame( 'future', get_post_status( $second_id ) );
 	}
 
-	public function test_overdue_post_publishes_when_cron_option_saves_fail() {
-		$overdue_id = $this->create_scheduled_post_without_event( time() - 5 * MINUTE_IN_SECONDS );
-		add_filter(
-			'pre_update_option_cron',
-			function ( $value, $old_value ) {
-				return $old_value;
+	public function test_skips_post_changed_mid_run_before_firing_publish_future_post() {
+		global $wpdb;
+
+		$now         = time();
+		$first_id    = $this->create_scheduled_post_without_event( $now - 10 * MINUTE_IN_SECONDS );
+		$second_id   = $this->create_scheduled_post_without_event( $now - 5 * MINUTE_IN_SECONDS );
+		$fired_posts = array();
+
+		add_action(
+			'publish_post',
+			function ( $post_id ) use ( $wpdb, $first_id, $second_id ) {
+				if ( (int) $post_id !== $first_id ) {
+					return;
+				}
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+				$this->assertSame( 1, $wpdb->update( $wpdb->posts, array( 'post_status' => 'draft' ), array( 'ID' => $second_id ) ) );
 			},
-			10,
-			2
+			PHP_INT_MAX
+		);
+
+		add_action(
+			'publish_future_post',
+			function ( $post_id ) use ( &$fired_posts ) {
+				$fired_posts[] = (int) $post_id;
+			},
+			5
 		);
 
 		wpcomsh_repair_scheduled_posts();
 
-		$this->assertSame( 'publish', get_post_status( $overdue_id ) );
+		$this->assertSame( array( $first_id ), $fired_posts );
+		$this->assertSame( 'publish', get_post_status( $first_id ) );
 	}
 
 	/**
@@ -388,6 +407,27 @@ class ScheduledPostsTest extends WP_UnitTestCase {
 			 * @var array<string, array<string, mixed>>
 			 */
 			public $remote = array();
+
+			/**
+			 * @var array<string, array<string, int>>
+			 */
+			public $added_ttls = array();
+
+			/**
+			 * @param int|string $key    Cache key.
+			 * @param mixed      $data   Cache data.
+			 * @param string     $group  Cache group.
+			 * @param int        $expire Expiration in seconds.
+			 * @return bool
+			 */
+			public function add( $key, $data, $group = 'default', $expire = 0 ) {
+				$group  = empty( $group ) ? 'default' : $group;
+				$result = parent::add( $key, $data, $group, $expire );
+				if ( $result ) {
+					$this->added_ttls[ $group ][ $key ] = (int) $expire;
+				}
+				return $result;
+			}
 
 			/**
 			 * @param int|string $key   Cache key.

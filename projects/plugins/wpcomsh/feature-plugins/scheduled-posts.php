@@ -134,7 +134,7 @@ function wpcomsh_repair_scheduled_posts() {
 		return;
 	}
 
-	// Leave a short grace window so a post being unscheduled and published by wp-cron.php is not published twice.
+	// Leave on-time posts to wp-cron.php; late runs rely on the doing_cron check.
 	$grace_seconds = max(
 		2 * MINUTE_IN_SECONDS,
 		defined( 'WP_CRON_LOCK_TIMEOUT' ) ? (int) WP_CRON_LOCK_TIMEOUT : MINUTE_IN_SECONDS
@@ -153,7 +153,23 @@ function wpcomsh_repair_scheduled_posts() {
 			continue;
 		}
 
-		$scheduled_time = (int) strtotime( $post->post_date_gmt . ' GMT' );
+		// Re-read uncached before acting so a post published, drafted, or rescheduled mid-loop is not touched.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$current_post = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT post_status, post_date_gmt FROM {$wpdb->posts} WHERE ID = %d LIMIT 1",
+				$post_id
+			)
+		);
+		if ( ! $current_post || 'future' !== $current_post->post_status ) {
+			continue;
+		}
+
+		$scheduled_time = (int) strtotime( $current_post->post_date_gmt . ' GMT' );
+		if ( $scheduled_time < $now - DAY_IN_SECONDS ) {
+			continue;
+		}
+
 		if ( $scheduled_time > $now ) {
 			wp_schedule_single_event( $scheduled_time, 'publish_future_post', array( $post_id ) );
 		} elseif ( $scheduled_time <= $now - $grace_seconds ) {
