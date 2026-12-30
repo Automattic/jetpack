@@ -37,7 +37,7 @@ class Comment_Subscribe_Prompt_Test extends WP_UnitTestCase {
 	#[DataProvider( 'provide_prompt_cases' )]
 	public function test_config( $expect_config, $post_args, $connected, $option, $atomic, $access ) {
 		if ( $connected ) {
-			add_filter( 'jetpack_is_connection_ready', '__return_true' );
+			add_filter( 'jetpack_is_connection_ready', '__return_true', PHP_INT_MAX );
 			Jetpack_Options::update_option( 'id', 12345 );
 		}
 		if ( null !== $option ) {
