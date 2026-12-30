@@ -107,7 +107,9 @@ To get the channel ID of the channel where you'd like to post, copy one of the m
 
 ### Using `pull_request`
 
-GitHub [blocks `pull_request_target` by default](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target) in public repositories. You can use `pull_request` instead, but not both, or each task runs twice. Skip PRs from forks and runs started by Dependabot, since those get no secrets.
+GitHub [blocks `pull_request_target` by default](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target) in public repositories. If that affects your workflow, use `pull_request` instead. Both events run the same tasks, so listen to only one of them, or each task runs twice.
+
+Unlike `pull_request_target`, `pull_request` doesn't give the workflow your secrets, or a token that can edit the PR, when the PR comes from a fork or Dependabot. The tasks can't work without them, so set your job to skip those PRs.
 
 ### PR Checkout
 
