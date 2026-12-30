@@ -35,7 +35,7 @@ class Jetpack_Subscriptions_Widget_Submit_Test extends WP_UnitTestCase {
 	/**
 	 * Patchwork handle for the stubbed self::subscribe().
 	 *
-	 * @var string
+	 * @var \Patchwork\CallRerouting\Handle|null
 	 */
 	private $subscribe_override;
 
@@ -45,14 +45,18 @@ class Jetpack_Subscriptions_Widget_Submit_Test extends WP_UnitTestCase {
 		$this->calls              = array();
 		$this->subscribe_response = array( true );
 
+		// Patchwork rebinds $this inside the stub, so share state by reference.
+		$calls    = &$this->calls;
+		$response = &$this->subscribe_response;
+
 		$this->subscribe_override = \Patchwork\redefine(
 			'Jetpack_Subscriptions::subscribe',
-			function ( $email, $post_ids = 0, $async = true, $extra_data = array() ) {
-				$this->calls[] = array(
+			function ( $email, $post_ids = 0, $async = true, $extra_data = array() ) use ( &$calls, &$response ) {
+				$calls[] = array(
 					'email'  => $email,
 					'source' => $extra_data['source'] ?? null,
 				);
-				return $this->subscribe_response;
+				return $response;
 			}
 		);
 
@@ -60,7 +64,7 @@ class Jetpack_Subscriptions_Widget_Submit_Test extends WP_UnitTestCase {
 	}
 
 	public function tear_down() {
-		\Patchwork\restore( $this->subscribe_override );
+		\Patchwork\restore( $this->subscribe_override ); // @phan-suppress-current-line PhanTypeMismatchArgumentNullable -- redefine() returns a handle here.
 		$_REQUEST = array();
 		unset( $_SERVER['REQUEST_METHOD'] );
 		parent::tear_down();
