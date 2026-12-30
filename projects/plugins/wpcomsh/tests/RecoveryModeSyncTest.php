@@ -189,6 +189,35 @@ class RecoveryModeSyncTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A second fatal is reported although the object cache says the saved time does not exist.
+	 */
+	public function test_new_fatal_is_reported_when_the_cache_hides_the_resolved_time() {
+		$this->record_fatal_email( time() - 60 );
+		$this->finish_wpcom_request();
+		$this->hide_resolved_time();
+
+		$this->start_new_request( array( 'slug' => 'second-plugin' ) );
+		apply_filters( 'recovery_mode_email_rate_limit', DAY_IN_SECONDS );
+
+		$this->assertCount( 2, $this->posts );
+		$this->assertSame( 0, $this->posts[1]['recovery_mode_resolved_at'] );
+	}
+
+	/**
+	 * A fix is not reported every five minutes while the object cache hides the saved time.
+	 */
+	public function test_fix_is_reported_once_when_the_cache_hides_the_resolved_time() {
+		$this->record_fatal_email( time() - 60 );
+		$this->finish_wpcom_request();
+		$this->hide_resolved_time();
+
+		delete_transient( 'wpcomsh_recovery_mode_resolved_attempt' );
+		$this->finish_wpcom_request();
+
+		$this->assertCount( 1, $this->posts );
+	}
+
+	/**
 	 * Core also reads the email limit while every request starts.
 	 */
 	public function test_healthy_request_keeps_the_resolved_time() {
@@ -222,6 +251,16 @@ class RecoveryModeSyncTest extends WP_UnitTestCase {
 		update_option( 'recovery_mode_email_last_sent', $time );
 		$this->start_new_request();
 		$this->posts = array();
+	}
+
+	/**
+	 * Lists the resolved time as missing, as a parallel request does when it saves its older copy of the list.
+	 */
+	private function hide_resolved_time() {
+		$notoptions                                      = (array) wp_cache_get( 'notoptions', 'options' );
+		$notoptions['wpcomsh_recovery_mode_resolved_at'] = true;
+		wp_cache_set( 'notoptions', $notoptions, 'options' );
+		$this->assertFalse( get_option( 'wpcomsh_recovery_mode_resolved_at' ) );
 	}
 
 	/**

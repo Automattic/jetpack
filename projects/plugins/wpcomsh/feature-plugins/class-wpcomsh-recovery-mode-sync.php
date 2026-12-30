@@ -233,7 +233,7 @@ class WPCOMSH_Recovery_Mode_Sync {
 		}
 
 		$last_sent   = (int) get_option( self::EMAIL_LAST_SENT_OPTION, 0 );
-		$resolved_at = (int) get_option( self::RESOLVED_AT_OPTION, 0 );
+		$resolved_at = self::get_resolved_at();
 		if ( $resolved_at > $last_sent && time() <= $last_sent + (int) $rate_limit ) {
 			self::snapshot();
 			self::$payload['recovery_mode_resolved_at'] = 0;
@@ -257,7 +257,26 @@ class WPCOMSH_Recovery_Mode_Sync {
 			return false;
 		}
 		$last_event = max( $last_sent, (int) get_option( self::ENTERED_AT_OPTION, 0 ) );
-		return time() > $last_event && $last_event >= (int) get_option( self::RESOLVED_AT_OPTION, 0 );
+		return time() > $last_event && $last_event >= self::get_resolved_at();
+	}
+
+	/**
+	 * Read when the last error was reported as resolved.
+	 *
+	 * A parallel request can write an older `notoptions` list back to a persistent object cache
+	 * after the option is added, so a missing option is looked up in the database too.
+	 *
+	 * @return int Timestamp, or 0 while unresolved.
+	 */
+	private static function get_resolved_at() {
+		global $wpdb;
+
+		$resolved_at = get_option( self::RESOLVED_AT_OPTION );
+		if ( false === $resolved_at ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$resolved_at = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM $wpdb->options WHERE option_name = %s", self::RESOLVED_AT_OPTION ) );
+		}
+		return (int) $resolved_at;
 	}
 
 	/**
@@ -363,7 +382,7 @@ class WPCOMSH_Recovery_Mode_Sync {
 			'recovery_mode_email_last_sent' => (int) get_option( self::EMAIL_LAST_SENT_OPTION, 0 ),
 			'recovery_session_entered_at'   => (int) get_option( self::ENTERED_AT_OPTION, 0 ),
 			'recovery_session_exited_at'    => (int) get_option( self::EXITED_AT_OPTION, 0 ),
-			'recovery_mode_resolved_at'     => (int) get_option( self::RESOLVED_AT_OPTION, 0 ),
+			'recovery_mode_resolved_at'     => self::get_resolved_at(),
 			'recovery_session_errors'       => self::current_session_errors(),
 		);
 	}
