@@ -52,8 +52,8 @@ add_filter( 'wpcom_better_footer_credit_link', 'footercredit_replace_credit', 10
 /**
  * Make the footer credit link discoverable by adding data-type="footer-credit" attribute.
  *
- * @param string  $link Credit link HTML.
- * @param boolean $only_in_preview If false, force data-type attribute.
+ * @param string $link Credit link HTML.
+ * @param bool   $only_in_preview If false, force data-type attribute.
  *
  * @return string
  */

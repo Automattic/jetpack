@@ -187,9 +187,9 @@ class Terms extends Module {
 	 *
 	 * @access public
 	 *
-	 * @param array   $config               Full sync configuration for this sync module.
-	 * @param int     $max_items_to_enqueue Maximum number of items to enqueue.
-	 * @param boolean $state                True if full sync has finished enqueueing this module, false otherwise.
+	 * @param array $config               Full sync configuration for this sync module.
+	 * @param int   $max_items_to_enqueue Maximum number of items to enqueue.
+	 * @param bool  $state                True if full sync has finished enqueueing this module, false otherwise.
 	 * @return array Number of actions enqueued, and next module state.
 	 */
 	public function enqueue_full_sync_actions( $config, $max_items_to_enqueue, $state ) {
@@ -298,7 +298,7 @@ class Terms extends Module {
 	 * @access public
 	 *
 	 * @param array $args Hook args.
-	 * @return array|boolean False if not whitelisted, the original hook args otherwise.
+	 * @return array|bool False if not whitelisted, the original hook args otherwise.
 	 */
 	public function filter_blacklisted_taxonomies( $args ) {
 		$term = $args[0] ?? null;
@@ -318,7 +318,7 @@ class Terms extends Module {
 	 * Filter out set_object_terms actions with blacklisted taxonomies or where the terms have not changed.
 	 *
 	 * @param array $args Hook args.
-	 * @return array|boolean False if blacklisted taxonomy or no change in terms, the original hook args otherwise.
+	 * @return array|bool False if blacklisted taxonomy or no change in terms, the original hook args otherwise.
 	 */
 	public function filter_set_object_terms_no_update( $args ) {
 		// Check if the taxonomy is blacklisted. $args[3] is the taxonomy.

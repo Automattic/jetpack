@@ -74,7 +74,7 @@ class WPCOM_REST_API_V2_Endpoint_Template_Loader extends WP_REST_Controller {
 	 * Validate the template type.
 	 *
 	 * @param string $template_type The template type.
-	 * @return boolean True if the template type is valid.
+	 * @return bool True if the template type is valid.
 	 */
 	public function validate_template_type( $template_type ) {
 		$template_types = array_keys( get_default_block_template_types() );

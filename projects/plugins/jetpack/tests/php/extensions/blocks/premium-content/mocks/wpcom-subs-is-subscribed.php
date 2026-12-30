@@ -18,7 +18,7 @@ if ( ! function_exists( 'wpcom_subs_is_subscribed' ) ) {
 	 *
 	 * @param array $args The lookup args (user_id, blog_id).
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	function wpcom_subs_is_subscribed( array $args = array() ) {
 		$GLOBALS['wpcom_subs_is_subscribed_mock_calls'][] = $args;

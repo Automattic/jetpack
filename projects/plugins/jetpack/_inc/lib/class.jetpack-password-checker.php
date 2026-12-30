@@ -21,49 +21,49 @@ class Jetpack_Password_Checker {
 	/**
 	 * Currently tested password.
 	 *
-	 * @var String
+	 * @var string
 	 */
 	public $password = '';
 
 	/**
 	 * Test results array.
 	 *
-	 * @var Array
+	 * @var array
 	 */
 	public $test_results = '';
 
 	/**
 	 * Current password score.
 	 *
-	 * @var Integer
+	 * @var int
 	 */
 	public $score = 0;
 
 	/**
 	 * Current multiplier affecting the score.
 	 *
-	 * @var Integer
+	 * @var int
 	 */
 	public $multiplier = 4;
 
 	/**
 	 * A common password disallow list, which on match will immediately disqualify the password.
 	 *
-	 * @var Array
+	 * @var array
 	 */
 	public $common_passwords = array();
 
 	/**
 	 * Minimum password length setting.
 	 *
-	 * @var Integer
+	 * @var int
 	 */
 	public $min_password_length = 6;
 
 	/**
 	 * User defined strings that passwords need to be tested for a match against.
 	 *
-	 * @var Array
+	 * @var array
 	 */
 	private $user_strings_to_test = array();
 
@@ -85,7 +85,7 @@ class Jetpack_Password_Checker {
 	 * Creates an instance of the password checker class for the specified user, or
 	 * defaults to the currently logged in user.
 	 *
-	 * @param Mixed $user can be an integer ID, or a WP_User object.
+	 * @param mixed $user can be an integer ID, or a WP_User object.
 	 */
 	public function __construct( $user = null ) {
 
@@ -123,8 +123,8 @@ class Jetpack_Password_Checker {
 	/**
 	 * Run tests against a password.
 	 *
-	 * @param String  $password      the tested string.
-	 * @param Boolean $required_only only test against required conditions, defaults to false.
+	 * @param string $password      the tested string.
+	 * @param bool   $required_only only test against required conditions, defaults to false.
 	 * @return array $results an array containing failed and passed test results.
 	 */
 	public function test( $password, $required_only = false ) {
@@ -169,8 +169,8 @@ class Jetpack_Password_Checker {
 	/**
 	 * Run the tests using the currently set up object values.
 	 *
-	 * @param array   $tests tests to run.
-	 * @param Boolean $required_only whether to run only required tests.
+	 * @param array $tests tests to run.
+	 * @param bool  $required_only whether to run only required tests.
 	 * @return array test results.
 	 */
 	protected function run_tests( $tests, $required_only = false ) {
@@ -289,7 +289,7 @@ class Jetpack_Password_Checker {
 	 * Provides the regular expression tester functionality.
 	 *
 	 * @param array $test_data the current test data.
-	 * @return Boolean does the test pass?
+	 * @return bool does the test pass?
 	 */
 	protected function test_preg_match( $test_data ) {
 		$password = stripslashes( $this->password );
@@ -309,7 +309,7 @@ class Jetpack_Password_Checker {
 	 * Provides the comparison tester functionality.
 	 *
 	 * @param array $test_data the current test data.
-	 * @return Boolean does the test pass?
+	 * @return bool does the test pass?
 	 */
 	protected function test_compare_to_list( $test_data ) {
 		$list_callback    = $test_data['list_callback'];
@@ -376,9 +376,9 @@ class Jetpack_Password_Checker {
 	/**
 	 * Compare the password for matches with known user data.
 	 *
-	 * @param String $password the string to be tested.
+	 * @param string $password the string to be tested.
 	 * @param array  $strings_to_test known user data.
-	 * @return Boolean does the test pass?
+	 * @return bool does the test pass?
 	 */
 	protected function test_not_same_as_other_user_data( $password, $strings_to_test ) {
 		$password_lowercase = strtolower( $password );
@@ -408,7 +408,7 @@ class Jetpack_Password_Checker {
 	/**
 	 * A shorthand for the not in array construct.
 	 *
-	 * @param Mixed $needle the needle.
+	 * @param mixed $needle the needle.
 	 * @param array $haystack the haystack.
 	 * @return bool is the needle not in the haystack?
 	 */
@@ -425,9 +425,9 @@ class Jetpack_Password_Checker {
 	 * that both the full string and its constituents and any variants thereof
 	 * can be tested against the password.
 	 *
-	 * @param String $string the string to be broken down.
-	 * @param String $explode_delimiter delimiter.
-	 * @return NULL|Array array of fragments, or NULL on empty string.
+	 * @param string $string the string to be broken down.
+	 * @param string $explode_delimiter delimiter.
+	 * @return null|array array of fragments, or NULL on empty string.
 	 */
 	protected function add_user_strings_to_test( $string, $explode_delimiter = ' ' ) {
 
@@ -457,8 +457,8 @@ class Jetpack_Password_Checker {
 	/**
 	 * Return a character set size that is used in the string.
 	 *
-	 * @param String $password the password.
-	 * @return Integer number of different character sets in use.
+	 * @param string $password the password.
+	 * @return int number of different character sets in use.
 	 */
 	protected function get_charset_size( $password ) {
 		$size = 0;
@@ -499,8 +499,8 @@ class Jetpack_Password_Checker {
 	/**
 	 * Shorthand for getting a character index.
 	 *
-	 * @param String $char character.
-	 * @return Integer the character code.
+	 * @param string $char character.
+	 * @return int the character code.
 	 */
 	protected function get_char_index( $char ) {
 		$char = strtolower( $char[0] );
@@ -525,7 +525,7 @@ class Jetpack_Password_Checker {
 	 * i.e.: the probablity of U following Q is ~0.84. If our password contains this pair of characters,
 	 * the u char will only add ( 0.16^2 * charset_score ) to our total of entropy bits.
 	 *
-	 * @param String $password the password.
+	 * @param string $password the password.
 	 */
 	protected function calculate_entropy_bits( $password ) {
 		$bits          = 0;
@@ -552,7 +552,7 @@ class Jetpack_Password_Checker {
 	 * A frequency table of character pairs, starting with  '  ' then  ' a', ' b' [...] , 'a ', 'aa' etc.
 	 *
 	 * @see http://rumkin.com/tools/password/passchk.php
-	 * @var Array
+	 * @var array
 	 */
 	public $frequency_table = array(
 		0.23653710453418866,

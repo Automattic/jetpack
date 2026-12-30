@@ -48,7 +48,7 @@ class VideoPress_Rest_Api_V1_Site {
 	 * legitimate consumer of this route, and its admin page requires the same
 	 * capability.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function permissions_callback() {
 		return current_user_can( 'manage_options' );

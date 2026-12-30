@@ -10,8 +10,8 @@ if ( ! function_exists( 'trailingslashit' ) ) {
 	/**
 	 * A drop-in for a WordPress core function.
 	 *
-	 * @param String $string string.
-	 * @return String
+	 * @param string $string string.
+	 * @return string
 	 */
 	function trailingslashit( $string ) {
 		return rtrim( $string, '/\\' ) . '/';

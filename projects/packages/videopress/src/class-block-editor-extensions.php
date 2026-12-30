@@ -55,7 +55,7 @@ class Block_Editor_Extensions {
 		* @since 6.9.0
 		* @deprecated Jetpack 11.8.0 Use jetpack_blocks_variation filter instead.
 		*
-		* @param boolean
+		* @param bool
 		*/
 		if (
 			apply_filters_deprecated(
@@ -127,7 +127,7 @@ class Block_Editor_Extensions {
 	 * Check if the extension is available
 	 *
 	 * @param string $slug The extension slug.
-	 * @return boolean True if the extension is available, false otherwise.
+	 * @return bool True if the extension is available, false otherwise.
 	 */
 	public static function is_extension_available( $slug ) {
 		$extensions_list = self::get_list();

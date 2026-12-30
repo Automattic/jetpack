@@ -295,8 +295,8 @@ class csstidy_print { // phpcs:ignore
 	/**
 	 * Gets the next token type which is $move away from $key, excluding comments
 	 *
-	 * @param integer $key current position.
-	 * @param integer $move move this far.
+	 * @param int $key current position.
+	 * @param int $move move this far.
 	 * @return mixed a token type
 	 * @access private
 	 * @version 1.0
@@ -416,7 +416,7 @@ class csstidy_print { // phpcs:ignore
 	 *
 	 * @param string $loc default is "output".
 	 * @access public
-	 * @return integer
+	 * @return int
 	 * @version 1.0
 	 */
 	public function size( $loc = 'output' ) {

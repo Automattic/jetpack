@@ -364,10 +364,10 @@ class Modules {
 	/**
 	 * Update module status.
 	 *
-	 * @param string  $module - module slug.
-	 * @param boolean $active - true to activate, false to deactivate.
-	 * @param bool    $exit Should exit be called after deactivation.
-	 * @param bool    $redirect Should there be a redirection after activation.
+	 * @param string $module - module slug.
+	 * @param bool   $active - true to activate, false to deactivate.
+	 * @param bool   $exit Should exit be called after deactivation.
+	 * @param bool   $redirect Should there be a redirection after activation.
 	 */
 	public function update_status( $module, $active, $exit = true, $redirect = true ) {
 		return $active ? $this->activate( $module, $exit, $redirect ) : $this->deactivate( $module );
@@ -588,7 +588,7 @@ class Modules {
 			 * @since 1.9.0
 			 *
 			 * @param string $module Module slug.
-			 * @param boolean $success whether the module was activated. @since 4.2
+			 * @param bool $success whether the module was activated. @since 4.2
 			 */
 			do_action( 'jetpack_activate_module', $module, $success );
 			/**
@@ -609,7 +609,7 @@ class Modules {
 			 * @since 4.2.0
 			 *
 			 * @param string $module Module slug.
-			 * @param boolean $success whether the module was deactivated.
+			 * @param bool $success whether the module was deactivated.
 			 */
 			do_action( 'jetpack_deactivate_module', $module, $success );
 			/**

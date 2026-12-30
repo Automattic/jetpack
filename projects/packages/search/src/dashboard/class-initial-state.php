@@ -428,7 +428,7 @@ class Initial_State {
 	 * Gets a purchase token that is used for Jetpack logged out visitor checkout.
 	 * The purchase token should be appended to all CTA url's that lead to checkout.
 	 *
-	 * @return string|boolean
+	 * @return string|bool
 	 */
 	protected function get_purchase_token() {
 		if ( ! $this->current_user_can_purchase() ) {
@@ -459,7 +459,7 @@ class Initial_State {
 	 * Determine if the current user is allowed to make Jetpack purchases without
 	 * a WordPress.com account
 	 *
-	 * @return boolean True if the user can make purchases, false if not
+	 * @return bool True if the user can make purchases, false if not
 	 */
 	public function current_user_can_purchase() {
 		// The site must be site-connected to Jetpack (no users connected).

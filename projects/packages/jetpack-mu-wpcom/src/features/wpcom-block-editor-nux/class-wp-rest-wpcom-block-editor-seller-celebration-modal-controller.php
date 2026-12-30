@@ -58,7 +58,7 @@ class WP_REST_WPCOM_Block_Editor_Seller_Celebration_Modal_Controller extends \WP
 	/**
 	 * Callback to determine whether the request can proceed.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function permission_callback() {
 		return current_user_can( 'read' );

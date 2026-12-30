@@ -43,7 +43,7 @@ class VideoPress_Rest_Api_V1_Features {
 	/**
 	 * Checks whether the user has permissions to see the features.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function permissions_callback() {
 		return current_user_can( 'read' );

@@ -217,7 +217,7 @@ class WPCOM_REST_API_V2_Endpoint_Memberships extends WP_REST_Controller {
 	/**
 	 * Ensure the user has proper permissions for getting status and listing products
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function get_status_permission_check() {
 		return current_user_can( 'edit_posts' );
@@ -226,7 +226,7 @@ class WPCOM_REST_API_V2_Endpoint_Memberships extends WP_REST_Controller {
 	/**
 	 * Ensure the user has proper permissions to modify products
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function can_modify_products_permission_check() {
 		return current_user_can( 'manage_options' );
@@ -672,7 +672,7 @@ class WPCOM_REST_API_V2_Endpoint_Memberships extends WP_REST_Controller {
 	/**
 	 * Returns true if run from WPCOM.
 	 *
-	 * @return boolean true if run from wpcom, otherwise false.
+	 * @return bool true if run from wpcom, otherwise false.
 	 */
 	private function is_wpcom() {
 		return defined( 'IS_WPCOM' ) && IS_WPCOM;

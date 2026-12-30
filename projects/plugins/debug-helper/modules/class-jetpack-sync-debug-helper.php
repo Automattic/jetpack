@@ -21,7 +21,7 @@ class Jetpack_Sync_Debug_Helper {
 	/**
 	 * Saved error
 	 *
-	 * @var boolean
+	 * @var bool
 	 */
 	public static $saved_error = false;
 
@@ -50,7 +50,7 @@ class Jetpack_Sync_Debug_Helper {
 	 *
 	 * @param array  $data The action buffer.
 	 * @param string $codec_name The codec name used to encode the data.
-	 * @param double $sent_timestamp The current time.
+	 * @param float  $sent_timestamp The current time.
 	 * @param string $queue_id The queue used to send ('sync' or 'full_sync').
 	 * @return array
 	 */
@@ -76,7 +76,7 @@ class Jetpack_Sync_Debug_Helper {
 	 *
 	 * @param array  $data The action buffer.
 	 * @param string $codec_name The codec name used to encode the data.
-	 * @param double $sent_timestamp The current time.
+	 * @param float  $sent_timestamp The current time.
 	 * @param string $queue_id The queue used to send ('sync' or 'full_sync').
 	 * @return array
 	 */

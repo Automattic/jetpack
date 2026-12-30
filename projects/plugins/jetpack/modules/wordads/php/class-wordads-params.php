@@ -155,7 +155,7 @@ class WordAds_Params {
 	/**
 	 * Is this a mobile device?
 	 *
-	 * @return boolean true if the user is browsing on a mobile device (iPad not included)
+	 * @return bool true if the user is browsing on a mobile device (iPad not included)
 	 *
 	 * @since 4.5.0
 	 */
@@ -166,7 +166,7 @@ class WordAds_Params {
 	/**
 	 * Is this site served by CloudFlare?
 	 *
-	 * @return boolean true if site is being served via CloudFlare
+	 * @return bool true if site is being served via CloudFlare
 	 *
 	 * @since 4.5.0
 	 */
@@ -186,7 +186,7 @@ class WordAds_Params {
 	/**
 	 * Is this an iOS device?
 	 *
-	 * @return boolean true if user is browsing in iOS device
+	 * @return bool true if user is browsing in iOS device
 	 *
 	 * @since 4.5.0
 	 */
@@ -282,7 +282,7 @@ class WordAds_Params {
 	/**
 	 * Returns true if page is static home
 	 *
-	 * @return boolean true if page is static home
+	 * @return bool true if page is static home
 	 *
 	 * @since 4.5.0
 	 */

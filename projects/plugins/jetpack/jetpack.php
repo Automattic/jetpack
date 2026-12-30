@@ -46,7 +46,7 @@ defined( 'JETPACK__MINIMUM_PHP_VERSION' ) || define( 'JETPACK__MINIMUM_PHP_VERSI
  * Constant used to fetch the connection owner token
  *
  * @deprecated 9.0.0
- * @var boolean
+ * @var bool
  */
 defined( 'JETPACK_MASTER_USER' ) || define( 'JETPACK_MASTER_USER', true );
 

@@ -72,7 +72,7 @@ class Settings {
 	 * @access public
 	 * @static
 	 *
-	 * @var null|boolean
+	 * @var null|bool
 	 */
 	public static $is_importing;
 
@@ -82,7 +82,7 @@ class Settings {
 	 * @access public
 	 * @static
 	 *
-	 * @var null|boolean
+	 * @var null|bool
 	 */
 	public static $is_doing_cron;
 
@@ -92,7 +92,7 @@ class Settings {
 	 * @access public
 	 * @static
 	 *
-	 * @var null|boolean
+	 * @var null|bool
 	 */
 	public static $is_syncing;
 
@@ -102,7 +102,7 @@ class Settings {
 	 * @access public
 	 * @static
 	 *
-	 * @var null|boolean
+	 * @var null|bool
 	 */
 	public static $is_sending;
 
@@ -335,7 +335,7 @@ class Settings {
 	 * @static
 	 *
 	 * @param string $setting Setting name.
-	 * @return boolean Whether the setting is a network setting.
+	 * @return bool Whether the setting is a network setting.
 	 */
 	public static function is_network_setting( $setting ) {
 		return str_starts_with( $setting, 'network_' );
@@ -586,7 +586,7 @@ class Settings {
 	 * @access public
 	 * @static
 	 *
-	 * @param boolean $is_importing Whether WordPress is currently importing.
+	 * @param bool $is_importing Whether WordPress is currently importing.
 	 */
 	public static function set_importing( $is_importing ) {
 		// Set to NULL to revert to WP_IMPORTING, the standard behavior.
@@ -599,7 +599,7 @@ class Settings {
 	 * @access public
 	 * @static
 	 *
-	 * @return boolean Whether WordPress is currently importing.
+	 * @return bool Whether WordPress is currently importing.
 	 */
 	public static function is_importing() {
 		if ( self::$is_importing !== null ) {
@@ -615,7 +615,7 @@ class Settings {
 	 * @access public
 	 * @static
 	 *
-	 * @return boolean Whether sync is enabled.
+	 * @return bool Whether sync is enabled.
 	 */
 	public static function is_sync_enabled() {
 		return ! ( static::get_setting( 'disable' ) || static::get_setting( 'network_disable' ) );
@@ -627,7 +627,7 @@ class Settings {
 	 * @access public
 	 * @static
 	 *
-	 * @param boolean $is_doing_cron Whether WordPress is currently doing WP cron.
+	 * @param bool $is_doing_cron Whether WordPress is currently doing WP cron.
 	 */
 	public static function set_doing_cron( $is_doing_cron ) {
 		// Set to NULL to revert to WP_IMPORTING, the standard behavior.
@@ -640,7 +640,7 @@ class Settings {
 	 * @access public
 	 * @static
 	 *
-	 * @return boolean Whether WordPress is currently doing WP cron.
+	 * @return bool Whether WordPress is currently doing WP cron.
 	 */
 	public static function is_doing_cron() {
 		if ( self::$is_doing_cron !== null ) {
@@ -656,7 +656,7 @@ class Settings {
 	 * @access public
 	 * @static
 	 *
-	 * @return boolean Whether we are currently syncing.
+	 * @return bool Whether we are currently syncing.
 	 */
 	public static function is_syncing() {
 		return (bool) self::$is_syncing || Constants::is_true( 'REST_API_REQUEST' );
@@ -668,7 +668,7 @@ class Settings {
 	 * @access public
 	 * @static
 	 *
-	 * @param boolean $is_syncing Whether we are currently syncing.
+	 * @param bool $is_syncing Whether we are currently syncing.
 	 */
 	public static function set_is_syncing( $is_syncing ) {
 		self::$is_syncing = $is_syncing;
@@ -680,7 +680,7 @@ class Settings {
 	 * @access public
 	 * @static
 	 *
-	 * @return boolean Whether we are currently sending sync items.
+	 * @return bool Whether we are currently sending sync items.
 	 */
 	public static function is_sending() {
 		return (bool) self::$is_sending;
@@ -692,7 +692,7 @@ class Settings {
 	 * @access public
 	 * @static
 	 *
-	 * @param boolean $is_sending Whether we are currently sending sync items.
+	 * @param bool $is_sending Whether we are currently sending sync items.
 	 */
 	public static function set_is_sending( $is_sending ) {
 		self::$is_sending = $is_sending;
@@ -706,7 +706,7 @@ class Settings {
 	 *
 	 * @param string $queue_id The queue identifier.
 	 *
-	 * @return boolean Whether sync is enabled.
+	 * @return bool Whether sync is enabled.
 	 */
 	public static function is_sender_enabled( $queue_id ) {
 		return (bool) static::get_setting( $queue_id . '_sender_enabled' );
@@ -718,7 +718,7 @@ class Settings {
 	 * @access public
 	 * @static
 	 *
-	 * @return boolean Whether sync is enabled.
+	 * @return bool Whether sync is enabled.
 	 */
 	public static function is_checksum_enabled() {
 		return ! (bool) static::get_setting( 'checksum_disable' );
@@ -730,7 +730,7 @@ class Settings {
 	 * @access public
 	 * @static
 	 *
-	 * @return boolean Whether dedicated Sync flow is enabled.
+	 * @return bool Whether dedicated Sync flow is enabled.
 	 */
 	public static function is_dedicated_sync_enabled() {
 		return (bool) static::get_setting( 'dedicated_sync_enabled' );
@@ -742,7 +742,7 @@ class Settings {
 	 * @access public
 	 * @static
 	 *
-	 * @return boolean Whether custom queue table is enabled.
+	 * @return bool Whether custom queue table is enabled.
 	 */
 	public static function is_custom_queue_table_enabled() {
 		return (bool) static::get_setting( 'custom_queue_table_enabled' );
@@ -754,7 +754,7 @@ class Settings {
 	 * @access public
 	 * @static
 	 *
-	 * @return boolean Whether wpcom rest api is enabled.
+	 * @return bool Whether wpcom rest api is enabled.
 	 */
 	public static function is_wpcom_rest_api_enabled() {
 		return (bool) static::get_setting( 'wpcom_rest_api_enabled' );

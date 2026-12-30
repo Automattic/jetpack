@@ -81,7 +81,7 @@ function jetpack_get_site_logo_dimensions() {
  * Determine if a site logo is assigned or not.
  *
  * @uses get_option
- * @return boolean True if there is an active logo, false otherwise
+ * @return bool True if there is an active logo, false otherwise
  */
 function jetpack_has_site_logo() {
 	return site_logo()->has_site_logo();

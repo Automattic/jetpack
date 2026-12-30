@@ -247,7 +247,7 @@ class Waf_Request {
 	/**
 	 * Get the requested URI
 	 *
-	 * @param boolean $include_host If true, the scheme and domain will be included in the returned string (i.e. 'https://wordpress.com/index.php).
+	 * @param bool $include_host If true, the scheme and domain will be included in the returned string (i.e. 'https://wordpress.com/index.php).
 	 *                              If false, only the requested URI path will be returned (i.e. '/index.php').
 	 * @return string
 	 */

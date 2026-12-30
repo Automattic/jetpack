@@ -390,7 +390,7 @@ class Initializer {
 	 *
 	 * @since 1.2.0
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_licensing_ui_enabled() {
 		// Default changed to true in 1.5.0.

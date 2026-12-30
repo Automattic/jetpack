@@ -266,7 +266,7 @@ function flickr_shortcode_video_markup( $atts, $id, $video_param ) {
  *
  * @param string $video_param Video parameter of the shortcode.
  *
- * @return string|boolean ID of the video or false in case the ID can not be extracted.
+ * @return string|bool ID of the video or false in case the ID can not be extracted.
  */
 function flick_shortcode_video_id( $video_param ) {
 	if ( preg_match( '/^https?:\/\/(www\.)?flickr\.com\/.+/', $video_param ) || preg_match( '/^https?:\/\/flic\.kr\/.+/', $video_param ) ) {

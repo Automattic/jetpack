@@ -359,7 +359,7 @@ class Blocks {
 	 * }
 	 * @param string $slug The slug of the block or plugin that has the Gutenberg version requirement.
 	 *
-	 * @return boolean True if the version of Gutenberg required by the block or plugin is available.
+	 * @return bool True if the version of Gutenberg required by the block or plugin is available.
 	 */
 	public static function is_gutenberg_version_available( $version_requirements, $slug ) {
 		global $wp_version;
@@ -478,7 +478,7 @@ class Blocks {
 		 *
 		 * @since 1.4.0
 		 *
-		 * @param boolean $is_fse_theme Is the theme an FSE theme.
+		 * @param bool $is_fse_theme Is the theme an FSE theme.
 		 */
 		return apply_filters( 'jetpack_is_fse_theme', $is_fse_theme );
 	}
@@ -499,7 +499,7 @@ class Blocks {
 		 *
 		 * @since 1.3.0
 		 *
-		 * @param boolean $is_standalone_block Is the block running standalone versus as part of the Jetpack plugin.
+		 * @param bool $is_standalone_block Is the block running standalone versus as part of the Jetpack plugin.
 		 */
 		return apply_filters( 'jetpack_is_standalone_block', $is_standalone_block );
 	}
@@ -565,7 +565,7 @@ class Blocks {
 		* @since jetpack-6.9.0
 		* @deprecated jetpack-11.8.0 Use jetpack_blocks_variation filter instead.
 		*
-		* @param boolean
+		* @param bool
 		*/
 		$is_beta = apply_filters_deprecated(
 			'jetpack_load_beta_blocks',
@@ -594,7 +594,7 @@ class Blocks {
 		* @since jetpack-6.9.0
 		* @deprecated jetpack-11.8.0 Use jetpack_blocks_variation filter instead.
 		*
-		* @param boolean
+		* @param bool
 		*/
 		$is_experimental = apply_filters_deprecated(
 			'jetpack_load_experimental_blocks',

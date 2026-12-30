@@ -151,7 +151,7 @@ class Customberg {
 	/**
 	 * Determine if the requisite page should be added to wp-admin.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	protected function should_add_page() {
 		$is_offline_mode = ( new Status() )->is_offline_mode();

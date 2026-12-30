@@ -459,7 +459,7 @@ class Jetpack_User_Agent_Info {
 	 *
 	 * @deprecated 8.7.0 Use Automattic\Jetpack\Device_Detection\User_Agent_Info
 	 *
-	 * @return boolean true if the browser is Android otherwise false
+	 * @return bool true if the browser is Android otherwise false
 	 */
 	public static function is_android() {
 		self::warn_deprecated( __METHOD__, '::is_android' );
@@ -472,7 +472,7 @@ class Jetpack_User_Agent_Info {
 	 *
 	 * @deprecated 8.7.0 Use Automattic\Jetpack\Device_Detection\User_Agent_Info
 	 *
-	 * @return boolean true if the browser is Android and not 'mobile' otherwise false
+	 * @return bool true if the browser is Android and not 'mobile' otherwise false
 	 */
 	public static function is_android_tablet() {
 		self::warn_deprecated( __METHOD__, '::is_android_tablet' );
@@ -487,7 +487,7 @@ class Jetpack_User_Agent_Info {
 	 *
 	 * @deprecated 8.7.0 Use Automattic\Jetpack\Device_Detection\User_Agent_Info
 	 *
-	 * @return boolean true if the browser is Kindle Fire Native browser otherwise false
+	 * @return bool true if the browser is Kindle Fire Native browser otherwise false
 	 */
 	public static function is_kindle_fire() {
 		self::warn_deprecated( __METHOD__, '::is_kindle_fire' );
@@ -501,7 +501,7 @@ class Jetpack_User_Agent_Info {
 	 *
 	 * @deprecated 8.7.0 Use Automattic\Jetpack\Device_Detection\User_Agent_Info
 	 *
-	 * @return boolean true if the browser is Kindle monochrome Native browser otherwise false
+	 * @return bool true if the browser is Kindle monochrome Native browser otherwise false
 	 */
 	public static function is_kindle_touch() {
 		self::warn_deprecated( __METHOD__, '::is_kindle_touch' );
@@ -642,7 +642,7 @@ class Jetpack_User_Agent_Info {
 	 *
 	 * @deprecated 8.7.0 Use Automattic\Jetpack\Device_Detection\User_Agent_Info
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_bot() {
 		self::warn_deprecated( __METHOD__, '::is_bot' );
@@ -657,7 +657,7 @@ class Jetpack_User_Agent_Info {
 	 *
 	 * @deprecated 8.7.0 Use Automattic\Jetpack\Device_Detection\User_Agent_Info
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_bot_user_agent( $ua = null ) {
 		self::warn_deprecated( __METHOD__, '::is_bot_user_agent' );

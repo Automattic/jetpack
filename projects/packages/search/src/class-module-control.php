@@ -176,7 +176,7 @@ class Module_Control {
 	/**
 	 * Update module status
 	 *
-	 * @param boolean $active - true to activate, false to deactivate.
+	 * @param bool $active - true to activate, false to deactivate.
 	 */
 	public function update_status( $active ) {
 		return $active ? $this->activate() : $this->deactivate();
@@ -221,7 +221,7 @@ class Module_Control {
 	 * deactivation is meant to preserve the user's experience choice for the
 	 * next re-activation.
 	 *
-	 * @param boolean $enabled - true to enable, false to disable.
+	 * @param bool $enabled - true to enable, false to disable.
 	 */
 	public function update_instant_search_status( $enabled ) {
 		if ( ! $enabled ) {
@@ -397,7 +397,7 @@ class Module_Control {
 	 * Get a list of activated modules as an array of module slugs.
 	 *
 	 * @deprecated 0.12.3
-	 * @return Array $active_modules
+	 * @return array $active_modules
 	 */
 	public function get_active_modules() {
 		_deprecated_function(

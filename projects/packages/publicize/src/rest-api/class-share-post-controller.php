@@ -107,7 +107,7 @@ class Share_Post_Controller extends Base_Controller {
 	/**
 	 * Ensure the user has proper tokens and permissions to publish posts on this blog.
 	 *
-	 * @return WP_Error|boolean
+	 * @return WP_Error|bool
 	 */
 	public function permissions_check() {
 		return $this->publicize_permissions_check();

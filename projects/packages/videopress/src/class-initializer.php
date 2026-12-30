@@ -83,7 +83,7 @@ class Initializer {
 	/**
 	 * Checks the initialization options and returns whether the admin_ui should be initialized or not
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function should_initialize_admin_ui() {
 		return isset( self::$init_options['admin_ui'] ) && true === self::$init_options['admin_ui'];
@@ -193,7 +193,7 @@ class Initializer {
 	 *
 	 * On version 11.3-a.7 utility functions include were removed from the plugin and it is safe to include it from the package
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	private static function should_include_utilities() {
 		if ( ! class_exists( 'Jetpack' ) || ! defined( 'JETPACK__VERSION' ) ) {

@@ -59,14 +59,14 @@ class Activity_Log extends Module_Product {
 	/**
 	 * Whether this module is a Jetpack feature
 	 *
-	 * @var boolean
+	 * @var bool
 	 */
 	public static $is_feature = true;
 
 	/**
 	 * Whether this product requires a user connection
 	 *
-	 * @var boolean
+	 * @var bool
 	 */
 	public static $requires_user_connection = true;
 
@@ -171,7 +171,7 @@ class Activity_Log extends Module_Product {
 	 * Activity Log page from a standalone plugin has no Jetpack plugin for the
 	 * parent's `is_jetpack_plugin_active()` to find.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_active() {
 		return static::is_module_active();
@@ -180,7 +180,7 @@ class Activity_Log extends Module_Product {
 	/**
 	 * Checks whether the site has switched the product on.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_activated() {
 		return static::is_module_active();
@@ -190,7 +190,7 @@ class Activity_Log extends Module_Product {
 	 * Activates the module.
 	 *
 	 * @param bool|WP_Error $plugin_activation Result of the top level activation actions.
-	 * @return boolean|WP_Error
+	 * @return bool|WP_Error
 	 */
 	public static function do_product_specific_activation( $plugin_activation ) {
 		if ( is_wp_error( $plugin_activation ) ) {
@@ -207,7 +207,7 @@ class Activity_Log extends Module_Product {
 	/**
 	 * Deactivates the module.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function deactivate() {
 		return ( new Modules() )->deactivate( static::$module_name );
@@ -216,7 +216,7 @@ class Activity_Log extends Module_Product {
 	/**
 	 * Checks whether the plugin is installed
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_plugin_installed() {
 		return static::is_jetpack_plugin_installed();

@@ -196,7 +196,7 @@ function soundcloud_get_option( $option, $default = false ) {
  *
  * @param string $url Soundcloud URL.
  *
- * @return boolean
+ * @return bool
  */
 function soundcloud_url_has_tracklist( $url ) {
 	return preg_match( '/^(.+?)\/(sets|groups|playlists)\/(.+?)$/', $url );

@@ -755,9 +755,9 @@ class WooCommerce extends Module {
 	 *
 	 * @access public
 	 *
-	 * @param array   $config               Full sync configuration for this sync module.
-	 * @param int     $max_items_to_enqueue Maximum number of items to enqueue.
-	 * @param boolean $state                True if full sync has finished enqueueing this module, false otherwise.
+	 * @param array $config               Full sync configuration for this sync module.
+	 * @param int   $max_items_to_enqueue Maximum number of items to enqueue.
+	 * @param bool  $state                True if full sync has finished enqueueing this module, false otherwise.
 	 * @return array Number of actions enqueued, and next module state.
 	 */
 	public function enqueue_full_sync_actions( $config, $max_items_to_enqueue, $state ) {
@@ -858,8 +858,8 @@ class WooCommerce extends Module {
 	 * @since 1.6.3
 	 * @since-jetpack 7.7.0
 	 *
-	 * @param boolean $can_sync Should we prevent comment data from bing synced to WordPress.com.
-	 * @param mixed   $comment  WP_COMMENT object.
+	 * @param bool  $can_sync Should we prevent comment data from bing synced to WordPress.com.
+	 * @param mixed $comment  WP_COMMENT object.
 	 *
 	 * @return bool
 	 */

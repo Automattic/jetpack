@@ -362,9 +362,9 @@ class Client {
 	 *
 	 * @internal
 	 *
-	 * @param string  $url the request URL.
-	 * @param array   $args request arguments.
-	 * @param boolean $set_fallback Whether to always update the clock offset from a valid response.
+	 * @param string $url the request URL.
+	 * @param array  $args request arguments.
+	 * @param bool   $set_fallback Whether to always update the clock offset from a valid response.
 	 * @return array|WP_Error WP HTTP response on success
 	 * @phan-return _WP_Remote_Response_Array|WP_Error
 	 */

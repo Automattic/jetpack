@@ -19,14 +19,14 @@ class Verbum_Admin {
 	/**
 	 * The default commenting experience
 	 *
-	 * @var boolean
+	 * @var bool
 	 */
 	public $default_verbum_commenting;
 
 	/**
 	 * The default value for allowing blocks in comments
 	 *
-	 * @var boolean
+	 * @var bool
 	 */
 	public $default_allow_blocks;
 
@@ -157,7 +157,7 @@ class Verbum_Admin {
 	/**
 	 * Is verbum commenting enabled?
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function is_verbum_enabled() {
 		return (bool) get_option( 'enable_verbum_commenting', $this->default_verbum_commenting );
@@ -166,7 +166,7 @@ class Verbum_Admin {
 	/**
 	 * Is verbum commenting enabled?
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function are_blocks_enabled() {
 		return (bool) get_option( 'enable_blocks_comments', $this->default_allow_blocks );
@@ -196,7 +196,7 @@ class Verbum_Admin {
 	 * Sanitize the clever comment greeting
 	 *
 	 * @param string $val The contact form greeting string.
-	 * @return string|boolean
+	 * @return string|bool
 	 */
 	public function comment_form_greeting_sanitize( $val ) {
 

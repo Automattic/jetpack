@@ -86,7 +86,7 @@ class Jetpack_Search_Debug_Bar extends Debug_Bar_Panel {
 	 * Since we've previously done a check for the search module being activated, let's just return true.
 	 * Later on, we can update this to only show when `is_search()` is true.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function is_visible() {
 		return true;

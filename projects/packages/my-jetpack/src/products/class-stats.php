@@ -205,7 +205,7 @@ class Stats extends Hybrid_Product {
 	 * Stats Commercial's highest tier and bundle subscriptions are not upgradable here.
 	 * Also we don't push PWYW users to upgrade.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_upgradable() {
 		// For now, atomic sites with stats are not in a position to upgrade
@@ -297,7 +297,7 @@ class Stats extends Hybrid_Product {
 	 * Checks whether the product supports trial or not.
 	 * Since Jetpack Stats has been widely available as a free product in the past, it "supports" a trial.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function has_trial_support() {
 		return true;
@@ -397,7 +397,7 @@ class Stats extends Hybrid_Product {
 	 * Return product bundles list
 	 * that supports the product.
 	 *
-	 * @return boolean|array Products bundle list.
+	 * @return bool|array Products bundle list.
 	 */
 	public static function is_upgradable_by_bundle() {
 		return array( 'growth', 'complete' );

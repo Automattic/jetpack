@@ -311,8 +311,8 @@ function handle_file_download() {
 /**
  * Get the file content.
  *
- * @param array   $file_content The file content, name and type.
- * @param integer $file_id The file ID.
+ * @param array $file_content The file content, name and type.
+ * @param int   $file_id The file ID.
  * @return array|\WP_Error The file content, name and type
  */
 function get_file_content( $file_content, $file_id ) {

@@ -74,7 +74,7 @@ class Jetpack_Forms {
 	/**
 	 * Returns true if the feedback dashboard is enabled.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_feedback_dashboard_enabled() {
 		/**
@@ -94,7 +94,7 @@ class Jetpack_Forms {
 	/**
 	 * Returns true if the legacy menu item is retired.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_legacy_menu_item_retired() {
 		return apply_filters( 'jetpack_forms_retire_legacy_menu_item', true );
@@ -103,7 +103,7 @@ class Jetpack_Forms {
 	/**
 	 * Returns true if MailPoet integration is enabled.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_mailpoet_enabled() {
 		/**
@@ -117,7 +117,7 @@ class Jetpack_Forms {
 	/**
 	 * Returns true if Hostinger Reach integration is enabled.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_hostinger_reach_enabled() {
 		/**
@@ -131,7 +131,7 @@ class Jetpack_Forms {
 	/**
 	 * Returns true if the Integrations UI should be enabled.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_integrations_enabled() {
 		/**
@@ -152,7 +152,7 @@ class Jetpack_Forms {
 	 * Losing the plan on a form that already has conditions is safe: the conditions are
 	 * simply ignored, so every field renders, validates and stores as an ordinary field.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_conditional_logic_enabled() {
 		// Fail closed on WordPress.com until its WPCOM_Features copy knows the slug, or supports()
@@ -173,7 +173,7 @@ class Jetpack_Forms {
 	/**
 	 * Returns true if webhooks are enabled.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_webhooks_enabled() {
 		/**
@@ -208,7 +208,7 @@ class Jetpack_Forms {
 	 *                                non-numeric value for widget or block-template sources.
 	 * @param string     $source_type The form source type: single, widget, block_template or
 	 *                                block_template_part. Defaults to 'single'.
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function should_honor_content_destinations( $source_id, $source_type = 'single' ) {
 		// Block templates, template parts and widgets can only be authored by users with the
@@ -237,7 +237,7 @@ class Jetpack_Forms {
 	 *
 	 * @since 6.22.0
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function show_dashboard_integrations() {
 		/**
@@ -255,7 +255,7 @@ class Jetpack_Forms {
 	 *
 	 * @since 6.22.0
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function show_block_integrations() {
 		/**
@@ -273,7 +273,7 @@ class Jetpack_Forms {
 	 *
 	 * @since 6.22.0
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function show_integration_icons() {
 		/**

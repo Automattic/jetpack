@@ -155,7 +155,7 @@ class WPCOM_JSON_API_Get_Comments_Tree_Endpoint extends WPCOM_JSON_API_Endpoint 
 	 *
 	 * @param string $status - comment status.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function validate_status_param( $status ) {
 		return in_array( $status, array( 'all', 'approved', 'unapproved', 'pending', 'spam', 'trash' ), true );

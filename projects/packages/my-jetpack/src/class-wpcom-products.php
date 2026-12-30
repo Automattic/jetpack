@@ -91,7 +91,7 @@ class Wpcom_Products {
 	/**
 	 * Fetches the list of products from WPCOM
 	 *
-	 * @return Object|WP_Error
+	 * @return object|WP_Error
 	 */
 	private static function get_products_from_wpcom() {
 		$connection = new Connection_Manager();
@@ -202,7 +202,7 @@ class Wpcom_Products {
 	 * We store one cache for each user, as the information is internationalized based on user preferences
 	 * Also, the currency is based on the user IP address
 	 *
-	 * @param Object $products_list The products list as received from WPCOM.
+	 * @param object $products_list The products list as received from WPCOM.
 	 * @return bool
 	 */
 	private static function update_cache( $products_list ) {
@@ -244,7 +244,7 @@ class Wpcom_Products {
 	 *
 	 * @param bool $skip_cache If true it will ignore the cache and attempt to fetch fresh information from WPCOM.
 	 *
-	 * @return Object|WP_Error
+	 * @return object|WP_Error
 	 */
 	public static function get_products( $skip_cache = false ) {
 		// This is only available for logged in users.
@@ -284,7 +284,7 @@ class Wpcom_Products {
 	 * @param string $product_slug The product slug.
 	 * @param bool   $renew_cache A flag to force the cache to be renewed.
 	 *
-	 * @return ?Object The product details if found
+	 * @return ?object The product details if found
 	 */
 	public static function get_product( $product_slug, $renew_cache = false ) {
 		$products = self::get_products( $renew_cache );
@@ -366,7 +366,7 @@ class Wpcom_Products {
 	/**
 	 * Gets the site purchases from WPCOM.
 	 *
-	 * @return Object|WP_Error
+	 * @return object|WP_Error
 	 */
 	public static function get_site_current_purchases() {
 		// Read the cache first, so a memo can never outrank a warm lookup.

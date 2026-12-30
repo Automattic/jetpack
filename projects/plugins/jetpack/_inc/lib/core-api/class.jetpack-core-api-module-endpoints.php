@@ -237,7 +237,7 @@ class Jetpack_Core_API_Module_List_Endpoint {
 	 *
 	 * @since 4.3.0
 	 *
-	 * @return bool|Array|WP_Error a resulting value or object, or an error.
+	 * @return bool|array|WP_Error a resulting value or object, or an error.
 	 */
 	public function process( $request ) {
 		if ( 'GET' === $request->get_method() ) {

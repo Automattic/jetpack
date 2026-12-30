@@ -210,7 +210,7 @@ class Note {
 	/**
 	 * Flush rewrite rules so the post permalink works correctly for the Social Note CPT. Flushing is an expensive operation, so do only when necessary.
 	 *
-	 * @param boolean $force Force flush the rewrite rules.
+	 * @param bool $force Force flush the rewrite rules.
 	 */
 	public function maybe_flush_rewrite_rules( $force = false ) {
 		if ( empty( get_option( self::FLUSH_REWRITE_RULES_FLUSHED ) ) || $force ) {

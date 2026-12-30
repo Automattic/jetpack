@@ -40,8 +40,8 @@ class Jetpack_Sync_Post_Test extends Jetpack_Sync_TestBase {
 	/**
 	 * A helper function to filter out revision events.
 	 *
-	 * @param Array $event a Sync event to filter out revisions from.
-	 * @return Boolean false if the event is for a revision, true otherwise.
+	 * @param array $event a Sync event to filter out revisions from.
+	 * @return bool false if the event is for a revision, true otherwise.
 	 */
 	public function filter_out_post_revisions( $event ) {
 		return 'revision' !== $event->args[1]->post_type;

@@ -230,10 +230,10 @@ class SignatureTest extends TestCase {
 	 *
 	 * Also used by @see self::test_request_port_constants
 	 *
-	 * @param mixed   $http_x_forwarded_port value of $_SERVER[ 'HTTP_X_FORWARDED_PORT' ].
-	 * @param mixed   $server_port value of $_SERVER[ 'SERVER_PORT' ]. Null will unset the value.
-	 * @param string  $expeceted The expected output. Null will unset the value.
-	 * @param boolean $ssl Whether to consider current request using SSL or not.
+	 * @param mixed  $http_x_forwarded_port value of $_SERVER[ 'HTTP_X_FORWARDED_PORT' ].
+	 * @param mixed  $server_port value of $_SERVER[ 'SERVER_PORT' ]. Null will unset the value.
+	 * @param string $expeceted The expected output. Null will unset the value.
+	 * @param bool   $ssl Whether to consider current request using SSL or not.
 	 *
 	 * @dataProvider get_request_port_data_provider
 	 */

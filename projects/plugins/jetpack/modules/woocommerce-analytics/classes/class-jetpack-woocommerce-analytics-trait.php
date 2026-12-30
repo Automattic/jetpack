@@ -283,9 +283,9 @@ trait Jetpack_WooCommerce_Analytics_Trait {
 		 *
 		 * @deprecated 13.3
 		 *
-		 * @param string  $event_name The name of the event to record.
-		 * @param array   $properties Optional array of (key => value) event properties.
-		 * @param integer $product_id The id of the product relating to the event.
+		 * @param string $event_name The name of the event to record.
+		 * @param array  $properties Optional array of (key => value) event properties.
+		 * @param int    $product_id The id of the product relating to the event.
 		 *
 		 * @return string|void
 		 */
@@ -347,9 +347,9 @@ trait Jetpack_WooCommerce_Analytics_Trait {
 	 *
 	 * @deprecated 13.3
 	 *
-	 * @param string  $event_name The name of the event to record.
-	 * @param array   $properties Optional array of (key => value) event properties.
-	 * @param integer $product_id Optional id of the product relating to the event.
+	 * @param string $event_name The name of the event to record.
+	 * @param array  $properties Optional array of (key => value) event properties.
+	 * @param int    $product_id Optional id of the product relating to the event.
 	 *
 	 * @return string|void
 	 */
@@ -551,9 +551,9 @@ trait Jetpack_WooCommerce_Analytics_Trait {
 		 *
 		 * @deprecated 13.3
 		 *
-		 * @param integer $post_id The id of the post to search.
-		 * @param string  $text    The text to search for.
-		 * @return integer 1 if post contains $text (otherwise 0).
+		 * @param int    $post_id The id of the post to search.
+		 * @param string $text    The text to search for.
+		 * @return int 1 if post contains $text (otherwise 0).
 		 */
 	public function post_contains_text( $post_id, $text ) {
 		global $wpdb;

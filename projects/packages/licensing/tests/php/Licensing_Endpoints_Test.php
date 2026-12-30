@@ -106,7 +106,7 @@ class Licensing_Endpoints_Test extends BaseTestCase {
 	 *
 	 * @since 1.7.0
 	 *
-	 * @param integer          $status   The expected status.
+	 * @param int              $status   The expected status.
 	 * @param WP_REST_Response $response The response object.
 	 */
 	protected function assertResponseStatus( $status, $response ) {

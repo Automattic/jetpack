@@ -21,7 +21,7 @@ abstract class Jetpack_JSON_API_Themes_Endpoint extends Jetpack_JSON_API_Endpoin
 	/**
 	 * If we're working in bulk.
 	 *
-	 * @var boolean
+	 * @var bool
 	 */
 	protected $bulk = true;
 

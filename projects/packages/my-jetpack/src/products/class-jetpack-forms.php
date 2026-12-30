@@ -61,14 +61,14 @@ class Jetpack_Forms extends Module_Product {
 	/**
 	 * Whether this module is a Jetpack feature
 	 *
-	 * @var boolean
+	 * @var bool
 	 */
 	public static $is_feature = true;
 
 	/**
 	 * Whether this product requires a user connection
 	 *
-	 * @var boolean
+	 * @var bool
 	 */
 	public static $requires_user_connection = false;
 
@@ -158,7 +158,7 @@ class Jetpack_Forms extends Module_Product {
 	/**
 	 * Checks whether the plugin is installed
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_plugin_installed() {
 		return static::is_jetpack_plugin_installed();

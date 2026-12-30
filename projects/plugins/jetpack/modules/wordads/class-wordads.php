@@ -120,7 +120,7 @@ class WordAds {
 	/**
 	 * Checks for AMP support and returns true iff active & AMP request
 	 *
-	 * @return boolean True if supported AMP request
+	 * @return bool True if supported AMP request
 	 *
 	 * @since 7.5.0
 	 */
@@ -260,7 +260,7 @@ class WordAds {
 	/**
 	 * Check for Jetpack's The_Neverending_Home_Page and use got_infinity
 	 *
-	 * @return boolean true if load came from infinite scroll
+	 * @return bool true if load came from infinite scroll
 	 *
 	 * @since 4.5.0
 	 */

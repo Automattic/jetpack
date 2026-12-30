@@ -86,7 +86,7 @@ class CookieState {
 	 *
 	 * @param string $key The state key.
 	 *
-	 * @return boolean Whether the value should be added to the cookie.
+	 * @return bool Whether the value should be added to the cookie.
 	 */
 	public function should_set_cookie( $key ) {
 		global $current_screen;

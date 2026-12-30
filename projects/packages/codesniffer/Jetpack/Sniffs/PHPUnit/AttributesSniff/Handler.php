@@ -369,7 +369,7 @@ abstract class Handler {
 	 * @param File                       $phpcsFile PHPCS File object.
 	 * @param array{name:string,ptr:int} $att Attribute data.
 	 * @param string                     $name Parameter name.
-	 * @return boolean
+	 * @return bool
 	 */
 	protected function addAttributeMissingParameterError( File $phpcsFile, array $att, $name ) {
 		return $phpcsFile->addError(

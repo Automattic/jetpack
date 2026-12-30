@@ -11,15 +11,15 @@ class Utility {
 	 *
 	 * This function creates a mock feedback post in the legacy format used by Jetpack Contact Form.
 	 *
-	 * @param array        $all_values               An associative array of field values.
-	 * @param string|null  $comment_content          The content of the comment.
-	 * @param string|null  $comment_author           The name of the comment author.
-	 * @param string|null  $comment_author_email     The email of the comment author.
-	 * @param string|null  $comment_author_url       The URL of the comment author.
-	 * @param string|null  $comment_ip_text          The IP address of the comment author.
-	 * @param string|null  $subject                  The subject of the feedback.
-	 * @param string|null  $status                   The status of the post (default is 'publish').
-	 * @param boolean|null $strip_new_lines          Whether to strip new lines from the content (default is false).
+	 * @param array       $all_values               An associative array of field values.
+	 * @param string|null $comment_content          The content of the comment.
+	 * @param string|null $comment_author           The name of the comment author.
+	 * @param string|null $comment_author_email     The email of the comment author.
+	 * @param string|null $comment_author_url       The URL of the comment author.
+	 * @param string|null $comment_ip_text          The IP address of the comment author.
+	 * @param string|null $subject                  The subject of the feedback.
+	 * @param string|null $status                   The status of the post (default is 'publish').
+	 * @param bool|null   $strip_new_lines          Whether to strip new lines from the content (default is false).
 	 *
 	 * @return int|\WP_Error The ID of the created post on success, or a WP_Error object on failure.
 	 */

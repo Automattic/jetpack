@@ -204,7 +204,7 @@ class Complete extends Module_Product {
 	 *
 	 * Security is a bundle and not a module. Activation takes place on WPCOM. So lets consider it active if jetpack is active and has the plan.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_active() {
 		return static::is_jetpack_plugin_active() && static::has_required_plan();
@@ -213,7 +213,7 @@ class Complete extends Module_Product {
 	/**
 	 * Checks whether the current plan (or purchases) of the site already supports the product
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function has_required_plan() {
 		$purchases_data = Wpcom_Products::get_site_current_purchases();
@@ -247,7 +247,7 @@ class Complete extends Module_Product {
 	/**
 	 * Checks whether product is a bundle.
 	 *
-	 * @return boolean True
+	 * @return bool True
 	 */
 	public static function is_bundle_product() {
 		return true;

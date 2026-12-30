@@ -51,7 +51,7 @@ class Jetpack_Stats_Upgrade_Nudges {
 	/**
 	 * Determines whether Backup is active
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	private static function is_backup_active() {
 		$rewind_data = Jetpack_Core_Json_Api_Endpoints::rewind_data();
@@ -62,7 +62,7 @@ class Jetpack_Stats_Upgrade_Nudges {
 	 * Checks if a plugin is installed.
 	 *
 	 * @param string $plugin_file The plugin filename.
-	 * @return boolean
+	 * @return bool
 	 */
 	private static function is_plugin_installed( $plugin_file ) {
 		$plugins = Plugins_Installer::get_plugins();
@@ -73,7 +73,7 @@ class Jetpack_Stats_Upgrade_Nudges {
 	 * Checks if a plugin is active.
 	 *
 	 * @param string $plugin_file The plugin filename.
-	 * @return boolean
+	 * @return bool
 	 */
 	private static function is_plugin_active( $plugin_file ) {
 		$plugins = Plugins_Installer::get_plugins();
@@ -83,7 +83,7 @@ class Jetpack_Stats_Upgrade_Nudges {
 	/**
 	 * Determines whether Scan is active
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	private static function is_scan_active() {
 		$scan_data = Jetpack_Core_Json_Api_Endpoints::scan_state();
@@ -93,7 +93,7 @@ class Jetpack_Stats_Upgrade_Nudges {
 	/**
 	 * Determines whether Search module is active
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	private static function is_search_active() {
 		return Jetpack::is_module_active( 'search' );
@@ -102,7 +102,7 @@ class Jetpack_Stats_Upgrade_Nudges {
 	/**
 	 * Determines whether the Site is on a Security Plan. It will also return true if site has backup, scan and akismet.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	private static function has_security_plan() {
 		$plan_data = Jetpack_Plan::get();
@@ -122,7 +122,7 @@ class Jetpack_Stats_Upgrade_Nudges {
 	/**
 	 * Determines whether the Site is on the Complete Plan.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	private static function has_complete_plan() {
 		$plan_data = Jetpack_Plan::get();
@@ -135,7 +135,7 @@ class Jetpack_Stats_Upgrade_Nudges {
 	/**
 	 * Determines whether the Site is on the Pro Plan, which also includes every product nudged here.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	private static function has_pro_plan() {
 		$plan_data = Jetpack_Plan::get();
@@ -150,7 +150,7 @@ class Jetpack_Stats_Upgrade_Nudges {
 	 *
 	 * @param string $target_product_slug The product slug we are looking for.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	private static function has_product( $target_product_slug ) {
 		$site_products_slugs = array_column( Jetpack_Plan::get_products(), 'product_slug' );
@@ -167,7 +167,7 @@ class Jetpack_Stats_Upgrade_Nudges {
 	/**
 	 * Determines whether Akismet is active
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	private static function is_akismet_active() {
 		return Jetpack::is_akismet_active();
@@ -363,14 +363,14 @@ class Jetpack_Stats_Upgrade_Nudges {
 	/**
 	 * Outputs one Upgrade item
 	 *
-	 * @param string  $title The title of the item.
-	 * @param string  $text The description of the item.
-	 * @param string  $icon The path of the icon, relative to Jetpack images folder.
-	 * @param string  $link The link of the button.
-	 * @param string  $tracks_id The id used to identify the tracks events. Automatically prefixed with "jetpack_stats_nudges_{view|click|learn_more}_".
-	 * @param string  $learn_more_link The target of the "Learn more" link.
-	 * @param boolean $subitem Whether it is a subitem or not.
-	 * @param string  $button_label The button label.
+	 * @param string $title The title of the item.
+	 * @param string $text The description of the item.
+	 * @param string $icon The path of the icon, relative to Jetpack images folder.
+	 * @param string $link The link of the button.
+	 * @param string $tracks_id The id used to identify the tracks events. Automatically prefixed with "jetpack_stats_nudges_{view|click|learn_more}_".
+	 * @param string $learn_more_link The target of the "Learn more" link.
+	 * @param bool   $subitem Whether it is a subitem or not.
+	 * @param string $button_label The button label.
 	 * @return void
 	 */
 	private static function print_item( $title, $text, $icon, $link, $tracks_id, $learn_more_link, $subitem = false, $button_label = null ) {

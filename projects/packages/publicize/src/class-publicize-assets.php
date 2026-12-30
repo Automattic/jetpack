@@ -27,7 +27,7 @@ class Publicize_Assets {
 	/**
 	 * Whether to enqueue the block editor scripts.
 	 *
-	 * @return boolean True if the criteria are met.
+	 * @return bool True if the criteria are met.
 	 */
 	public static function should_enqueue_block_editor_scripts() {
 

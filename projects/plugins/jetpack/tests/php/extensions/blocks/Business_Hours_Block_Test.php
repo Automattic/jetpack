@@ -29,7 +29,7 @@ class Business_Hours_Block_Test extends \Jetpack_Block_Fixture_TestCase {
 	 *
 	 * @access private
 	 *
-	 * @var boolean
+	 * @var bool
 	 */
 	private $was_registered = false;
 

@@ -56,7 +56,7 @@ class Locator {
 	 * appropriate podcast elements.
 	 *
 	 * @param SimplePie\File $file The file being checked.
-	 * @param boolean        $check_html Adds text/html to the mimetypes checked.
+	 * @param bool           $check_html Adds text/html to the mimetypes checked.
 	 */
 	public function is_feed( $file, $check_html = false ) {
 		return true;

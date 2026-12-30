@@ -39,7 +39,7 @@ class WP_REST_WPCOM_Block_Editor_Recommended_Tags_Modal_Controller extends \WP_R
 	/**
 	 * Callback to determine whether the request can proceed.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function permission_callback() {
 		return current_user_can( 'read' );
@@ -48,7 +48,7 @@ class WP_REST_WPCOM_Block_Editor_Recommended_Tags_Modal_Controller extends \WP_R
 	/**
 	 * Get the recommended tags modal dismissed status
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function get_wpcom_recommended_tags_modal_dismissed() {
 		return (bool) get_option( 'wpcom_recommended_tags_modal_dismissed', false );

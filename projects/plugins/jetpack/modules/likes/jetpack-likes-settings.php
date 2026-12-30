@@ -115,7 +115,7 @@ class Jetpack_Likes_Settings {
 	/**
 	 * Returns the current state of the "WordPress.com Likes are" option.
 	 *
-	 * @return boolean true if enabled sitewide, false if not
+	 * @return bool true if enabled sitewide, false if not
 	 */
 	public function is_enabled_sitewide() {
 		/**
@@ -622,7 +622,7 @@ class Jetpack_Likes_Settings {
 	 * Used for WPCOM ONLY. Comment likes are in their own module in Jetpack.
 	 * Returns if comment likes are enabled. Defaults to 'off'
 	 *
-	 * @return boolean true if we should show comment likes, false if not
+	 * @return bool true if we should show comment likes, false if not
 	 */
 	public function is_comments_enabled() {
 		/**

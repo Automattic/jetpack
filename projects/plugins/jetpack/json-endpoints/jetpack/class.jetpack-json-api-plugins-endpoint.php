@@ -23,14 +23,14 @@ abstract class Jetpack_JSON_API_Plugins_Endpoint extends Jetpack_JSON_API_Endpoi
 	/**
 	 * If the plugin is network wide.
 	 *
-	 * @var boolean
+	 * @var bool
 	 */
 	protected $network_wide = false;
 
 	/**
 	 * If we're working in bulk.
 	 *
-	 * @var boolean
+	 * @var bool
 	 */
 	protected $bulk = true;
 
@@ -44,7 +44,7 @@ abstract class Jetpack_JSON_API_Plugins_Endpoint extends Jetpack_JSON_API_Endpoi
 	/**
 	 * If the request is a scheduled update.
 	 *
-	 * @var boolean
+	 * @var bool
 	 */
 	protected $scheduled_update = false;
 

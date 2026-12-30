@@ -130,7 +130,7 @@ class Scan extends Module_Product {
 	 *
 	 * Scan is not actually a module. Activation takes place on WPCOM. So lets consider it active if jetpack is active and has the plan.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_active() {
 		return static::is_jetpack_plugin_active();
@@ -140,7 +140,7 @@ class Scan extends Module_Product {
 	 * Activates the product by installing and activating its plugin
 	 *
 	 * @param bool|WP_Error $current_result Is the result of the top level activation actions. You probably won't do anything if it is an WP_Error.
-	 * @return boolean|\WP_Error
+	 * @return bool|\WP_Error
 	 */
 	public static function do_product_specific_activation( $current_result ) {
 
@@ -204,7 +204,7 @@ class Scan extends Module_Product {
 	 * Return product bundles list
 	 * that supports the product.
 	 *
-	 * @return boolean|array Products bundle list.
+	 * @return bool|array Products bundle list.
 	 */
 	public static function is_upgradable_by_bundle() {
 		return array( 'security', 'complete' );

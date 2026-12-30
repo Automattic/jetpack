@@ -25,7 +25,7 @@ class JetpackPhpcsFilter extends Filter {
 	/**
 	 * Enable generation of LocalFile objects instead of string|SplFileInfo.
 	 *
-	 * @var boolean
+	 * @var bool
 	 */
 	protected $produceLocalFileObjects = true;
 
@@ -46,14 +46,14 @@ class JetpackPhpcsFilter extends Filter {
 	/**
 	 * Process ignore files.
 	 *
-	 * @var boolean
+	 * @var bool
 	 */
 	protected $doIgnore = true;
 
 	/**
 	 * Process .gitignore files.
 	 *
-	 * @var boolean
+	 * @var bool
 	 */
 	protected $useGitignore = true;
 

@@ -277,7 +277,7 @@ class Sender {
 	 *
 	 * @param int    $time       Timestamp of the next sync.
 	 * @param string $queue_name Name of the queue.
-	 * @return boolean True if update was successful, false otherwise.
+	 * @return bool True if update was successful, false otherwise.
 	 */
 	public function set_next_sync_time( $time, $queue_name ) {
 		return update_option( self::NEXT_SYNC_TIME_OPTION_NAME . '_' . $queue_name, $time, true );
@@ -288,7 +288,7 @@ class Sender {
 	 *
 	 * @access public
 	 *
-	 * @return boolean|WP_Error True if this sync sending was successful, error object otherwise.
+	 * @return bool|WP_Error True if this sync sending was successful, error object otherwise.
 	 */
 	public function do_full_sync() {
 		$sync_module = Modules::get_module( 'full-sync' );
@@ -355,7 +355,7 @@ class Sender {
 	 *
 	 * @access public
 	 *
-	 * @return boolean|WP_Error True if this sync sending was successful, error object otherwise.
+	 * @return bool|WP_Error True if this sync sending was successful, error object otherwise.
 	 */
 	public function do_sync() {
 		// Sync directly during cron. We are doing this because otherwise
@@ -447,7 +447,7 @@ class Sender {
 	 *
 	 * @param \Automattic\Jetpack\Sync\Queue $queue Queue object.
 	 *
-	 * @return boolean|WP_Error True if this sync sending was successful, error object otherwise.
+	 * @return bool|WP_Error True if this sync sending was successful, error object otherwise.
 	 */
 	public function do_sync_and_set_delays( $queue ) {
 		// Don't sync if importing.
@@ -516,7 +516,7 @@ class Sender {
 	 * @access public
 	 *
 	 * @param (array|\Automattic\Jetpack\Sync\Queue_Buffer) $buffer_or_items Queue buffer or array of objects.
-	 * @param boolean                                       $encode Whether to encode the items.
+	 * @param bool                                          $encode Whether to encode the items.
 	 * @return array Sync items to send.
 	 */
 	public function get_items_to_send( $buffer_or_items, $encode = true ) {
@@ -597,7 +597,7 @@ class Sender {
 	 *
 	 * @param \Automattic\Jetpack\Sync\Queue $queue Queue object.
 	 *
-	 * @return boolean|WP_Error True if this sync sending was successful, error object otherwise.
+	 * @return bool|WP_Error True if this sync sending was successful, error object otherwise.
 	 */
 	public function do_sync_for_queue( $queue ) {
 		do_action( 'jetpack_sync_before_send_queue_' . $queue->id );
@@ -646,7 +646,7 @@ class Sender {
 			 *
 			 * @param array  $data The action buffer
 			 * @param string $codec The codec name used to encode the data
-			 * @param double $time The current time
+			 * @param float  $time The current time
 			 * @param string $queue The queue used to send ('sync' or 'full_sync')
 			 * @param float  $checkout_duration The duration of the checkout operation.
 			 * @param float  $preprocess_duration The duration of the pre-process operation.

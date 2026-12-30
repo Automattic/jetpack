@@ -1156,7 +1156,7 @@ class Defaults {
 	 *
 	 * @uses Automattic\Jetpack\Status::is_multi_network
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_multi_network() {
 		$status = new Status();

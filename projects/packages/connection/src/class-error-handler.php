@@ -1347,14 +1347,14 @@ class Error_Handler {
 	 * `build_connection_error_data()`, or it is discarded as well.
 	 *
 	 * @param \WP_Error $error  The error object.
-	 * @param boolean   $force  Force the report, even if should_report_error is false.
-	 * @param boolean   $skip_wpcom_verification Set to 'true' to verify the error locally and skip the WP.com
-	 *                  verification round-trip. Only do this when the error is self-evidencing — e.g. it came
-	 *                  from a response WP.com sent to a request this site initiated (the outgoing flow), or
-	 *                  from local connection state. Skipping verification for an incoming request error would
-	 *                  let any unauthenticated requester plant a verified error and trigger its workflows
-	 *                  (admin notices, self-healing), so leave it 'false' for anything derived from an
-	 *                  incoming request.
+	 * @param bool      $force  Force the report, even if should_report_error is false.
+	 * @param bool      $skip_wpcom_verification Set to 'true' to verify the error locally and skip the WP.com
+	 *                     verification round-trip. Only do this when the error is self-evidencing — e.g. it came
+	 *                     from a response WP.com sent to a request this site initiated (the outgoing flow), or
+	 *                     from local connection state. Skipping verification for an incoming request error would
+	 *                     let any unauthenticated requester plant a verified error and trigger its workflows
+	 *                     (admin notices, self-healing), so leave it 'false' for anything derived from an
+	 *                     incoming request.
 	 *
 	 * @return void
 	 * @since 1.14.2
@@ -1376,7 +1376,7 @@ class Error_Handler {
 	 * @since 1.14.2
 	 *
 	 * @param \WP_Error $error the error object.
-	 * @return boolean $should_report True if gate is open and the error should be reported.
+	 * @return bool $should_report True if gate is open and the error should be reported.
 	 */
 	public function should_report_error( \WP_Error $error ) {
 		if ( defined( '\\JETPACK_DEV_DEBUG' ) && constant( '\\JETPACK_DEV_DEBUG' ) ) {
@@ -1393,7 +1393,7 @@ class Error_Handler {
 		 *
 		 * @since 1.14.2
 		 *
-		 * @param boolean $bypass_gate whether to bypass the gate. Default is false, do not bypass.
+		 * @param bool $bypass_gate whether to bypass the gate. Default is false, do not bypass.
 		 */
 		$bypass_gate = apply_filters( 'jetpack_connection_bypass_error_reporting_gate', false );
 		if ( true === $bypass_gate ) {
@@ -1434,7 +1434,7 @@ class Error_Handler {
 	 * @since 1.14.2
 	 *
 	 * @param \WP_Error $error the error object.
-	 * @return boolean|array False if stored errors were not updated and the error array if it was successfully stored.
+	 * @return bool|array False if stored errors were not updated and the error array if it was successfully stored.
 	 */
 	public function store_error( \WP_Error $error ) {
 
@@ -1671,7 +1671,7 @@ class Error_Handler {
 	 * @since 1.14.2
 	 *
 	 * @param \WP_Error $error the error object.
-	 * @return boolean|array False if error is invalid or the error array
+	 * @return bool|array False if error is invalid or the error array
 	 */
 	public function wp_error_to_array( \WP_Error $error ) {
 
@@ -1760,7 +1760,7 @@ class Error_Handler {
 	 * @since 1.14.2
 	 *
 	 * @param array|string $data the data to be encoded.
-	 * @return boolean|string The encoded string on success, false on failure
+	 * @return bool|string The encoded string on success, false on failure
 	 */
 	public function encrypt_data_to_wpcom( $data ) {
 
@@ -1954,7 +1954,7 @@ class Error_Handler {
 	 * @since 8.9.0
 	 *
 	 * @param mixed $check The input sent by the filter.
-	 * @return boolean
+	 * @return bool
 	 */
 	public function delete_all_errors_and_return_unfiltered_value( $check ) {
 		$this->delete_all_errors();
@@ -1966,7 +1966,7 @@ class Error_Handler {
 	 *
 	 * @since 1.14.2
 	 *
-	 * @return boolean True, if option is successfully deleted. False on failure.
+	 * @return bool True, if option is successfully deleted. False on failure.
 	 */
 	public function delete_stored_errors() {
 		$deleted = delete_option( self::STORED_ERRORS_OPTION );
@@ -1979,7 +1979,7 @@ class Error_Handler {
 	 *
 	 * @since 1.14.2
 	 *
-	 * @return boolean True, if option is successfully deleted. False on failure.
+	 * @return bool True, if option is successfully deleted. False on failure.
 	 */
 	public function delete_verified_errors() {
 		$deleted = delete_option( self::STORED_VERIFIED_ERRORS_OPTION );
@@ -2153,7 +2153,7 @@ class Error_Handler {
 	 *
 	 * @param \WP_REST_Request $request The request sent to the WP REST API.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function verify_xml_rpc_error( \WP_REST_Request $request ) {
 		$error = $this->get_error_by_nonce( $request['nonce'] );

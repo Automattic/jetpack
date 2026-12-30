@@ -1362,7 +1362,7 @@ class Newspack_Blocks {
 	 *
 	 * @param array  $sponsors Array of sponsors.
 	 * @param string $id Post ID.
-	 * @return string|boolean Sponsor flag label, or false if none found.
+	 * @return string|bool Sponsor flag label, or false if none found.
 	 */
 	public static function get_sponsor_label( $sponsors = null, $id = null ) {
 		if ( null === $sponsors && ! empty( $id ) ) {
@@ -1382,7 +1382,7 @@ class Newspack_Blocks {
 	 *
 	 * @param array  $sponsors Array of sponsors.
 	 * @param string $id Post ID.
-	 * @return array|boolean Array of Sponsor byline information, or false if none found.
+	 * @return array|bool Array of Sponsor byline information, or false if none found.
 	 */
 	public static function get_sponsor_byline( $sponsors = null, $id = null ) {
 		if ( null === $sponsors & ! empty( $id ) ) {
@@ -1464,7 +1464,7 @@ class Newspack_Blocks {
 	 *
 	 * @param array $sponsors Array of sponsors.
 	 *
-	 * @return boolean True if we should display both sponsors and categories, false if we should display only sponsors.
+	 * @return bool True if we should display both sponsors and categories, false if we should display only sponsors.
 	 */
 	public static function newspack_display_sponsors_and_authors( $sponsors ) {
 		if ( function_exists( '\Newspack_Sponsors\newspack_display_sponsors_and_authors' ) ) {
@@ -1478,7 +1478,7 @@ class Newspack_Blocks {
 	 *
 	 * @param array $sponsors Array of sponsors.
 	 *
-	 * @return boolean True if we should display both sponsors and categories, false if we should display only sponsors.
+	 * @return bool True if we should display both sponsors and categories, false if we should display only sponsors.
 	 */
 	public static function newspack_display_sponsors_and_categories( $sponsors ) {
 		if ( function_exists( '\Newspack_Sponsors\newspack_display_sponsors_and_categories' ) ) {
@@ -1686,7 +1686,7 @@ class Newspack_Blocks {
 	 * Otherwise, use the permalink. But if the post type doesn't have a public singular view, don't link.
 	 *
 	 * @param int $post_id Post ID for which to get the link. Will default to current post if none given.
-	 * @return string|boolean The URL for the post, or false if it can't be linked to.
+	 * @return string|bool The URL for the post, or false if it can't be linked to.
 	 */
 	public static function get_post_link( $post_id = null ) {
 		if ( null === $post_id ) {

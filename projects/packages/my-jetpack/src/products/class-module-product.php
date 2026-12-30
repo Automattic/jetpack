@@ -64,7 +64,7 @@ abstract class Module_Product extends Product {
 	/**
 	 * Checks whether the Product is active
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_active() {
 		return static::is_jetpack_plugin_active() && static::is_module_active();
@@ -75,7 +75,7 @@ abstract class Module_Product extends Product {
 	 *
 	 * Deliberately not is_active(), which some products override with a plan check that ignores the module.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_activated() {
 		return static::is_jetpack_plugin_active() && static::is_module_active();
@@ -142,7 +142,7 @@ abstract class Module_Product extends Product {
 	 * Activates the product by installing and activating its plugin
 	 *
 	 * @param bool|WP_Error $plugin_activation Is the result of the top level activation actions. You probably won't do anything if it is an WP_Error.
-	 * @return boolean|\WP_Error
+	 * @return bool|\WP_Error
 	 */
 	public static function do_product_specific_activation( $plugin_activation ) {
 		self::check_for_module_name();
@@ -180,7 +180,7 @@ abstract class Module_Product extends Product {
 	/**
 	 * Deactivate the module
 	 *
-	 * @return boolean|\WP_Error WP_Error when a host keeps the module on.
+	 * @return bool|\WP_Error WP_Error when a host keeps the module on.
 	 */
 	public static function deactivate() {
 		self::check_for_module_name();

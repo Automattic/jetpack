@@ -482,7 +482,7 @@ class Jetpack_Ai extends Module_Product {
 	/**
 	 * Checks whether the product can be upgraded to a different product.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_upgradable() {
 		$has_ai_feature     = static::does_site_have_feature( 'ai-assistant' );
@@ -591,7 +591,7 @@ class Jetpack_Ai extends Module_Product {
 	/**
 	 * Checks whether the plugin is installed
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_plugin_installed() {
 		return self::is_jetpack_plugin_installed();
@@ -600,7 +600,7 @@ class Jetpack_Ai extends Module_Product {
 	/**
 	 * Checks whether the plugin is active
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_plugin_active() {
 		return (bool) static::is_jetpack_plugin_active();
@@ -614,7 +614,7 @@ class Jetpack_Ai extends Module_Product {
 	 * are active; this override layers the host/master-off signal on top so the
 	 * product card reflects it.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_active() {
 		/**
@@ -622,7 +622,7 @@ class Jetpack_Ai extends Module_Product {
 		 *
 		 * @since 5.28.3
 		 *
-		 * @param boolean $enabled True if Jetpack AI should be enabled, false otherwise. Default true.
+		 * @param bool $enabled True if Jetpack AI should be enabled, false otherwise. Default true.
 		 */
 		$is_enabled = apply_filters( 'jetpack_ai_enabled', true );
 
@@ -644,7 +644,7 @@ class Jetpack_Ai extends Module_Product {
 	/**
 	 * Checks whether the site has switched the product on, respecting the jetpack_ai_enabled filter.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_activated() {
 		/** This filter is documented in projects/packages/my-jetpack/src/products/class-jetpack-ai.php */
@@ -703,7 +703,7 @@ class Jetpack_Ai extends Module_Product {
 	/**
 	 * Get the AI Assistant tiered plans status
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function are_tier_plans_enabled() {
 		$info = self::get_ai_assistant_feature();
@@ -722,7 +722,7 @@ class Jetpack_Ai extends Module_Product {
 	/**
 	 * Checks whether the site is connected to WordPress.com.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	private static function is_site_connected() {
 		return ( new Connection_Manager() )->is_connected();

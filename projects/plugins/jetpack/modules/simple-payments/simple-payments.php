@@ -104,9 +104,9 @@ class Jetpack_Simple_Payments {
 	/**
 	 * Add an inline script for setting up the PayPal checkout button.
 	 *
-	 * @param int     $id Product ID.
-	 * @param int     $dom_id ID of the DOM element with the purchase message.
-	 * @param boolean $is_multiple Whether multiple items of the same product can be purchased.
+	 * @param int  $id Product ID.
+	 * @param int  $dom_id ID of the DOM element with the purchase message.
+	 * @param bool $is_multiple Whether multiple items of the same product can be purchased.
 	 */
 	public function setup_paypal_checkout_button( $id, $dom_id, $is_multiple ) {
 		return PayPal_Simple_Payments::get_instance()->setup_paypal_checkout_button( $id, $dom_id, $is_multiple );
@@ -159,8 +159,8 @@ class Jetpack_Simple_Payments {
 	/**
 	 * Get the HTML output to use as PayPal purchase box.
 	 *
-	 * @param string  $dom_id ID of the DOM element with the purchase message.
-	 * @param boolean $is_multiple Whether multiple items of the same product can be purchased.
+	 * @param string $dom_id ID of the DOM element with the purchase message.
+	 * @param bool   $is_multiple Whether multiple items of the same product can be purchased.
 	 *
 	 * @return string
 	 */

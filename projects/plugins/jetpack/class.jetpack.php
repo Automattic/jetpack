@@ -1710,7 +1710,7 @@ class Jetpack {
 	 * the rest the get_option( 'jetpack_is_multi_network' ); to return the value that is set in the
 	 * database which could be set to anything as opposed to what this function returns.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function is_main_network_option() {
 		// returns either an '1' or an empty string.
@@ -1731,7 +1731,7 @@ class Jetpack {
 	 * Right now there is no way to tell if we which network is the dominant network on the system
 	 *
 	 * @since  3.3
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_multi_network() {
 		global  $wpdb;
@@ -3906,7 +3906,7 @@ p {
 	 * the attachment file of the media item (gotten through of the post_id)
 	 * will be updated instead of add a new one.
 	 *
-	 * @param  boolean $update_media_item - update media attachment.
+	 * @param  bool $update_media_item - update media attachment.
 	 * @return array|WP_Error - An array describing the uploading files process.
 	 */
 	public function upload_handler( $update_media_item = false ) {
@@ -4807,8 +4807,8 @@ endif;
 	 *
 	 * @deprecated 13.4
 	 *
-	 * @param String $redirect the default redirect URL used by the package.
-	 * @return String the modified URL.
+	 * @param string $redirect the default redirect URL used by the package.
+	 * @return string the modified URL.
 	 */
 	public static function filter_connect_redirect_url( $redirect ) {
 		_deprecated_function( __METHOD__, 'jetpack-13.4', 'Authorize_Redirect::filter_connect_redirect_url' );
@@ -5122,7 +5122,7 @@ endif;
 	 * @param string $token Onboarding token.
 	 * @param string $action Action name.
 	 *
-	 * @return boolean True if token/action pair is accepted, false if not
+	 * @return bool True if token/action pair is accepted, false if not
 	 */
 	public static function validate_onboarding_token_action( $token, $action ) {
 		_deprecated_function( __METHOD__, '13.9' );
@@ -5149,7 +5149,7 @@ endif;
 	 *
 	 * @param bool $force_recheck Force SSL recheck.
 	 *
-	 * @return boolean
+	 * @return bool
 	 * @since 2.3.3
 	 */
 	public static function permit_ssl( $force_recheck = false ) {
@@ -5355,7 +5355,7 @@ endif;
 	 *
 	 * @param string $key The state key.
 	 *
-	 * @return boolean Whether the value should be added to the cookie.
+	 * @return bool Whether the value should be added to the cookie.
 	 */
 	public static function should_set_cookie( $key ) {
 		return ( new CookieState() )->should_set_cookie( $key );
@@ -5739,7 +5739,7 @@ endif;
 	 *
 	 * @param string $template - Template file to load.
 	 * @param array  $data - Any data to pass along to the template.
-	 * @return boolean - If template file was found.
+	 * @return bool - If template file was found.
 	 **/
 	public function load_view( $template, $data = array() ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable -- This is used via the required files.
 		$views_dir = JETPACK__PLUGIN_DIR . 'views/';
@@ -6383,9 +6383,9 @@ endif;
 	/**
 	 * Handles activating default modules as well general cleanup for the new connection.
 	 *
-	 * @param boolean $activate_sso                 Whether to activate the SSO module when activating default modules.
-	 * @param boolean $redirect_on_activation_error Whether to redirect on activation error.
-	 * @param boolean $send_state_messages          Whether to send state messages.
+	 * @param bool $activate_sso                 Whether to activate the SSO module when activating default modules.
+	 * @param bool $redirect_on_activation_error Whether to redirect on activation error.
+	 * @param bool $send_state_messages          Whether to send state messages.
 	 * @return void
 	 */
 	public static function handle_post_authorization_actions(
@@ -6672,7 +6672,7 @@ endif;
 	 * Determine if the current user is allowed to make Jetpack purchases without
 	 * a WordPress.com account
 	 *
-	 * @return boolean True if the user can make purchases, false if not
+	 * @return bool True if the user can make purchases, false if not
 	 */
 	public static function current_user_can_purchase() {
 

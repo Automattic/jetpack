@@ -18,7 +18,7 @@ class Status {
 	 * Returns whether VideoPress is active
 	 * either as a Jetpack module or as a stand alone plugin
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_active() {
 		return self::is_jetpack_plugin_and_videopress_module_active() || self::is_standalone_plugin_active();
@@ -35,7 +35,7 @@ class Status {
 	 * Checks whether the Jetpack plugin
 	 * and its VideoPress module are active.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_jetpack_plugin_and_videopress_module_active() {
 		return class_exists( 'Jetpack' ) && ( new Modules() )->is_active( 'videopress' );
@@ -47,7 +47,7 @@ class Status {
 	 *
 	 * @since 0.28.2
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_jetpack_plugin_without_videopress_module_active() {
 		return class_exists( 'Jetpack' ) && ! ( new Modules() )->is_active( 'videopress' );
@@ -56,7 +56,7 @@ class Status {
 	/**
 	 * Checks whether the VideoPress stand alone plugin is active
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_standalone_plugin_active() {
 		return class_exists( 'Jetpack_VideoPress_Plugin' );
@@ -67,7 +67,7 @@ class Status {
 	 * either as a Jetpack module (via Jetpack plugin)
 	 * or as a stand-alone plugin.
 	 *
-	 * @return boolean True if the register plugin is active.
+	 * @return bool True if the register plugin is active.
 	 */
 	public static function is_registrant_plugin_active() {
 		return self::is_jetpack_plugin_active() || self::is_standalone_plugin_active();

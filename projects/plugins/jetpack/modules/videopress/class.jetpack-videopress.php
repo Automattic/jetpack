@@ -246,12 +246,12 @@ class Jetpack_VideoPress {
 	 * Attempts to delete a VideoPress video from wp.com.
 	 * Will block the deletion from continuing if certain errors return from the wp.com API.
 	 *
-	 * @param Boolean $delete if the deletion should occur or not (unused).
+	 * @param bool    $delete if the deletion should occur or not (unused).
 	 * @param WP_Post $post the post object.
 	 *
 	 * @deprecated 11.3
 	 *
-	 * @return null|WP_Error|Boolean null if deletion should continue.
+	 * @return null|WP_Error|bool null if deletion should continue.
 	 */
 	public function delete_video_wpcom( $delete, $post ) {
 		_deprecated_function( __METHOD__, 'jetpack-11.3', 'Automattic\Jetpack\VideoPress\Attachment_Handler::delete_video_wpcom' );

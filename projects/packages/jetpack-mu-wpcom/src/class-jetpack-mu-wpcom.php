@@ -848,7 +848,7 @@ class Jetpack_Mu_Wpcom {
 	 * Determine whether to disable the comment experience.
 	 *
 	 * @param int $blog_id The blog ID.
-	 * @return boolean
+	 * @return bool
 	 */
 	private static function should_disable_comment_experience( $blog_id ) {
 		$path_wp_for_teams = WP_CONTENT_DIR . '/lib/wpforteams/functions.php';

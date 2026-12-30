@@ -58,14 +58,14 @@ class Newsletter extends Module_Product {
 	/**
 	 * Whether this module is a Jetpack feature
 	 *
-	 * @var boolean
+	 * @var bool
 	 */
 	public static $is_feature = true;
 
 	/**
 	 * Whether this product requires a user connection
 	 *
-	 * @var boolean
+	 * @var bool
 	 */
 	public static $requires_user_connection = true;
 
@@ -151,7 +151,7 @@ class Newsletter extends Module_Product {
 	/**
 	 * Checks whether the Product is active.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_active() {
 		return static::is_jetpack_plugin_active();
@@ -160,7 +160,7 @@ class Newsletter extends Module_Product {
 	/**
 	 * Checks whether the plugin is installed
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_plugin_installed() {
 		return static::is_jetpack_plugin_installed();

@@ -353,8 +353,8 @@ class WPCOM_JSON_API {
 	 *
 	 * @since 9.1.0
 	 *
-	 * @param  boolean|int $site_id The site id.
-	 * @return boolean
+	 * @param  bool|int $site_id The site id.
+	 * @return bool
 	 */
 	public function is_jetpack_authorized_for_site( $site_id = false ) {
 		if ( ! $this->token_details ) {
@@ -386,7 +386,7 @@ class WPCOM_JSON_API {
 	 * This method is overridden by a child class in WPCOM.
 	 *
 	 * @since 13.5
-	 * @return boolean
+	 * @return bool
 	 */
 	public function is_authorized_with_upload_token() {
 		return false;

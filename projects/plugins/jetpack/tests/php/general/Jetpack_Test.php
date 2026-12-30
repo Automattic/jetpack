@@ -1177,9 +1177,9 @@ EXPECTED;
 	/**
 	 * Tests the Jetpack::should_set_cookie() method.
 	 *
-	 * @param string  $key The state key test value.
-	 * @param string  $set_screen The $current_screen->base test value.
-	 * @param boolean $expected_output The expected output of Jetpack::should_set_cookie().
+	 * @param string $key The state key test value.
+	 * @param string $set_screen The $current_screen->base test value.
+	 * @param bool   $expected_output The expected output of Jetpack::should_set_cookie().
 	 *
 	 * @dataProvider should_set_cookie_provider
 	 */

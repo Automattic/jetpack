@@ -236,7 +236,7 @@ class Jetpack_Sitemap_Librarian {
 	 * @access protected
 	 * @since 5.3.0
 	 *
-	 * @param String $type Type of sitemap.
+	 * @param string $type Type of sitemap.
 	 */
 	protected function delete_sitemap_type_data( $type ) {
 		$ids = get_posts(

@@ -31,9 +31,9 @@ class VideoPress_Uploader_Test extends BaseTestCase {
 	/**
 	 * Creates a new upload
 	 *
-	 * @param string  $file Path to a file.
-	 * @param boolean $force_mime The mime type to force the attachment to be. Default is false which will read the mime from the file.
-	 * @param integer $parent Post ID the attachment should be attached to.
+	 * @param string $file Path to a file.
+	 * @param bool   $force_mime The mime type to force the attachment to be. Default is false which will read the mime from the file.
+	 * @param int    $parent Post ID the attachment should be attached to.
 	 * @return int The attachment ID.
 	 */
 	public function create_upload_object( $file, $force_mime = false, $parent = 0 ) {

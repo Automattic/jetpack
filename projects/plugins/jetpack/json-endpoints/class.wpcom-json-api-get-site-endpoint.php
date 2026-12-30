@@ -498,9 +498,9 @@ class WPCOM_JSON_API_GET_Site_Endpoint extends WPCOM_JSON_API_Endpoint {
 	/**
 	 * Render response key.
 	 *
-	 * @param string  $key - the key.
-	 * @param array   $response - the response.
-	 * @param boolean $is_user_logged_in - if the user is logged in.
+	 * @param string $key - the key.
+	 * @param array  $response - the response.
+	 * @param bool   $is_user_logged_in - if the user is logged in.
 	 */
 	protected function render_response_key( $key, &$response, $is_user_logged_in ) {
 		do_action( 'pre_render_site_response_key', $key );

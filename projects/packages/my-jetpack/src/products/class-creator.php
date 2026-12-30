@@ -361,7 +361,7 @@ class Creator extends Product {
 	/**
 	 * Checks whether the product can be upgraded - i.e. this shows the /#add-creator interstitial
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_upgradable() {
 		return ! self::has_paid_plan_for_product();

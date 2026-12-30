@@ -477,9 +477,9 @@ class Themes extends Module {
 	 *
 	 * @access public
 	 *
-	 * @param array   $config               Full sync configuration for this sync module.
-	 * @param int     $max_items_to_enqueue Maximum number of items to enqueue.
-	 * @param boolean $state                True if full sync has finished enqueueing this module, false otherwise.
+	 * @param array $config               Full sync configuration for this sync module.
+	 * @param int   $max_items_to_enqueue Maximum number of items to enqueue.
+	 * @param bool  $state                True if full sync has finished enqueueing this module, false otherwise.
 	 * @return array  Number of actions enqueued, and next module state.
 	 */
 	public function enqueue_full_sync_actions( $config, $max_items_to_enqueue, $state ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
@@ -489,7 +489,7 @@ class Themes extends Module {
 		 * @since 1.6.3
 		 * @since-jetpack 4.2.0
 		 *
-		 * @param boolean Whether to expand theme data (should always be true)
+		 * @param bool Whether to expand theme data (should always be true)
 		 */
 		do_action( 'jetpack_full_sync_theme_data', true );
 
@@ -815,7 +815,7 @@ class Themes extends Module {
 	 *
 	 * @access private
 	 *
-	 * @return boolean True if this is a theme deletion request, false otherwise.
+	 * @return bool True if this is a theme deletion request, false otherwise.
 	 */
 	private function get_delete_theme_call() {
 		// Intentional usage of `debug_backtrace()` for production needs.
@@ -836,7 +836,7 @@ class Themes extends Module {
 	 *
 	 * @access private
 	 *
-	 * @return boolean True if this is a theme switch request, false otherwise.
+	 * @return bool True if this is a theme switch request, false otherwise.
 	 */
 	private function is_theme_switch() {
 		return did_action( 'after_switch_theme' );

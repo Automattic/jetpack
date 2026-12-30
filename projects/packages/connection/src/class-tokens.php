@@ -525,7 +525,7 @@ class Tokens {
 	 * @access public
 	 *
 	 * @param string $token the new blog token value.
-	 * @return Boolean Whether updating the blog token was successful.
+	 * @return bool Whether updating the blog token was successful.
 	 */
 	public function update_blog_token( $token ) {
 		return Jetpack_Options::update_option( 'blog_token', $token );

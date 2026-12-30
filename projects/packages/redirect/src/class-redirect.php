@@ -35,7 +35,7 @@ class Redirect {
 	 *    @type string  $path Additional path to be appended to the URL.
 	 *    @type string  $query Query parameters to be added to the final destination URL. should be in query string format (e.g. 'key=value&foo=bar').
 	 *    @type string  $anchor Anchor to be added to the URL.
-	 *    @type integer $u The user ID.
+	 *    @type int     $u The user ID.
 	 * }
 	 *
 	 * @return string The built URL

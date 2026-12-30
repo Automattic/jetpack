@@ -19,7 +19,7 @@ abstract class Jetpack_JSON_API_Modules_Endpoint extends Jetpack_JSON_API_Endpoi
 	/**
 	 * If we're working in bulk.
 	 *
-	 * @var boolean
+	 * @var bool
 	 */
 	protected $bulk = true;
 

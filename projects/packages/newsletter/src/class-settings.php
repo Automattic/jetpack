@@ -63,7 +63,7 @@ class Settings {
 	/**
 	 * Whether the class has been initialized
 	 *
-	 * @var boolean
+	 * @var bool
 	 */
 	private static $initialized = false;
 

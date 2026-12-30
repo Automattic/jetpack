@@ -79,7 +79,7 @@ class CoreDefinitions {
 	 * Note: the function simply filters out declarations that are of no interest to us,
 	 * not really performing any further analysis.
 	 *
-	 * @param String $scan_path the file path to scan for declarations in.
+	 * @param string $scan_path the file path to scan for declarations in.
 	 * @return \Automattic\Jetpack\Analyzer\Declarations $declarations object.
 	 * @throws \Exception $exception on an unhandled declaration found.
 	 */
