@@ -14,9 +14,8 @@ use WP_REST_Request;
 use WP_REST_Response;
 
 /**
- * Runs a core report route in-process as the current user, so core's own capability check applies,
- * and maps its totals and intervals, its totals alone, or the rows it lists, into `summary` and `data`
- * rows. A subclass names the route, the controller, the shape, the field map and any params a field needs.
+ * Runs a core report route in-process as the current user, so core's capability check applies, and maps
+ * its intervals, totals or rows into `summary` and `data`, from the route and fields a subclass names.
  *
  * @internal
  *
