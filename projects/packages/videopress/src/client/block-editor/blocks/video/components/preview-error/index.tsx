@@ -21,6 +21,10 @@ type PreviewErrorProps = {
 	 */
 	guid?: string;
 	/**
+	 * Whether the video belongs to another site and has sharing turned off.
+	 */
+	isSharingOff?: boolean;
+	/**
 	 * Starts a new round of preview requests.
 	 */
 	onRetry: () => void;
@@ -40,14 +44,29 @@ const COPIED_CONFIRMATION_TIMEOUT = 4000;
  */
 export default function PreviewError( {
 	guid,
+	isSharingOff = false,
 	onRetry,
 	onChooseAnother,
 }: PreviewErrorProps ): ReactElement {
-	const title = __( 'We couldn’t load a preview of this video', 'jetpack-videopress-pkg' );
-	const description = __(
-		'VideoPress didn’t send a preview back after several tries. This usually means the video is still processing or is no longer available. Try again in a minute, or choose another video.',
-		'jetpack-videopress-pkg'
-	);
+	const title = isSharingOff
+		? __(
+				'Sharing is turned off for this video',
+				'jetpack-videopress-pkg',
+				// @ts-expect-error Dummy arg to avoid bad minification; ignored at runtime.
+				/* dummy arg to avoid bad minification */ 0
+			)
+		: __( 'We couldn’t load a preview of this video', 'jetpack-videopress-pkg' );
+	const description = isSharingOff
+		? __(
+				'It belongs to another site, so it can’t be embedded here. On that site, turn on “Show video sharing menu” for the video, then reload this page.',
+				'jetpack-videopress-pkg',
+				// @ts-expect-error Dummy arg to avoid bad minification; ignored at runtime.
+				/* dummy arg to avoid bad minification */ 0
+			)
+		: __(
+				'VideoPress didn’t send a preview back after several tries. This usually means the video is still processing or is no longer available. Try again in a minute, or choose another video.',
+				'jetpack-videopress-pkg'
+			);
 
 	const [ hasCopied, setHasCopied ] = useState( false );
 	const videoUrl = guid ? `https://videopress.com/v/${ guid }` : '';
@@ -70,9 +89,11 @@ export default function PreviewError( {
 				<Notice.Title>{ title }</Notice.Title>
 				<Notice.Description>{ description }</Notice.Description>
 				<Notice.Actions>
-					<Notice.ActionButton variant="solid" onClick={ onRetry }>
-						{ __( 'Try again', 'jetpack-videopress-pkg' ) }
-					</Notice.ActionButton>
+					{ ! isSharingOff && (
+						<Notice.ActionButton variant="solid" onClick={ onRetry }>
+							{ __( 'Try again', 'jetpack-videopress-pkg' ) }
+						</Notice.ActionButton>
+					) }
 					<Notice.ActionButton variant="outline" onClick={ onChooseAnother }>
 						{ __( 'Choose another video', 'jetpack-videopress-pkg' ) }
 					</Notice.ActionButton>
