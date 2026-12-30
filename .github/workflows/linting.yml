@@ -315,7 +315,7 @@ jobs:
       - name: Run phpcs
         run: |
           echo "::add-matcher::.github/matchers/phpcs-problem-matcher.json"
-          composer phpcs:lint:required -- --parallel="$(( $(nproc) - 1 ))" --report=emacs --standard=.github/files/php-linting-phpcs.xml
+          composer phpcs:lint:required -- --parallel="$(nproc)" --report=emacs --standard=.github/files/php-linting-phpcs.xml
           echo "::remove-matcher owner=phpcs"
 
   ### Runs PHPCompatibility over all PHP files.
@@ -343,7 +343,7 @@ jobs:
       - name: Run phpcs for PHPCompatibility
         run: |
           echo "::add-matcher::.github/matchers/phpcs-problem-matcher.json"
-          composer phpcs:compatibility -- --parallel="$(( $(nproc) - 1 ))" --report=emacs .
+          composer phpcs:compatibility -- --parallel="$(nproc)" --report=emacs .
           echo "::remove-matcher owner=phpcs"
 
   ### Runs phpcs-changed on PHP files listed in phpcs-excludelist.json.
