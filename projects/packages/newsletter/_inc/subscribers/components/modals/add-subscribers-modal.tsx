@@ -1,3 +1,4 @@
+import { formatNumber } from '@automattic/number-formatters';
 import { speak } from '@wordpress/a11y';
 import { DropZone, FormTokenField, TextareaControl, ToggleControl } from '@wordpress/components';
 import {
@@ -451,9 +452,9 @@ function SubmitButton( { count, isPending, disabled, onClick }: SubmitButtonProp
 	const label =
 		count > 0
 			? sprintf(
-					// translators: %d: number of subscribers to add.
-					_n( 'Add %d subscriber', 'Add %d subscribers', count, 'jetpack-newsletter' ),
-					count
+					// translators: %s: formatted number of subscribers to add.
+					_n( 'Add %s subscriber', 'Add %s subscribers', count, 'jetpack-newsletter' ),
+					formatNumber( count )
 				)
 			: __( 'Add subscribers', 'jetpack-newsletter' );
 	return (
@@ -773,15 +774,15 @@ function UploadTab( { mutation, importInProgress, onClose }: AddTabProps ): JSX.
 			{ fileName && ! readError ? (
 				<Text variant="body-sm">
 					{ sprintf(
-						// translators: %1$s: file name. %2$d: number of email addresses found.
+						// translators: %1$s: file name. %2$s: formatted number of email addresses found.
 						_n(
-							'Found %2$d email address in %1$s.',
-							'Found %2$d email addresses in %1$s.',
+							'Found %2$s email address in %1$s.',
+							'Found %2$s email addresses in %1$s.',
 							emails.length,
 							'jetpack-newsletter'
 						),
 						fileName,
-						emails.length
+						formatNumber( emails.length )
 					) }
 				</Text>
 			) : null }

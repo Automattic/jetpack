@@ -1,6 +1,7 @@
 /**
  * External dependencies
  */
+import { formatNumber } from '@automattic/number-formatters';
 import { Icon, Skeleton, VisuallyHidden } from '@jetpack-premium-analytics/externals';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { cloud } from '@wordpress/icons';
@@ -45,9 +46,9 @@ export function aiCompanyHeaderSlots(
 	const botsSentence =
 		summary.botCount !== undefined
 			? sprintf(
-					/* translators: %d: how many of an AI company's bots requested the site. */
-					_n( '%d bot.', '%d bots.', summary.botCount, 'jetpack-premium-analytics-pkg' ),
-					summary.botCount
+					/* translators: %s: how many of an AI company's bots requested the site. */
+					_n( '%s bot.', '%s bots.', summary.botCount, 'jetpack-premium-analytics-pkg' ),
+					formatNumber( summary.botCount )
 				)
 			: undefined;
 

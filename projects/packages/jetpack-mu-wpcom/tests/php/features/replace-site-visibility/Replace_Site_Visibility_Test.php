@@ -43,4 +43,38 @@ class Replace_Site_Visibility_Test extends \WorDBless\BaseTestCase {
 		$script = implode( '', wp_scripts()->get_data( 'jetpack-mu-wpcom-wpcom-replace-site-visibility', 'before' ) );
 		$this->assertStringContainsString( '"siteTitle":"Cain\'s Cuts \u0026 Co"', $script );
 	}
+
+	/**
+	 * Every paid plan has the custom-domain feature, so reading it showed the
+	 * pre-launch modal to paid sites still on their WordPress.com address.
+	 */
+	public function test_a_paid_site_at_a_wpcom_address_has_no_custom_domain(): void {
+		update_option( 'home', 'https://example.wordpress.com' );
+		\Brain\Monkey\Functions\when( 'wpcom_site_has_feature' )->alias(
+			function ( $feature ) {
+				return 'custom-domain' === $feature;
+			}
+		);
+
+		replace_site_visibility_load_assets();
+
+		$script = implode( '', wp_scripts()->get_data( 'jetpack-mu-wpcom-wpcom-replace-site-visibility', 'before' ) );
+		$this->assertStringContainsString( '"hasCustomDomain":false', $script );
+	}
+
+	/**
+	 * Without the trial flag, Settings > Reading shows trials the pre-launch modal.
+	 */
+	public function test_a_trial_site_is_flagged_as_a_trial(): void {
+		\Brain\Monkey\Functions\when( 'wpcom_site_has_feature' )->alias(
+			function ( $feature ) {
+				return 'trial' === $feature;
+			}
+		);
+
+		replace_site_visibility_load_assets();
+
+		$script = implode( '', wp_scripts()->get_data( 'jetpack-mu-wpcom-wpcom-replace-site-visibility', 'before' ) );
+		$this->assertStringContainsString( '"isTrial":true', $script );
+	}
 }

@@ -5,6 +5,7 @@
  * opens it in the side panel beside the catalog (skill-panel.jsx).
  */
 
+import { formatNumber } from '@automattic/number-formatters';
 import { speak } from '@wordpress/a11y';
 import { getScrollContainer } from '@wordpress/dom';
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
@@ -231,9 +232,9 @@ export default function Discover() {
 				speak(
 					resultCount
 						? sprintf(
-								/* translators: %d: how many skills match the search. */
-								_n( '%d skill found.', '%d skills found.', resultCount, 'jetpack' ),
-								resultCount
+								/* translators: %s: how many skills match the search. */
+								_n( '%s skill found.', '%s skills found.', resultCount, 'jetpack' ),
+								formatNumber( resultCount )
 							)
 						: __( 'No skills found.', 'jetpack' )
 				);

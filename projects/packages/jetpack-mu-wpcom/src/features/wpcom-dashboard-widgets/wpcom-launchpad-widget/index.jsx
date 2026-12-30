@@ -47,11 +47,12 @@ const LaunchpadWidget = ( {
 	siteUrl,
 	sitePlan,
 	hasCustomDomain,
+	isTrial,
 } ) => {
 	const [ , variant ] = useSiteLaunchGatingVariant();
 	const [ showPreLaunchModal, setShowPreLaunchModal ] = useState( false );
 
-	const qualifiesForPreLaunch = shouldShowPreLaunchModal( { sitePlan, hasCustomDomain } );
+	const qualifiesForPreLaunch = shouldShowPreLaunchModal( { sitePlan, hasCustomDomain, isTrial } );
 
 	const launchUrl = getLaunchSiteUrl( siteDomain, window.location.href );
 

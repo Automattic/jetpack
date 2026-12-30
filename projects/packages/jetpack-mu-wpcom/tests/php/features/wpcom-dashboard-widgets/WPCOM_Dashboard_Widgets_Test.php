@@ -99,19 +99,37 @@ class WPCOM_Dashboard_Widgets_Test extends \WorDBless\BaseTestCase {
 		);
 	}
 
-	public function test_the_celebration_reads_the_real_custom_domain_while_the_pre_launch_check_keeps_the_plan_feature() {
-		\Brain\Monkey\Functions\when( 'wpcom_site_has_feature' )->justReturn( true );
+	/**
+	 * Every paid plan has the custom-domain feature, so reading it showed the
+	 * pre-launch modal to paid sites still on their WordPress.com address.
+	 */
+	public function test_a_paid_site_at_a_wpcom_address_has_no_custom_domain() {
+		\Brain\Monkey\Functions\when( 'wpcom_site_has_feature' )->alias(
+			function ( $feature ) {
+				return 'custom-domain' === $feature;
+			}
+		);
 
-		$data = $this->payload();
-
-		$this->assertTrue( $data['hasCustomDomain'] );
-		$this->assertFalse( $data['hasMappedCustomDomain'] );
+		$this->assertFalse( $this->payload()['hasCustomDomain'] );
 	}
 
-	public function test_the_celebration_sees_a_custom_domain() {
+	public function test_a_site_at_its_own_domain_has_a_custom_domain() {
 		update_option( 'home', 'https://example.com' );
 
-		$this->assertTrue( $this->payload()['hasMappedCustomDomain'] );
+		$this->assertTrue( $this->payload()['hasCustomDomain'] );
+	}
+
+	/**
+	 * Without the trial flag, the Launchpad widget shows trials the pre-launch modal.
+	 */
+	public function test_a_trial_site_is_flagged_as_a_trial() {
+		\Brain\Monkey\Functions\when( 'wpcom_site_has_feature' )->alias(
+			function ( $feature ) {
+				return 'trial' === $feature;
+			}
+		);
+
+		$this->assertTrue( $this->payload()['isTrial'] );
 	}
 
 	/**

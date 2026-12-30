@@ -1,3 +1,4 @@
+import { formatNumber } from '@automattic/number-formatters';
 import { useCallback } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { Button, Notice, Stack, Text } from '@wordpress/ui';
@@ -24,9 +25,9 @@ export function getUpdateFixTitle( threats: ScanThreat[] ): string {
 	const updated = getBulkRun( threats );
 	if ( updated.length > 1 ) {
 		return sprintf(
-			/* translators: %d is a number of plugin and theme updates, two or more. */
-			_n( 'Apply %d update?', 'Apply %d updates?', updated.length, 'jetpack-protect-pkg' ),
-			updated.length
+			/* translators: %s is a number of plugin and theme updates, two or more. */
+			_n( 'Apply %s update?', 'Apply %s updates?', updated.length, 'jetpack-protect-pkg' ),
+			formatNumber( updated.length )
 		);
 	}
 	const type = ( updated[ 0 ] ?? threats[ 0 ] )?.extension?.type;
@@ -123,14 +124,14 @@ export function FixUpdateConfirmation( {
 			{ skipped > 0 && (
 				<Text variant="body-md">
 					{ sprintf(
-						/* translators: %d is a number of threats. */
+						/* translators: %s is a number of threats. */
 						_n(
-							'%d other threat can only be fixed on its own, so it is left out.',
-							'%d other threats can only be fixed on their own, so they are left out.',
+							'%s other threat can only be fixed on its own, so it is left out.',
+							'%s other threats can only be fixed on their own, so they are left out.',
 							skipped,
 							'jetpack-protect-pkg'
 						),
-						skipped
+						formatNumber( skipped )
 					) }
 				</Text>
 			) }

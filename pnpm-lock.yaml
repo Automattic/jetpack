@@ -170,6 +170,9 @@ importers:
       '@automattic/jetpack-shared-extension-utils':
         specifier: workspace:*
         version: link:../shared-extension-utils
+      '@automattic/number-formatters':
+        specifier: workspace:*
+        version: link:../number-formatters
       '@microsoft/fetch-event-source':
         specifier: 2.0.1
         version: 2.0.1
@@ -2821,6 +2824,9 @@ importers:
       '@automattic/jetpack-shared-extension-utils':
         specifier: workspace:*
         version: link:../../js-packages/shared-extension-utils
+      '@automattic/number-formatters':
+        specifier: workspace:*
+        version: link:../../js-packages/number-formatters
       '@automattic/request-external-access':
         specifier: 1.0.1
         version: 1.0.1
@@ -4140,6 +4146,9 @@ importers:
       '@automattic/jetpack-webpack-config':
         specifier: workspace:*
         version: link:../../js-packages/webpack-config
+      '@automattic/number-formatters':
+        specifier: workspace:*
+        version: link:../../js-packages/number-formatters
       '@wordpress/base-styles':
         specifier: 15.1.0
         version: 15.1.0
@@ -4730,6 +4739,9 @@ importers:
       '@automattic/jetpack-script-data':
         specifier: workspace:*
         version: link:../../js-packages/script-data
+      '@automattic/number-formatters':
+        specifier: workspace:*
+        version: link:../../js-packages/number-formatters
       '@jetpack-protect/init':
         specifier: link:packages/init
         version: link:packages/init
@@ -5371,6 +5383,9 @@ importers:
       '@automattic/jetpack-wp-build-polyfills':
         specifier: workspace:*
         version: link:../wp-build-polyfills
+      '@automattic/number-formatters':
+        specifier: workspace:*
+        version: link:../../js-packages/number-formatters
       '@automattic/request-external-access':
         specifier: 1.0.1
         version: 1.0.1
@@ -5648,6 +5663,9 @@ importers:
       '@automattic/jetpack-script-data':
         specifier: workspace:*
         version: link:../../js-packages/script-data
+      '@automattic/number-formatters':
+        specifier: workspace:*
+        version: link:../../js-packages/number-formatters
       '@jetpack-videopress/init':
         specifier: link:packages/init
         version: link:packages/init

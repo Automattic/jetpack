@@ -1,3 +1,4 @@
+import { formatNumber } from '@automattic/number-formatters';
 import { __, sprintf } from '@wordpress/i18n';
 import { Spinner } from '@wordpress/ui';
 import moment from 'moment';
@@ -178,7 +179,7 @@ export const Receipt = ( {
 												{ sprintf(
 													/* translators: %s is the number of impressions */
 													__( 'Total Impressions: %s', 'jetpack-blaze' ),
-													campaign.impressions.toLocaleString()
+													formatNumber( campaign.impressions )
 												) }
 											</div>
 										</div>

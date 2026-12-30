@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Format plan, feature, plugin, theme, and threat counts with locale-aware number separators.

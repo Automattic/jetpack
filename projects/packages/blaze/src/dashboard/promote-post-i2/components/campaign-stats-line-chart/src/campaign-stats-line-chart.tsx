@@ -1,3 +1,4 @@
+import { formatNumber } from '@automattic/number-formatters';
 import { debounce } from '@wordpress/compose';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import uPlot from 'uplot';
@@ -125,7 +126,7 @@ const CampaignStatsLineChart = ( { data, source, resolution }: GraphProps ) => {
 				return `$${ formatCents( rawValue, 2 ) }`;
 			}
 
-			return rawValue.toLocaleString();
+			return formatNumber( rawValue, { numberFormatOptions: { maximumFractionDigits: 3 } } );
 		}
 
 		return {

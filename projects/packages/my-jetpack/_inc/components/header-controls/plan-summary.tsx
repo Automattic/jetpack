@@ -1,4 +1,5 @@
 import { CONNECTION_FROM } from '@automattic/jetpack-connection';
+import { formatNumber } from '@automattic/number-formatters';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { caution, error } from '@wordpress/icons';
 import { Button, Icon, Link, Stack, Text } from '@wordpress/ui';
@@ -229,9 +230,9 @@ const PlanSummary: FC< {
 					{ showAll
 						? __( 'Show fewer plans', 'jetpack-my-jetpack' )
 						: sprintf(
-								/* translators: %d is the number of plans not shown yet. */
-								_n( 'Show %d more plan', 'Show %d more plans', hiddenCount, 'jetpack-my-jetpack' ),
-								hiddenCount
+								/* translators: %s is the number of plans not shown yet. */
+								_n( 'Show %s more plan', 'Show %s more plans', hiddenCount, 'jetpack-my-jetpack' ),
+								formatNumber( hiddenCount )
 							) }
 				</Link>
 			) }

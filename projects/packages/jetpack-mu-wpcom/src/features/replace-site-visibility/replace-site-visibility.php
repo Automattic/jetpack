@@ -128,7 +128,8 @@ function replace_site_visibility_load_assets() {
 		'wpcomDataSharingOptOut' => (bool) get_option( 'wpcom_data_sharing_opt_out' ),
 		'siteDomain'             => wp_parse_url( home_url(), PHP_URL_HOST ),
 		'sitePlan'               => $current_plan,
-		'hasCustomDomain'        => function_exists( 'wpcom_site_has_feature' ) && wpcom_site_has_feature( 'custom-domain' ),
+		'hasCustomDomain'        => wpcom_site_has_mapped_custom_domain(),
+		'isTrial'                => function_exists( 'wpcom_site_has_feature' ) && wpcom_site_has_feature( 'trial' ),
 	);
 
 	// If the site is launched, replace the option value with the actual site visibility.

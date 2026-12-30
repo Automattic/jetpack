@@ -5,6 +5,7 @@
  * Provides helpers for reading and merging MCP ability data from user settings.
  */
 
+import { formatNumber } from '@automattic/number-formatters';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { isWriteTool } from './categories';
 import { getOrdinaryTools, requiresOptIn } from './group-intents';
@@ -23,14 +24,14 @@ export function getBulkToggleDescription( count, keepSubscriberChoice = false ) 
 	if ( count > 0 ) {
 		descriptions.push(
 			sprintf(
-				/* translators: %d: number of MCP tools that require individual approval. */
+				/* translators: %s: number of MCP tools that require individual approval. */
 				_n(
-					'Skips %d locked tool. Turn it on or off individually.',
-					'Skips %d locked tools. Turn them on or off individually.',
+					'Skips %s locked tool. Turn it on or off individually.',
+					'Skips %s locked tools. Turn them on or off individually.',
 					count,
 					'jetpack'
 				),
-				count
+				formatNumber( count )
 			)
 		);
 	}

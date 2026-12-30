@@ -1681,6 +1681,214 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Logged-out comment feeds must exclude gated comments without querying postmeta in the feed SQL.
+	 */
+	public function test_logged_out_comment_feed_does_not_query_postmeta() {
+		global $wpdb;
+
+		$this->create_post_with_comment( 'subscribers' );
+		$public_comment_id = self::factory()->comment->create( array( 'comment_post_ID' => self::factory()->post->create() ) );
+
+		$postmeta_comment_queries = array();
+		$capture                  = static function ( $query ) use ( $wpdb, &$postmeta_comment_queries ) {
+			if ( str_contains( $query, $wpdb->comments ) && str_contains( $query, $wpdb->postmeta ) ) {
+				$postmeta_comment_queries[] = $query;
+			}
+			return $query;
+		};
+		add_filter( 'query', $capture );
+		try {
+			$this->go_to( get_feed_link( 'comments_rss2' ) );
+		} finally {
+			remove_filter( 'query', $capture );
+		}
+
+		$this->assertSame( array( (string) $public_comment_id ), wp_list_pluck( $GLOBALS['wp_query']->comments, 'comment_ID' ) );
+		$this->assertSame( array(), $postmeta_comment_queries );
+	}
+
+	/**
+	 * Gated comments must be excluded after other comment_feed_where filters have run.
+	 */
+	public function test_comment_feed_excludes_gated_comments_after_other_where_filters() {
+		global $wpdb;
+
+		update_option( 'posts_per_rss', 1 );
+		$this->create_post_with_comment( 'subscribers' );
+		$public_post_id = self::factory()->post->create();
+		self::factory()->comment->create(
+			array(
+				'comment_post_ID'  => $public_post_id,
+				'comment_date_gmt' => gmdate( 'Y-m-d H:i:s', time() - HOUR_IN_SECONDS ),
+			)
+		);
+		$excluded_post_id = self::factory()->post->create();
+		self::factory()->comment->create(
+			array(
+				'comment_post_ID'  => $excluded_post_id,
+				'comment_date_gmt' => gmdate( 'Y-m-d H:i:s', time() + 60 ),
+			)
+		);
+
+		$exclude_post = static function ( $where ) use ( $wpdb, $excluded_post_id ) {
+			return $where . $wpdb->prepare( " AND {$wpdb->comments}.comment_post_ID != %d", $excluded_post_id );
+		};
+		add_filter( 'comment_feed_where', $exclude_post, 20 );
+		try {
+			$this->go_to( get_feed_link( 'comments_rss2' ) );
+		} finally {
+			remove_filter( 'comment_feed_where', $exclude_post, 20 );
+		}
+
+		$this->assertSame( array( (string) $public_post_id ), wp_list_pluck( $GLOBALS['wp_query']->comments, 'comment_post_ID' ) );
+	}
+
+	/**
+	 * A feed whose order and limit another plugin changes still gets the comments that plugin asked for.
+	 *
+	 * @dataProvider provide_comment_feed_order_and_limit_filters
+	 *
+	 * @param string $limits         Filtered comment_feed_limits value.
+	 * @param int    $expected_start Start index in the ascending comment list.
+	 * @param int    $expected_count Number of comments expected.
+	 */
+	#[DataProvider( 'provide_comment_feed_order_and_limit_filters' )]
+	public function test_comment_feed_keeps_order_and_limit_set_by_later_filters( $limits, $expected_start, $expected_count ) {
+		update_option( 'posts_per_rss', 1 );
+		$this->create_post_with_comment( 'subscribers' );
+		$public_post_id = self::factory()->post->create();
+		$comment_ids    = array();
+		for ( $hours_ago = 13; $hours_ago >= 2; $hours_ago-- ) {
+			$comment_ids[] = (string) self::factory()->comment->create(
+				array(
+					'comment_post_ID'  => $public_post_id,
+					'comment_date_gmt' => gmdate( 'Y-m-d H:i:s', time() - $hours_ago * HOUR_IN_SECONDS ),
+				)
+			);
+		}
+		add_filter( 'comment_feed_orderby', static fn() => 'comment_date_gmt ASC' );
+		add_filter( 'comment_feed_limits', static fn() => $limits );
+
+		$this->go_to( get_feed_link( 'comments_rss2' ) );
+
+		$this->assertSame( array_slice( $comment_ids, $expected_start, $expected_count ), wp_list_pluck( $GLOBALS['wp_query']->comments, 'comment_ID' ) );
+	}
+
+	/**
+	 * Data provider for test_comment_feed_keeps_order_and_limit_set_by_later_filters.
+	 *
+	 * @return array<string, array{string, int, int}>
+	 */
+	public static function provide_comment_feed_order_and_limit_filters() {
+		return array(
+			'ascending order and custom limit'     => array( 'LIMIT 2', 0, 2 ),
+			'offset with MySQL max bigint limit'   => array( 'LIMIT 1, 18446744073709551615', 1, 11 ),
+			'empty limit is not cut to default 10' => array( '', 0, 12 ),
+		);
+	}
+
+	/**
+	 * With more gated posts than one request checks, the feed is shorter rather than filled with old comments.
+	 */
+	public function test_comment_feed_is_shorter_when_too_many_gated_posts_come_first() {
+		update_option( 'posts_per_rss', 2 );
+		$this->create_post_with_comment( 'subscribers' );
+		$public_post_id = self::factory()->post->create();
+		$comment_dates  = array(
+			array( $public_post_id, 1 ),
+			array( $public_post_id, 1000 ),
+			array( self::factory()->post->create(), 999 ),
+		);
+		foreach ( self::factory()->post->create_many( 205 ) as $index => $gated_post_id ) {
+			update_post_meta( $gated_post_id, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, 'subscribers' );
+			$comment_dates[] = array( $gated_post_id, $index + 2 );
+		}
+		$comment_ids = array();
+		foreach ( $comment_dates as list( $post_id, $minutes_ago ) ) {
+			$comment_ids[] = self::factory()->comment->create(
+				array(
+					'comment_post_ID'  => $post_id,
+					'comment_date_gmt' => gmdate( 'Y-m-d H:i:s', time() + HOUR_IN_SECONDS * 24 - $minutes_ago * MINUTE_IN_SECONDS ),
+				)
+			);
+		}
+
+		$this->go_to( get_feed_link( 'comments_rss2' ) );
+
+		$this->assertSame( array( (string) $comment_ids[0] ), wp_list_pluck( $GLOBALS['wp_query']->comments, 'comment_ID' ) );
+	}
+
+	/**
+	 * Lookup DB errors must fail closed without caching the failed result.
+	 *
+	 * @dataProvider provide_comment_feed_db_error_rounds
+	 *
+	 * @param int  $fail_on_probe  1-indexed lookup query number to fail.
+	 * @param bool $expect_public  Whether the already-verified public post should still appear.
+	 */
+	#[DataProvider( 'provide_comment_feed_db_error_rounds' )]
+	public function test_comment_feed_fails_closed_on_lookup_db_error( $fail_on_probe, $expect_public ) {
+		global $wpdb;
+
+		update_option( 'posts_per_rss', 2 );
+		$gated_older_id  = $this->create_post_with_comment( 'subscribers' )[0];
+		$public_post_id  = self::factory()->post->create();
+		$gated_newest_id = self::factory()->post->create();
+		update_post_meta( $gated_newest_id, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, 'subscribers' );
+		self::factory()->comment->create(
+			array(
+				'comment_post_ID'  => $public_post_id,
+				'comment_date_gmt' => gmdate( 'Y-m-d H:i:s', time() + 60 ),
+			)
+		);
+		self::factory()->comment->create(
+			array(
+				'comment_post_ID'  => $gated_newest_id,
+				'comment_date_gmt' => gmdate( 'Y-m-d H:i:s', time() + 120 ),
+			)
+		);
+		Jetpack_Memberships::clear_post_access_level_cache();
+
+		$probe_calls = 0;
+		$fail_probe  = static function ( $query ) use ( $wpdb, $fail_on_probe, &$probe_calls ) {
+			if ( str_starts_with( $query, "SELECT {$wpdb->comments}.comment_ID, {$wpdb->comments}.comment_post_ID FROM {$wpdb->comments}" ) ) {
+				++$probe_calls;
+				if ( $probe_calls === $fail_on_probe ) {
+					return 'SELECT 1 FROM nonexistent_jetpack_comment_feed_table';
+				}
+			}
+			return $query;
+		};
+
+		$suppress = $wpdb->suppress_errors();
+		add_filter( 'query', $fail_probe );
+		try {
+			$post_ids = $this->get_comment_feed_post_ids();
+		} finally {
+			remove_filter( 'query', $fail_probe );
+			$wpdb->suppress_errors( $suppress );
+		}
+
+		$this->assertSame( $fail_on_probe, $probe_calls );
+		$this->assertSame( $expect_public ? array( $public_post_id ) : array(), $post_ids );
+		$this->assertNotContains( $gated_older_id, $post_ids );
+		// Confirm the failed probe was not cached so a subsequent healthy request recovers.
+		$this->assertSame( array( $public_post_id ), $this->get_comment_feed_post_ids() );
+	}
+
+	/**
+	 * Data provider for test_comment_feed_fails_closed_on_lookup_db_error.
+	 *
+	 * @return array<string, array{int, bool}>
+	 */
+	public static function provide_comment_feed_db_error_rounds() {
+		return array(
+			'round 0 DB error returns empty feed'      => array( 1, false ),
+			'round 1 DB error keeps only checked post' => array( 2, true ),
+		);
+	}
+
+	/**
 	 * Post IDs of the comments core's archive comment feed query returns.
 	 *
 	 * @return int[]

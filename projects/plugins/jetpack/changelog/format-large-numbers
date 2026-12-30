@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Format large counts with locale-aware number separators across the Jetpack AI, Backup, Blaze, Forms, Monetize, Newsletter, Protect, SEO, and VideoPress screens.

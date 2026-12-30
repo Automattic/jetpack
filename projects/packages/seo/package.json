@@ -41,6 +41,7 @@
 		"@automattic/jetpack-components": "workspace:*",
 		"@automattic/jetpack-script-data": "workspace:*",
 		"@automattic/jetpack-wp-build-polyfills": "workspace:*",
+		"@automattic/number-formatters": "workspace:*",
 		"@automattic/request-external-access": "1.0.1",
 		"@wordpress/admin-ui": "3.2.0",
 		"@wordpress/api-fetch": "8.2.0",
