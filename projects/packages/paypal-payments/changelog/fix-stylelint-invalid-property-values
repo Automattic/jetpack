@@ -1,5 +1,5 @@
 Significance: patch
-Type: changed
-Comment: Add Stylelint ignore comments. No change to functionality.
+Type: fixed
+Comment: Fix invalid CSS property values found by Stylelint. Should be no change to functionality.
 
 

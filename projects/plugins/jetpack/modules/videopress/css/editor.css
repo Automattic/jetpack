@@ -29,8 +29,6 @@
 	vertical-align: middle;
 	width: 16px;
 	font: 400 21px/1 dashicons;
-	/* stylelint-disable-next-line scss/declaration-property-value-no-unknown -- Chromium accepts `speak: none`. */
-	speak: none;
 	-webkit-font-smoothing: antialiased;
 	-moz-osx-font-smoothing: grayscale;
 	margin: -3px 0 0 -3px;

@@ -1429,7 +1429,7 @@ CSS;
 			'<a rel="nofollow" href="%1$s" class="%2$s">%3$s %4$s</a>',
 			esc_url( $url ),
 			$classes,
-			'<span class="genericon genericon-wordpress"></span>',
+			'<span class="genericon genericon-wordpress" aria-hidden="true"></span>',
 			esc_html__( 'Log in with WordPress.com', 'jetpack-connection' )
 		);
 	}

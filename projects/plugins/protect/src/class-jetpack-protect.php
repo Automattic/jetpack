@@ -466,7 +466,7 @@ class Jetpack_Protect {
 		if ( $total > 0 || self::is_protect_page() ) {
 			$args = array(
 				'id'    => 'jetpack-protect',
-				'title' => '<span class="ab-icon jp-protect-icon"></span><span class="ab-label">' . $total . '</span>',
+				'title' => '<span class="ab-icon jp-protect-icon" aria-hidden="true"></span><span class="ab-label">' . $total . '</span>',
 				'href'  => admin_url( 'admin.php?page=jetpack-protect' ),
 				'meta'  => array(
 					'class' => $total > 0 ? '' : 'hidden',

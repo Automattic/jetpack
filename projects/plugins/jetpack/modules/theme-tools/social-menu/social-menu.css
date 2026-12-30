@@ -44,8 +44,6 @@ Genericons
 	font-weight: 400;
 	height: 1em;
 	line-height: 1;
-	/* stylelint-disable-next-line scss/declaration-property-value-no-unknown -- Chromium accepts `speak: none`. */
-	speak: none;
 	text-decoration: inherit;
 	vertical-align: top;
 	width: 1em;

@@ -17,7 +17,6 @@
 	/* Use !important to avoid issues with browser extensions that change fonts. */
 	/* stylelint-disable-next-line font-family-no-missing-generic-family-keyword -- this is a one-off icon font. */
 	font-family: jetpack-protect !important;
-	speak: never;
 	font-style: normal;
 	font-weight: 400;
 	font-variant: normal;
