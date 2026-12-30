@@ -266,7 +266,7 @@ export default function Tags( { attributes = {} }: TagsWidgetProps ) {
 			: undefined;
 
 	return (
-		<WidgetRoot attributes={ attributes }>
+		<WidgetRoot attributes={ attributes } locksBeforeHistoryWindow>
 			{ /* Keyed so switching views leaves any drilled-in group. */ }
 			<TagsInner key={ termType ?? 'all' } termType={ termType } />
 		</WidgetRoot>

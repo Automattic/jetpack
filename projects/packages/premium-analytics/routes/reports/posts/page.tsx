@@ -176,6 +176,7 @@ function PostsReport(): JSX.Element {
 			/>
 		) : (
 			<ExporterCsvAction
+				locksBeforeHistoryWindow
 				exporter={ archivesCsvExporter }
 				items={ records.archives.items }
 				status={ records.archives }
