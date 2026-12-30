@@ -419,7 +419,7 @@ class Protect_Scan_Data_Test extends TestCase {
 		$this->set_current_user_role( 'administrator' );
 		add_filter( 'jetpack_protect_dashboard_scan_upgrade_only', '__return_true' );
 		$data      = $this->server->dispatch( new WP_REST_Request( 'GET', '/my-jetpack/v1/site/protect/data' ) )->get_data();
-		$scan_data = json_decode( wp_json_encode( $data['scanData'], JSON_UNESCAPED_SLASHES ), true );
+		$scan_data = $data['scanData'];
 		remove_all_filters( 'jetpack_protect_dashboard_scan_upgrade_only' );
 
 		$this->assertTrue( $data['scanUpgradeOnly'] );

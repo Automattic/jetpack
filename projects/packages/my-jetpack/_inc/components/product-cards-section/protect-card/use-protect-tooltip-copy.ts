@@ -256,9 +256,9 @@ export const useProtectTooltipCopy = ( data: ProtectData ): TooltipContent => {
 	// No results to report: say what the Protect page says.
 	const scanUpgradeTooltip: Tooltip | null = data?.scanUpgradeOnly
 		? {
-				title: __( 'WordPress.com scans your site every day.', 'jetpack-my-jetpack' ),
+				title: __( 'Scan', 'jetpack-my-jetpack' ),
 				text: __(
-					'Business adds on-demand scans, detailed results, and scan history.',
+					'WordPress.com scans your site every day. Business adds on-demand scans, detailed results, and scan history.',
 					'jetpack-my-jetpack'
 				),
 			}

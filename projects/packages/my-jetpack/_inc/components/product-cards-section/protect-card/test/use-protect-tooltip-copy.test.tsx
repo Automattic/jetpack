@@ -47,8 +47,8 @@ describe( 'Protect card threats tooltip', () => {
 			useProtectTooltipCopy( { ...data( null, null ), scanUpgradeOnly: true } )
 		);
 
-		expect( result.current.scanThreatsTooltip.title ).toBe(
-			'WordPress.com scans your site every day.'
+		expect( result.current.scanThreatsTooltip.text ).toMatch(
+			/^WordPress\.com scans your site every day\./
 		);
 	} );
 } );
