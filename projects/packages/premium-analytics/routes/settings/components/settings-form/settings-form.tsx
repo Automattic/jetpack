@@ -11,8 +11,9 @@ import {
 } from '@jetpack-premium-analytics/externals';
 import { useTrackEvent } from '@jetpack-premium-analytics/widgets-toolkit';
 import { useDispatch } from '@wordpress/data';
-import { useCallback, useMemo } from '@wordpress/element';
+import { useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
+import { reloadPage } from './reload-page';
 import { getFields } from './settings-form-fields';
 import type { JSX } from 'react';
 
@@ -21,7 +22,7 @@ type CardGroup = { id: string; label: string; children: Array< keyof StatsSettin
 /**
  * The form's cards and the fields each one holds, keeping only the fields the site offers.
  *
- * @param offered - The settings the site offers; every setting when the site does not say.
+ * @param offered - The settings the site offers; every setting but the AI tab when the site does not say.
  * @return The cards left holding a field, in order.
  */
 const getCardGroups = ( offered?: string[] ): CardGroup[] => {
@@ -32,13 +33,19 @@ const getCardGroups = ( offered?: string[] ): CardGroup[] => {
 			children: [ 'admin_bar' ],
 		},
 		{
+			id: 'ai-tab',
+			label: __( 'AI tab', 'jetpack-premium-analytics-pkg' ),
+			children: [ 'ai_tab' ],
+		},
+		{
 			id: 'permissions',
 			label: __( 'Manage permissions', 'jetpack-premium-analytics-pkg' ),
 			children: [ 'roles', 'count_roles' ],
 		},
 	];
 	if ( ! offered ) {
-		return groups;
+		// Only a site that gets the AI tab offers its setting.
+		return groups.filter( group => group.id !== 'ai-tab' );
 	}
 
 	return groups
@@ -106,7 +113,26 @@ export function SettingsForm(): JSX.Element | null {
 	const statsSettings = getScriptData()?.premium_analytics?.stats_settings;
 	const roles = statsSettings?.roles;
 	const offered = statsSettings?.fields;
-	const fields = useMemo( () => getFields( roles ?? [] ), [ roles ] );
+	// From an AI tab change until the reload, so no change is made that the reloading page would lose.
+	const [ isReloading, setIsReloading ] = useState( false );
+	const fields = useMemo(
+		() => getFields( roles ?? [] ).map( field => ( { ...field, isDisabled: isReloading } ) ),
+		[ roles, isReloading ]
+	);
+	// The browser drops focus from a control it disables, so give it back once a refused save unlocks the form.
+	const formRef = useRef< HTMLDivElement >( null );
+	const lockedFocus = useRef< HTMLElement | null >( null );
+	useEffect( () => {
+		const control = lockedFocus.current;
+		if ( isReloading || ! control ) {
+			return;
+		}
+		lockedFocus.current = null;
+		const { activeElement, body } = control.ownerDocument;
+		if ( ! activeElement || activeElement === body ) {
+			control.focus();
+		}
+	}, [ isReloading ] );
 	const cardGroups = useMemo( () => getCardGroups( offered ), [ offered ] );
 	const offeredSettings = useMemo(
 		() => cardGroups.flatMap( group => group.children ),
@@ -123,9 +149,19 @@ export function SettingsForm(): JSX.Element | null {
 
 	const onChange = useCallback(
 		async ( edits: Partial< StatsSettings > ) => {
+			const reloads = 'ai_tab' in edits;
+			if ( reloads ) {
+				const focused = formRef.current?.ownerDocument.activeElement;
+				lockedFocus.current =
+					focused instanceof HTMLElement && formRef.current?.contains( focused ) ? focused : null;
+				setIsReloading( true );
+			}
 			try {
 				await saveChange( edits );
 			} catch ( error ) {
+				if ( reloads ) {
+					setIsReloading( false );
+				}
 				const reason = getSiteErrorMessage( error );
 				createErrorNotice(
 					reason
@@ -146,6 +182,9 @@ export function SettingsForm(): JSX.Element | null {
 				id: 'stats-settings-saved',
 				type: 'snackbar',
 			} );
+			if ( reloads ) {
+				reloadPage();
+			}
 		},
 		[ createErrorNotice, createSuccessNotice, saveChange, settings, trackEvent ]
 	);
@@ -156,7 +195,9 @@ export function SettingsForm(): JSX.Element | null {
 
 	if ( settings ) {
 		return (
-			<DataForm data={ settings } fields={ fields } form={ formLayout } onChange={ onChange } />
+			<div ref={ formRef }>
+				<DataForm data={ settings } fields={ fields } form={ formLayout } onChange={ onChange } />
+			</div>
 		);
 	}
 

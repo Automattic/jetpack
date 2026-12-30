@@ -51,6 +51,16 @@ export function getFields( roles: SiteRole[] ): Field< Partial< StatsSettings > 
 			),
 		},
 		{
+			id: 'ai_tab',
+			type: 'boolean',
+			Edit: 'toggle',
+			label: __( 'Show the AI tab', 'jetpack-premium-analytics-pkg' ),
+			description: __(
+				'Shows visits from AI assistants and bots, in the AI tab and on post pages.',
+				'jetpack-premium-analytics-pkg'
+			),
+		},
+		{
 			id: 'roles',
 			type: 'array',
 			label: __( 'Allow Jetpack Stats to be viewed by', 'jetpack-premium-analytics-pkg' ),
