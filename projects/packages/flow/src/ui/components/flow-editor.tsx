@@ -25,6 +25,7 @@ import { useSetup } from '../use-setup';
 import { Chat } from './chat';
 import { FlowCanvas } from './flow-canvas';
 import { FlowPage } from './flow-page';
+import { LoadError } from './load-error';
 import { canTurnOn, NextStep, turnOnAnswer, turnOnQuestion } from './next-step';
 import { PreviewDialog } from './preview-dialog';
 import { PromptBox } from './prompt-box';
@@ -89,7 +90,7 @@ export function FlowEditor( { flowId, exampleId }: Props ) {
 	const [ prompt, setPrompt ] = useState< Prompt >( [] );
 	const [ planning, setPlanning ] = useState( false );
 	const [ saving, setSaving ] = useState( false );
-	const [ error, setError ] = useState< string | null >( null );
+	const [ loadFailed, setLoadFailed ] = useState( false );
 	const [ messages, setMessages ] = useState< ChatMessage[] >( [] );
 	const nextId = useRef( 0 );
 	const planner = useRef< AbortController | null >( null );
@@ -225,7 +226,7 @@ export function FlowEditor( { flowId, exampleId }: Props ) {
 					}
 				}
 			} )
-			.catch( () => setError( __( 'Could not load Flow.', 'jetpack-flow-pkg' ) ) );
+			.catch( () => setLoadFailed( true ) );
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- Loads once; the rest is stable or only sets state.
 	}, [ flowId, exampleId ] );
 
@@ -368,7 +369,6 @@ export function FlowEditor( { flowId, exampleId }: Props ) {
 
 	const save = async ( enabled = flow.enabled ) => {
 		setSaving( true );
-		setError( null );
 		setAsking( false );
 		try {
 			const id = await autosave.settle();
@@ -656,7 +656,7 @@ export function FlowEditor( { flowId, exampleId }: Props ) {
 
 	const loading = (
 		<Stack align="center" justify="center" className="jetpack-flow-loading">
-			{ error ? <Text>{ error }</Text> : <Spinner /> }
+			{ loadFailed ? <LoadError /> : <Spinner /> }
 		</Stack>
 	);
 
@@ -718,110 +718,100 @@ export function FlowEditor( { flowId, exampleId }: Props ) {
 				)
 			}
 		>
-			{ started ? (
+			{ ! catalog && loading }
+			{ catalog && started && (
 				<div className="jetpack-flow-editor">
 					<div className="jetpack-flow">
-						{ catalog ? (
-							<FlowCanvas
-								recipients={ recipients }
+						<FlowCanvas
+							recipients={ recipients }
+							flow={ flow }
+							catalog={ catalog }
+							busy={ planning }
+							added={ added }
+							openId={ openId }
+							onOpen={ setOpenId }
+							focus={ focus }
+							onFocus={ setPicked }
+							onChange={ changed => {
+								setFlow( changed );
+								setGuided( guided || ( next?.kind === 'half' && isComplete( changed ) ) );
+							} }
+						/>
+					</div>
+					<Chat
+						messages={ messages }
+						next={ cardKey }
+						hint={ isManual ? undefined : hint }
+						footer={ promptBox }
+					>
+						{ next && (
+							<NextStep
+								step={ next }
+								count={ setup.count }
 								flow={ flow }
 								catalog={ catalog }
-								busy={ planning }
-								added={ added }
-								openId={ openId }
-								onOpen={ setOpenId }
-								focus={ focus }
-								onFocus={ setPicked }
-								onChange={ changed => {
-									setFlow( changed );
-									setGuided( guided || ( next?.kind === 'half' && isComplete( changed ) ) );
-								} }
+								installing={ install?.key === next.key && ! install.error }
+								installError={ install?.key === next.key ? ( install.error ?? '' ) : '' }
+								onInstall={ () => canTurnOn( next ) && turnOn( next ) }
+								onJetpackConnected={ jetpackConnected }
+								onConnected={ connect }
+								onAnswer={ answer }
+								onShow={ show }
+								onReturn={ refresh }
+								onSkip={ () => setup.skip( next.key ) }
 							/>
-						) : (
-							loading
 						) }
-					</div>
-					{ catalog && (
-						<Chat
-							messages={ messages }
-							next={ cardKey }
-							hint={ isManual ? undefined : hint }
-							footer={ promptBox }
-						>
-							{ next && (
-								<NextStep
-									step={ next }
-									count={ setup.count }
-									flow={ flow }
-									catalog={ catalog }
-									installing={ install?.key === next.key && ! install.error }
-									installError={ install?.key === next.key ? ( install.error ?? '' ) : '' }
-									onInstall={ () => canTurnOn( next ) && turnOn( next ) }
-									onJetpackConnected={ jetpackConnected }
-									onConnected={ connect }
-									onAnswer={ answer }
-									onShow={ show }
-									onReturn={ refresh }
-									onSkip={ () => setup.skip( next.key ) }
-								/>
-							) }
-							{ canEnable && (
-								<Stack
-									direction="column"
-									align="start"
-									gap="md"
-									className="jetpack-flow-chat__message is-assistant jetpack-flow-enter"
-								>
-									<Text>{ enableQuestion }</Text>
-									<Stack gap="sm">
-										<Button size="compact" onClick={ () => save( true ) }>
-											{ __( 'Enable', 'jetpack-flow-pkg' ) }
-										</Button>
-										<Button variant="minimal" tone="neutral" size="compact" onClick={ leaveOff }>
-											{ __( 'Not now', 'jetpack-flow-pkg' ) }
-										</Button>
-									</Stack>
-								</Stack>
-							) }
-							{ isFinished && (
-								<Stack
-									direction="column"
-									align="start"
-									gap="md"
-									className="jetpack-flow-chat__message is-assistant jetpack-flow-enter"
-								>
-									<Text>
-										{ __( 'Everything is set up. Your flow is ready to run.', 'jetpack-flow-pkg' ) }
-									</Text>
-									<Button size="compact" disabled={ ! canSave } onClick={ () => save() }>
-										{ saveLabel }
+						{ canEnable && (
+							<Stack
+								direction="column"
+								align="start"
+								gap="md"
+								className="jetpack-flow-chat__message is-assistant jetpack-flow-enter"
+							>
+								<Text>{ enableQuestion }</Text>
+								<Stack gap="sm">
+									<Button size="compact" onClick={ () => save( true ) }>
+										{ __( 'Enable', 'jetpack-flow-pkg' ) }
+									</Button>
+									<Button variant="minimal" tone="neutral" size="compact" onClick={ leaveOff }>
+										{ __( 'Not now', 'jetpack-flow-pkg' ) }
 									</Button>
 								</Stack>
-							) }
-						</Chat>
-					) }
-				</div>
-			) : (
-				<div className="jetpack-flow-start">
-					{ catalog ? (
-						<>
-							{ promptBox }
-							<Stack justify="center" gap="sm" wrap="wrap">
-								<Button
-									variant="minimal"
-									tone="neutral"
-									onClick={ () => navigate( { href: '/examples' } ) }
-								>
-									{ __( 'Show me what’s possible?', 'jetpack-flow-pkg' ) }
-								</Button>
-								<Button variant="minimal" tone="neutral" onClick={ () => setIsManual( true ) }>
-									{ __( 'Create manually', 'jetpack-flow-pkg' ) }
+							</Stack>
+						) }
+						{ isFinished && (
+							<Stack
+								direction="column"
+								align="start"
+								gap="md"
+								className="jetpack-flow-chat__message is-assistant jetpack-flow-enter"
+							>
+								<Text>
+									{ __( 'Everything is set up. Your flow is ready to run.', 'jetpack-flow-pkg' ) }
+								</Text>
+								<Button size="compact" disabled={ ! canSave } onClick={ () => save() }>
+									{ saveLabel }
 								</Button>
 							</Stack>
-						</>
-					) : (
-						loading
-					) }
+						) }
+					</Chat>
+				</div>
+			) }
+			{ catalog && ! started && (
+				<div className="jetpack-flow-start">
+					{ promptBox }
+					<Stack justify="center" gap="sm" wrap="wrap">
+						<Button
+							variant="minimal"
+							tone="neutral"
+							onClick={ () => navigate( { href: '/examples' } ) }
+						>
+							{ __( 'Show me what’s possible?', 'jetpack-flow-pkg' ) }
+						</Button>
+						<Button variant="minimal" tone="neutral" onClick={ () => setIsManual( true ) }>
+							{ __( 'Create manually', 'jetpack-flow-pkg' ) }
+						</Button>
+					</Stack>
 				</div>
 			) }
 		</FlowPage>

@@ -2,10 +2,11 @@ import { DataViews, filterSortAndPaginate } from '@wordpress/dataviews';
 import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { _n, __, sprintf } from '@wordpress/i18n';
 import { Link } from '@wordpress/route';
-import { Button, Card, EmptyState, Spinner, Stack, Text } from '@wordpress/ui';
+import { Button, Card, EmptyState, Spinner, Stack } from '@wordpress/ui';
 import { fetchCatalog, fetchIntegrations } from '../../src/ui/api';
 import { FlowPage } from '../../src/ui/components/flow-page';
 import { FlowSummary } from '../../src/ui/components/flow-summary';
+import { LoadError } from '../../src/ui/components/load-error';
 import { browsable } from '../../src/ui/examples';
 import type { BrowsableExample } from '../../src/ui/examples';
 import type { Catalog, Integration, Option } from '../../src/ui/types';
@@ -189,11 +190,7 @@ function ExamplesStage() {
 				</Stack>
 			) : (
 				<Stack align="center" justify="center" className="jetpack-flow-loading">
-					{ failed ? (
-						<Text>{ __( 'Could not load the examples.', 'jetpack-flow-pkg' ) }</Text>
-					) : (
-						<Spinner />
-					) }
+					{ failed ? <LoadError /> : <Spinner /> }
 				</Stack>
 			) }
 		</FlowPage>
