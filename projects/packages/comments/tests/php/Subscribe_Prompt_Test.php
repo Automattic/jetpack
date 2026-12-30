@@ -87,7 +87,7 @@ class Subscribe_Prompt_Test extends BaseTestCase {
 
 		$this->assertSame(
 			'{"knock":{"fields":{"_wpnonce":"abc","sub-type":"comment-subscribe"}},"resultParam":"subscribe","results":{"success":"check_inbox"}}',
-			wp_json_encode( Subscribe_Prompt::settings( null ) )
+			wp_json_encode( Subscribe_Prompt::settings( null ), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP )
 		);
 	}
 
