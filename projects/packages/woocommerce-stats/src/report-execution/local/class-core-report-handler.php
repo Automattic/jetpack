@@ -415,6 +415,10 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 		}
 		$values['date_type'] = null === $date_type ? self::get_store_date_type() : ( is_string( $date_type ) ? self::DATE_TYPES[ $date_type ] ?? null : null );
 		$invalid             = array_search( null, $values, true );
+		// A range that ends before it starts reads as no orders; WordPress.com refuses it too.
+		if ( false === $invalid && $values['from'] > $values['to'] ) {
+			$invalid = 'to';
+		}
 		if ( false !== $invalid ) {
 			return new WP_Error(
 				'invalid_parameter',

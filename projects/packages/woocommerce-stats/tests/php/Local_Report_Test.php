@@ -357,6 +357,7 @@ class Local_Report_Test extends BaseTestCase {
 			'an unknown date type'   => array( array( 'date_type' => 'refunded' ), 400, 'invalid_parameter' ),
 			'a date type array'      => array( array( 'date_type' => array( 'paid' ) ), 400, 'invalid_parameter' ),
 			'an impossible offset'   => array( array( 'from' => '2026-10-01T00:00:00+00:99' ), 400, 'invalid_parameter' ),
+			'a range ending first'   => array( array( 'to' => '2026-09-30' ), 400, 'invalid_parameter' ),
 		);
 	}
 
