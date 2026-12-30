@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+Comment: Test the Scan upgrade-only filter registration. No user-facing change.
+

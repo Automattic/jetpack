@@ -127,6 +127,7 @@ describe( 'Protect dashboard stage', () => {
 			await userEvent.click( link );
 			expect( recordEvent ).toHaveBeenCalledWith( 'jetpack_protect_scan_upgrade_click', {
 				location,
+				use_beacon: true,
 			} );
 		}
 	);

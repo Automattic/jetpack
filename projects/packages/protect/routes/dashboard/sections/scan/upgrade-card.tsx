@@ -14,7 +14,7 @@ const scanShield = cloneElement( shield, { style: { ...shield.props.style, flexS
  * The host already scans the site. Only self-serve features require an upgrade.
  *
  * @param props     - Component props.
- * @param props.url - Plan upgrade URL, empty for users who cannot purchase.
+ * @param props.url - Plan upgrade URL, empty on sites that can't buy a plan (staging and agency-managed).
  * @return The same Scan card on Overview and Settings.
  */
 export default function ScanUpgradeCard( { url }: { url: string } ) {
@@ -27,7 +27,7 @@ export default function ScanUpgradeCard( { url }: { url: string } ) {
 	}, [ location ] );
 
 	const onUpgrade = useCallback( () => {
-		recordEvent( 'jetpack_protect_scan_upgrade_click', { location } );
+		recordEvent( 'jetpack_protect_scan_upgrade_click', { location, use_beacon: true } );
 	}, [ location ] );
 
 	return (
