@@ -2,6 +2,7 @@
  * Internal dependencies
  */
 import { fetchReportCustomers } from '../api/report-customers-fetch';
+import { normalizeReportOptions, type ReportRequestOptions } from '../fetch-report';
 import { sanitizeReportCustomersResponse } from '../processing/customers';
 import type { ReportQuery } from '@automattic/jetpack-premium-analytics-sdk';
 
@@ -18,12 +19,18 @@ const getReportCustomersQueryKey = ( p: RequestReportCustomersParams ) => [
 ];
 
 export function reportCustomersQuery(
-	params: RequestReportCustomersParams
+	params: RequestReportCustomersParams,
+	options?: ReportRequestOptions
 ): ReportQuery< ReturnType< typeof sanitizeReportCustomersResponse > > {
+	const requestOptions = normalizeReportOptions( options );
+
 	return {
-		queryKey: getReportCustomersQueryKey( params ),
+		queryKey: [
+			...getReportCustomersQueryKey( params ),
+			...( requestOptions ? [ requestOptions ] : [] ),
+		],
 		queryFn: async () => {
-			const response = await fetchReportCustomers( params );
+			const response = await fetchReportCustomers( params, requestOptions );
 			return sanitizeReportCustomersResponse( response );
 		},
 

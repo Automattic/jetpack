@@ -3,20 +3,30 @@
  */
 import { fetchReportCustomers } from '../../api/report-customers-fetch';
 import { safeParseFloat, safeParseInt } from '../../utils/parsing';
+import type { ReportMeta } from '../../fetch-report';
 import type { Override } from '../../utils/types';
 
 type ReportsCustomersNewReturningResponse = Awaited< ReturnType< typeof fetchReportCustomers > >;
 type RawCustomersNewReturningSummary = ReportsCustomersNewReturningResponse[ 'summary' ];
 type RawCustomersNewReturningItem = ReportsCustomersNewReturningResponse[ 'data' ][ number ];
 
+const COUNT_FIELDS = [
+	'new_customer_orders',
+	'returning_customer_orders',
+	'total_orders',
+] as const;
+const AMOUNT_FIELDS = [
+	'new_customer_sales',
+	'returning_customer_sales',
+	'total_net_sales',
+] as const;
+
+type SummaryField = ( typeof COUNT_FIELDS )[ number ] | ( typeof AMOUNT_FIELDS )[ number ];
+
+/** A field the serving source does not produce stays absent, so it never reads as 0. */
 type SanitizedCustomersNewReturningSummary = Override<
 	RawCustomersNewReturningSummary,
-	{
-		total_net_sales: number;
-		total_orders: number;
-		new_customer_sales: number;
-		returning_customer_sales: number;
-	}
+	Partial< Record< SummaryField, number > >
 >;
 
 type SanitizedCustomersNewReturningItem = Override<
@@ -30,6 +40,7 @@ type SanitizedCustomersNewReturningItem = Override<
 type SanitizedCustomersNewReturningResponse = {
 	summary: SanitizedCustomersNewReturningSummary;
 	data: SanitizedCustomersNewReturningItem[];
+	meta?: ReportMeta;
 };
 
 function sanitizeCustomerItem(
@@ -45,16 +56,20 @@ function sanitizeCustomerItem(
 function sanitizeCustomerSummary(
 	summary: RawCustomersNewReturningSummary
 ): SanitizedCustomersNewReturningSummary {
-	// safeParseFloat/safeParseInt fall back to 0 for missing fields (e.g. an
-	// empty-range response), so the widget reaches its empty state instead of
-	// charting NaN values.
-	return {
-		...summary,
-		total_net_sales: safeParseFloat( summary.total_net_sales ),
-		total_orders: safeParseInt( summary.total_orders ),
-		new_customer_sales: safeParseFloat( summary.new_customer_sales ),
-		returning_customer_sales: safeParseFloat( summary.returning_customer_sales ),
-	};
+	const metrics: Partial< Record< SummaryField, number > > = {};
+
+	for ( const field of COUNT_FIELDS ) {
+		if ( summary[ field ] !== undefined ) {
+			metrics[ field ] = safeParseInt( summary[ field ] );
+		}
+	}
+	for ( const field of AMOUNT_FIELDS ) {
+		if ( summary[ field ] !== undefined ) {
+			metrics[ field ] = safeParseFloat( summary[ field ] );
+		}
+	}
+
+	return { ...summary, ...metrics } as SanitizedCustomersNewReturningSummary;
 }
 
 export const sanitizeReportCustomersResponse = (
@@ -63,5 +78,6 @@ export const sanitizeReportCustomersResponse = (
 	return {
 		summary: sanitizeCustomerSummary( response.summary ),
 		data: response.data.map( sanitizeCustomerItem ),
+		meta: response.meta,
 	};
 };
