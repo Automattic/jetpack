@@ -1,6 +1,6 @@
 import { getMyJetpackUrl } from '@automattic/jetpack-script-data';
 import { __, sprintf } from '@wordpress/i18n';
-import { ButtonLink, Card, Stack, Text } from '@wordpress/ui';
+import { Link, Stack, Text } from '@wordpress/ui';
 import clsx from 'clsx';
 import { useCallback, useEffect, useState } from 'react';
 import { useAllProducts } from '../../../data/products/use-all-products';
@@ -11,10 +11,10 @@ import { WIZARD_EVENTS } from './telemetry';
 import type { useWizardTracks } from './telemetry';
 import type { MouseEvent } from 'react';
 
-// Each of these includes Backup, Scan and Anti-spam, so owning any one answers the card's question.
+// Each of these includes Backup, Scan and Anti-spam, so owning any one answers the offer's question.
 const SECURITY_BUNDLES = [ 'security', 'pro', 'complete' ];
 
-// The products the card's heading names. A host is asked about these, never about bundles.
+// The products the heading names. A host is asked about these, never about bundles.
 const HEADLINE_PRODUCTS = [ 'backup', 'protect' ];
 
 /**
@@ -53,7 +53,7 @@ function useUpsellOffer(): { slug: string; name: string } | null {
 }
 
 /**
- * Requests the products while the user is still on the questions, so the card is ready by the finish screen.
+ * Requests the products while the user is still on the questions, so the offer is ready by the finish screen.
  *
  * @return Nothing to render.
  */
@@ -77,11 +77,11 @@ type UpsellCardProps = {
  * @param props.track     - Records an event against the finish step.
  * @param props.onLeave   - Records the finish, then follows the link.
  * @param props.isLeaving - Whether an exit is already under way.
- * @return The card, or null when there is nothing to offer.
+ * @return The offer, or null when there is none.
  */
 export function UpsellCard( { track, onLeave, isLeaving }: UpsellCardProps ) {
 	const currentOffer = useUpsellOffer();
-	// Settled on the first render: a card coming or going later would move the exits under the pointer.
+	// Settled on the first render: an offer coming or going later would move the exits under the pointer.
 	const [ offer ] = useState( currentOffer );
 	const product = offer?.slug;
 
@@ -107,44 +107,48 @@ export function UpsellCard( { track, onLeave, isLeaving }: UpsellCardProps ) {
 	}
 
 	return (
-		<Card.Root className={ clsx( styles[ 'finish-upsell' ], styles.wave, styles[ 'wave-4' ] ) }>
-			<Card.Content>
-				<Stack direction="column" align="flex-start" gap="lg">
-					<Stack direction="column" gap="xs">
-						<Card.Title render={ <h2 /> }>
-							{ __( 'Want backups and malware scanning?', 'jetpack-my-jetpack' ) }
-						</Card.Title>
-						<Text
-							variant="body-md"
-							render={ <p /> }
-							className={ styles[ 'finish-upsell__description' ] }
-						>
-							{ sprintf(
-								/* translators: %s: the name of a Jetpack plan, e.g. "Jetpack Pro". */
-								__(
-									'%s adds VaultPress Backup, malware scanning and Akismet Anti-spam.',
-									'jetpack-my-jetpack'
-								),
-								offer.name
-							) }
-						</Text>
-					</Stack>
-					<ButtonLink
-						variant="outline"
+		<Stack
+			wrap="wrap"
+			align="center"
+			justify="space-between"
+			gap="sm"
+			className={ clsx( styles[ 'finish-upsell' ], styles.wave, styles[ 'wave-4' ] ) }
+		>
+			<Stack direction="column" gap="xs">
+				<Text variant="heading-lg" render={ <h2 /> }>
+					{ __( 'Want backups and malware scanning?', 'jetpack-my-jetpack' ) }
+				</Text>
+				<Text
+					variant="body-md"
+					render={ <p /> }
+					className={ styles[ 'finish-upsell__description' ] }
+				>
+					{ sprintf(
+						/* translators: "Both" is backups and malware scanning. %s: the name of a Jetpack plan, e.g. "Jetpack Pro". */
+						__( 'Both come with %s.', 'jetpack-my-jetpack' ),
+						offer.name
+					) }
+				</Text>
+			</Stack>
+			<Text
+				variant="heading-md"
+				className={ styles[ 'finish-upsell__link' ] }
+				render={
+					<Link
 						tone="neutral"
 						// Not getMyJetpackRouteUrl(): its bare hash would stay on the takeover.
 						href={ getMyJetpackUrl( `&p=${ encodeURIComponent( `/add-${ offer.slug }` ) }` ) }
 						onClick={ handleClick }
 						aria-disabled={ isLeaving || undefined }
-					>
-						{ sprintf(
-							/* translators: %s: the name of a Jetpack plan, e.g. "Jetpack Pro". */
-							__( 'See %s', 'jetpack-my-jetpack' ),
-							offer.name
-						) }
-					</ButtonLink>
-				</Stack>
-			</Card.Content>
-		</Card.Root>
+					/>
+				}
+			>
+				{ sprintf(
+					/* translators: %s: the name of a Jetpack plan, e.g. "Jetpack Pro". */
+					__( 'See %s', 'jetpack-my-jetpack' ),
+					offer.name
+				) }
+			</Text>
+		</Stack>
 	);
 }

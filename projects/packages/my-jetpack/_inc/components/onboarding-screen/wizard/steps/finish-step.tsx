@@ -148,7 +148,7 @@ function sessionTally( { on, off, failed }: Tally ): string | null {
  * @param props.featuresUrl  - On to My Jetpack's Features page.
  * @param props.onLeave      - Records the finish, then follows the link.
  * @param props.isLeaving    - Whether an exit is already under way.
- * @param props.upsell       - The card offering a paid plan, if any.
+ * @param props.upsell       - The paid plan on offer, if any.
  * @return The rendered step.
  */
 export function FinishStep( {

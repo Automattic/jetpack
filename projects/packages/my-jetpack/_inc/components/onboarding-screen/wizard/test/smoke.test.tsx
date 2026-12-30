@@ -1913,11 +1913,7 @@ describe( 'The paid plan on the finish screen', () => {
 		refresh();
 
 		expect( card() ).toBeInTheDocument();
-		expect(
-			screen.getByText(
-				'Jetpack Pro adds VaultPress Backup, malware scanning and Akismet Anti-spam.'
-			)
-		).toBeInTheDocument();
+		expect( screen.getByText( 'Both come with Jetpack Pro.' ) ).toBeInTheDocument();
 		expect( screen.getByRole( 'link', { name: 'See Jetpack Pro' } ) ).toHaveAttribute(
 			'href',
 			`${ admin }admin.php?page=my-jetpack&p=%2Fadd-pro`
@@ -1993,7 +1989,7 @@ describe( 'The paid plan on the finish screen', () => {
 		const { user } = setupWizard( { isUserConnected: true } );
 		await advance( user, 2 );
 
-		expect( screen.getByText( /^Jetpack Complete adds VaultPress Backup/ ) ).toBeInTheDocument();
+		expect( screen.getByText( 'Both come with Jetpack Complete.' ) ).toBeInTheDocument();
 		expect( screen.getByRole( 'link', { name: 'See Jetpack Complete' } ) ).toHaveAttribute(
 			'href',
 			`${ admin }admin.php?page=my-jetpack&p=%2Fadd-complete`
