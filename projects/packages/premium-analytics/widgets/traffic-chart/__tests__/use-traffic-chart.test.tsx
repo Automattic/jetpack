@@ -271,6 +271,43 @@ describe( 'useTrafficChart', () => {
 		expect( byKey.views.previous?.filter( point => point.realDate ) ).toHaveLength( 1 );
 	} );
 
+	it( 'starts before the history window at the window, drawing the earlier periods as gaps', async () => {
+		window.JetpackScriptData = {
+			premium_analytics: { plan_gates: { history_window: { earliest_date: '2026-06-01' } } },
+		} as unknown as typeof window.JetpackScriptData;
+		mockApiFetch.mockImplementation( ( { path = '' }: { path?: string } ) =>
+			Promise.resolve( {
+				...( path.includes( 'views' ) ? VIEWS_VISITORS_RESPONSE : LIKES_COMMENTS_RESPONSE ),
+				data: [
+					( path.includes( 'views' ) ? VIEWS_VISITORS_RESPONSE : LIKES_COMMENTS_RESPONSE )
+						.data[ 1 ],
+				],
+			} )
+		);
+
+		try {
+			const { result } = renderHook( () => useTrafficChart( RANGE_WITH_COMPARISON, 'month' ), {
+				wrapper,
+			} );
+			await waitFor( () => expect( result.current.isFetching ).toBe( false ) );
+
+			expect( visitsPaths().every( path => path.includes( 'start_date=2026-06-01' ) ) ).toBe(
+				true
+			);
+			expect( visitsPaths().some( path => path.includes( 'date=2026-03-31' ) ) ).toBe( false );
+			expect(
+				result.current.metrics.map( metric => metric.current.map( point => point.value ) )
+			).toEqual( [
+				[ null, 800 ],
+				[ null, 600 ],
+				[ null, 8 ],
+				[ null, 20 ],
+			] );
+		} finally {
+			delete window.JetpackScriptData;
+		}
+	} );
+
 	it.each( [
 		[
 			"skips a year-ago comparison's one-day opening week",
