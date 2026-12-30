@@ -418,9 +418,11 @@ class Protect_Scan_Data_Test extends TestCase {
 	public function test_upgrade_only_site_receives_the_scan_date_but_no_results() {
 		$this->set_current_user_role( 'administrator' );
 		add_filter( 'jetpack_protect_dashboard_scan_upgrade_only', '__return_true' );
-		$scan_data = $this->get_served_scan_data();
+		$data      = $this->server->dispatch( new WP_REST_Request( 'GET', '/my-jetpack/v1/site/protect/data' ) )->get_data();
+		$scan_data = json_decode( wp_json_encode( $data['scanData'], JSON_UNESCAPED_SLASHES ), true );
 		remove_all_filters( 'jetpack_protect_dashboard_scan_upgrade_only' );
 
+		$this->assertTrue( $data['scanUpgradeOnly'] );
 		$this->assertSame( '2026-07-20 12:00:00', $scan_data['last_checked'] );
 		$this->assertArrayNotHasKey( 'status', $scan_data );
 		$this->assertSame( 0, $scan_data['num_threats'] );

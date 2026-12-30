@@ -658,13 +658,15 @@ class Protect extends Hybrid_Product {
 			$is_provided_by_host = method_exists( Waf_Runner::class, 'is_provided_by_host' ) && Waf_Runner::is_provided_by_host();
 		}
 
+		$upgrade_only = self::is_scan_upgrade_only();
 		$threat_count = self::get_threat_count();
 		// No count means no stored status, a malformed one, or a Protect package too old to read it, so don't read it here.
 		$stored_status = null === $threat_count ? null : Protect_Status::get_cached_status();
 
 		return rest_ensure_response(
 			array(
-				'scanData'            => self::is_scan_upgrade_only() ? self::without_scan_results( $scan_data ) : self::filter_scan_data_by_capability( $scan_data ),
+				'scanData'            => $upgrade_only ? self::without_scan_results( $scan_data ) : self::filter_scan_data_by_capability( $scan_data ),
+				'scanUpgradeOnly'     => $upgrade_only,
 				'threatCount'         => $threat_count,
 				'criticalThreatCount' => self::get_critical_threat_count( $stored_status ),
 				// Date of the last check in the stored status the counts use; scanData has no date when fetching a fresh status fails.

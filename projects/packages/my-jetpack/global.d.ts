@@ -432,6 +432,8 @@ type ProtectData = {
 		themes: ScanItem[];
 		threats?: ThreatItem[];
 	};
+	// True where Protect offers only a Scan upgrade, so scanData holds no results.
+	scanUpgradeOnly?: boolean;
 	// Protect's badge count, without threats fixed since the last scan; null when unknown.
 	threatCount: number | null;
 	// How many of those are critical; null when threatCount is.

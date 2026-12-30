@@ -41,4 +41,14 @@ describe( 'Protect card threats tooltip', () => {
 			expect( container ).toHaveTextContent( text );
 		}
 	);
+
+	it( "doesn't report a clear scan where Protect offers only a Scan upgrade", () => {
+		const { result } = renderHook( () =>
+			useProtectTooltipCopy( { ...data( null, null ), scanUpgradeOnly: true } )
+		);
+
+		expect( result.current.scanThreatsTooltip.title ).toBe(
+			'WordPress.com scans your site every day.'
+		);
+	} );
 } );
