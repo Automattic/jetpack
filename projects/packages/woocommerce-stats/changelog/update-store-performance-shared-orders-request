@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Store performance: Load Items sold with the same request as Net sales and Orders.
