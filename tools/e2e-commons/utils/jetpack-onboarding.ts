@@ -141,7 +141,8 @@ export class JetpackOnboarding {
 					url.searchParams.get( 'page' ) === this.config.adminPageSlug
 				);
 			},
-			{ timeout: JetpackOnboarding.DEFAULT_TIMEOUT }
+			// Callers use auto-waiting locators next, so don't block on every admin page subresource loading.
+			{ timeout: JetpackOnboarding.DEFAULT_TIMEOUT, waitUntil: 'domcontentloaded' }
 		);
 	}
 
