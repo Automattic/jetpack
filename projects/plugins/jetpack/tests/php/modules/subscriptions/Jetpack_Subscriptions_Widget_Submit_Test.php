@@ -64,7 +64,7 @@ class Jetpack_Subscriptions_Widget_Submit_Test extends WP_UnitTestCase {
 	}
 
 	public function tear_down() {
-		\Patchwork\restore( $this->subscribe_override ); // @phan-suppress-current-line PhanTypeMismatchArgumentNullable -- redefine() returns a handle here.
+		\Patchwork\restore( $this->subscribe_override );
 		$_REQUEST = array();
 		unset( $_SERVER['REQUEST_METHOD'] );
 		parent::tear_down();
