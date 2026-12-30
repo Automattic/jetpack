@@ -456,10 +456,12 @@ export function EmailReplyToSettingsSection( {
 		( isReuse || ( ! isConfirmedInField && ! isSameEmail( trimmedEmail, pending?.email ?? '' ) ) );
 	const canResend = isNewsletterEnabled && ! isBusy && resendAt <= Date.now();
 
+	// The address WordPress.com holds is prefilled again on the next load, so leaving doesn't lose it.
 	const hasUnsentAddress =
 		selected === 'custom' &&
 		trimmedEmail !== '' &&
 		! isConfirmedInField &&
+		! isSameEmail( trimmedEmail, wpcomEmail ) &&
 		! isSameEmail( trimmedEmail, pending?.email ?? '' );
 	useEffect( () => {
 		onUnsentAddressChange?.( hasUnsentAddress );
