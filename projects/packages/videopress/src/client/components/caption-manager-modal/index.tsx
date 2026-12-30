@@ -228,10 +228,12 @@ function CaptionManagerModalInner( {
 		isPublishing,
 		deletingTrackKey,
 		downloadingTrackKey,
+		movingTrackKey,
 		uploadSubtitleFile,
 		publishManualTrack,
 		saveCaptionTrackRecord,
 		deleteManagedTrack,
+		moveManagedTrack,
 		deleteDraftTrack,
 		downloadTrack,
 	} = useTrackMutations( {
@@ -948,6 +950,9 @@ function CaptionManagerModalInner( {
 		if ( downloadingTrackKey ) {
 			return { action: 'download', key: downloadingTrackKey };
 		}
+		if ( movingTrackKey ) {
+			return { action: 'move', key: movingTrackKey };
+		}
 		if ( isSavingUpload ) {
 			return { action: 'upload' };
 		}
@@ -1129,6 +1134,9 @@ function CaptionManagerModalInner( {
 									onReplaceManaged={ track => startUploadTrack( track ) }
 									onDownloadManaged={ track => void downloadTrack( track ) }
 									onDeleteManaged={ requestDeleteTrack }
+									onMoveManaged={ ( track, direction ) =>
+										void moveManagedTrack( track, direction )
+									}
 									onEditDraft={ startStoredCaptionTrack }
 									onDeleteDraft={ requestDeleteDraft }
 								/>
