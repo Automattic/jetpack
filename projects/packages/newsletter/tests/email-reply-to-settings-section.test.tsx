@@ -561,6 +561,30 @@ describe( 'EmailReplyToSettingsSection', () => {
 		expect( onUnsentAddressChange ).toHaveBeenLastCalledWith( true );
 	} );
 
+	// When the site lost its copy of the confirmed address, the field is prefilled with WordPress.com's.
+	// Nothing was typed and a reload brings it back, so leaving must not ask.
+	it( 'does not report the address WordPress.com prefilled as unsent', async () => {
+		( fetchReplyToStatus as jest.Mock ).mockResolvedValue(
+			makeStatus( { reply_to: 'custom', email: 'hello@example.com', site_email: '' } )
+		);
+		const onUnsentAddressChange = jest.fn();
+		render(
+			<EmailReplyToSettingsSection
+				data={ { jetpack_subscriptions_reply_to: 'custom' } as NewsletterSettings }
+				onChange={ jest.fn() }
+				isNewsletterEnabled
+				onUnsentAddressChange={ onUnsentAddressChange }
+			/>
+		);
+
+		await act( () => ( fetchReplyToStatus as jest.Mock ).mock.results[ 0 ].value );
+
+		expect( screen.getByRole( 'textbox', { name: 'Reply-to email address' } ) ).toHaveValue(
+			'hello@example.com'
+		);
+		expect( onUnsentAddressChange ).toHaveBeenLastCalledWith( false );
+	} );
+
 	it( 'keeps arrow keys in the email field from changing the selected option', async () => {
 		await mountSection( 'comment' );
 		fireEvent.click( screen.getByRole( 'radio', { name: CUSTOM_LABEL } ) );

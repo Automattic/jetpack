@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Settings: Stop asking before leaving the page when the custom reply-to field only holds the address WordPress.com prefilled.
