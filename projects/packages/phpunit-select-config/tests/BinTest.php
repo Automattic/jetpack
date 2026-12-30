@@ -181,6 +181,38 @@ class BinTest extends TestCase {
 		}
 	}
 
+	public function testProjectsWithPatchworkDoNotShareOpcache() {
+		$tmp = sys_get_temp_dir() . '/phpunit-select-config-test-' . uniqid( '', true );
+		$cwd = getcwd();
+		foreach ( array( 'tmp', 'a', 'b' ) as $dir ) {
+			mkdir( "$tmp/$dir", 0700, true );
+		}
+		putenv( 'PHPUNIT_SELECT_CONFIG_OPCACHE' );
+		\Patchwork\redefine( 'sys_get_temp_dir', \Patchwork\always( "$tmp/tmp" ) );
+
+		try {
+			$used = array();
+			foreach ( array( 'a', 'b', 'a' ) as $project ) {
+				chdir( "$tmp/$project" );
+				putenv( 'PHP_INI_SCAN_DIR=/custom' );
+				$this->testSimpleRun();
+				$used[] = getenv( 'PHP_INI_SCAN_DIR' );
+			}
+			$this->assertNotSame( $used[0], $used[1] );
+			$this->assertSame( $used[0], $used[2] );
+		} finally {
+			chdir( $cwd );
+			foreach ( glob( "$tmp/tmp/*" ) as $dir ) {
+				unlink( "$dir/opcache.ini" );
+				rmdir( "$dir/files" );
+				rmdir( $dir );
+			}
+			foreach ( array( "$tmp/tmp", "$tmp/a", "$tmp/b", $tmp ) as $dir ) {
+				rmdir( $dir );
+			}
+		}
+	}
+
 	public function testOpcacheIsNotUsedFromADirectoryOthersCanWriteTo() {
 		$dir = sys_get_temp_dir() . '/phpunit-select-config-test-' . uniqid( '', true );
 		mkdir( $dir );

@@ -61,6 +61,15 @@ if ( '0' !== getenv( 'PHPUNIT_SELECT_CONFIG_OPCACHE' ) && ! extension_loaded( 'p
 	$cache_dir = getenv( 'PHPUNIT_SELECT_CONFIG_OPCACHE_DIR' );
 	if ( ! $cache_dir ) {
 		$cache_dir = sys_get_temp_dir() . '/phpunit-select-config-opcache-' . posix_geteuid();
+		// The cache is keyed by file path, but Patchwork rewrites the code according to each project's own config.
+		// So a project that has it must not share compiled code with any other.
+		if ( is_dir( dirname( $GLOBALS['_composer_autoload_path'] ) . '/antecedent/patchwork' ) ) {
+			$cache_key = getcwd();
+			foreach ( array( 'patchwork.json', 'tests/patchwork.json', 'tests/php/patchwork.json' ) as $file ) {
+				$cache_key .= is_file( $file ) ? "\n" . file_get_contents( $file ) : '';
+			}
+			$cache_dir .= '-' . md5( $cache_key );
+		}
 	}
 	if ( ! is_dir( "$cache_dir/files" ) ) {
 		mkdir( $cache_dir, 0700 );

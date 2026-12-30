@@ -44,7 +44,9 @@ if ( ! $connection_patchwork_cache ) {
 			// Register again from inside so that this runs after the other shutdown functions.
 			register_shutdown_function(
 				static function () use ( $connection_patchwork_cache ) {
-					array_map( 'unlink', glob( $connection_patchwork_cache . '/*' ) );
+					foreach ( glob( $connection_patchwork_cache . '/*' ) as $file ) {
+						unlink( $file );
+					}
 					rmdir( $connection_patchwork_cache );
 				}
 			);

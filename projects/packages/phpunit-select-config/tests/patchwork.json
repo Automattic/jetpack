@@ -7,6 +7,7 @@
 		"ini_get",
 		"ini_get_all",
 		"pcntl_exec",
-		"php_sapi_name"
+		"php_sapi_name",
+		"sys_get_temp_dir"
 	]
 }
