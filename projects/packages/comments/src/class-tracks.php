@@ -203,6 +203,7 @@ class Tracks {
 				'remember_details'   => ! empty( $_POST['wp-comment-cookies-consent'] ),
 				'status'             => (string) $approved,
 				'post_type'          => (string) get_post_type( (int) ( $commentdata['comment_post_ID'] ?? 0 ) ),
+				'subscribe_prompt'   => Subscribe_Prompt::outcome( $comment_id ),
 			)
 		);
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
