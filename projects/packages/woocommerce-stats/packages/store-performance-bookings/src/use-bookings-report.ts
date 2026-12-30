@@ -6,6 +6,11 @@ import apiFetch from '@wordpress/api-fetch';
 import { getSettings } from '@wordpress/date';
 import { __ } from '@wordpress/i18n';
 import { addQueryArgs } from '@wordpress/url';
+import { useMemo } from 'react';
+/**
+ * Internal dependencies
+ */
+import { refusalMessage, type MetricMessage } from './refusal-message';
 import type { ReportQuery, ReportResult } from '@automattic/jetpack-premium-analytics-sdk';
 
 /** The dashboard's report params, as far as this report reads them. */
@@ -222,10 +227,20 @@ export function bookingsReportQuery( params: ReportParams ): ReportQuery< Bookin
  * The orders report of the booking products, for the selected and the comparison period.
  *
  * @param {ReportParams} params - The dashboard's report params.
- * @return {ReportResult< BookingsReport >} The report.
+ * @return {ReportResult< BookingsReport > & { message?: MetricMessage }} The report, with a message while the site refuses it.
  */
-export function useBookingsReport( params: ReportParams ): ReportResult< BookingsReport > {
-	return useReport( bookingsReportQuery, params, {
+export function useBookingsReport(
+	params: ReportParams
+): ReportResult< BookingsReport > & { message?: MetricMessage } {
+	const report = useReport( bookingsReportQuery, params, {
 		disabledComparisonKey: [ 'store-performance-bookings', '__comparison__', 'disabled' ],
 	} );
+	const { isError, error } = report;
+	// The widget keys an effect on the message, so it has to be one object per refusal.
+	const message = useMemo(
+		() => ( isError ? refusalMessage( error ) : undefined ),
+		[ isError, error ]
+	);
+
+	return { ...report, message };
 }

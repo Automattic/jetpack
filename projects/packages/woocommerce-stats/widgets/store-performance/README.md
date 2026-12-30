@@ -44,7 +44,7 @@ An entry missing any of these, or with an `order` that is not a number, is dropp
 
 ## When to register
 
-Whenever the module is ready. The widget reads the list again each time the filter gains or loses a registrant (`hookAdded`, `hookRemoved`), so the chart follows it live, and only the reports of the shown metrics run. `@wordpress/hooks` is externalized to the `wp.hooks` global, so a separate script module shares the registry with the widget.
+Whenever the module is ready. The widget reads the list again each time the filter gains or loses a registrant (`hookAdded`, `hookRemoved`), so the chart follows it live, and only the reports of the shown metrics run. `@wordpress/hooks` is externalized to the `wp.hooks` global, so a separate script module shares the registry with the widget. Storybook exposes the same global in the story frame, so a metric can be tried there from the browser console.
 
 A metric registered later shows on every widget until the user unticks it: the `hiddenMetrics` attribute stores what was switched off, not what was picked.
 
@@ -70,7 +70,27 @@ A report hook adds `message` to what it returns when something stands in for the
 | `description` | In the chart area, and read out with the tab.                                                                                                                                                    |
 | `action`      | Optional. A link (`label`, `href`) or a button (`label`, `onClick`) under the description.                                                                                                       |
 
-Why a report carries a message is its hook's concern.
+Why a report carries a message is its hook's concern: whoever adds the metric words it. For a report read through this package's proxy, the error says why the site cannot offer it in `data.refusal`, as `connection`, `plan` or `source`:
+
+```ts
+function useRefundsReport( params ) {
+	const report = useReport( refundsQuery, params );
+	const isDisconnected = report.isError && report.error?.data?.refusal === 'connection';
+
+	// Memoized: a new object on every render makes the widget render again without end.
+	const message = useMemo(
+		() =>
+			isDisconnected
+				? { icon: 'jpa/lock', description: __( 'Connect your store to see refunds.', 'my-plugin' ) }
+				: undefined,
+		[ isDisconnected ]
+	);
+
+	return { ...report, message };
+}
+```
+
+Leave any other error without a message, so the widget shows it as a failure.
 
 ## Reference registrant
 
