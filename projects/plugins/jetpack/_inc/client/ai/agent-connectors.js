@@ -1,7 +1,6 @@
 /**
- * Where each agent installs the WordPress.com connector, for the connect card's buttons.
- * WordPress.com sites get the agent's own directory listing; self-hosted sites keep the redirect
- * sources, which land on the self-hosted setup instructions.
+ * Redirect-service sources for each agent's WordPress connector, for the connect card's buttons.
+ * Self-hosted sites have their own sources, so the two kinds of site can be sent to different places.
  */
 
 import { getRedirectUrl } from '@automattic/jetpack-components';
@@ -9,12 +8,13 @@ import { getRedirectUrl } from '@automattic/jetpack-components';
 export const AGENT_CONNECTORS = {
 	claude: {
 		name: 'Claude', // Product name, not translated.
-		url: 'https://claude.ai/directory/wordpress-com',
+		slug: 'jetpack-ai-hub-overview-quick-start-claude',
 		selfHostedSlug: 'jetpack-ai-hub-overview-quick-start-claude-self-hosted',
 	},
 	chatgpt: {
 		name: 'ChatGPT', // Product name, not translated.
-		url: 'https://chatgpt.com/plugins/wordpress-com?open_in_app',
+		slug: 'jetpack-ai-hub-overview-quick-start-chatgpt',
+		redirectArgs: { query: 'open_in_app' },
 		selfHostedSlug: 'jetpack-ai-hub-overview-quick-start-chatgpt-self-hosted',
 	},
 };
@@ -29,5 +29,5 @@ export function getAgentConnectorUrl( agent ) {
 	const connector = AGENT_CONNECTORS[ agent ];
 	return window?.jetpackAiSettings?.isSelfHosted === true
 		? getRedirectUrl( connector.selfHostedSlug )
-		: connector.url;
+		: getRedirectUrl( connector.slug, connector.redirectArgs );
 }
