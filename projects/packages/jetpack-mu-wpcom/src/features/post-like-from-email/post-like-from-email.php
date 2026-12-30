@@ -147,7 +147,7 @@ function wpcom_print_post_like_from_email_script() {
 	var url = new URL( window.location.href );
 	var refresh = %1$s;
 	window.fetch( url.href, { method: 'POST', redirect: 'manual', keepalive: true } ).then( function ( response ) {
-		// The like is saved only when the POST ends in the redirect to the post.
+		// The handler redirects only after it has sent the like to WordPress.com.
 		var likes = window.frames[ 'likes-master' ];
 		if ( 'opaqueredirect' === response.type && likes ) {
 			likes.postMessage( JSON.stringify( { type: 'likesMessage', data: refresh } ), 'https://widgets.wp.com' );
