@@ -386,7 +386,7 @@ class WPCom_Markdown {
 	 * @return bool
 	 */
 	public function is_markdown( $post_id ) {
-		return get_metadata( 'post', $post_id, self::IS_MD_META, true );
+		return (bool) get_metadata( 'post', $post_id, self::IS_MD_META, true );
 	}
 
 	/**

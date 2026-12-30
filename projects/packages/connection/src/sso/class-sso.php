@@ -1785,7 +1785,7 @@ CSS;
 	 * @return bool
 	 **/
 	public function is_user_connected( $user_id ) {
-		return $this->get_user_data( $user_id );
+		return (bool) $this->get_user_data( $user_id );
 	}
 
 	/**
