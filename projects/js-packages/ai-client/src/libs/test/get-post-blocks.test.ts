@@ -57,7 +57,6 @@ describe( 'getPostBlocks', () => {
 			createBlock( 'core/query', {}, [ relatedPost ] ),
 			createBlock( 'core/group', {}, [ post ] ),
 		] );
-		controlInnerBlocks( relatedPost.clientId, [ createBlock( 'core/heading' ) ] );
 		controlInnerBlocks( post.clientId, [
 			createBlock( 'core/paragraph' ),
 			createBlock( 'core/group', {}, [ image ] ),
@@ -68,5 +67,20 @@ describe( 'getPostBlocks', () => {
 		expect( names( getAllBlocks() ) ).toEqual( [ 'core/paragraph', 'core/group', 'core/image' ] );
 		// Alt text is written back by client ID, so the IDs must exist in the editor.
 		expect( select( blockEditorStore ).getBlock( getAllBlocks()[ 2 ].clientId ) ).not.toBeNull();
+	} );
+
+	it( "returns the post's blocks when the template is showing in the code editor", () => {
+		const core = dispatch( 'core' ) as Record< string, ( ...args: unknown[] ) => void >;
+		core.addEntities( [ { kind: 'postType', name: 'post', baseURL: '/wp/v2/posts' } ] );
+		core.receiveEntityRecords( 'postType', 'post', { id: 1, content: '<!-- wp:paragraph /-->' } );
+		dispatch( editorStore ).setEditedPost( 'post', '1' );
+		// The code editor doesn't render Post Content, which leaves it empty.
+		dispatch( blockEditorStore ).resetBlocks( [
+			createBlock( 'core/heading' ),
+			createBlock( 'core/post-content' ),
+		] );
+		dispatch( editorStore ).setRenderingMode( 'template-locked' );
+
+		expect( names( getPostBlocks() ) ).toEqual( [ 'core/paragraph' ] );
 	} );
 } );

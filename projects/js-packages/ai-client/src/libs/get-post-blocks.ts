@@ -16,16 +16,17 @@ import type { Block } from '@wordpress/blocks';
  * @return {Array} The post's top-level blocks.
  */
 export const getPostBlocks = (): Array< Block > => {
-	const { getBlocks, getBlocksByName, getBlockParentsByBlockName } = select( 'core/block-editor' );
+	const { areInnerBlocksControlled, getBlocks, getBlocksByName } = select( 'core/block-editor' );
 	const { getEditorBlocks, getRenderingMode } = select( 'core/editor' );
 
-	if ( getRenderingMode() === 'post-only' ) {
+	if ( getRenderingMode() !== 'template-locked' ) {
 		return getBlocks();
 	}
 
-	// A Post Content block inside a Query Loop shows some other post.
-	const postContentId = getBlocksByName( 'core/post-content' ).find(
-		clientId => getBlockParentsByBlockName( clientId, 'core/query' ).length === 0
+	// Post Content doesn't control its blocks in a Query Loop, where it shows another post, or in the
+	// code editor, where it isn't rendered.
+	const postContentId = getBlocksByName( 'core/post-content' ).find( clientId =>
+		areInnerBlocksControlled( clientId )
 	);
 
 	return postContentId ? getBlocks( postContentId ) : getEditorBlocks();

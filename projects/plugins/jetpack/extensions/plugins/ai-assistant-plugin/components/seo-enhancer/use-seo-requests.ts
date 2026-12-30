@@ -255,7 +255,11 @@ export const useSeoRequests = () => {
 
 	const updateAltTexts = useCallback(
 		async ( force: boolean = false ) => {
-			const imageBlocks = getAllBlocks().filter( block => block.name === 'core/image' );
+			// Alt text is saved by client ID, so an image the editor isn't rendering can't be updated.
+			const { getBlockName } = globalSelect( 'core/block-editor' );
+			const imageBlocks = getAllBlocks().filter(
+				block => block.name === 'core/image' && getBlockName( block.clientId )
+			);
 			const imageBlocksWithoutAltText = imageBlocks.filter( block => ! block.attributes.alt );
 			const blocks = force ? imageBlocks : imageBlocksWithoutAltText;
 
