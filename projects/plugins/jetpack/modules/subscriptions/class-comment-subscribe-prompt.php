@@ -57,8 +57,8 @@ class Comment_Subscribe_Prompt {
 	 * @return mixed
 	 */
 	public static function is_commenter_subscribed( $is_subscribed ) {
-		require_once __DIR__ . '/views.php';
-		if ( class_exists( Jetpack_Memberships::class ) && ( Jetpack_Memberships::is_current_user_subscribed() || Jetpack_Memberships::user_is_pending_subscriber() ) ) {
+		require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships.php';
+		if ( Jetpack_Memberships::is_current_user_subscribed() || Jetpack_Memberships::user_is_pending_subscriber() ) {
 			return true;
 		}
 
