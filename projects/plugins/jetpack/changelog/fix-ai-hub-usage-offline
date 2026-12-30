@@ -1,4 +1,4 @@
 Significance: patch
 Type: bugfix
 
-AI: Hide the request usage in offline mode and on sites with no connected owner, where AI can't run.
+Jetpack AI: Hide the request usage on the Overview in offline mode.

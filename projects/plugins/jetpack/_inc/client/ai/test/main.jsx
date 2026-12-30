@@ -640,11 +640,6 @@ describe( 'AI admin page (main.jsx)', () => {
 				{ showFeaturesView: true, isConnected: false, isOfflineMode: true },
 				'Jetpack AI is not available in Offline Mode.',
 			],
-			[
-				'on a site with no connected owner',
-				{ showFeaturesView: true, isConnected: false },
-				'This site is not connected to WordPress.com.',
-			],
 		] )(
 			'overview tab: usage is neither shown nor asked for %s',
 			async ( _label, pageData, notice ) => {
@@ -766,6 +761,24 @@ describe( 'AI admin page (main.jsx)', () => {
 			await expect( screen.findByTestId( 'connection-error' ) ).resolves.toBeInTheDocument();
 			// The card follows the site's own connection state, not the notice: a
 			// registered site with a linked account can still answer for usage.
+			await expect( screen.findByText( 'Available requests' ) ).resolves.toBeInTheDocument();
+		} );
+
+		test( 'a site with no connected owner: the notice shows beside the usage card', async () => {
+			window.location.hash = '#/overview';
+			window.jetpackAiSettings = {
+				showFeaturesView: true,
+				blogId: 1,
+				isUserConnected: true,
+				isConnected: false,
+			};
+			mockApiFetch();
+
+			render( <App /> );
+
+			await expect(
+				screen.findByText( 'This site is not connected to WordPress.com.', IGNORE_A11Y )
+			).resolves.toBeInTheDocument();
 			await expect( screen.findByText( 'Available requests' ) ).resolves.toBeInTheDocument();
 		} );
 

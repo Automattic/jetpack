@@ -394,13 +394,12 @@ export default function App() {
 
 	// The three things the usage endpoint needs: a registered site, a host that
 	// allows AI, and this user's own account linked. Usage is also left out
-	// while AI is off or can't run: `isConnected` is false in offline mode and
-	// without a connected owner.
+	// while AI is off or the site is in offline mode.
 	const canLoadUsage =
 		!! blogId &&
 		hostAllowsAi !== false &&
 		isUserConnected !== false &&
-		isConnected !== false &&
+		! isOfflineMode &&
 		! isAiOff;
 
 	// The hash is the single source of truth for the current view: popstate
