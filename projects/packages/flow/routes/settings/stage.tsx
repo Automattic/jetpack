@@ -96,11 +96,6 @@ const FORM: Form = {
 	layout: { type: 'card', isCollapsible: false },
 	fields: [
 		{
-			id: 'log',
-			label: __( 'Log', 'jetpack-flow-pkg' ),
-			children: [ 'log_keep', 'log_days' ],
-		},
-		{
 			id: 'failures',
 			label: __( 'Actions on flow failures', 'jetpack-flow-pkg' ),
 			description: __(
@@ -108,6 +103,11 @@ const FORM: Form = {
 				'jetpack-flow-pkg'
 			),
 			children: [ 'failure_flows' ],
+		},
+		{
+			id: 'log',
+			label: __( 'Log', 'jetpack-flow-pkg' ),
+			children: [ 'log_keep', 'log_days' ],
 		},
 		{
 			id: 'uninstall',
