@@ -26,9 +26,9 @@ class Jetpack_Password_Checker {
 	/**
 	 * Test results array.
 	 *
-	 * @var array|string
+	 * @var array
 	 */
-	public $test_results = '';
+	public $test_results = array();
 
 	/**
 	 * Current password score.
