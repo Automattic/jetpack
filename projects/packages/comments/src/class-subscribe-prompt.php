@@ -314,7 +314,7 @@ class Subscribe_Prompt {
 				'path'     => COOKIEPATH,
 				'domain'   => '',
 				'secure'   => is_ssl(),
-				'httponly' => false,
+				'httponly' => false, // phpcs:ignore Jetpack.Functions.SetCookie.FoundNonHTTPOnlyFalse -- The page script reads it.
 				'samesite' => 'Lax',
 			)
 		);
