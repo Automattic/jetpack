@@ -206,6 +206,8 @@ jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 		'../../packages/widgets-toolkit/src/hooks/use-widget-tracking'
 	).TrackingPageProvider,
 	canSendFeedback: () => mockCanSendFeedback,
+	getHistoryLockStart: () => undefined,
+	useStatsUpgradeLinkProps: () => undefined,
 	StatsOptionsMenu: ( {
 		isSiteConnected,
 		onCustomize,

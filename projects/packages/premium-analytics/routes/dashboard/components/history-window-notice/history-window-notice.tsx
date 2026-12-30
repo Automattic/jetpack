@@ -1,0 +1,90 @@
+/**
+ * External dependencies
+ */
+import { Notice } from '@jetpack-premium-analytics/externals';
+import {
+	getHistoryLockStart,
+	useStatsUpgradeLinkProps,
+	useTrackEvent,
+} from '@jetpack-premium-analytics/widgets-toolkit';
+import { useState } from '@wordpress/element';
+import { __ } from '@wordpress/i18n';
+/**
+ * Internal dependencies
+ */
+import styles from './history-window-notice.module.scss';
+import type { JSX } from 'react';
+
+// Once per page load, not per mount: every section tab mounts its own copy.
+let dismissedThisLoad = false;
+
+export function resetHistoryWindowNoticeForTesting() {
+	dismissedThisLoad = false;
+}
+
+type HistoryWindowNoticeProps = {
+	/** The applied range's first day. */
+	from: Date | undefined;
+	/** Moves the page to the last 30 days. */
+	onViewRecent: () => void;
+};
+
+/**
+ * The page's one Upgrade button, above widgets that lock for a range older than the plan's history window.
+ *
+ * @param props              - Component props.
+ * @param props.from         - The applied range's first day.
+ * @param props.onViewRecent - Moves the page to the last 30 days.
+ * @return The notice, or null inside the window or once dismissed.
+ */
+export function HistoryWindowNotice( {
+	from,
+	onViewRecent,
+}: HistoryWindowNoticeProps ): JSX.Element | null {
+	const [ dismissed, setDismissed ] = useState( dismissedThisLoad );
+	const trackEvent = useTrackEvent();
+	const upgradeLink = useStatsUpgradeLinkProps( 'jetpack-premium-analytics-history-banner' );
+
+	if ( dismissed || ! getHistoryLockStart( from ) ) {
+		return null;
+	}
+
+	const dismiss = () => {
+		dismissedThisLoad = true;
+		setDismissed( true );
+	};
+
+	return (
+		<Notice.Root intent="info" className={ styles.notice }>
+			<Notice.Description>
+				{ __(
+					'Free plans include the last 30 days of traffic. Upgrade to Jetpack Stats for full history.',
+					'jetpack-premium-analytics-pkg'
+				) }
+			</Notice.Description>
+			<Notice.Actions>
+				{ upgradeLink && (
+					<Notice.ActionButtonLink
+						{ ...upgradeLink }
+						variant="outline"
+						onClick={ () =>
+							trackEvent( 'jetpack_premium_analytics_plan_upgrade_click', {
+								feature: 'history',
+								source: 'history_banner',
+							} )
+						}
+					>
+						{ __( 'Upgrade', 'jetpack-premium-analytics-pkg' ) }
+					</Notice.ActionButtonLink>
+				) }
+				<Notice.ActionButton variant="minimal" onClick={ onViewRecent }>
+					{ __( 'View last 30 days', 'jetpack-premium-analytics-pkg' ) }
+				</Notice.ActionButton>
+			</Notice.Actions>
+			<Notice.CloseIconButton
+				label={ __( 'Dismiss', 'jetpack-premium-analytics-pkg' ) }
+				onClick={ dismiss }
+			/>
+		</Notice.Root>
+	);
+}

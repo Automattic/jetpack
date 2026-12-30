@@ -6,7 +6,11 @@ import {
 	queryClient,
 	ReportScopeProvider,
 } from '@jetpack-premium-analytics/data';
-import { PRESET_CUSTOM } from '@jetpack-premium-analytics/datetime';
+import {
+	PRESET_CUSTOM,
+	PRESET_LAST_30_DAYS,
+	computePrimaryRange,
+} from '@jetpack-premium-analytics/datetime';
 import { StatsErrorBoundary } from '@jetpack-premium-analytics/error-reporting';
 import {
 	Icon,
@@ -53,6 +57,7 @@ import { useCallback, useEffect, useMemo, useState } from '@wordpress/element';
 import { WidgetDashboard } from '@wordpress/widget-dashboard';
 import clsx from 'clsx';
 import { useDateWindowNotice } from '../date-window-notice';
+import { HistoryWindowNotice } from './components/history-window-notice';
 import {
 	getConnectionlessSectionSlugs,
 	isPremiumAnalyticsInitialSyncFinished,
@@ -102,6 +107,9 @@ import type { OnboardingFlow } from './hooks/use-onboarding';
 import type { DateRange, YearSurfacePresetId } from '@jetpack-premium-analytics/datetime';
 import type { DashboardWidget } from '@wordpress/widget-dashboard';
 import type { JSX } from 'react';
+
+// The section whose widgets lock before the plan's history window.
+const HISTORY_WINDOW_SECTION = 'traffic';
 
 /**
  * The promo registered for the end of a section, if any.
@@ -382,6 +390,15 @@ function Dashboard(): JSX.Element {
 		stepping,
 		zoomOut,
 	} = dateFilters;
+
+	// `commit()` reads what `onChange` staged in the same tick, so this lands as one navigation.
+	const viewRecentDays = useCallback( () => {
+		const range = computePrimaryRange( PRESET_LAST_30_DAYS, dateFilters.timeZone );
+		if ( range ) {
+			changeDateRange( range, PRESET_LAST_30_DAYS );
+			applyDateRange();
+		}
+	}, [ dateFilters.timeZone, changeDateRange, applyDateRange ] );
 
 	const { trackedOnChange, trackedOnApply } = useTrackedDateRangeApply(
 		{
@@ -681,6 +698,13 @@ function Dashboard(): JSX.Element {
 															/>
 														) : (
 															section.notice && <SectionNotice message={ section.notice } />
+														) }
+
+														{ ! editMode && section.slug === HISTORY_WINDOW_SECTION && (
+															<HistoryWindowNotice
+																from={ dateFilters.appliedRange.from }
+																onViewRecent={ viewRecentDays }
+															/>
 														) }
 
 														{ ! isSectionLocked && <WidgetDashboard.NoWidgetsState /> }

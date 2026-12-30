@@ -1,0 +1,80 @@
+/**
+ * External dependencies
+ */
+import jetpackAnalytics from '@automattic/jetpack-analytics';
+import { getScriptData, isWpcomPlatformSite } from '@automattic/jetpack-script-data';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+/**
+ * Internal dependencies
+ */
+import { HistoryWindowNotice, resetHistoryWindowNoticeForTesting } from './history-window-notice';
+
+jest.mock(
+	'@automattic/jetpack-script-data',
+	() => jest.requireActual( '../../../../tests/js/script-data-test-utils' ).mockJetpackScriptData
+);
+jest.mock(
+	'@automattic/jetpack-analytics',
+	() => jest.requireActual( '../../../../tests/js/analytics-test-utils' ).mockJetpackAnalytics
+);
+jest.mock(
+	'@wordpress/route',
+	() => jest.requireActual( '../../../../tests/js/route-test-utils' ).mockWordPressRoute
+);
+
+const recordEvent = jest.mocked( jetpackAnalytics.tracks.recordEvent );
+const BEFORE_WINDOW = new Date( '2026-01-01T00:00:00Z' );
+const COPY =
+	'Free plans include the last 30 days of traffic. Upgrade to Jetpack Stats for full history.';
+
+function givenHistoryWindow( earliestDate: string | null ) {
+	jest.mocked( getScriptData ).mockReturnValue( {
+		premium_analytics: {
+			plan_gates: { history_window: earliestDate ? { earliest_date: earliestDate } : null },
+		},
+	} as unknown as ReturnType< typeof getScriptData > );
+}
+
+describe( 'HistoryWindowNotice', () => {
+	beforeEach( () => {
+		resetHistoryWindowNoticeForTesting();
+		recordEvent.mockClear();
+		jest.mocked( isWpcomPlatformSite ).mockReturnValue( false );
+		document.addEventListener( 'click', event => event.preventDefault() );
+	} );
+
+	it( 'offers Upgrade and the last 30 days, and stays dismissed for the page load', async () => {
+		givenHistoryWindow( '2026-01-10' );
+		const onViewRecent = jest.fn();
+		const { unmount } = render(
+			<HistoryWindowNotice from={ BEFORE_WINDOW } onViewRecent={ onViewRecent } />
+		);
+
+		await userEvent.click( screen.getByRole( 'link', { name: 'Upgrade' } ) );
+		await userEvent.click( screen.getByRole( 'button', { name: 'View last 30 days' } ) );
+
+		expect( recordEvent ).toHaveBeenCalledWith( 'jetpack_premium_analytics_plan_upgrade_click', {
+			feature: 'history',
+			source: 'history_banner',
+		} );
+		expect( onViewRecent ).toHaveBeenCalledTimes( 1 );
+
+		await userEvent.click( screen.getByRole( 'button', { name: 'Dismiss' } ) );
+		unmount();
+		render( <HistoryWindowNotice from={ BEFORE_WINDOW } onViewRecent={ onViewRecent } /> );
+
+		expect( screen.queryByText( COPY ) ).not.toBeInTheDocument();
+	} );
+
+	it.each( [
+		[ 'a range inside the window', '2026-01-01', BEFORE_WINDOW ],
+		[ 'full history', null, BEFORE_WINDOW ],
+	] )( 'shows nothing for %s', ( _, earliestDate, from ) => {
+		givenHistoryWindow( earliestDate );
+
+		render( <HistoryWindowNotice from={ from } onViewRecent={ jest.fn() } /> );
+
+		expect( screen.queryByText( COPY ) ).not.toBeInTheDocument();
+	} );
+} );
