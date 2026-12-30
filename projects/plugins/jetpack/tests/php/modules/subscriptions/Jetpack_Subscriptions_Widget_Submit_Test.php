@@ -26,13 +26,6 @@ class Jetpack_Subscriptions_Widget_Submit_Test extends WP_UnitTestCase {
 	private $calls = array();
 
 	/**
-	 * Locations passed to wp_redirect().
-	 *
-	 * @var string[]
-	 */
-	private $redirects = array();
-
-	/**
 	 * Response the stubbed self::subscribe() returns.
 	 *
 	 * @var array
@@ -50,7 +43,6 @@ class Jetpack_Subscriptions_Widget_Submit_Test extends WP_UnitTestCase {
 		parent::set_up();
 
 		$this->calls              = array();
-		$this->redirects          = array();
 		$this->subscribe_response = array( true );
 
 		$this->subscribe_override = \Patchwork\redefine(
@@ -64,19 +56,13 @@ class Jetpack_Subscriptions_Widget_Submit_Test extends WP_UnitTestCase {
 			}
 		);
 
-		add_filter(
-			'wp_redirect',
-			function ( $location ) {
-				$this->redirects[] = $location;
-				return false;
-			}
-		);
+		add_filter( 'wp_redirect', '__return_false' );
 	}
 
 	public function tear_down() {
 		\Patchwork\restore( $this->subscribe_override );
-		unset( $_REQUEST, $_SERVER['REQUEST_METHOD'] );
 		$_REQUEST = array();
+		unset( $_SERVER['REQUEST_METHOD'] );
 		parent::tear_down();
 	}
 
