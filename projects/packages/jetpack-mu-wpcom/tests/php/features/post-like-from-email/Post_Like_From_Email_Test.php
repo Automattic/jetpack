@@ -43,6 +43,7 @@ class Post_Like_From_Email_Test extends \WorDBless\BaseTestCase {
 			'postid'     => '42',
 			'like_actor' => 'actor-token',
 			'like_hmac'  => 'signed-hmac',
+			'source'     => 'email',
 		);
 		add_filter( 'pre_http_request', array( $this, 'record_request' ), 10, 3 );
 		add_filter(
@@ -88,6 +89,47 @@ class Post_Like_From_Email_Test extends \WorDBless\BaseTestCase {
 		$script = strpos( $head, 'url.searchParams.delete( name )' );
 		$this->assertIsInt( $script );
 		$this->assertLessThan( strpos( $head, 'window.analytics' ), $script );
+	}
+
+	public function test_script_refreshes_the_like_button_of_the_wpcom_blog_and_post() {
+		ob_start();
+		wpcom_print_post_like_from_email_script();
+		$script = ob_get_clean();
+
+		$this->assertStringContainsString( '{"event":"refreshPostLikes","blog_id":12345,"post_id":42}', $script );
+	}
+
+	public function test_renamed_post_redirect_keeps_only_the_like_parameters() {
+		$_SERVER['REQUEST_METHOD'] = 'GET';
+		$_GET['like_actor']        = "o\\'k";
+		$_GET['like_hmac']         = 'a+b/c=';
+		$_GET['utm_source']        = 'newsletter';
+
+		wpcom_handle_post_like_from_email();
+
+		$this->assertSame(
+			'https://example.com/new-slug/?like=1&postid=42&like_actor=o%27k&like_hmac=a%2Bb%2Fc%3D&source=email',
+			apply_filters( 'old_slug_redirect_url', 'https://example.com/new-slug/' )
+		);
+	}
+
+	public function test_like_parameters_leave_the_current_url_after_canonical_redirect_has_seen_them() {
+		$_SERVER['REQUEST_METHOD'] = 'GET';
+		$_SERVER['REQUEST_URI']    = '/2026/12/29/post/?like=1&postid=42&like_actor=actor-token&like_hmac=signed-hmac&source=email&utm_source=newsletter';
+		$at_canonical              = '';
+		unset( $GLOBALS['wp_filter']['template_redirect'] );
+		add_action( 'template_redirect', 'wpcom_handle_post_like_from_email', 1 );
+		add_action(
+			'template_redirect',
+			static function () use ( &$at_canonical ) {
+				$at_canonical = add_query_arg( array() );
+			}
+		);
+
+		do_action( 'template_redirect' );
+
+		$this->assertStringContainsString( 'like_hmac=signed-hmac', $at_canonical );
+		$this->assertSame( '/2026/12/29/post/?utm_source=newsletter', add_query_arg( array() ) );
 	}
 
 	public function test_post_sends_the_post_id_actor_and_signature_to_the_email_like_endpoint() {
