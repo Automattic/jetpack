@@ -28,16 +28,13 @@ jest.mock( '../seo-enhancer-task-list', () => ( {
 
 jest.mock( '@automattic/jetpack-ai-client', () => ( {
 	getAllBlocks: () => [],
+	getPostBlocks: () => [],
 } ) );
 
 jest.mock( '@automattic/jetpack-shared-extension-utils', () => {
 	const analytics = { tracks: { recordEvent: jest.fn() } };
 	return { useAnalytics: () => analytics };
 } );
-
-jest.mock( '@wordpress/block-editor', () => ( {
-	store: 'core/block-editor',
-} ) );
 
 jest.mock( '@wordpress/data', () => {
 	const actual = jest.requireActual( '@wordpress/data' );
@@ -46,9 +43,6 @@ jest.mock( '@wordpress/data', () => {
 			isBusy: () => false,
 			isAnyImageBusy: () => false,
 			getEnabledFeatures: () => [],
-		},
-		'core/block-editor': {
-			getBlocks: () => [],
 		},
 	};
 	const mocks = {

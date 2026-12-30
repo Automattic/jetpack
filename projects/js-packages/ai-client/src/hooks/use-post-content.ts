@@ -1,7 +1,6 @@
 /**
  * External dependencies
  */
-import { store as blockEditorStore } from '@wordpress/block-editor';
 import { serialize } from '@wordpress/blocks';
 import { useSelect } from '@wordpress/data';
 import { store as editorStore } from '@wordpress/editor';
@@ -9,31 +8,27 @@ import { useCallback } from '@wordpress/element';
 /**
  * Internal dependencies
  */
+import { getPostBlocks } from '../libs/get-post-blocks.ts';
 import { renderMarkdownFromHTML } from '../libs/markdown/index.ts';
 
 /*
  * Simple helper to get the post content as markdown
  */
 const usePostContent = () => {
-	const { getBlocks, isEditedPostEmpty } = useSelect( select => {
-		const blockEditorSelect = select( blockEditorStore );
-		const coreEditorSelect = select( editorStore );
-
-		return {
-			getBlocks: blockEditorSelect.getBlocks,
-			isEditedPostEmpty: coreEditorSelect.isEditedPostEmpty,
-		};
-	}, [] );
+	const { isEditedPostEmpty } = useSelect(
+		select => ( { isEditedPostEmpty: select( editorStore ).isEditedPostEmpty } ),
+		[]
+	);
 
 	const getSerializedPostContent = useCallback( () => {
-		const blocks = getBlocks();
+		const blocks = getPostBlocks();
 
 		if ( blocks.length === 0 ) {
 			return '';
 		}
 
 		return serialize( blocks );
-	}, [ getBlocks ] );
+	}, [] );
 
 	const getPostContent = useCallback(
 		( preprocess?: ( serialized: string ) => string ) => {
@@ -49,7 +44,7 @@ const usePostContent = () => {
 
 			return serialized ? renderMarkdownFromHTML( { content: serialized } ) : '';
 		},
-		[ getBlocks ]
+		[ getSerializedPostContent ]
 	);
 
 	return { getPostContent, isEditedPostEmpty, getSerializedPostContent };

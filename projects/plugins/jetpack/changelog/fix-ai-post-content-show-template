@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+AI: Use the post's own content, not the template's, when the editor is showing the template.
