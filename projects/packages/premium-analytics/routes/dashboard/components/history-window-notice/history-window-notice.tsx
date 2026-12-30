@@ -7,7 +7,7 @@ import {
 	useStatsUpgradeLinkProps,
 	useTrackEvent,
 } from '@jetpack-premium-analytics/widgets-toolkit';
-import { useState } from '@wordpress/element';
+import { useEffect, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 /**
  * Internal dependencies
@@ -17,9 +17,11 @@ import type { JSX } from 'react';
 
 // Once per page load, not per mount: every section tab mounts its own copy.
 let dismissedThisLoad = false;
+let viewedThisLoad = false;
 
 export function resetHistoryWindowNoticeForTesting() {
 	dismissedThisLoad = false;
+	viewedThisLoad = false;
 }
 
 type HistoryWindowNoticeProps = {
@@ -45,13 +47,25 @@ export function HistoryWindowNotice( {
 	const trackEvent = useTrackEvent();
 	const upgradeLink = useStatsUpgradeLinkProps( 'jetpack-premium-analytics-history-banner' );
 
-	if ( dismissed || ! getHistoryLockStart( from ) ) {
+	const isVisible = ! dismissed && !! getHistoryLockStart( from );
+
+	useEffect( () => {
+		if ( ! isVisible || viewedThisLoad ) {
+			return;
+		}
+
+		viewedThisLoad = true;
+		trackEvent( 'jetpack_premium_analytics_history_banner_view' );
+	}, [ isVisible, trackEvent ] );
+
+	if ( ! isVisible ) {
 		return null;
 	}
 
 	const dismiss = () => {
 		dismissedThisLoad = true;
 		setDismissed( true );
+		trackEvent( 'jetpack_premium_analytics_history_banner_dismiss' );
 	};
 
 	return (

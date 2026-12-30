@@ -61,6 +61,11 @@ describe( 'HistoryWindowNotice', () => {
 		expect( onViewRecent ).toHaveBeenCalledTimes( 1 );
 
 		await userEvent.click( screen.getByRole( 'button', { name: 'Dismiss' } ) );
+		expect( recordEvent.mock.calls.map( ( [ name ] ) => name ) ).toEqual( [
+			'jetpack_premium_analytics_history_banner_view',
+			'jetpack_premium_analytics_plan_upgrade_click',
+			'jetpack_premium_analytics_history_banner_dismiss',
+		] );
 		unmount();
 		render( <HistoryWindowNotice from={ BEFORE_WINDOW } onViewRecent={ onViewRecent } /> );
 
@@ -76,5 +81,6 @@ describe( 'HistoryWindowNotice', () => {
 		render( <HistoryWindowNotice from={ from } onViewRecent={ jest.fn() } /> );
 
 		expect( screen.queryByText( COPY ) ).not.toBeInTheDocument();
+		expect( recordEvent ).not.toHaveBeenCalled();
 	} );
 } );
