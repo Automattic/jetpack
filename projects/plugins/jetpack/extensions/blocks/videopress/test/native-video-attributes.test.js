@@ -1,5 +1,5 @@
-import { createElement } from '@wordpress/element';
 import { parse, registerBlockType, setCategories, unregisterBlockType } from '@wordpress/blocks';
+import { createElement } from '@wordpress/element';
 
 jest.mock( '@automattic/jetpack-analytics', () => ( {
 	__esModule: true,
