@@ -34,7 +34,7 @@ class Comment_Subscribe_Prompt {
 		}
 
 		return array(
-			'knock'       => array(
+			'knock'        => array(
 				'fields' => array(
 					'jetpack_subscriptions_widget' => '1',
 					'sub-type'                     => 'jetpack-comments-modal',
