@@ -46,12 +46,12 @@ const loaded = ( unsupportedFields: string[] ) => ( {
 	error: null,
 	refetch: jest.fn(),
 } );
-const failed = ( code: string ) => ( {
+const failed = ( code: string, status = 422 ) => ( {
 	...loaded( [] ),
 	primary: { data: undefined },
 	hasData: false,
 	isError: true,
-	error: { code, status: 422 },
+	error: { code, status },
 } );
 
 beforeEach( () => {
@@ -82,7 +82,7 @@ it.each( [
 		false,
 	],
 	[ 'a missing connection', failed( 'needs_connection' ), [ 0, 0 ], CONNECT, false ],
-	[ 'another failure', failed( 'local_unavailable' ), [ 0, 0 ], undefined, true ],
+	[ 'another failure', failed( 'contract_violation', 502 ), [ 0, 0 ], undefined, true ],
 ] )( 'shows %s', ( _, report, values, description, isError ) => {
 	mockUseReportCustomers.mockReturnValue( report );
 
