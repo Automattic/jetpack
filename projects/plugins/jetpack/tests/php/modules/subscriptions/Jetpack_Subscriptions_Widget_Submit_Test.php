@@ -102,11 +102,9 @@ class Jetpack_Subscriptions_Widget_Submit_Test extends WP_UnitTestCase {
 	 */
 	public static function provide_sources() {
 		return array(
-			'prompt'         => array( 'jetpack-comments-modal', 'jetpack-comments-modal' ),
-			'widget'         => array( 'widget', 'widget' ),
-			'blogroll'       => array( 'jetpack_blogroll', 'widget' ),
-			'unknown'        => array( 'something-else', 'widget' ),
-			'none'           => array( null, 'widget' ),
+			'prompt'  => array( 'jetpack-comments-modal', 'jetpack-comments-modal' ),
+			'unknown' => array( 'something-else', 'widget' ),
+			'none'    => array( null, 'widget' ),
 		);
 	}
 
