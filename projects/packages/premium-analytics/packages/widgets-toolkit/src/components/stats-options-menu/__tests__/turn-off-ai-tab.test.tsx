@@ -150,9 +150,8 @@ describe( 'stats-options-menu Turn off AI tab', () => {
 		await expect(
 			within( dialog ).findByText( "We couldn't turn it off. Please try again." )
 		).resolves.toBeInTheDocument();
-		expect( document.getElementById( 'a11y-speak-assertive' ) ).toHaveTextContent(
-			"We couldn't turn it off. Please try again."
-		);
+		// Once in the notice, once in the live region `speak()` fills.
+		expect( screen.getAllByText( "We couldn't turn it off. Please try again." ) ).toHaveLength( 2 );
 		expect( screen.getByRole( 'button', { name: 'Turn it off' } ) ).toBeEnabled();
 		expect( reloadPage ).not.toHaveBeenCalled();
 		expect( recordEvent ).not.toHaveBeenCalledWith(
