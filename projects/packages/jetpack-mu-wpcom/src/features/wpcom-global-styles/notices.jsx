@@ -130,8 +130,8 @@ function GlobalStylesEditNotice() {
 	const { previewPostWithoutCustomStyles, canPreviewPost } = usePreview();
 
 	const { upgrade, reset, learnMore } = useGlobalStyleNoticeActions( {
-		isSiteEditor: true,
-		context: 'view_canvas',
+		isSiteEditor,
+		context: 'edit_canvas',
 	} );
 
 	const { createWarningNotice, removeNotice } = useDispatch( 'core/notices' );
@@ -176,8 +176,6 @@ function GlobalStylesEditNotice() {
 				isDismissible: false,
 			}
 		);
-
-		trackEvent( 'calypso_global_styles_gating_notice_show', isSiteEditor );
 	}, [
 		canPreviewPost,
 		createWarningNotice,
@@ -194,26 +192,30 @@ function GlobalStylesEditNotice() {
 		[]
 	);
 
+	const isNoticeShown =
+		( isSiteEditor || isPostEditor ) && globalStylesInUse && ! isDistractionFree;
+
 	useEffect( () => {
 		if ( ! isSiteEditor && ! isPostEditor ) {
 			return;
 		}
 
-		if ( globalStylesInUse && ! isDistractionFree ) {
+		if ( isNoticeShown ) {
 			showNotice();
 		} else {
 			removeNotice( NOTICE_ID );
 		}
 
 		return () => removeNotice( NOTICE_ID );
-	}, [
-		globalStylesInUse,
-		isDistractionFree,
-		isSiteEditor,
-		isPostEditor,
-		removeNotice,
-		showNotice,
-	] );
+	}, [ isNoticeShown, isSiteEditor, isPostEditor, removeNotice, showNotice ] );
+
+	// One impression per showing. The effect above runs again whenever an action changes, for
+	// example the preview link while typing, and recreates the same notice.
+	useEffect( () => {
+		if ( isNoticeShown ) {
+			trackEvent( 'calypso_global_styles_gating_notice_show', isSiteEditor );
+		}
+	}, [ isNoticeShown, isSiteEditor ] );
 
 	return null;
 }
