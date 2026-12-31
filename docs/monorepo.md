@@ -496,9 +496,9 @@ The action will update the plugin's trunk to the tagged source and will create a
 
 ## Plugin release tooling
 
-If you have set `.extra.mirror-repo`, `.extra.release-branch-prefix`, and `.extra.wp-plugin-slug` in your plugin's `composer.json`, we have tooling to make releasing to WordPress.org easier.
+We have tooling to make releasing plugins easier. Each script relies on certain `.extra` settings in the plugin's `composer.json`.
 
-* `tools/create-release-branch.sh` will help you create the correctly named release branch, and will automatically update version numbers and versions of monorepo packages for you. The GitHub Action will then mirror this branch to your plugin's mirror repo.
+* `tools/release-plugin.sh` will walk you through a plugin release: it updates changelogs, `readme.txt`, and version numbers, creates the release branch, and opens a PR to backport the changes to trunk. The GitHub Action will then mirror the release branch to your plugin's mirror repo. When it finishes, it prints the remaining steps. Pass `-R` to release from an existing release branch, or `--help` for all options.
 * `tools/deploy-to-svn.sh` will prepare a temporary directory with the content of the mirror repo branch that is ready to be pushed to WordPress.org SVN.
 * `tools/revert-release.sh` will prepare a temporary directory that updates the "Stable version" tag in `readme.txt` to the previous version, in case an emergency rollback is required.
 
