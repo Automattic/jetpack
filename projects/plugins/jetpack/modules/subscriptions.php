@@ -1173,6 +1173,7 @@ require __DIR__ . '/subscriptions/subscribe-overlay/class-jetpack-subscribe-over
 require __DIR__ . '/subscriptions/subscribe-floating-button/class-jetpack-subscribe-floating-button.php';
 require __DIR__ . '/subscriptions/newsletter-widget/class-jetpack-newsletter-dashboard-widget.php';
 require_once __DIR__ . '/subscriptions/email-design-editor/class-jetpack-email-design-editor.php';
+require_once __DIR__ . '/subscriptions/class-comment-subscribe-prompt.php';
 
 require_once __DIR__ . '/subscriptions/abilities/class-newsletter-abilities.php';
 \Automattic\Jetpack\Plugin\Abilities\Newsletter_Abilities::init();
