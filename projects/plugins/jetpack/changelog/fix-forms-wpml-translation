@@ -1,0 +1,4 @@
+Significance: patch
+Type: compat
+
+WPML: Make forms and the contact form's thank-you heading, thank-you message and email subject translatable.
