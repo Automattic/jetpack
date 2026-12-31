@@ -620,6 +620,7 @@ function Dashboard(): JSX.Element {
 											<DashboardSectionProvider section={ activeSection }>
 												<StatsOptionsMenu
 													isSiteConnected={ isSiteConnected }
+													isCustomizing={ editMode }
 													onCustomize={
 														editMode || ! canCustomizeSection ? undefined : startCustomizing
 													}

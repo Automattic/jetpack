@@ -1,6 +1,7 @@
 import { store as coreStore, useEntityRecord } from '@wordpress/core-data';
 import { useDispatch, useRegistry } from '@wordpress/data';
 import { useCallback, useMemo, useRef } from 'react';
+import { AI_TAB_OPTION } from '../api/ai-tab-setting';
 
 type StatsOptions = {
 	admin_bar: boolean;
@@ -13,8 +14,6 @@ export type StatsSettings = StatsOptions & {
 };
 
 // The AI tab setting is an option of its own, beside `stats_options`.
-const AI_TAB_OPTION = 'jetpack_premium_analytics_ai_tab';
-
 type SiteSettings = {
 	stats_options?: StatsOptions;
 	[ AI_TAB_OPTION ]?: boolean;
