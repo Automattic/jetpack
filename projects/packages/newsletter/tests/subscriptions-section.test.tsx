@@ -363,6 +363,31 @@ describe( 'SubscriptionsSection — Preview and edit', () => {
 	} );
 } );
 
+describe( 'SubscriptionsSection — share invite toggle', () => {
+	const LABEL = 'Show who shared a post';
+
+	it( 'is hidden unless the server enables it', () => {
+		renderSection();
+		expect( screen.queryByRole( 'checkbox', { name: LABEL } ) ).not.toBeInTheDocument();
+	} );
+
+	it.each( [
+		[ undefined, true ],
+		[ true, true ],
+		[ false, false ],
+	] )(
+		'with a stored value of %p, is checked: %p, and stages the opposite',
+		( stored, checked ) => {
+			( getNewsletterScriptData as jest.Mock ).mockReturnValueOnce( { shareInviteEnabled: true } );
+			const onChange = jest.fn();
+			renderSection( { data: buildData( { show_share_invite: stored } ), onChange } );
+
+			fireEvent.click( screen.getByRole( 'checkbox', { name: LABEL, checked } ) );
+			expect( onChange ).toHaveBeenCalledWith( { show_share_invite: ! checked } );
+		}
+	);
+} );
+
 describe( 'SubscriptionsSection — Action Bar toggle', () => {
 	const LABEL = /Show the Action Bar on the front end of the site/;
 

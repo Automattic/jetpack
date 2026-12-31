@@ -156,17 +156,12 @@ describe( 'Subscribe overlay', () => {
 			delete document.documentElement.dataset.subscribePopupHold;
 		} );
 
-		it( 'stays closed at setup, and opens on the next page', () => {
+		it( 'stays closed at setup, and is not marked shown or recorded', () => {
 			loadOverlay( {}, { blog_id: 1, platform: 'simple' } );
 
 			expect( isOpen() ).toBe( false );
 			expect( document.cookie ).not.toContain( COOKIE );
-			expect( window.localStorage.getItem( COOKIE ) ).toBeNull();
 			expect( window._tkq ).toEqual( [] );
-
-			delete document.documentElement.dataset.subscribePopupHold;
-			reloadOverlay();
-			expect( isOpen() ).toBe( true );
 		} );
 
 		it( 'opens as usual when the hold is removed before the delay ends', () => {

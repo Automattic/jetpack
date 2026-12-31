@@ -70,6 +70,8 @@ export interface NewsletterSettings {
 	newsletter_has_active_plan: boolean;
 	/** WordPress.com Simple only — mirrors the `wpcom_hide_action_bar` blog option. */
 	wpcom_hide_action_bar?: boolean;
+	/** Missing when the settings endpoint is too old to know it, which means on. */
+	show_share_invite?: boolean;
 	[ key: string ]: unknown;
 }
 
@@ -93,6 +95,8 @@ export interface NewsletterScriptData {
 	replyToEmail?: string;
 	/** The `newsletter-form-rules` feature flag, which shows the "Edit rules" links. */
 	formRulesEnabled?: boolean;
+	/** Whether to show the "Show who shared a post" toggle: WordPress.com Simple, with the feature flag on. */
+	shareInviteEnabled?: boolean;
 	isSubscriptionSiteEditSupported: boolean;
 	setupPaymentPlansUrl: string;
 	/** Null when this site has no email design screen to link to. */

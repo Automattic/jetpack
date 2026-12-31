@@ -102,7 +102,10 @@ class Settings_Test extends BaseTestCase {
 		remove_all_filters( 'jetpack_feature_flag_enabled_' . Settings::OVERVIEW_FEATURE_FLAG );
 		remove_all_filters( 'jetpack_feature_flag_enabled_' . Settings::CUSTOM_REPLY_TO_FEATURE_FLAG );
 		remove_all_filters( 'jetpack_feature_flag_enabled_' . Settings::FORM_RULES_FEATURE_FLAG );
+		remove_all_filters( 'jetpack_feature_flag_enabled_' . Settings::SHARE_INVITE_FEATURE_FLAG );
 		Feature_Flags::reset();
+		unregister_setting( 'jetpack_newsletter', Settings::SHARE_INVITE_OPTION );
+		delete_option( Settings::SHARE_INVITE_OPTION );
 
 		// Dequeue any scripts that may have leaked into globals during the test.
 		wp_dequeue_script( 'jp-tracks' );
@@ -392,6 +395,51 @@ class Settings_Test extends BaseTestCase {
 		$data = ( new Settings() )->add_script_data( array() );
 
 		$this->assertSame( $force_on, $data['newsletter']['customReplyToEnabled'] );
+	}
+
+	/**
+	 * Test that the "Show who shared a post" toggle shows only on Simple sites with the flag on.
+	 *
+	 * @param bool $simple   Whether the site is on WordPress.com Simple.
+	 * @param bool $force_on Whether to force the flag on by filter.
+	 * @param bool $expected Whether the toggle shows.
+	 * @dataProvider provide_share_invite_visibility
+	 */
+	#[DataProvider( 'provide_share_invite_visibility' )]
+	public function test_add_script_data_exposes_share_invite_toggle( $simple, $force_on, $expected ) {
+		\Automattic\Jetpack\Constants::set_constant( 'IS_WPCOM', $simple );
+		Settings::register_feature_flags();
+		if ( $force_on ) {
+			add_filter( 'jetpack_feature_flag_enabled_' . Settings::SHARE_INVITE_FEATURE_FLAG, '__return_true' );
+		}
+
+		$data = ( new Settings() )->add_script_data( array() );
+
+		$this->assertSame( $expected, $data['newsletter']['shareInviteEnabled'] );
+	}
+
+	/**
+	 * Data provider for test_add_script_data_exposes_share_invite_toggle.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_share_invite_visibility() {
+		return array(
+			'Simple, flag on'     => array( true, true, true ),
+			'Simple, flag off'    => array( true, false, false ),
+			'not Simple, flag on' => array( false, true, false ),
+		);
+	}
+
+	/**
+	 * Test that the share invite option is on by default and that the first save can turn it off.
+	 */
+	public function test_share_invite_setting_defaults_on_and_saves_off() {
+		\Automattic\Jetpack\Constants::set_constant( 'IS_WPCOM', true );
+		Settings::init();
+		do_action( 'rest_api_init' );
+		$this->assertTrue( get_option( Settings::SHARE_INVITE_OPTION ) );
+		$this->assertTrue( update_option( Settings::SHARE_INVITE_OPTION, false ) );
 	}
 
 	/**
