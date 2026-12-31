@@ -112,6 +112,7 @@ export type Strings = {
 	subscribePromptTitle: string;
 	subscribePromptText: string;
 	subscribePromptEmail: string;
+	subscribePromptEmailNeeded: string;
 	subscribePromptSubscribe: string;
 	subscribePromptDecline: string;
 	subscribePromptWorking: string;

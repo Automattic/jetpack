@@ -2549,6 +2549,9 @@ importers:
       react-dom:
         specifier: 19.3.0
         version: 19.3.0(react@19.3.0)
+      wpcom-proxy-request:
+        specifier: ^7.0.7
+        version: 7.1.0(supports-color@10.2.2)
     devDependencies:
       '@automattic/jetpack-webpack-config':
         specifier: workspace:*
