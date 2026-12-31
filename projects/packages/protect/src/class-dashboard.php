@@ -364,7 +364,7 @@ class Dashboard {
 		);
 
 		// An explicit empty URL means the host cannot sell a plan to this site.
-		if ( is_array( $upgrade ) && '' === ( $upgrade['url'] ?? null ) && self::is_scan_upgrade_only() ) {
+		if ( is_array( $upgrade ) && '' === ( $upgrade['url'] ?? null ) ) {
 			return '';
 		}
 

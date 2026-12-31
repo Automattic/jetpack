@@ -81,6 +81,15 @@ describe( 'ScanCard without Scan', () => {
 		expect( screen.getByRole( 'link', { name: 'Upgrade' } ) ).toHaveAttribute( 'href', '#' );
 	} );
 
+	it( "offers no upgrade on a site that can't buy a plan", () => {
+		renderCard( { url: '' } );
+
+		expect( screen.getByText( 'No vulnerabilities found' ) ).toBeInTheDocument();
+		expect(
+			screen.queryByText( 'Get the rest of your site’s protection' )
+		).not.toBeInTheDocument();
+	} );
+
 	it( 'says the check is off and links to Settings instead of a result or an upsell', () => {
 		renderCard( { checksEnabled: false, lastChecked: null } );
 

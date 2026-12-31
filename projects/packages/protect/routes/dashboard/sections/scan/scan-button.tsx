@@ -96,10 +96,14 @@ export default function ScanButton( {
 		return button;
 	}
 
-	const description = __(
+	// Two calls, not a ternary between `__()` calls, which can break string extraction in production builds.
+	const checkedDaily = __( 'Vulnerabilities are checked once a day.', 'jetpack-protect-pkg' );
+	const canUpgrade = __(
 		'Vulnerabilities are checked once a day. Upgrade to Scan to check anytime.',
 		'jetpack-protect-pkg'
 	);
+	// An empty URL means the site can't buy a plan.
+	const description = scan.url ? canUpgrade : checkedDaily;
 
 	return (
 		<Tooltip.Provider delay={ 0 }>

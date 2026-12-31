@@ -34,7 +34,7 @@ export type ScanState = {
 	canIgnore?: boolean;
 	/** Whether the user may see the site's code; false under DISALLOW_FILE_EDIT or DISALLOW_FILE_MODS. */
 	canViewFiles?: boolean;
-	/** Where to set Scan's server credentials with a plan, or to buy Scan without one; empty when credentials aren't needed. */
+	/** Where to set Scan's server credentials with a plan, or to buy Scan without one; empty when credentials aren't needed or the site can't buy a plan. */
 	url: string;
 	/** False where the host lets Scan auto-fix threats without server credentials. Only with a plan. */
 	needsCredentials?: boolean;
