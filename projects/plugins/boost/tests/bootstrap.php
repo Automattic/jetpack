@@ -8,6 +8,33 @@
 // Load Patchwork for mocking built-in functions (must be loaded before autoloader).
 require_once __DIR__ . '/../vendor/antecedent/patchwork/Patchwork.php';
 
+$boost_patchwork_cache = getenv( 'JETPACK_BOOST_PATCHWORK_CACHE' );
+if ( ! $boost_patchwork_cache ) {
+	$boost_patchwork_cache = sys_get_temp_dir() . '/jetpack-boost-patchwork-' . uniqid( '', true );
+	if ( ! mkdir( $boost_patchwork_cache, 0700 ) ) {
+		throw new RuntimeException( "Could not create the Patchwork cache directory $boost_patchwork_cache." );
+	}
+	$boost_patchwork_cache = realpath( $boost_patchwork_cache );
+	putenv( "JETPACK_BOOST_PATCHWORK_CACHE=$boost_patchwork_cache" );
+	register_shutdown_function(
+		static function () use ( $boost_patchwork_cache ) {
+			// We may not be the last shutdown function, as PHP runs them in order and this was registered very early.
+			// To be more likely to run last, we can register another shutdown function from within the first.
+			register_shutdown_function(
+				static function () use ( $boost_patchwork_cache ) {
+					foreach ( glob( $boost_patchwork_cache . '/*' ) as $file ) {
+						unlink( $file );
+					}
+					rmdir( $boost_patchwork_cache );
+				}
+			);
+		}
+	);
+} elseif ( ! is_dir( $boost_patchwork_cache ) || ! is_writable( $boost_patchwork_cache ) ) {
+	throw new RuntimeException( "The Patchwork cache directory $boost_patchwork_cache is missing or not writable." );
+}
+\Patchwork\Config\setCachePath( $boost_patchwork_cache, __DIR__ );
+
 // Set this to ensure we can load any files with a direct access check.
 if ( ! defined( 'ABSPATH' ) ) {
 	define( 'ABSPATH', true );
