@@ -33,15 +33,23 @@
 		gap: 1em;
 	}
 
-	.jetpack-comments-subscribe__decline {
+	// Plain text, past a theme's button fill. Twenty Twenty-One's
+	// `.has-background button:not(:hover):not(…)` rules weigh (0,4,1).
+	form.jetpack-comments-subscribe__form .form-submit button.jetpack-comments-subscribe__decline {
 		margin: 0;
 		padding: 0;
 		border: 0;
+		border-radius: 0;
 		background: none;
 		color: inherit;
 		font: inherit;
 		text-decoration: underline;
 		cursor: pointer;
+
+		&:focus-visible {
+			outline: 2px solid currentColor;
+			outline-offset: 2px;
+		}
 	}
 
 	input.is-busy {
