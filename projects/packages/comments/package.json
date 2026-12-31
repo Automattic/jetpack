@@ -39,7 +39,8 @@
 		"clsx": "2.1.1",
 		"preact": "10.28.2",
 		"react": "19.3.0",
-		"react-dom": "19.3.0"
+		"react-dom": "19.3.0",
+		"wpcom-proxy-request": "^7.0.7"
 	},
 	"devDependencies": {
 		"@automattic/jetpack-webpack-config": "workspace:*",

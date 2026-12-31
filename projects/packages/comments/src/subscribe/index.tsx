@@ -3,7 +3,14 @@ import { render, type TargetedEvent } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { paintedBackground } from '../shared/background';
 import { readPassport } from '../shared/checkpoint';
-import { outcomeFor, type SubscribeOutcome } from '../shared/subscribe-prompt';
+import {
+	outcomeFor,
+	pickWay,
+	TRIP_FLAG,
+	type SubscribeOutcome,
+	type SubscribeWay,
+	type TripResult,
+} from '../shared/subscribe-prompt';
 import { recordEvent } from '../shared/tracks';
 import type { FormSettings, SubscribePrompt } from '../shared/types';
 
@@ -11,6 +18,40 @@ type State = 'ask' | 'working' | SubscribeOutcome | 'failed';
 
 const TITLE_ID = 'jetpack-comments-subscribe-title';
 const EMAIL_ID = 'jetpack-comments-subscribe-email';
+const STATUS_ID = 'jetpack-comments-subscribe-status';
+const API_TIMEOUT = 8000;
+
+const loadProxy = () =>
+	import( /* webpackChunkName: "wpcom-proxy-request" */ 'wpcom-proxy-request' );
+
+/**
+ * Whether the reader has to type an address. A form trip always does, or it dead-ends at the subscribe form.
+ *
+ * @param way        - The way the box sends a yes.
+ * @param knockEmail - Whether a knock needs an address from the reader.
+ * @return Whether to show the field.
+ */
+const needsEmail = ( way: SubscribeWay, knockEmail: boolean ) =>
+	way === 'form' || ( way === 'knock' && knockEmail );
+
+/**
+ * Record how a yes ended.
+ *
+ * @param method  - The way it was sent.
+ * @param outcome - What it means, or null for a failure.
+ * @param result  - The word behind a failure.
+ */
+const recordOutcome = (
+	method: SubscribeWay,
+	outcome: SubscribeOutcome | null,
+	result: string
+) => {
+	if ( outcome ) {
+		recordEvent( 'jetpack_comments_subscribe_prompt_subscribed', { outcome, method } );
+	} else {
+		recordEvent( 'jetpack_comments_subscribe_prompt_failed', { result, method } );
+	}
+};
 
 /**
  * Send a yes as the Subscriptions widget would, in the background.
@@ -33,28 +74,105 @@ const knock = async ( config: SubscribePrompt, email: string ): Promise< string 
 };
 
 /**
+ * Subscribe the reader signed in to WordPress.com, as the Reader does.
+ *
+ * @param siteId - The WordPress.com site ID.
+ * @return 'subscribed', or why it did not.
+ */
+const subscribeByApi = async (
+	siteId: number
+): Promise< 'subscribed' | 'rejected' | 'timeout' | 'not_subscribed' > => {
+	let timer: ReturnType< typeof setTimeout > | undefined;
+	// The library waits on a hidden iframe that never answers where it is blocked or signed out.
+	const timeout = new Promise< 'timeout' >( resolve => {
+		timer = setTimeout( () => resolve( 'timeout' ), API_TIMEOUT );
+	} );
+	const request = loadProxy()
+		.then( ( { default: wpcomRequest } ) =>
+			wpcomRequest< { success: boolean; subscribed: boolean } >( {
+				path: `/read/site/${ siteId }/post_email_subscriptions/new/`,
+				apiVersion: '1.2',
+				method: 'POST',
+				body: { track_source: 'jetpack-comments-modal' },
+			} )
+		)
+		// The endpoint answers 200 with `subscribed: false` when it refuses.
+		.then( response => ( response?.subscribed === true ? 'subscribed' : 'not_subscribed' ) )
+		.catch( () => 'rejected' as const );
+
+	try {
+		return await Promise.race( [ request, timeout ] );
+	} finally {
+		clearTimeout( timer );
+	}
+};
+
+/**
+ * Post the yes to the subscribe form, which sends the browser back to this
+ * comment with the answer in the address.
+ *
+ * @param config - What the server offers.
+ * @param email  - The address typed.
+ */
+const formTrip = ( config: SubscribePrompt, email: string ) => {
+	const form = document.createElement( 'form' );
+	const back = new URL( location.href );
+	back.hash = '';
+	back.searchParams.set( TRIP_FLAG, '1' );
+
+	const fields = {
+		...config.form?.fields,
+		email,
+		redirect_fragment: location.hash.slice( 1 ),
+		source: back.href,
+	};
+
+	form.method = 'post';
+	// A field named `action` shadows `form.action`.
+	form.setAttribute( 'action', config.form?.action ?? '' );
+	for ( const [ name, value ] of Object.entries( fields ) ) {
+		const input = document.createElement( 'input' );
+		input.type = 'hidden';
+		input.name = name;
+		input.value = String( value );
+		form.appendChild( input );
+	}
+	document.body.appendChild( form );
+	form.submit();
+};
+
+/**
  * The box's contents, in core's comment form markup so the theme's rules style it.
  *
- * @param props            - Component props.
- * @param props.dialog     - The dialog it renders in.
- * @param props.config     - What the server offers.
- * @param props.submit     - The theme's classes for the Comment button.
- * @param props.emailField - Whether the reader has to give an address.
+ * @param props              - Component props.
+ * @param props.dialog       - The dialog it renders in.
+ * @param props.config       - What the server offers.
+ * @param props.submit       - The theme's classes for the Comment button.
+ * @param props.initialWay   - The way the box sends a yes.
+ * @param props.knockEmail   - Whether a knock needs an address from the reader.
+ * @param props.initialState - The state it opens in.
  * @return The form.
  */
 const Prompt = ( {
 	dialog,
 	config,
 	submit,
-	emailField,
+	initialWay,
+	knockEmail,
+	initialState,
 }: {
 	dialog: HTMLDialogElement;
 	config: SubscribePrompt;
 	submit: FormSettings[ 'submit' ];
-	emailField: boolean;
+	initialWay: SubscribeWay;
+	knockEmail: boolean;
+	initialState: State;
 } ) => {
 	const { strings, commenter } = JetpackComments;
-	const [ state, setState ] = useState< State >( 'ask' );
+	const [ state, setState ] = useState< State >( initialState );
+	const [ fellBack, setFellBack ] = useState( false );
+	const way = fellBack ? 'form' : initialWay;
+	const emailField = needsEmail( way, knockEmail );
 	const stateRef = useRef( state );
 	const submitRef = useRef< HTMLInputElement >( null );
 	const isAsking = state === 'ask' || state === 'working';
@@ -104,28 +222,43 @@ const Prompt = ( {
 		const email = emailField
 			? String( new FormData( event.currentTarget ).get( 'email' ) ?? '' )
 			: '';
+
+		if ( way === 'form' ) {
+			formTrip( config, email );
+			return;
+		}
+
+		if ( way === 'api' ) {
+			const answer = await subscribeByApi( config.api?.siteId ?? 0 );
+			const outcome = answer === 'subscribed' ? answer : null;
+
+			recordOutcome( 'api', outcome, answer );
+			if ( outcome ) {
+				setState( outcome );
+			} else if ( pickWay( config, false ) === 'form' ) {
+				setFellBack( true );
+				setState( 'ask' );
+			} else {
+				setState( 'failed' );
+			}
+			return;
+		}
+
 		const word = await knock( config, email ).catch( () => null );
 		const outcome = outcomeFor( config.results, word );
 
-		if ( outcome ) {
-			setState( outcome );
-			recordEvent( 'jetpack_comments_subscribe_prompt_subscribed', { outcome, method: 'knock' } );
-		} else {
-			setState( 'failed' );
-			recordEvent( 'jetpack_comments_subscribe_prompt_failed', {
-				result: word ?? 'no_result',
-				method: 'knock',
-			} );
-		}
+		recordOutcome( 'knock', outcome, word ?? 'no_result' );
+		setState( outcome ?? 'failed' );
 	};
 
-	const result = isAsking
-		? ''
-		: {
-				check_inbox: strings.subscribePromptCheckInbox,
-				subscribed: strings.subscribePromptSubscribed,
-				failed: strings.subscribePromptFailed,
-			}[ state ];
+	let result = fellBack ? strings.subscribePromptEmailNeeded : '';
+	if ( ! isAsking ) {
+		result = {
+			check_inbox: strings.subscribePromptCheckInbox,
+			subscribed: strings.subscribePromptSubscribed,
+			failed: strings.subscribePromptFailed,
+		}[ state ];
+	}
 	let label = strings.subscribePromptClose;
 	if ( state === 'ask' ) {
 		label = strings.subscribePromptSubscribe;
@@ -143,7 +276,7 @@ const Prompt = ( {
 				{ strings.subscribePromptTitle }
 			</h3>
 			{ isAsking && <p>{ strings.subscribePromptText }</p> }
-			<p role="status" className="jetpack-comments-subscribe__status">
+			<p id={ STATUS_ID } role="status" className="jetpack-comments-subscribe__status">
 				{ result }
 			</p>
 			{ isAsking && emailField && (
@@ -190,19 +323,30 @@ const Prompt = ( {
  * @param form   - The comment form whose comment just posted.
  * @param submit - The theme's classes for the Comment button.
  * @param config - What the server offers.
+ * @param way    - The way the box sends a yes.
+ * @param trip   - What a form trip brought back, to open straight on its answer.
  */
 export const open = (
 	form: HTMLFormElement,
 	submit: FormSettings[ 'submit' ],
-	config: SubscribePrompt
+	config: SubscribePrompt,
+	way: SubscribeWay,
+	trip?: TripResult
 ) => {
 	const dialog = document.createElement( 'dialog' );
 	const background = paintedBackground( form );
 	const { color } = getComputedStyle( form );
-	const emailField = ! JetpackComments.user && ! readPassport();
+	const knockEmail = ! JetpackComments.user && ! readPassport();
+
+	if ( way === 'api' ) {
+		// Ahead of the click, so the download does not eat into the request's timeout.
+		loadProxy().catch( () => undefined );
+	}
 
 	dialog.className = 'jetpack-comments-subscribe';
 	dialog.setAttribute( 'aria-labelledby', TITLE_ID );
+	// A form trip opens the box on its answer, which a live region does not announce on mount.
+	dialog.setAttribute( 'aria-describedby', STATUS_ID );
 	dialog.style.setProperty( '--jetpack-comments-color', color );
 	if ( background ) {
 		dialog.style.setProperty( '--jetpack-comments-background', background );
@@ -210,9 +354,23 @@ export const open = (
 
 	form.insertAdjacentElement( 'afterend', dialog );
 	render(
-		<Prompt dialog={ dialog } config={ config } submit={ submit } emailField={ emailField } />,
+		<Prompt
+			dialog={ dialog }
+			config={ config }
+			submit={ submit }
+			initialWay={ way }
+			knockEmail={ knockEmail }
+			initialState={ trip ? ( trip.outcome ?? 'failed' ) : 'ask' }
+		/>,
 		dialog
 	);
 	dialog.showModal();
-	recordEvent( 'jetpack_comments_subscribe_prompt_shown', { email_field: emailField } );
+
+	if ( trip ) {
+		recordOutcome( 'form', trip.outcome, trip.word );
+	} else {
+		recordEvent( 'jetpack_comments_subscribe_prompt_shown', {
+			email_field: needsEmail( way, knockEmail ),
+		} );
+	}
 };
