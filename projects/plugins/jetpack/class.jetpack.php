@@ -3248,7 +3248,7 @@ p {
 	/**
 	 * Clears the commenter subscription pop-up setting once on self-hosted sites.
 	 *
-	 * The setting used to default on everywhere, so a stored value there was never the owner's choice.
+	 * The setting used to default on everywhere, so a stored value there is almost never the owner's choice.
 	 *
 	 * @since $$next-version$$
 	 */

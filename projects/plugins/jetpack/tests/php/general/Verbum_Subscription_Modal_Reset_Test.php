@@ -20,6 +20,10 @@ class Verbum_Subscription_Modal_Reset_Test extends WP_UnitTestCase {
 		parent::tear_down();
 	}
 
+	public function test_runs_on_jetpack_update() {
+		$this->assertSame( 10, has_action( 'updating_jetpack_version', array( 'Jetpack', 'reset_verbum_subscription_modal_option' ) ) );
+	}
+
 	public function test_self_hosted_clears_stale_value_once() {
 		Status_Cache::set( 'is_woa_site', false );
 		update_option( 'jetpack_verbum_subscription_modal', 1 );
