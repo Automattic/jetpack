@@ -151,19 +151,6 @@ function wpcom_launchpad_get_task_list_definitions() {
 			),
 			'is_enabled_callback' => 'wpcom_launchpad_get_fullscreen_enabled',
 		),
-		'design-first'            => array(
-			'get_title'           => function () {
-				return __( 'Next steps for your site', 'jetpack-mu-wpcom' );
-			},
-			'task_ids'            => array(
-				'setup_blog',
-				'domain_upsell',
-				'plan_completed',
-				'first_post_published',
-				'blog_launched',
-			),
-			'is_enabled_callback' => 'wpcom_launchpad_get_fullscreen_enabled',
-		),
 		'intent-build'            => array(
 			'get_title'           => function () {
 				return __( 'Next steps for your site', 'jetpack-mu-wpcom' );
@@ -421,7 +408,7 @@ add_action( 'init', 'wpcom_register_default_launchpad_checklists', 11 );
  * @return string[] Retired site intents.
  */
 function wpcom_launchpad_get_retired_site_intents() {
-	return array( 'start-writing', 'readymade-template' );
+	return array( 'start-writing', 'readymade-template', 'design-first' );
 }
 
 /**
