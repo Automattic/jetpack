@@ -14,7 +14,6 @@ use Automattic\Jetpack\Connection\Client;
 use Automattic\Jetpack\Redirect;
 use Automattic\Jetpack\Status\Host;
 use Automattic\Jetpack\Status\Request;
-use Automattic\Jetpack\Sync\Functions;
 
 // Disable direct access.
 if ( ! defined( 'ABSPATH' ) ) {
@@ -330,24 +329,6 @@ function jetpack_upgrader_pre_download( $reply ) {
 }
 
 add_filter( 'upgrader_pre_download', 'jetpack_upgrader_pre_download' );
-
-/**
- * Wraps data in a way so that we can distinguish between objects and array and also prevent object recursion.
- *
- * @since 6.1.0
-
- * @deprecated Automattic\Jetpack\Sync\Functions::json_wrap
- *
- * @param mixed $any        Source data to be cleaned up.
- * @param array $seen_nodes Built array of nodes.
- *
- * @return array
- */
-function jetpack_json_wrap( &$any, $seen_nodes = array() ) {
-	_deprecated_function( __METHOD__, 'jetpack-9.5', 'Automattic\Jetpack\Sync\Functions' );
-
-	return Functions::json_wrap( $any, $seen_nodes );
-}
 
 /**
  * Checks if the mime_content_type function is available and return it if so.
