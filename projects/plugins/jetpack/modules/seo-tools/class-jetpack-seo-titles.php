@@ -97,12 +97,13 @@ class Jetpack_SEO_Titles {
 			return $default_title;
 		}
 
-		// If it's a page (the posts page included) or post, check for a meta title override. Also
+		// If it's a page (the posts and Shop pages included) or post, check for a meta title override. Also
 		// check a static front page, where get_post() returns that page. On a latest-posts
 		// homepage it would instead return the first post in the loop, letting the newest
 		// post's SEO title hijack the homepage title.
 		$check_post_meta = 'pages' === $page_type
 			|| 'posts' === $page_type
+			|| Jetpack_SEO_Utils::get_viewed_shop_page()
 			|| ( 'front_page' === $page_type && 'page' === get_option( 'show_on_front' ) );
 
 		if ( $check_post_meta ) {
@@ -139,12 +140,18 @@ class Jetpack_SEO_Titles {
 	/**
 	 * Gets the post whose title applies to the current view.
 	 *
-	 * @return WP_Post|null The viewed posts page, else the global post.
+	 * @return WP_Post|null The viewed posts page or Shop page, else the global post.
 	 */
 	private static function get_title_post() {
 		$posts_page = Jetpack_SEO_Utils::get_viewed_posts_page();
 
-		return $posts_page ? $posts_page : get_post();
+		if ( $posts_page ) {
+			return $posts_page;
+		}
+
+		$shop_page = Jetpack_SEO_Utils::get_viewed_shop_page();
+
+		return $shop_page ? $shop_page : get_post();
 	}
 
 	/**

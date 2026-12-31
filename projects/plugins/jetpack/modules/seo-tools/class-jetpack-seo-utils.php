@@ -63,6 +63,31 @@ class Jetpack_SEO_Utils {
 	}
 
 	/**
+	 * Gets the WooCommerce Shop page, when the shop is being viewed.
+	 *
+	 * WooCommerce serves the shop as the product archive, so get_post() returns the first listed product there.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return WP_Post|null The published Shop page, or null on any other view.
+	 */
+	public static function get_viewed_shop_page() {
+		if ( ! function_exists( 'is_shop' ) || ! function_exists( 'wc_get_page_id' ) ) {
+			return null;
+		}
+
+		// is_shop() is also true for product search results.
+		if ( ! is_shop() || is_search() ) {
+			return null;
+		}
+
+		$page_id = (int) wc_get_page_id( 'shop' );
+		$page    = $page_id > 0 ? get_post( $page_id ) : null;
+
+		return $page instanceof WP_Post && 'publish' === $page->post_status ? $page : null;
+	}
+
+	/**
 	 * Returns front page meta description for current site.
 	 *
 	 * @return string Front page meta description string or empty string.
