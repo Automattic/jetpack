@@ -27,7 +27,7 @@ Projects define build steps in `composer.json`:
 
 ## Jetpack CLI (`jp`)
 
-The `jp` command runs `pnpm jetpack` inside the monorepo Docker container. Install globally: `npm install -g @automattic/jetpack-cli` (this is a global install, safe to run even inside a Jetpack checkout). `jp` commands work from git worktrees — the CLI resolves to the monorepo root automatically.
+The `jp` command runs `pnpm jetpack` inside the monorepo Docker container. Install globally: `npm install -g @automattic/jetpack-cli` (this is a global install, safe to run even inside a Jetpack checkout). `jp` commands work from git worktrees — the CLI resolves to the monorepo root automatically. When documentation elsewhere refers to `jetpack`, you can use the equivalent `jp` command if it's available.
 
 ### Common Commands
 
