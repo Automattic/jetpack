@@ -3,7 +3,7 @@
  */
 import analytics from '@automattic/jetpack-analytics';
 import CheckboxCard, { CheckboxCardGrid } from '@automattic/jetpack-components/checkbox-card';
-import { getAdminUrl, getSiteType, isSimpleSite, isWoASite } from '@automattic/jetpack-script-data';
+import { getAdminUrl, getSiteType, isSimpleSite } from '@automattic/jetpack-script-data';
 import { ToggleControl } from '@wordpress/components';
 import { useCallback, useEffect, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
@@ -64,7 +64,6 @@ const ACTION_BAR_SUPPORT_URL = 'https://wordpress.com/support/action-bar/';
 
 /**
  * Whether the post-comment subscription modal setting applies to this site.
- * Only Simple and WoA read `jetpack_verbum_subscription_modal`; self-hosted sites do not.
  *
  * @param {NewsletterSettings} data - Current newsletter settings payload.
  * @return {boolean} True when the post-comment modal toggle should be shown.
@@ -73,7 +72,7 @@ export function shouldShowCommentModalSetting( data: NewsletterSettings ): boole
 	if ( isSimpleSite() ) {
 		return data.enable_verbum_commenting !== false;
 	}
-	return isWoASite() && Boolean( data.comments );
+	return Boolean( data.comments );
 }
 
 interface SubscriptionsSectionProps {
