@@ -10,6 +10,8 @@ import {
 	readCookie,
 	shouldOpen,
 	SUBSCRIBE_PROMPT_COOKIE,
+	takeTripMarker,
+	TRIP_FLAG,
 	tripResult,
 	withoutTrip,
 	type SubscribeWay,
@@ -56,9 +58,11 @@ if (
 	const way = config ? pickWay( config, isLoggedIn ) : null;
 	// The navigation entry keeps the address the page loaded with, after another script strips `blogsub` from it.
 	const address = performance.getEntriesByType( 'navigation' )[ 0 ]?.name ?? location.href;
-	let trip = config ? tripResult( address, location.hash, config ) : null;
+	const flagged = new URL( address ).searchParams.has( TRIP_FLAG );
+	const marker = flagged ? takeTripMarker() : null;
+	let trip = config ? tripResult( address, location.hash, config, marker ) : null;
 
-	if ( trip && config ) {
+	if ( flagged && config ) {
 		history.replaceState( history.state, '', withoutTrip( location.href, config ) );
 	}
 

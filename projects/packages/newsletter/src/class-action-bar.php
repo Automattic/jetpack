@@ -138,6 +138,11 @@ class Action_Bar {
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Status flag set by the subscribe.wordpress.com redirect.
 		$blogsub = isset( $_GET['blogsub'] ) ? sanitize_key( wp_unslash( $_GET['blogsub'] ) ) : '';
+		// The comments subscribe box shows the result of its own form trip.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only flag set by the comments subscribe box.
+		if ( isset( $_GET['jetpack_comments_subscribe'] ) ) {
+			$blogsub = '';
+		}
 		switch ( $blogsub ) {
 			case 'confirming':
 				$status_subscribed = true;
