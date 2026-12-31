@@ -262,26 +262,34 @@ class Coming_Soon_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
-	 * The page is described by an empty query, not the requested page.
+	 * The rendered page describes the site's front page, whatever address was requested and
+	 * whether or not the site has a static front page.
 	 */
-	public function test_reset_main_query_drops_the_requested_page() {
-		global $wp_query;
-
+	public function test_page_is_rendered_as_the_front_page() {
 		$post_id = wp_insert_post(
 			array(
-				'post_title'  => 'Hidden title',
-				'post_status' => 'publish',
+				'post_title'     => 'Zebra',
+				'post_status'    => 'publish',
+				'comment_status' => 'open', // Adds the post's comments feed link to the head.
 			)
 		);
-		$wp_query->init();
-		$wp_query->query( array( 'p' => $post_id ) );
-		$this->assertTrue( $wp_query->is_singular() );
+		update_option( 'show_on_front', 'page' );
+		$GLOBALS['wp_query']->init();
+		$GLOBALS['wp_query']->query( array( 'p' => $post_id ) );
+		// There is no database to query, so the post is put in the results by hand.
+		$GLOBALS['wp_query']->posts      = array( get_post( $post_id ) );
+		$GLOBALS['wp_query']->post_count = 1;
+		$GLOBALS['wp_the_query']         = $GLOBALS['wp_query']; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		the_post();
+		$this->assertTrue( is_singular() );
 
-		reset_main_query();
+		ob_start();
+		render_fallback_coming_soon_page();
+		$html = ob_get_clean();
 
-		$this->assertFalse( $GLOBALS['wp_query']->is_singular() );
-		$this->assertNull( get_queried_object() );
-		$this->assertNull( $GLOBALS['post'] );
+		$this->assertStringContainsString( 'wpcom-coming-soon-body', $html );
+		$this->assertStringNotContainsStringIgnoringCase( 'zebra', $html );
+		$this->assertTrue( is_front_page() );
 	}
 
 	/**
