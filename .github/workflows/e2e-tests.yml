@@ -348,7 +348,10 @@ jobs:
           S3_ROOT: ${{ secrets.A8C_TEST_REPORTS_S3_ROOT }}
         run: |
           # One report per matrix job, each named with the run's timestamp.
-          find test-output -name 'ctrf-report-*.json' -type f -exec aws s3 cp {} "$S3_ROOT/reports/ctrf/jetpack/" \;
+          # Flatten them so a single `aws` call can upload them all in parallel.
+          mkdir ctrf-reports
+          find test-output -name 'ctrf-report-*.json' -type f -exec mv {} ctrf-reports/ \;
+          aws s3 cp ctrf-reports "$S3_ROOT/reports/ctrf/jetpack/" --recursive
 
   slack-notification:
     name: "Slack notification"
