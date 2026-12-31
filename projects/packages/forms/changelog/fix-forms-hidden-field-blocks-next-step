@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Multistep forms: Let visitors go to the next step when a required field in the current step is hidden by conditional logic.

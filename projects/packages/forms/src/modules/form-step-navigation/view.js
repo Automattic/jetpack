@@ -3,6 +3,7 @@ import {
 	store,
 	withSyncEvent as originalWithSyncEvent,
 } from '@wordpress/interactivity';
+import { isFieldHiddenByLogic } from '../form/conditional-visibility.js';
 import { focusNextInput } from '../form/shared.ts';
 
 const NAMESPACE = 'jetpack/form';
@@ -39,7 +40,8 @@ const { state } = store( NAMESPACE, {
 			} );
 
 			return stepFields.some( field => {
-				return field.error !== 'yes';
+				// An error on a field the visitor can't see would block the step without a message.
+				return field.error !== 'yes' && ! isFieldHiddenByLogic( context, field.id );
 			} );
 		},
 	},

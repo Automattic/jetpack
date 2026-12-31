@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Forms: Let visitors go to the next step of a multistep form when a required field in the current step is hidden by conditional logic.
