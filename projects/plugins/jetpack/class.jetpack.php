@@ -146,24 +146,6 @@ class Jetpack {
 	);
 
 	/**
-	 * Map of roles we care about, and their corresponding minimum capabilities.
-	 *
-	 * @deprecated 7.6 Use Automattic\Jetpack\Roles::$capability_translations instead.
-	 *
-	 * @access public
-	 * @static
-	 *
-	 * @var array
-	 */
-	public static $capability_translations = array(
-		'administrator' => 'manage_options',
-		'editor'        => 'edit_others_posts',
-		'author'        => 'publish_posts',
-		'contributor'   => 'edit_posts',
-		'subscriber'    => 'read',
-	);
-
-	/**
 	 * Map of modules that have conflicts with plugins and should not be auto-activated
 	 * if the plugins are active.  Used by filter_default_modules
 	 *
