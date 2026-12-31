@@ -82,6 +82,7 @@ function TrafficChartInner( { chartType, interval }: TrafficChartInnerProps ) {
 		csvIsError,
 		csvIsPlaceholderData,
 		timezone,
+		cutoffDate,
 		refetch,
 	} = useTrafficChart( reportParams, period );
 	const groupLabel = __( 'Traffic metric', 'jetpack-premium-analytics-pkg' );
@@ -143,6 +144,7 @@ function TrafficChartInner( { chartType, interval }: TrafficChartInnerProps ) {
 					chartType={ chartType }
 					groupLabel={ groupLabel }
 					tickResolution={ period }
+					cutoffDate={ cutoffDate }
 					onDatumClick={ openBucket }
 					previousPeriodShown={ previousPeriodShown }
 					onPreviousPeriodShownChange={ setPreviousPeriodShown }

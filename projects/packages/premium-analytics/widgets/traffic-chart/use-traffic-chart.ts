@@ -78,6 +78,8 @@ export interface TrafficChartState {
 	csvIsError: boolean;
 	csvIsPlaceholderData: boolean;
 	timezone: string;
+	/** The first day of the plan's history window, when the range starts before it. */
+	cutoffDate?: Date;
 	refetch: () => void;
 }
 
@@ -103,15 +105,18 @@ export default function useTrafficChart(
 ): TrafficChartState {
 	// The API refuses days before the plan's history window, so the request starts there and drops the
 	// comparison, which is older still; the chart pads the earlier periods back as gaps.
-	const rangeStart = parseSiteDateTime( pickedParams.from );
-	const historyStart = getHistoryLockStart( rangeStart );
+	const rangeStart = useMemo( () => parseSiteDateTime( pickedParams.from ), [ pickedParams.from ] );
+	const historyStartTime = getHistoryLockStart( rangeStart )?.getTime();
+	const historyStart = useMemo(
+		() => ( historyStartTime === undefined ? undefined : new Date( historyStartTime ) ),
+		[ historyStartTime ]
+	);
 	const reportParams = useMemo(
 		() =>
 			historyStart
 				? withoutComparison( { ...pickedParams, from: dateToISOStringWithLocalTZ( historyStart ) } )
 				: pickedParams,
-		// eslint-disable-next-line react-hooks/exhaustive-deps -- the day, not the Date instance.
-		[ pickedParams, historyStart?.getTime() ]
+		[ pickedParams, historyStart ]
 	);
 	const isHourly = period === 'hour';
 	const hasDailyTotals = isHourly && coversWholeDays( reportParams );
@@ -154,8 +159,7 @@ export default function useTrafficChart(
 						vvZone
 					)
 				: ( viewsVisitors.primary.data as StatsVisitsResponse | undefined ),
-		// eslint-disable-next-line react-hooks/exhaustive-deps -- the day, not the Date instance.
-		[ viewsVisitors.primary.data, historyStart?.getTime(), period, vvZone ]
+		[ viewsVisitors.primary.data, historyStart, rangeStart, period, vvZone ]
 	);
 	const vvComparison = viewsVisitors.comparison.data as StatsVisitsResponse | undefined;
 	const vvHasComparison = viewsVisitors.hasComparison;
@@ -170,8 +174,7 @@ export default function useTrafficChart(
 						lcZone
 					)
 				: ( likesComments.primary.data as StatsVisitsResponse | undefined ),
-		// eslint-disable-next-line react-hooks/exhaustive-deps -- the day, not the Date instance.
-		[ likesComments.primary.data, historyStart?.getTime(), period, isHourly, lcZone ]
+		[ likesComments.primary.data, historyStart, rangeStart, period, isHourly, lcZone ]
 	);
 	const lcComparison = likesComments.comparison.data as StatsVisitsResponse | undefined;
 	const lcHasComparison = likesComments.hasComparison;
@@ -289,6 +292,7 @@ export default function useTrafficChart(
 			viewsVisitors.primary.isPlaceholderData ||
 			( ! isHourly && likesComments.primary.isPlaceholderData ),
 		timezone: vvZone,
+		cutoffDate: historyStart,
 		refetch,
 	};
 }

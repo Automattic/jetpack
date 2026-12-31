@@ -1,4 +1,4 @@
 Significance: patch
 Type: changed
 
-Dashboard: Start the traffic chart's request at the plan's history window, drawing the earlier periods as gaps.
+Dashboard: Start the traffic chart's request at the plan's history window, shading the earlier periods behind a cutoff line.
