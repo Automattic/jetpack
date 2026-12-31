@@ -1263,6 +1263,7 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 	 *
 	 * @param string|null $blog_sub Token blog_sub status, or null for no subscription.
 	 * @param bool        $expected Whether the blog option should be drawn.
+	 * @dataProvider comment_form_blog_option_provider
 	 */
 	#[DataProvider( 'comment_form_blog_option_provider' )]
 	public function test_comment_form_blog_option_for_subscription_status( $blog_sub, $expected ) {
