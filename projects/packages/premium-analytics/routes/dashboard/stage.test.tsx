@@ -213,10 +213,12 @@ jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 	canSendFeedback: () => mockCanSendFeedback,
 	StatsOptionsMenu: ( {
 		isSiteConnected,
+		isCustomizing,
 		onCustomize,
 		tabs,
 	}: {
 		isSiteConnected?: boolean;
+		isCustomizing?: boolean;
 		onCustomize?: () => void;
 		tabs?: typeof mockMenuTabs;
 	} ) => {
@@ -224,7 +226,7 @@ jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 		mockMenuConnected = isSiteConnected;
 
 		return (
-			<div data-testid="stats-options-menu">
+			<div data-testid="stats-options-menu" data-customizing={ isCustomizing }>
 				{ onCustomize && (
 					<button type="button" onClick={ onCustomize }>
 						Customize
@@ -1613,10 +1615,13 @@ describe( 'Dashboard customizing', () => {
 
 		expect( within( menu ).queryByRole( 'button', { name: 'Customize' } ) ).not.toBeInTheDocument();
 		expect( screen.getByRole( 'button', { name: 'Done' } ) ).toBeInTheDocument();
+		// The menu leaves Turn off AI tab out while customizing.
+		expect( menu ).toHaveAttribute( 'data-customizing', 'true' );
 
 		await userEvent.click( screen.getByRole( 'button', { name: 'Done' } ) );
 
 		expect( within( menu ).getByRole( 'button', { name: 'Customize' } ) ).toBeInTheDocument();
+		expect( menu ).toHaveAttribute( 'data-customizing', 'false' );
 	} );
 
 	it( "offers Reset to default beside the dashboard's own actions while customizing", async () => {
