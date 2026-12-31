@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Brute Force Protection: Prevent a fatal error on PHP 8 when code calls the deprecated allow list methods.

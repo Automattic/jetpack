@@ -267,4 +267,35 @@ class BruteForceProtectionTest extends WorDBless\BaseTestCase {
 
 		delete_option( 'jetpack_waf_ip_allow_list' );
 	}
+
+	/**
+	 * Test that the deprecated static methods still return their replacement's result.
+	 *
+	 * @backupGlobals enabled
+	 * @dataProvider deprecated_allow_list_methods_data_provider
+	 *
+	 * @param string $method Deprecated method name.
+	 * @param array  $args   Arguments to call it with.
+	 */
+	#[BackupGlobals( true )]
+	#[DataProvider( 'deprecated_allow_list_methods_data_provider' )]
+	public function test_deprecated_allow_list_methods_still_work( $method, $args ) {
+		$_SERVER['REMOTE_ADDR'] = '1.1.1.1';
+		update_option( 'jetpack_waf_ip_allow_list', '1.1.1.1' );
+		add_filter( 'deprecated_function_trigger_error', '__return_false' );
+
+		$result = call_user_func_array( array( Brute_Force_Protection::class, $method ), $args );
+
+		remove_filter( 'deprecated_function_trigger_error', '__return_false' );
+		delete_option( 'jetpack_waf_ip_allow_list' );
+
+		$this->assertTrue( $result );
+	}
+
+	public static function deprecated_allow_list_methods_data_provider(): array {
+		return array(
+			'ip_is_whitelisted'         => array( 'ip_is_whitelisted', array( '1.1.1.1' ) ),
+			'is_current_ip_whitelisted' => array( 'is_current_ip_whitelisted', array() ),
+		);
+	}
 }
