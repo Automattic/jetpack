@@ -13,7 +13,7 @@ describe( 'AiFeaturesNote', () => {
 		],
 		[
 			'both-billing',
-			"Both are included in paid Jetpack Search plans. AI responses from either count toward your plan's monthly search request limit, along with regular searches.",
+			"Both are included in paid Jetpack Search plans. AI responses from either count toward your plan's monthly search requests, along with regular searches.",
 		],
 	] )( 'shows only the %s copy', ( feature, text ) => {
 		render( <AiFeaturesNote feature={ feature } /> );

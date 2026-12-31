@@ -13,7 +13,7 @@ export default function AiFeaturesNote( { feature } ) {
 	if ( feature === 'both-billing' ) {
 		// translators: "Both" means Site Chat and AI Answers.
 		text = __(
-			"Both are included in paid Jetpack Search plans. AI responses from either count toward your plan's monthly search request limit, along with regular searches.",
+			"Both are included in paid Jetpack Search plans. AI responses from either count toward your plan's monthly search requests, along with regular searches.",
 			'jetpack-search-pkg'
 		);
 	} else if ( feature === 'ai-answers-billing' ) {
