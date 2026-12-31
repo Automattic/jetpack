@@ -778,9 +778,8 @@ class Jetpack_Subscriptions {
 		}
 
 		require_once __DIR__ . '/memberships/class-jetpack-memberships.php';
-		$is_known_subscriber = Jetpack_Memberships::is_current_user_subscribed() || Jetpack_Memberships::user_is_pending_subscriber();
 
-		if ( 1 === (int) get_option( 'stb_enabled', 1 ) && ! $is_known_subscriber ) {
+		if ( 1 === (int) get_option( 'stb_enabled', 1 ) && ! Jetpack_Memberships::is_current_user_subscribed() && ! Jetpack_Memberships::user_is_pending_subscriber() ) {
 			// Subscribe to blog checkbox.
 			$str          .= '<p class="comment-subscription-form"><input type="checkbox" name="subscribe_blog" id="subscribe_blog" value="subscribe" style="width: auto; -moz-appearance: checkbox; -webkit-appearance: checkbox;"' . $blog_checked . ' /> ';
 			$blog_sub_text = __( 'Notify me of new posts by email.', 'jetpack' );
