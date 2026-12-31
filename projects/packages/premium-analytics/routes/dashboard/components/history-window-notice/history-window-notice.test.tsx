@@ -83,6 +83,31 @@ describe( 'HistoryWindowNotice', () => {
 		expect( screen.queryByText( COPY ) ).not.toBeInTheDocument();
 	} );
 
+	it( 'explains a comparison before the window without offering the last 30 days', () => {
+		givenHistoryWindow( '2026-01-10' );
+
+		expect( historyWindowNoticeHoldsUpgrade( INSIDE_WINDOW, BEFORE_WINDOW ) ).toBe( true );
+
+		render(
+			<HistoryWindowNotice
+				from={ INSIDE_WINDOW }
+				compareFrom={ BEFORE_WINDOW }
+				onViewRecent={ jest.fn() }
+			/>
+		);
+
+		expect(
+			screen.getByText(
+				'Free plans include the last 30 days of traffic, so comparisons with earlier periods are hidden. Upgrade to Jetpack Stats for full history.'
+			)
+		).toBeInTheDocument();
+		expect( screen.getByRole( 'link', { name: 'Upgrade' } ) ).toBeInTheDocument();
+		expect( screen.queryByRole( 'button', { name: 'View last 30 days' } ) ).not.toBeInTheDocument();
+		expect( recordEvent ).toHaveBeenCalledWith( 'jetpack_premium_analytics_history_banner_view', {
+			reason: 'comparison',
+		} );
+	} );
+
 	it( 'holds the upgrade prompt while it applies, and for the rest of the load once shown', () => {
 		givenHistoryWindow( '2026-01-10' );
 
@@ -124,14 +149,17 @@ describe( 'HistoryWindowNotice', () => {
 	);
 
 	it.each( [
-		[ 'a range inside the window', '2026-01-01', BEFORE_WINDOW ],
-		[ 'full history', null, BEFORE_WINDOW ],
-	] )( 'shows nothing for %s', ( _, earliestDate, from ) => {
+		[ 'a range inside the window', '2026-01-01', BEFORE_WINDOW, undefined ],
+		[ 'a comparison inside the window', '2026-01-01', INSIDE_WINDOW, BEFORE_WINDOW ],
+		[ 'full history', null, BEFORE_WINDOW, BEFORE_WINDOW ],
+	] )( 'shows nothing for %s', ( _, earliestDate, from, compareFrom ) => {
 		givenHistoryWindow( earliestDate );
 
-		render( <HistoryWindowNotice from={ from } onViewRecent={ jest.fn() } /> );
+		render(
+			<HistoryWindowNotice from={ from } compareFrom={ compareFrom } onViewRecent={ jest.fn() } />
+		);
 
-		expect( screen.queryByText( COPY ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'link', { name: 'Upgrade' } ) ).not.toBeInTheDocument();
 		expect( recordEvent ).not.toHaveBeenCalled();
 	} );
 } );

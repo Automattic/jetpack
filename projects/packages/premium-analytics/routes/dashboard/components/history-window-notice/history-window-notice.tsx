@@ -27,19 +27,44 @@ export function resetHistoryWindowNoticeForTesting() {
 	viewedThisLoad = false;
 }
 
+type HistoryWindowReason = 'range' | 'comparison';
+
+/**
+ * What reaches before the plan's history window: the range, or only its comparison.
+ *
+ * @param from        - The applied range's first day.
+ * @param compareFrom - The applied comparison's first day, when one is on.
+ * @return The reason, or undefined when both are inside the window.
+ */
+function getHistoryWindowReason(
+	from: Date | undefined,
+	compareFrom: Date | undefined
+): HistoryWindowReason | undefined {
+	if ( getHistoryLockStart( from ) ) {
+		return 'range';
+	}
+	return compareFrom && getHistoryLockStart( compareFrom ) ? 'comparison' : undefined;
+}
+
 /**
  * Whether the notice holds the page's upgrade prompt: while it applies, and for the rest of the load once it has shown.
  *
- * @param from - The applied range's first day.
+ * @param from        - The applied range's first day.
+ * @param compareFrom - The applied comparison's first day, when one is on.
  * @return True while the free-site upgrade notice should stay out of its way.
  */
-export function historyWindowNoticeHoldsUpgrade( from: Date | undefined ): boolean {
-	return viewedThisLoad || !! getHistoryLockStart( from );
+export function historyWindowNoticeHoldsUpgrade(
+	from: Date | undefined,
+	compareFrom?: Date
+): boolean {
+	return viewedThisLoad || !! getHistoryWindowReason( from, compareFrom );
 }
 
 type HistoryWindowNoticeProps = {
 	/** The applied range's first day. */
 	from: Date | undefined;
+	/** The applied comparison's first day, when one is on. */
+	compareFrom?: Date;
 	/** Moves the page to the last 30 days. */
 	onViewRecent: () => void;
 };
@@ -49,18 +74,21 @@ type HistoryWindowNoticeProps = {
  *
  * @param props              - Component props.
  * @param props.from         - The applied range's first day.
+ * @param props.compareFrom  - The applied comparison's first day, when one is on.
  * @param props.onViewRecent - Moves the page to the last 30 days.
  * @return The notice, or null inside the window or once dismissed.
  */
 export function HistoryWindowNotice( {
 	from,
+	compareFrom,
 	onViewRecent,
 }: HistoryWindowNoticeProps ): JSX.Element | null {
 	const [ dismissed, setDismissed ] = useState( dismissedThisLoad );
 	const trackEvent = useTrackEvent();
 	const upgradeLink = useStatsUpgradeLinkProps( 'jetpack-premium-analytics-history-banner' );
 
-	const isVisible = ! dismissed && !! getHistoryLockStart( from );
+	const reason = getHistoryWindowReason( from, compareFrom );
+	const isVisible = ! dismissed && !! reason;
 	const rootRef = useRef< HTMLDivElement >( null );
 
 	// Both actions unmount the notice under the focused control, so the surrounding
@@ -81,8 +109,8 @@ export function HistoryWindowNotice( {
 		}
 
 		viewedThisLoad = true;
-		trackEvent( 'jetpack_premium_analytics_history_banner_view' );
-	}, [ isVisible, trackEvent ] );
+		trackEvent( 'jetpack_premium_analytics_history_banner_view', { reason } );
+	}, [ isVisible, reason, trackEvent ] );
 
 	const dismiss = useCallback( () => {
 		keepFocusNearby();
@@ -110,10 +138,15 @@ export function HistoryWindowNotice( {
 	return (
 		<Notice.Root ref={ rootRef } intent="info" className={ styles.notice }>
 			<Notice.Description>
-				{ __(
-					'Free plans include the last 30 days of traffic. Upgrade to Jetpack Stats for full history.',
-					'jetpack-premium-analytics-pkg'
-				) }
+				{ reason === 'comparison'
+					? __(
+							'Free plans include the last 30 days of traffic, so comparisons with earlier periods are hidden. Upgrade to Jetpack Stats for full history.',
+							'jetpack-premium-analytics-pkg'
+						)
+					: __(
+							'Free plans include the last 30 days of traffic. Upgrade to Jetpack Stats for full history.',
+							'jetpack-premium-analytics-pkg'
+						) }
 			</Notice.Description>
 			<Notice.Actions>
 				{ upgradeLink && (
@@ -125,9 +158,11 @@ export function HistoryWindowNotice( {
 						{ __( 'Upgrade', 'jetpack-premium-analytics-pkg' ) }
 					</Notice.ActionButtonLink>
 				) }
-				<Notice.ActionButton variant="minimal" onClick={ viewRecent }>
-					{ __( 'View last 30 days', 'jetpack-premium-analytics-pkg' ) }
-				</Notice.ActionButton>
+				{ reason === 'range' && (
+					<Notice.ActionButton variant="minimal" onClick={ viewRecent }>
+						{ __( 'View last 30 days', 'jetpack-premium-analytics-pkg' ) }
+					</Notice.ActionButton>
+				) }
 			</Notice.Actions>
 			<Notice.CloseIconButton
 				label={ __( 'Dismiss', 'jetpack-premium-analytics-pkg' ) }

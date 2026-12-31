@@ -433,6 +433,10 @@ function Dashboard(): JSX.Element {
 		rememberOnApply();
 	}, [ applyDateRange, trackedOnApply, rememberOnApply ] );
 
+	const appliedCompareFrom = offersComparison
+		? dateFilters.appliedComparisonRange?.from
+		: undefined;
+
 	// Through the picker's handlers, so it is tracked and remembered like a pick.
 	// `commit()` reads what `onChange` staged in the same tick, so this lands as one navigation.
 	const viewRecentDays = useCallback( () => {
@@ -689,7 +693,10 @@ function Dashboard(): JSX.Element {
 															<DashboardNotices
 																withoutFreeSiteUpgrade={
 																	section.slug === HISTORY_WINDOW_SECTION &&
-																	historyWindowNoticeHoldsUpgrade( dateFilters.appliedRange.from )
+																	historyWindowNoticeHoldsUpgrade(
+																		dateFilters.appliedRange.from,
+																		appliedCompareFrom
+																	)
 																}
 															/>
 														) }
@@ -721,6 +728,7 @@ function Dashboard(): JSX.Element {
 														{ ! editMode && section.slug === HISTORY_WINDOW_SECTION && (
 															<HistoryWindowNotice
 																from={ dateFilters.appliedRange.from }
+																compareFrom={ appliedCompareFrom }
 																onViewRecent={ viewRecentDays }
 															/>
 														) }
