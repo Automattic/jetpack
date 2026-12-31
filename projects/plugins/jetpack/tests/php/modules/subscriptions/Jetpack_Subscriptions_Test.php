@@ -1250,6 +1250,46 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		$this->assertSame( $expected, $actual );
 	}
 
+	public static function comment_form_blog_option_provider() {
+		return array(
+			'unsubscribed' => array( null, true ),
+			'pending'      => array( 'pending', false ),
+			'active'       => array( 'active', false ),
+		);
+	}
+
+	/**
+	 * The comment form hides the blog subscribe option from known subscribers and keeps the comments option.
+	 *
+	 * @param string|null $blog_sub Token blog_sub status, or null for no subscription.
+	 * @param bool        $expected Whether the blog option should be drawn.
+	 * @dataProvider comment_form_blog_option_provider
+	 */
+	#[DataProvider( 'comment_form_blog_option_provider' )]
+	public function test_comment_form_blog_option_for_subscription_status( $blog_sub, $expected ) {
+		global $post;
+		$post = get_post( $this->factory->post->create() );
+
+		$service          = new class() extends Jetpack_Token_Subscription_Service {
+			public $payload = array();
+
+			public function get_token_payload() {
+				return $this->payload;
+			}
+		};
+		$service->payload = null === $blog_sub ? array() : array( 'blog_sub' => $blog_sub );
+		$inject_service   = static function () use ( $service ) {
+			return $service;
+		};
+		add_filter( 'earn_premium_content_subscription_service', $inject_service, PHP_INT_MAX );
+
+		$html = Jetpack_Subscriptions::init()->comment_subscribe_init( '' );
+		remove_filter( 'earn_premium_content_subscription_service', $inject_service, PHP_INT_MAX );
+
+		$this->assertSame( $expected, str_contains( $html, 'name="subscribe_blog"' ) );
+		$this->assertStringContainsString( 'name="subscribe_comments"', $html );
+	}
+
 	/**
 	 * Tests for regression from https://github.com/Automattic/jetpack/commit/e2c3b99c39047a15de02ca82f23893185916e2d9
 	 *
