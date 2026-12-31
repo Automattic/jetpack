@@ -41,6 +41,6 @@ describe( 'disableDashboard', () => {
 	] )( 'rejects a 200 that leaves the setting %s', async ( _label, echo ) => {
 		mockApiFetch.mockResolvedValue( echo );
 
-		await expect( disableDashboard() ).rejects.toThrow( 'did not switch' );
+		await expect( disableDashboard() ).rejects.toThrow( 'did not turn' );
 	} );
 } );

@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Launchpad: Stop showing the "Select a design" task, and link "Select a design" to the Themes page, since its Calypso flow was removed.

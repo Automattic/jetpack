@@ -66,6 +66,10 @@ class Threat_Count {
 	 * @return int|null Null when no status has been stored yet.
 	 */
 	public static function get_cached() {
+		if ( Dashboard::is_scan_upgrade_only() ) {
+			return null;
+		}
+
 		try {
 			$status = Status::get_cached_status();
 		} catch ( \Throwable $e ) {
@@ -83,7 +87,7 @@ class Threat_Count {
 	 * @return void
 	 */
 	public static function register_menu_badge() {
-		if ( ! Dashboard::can_manage() || ! self::should_notify_threats() ) {
+		if ( ! Dashboard::can_manage_scan() || ! self::should_notify_threats() ) {
 			return;
 		}
 
@@ -114,7 +118,7 @@ class Threat_Count {
 	 * @return void
 	 */
 	public static function maybe_enqueue_refresh() {
-		if ( ( ! is_admin() && ! is_admin_bar_showing() ) || ! Dashboard::can_manage() || ! self::should_notify_threats() || ! self::needs_refresh() ) {
+		if ( ( ! is_admin() && ! is_admin_bar_showing() ) || ! Dashboard::can_manage_scan() || ! self::should_notify_threats() || ! self::needs_refresh() ) {
 			return;
 		}
 
@@ -157,7 +161,7 @@ class Threat_Count {
 			array(
 				'methods'             => \WP_REST_Server::READABLE,
 				'callback'            => array( __CLASS__, 'get_fresh_count' ),
-				'permission_callback' => array( Dashboard::class, 'can_manage' ),
+				'permission_callback' => array( Dashboard::class, 'can_manage_scan' ),
 			)
 		);
 	}

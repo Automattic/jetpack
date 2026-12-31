@@ -2,6 +2,7 @@
  * The browser side of the checkpoint: the popup, the passport, and what the site answers about an email.
  */
 
+import { readCookie } from './subscribe-prompt';
 import type { CheckpointResult, ConnectUrl, Passport } from './types';
 
 /**
@@ -180,10 +181,7 @@ export const readPassport = (): Passport | null => {
 		return null;
 	}
 
-	const raw = document.cookie
-		.split( '; ' )
-		.find( row => row.startsWith( `${ name }=` ) )
-		?.slice( name.length + 1 );
+	const raw = readCookie( name, document.cookie );
 
 	if ( ! raw ) {
 		return null;

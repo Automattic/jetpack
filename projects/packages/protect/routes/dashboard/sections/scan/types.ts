@@ -28,11 +28,13 @@ export type ScanThreat = Omit< Threat, 'extension' | 'severity' > & {
 
 export type ScanState = {
 	hasPlan: boolean;
+	/** Background scans continue, but the host only offers self-serve Scan with an upgrade. */
+	upgradeOnly?: boolean;
 	/** False when the host doesn't let the site ignore threats. */
 	canIgnore?: boolean;
 	/** Whether the user may see the site's code; false under DISALLOW_FILE_EDIT or DISALLOW_FILE_MODS. */
 	canViewFiles?: boolean;
-	/** Where to set Scan's server credentials with a plan, or to buy Scan without one; empty when credentials aren't needed. */
+	/** Where to set Scan's server credentials with a plan, or to buy Scan without one; empty when credentials aren't needed or the site can't buy a plan. */
 	url: string;
 	/** False where the host lets Scan auto-fix threats without server credentials. Only with a plan. */
 	needsCredentials?: boolean;
@@ -42,7 +44,7 @@ export type ScanState = {
 	upsellVariant?: number;
 	/** Whether a filter chose `upsellVariant`, so it's shown without rotating. */
 	upsellVariantForced?: boolean;
-	error: boolean;
+	error?: boolean;
 	/** False when the site owner turned off the free daily vulnerability check. */
 	checksEnabled?: boolean;
 	scanning?: boolean;

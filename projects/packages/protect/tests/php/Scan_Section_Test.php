@@ -62,6 +62,8 @@ class Scan_Section_Test extends BaseTestCase {
 		remove_all_filters( 'map_meta_cap' );
 		remove_all_filters( 'pre_http_request' );
 		wp_set_current_user( 0 );
+		remove_all_filters( 'jetpack_protect_dashboard_scan_upgrade_only' );
+		remove_all_filters( 'jetpack_feature_upgrade' );
 		remove_all_filters( 'jetpack_protect_dashboard_scan_upsell_variant' );
 		remove_all_filters( 'jetpack_protect_threat_ignoring_enabled' );
 		remove_all_actions( 'rest_api_init' );
@@ -94,6 +96,21 @@ class Scan_Section_Test extends BaseTestCase {
 			$reflection->setAccessible( true );
 		}
 		return $reflection->invoke( null, ...$args );
+	}
+
+	public function test_upgrade_only_replaces_a_cached_report_with_the_host_upgrade_link() {
+		update_option( Scan_Status::OPTION_NAME, maybe_serialize( (object) array( 'state' => 'idle' ) ) );
+		add_filter( 'jetpack_protect_dashboard_scan_upgrade_only', '__return_true' );
+		add_filter( 'jetpack_feature_upgrade', static fn() => array( 'url' => 'https://example.com/upgrade' ) );
+
+		$this->assertSame(
+			array(
+				'hasPlan'     => false,
+				'upgradeOnly' => true,
+				'url'         => 'https://example.com/upgrade',
+			),
+			( new Scan() )->get_state()
+		);
 	}
 
 	/**

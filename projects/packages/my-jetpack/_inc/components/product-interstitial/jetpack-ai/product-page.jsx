@@ -15,6 +15,7 @@ import { useCallback, useState, useEffect } from 'react';
  */
 import { MyJetpackRoutes } from '../../../constants';
 import useProduct from '../../../data/products/use-product';
+import { useIsAiOff } from '../../../data/use-ai-usage';
 import useAdminShellScreenReturn from '../../../hooks/use-admin-shell-screen-return';
 import useAnalytics from '../../../hooks/use-analytics';
 import { useGoBack } from '../../../hooks/use-go-back';
@@ -40,6 +41,7 @@ export default function () {
 	const { description, aiAssistantFeature } = detail;
 	const [ showNotice, setShowNotice ] = useState( false );
 	const { isRegistered } = useMyJetpackConnection();
+	const isAiOff = useIsAiOff();
 
 	const videoTitleContentGeneration = __(
 		'Generate and edit content faster with Jetpack AI',
@@ -86,8 +88,9 @@ export default function () {
 
 	const ctaURL = 'post-new.php?use_ai_block=1&_wpnonce=' + window?.jetpackAi?.nonce;
 
-	const showRenewalNotice = isOverLimit && hasPaidTier;
-	const showUpgradeNotice = isOverLimit && isFree;
+	// Usage stays hidden while AI is off, as in the header menu and the AI Hub.
+	const showRenewalNotice = ! isAiOff && isOverLimit && hasPaidTier;
+	const showUpgradeNotice = ! isAiOff && isOverLimit && isFree;
 
 	const currentTierLimit = currentTier?.limit || 0;
 	const currentUsage = usage?.requestsCount || 0;
@@ -256,52 +259,55 @@ export default function () {
 								</Button>
 							) }
 						</div>
-						<div className={ styles[ 'product-interstitial__hero-side' ] }>
-							{ showCurrentUsage && (
-								<Card className={ styles[ 'stats-card' ] }>
-									<AiIcon />
-									<div>
-										<div className={ styles[ 'product-interstitial__stats-card-text' ] }>
-											{ tierPlansEnabled ? currentRemainingLabel : currentUsageLabel }
+						{ ! isAiOff && (
+							<div className={ styles[ 'product-interstitial__hero-side' ] }>
+								{ showCurrentUsage && (
+									<Card className={ styles[ 'stats-card' ] }>
+										<AiIcon />
+										<div>
+											<div className={ styles[ 'product-interstitial__stats-card-text' ] }>
+												{ tierPlansEnabled ? currentRemainingLabel : currentUsageLabel }
+											</div>
+											<div className={ styles[ 'product-interstitial__stats-card-value' ] }>
+												{ requestCardNumber }
+											</div>
 										</div>
-										<div className={ styles[ 'product-interstitial__stats-card-value' ] }>
-											{ requestCardNumber }
+									</Card>
+								) }
+								{ showAllTimeUsage && (
+									<Card className={ styles[ 'stats-card' ] }>
+										<Icon icon={ check } className={ styles[ 'stats-card-icon-check' ] } />
+										<div>
+											<div className={ styles[ 'product-interstitial__stats-card-text' ] }>
+												{ __( 'All-time requests used', 'jetpack-my-jetpack' ) }
+											</div>
+											<div className={ styles[ 'product-interstitial__stats-card-value' ] }>
+												{ allTimeRequests }
+											</div>
 										</div>
-									</div>
-								</Card>
-							) }
-							{ showAllTimeUsage && (
-								<Card className={ styles[ 'stats-card' ] }>
-									<Icon icon={ check } className={ styles[ 'stats-card-icon-check' ] } />
-									<div>
-										<div className={ styles[ 'product-interstitial__stats-card-text' ] }>
-											{ __( 'All-time requests used', 'jetpack-my-jetpack' ) }
+									</Card>
+								) }
+								{ isFree && (
+									<Card className={ styles[ 'stats-card' ] }>
+										<Icon icon={ check } className={ styles[ 'stats-card-icon-check' ] } />
+										<div>
+											<div className={ styles[ 'product-interstitial__stats-card-text' ] }>
+												{ __( 'Free requests available', 'jetpack-my-jetpack' ) }
+											</div>
+											<div className={ styles[ 'product-interstitial__stats-card-value' ] }>
+												{ freeRequestsLeft }
+											</div>
 										</div>
-										<div className={ styles[ 'product-interstitial__stats-card-value' ] }>
-											{ allTimeRequests }
-										</div>
-									</div>
-								</Card>
-							) }
-							{ isFree && (
-								<Card className={ styles[ 'stats-card' ] }>
-									<Icon icon={ check } className={ styles[ 'stats-card-icon-check' ] } />
-									<div>
-										<div className={ styles[ 'product-interstitial__stats-card-text' ] }>
-											{ __( 'Free requests available', 'jetpack-my-jetpack' ) }
-										</div>
-										<div className={ styles[ 'product-interstitial__stats-card-value' ] }>
-											{ freeRequestsLeft }
-										</div>
-									</div>
-								</Card>
-							) }
-						</div>
+									</Card>
+								) }
+							</div>
+						) }
 					</div>
 				</Col>
 				<Col className={ styles[ 'product-interstitial__section' ] }>
 					<div className={ styles[ 'product-interstitial__section-wrapper' ] }>
-						{ showNotice && (
+						{ /* Not redundant: showNotice follows the two flags one render late. */ }
+						{ showNotice && ( showRenewalNotice || showUpgradeNotice ) && (
 							<div className={ styles[ 'product-interstitial__ai-notice' ] }>
 								<Notice.Root intent={ showRenewalNotice ? 'warning' : 'error' }>
 									<Notice.Title>

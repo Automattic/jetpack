@@ -99,6 +99,7 @@ class Dashboard_Section_Test extends BaseTestCase {
 		remove_all_filters( 'jetpack_admin_js_script_data' );
 		remove_all_filters( DASHBOARD_INSERTABLE_WIDGET_TYPES_FILTER );
 		delete_option( Enablement_Setting::ENABLED_OPTION );
+		delete_option( AI_Traffic::SETTING_OPTION );
 		delete_option( DASHBOARD_FIRST_VISIT_OPTION );
 		unset( $_GET['page'], $GLOBALS['current_screen'] );
 
@@ -1395,16 +1396,20 @@ class Dashboard_Section_Test extends BaseTestCase {
 	}
 
 	/**
-	 * The AI availability filter answers only for the site's data: it cannot override the flag or the capability.
+	 * The AI availability filter answers only for the site's data: it cannot override the flag, the capability or the admins' setting.
 	 *
 	 * @dataProvider provide_ai_availability_filter_limits
 	 *
 	 * @param bool $flag     Whether the flag is on.
 	 * @param bool $is_admin Whether the reader is an administrator.
 	 * @param bool $expected Whether the surfaces are available with the filter returning true.
+	 * @param bool $left_on  Whether the site's admins left the AI tab on.
 	 */
 	#[DataProvider( 'provide_ai_availability_filter_limits' )]
-	public function test_ai_availability_filter_limits( $flag, $is_admin, $expected ) {
+	public function test_ai_availability_filter_limits( $flag, $is_admin, $expected, $left_on = true ) {
+		if ( ! $left_on ) {
+			update_option( AI_Traffic::SETTING_OPTION, 0 );
+		}
 		if ( $flag ) {
 			add_filter( 'jetpack_feature_flag_enabled_' . AI_Traffic::FLAG, '__return_true' );
 		}
@@ -1431,6 +1436,7 @@ class Dashboard_Section_Test extends BaseTestCase {
 			'flag on, logged out'                      => array( true, false, false ),
 			'flag off, administrator'                  => array( false, true, false ),
 			'flag on, administrator, no edge data yet' => array( true, true, true ),
+			'flag on, administrator, turned off'       => array( true, true, false, false ),
 		);
 	}
 

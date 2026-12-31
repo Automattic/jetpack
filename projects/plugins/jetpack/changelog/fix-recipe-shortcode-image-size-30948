@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Shortcodes: Keep recipe images within the content column without stretching them.

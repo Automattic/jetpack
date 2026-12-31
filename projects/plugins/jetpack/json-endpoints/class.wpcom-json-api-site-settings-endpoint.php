@@ -519,7 +519,7 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 						'page_for_posts'                   => (string) get_option( 'page_for_posts' ),
 						'subscription_options'             => $this->get_subscription_options_in_user_locale(),
 						'supports_free_tier_customization' => true,
-						'jetpack_verbum_subscription_modal' => (bool) get_option( 'jetpack_verbum_subscription_modal', true ),
+						'jetpack_verbum_subscription_modal' => (bool) get_option( 'jetpack_verbum_subscription_modal', ( new Automattic\Jetpack\Status\Host() )->is_wpcom_platform() ),
 						'enable_verbum_commenting'         => (bool) get_option( 'enable_verbum_commenting', true ),
 						'enable_blocks_comments'           => (bool) get_option( 'enable_blocks_comments', true ),
 						'highlander_comment_form_prompt'   => $this->get_highlander_comment_form_prompt_option(),

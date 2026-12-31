@@ -1,5 +1,6 @@
 <?php
 
+use Automattic\Jetpack\Status\Cache as Status_Cache;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -22,6 +23,11 @@ class Jetpack_Core_Api_Module_Activate_Endpoint_Test extends Jetpack_REST_TestCa
 		wp_set_current_user(
 			self::factory()->user->create( array( 'role' => 'administrator' ) )
 		);
+	}
+
+	public function tear_down() {
+		Status_Cache::clear();
+		parent::tear_down();
 	}
 
 	/**
@@ -551,46 +557,57 @@ class Jetpack_Core_Api_Module_Activate_Endpoint_Test extends Jetpack_REST_TestCa
 	}
 
 	/**
-	 * The post-comment subscription modal option must be exposed on `/jetpack/v4/settings`
-	 * and default to true when unset.
+	 * The post-comment subscription modal option defaults on for WordPress.com-hosted sites only.
+	 *
+	 * @dataProvider provider_is_woa_site
+	 *
+	 * @param bool $is_woa Whether the site is Atomic.
 	 */
-	public function test_verbum_subscription_modal_defaults_to_true_in_settings_api() {
+	#[DataProvider( 'provider_is_woa_site' )]
+	public function test_verbum_subscription_modal_default_in_settings_api( $is_woa ) {
 		$option_name = 'jetpack_verbum_subscription_modal';
 		delete_option( $option_name );
+		Status_Cache::set( 'is_woa_site', $is_woa );
 
 		$settings = ( new Jetpack_Core_API_Data() )->get_all_options()->get_data();
 
-		$this->assertArrayHasKey( $option_name, $settings );
-		$this->assertTrue( $settings[ $option_name ] );
+		$this->assertSame( $is_woa, $settings[ $option_name ] );
 	}
 
 	/**
-	 * Updating `jetpack_verbum_subscription_modal` via `/jetpack/v4/settings` persists 0 or 1
-	 * (including first-time false when the option does not exist yet) and reads back as a boolean.
+	 * Cases for test_verbum_subscription_modal_default_in_settings_api.
+	 *
+	 * @return array[]
+	 */
+	public static function provider_is_woa_site() {
+		return array(
+			'self-hosted' => array( false ),
+			'Atomic'      => array( true ),
+		);
+	}
+
+	/**
+	 * Turning `jetpack_verbum_subscription_modal` away from its host default stores it the first time.
 	 *
 	 * @dataProvider provider_verbum_subscription_modal_updates
 	 *
-	 * @param int|null $initial           Existing option value, or null when unset.
-	 * @param bool     $new_value         Boolean value sent to update_data().
-	 * @param int      $expected_stored   Expected stored integer option value.
-	 * @param bool     $expected_returned Expected boolean read back from get_all_options().
+	 * @param bool $is_woa          Whether the site is Atomic.
+	 * @param bool $new_value       Boolean value sent to update_data().
+	 * @param int  $expected_stored Expected stored integer option value.
 	 */
 	#[DataProvider( 'provider_verbum_subscription_modal_updates' )]
-	public function test_verbum_subscription_modal_updates_via_settings_api( $initial, $new_value, $expected_stored, $expected_returned ) {
+	public function test_verbum_subscription_modal_updates_via_settings_api( $is_woa, $new_value, $expected_stored ) {
 		$option_name = 'jetpack_verbum_subscription_modal';
 		delete_option( $option_name );
-		if ( null !== $initial ) {
-			update_option( $option_name, $initial );
-		}
+		Status_Cache::set( 'is_woa_site', $is_woa );
 
 		$request = new WP_REST_Request();
 		$request->set_body_params( array( $option_name => $new_value ) );
 		$result = ( new Jetpack_Core_API_Data() )->update_data( $request );
 
-		$this->assertInstanceOf( WP_REST_Response::class, $result );
 		$this->assertSame( 200, $result->get_status() );
 		$this->assertSame( $expected_stored, get_option( $option_name ) );
-		$this->assertSame( $expected_returned, ( new Jetpack_Core_API_Data() )->get_all_options()->get_data()[ $option_name ] );
+		$this->assertSame( $new_value, ( new Jetpack_Core_API_Data() )->get_all_options()->get_data()[ $option_name ] );
 	}
 
 	/**
@@ -600,8 +617,8 @@ class Jetpack_Core_Api_Module_Activate_Endpoint_Test extends Jetpack_REST_TestCa
 	 */
 	public static function provider_verbum_subscription_modal_updates() {
 		return array(
-			'unset option turned off'   => array( null, false, 0, false ),
-			'disabled option turned on' => array( 0, true, 1, true ),
+			'self-hosted unset option turned on' => array( false, true, 1 ),
+			'Atomic unset option turned off'     => array( true, false, 0 ),
 		);
 	}
 }

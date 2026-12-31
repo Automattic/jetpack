@@ -65,19 +65,14 @@ function wpcom_launchpad_get_task_definitions() {
 				return admin_url( 'site-editor.php' );
 			},
 		),
-		// design_completed checks for task completion while design_selected always returns true.
+		// In no checklist, but keep it registered: Calypso's design picker sets it, and a WordPress.com email campaign reads it.
 		'design_completed'                => array(
 			'get_title'            => function () {
 				return __( 'Select a design', 'jetpack-mu-wpcom' );
 			},
 			'is_complete_callback' => 'wpcom_launchpad_is_task_option_completed',
 			'get_calypso_path'     => function ( $task, $default, $data ) {
-				if ( wpcom_launchpad_has_site_been_created_through_onboarding_flow() ) {
-					return '/themes/' . $data['site_slug_encoded'];
-				}
-
-				$flow = get_option( 'site_intent' );
-				return '/setup/update-design/designSetup?siteSlug=' . $data['site_slug_encoded'] . '&flow=' . $flow;
+				return '/themes/' . $data['site_slug_encoded'];
 			},
 			'is_disabled_callback' => 'wpcom_launchpad_is_design_step_enabled',
 		),
@@ -88,11 +83,7 @@ function wpcom_launchpad_get_task_definitions() {
 			'is_complete_callback' => '__return_true',
 			'is_disabled_callback' => 'wpcom_launchpad_is_design_step_enabled',
 			'get_calypso_path'     => function ( $task, $default, $data ) {
-				if ( wpcom_launchpad_has_site_been_created_through_onboarding_flow() ) {
-					return '/themes/' . $data['site_slug_encoded'];
-				}
-
-				return '/setup/update-design/designSetup?siteSlug=' . $data['site_slug_encoded'];
+				return '/themes/' . $data['site_slug_encoded'];
 			},
 		),
 		'domain_claim'                    => array(

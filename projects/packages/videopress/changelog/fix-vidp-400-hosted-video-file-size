@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Video library: Show the file size of videos hosted on VideoPress instead of 0 B.

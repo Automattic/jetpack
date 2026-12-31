@@ -43,6 +43,8 @@ class WPCOM_Feature_Definitions {
 	 * @return array<string, array<string, string|string[]>>
 	 */
 	private static function get_wpcom_fields() {
+		$results_copy = __( 'Your WordPress version, plugins and themes are checked daily against a database of known vulnerabilities, with results in your dashboard. Login attacks are blocked automatically, and WordPress.com provides a firewall for your site.', 'jetpack-mu-wpcom' );
+
 		return array(
 			// WordPress.com does not sell the Jetpack bundles that Jetpack's history line names.
 			'activity-log'      => array(
@@ -119,12 +121,21 @@ class WPCOM_Feature_Definitions {
 			),
 			// Jetpack's firewall doesn't run on WordPress.com, which has its own, so no line offers its rules or IP blocking.
 			'protect-dashboard' => array(
-				'long_description' => __( 'Your WordPress version, plugins and themes are checked daily against a database of known vulnerabilities, with results in your dashboard. Login attacks are blocked automatically, and WordPress.com provides a firewall for your site.', 'jetpack-mu-wpcom' ),
-				'free_highlights'  => array(
+				// Plans without the daily scan, such as Starter, see the free results, so they get the results copy.
+				'long_description'          => apply_filters( 'jetpack_protect_dashboard_scan_upgrade_only', false ) ? __( 'WordPress.com scans your site every day, blocks login attacks automatically, and provides a firewall.', 'jetpack-mu-wpcom' ) : $results_copy,
+				'included_long_description' => $results_copy,
+				'free_highlights'           => array(
 					__( 'Daily checks for known vulnerabilities', 'jetpack-mu-wpcom' ),
 					__( 'Automatic blocking of login attacks', 'jetpack-mu-wpcom' ),
 				),
-				'paid_highlights'  => array(
+				'paid_highlights'           => array(
+					__( 'On-demand scans, detailed results, and scan history', 'jetpack-mu-wpcom' ),
+					__( 'One-click fixes for most threats', 'jetpack-mu-wpcom' ),
+					__( 'Instant email alerts when a threat is found', 'jetpack-mu-wpcom' ),
+				),
+				'included_highlights'       => array(
+					__( 'Daily checks for known vulnerabilities', 'jetpack-mu-wpcom' ),
+					__( 'Automatic blocking of login attacks', 'jetpack-mu-wpcom' ),
 					__( 'Daily malware scanning with one-click fixes for most threats', 'jetpack-mu-wpcom' ),
 					__( 'Instant email alerts when a threat is found', 'jetpack-mu-wpcom' ),
 				),

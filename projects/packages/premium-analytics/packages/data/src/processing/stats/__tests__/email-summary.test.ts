@@ -64,4 +64,22 @@ describe( 'Stats email summary normalizer', () => {
 			data: [],
 		} );
 	} );
+
+	it( 'preserves boolean tracking_disabled on normalized email summary rows', () => {
+		const [ newsletter ] = emailSummaryFixture.posts;
+		const result = sanitizeStatsEmailSummaryResponse(
+			{
+				posts: [
+					{ ...newsletter, id: 73, tracking_disabled: true },
+					{ ...newsletter, id: 74 },
+					{ ...newsletter, id: 75, tracking_disabled: 'false' },
+				],
+			},
+			{ period: 'day', date: '2026-06-16' }
+		);
+
+		expect( result.data[ 0 ].items[ 0 ].tracking_disabled ).toBe( true );
+		expect( result.data[ 0 ].items[ 1 ].tracking_disabled ).toBe( false );
+		expect( result.data[ 0 ].items[ 2 ].tracking_disabled ).toBe( false );
+	} );
 } );

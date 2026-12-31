@@ -24,6 +24,7 @@ class Site_Health_Test extends BaseTestCase {
 	 */
 	public function tear_down() {
 		Status::$status = null;
+		remove_all_filters( 'jetpack_protect_dashboard_scan_upgrade_only' );
 		parent::tear_down();
 	}
 
@@ -73,5 +74,11 @@ class Site_Health_Test extends BaseTestCase {
 
 		$this->assertSame( 'recommended', $check['status'] );
 		$this->assertStringContainsString( 'is off', $check['label'] );
+	}
+
+	public function test_no_check_where_the_protect_page_shows_only_a_scan_upgrade() {
+		add_filter( 'jetpack_protect_dashboard_scan_upgrade_only', '__return_true' );
+
+		$this->assertArrayNotHasKey( 'jetpack_protect_checks', Site_Health::add_check( array( 'direct' => array() ) )['direct'] );
 	}
 }

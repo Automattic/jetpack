@@ -53,7 +53,7 @@ class History implements Dashboard_Section {
 			array(
 				'methods'             => WP_REST_Server::READABLE,
 				'callback'            => array( __CLASS__, 'get_history' ),
-				'permission_callback' => array( Dashboard::class, 'can_manage' ),
+				'permission_callback' => array( Dashboard::class, 'can_manage_scan' ),
 			)
 		);
 	}

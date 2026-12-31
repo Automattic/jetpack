@@ -3246,6 +3246,26 @@ p {
 	}
 
 	/**
+	 * Clears the commenter subscription pop-up setting once on self-hosted sites.
+	 *
+	 * The setting used to default on everywhere, so a stored value there is almost never the owner's choice.
+	 *
+	 * @since $$next-version$$
+	 */
+	public static function reset_verbum_subscription_modal_option() {
+		if ( get_option( 'jetpack_verbum_subscription_modal_reset' ) ) {
+			return;
+		}
+
+		if ( ( new Host() )->is_wpcom_platform() ) {
+			return;
+		}
+
+		delete_option( 'jetpack_verbum_subscription_modal' );
+		update_option( 'jetpack_verbum_subscription_modal_reset', true, false );
+	}
+
+	/**
 	 * Sets the display_update_modal state.
 	 *
 	 * The release post update modal that read this state has been removed. The write is kept so the

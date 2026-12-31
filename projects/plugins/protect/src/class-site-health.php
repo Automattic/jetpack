@@ -37,6 +37,11 @@ class Site_Health {
 	 * @return array
 	 */
 	public static function add_check( $checks ) {
+		// The Protect page shows only a Scan upgrade there, so the results must not show here either.
+		if ( method_exists( Dashboard::class, 'is_scan_upgrade_only' ) && Dashboard::is_scan_upgrade_only() ) {
+			return $checks;
+		}
+
 		$checks['direct']['jetpack_protect_checks'] = array(
 			'label' => __( 'Jetpack Protect checks', 'jetpack-protect' ),
 			'test'  => array( __CLASS__, 'do_checks' ),

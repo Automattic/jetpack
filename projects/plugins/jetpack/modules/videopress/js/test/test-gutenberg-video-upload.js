@@ -184,6 +184,18 @@ describe( 'gutenberg-video-upload', () => {
 				}
 			);
 
+			it( 'passes a video sideload to a media sub-route through unchanged', async () => {
+				options.path = '/wp/v2/media/123/sideload';
+				const response = { image_size: 'animated_video', file: 'video.mp4' };
+				const next = jest.fn().mockResolvedValue( response );
+
+				await expect( apiFetchMiddlewares[ 0 ]( options, next ) ).resolves.toBe( response );
+
+				expect( next ).toHaveBeenCalledWith( options );
+				expect( wp.media.ajax ).not.toHaveBeenCalled();
+				expect( wp.apiFetch ).not.toHaveBeenCalled();
+			} );
+
 			it( 'preserves a local upload error after token failure', async () => {
 				const error = { code: 'rest_upload_unknown_error', message: 'Upload failed.' };
 				const next = jest.fn().mockRejectedValue( error );

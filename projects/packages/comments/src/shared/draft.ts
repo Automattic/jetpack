@@ -59,13 +59,14 @@ export function markSubmitted( postId: number ): void {
  * so a fragment the reader was not already on is the one signal that it posted.
  *
  * @param postId - The post being commented on.
+ * @return Whether a comment from this tab just posted. True once, so a reload answers false.
  */
-export function resolveSubmitted( postId: number ): void {
+export function resolveSubmitted( postId: number ): boolean {
 	try {
 		const sentFrom = sessionStorage.getItem( sentKeyFor( postId ) );
 
 		if ( sentFrom === null ) {
-			return;
+			return false;
 		}
 
 		sessionStorage.removeItem( sentKeyFor( postId ) );
@@ -74,8 +75,11 @@ export function resolveSubmitted( postId: number ): void {
 
 		if ( hash !== sentFrom && /^#comment-\d+$/.test( hash ) ) {
 			saveDraft( postId, '' );
+			return true;
 		}
 	} catch {
 		// Nothing to settle without storage.
 	}
+
+	return false;
 }
