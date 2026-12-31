@@ -1215,27 +1215,27 @@ EXPECTED;
 	/**
 	 * Testing that a deprecated action triggers Jetpack functionality.
 	 *
-	 * Using the `jetpack_updated_theme` action for the sake of testing.
+	 * Using the `sharing_email_dialog` action for the sake of testing.
 	 *
-	 * @expectedDeprecated jetpack_updated_theme
+	 * @expectedDeprecated sharing_email_dialog
 	 */
 	public function test_deprecated_action_fires() {
-		add_action( 'jetpack_updated_theme', '__return_false' );
+		add_action( 'sharing_email_dialog', '__return_false' );
 		Jetpack::init()->deprecated_hooks();
-		remove_action( 'jetpack_updated_theme', '__return_false' );
+		remove_action( 'sharing_email_dialog', '__return_false' );
 	}
 
 	/**
 	 * Testing that a deprecated filter triggers Jetpack functionality.
 	 *
-	 * Using the `jetpack_bail_on_shortcode` filter for the sake of testing.
+	 * Using the `sharing_email_check` filter for the sake of testing.
 	 *
-	 * @expectedDeprecated jetpack_bail_on_shortcode
+	 * @expectedDeprecated sharing_email_check
 	 */
 	public function test_deprecated_filter_fires() {
-		add_filter( 'jetpack_bail_on_shortcode', '__return_false' );
+		add_filter( 'sharing_email_check', '__return_false' );
 		Jetpack::init()->deprecated_hooks();
-		remove_filter( 'jetpack_bail_on_shortcode', '__return_false' );
+		remove_filter( 'sharing_email_check', '__return_false' );
 	}
 
 	/**
