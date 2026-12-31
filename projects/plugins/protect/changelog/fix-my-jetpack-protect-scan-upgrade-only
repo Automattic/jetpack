@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Hide Scan results in My Jetpack and Site Health on sites where the Protect page offers only a Scan upgrade.

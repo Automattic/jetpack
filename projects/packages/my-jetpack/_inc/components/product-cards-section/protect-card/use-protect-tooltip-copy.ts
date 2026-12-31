@@ -253,6 +253,17 @@ export const useProtectTooltipCopy = ( data: ProtectData ): TooltipContent => {
 		isWpcomPlatform,
 	] );
 
+	// No results to report: say what the Protect page says.
+	const scanUpgradeTooltip: Tooltip | null = data?.scanUpgradeOnly
+		? {
+				title: __( 'Scan', 'jetpack-my-jetpack' ),
+				text: __(
+					'WordPress.com scans your site every day. Business adds on-demand scans, detailed results, and scan history.',
+					'jetpack-my-jetpack'
+				),
+			}
+		: null;
+
 	return {
 		pluginsThemesTooltip: {
 			title: __( 'Improve site safety: secure plugins & themes', 'jetpack-my-jetpack' ),
@@ -275,7 +286,8 @@ export const useProtectTooltipCopy = ( data: ProtectData ): TooltipContent => {
 			),
 		},
 		scanThreatsTooltip:
-			hasProtectPaidPlan && numThreats
+			scanUpgradeTooltip ??
+			( hasProtectPaidPlan && numThreats
 				? {
 						title: __( 'Auto-fix threats', 'jetpack-my-jetpack' ),
 						text: criticalThreatCount
@@ -329,7 +341,7 @@ export const useProtectTooltipCopy = ( data: ProtectData ): TooltipContent => {
 							'We’ve checked items against our database, and all appears well. For a more detailed, line-by-line malware scan, consider upgrading your plan.',
 							'jetpack-my-jetpack'
 						),
-					},
+					} ),
 		firewallTooltips,
 		blockedLoginsTooltip: blockedLoginsTooltip,
 	};

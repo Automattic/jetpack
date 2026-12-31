@@ -80,13 +80,13 @@ class WPCOM_Scan extends WPCOM_Hosting_Feature_Page {
 	}
 
 	/**
-	 * Daily background scanning alone does not include results or Scan controls.
+	 * Daily background scanning alone does not include results or Scan controls. Plans without it, such as Starter, keep the free results.
 	 *
 	 * @since $$next-version$$
 	 * @return bool
 	 */
 	public static function is_scan_upgrade_only() {
-		return ! self::has_feature();
+		return self::site_has_feature( 'SCAN' ) && ! self::has_feature();
 	}
 
 	/**

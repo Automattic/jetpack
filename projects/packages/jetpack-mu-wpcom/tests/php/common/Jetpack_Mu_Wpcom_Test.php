@@ -37,6 +37,7 @@ class Jetpack_Mu_Wpcom_Test extends TestCase {
 		Jetpack_Mu_Wpcom::init();
 
 		$this->assertFalse( apply_filters( 'jetpack_protect_threat_notifications_enabled', true ) );
+		$this->assertTrue( has_filter( 'jetpack_protect_dashboard_scan_upgrade_only' ) );
 	}
 
 	/**

@@ -6,6 +6,8 @@ use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Connection\Tokens;
 use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\My_Jetpack\Products\Protect;
+use Automattic\Jetpack\Protect_Models\Status_Model;
+use Automattic\Jetpack\Protect_Models\Threat_Model;
 use Automattic\Jetpack\Protect_Status\Scan_Status;
 use Automattic\Jetpack\Protect_Status\Status;
 use Jetpack_Options;
@@ -189,5 +191,21 @@ class Protect_Needs_Attention_Test extends TestCase {
 		$this->fix( array( 1, 2 ) );
 
 		$this->assertSame( 2, Protect::does_module_need_attention()['data']['threat_count'] );
+	}
+	public function test_no_alert_where_the_protect_page_shows_only_a_scan_upgrade() {
+		Current_Plan::update_from_site_record(
+			array(
+				'plan'     => array( 'product_slug' => 'jetpack_free' ),
+				'products' => array(),
+			)
+		);
+		Status::$status = new Status_Model( array( 'threats' => array( new Threat_Model( array( 'id' => 1 ) ) ) ) );
+		$this->assertNotFalse( Protect::does_module_need_attention() );
+
+		add_filter( 'jetpack_protect_dashboard_scan_upgrade_only', '__return_true' );
+		$attention = Protect::does_module_need_attention();
+		remove_all_filters( 'jetpack_protect_dashboard_scan_upgrade_only' );
+
+		$this->assertFalse( $attention );
 	}
 }
