@@ -1,0 +1,4 @@
+Significance: patch
+Type: enhancement
+
+Subscriptions: Pass the current post ID and paywall source on subscribe requests.

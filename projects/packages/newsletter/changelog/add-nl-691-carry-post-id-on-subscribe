@@ -1,0 +1,4 @@
+Significance: patch
+Type: added
+
+Action Bar: Pass the current post ID and actionbar source on subscribe requests.

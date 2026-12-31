@@ -104,14 +104,16 @@
 	 */
 	function followRequest( action, onSuccess = () => {} ) {
 		followPending = true;
-		postAction(
-			{
-				action,
-				source: 'actionbar',
-				blog_id: fbd.siteID,
-			},
-			response => ( response.ok ? response.json() : null )
-		)
+		const payload = {
+			action,
+			source: 'actionbar',
+			blog_id: fbd.siteID,
+		};
+		const postId = Number( fbd.postID );
+		if ( action === 'ab_subscribe_to_blog' && Number.isInteger( postId ) && postId > 0 ) {
+			payload.post_id = postId;
+		}
+		postAction( payload, response => ( response.ok ? response.json() : null ) )
 			// A WP_Error comes back as an object with `errors`.
 			.then( result => result && ! result.errors && onSuccess() )
 			.catch( () => {} )
@@ -290,6 +292,11 @@
 			const body = {};
 			if ( isEnabling ) {
 				body.delivery_frequency = fbd.subsEmailDefault;
+				body.track_source = 'actionbar';
+				const postId = Number( fbd.postID );
+				if ( Number.isInteger( postId ) && postId > 0 ) {
+					body.post_id = postId;
+				}
 				const defaultOption = actionbar.querySelector( `.frequency-${ fbd.subsEmailDefault }` );
 				defaultOption && selectFrequencyOption( defaultOption );
 			}
