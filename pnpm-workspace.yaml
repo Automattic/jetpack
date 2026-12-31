@@ -39,10 +39,6 @@ minimumReleaseAgeExclude:
   - 'gridicons'
   - 'newspack-components'
   - 'wpcom-proxy-request'
-  # Renovate security update: axios@1.22.0
-  - axios@1.22.0
-  # Renovate security update: glob@15.0.20
-  - glob@15.0.20
 
 trustPolicy: no-downgrade
 trustPolicyExclude:
