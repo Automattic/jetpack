@@ -701,7 +701,7 @@ class Brute_Force_Protection {
 	 */
 	public static function ip_is_whitelisted( $ip ) {
 		_deprecated_function( __METHOD__, 'waf-0.11.0', __CLASS__ . '::ip_is_allowed' );
-		return self::instance()->ip_is_allowed( $ip );
+		return self::is_ip_in_allow_list( $ip );
 	}
 
 	/**
@@ -712,13 +712,24 @@ class Brute_Force_Protection {
 	 * @return bool
 	 */
 	public function ip_is_allowed( $ip ) {
+		return self::is_ip_in_allow_list( $ip );
+	}
+
+	/**
+	 * Looks up an IP address in wp-config and the saved allow lists.
+	 *
+	 * @param string $ip - the IP address.
+	 *
+	 * @return bool
+	 */
+	private static function is_ip_in_allow_list( $ip ) {
 		// If we found an exact match in wp-config.
 		if ( defined( 'JETPACK_IP_ADDRESS_OK' ) && JETPACK_IP_ADDRESS_OK === $ip ) {
 			return true;
 		}
 
 		// Allow list must be enabled.
-		if ( ! $this->ip_allow_list_enabled() ) {
+		if ( ! self::ip_allow_list_enabled() ) {
 			return false;
 		}
 
@@ -801,7 +812,9 @@ class Brute_Force_Protection {
 	 */
 	public static function is_current_ip_whitelisted() {
 		_deprecated_function( __METHOD__, 'waf-0.11.0', __CLASS__ . '::is_current_ip_allowed' );
-		return self::instance()->is_current_ip_allowed();
+
+		$ip = IP_Utils::get_ip();
+		return ! $ip || self::can_ip_skip_login_checks( $ip );
 	}
 
 	/**
@@ -819,6 +832,17 @@ class Brute_Force_Protection {
 			return true;
 		}
 
+		return self::can_ip_skip_login_checks( $ip );
+	}
+
+	/**
+	 * Whether an IP address is exempt from the login checks.
+	 *
+	 * @param string $ip - the IP address.
+	 *
+	 * @return bool
+	 */
+	private static function can_ip_skip_login_checks( $ip ) {
 		/**
 		 * Short-circuit check_login_ability.
 		 *
@@ -840,9 +864,7 @@ class Brute_Force_Protection {
 			return true;
 		}
 
-		if ( $this->ip_is_allowed( $ip ) ) {
-			return true;
-		}
+		return self::is_ip_in_allow_list( $ip );
 	}
 
 	/**

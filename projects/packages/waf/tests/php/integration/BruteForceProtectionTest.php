@@ -292,6 +292,64 @@ class BruteForceProtectionTest extends WorDBless\BaseTestCase {
 		$this->assertTrue( $result );
 	}
 
+	/**
+	 * Test that the deprecated static methods don't register the login hooks.
+	 *
+	 * @backupGlobals enabled
+	 * @dataProvider deprecated_allow_list_methods_data_provider
+	 *
+	 * @param string $method Deprecated method name.
+	 * @param array  $args   Arguments to call it with.
+	 */
+	#[BackupGlobals( true )]
+	#[DataProvider( 'deprecated_allow_list_methods_data_provider' )]
+	public function test_deprecated_allow_list_methods_do_not_register_login_hooks( $method, $args ) {
+		$_SERVER['REMOTE_ADDR'] = '1.1.1.1';
+		add_filter( 'deprecated_function_trigger_error', '__return_false' );
+
+		// An instance left over from another test would hide a new registration.
+		$property = new ReflectionProperty( Brute_Force_Protection::class, 'instance' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$property->setAccessible( true );
+		}
+		$previous = $property->getValue();
+		$property->setValue( null, null );
+
+		call_user_func_array( array( Brute_Force_Protection::class, $method ), $args );
+		$created = $property->getValue();
+
+		$property->setValue( null, $previous );
+		remove_filter( 'deprecated_function_trigger_error', '__return_false' );
+
+		$this->assertNull( $created );
+	}
+
+	/**
+	 * Test that the deprecated current IP check leaves the module active when there is no IP.
+	 *
+	 * @backupGlobals enabled
+	 */
+	#[BackupGlobals( true )]
+	public function test_is_current_ip_whitelisted_keeps_module_active_without_ip() {
+		unset( $_SERVER['REMOTE_ADDR'] );
+		$available_modules = static function () {
+			return array( 'protect' );
+		};
+		add_filter( 'jetpack_get_available_standalone_modules', $available_modules );
+		add_filter( 'deprecated_function_trigger_error', '__return_false' );
+		Jetpack_Options::update_option( 'active_modules', array( 'protect' ) );
+
+		$result     = Brute_Force_Protection::is_current_ip_whitelisted();
+		$is_enabled = Brute_Force_Protection::is_enabled();
+
+		Jetpack_Options::delete_option( 'active_modules' );
+		remove_filter( 'deprecated_function_trigger_error', '__return_false' );
+		remove_filter( 'jetpack_get_available_standalone_modules', $available_modules );
+
+		$this->assertTrue( $result );
+		$this->assertTrue( $is_enabled );
+	}
+
 	public static function deprecated_allow_list_methods_data_provider(): array {
 		return array(
 			'ip_is_whitelisted'         => array( 'ip_is_whitelisted', array( '1.1.1.1' ) ),
