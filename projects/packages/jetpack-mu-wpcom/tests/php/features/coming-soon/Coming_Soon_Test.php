@@ -262,6 +262,29 @@ class Coming_Soon_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * The page is described by an empty query, not the requested page.
+	 */
+	public function test_reset_main_query_drops_the_requested_page() {
+		global $wp_query;
+
+		$post_id = wp_insert_post(
+			array(
+				'post_title'  => 'Hidden title',
+				'post_status' => 'publish',
+			)
+		);
+		$wp_query->init();
+		$wp_query->query( array( 'p' => $post_id ) );
+		$this->assertTrue( $wp_query->is_singular() );
+
+		reset_main_query();
+
+		$this->assertFalse( $GLOBALS['wp_query']->is_singular() );
+		$this->assertNull( get_queried_object() );
+		$this->assertNull( $GLOBALS['post'] );
+	}
+
+	/**
 	 * The page keeps its own, the admin bar's and the debug bar's styles, and drops the site's.
 	 */
 	public function test_dequeue_site_styles_keeps_only_the_page_and_its_bars() {

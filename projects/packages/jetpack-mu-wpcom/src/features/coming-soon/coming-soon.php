@@ -154,9 +154,22 @@ function coming_soon_share_image() {
 }
 
 /**
+ * Replaces the main query with an empty one so `wp_head()` describes only the site.
+ */
+function reset_main_query() {
+	global $wp_query, $wp_the_query, $post;
+
+	$wp_the_query = new \WP_Query(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+	$wp_query     = $wp_the_query; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+	$post         = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+}
+
+/**
  * Renders a fallback coming soon page
  */
 function render_fallback_coming_soon_page() {
+	reset_main_query();
+
 	if ( ! defined( 'GRAVATAR_HOVERCARDS__DISABLE' ) ) {
 		define( 'GRAVATAR_HOVERCARDS__DISABLE', true );
 	}
