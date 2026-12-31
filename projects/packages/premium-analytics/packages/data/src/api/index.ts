@@ -1,3 +1,4 @@
+export { turnOffAiTab } from './ai-tab-setting';
 export { disableDashboard } from './dashboard-enablement';
 export { downloadReport } from './report-export-fetch';
 export type { DownloadReportParams, DownloadReportResponse } from './report-export-fetch';

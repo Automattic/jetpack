@@ -1,5 +1,6 @@
 // route.js is built without style loaders, so this reads the params, not the sections themselves.
 import { INSPECTOR_PARAMS } from './sections/inspector-params';
+import { getScan } from './sections/scan/store';
 
 export const route = {
 	/**
@@ -10,5 +11,5 @@ export const route = {
 	 * @return Whether to show the inspector.
 	 */
 	inspector: ( { search }: { search: Record< string, unknown > } ) =>
-		INSPECTOR_PARAMS.some( param => search?.[ param ] ),
+		! getScan()?.upgradeOnly && INSPECTOR_PARAMS.some( param => search?.[ param ] ),
 };

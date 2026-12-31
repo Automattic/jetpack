@@ -32,6 +32,7 @@ export interface LibraryItem {
 	uploadDate: string;
 	privacy: LibraryItemPrivacy;
 	isPrivate: boolean;
+	// 0 when the size is not known.
 	fileSizeBytes: number;
 	upload: UploadState;
 	description: string;

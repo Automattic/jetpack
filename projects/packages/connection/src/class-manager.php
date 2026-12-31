@@ -4635,7 +4635,7 @@ class Manager {
 				: new \WP_Error(
 					'unavailable_site_id',
 					__( 'Sorry, something is wrong with your Jetpack connection.', 'jetpack-connection' ),
-					403
+					array( 'status' => 403 )
 				);
 		}
 		return (int) $site_id;

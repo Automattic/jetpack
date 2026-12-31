@@ -560,7 +560,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/comments",
-                "reference": "695b20ddf5042f710e3bc4661e923cc06d081706"
+                "reference": "4ec86d902b26b632ca80f2fd2694f901fc20b383"
             },
             "require": {
                 "automattic/jetpack-assets": "@dev",
@@ -606,6 +606,9 @@
                 ],
                 "phpunit": [
                     "phpunit-select-config phpunit.#.xml.dist --colors=always"
+                ],
+                "test-js": [
+                    "pnpm run test"
                 ],
                 "test-php": [
                     "@composer phpunit"

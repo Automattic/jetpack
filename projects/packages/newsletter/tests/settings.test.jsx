@@ -386,6 +386,22 @@ describe( 'NewsletterSettingsApp', () => {
 			expect( leavePage() ).toBe( true );
 		} );
 
+		// The Reply-to card only reports an unsent address; if the page stopped listening, leaving would lose it silently.
+		it.each( [
+			[ 'legacy', false ],
+			[ 'modernized', true ],
+		] )(
+			'asks before leaving while the Reply-to card holds an unsent address (%s layout)',
+			async ( _, isModernized ) => {
+				render( <NewsletterSettingsBody isModernized={ isModernized } /> );
+				await waitFor( () => expect( emailReplyToProps.current ).not.toBeNull() );
+
+				act( () => emailReplyToProps.current.onUnsentAddressChange( true ) );
+
+				expect( leavePage() ).toBe( true );
+			}
+		);
+
 		it.each( [
 			[ 'leaves the page load to the admin shell once the user discarded there', true, false ],
 			[ 'still asks when the admin shell had nothing to ask about', false, true ],

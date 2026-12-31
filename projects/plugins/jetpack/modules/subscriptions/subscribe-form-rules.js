@@ -62,6 +62,18 @@
 		return document.cookie.split( ';' ).some( cookie => cookie.trim().startsWith( name + '=' ) );
 	}
 
+	/**
+	 * Whether the comment subscribe prompt opens on this load, for the comment the cookie names.
+	 *
+	 * @return {boolean} Whether it opens.
+	 */
+	function commentPromptOpens() {
+		const prefix = 'jetpack_comments_subscribe_prompt=';
+		const cookie = document.cookie.split( ';' ).find( c => c.trim().startsWith( prefix ) );
+		const id = cookie ? cookie.trim().slice( prefix.length ) : '';
+		return /^\d+$/.test( id ) && window.location.hash === `#comment-${ id }`;
+	}
+
 	class SubscribeFormRules {
 		/**
 		 * @param {object}      data        - Data the form's PHP class printed.
@@ -80,11 +92,14 @@
 		}
 
 		/**
-		 * Whether the form was shown recently enough to stay hidden.
+		 * Whether the form was shown recently enough, or the comment prompt opens, to stay hidden.
 		 *
 		 * @return {boolean} Whether it should stay hidden.
 		 */
 		isWaiting() {
+			if ( commentPromptOpens() ) {
+				return true;
+			}
 			const wait = this.rules.dismiss_wait;
 			const shown = 'session' === wait ? undefined : readStorage( this.storageKey );
 			if ( shown === undefined ) {

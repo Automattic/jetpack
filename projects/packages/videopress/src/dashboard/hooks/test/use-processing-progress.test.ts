@@ -1,7 +1,9 @@
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { io } from 'socket.io-client';
 import { fetchVideoItem } from '../../../client/lib/fetch-video-item';
+import { makeLibraryItem } from '../../test-utils/library-item';
 import {
+	useIsVideoUnavailable,
 	useProcessingProgress,
 	__resetProcessingProgressForTests,
 } from '../use-processing-progress';
@@ -187,5 +189,64 @@ describe( 'useProcessingProgress', () => {
 
 		unmountSecond();
 		expect( socket.disconnect ).toHaveBeenCalled();
+	} );
+} );
+
+describe( 'useIsVideoUnavailable', () => {
+	const win = window as unknown as { JPVIDEOPRESS_INITIAL_STATE?: unknown };
+	const orphan = makeLibraryItem( { isProcessing: true, uploadDate: '2020-01-01T00:00:00' } );
+	const notFound = () =>
+		mockedFetchVideoItem.mockRejectedValue(
+			new Error( 'The specified video was not found.', { cause: { error: 'unknown_media' } } )
+		);
+
+	beforeEach( () => {
+		win.JPVIDEOPRESS_INITIAL_STATE = { siteData: { id: 1 } };
+	} );
+	afterEach( () => {
+		delete win.JPVIDEOPRESS_INITIAL_STATE;
+	} );
+
+	it( 'reports a video WordPress.com does not have, without waiting for a conversion', async () => {
+		notFound();
+		const { result } = renderHook( () => useIsVideoUnavailable( orphan ) );
+
+		await waitFor( () => expect( result.current ).toBe( true ) );
+		expect( mockedIo ).not.toHaveBeenCalled();
+	} );
+
+	it( 'reports a video that belongs to another site', async () => {
+		mockedFetchVideoItem.mockResolvedValue( { blog_id: 2 } );
+		const { result } = renderHook( () => useIsVideoUnavailable( orphan ) );
+
+		await waitFor( () => expect( result.current ).toBe( true ) );
+	} );
+
+	it( "keeps following this site's own video", async () => {
+		mockedFetchVideoItem.mockResolvedValue( { blog_id: 1 } );
+		const { result } = renderHook( () => useIsVideoUnavailable( orphan ) );
+
+		await waitForSocket();
+		expect( result.current ).toBe( false );
+	} );
+
+	it( 'does not take any other error for a missing video', async () => {
+		mockedFetchVideoItem.mockRejectedValue(
+			new Error( 'Unauthorized', { cause: { error: 'auth' } } )
+		);
+		const { result } = renderHook( () => useIsVideoUnavailable( orphan ) );
+
+		await waitForSocket();
+		expect( result.current ).toBe( false );
+	} );
+
+	it( 'does not question a recent upload or a video that is ready', () => {
+		notFound();
+		renderHook( () =>
+			useIsVideoUnavailable( { ...orphan, uploadDate: new Date().toISOString() } )
+		);
+		renderHook( () => useIsVideoUnavailable( { ...orphan, isProcessing: false } ) );
+
+		expect( mockedFetchVideoItem ).not.toHaveBeenCalled();
 	} );
 } );

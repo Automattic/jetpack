@@ -1,8 +1,10 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 import { useSearch } from '@wordpress/route';
 import { recordPageView } from '../data/page-views';
+import { recordEvent, recordViewOnce } from '../data/tracks';
+import { route as dashboardRoute } from '../route';
 import { resetHistory } from '../sections/history/store';
 import { SCAN_PATH, resetScan, setScan } from '../sections/scan/store';
 import { stage as Stage } from '../stage';
@@ -10,6 +12,7 @@ import type { ScanState } from '../sections/scan/types';
 
 jest.mock( '@wordpress/api-fetch', () => ( { __esModule: true, default: jest.fn() } ) );
 jest.mock( '../data/page-views', () => ( { recordPageView: jest.fn() } ) );
+jest.mock( '../data/tracks', () => ( { recordEvent: jest.fn(), recordViewOnce: jest.fn() } ) );
 const mockNavigate = jest.fn();
 jest.mock( '@wordpress/route', () => ( {
 	useSearch: jest.fn(),
@@ -65,6 +68,16 @@ const findGroup = ( name: string ) => screen.findByRole( 'heading', { level: 2, 
 const requestsTo = ( path: string ) =>
 	mockApiFetch.mock.calls.filter( ( [ options ] ) => options.path === path ).length;
 
+const expectScanUpgradeCard = () => {
+	const name = 'WordPress.com scans your site every day.';
+	const card = within( screen.getByRole( 'region', { name } ) );
+	expect( card.getByRole( 'heading', { level: 2, name } ) ).toBeVisible();
+	expect(
+		card.getByText( /Business adds on-demand scans, detailed results, and scan history\./ )
+	).toBeVisible();
+	return card;
+};
+
 describe( 'Protect dashboard stage', () => {
 	beforeEach( () => {
 		( recordPageView as jest.Mock ).mockClear();
@@ -83,6 +96,70 @@ describe( 'Protect dashboard stage', () => {
 		delete ( window as { JetpackScriptData?: object } ).JetpackScriptData;
 		resetScan();
 		resetHistory();
+	} );
+
+	it.each( [
+		[ 'Overview', {}, 'overview' ],
+		[ 'alert', { threats: '5' }, 'alert' ],
+		[ 'History', { tab: 'history', historyThreat: '5' }, 'overview' ],
+		[ 'threat', { threat: '5' }, 'overview' ],
+	] )(
+		'shows only the upgrade for Scan on %s without self-serve access',
+		async ( _name, search, location ) => {
+			window.jetpackProtectDashboard = {
+				scan: { hasPlan: false, upgradeOnly: true, url: '#business' },
+				history: { hasPlan: false },
+			};
+			mockUseSearch.mockReturnValue( search );
+			render( <Stage /> );
+
+			const card = expectScanUpgradeCard();
+			const link = card.getByRole( 'link', { name: 'Upgrade to Business' } );
+			expect( link ).toHaveAttribute( 'href', '#business' );
+			expect( screen.queryByRole( 'button', { name: 'Scan site' } ) ).not.toBeInTheDocument();
+			expect( screen.queryByRole( 'tab', { name: 'History' } ) ).not.toBeInTheDocument();
+			expect( screen.queryByText( 'Check for vulnerabilities every day' ) ).not.toBeInTheDocument();
+			expect( requestsTo( SCAN_PATH ) + requestsTo( HISTORY_PATH ) ).toBe( 0 );
+			expect( dashboardRoute.inspector( { search } ) ).toBe( false );
+			expect( recordViewOnce ).toHaveBeenCalledWith( 'jetpack_protect_scan_upgrade_view', {
+				location,
+			} );
+			await userEvent.click( link );
+			expect( recordEvent ).toHaveBeenCalledWith( 'jetpack_protect_scan_upgrade_click', {
+				location,
+				use_beacon: true,
+			} );
+		}
+	);
+
+	it( 'replaces the daily check toggle on Settings with the same upgrade', async () => {
+		window.jetpackProtectDashboard = {
+			scan: { hasPlan: false, upgradeOnly: true, url: '#business' },
+		};
+		mockUseSearch.mockReturnValue( { tab: 'settings' } );
+		respond( '/jetpack/v4/protect-dashboard/settings', {} );
+		respond( '/jetpack/v4/waf', {} );
+		render( <Stage /> );
+
+		await findGroup( 'WordPress.com scans your site every day.' );
+		const card = expectScanUpgradeCard();
+		expect( card.getByRole( 'link', { name: 'Upgrade to Business' } ) ).toHaveAttribute(
+			'href',
+			'#business'
+		);
+		expect( screen.queryByText( 'Check for vulnerabilities every day' ) ).not.toBeInTheDocument();
+		expect( recordViewOnce ).toHaveBeenCalledWith( 'jetpack_protect_scan_upgrade_view', {
+			location: 'settings',
+		} );
+	} );
+
+	it( 'directs a non-buyer to the owner without a checkout link', () => {
+		window.jetpackProtectDashboard = { scan: { hasPlan: false, upgradeOnly: true, url: '' } };
+		mockUseSearch.mockReturnValue( {} );
+		render( <Stage /> );
+		const card = expectScanUpgradeCard();
+		expect( card.getByText( /Ask the site owner to upgrade/ ) ).toBeVisible();
+		expect( screen.queryByRole( 'link', { name: 'Upgrade to Business' } ) ).not.toBeInTheDocument();
 	} );
 
 	it.each( [

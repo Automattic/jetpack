@@ -295,6 +295,8 @@ export function NewsletterSettingsBody( {
 
 	// Auto-saved sections stage nothing, so count their requests that are still in flight.
 	const [ pendingAutoSaves, setPendingAutoSaves ] = useState( () => pendingAutoSaveCount );
+	// A reply-to address typed but not yet sent for confirmation.
+	const [ hasUnsentReplyTo, setHasUnsentReplyTo ] = useState( false );
 
 	useEffect( () => {
 		const listener: AutoSaveSyncListener = { setData, setSavedData, setPendingAutoSaves };
@@ -317,6 +319,7 @@ export function NewsletterSettingsBody( {
 		hasNewsletterCategoriesChanges ||
 		hasWelcomeEmailChanges ||
 		hasSubscribeModalChanges ||
+		hasUnsentReplyTo ||
 		pendingAutoSaves > 0;
 
 	useEffect( () => {
@@ -897,6 +900,7 @@ export function NewsletterSettingsBody( {
 								<EmailReplyToSettingsSection
 									data={ data }
 									onChange={ autoSaveReplyToSettings }
+									onUnsentAddressChange={ setHasUnsentReplyTo }
 									isNewsletterEnabled={ data.subscriptions }
 								/>
 
@@ -995,6 +999,7 @@ export function NewsletterSettingsBody( {
 									<EmailReplyToSettingsSection
 										data={ data }
 										onChange={ autoSaveReplyToSettings }
+										onUnsentAddressChange={ setHasUnsentReplyTo }
 										isNewsletterEnabled={ data.subscriptions }
 									/>
 

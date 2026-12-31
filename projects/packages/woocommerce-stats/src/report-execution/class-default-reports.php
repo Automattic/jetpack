@@ -12,7 +12,7 @@ use Automattic\Jetpack\WooCommerceStats\Api_Proxy_Controller;
 
 /**
  * Registers the reports WordPress.com serves, and on a WooCommerce site the local handlers of
- * `customers.by_date` and `orders.by_date`, on `Report_Registry::REGISTER_ACTION`.
+ * `customers.by_date`, `orders.by_date` and `products`, on `Report_Registry::REGISTER_ACTION`.
  *
  * @since 0.3.3
  */
@@ -73,6 +73,24 @@ class Default_Reports {
 	);
 
 	/**
+	 * Fields of `products`: the totals of its summary, and the fields of each product row.
+	 */
+	private const PRODUCTS_FIELDS = array(
+		'total_orders'          => 'number',
+		'total_products'        => 'number',
+		'total_quantity'        => 'number',
+		'total_revenue'         => 'currency',
+		'product_id'            => 'number',
+		'product_name'          => 'text',
+		'product_net_revenue'   => 'currency',
+		'product_gross_revenue' => 'currency',
+		'product_type'          => 'text',
+		'orders_count'          => 'number',
+		'sku'                   => 'text',
+		'stock_status'          => 'text',
+	);
+
+	/**
 	 * Summary fields of `sessions.by_device`, from WordPress.com's sessions data store.
 	 */
 	private const SESSIONS_BY_DEVICE_FIELDS = array(
@@ -87,6 +105,15 @@ class Default_Reports {
 		'population' => 'analytics_statuses',
 		'week_start' => 'site',
 		'timezone'   => 'site',
+	);
+
+	/**
+	 * What the products report counts, and what each of its rows is.
+	 */
+	private const PRODUCT_SEMANTICS = array(
+		'population' => 'analytics_statuses',
+		'timezone'   => 'site',
+		'row'        => 'product',
 	);
 
 	/**
@@ -130,11 +157,13 @@ class Default_Reports {
 			$registry->register_provider( 'local', new Local_Report_Provider() );
 			$registry->register_handler( 'customers.by_date', 'local', new Core_Customer_Stats_Handler() );
 			$registry->register_handler( 'orders.by_date', 'local', new Core_Revenue_Stats_Handler() );
+			$registry->register_handler( 'products', 'local', new Core_Products_Handler() );
 		}
 
 		$contracts = array(
 			'customers.by_date'  => new Report_Definition( 'customers.by_date', 1, array( self::ROUTES['customers.by_date'] ), self::CUSTOMERS_BY_DATE_FIELDS, array( 'orders' ), self::ORDER_SEMANTICS ),
 			'orders.by_date'     => new Report_Definition( 'orders.by_date', 1, array( self::ROUTES['orders.by_date'] ), self::ORDERS_BY_DATE_FIELDS, array( 'orders' ), self::ORDER_SEMANTICS ),
+			'products'           => new Report_Definition( 'products', 1, array( self::ROUTES['products'] ), self::PRODUCTS_FIELDS, array( 'orders' ), self::PRODUCT_SEMANTICS ),
 			'sessions.by_device' => new Report_Definition( 'sessions.by_device', 1, array( self::ROUTES['sessions.by_device'] ), self::SESSIONS_BY_DEVICE_FIELDS, array( 'sessions' ), array( 'timezone' => 'site' ) ),
 		);
 

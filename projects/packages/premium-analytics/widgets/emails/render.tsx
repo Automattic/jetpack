@@ -56,6 +56,7 @@ export type EmailRow = {
 	/** Click rate from 0 to 100. */
 	clicksRate: number;
 	totalSends: number;
+	trackingDisabled?: boolean;
 };
 
 const METRIC_SECTION: Record< EmailMetric, string > = {
@@ -134,26 +135,47 @@ function describeClicks( clicks: number, exactClicks: string, rate: string, isRa
 }
 
 function metricValues( row: EmailRow, metric: EmailMetric ) {
+	const trackingOffDescription = __(
+		'Open and click tracking was off when this email was sent.',
+		'jetpack-premium-analytics-pkg'
+	);
+
 	if ( metric === 'clicks' ) {
-		const signals = { total: row.clicks, unique: row.uniqueClicks, sends: row.totalSends };
+		const signals = {
+			total: row.clicks,
+			unique: row.uniqueClicks,
+			sends: row.totalSends,
+			trackingDisabled: row.trackingDisabled,
+		};
 		const rate = formatEmailRate( row.clicksRate, signals );
 		const exact = formatExactCount( row.clicks );
 		return {
 			count: row.clicks,
 			rate,
+			trackingDisabled: Boolean( row.trackingDisabled ),
 			formatRestored: ( full: string ) => formatListMetricCount( 'clicks', row.clicks, full ),
-			description: describeClicks( row.clicks, exact, rate, isEmailRateKnown( signals ) ),
+			description: row.trackingDisabled
+				? trackingOffDescription
+				: describeClicks( row.clicks, exact, rate, isEmailRateKnown( signals ) ),
 		};
 	}
 
-	const signals = { total: row.opens, unique: row.uniqueOpens, sends: row.totalSends };
+	const signals = {
+		total: row.opens,
+		unique: row.uniqueOpens,
+		sends: row.totalSends,
+		trackingDisabled: row.trackingDisabled,
+	};
 	const rate = formatEmailRate( row.opensRate, signals );
 	const exact = formatExactCount( row.opens );
 	return {
 		count: row.opens,
 		rate,
+		trackingDisabled: Boolean( row.trackingDisabled ),
 		formatRestored: ( full: string ) => formatListMetricCount( 'opens', row.opens, full ),
-		description: describeOpens( row.opens, exact, rate, isEmailRateKnown( signals ) ),
+		description: row.trackingDisabled
+			? trackingOffDescription
+			: describeOpens( row.opens, exact, rate, isEmailRateKnown( signals ) ),
 	};
 }
 
@@ -165,7 +187,10 @@ export const EmailsList = ( { rows = [], metric = 'opens' }: EmailsListProps ) =
 	} );
 
 	const items: MetricListItem[] = rows.map( row => {
-		const { count, rate, formatRestored, description } = metricValues( row, metric );
+		const { count, rate, trackingDisabled, formatRestored, description } = metricValues(
+			row,
+			metric
+		);
 		const liveUrl = toViewLiveUrl( 'post', row.postId, row.link );
 
 		return {
@@ -183,11 +208,15 @@ export const EmailsList = ( { rows = [], metric = 'opens' }: EmailsListProps ) =
 				liveUrl === undefined ? undefined : <ViewLiveLink href={ liveUrl } label={ row.label } />,
 			value: [
 				<span key="count" aria-hidden="true">
-					<AbbreviatedValue
-						value={ count }
-						dataFormat={ COUNT_FORMAT }
-						formatRestored={ formatRestored }
-					/>
+					{ trackingDisabled ? (
+						'—'
+					) : (
+						<AbbreviatedValue
+							value={ count }
+							dataFormat={ COUNT_FORMAT }
+							formatRestored={ formatRestored }
+						/>
+					) }
 				</span>,
 				<span key="rate">
 					<span className={ styles.rate } aria-hidden="true">
@@ -230,6 +259,7 @@ function toEmailRows( report: StatsEmailSummary | undefined, max: number ): Emai
 		uniqueClicks: item.unique_clicks,
 		clicksRate: item.clicks_rate,
 		totalSends: item.total_sends,
+		trackingDisabled: Boolean( item.tracking_disabled ),
 	} ) );
 }
 

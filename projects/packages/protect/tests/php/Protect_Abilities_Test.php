@@ -70,6 +70,7 @@ class Protect_Abilities_Test extends BaseTestCase {
 		self::clear_plugin_cache();
 		remove_all_filters( 'pre_http_request' );
 		remove_all_filters( 'jetpack_wp_abilities_enabled' );
+		remove_all_filters( 'jetpack_protect_dashboard_scan_upgrade_only' );
 		remove_all_filters( 'jetpack_protect_threat_ignoring_enabled' );
 		remove_all_actions( 'wp_abilities_api_categories_init' );
 		remove_all_actions( 'wp_abilities_api_init' );
@@ -280,6 +281,15 @@ class Protect_Abilities_Test extends BaseTestCase {
 			$this->assertFalse( wp_get_ability( $slug )->check_permissions(), "$slug, editor" );
 			self::login();
 			$this->assertTrue( wp_get_ability( $slug )->check_permissions(), "$slug, administrator" );
+		}
+	}
+
+	public function test_upgrade_only_denies_the_scan_abilities_even_to_administrators() {
+		self::login();
+		add_filter( 'jetpack_protect_dashboard_scan_upgrade_only', '__return_true' );
+
+		foreach ( array_keys( Protect_Abilities::get_abilities() ) as $slug ) {
+			$this->assertFalse( wp_get_ability( $slug )->check_permissions(), $slug );
 		}
 	}
 

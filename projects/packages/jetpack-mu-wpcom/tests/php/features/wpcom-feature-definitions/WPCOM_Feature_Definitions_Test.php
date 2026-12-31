@@ -157,9 +157,11 @@ class WPCOM_Feature_Definitions_Test extends TestCase {
 			'protect-dashboard' => array(
 				'protect-dashboard',
 				array(
-					'long_description' => 'Your WordPress version, plugins and themes are checked daily against a database of known vulnerabilities, with results in your dashboard. Login attacks are blocked automatically, and WordPress.com provides a firewall for your site.',
-					'free_highlights'  => array( 'Daily checks for known vulnerabilities', 'Automatic blocking of login attacks' ),
-					'paid_highlights'  => array( 'Daily malware scanning with one-click fixes for most threats', 'Instant email alerts when a threat is found' ),
+					'long_description'          => 'Your WordPress version, plugins and themes are checked daily against a database of known vulnerabilities, with results in your dashboard. Login attacks are blocked automatically, and WordPress.com provides a firewall for your site.',
+					'included_long_description' => 'Your WordPress version, plugins and themes are checked daily against a database of known vulnerabilities, with results in your dashboard. Login attacks are blocked automatically, and WordPress.com provides a firewall for your site.',
+					'free_highlights'           => array( 'Daily checks for known vulnerabilities', 'Automatic blocking of login attacks' ),
+					'paid_highlights'           => array( 'On-demand scans, detailed results, and scan history', 'One-click fixes for most threats', 'Instant email alerts when a threat is found' ),
+					'included_highlights'       => array( 'Daily checks for known vulnerabilities', 'Automatic blocking of login attacks', 'Daily malware scanning with one-click fixes for most threats', 'Instant email alerts when a threat is found' ),
 				),
 			),
 			'search'            => array( 'search', array( 'included_highlights' => array() ) ),
@@ -254,6 +256,16 @@ class WPCOM_Feature_Definitions_Test extends TestCase {
 		return array(
 			'Simple' => array( 'IS_WPCOM' ),
 			'Atomic' => array( 'IS_ATOMIC' ),
+		);
+	}
+	public function test_protect_promises_the_daily_scan_only_where_the_protect_page_offers_the_upgrade() {
+		add_filter( 'jetpack_protect_dashboard_scan_upgrade_only', '__return_true' );
+		$definitions = WPCOM_Feature_Definitions::filter_feature_definitions( self::get_jetpack_catalog() );
+		remove_all_filters( 'jetpack_protect_dashboard_scan_upgrade_only' );
+
+		$this->assertSame(
+			'WordPress.com scans your site every day, blocks login attacks automatically, and provides a firewall.',
+			$definitions['protect-dashboard']['long_description']
 		);
 	}
 }

@@ -11,6 +11,7 @@ use Automattic\Jetpack\Modules;
 use Automattic\Jetpack\My_Jetpack\Hybrid_Product;
 use Automattic\Jetpack\My_Jetpack\Products;
 use Automattic\Jetpack\My_Jetpack\Wpcom_Products;
+use Automattic\Jetpack\Protect\Dashboard;
 use Automattic\Jetpack\Protect\Dashboard_Threats;
 use Automattic\Jetpack\Protect\Threat_Count;
 use Automattic\Jetpack\Protect_Status\Plan;
@@ -428,6 +429,10 @@ class Protect extends Hybrid_Product {
 	 * @return boolean|array
 	 */
 	public static function does_module_need_attention() {
+		if ( self::is_scan_upgrade_only() ) {
+			return false;
+		}
+
 		$protect_data = Protect_Status::get_status();
 		if ( is_wp_error( $protect_data ) ) {
 			return false;
@@ -653,13 +658,15 @@ class Protect extends Hybrid_Product {
 			$is_provided_by_host = method_exists( Waf_Runner::class, 'is_provided_by_host' ) && Waf_Runner::is_provided_by_host();
 		}
 
+		$upgrade_only = self::is_scan_upgrade_only();
 		$threat_count = self::get_threat_count();
 		// No count means no stored status, a malformed one, or a Protect package too old to read it, so don't read it here.
 		$stored_status = null === $threat_count ? null : Protect_Status::get_cached_status();
 
 		return rest_ensure_response(
 			array(
-				'scanData'            => self::filter_scan_data_by_capability( $scan_data ),
+				'scanData'            => $upgrade_only ? self::without_scan_results( $scan_data ) : self::filter_scan_data_by_capability( $scan_data ),
+				'scanUpgradeOnly'     => $upgrade_only,
 				'threatCount'         => $threat_count,
 				'criticalThreatCount' => self::get_critical_threat_count( $stored_status ),
 				// Date of the last check in the stored status the counts use; scanData has no date when fetching a fresh status fails.
@@ -673,6 +680,38 @@ class Protect extends Hybrid_Product {
 					),
 					array( 'blocked_logins' => (int) get_site_option( 'jetpack_protect_blocked_attempts', 0 ) )
 				),
+			)
+		);
+	}
+
+	/**
+	 * Whether Protect shows only a Scan upgrade on this site, so My Jetpack must not show results either.
+	 *
+	 * @return bool False when the Protect package is too old to tell.
+	 */
+	private static function is_scan_upgrade_only() {
+		return class_exists( Dashboard::class ) && method_exists( Dashboard::class, 'is_scan_upgrade_only' ) && Dashboard::is_scan_upgrade_only();
+	}
+
+	/**
+	 * Keep the scan date and failure flag, and drop every threat and the software they name.
+	 *
+	 * @param object|array $scan_data The scan status.
+	 * @return array
+	 */
+	private static function without_scan_results( $scan_data ) {
+		return array_merge(
+			array_intersect_key( (array) $scan_data, array_flip( array( 'last_checked', 'last_scan_failed' ) ) ),
+			array(
+				'num_threats'         => 0,
+				'num_plugins_threats' => 0,
+				'num_themes_threats'  => 0,
+				'threats'             => array(),
+				'plugins'             => array(),
+				'themes'              => array(),
+				'core'                => array(),
+				'files'               => array(),
+				'database'            => array(),
 			)
 		);
 	}

@@ -762,6 +762,9 @@ describe( 'stats-options-menu', () => {
 			await expect(
 				within( dialog ).findByText( "We couldn't switch it off. Please try again." )
 			).resolves.toBeInTheDocument();
+			expect( screen.getAllByText( "We couldn't switch it off. Please try again." ) ).toHaveLength(
+				2
+			);
 			expect( screen.getByRole( 'button', { name: 'Switch it off' } ) ).toBeEnabled();
 			expect( returnToClassicStats ).not.toHaveBeenCalled();
 			// A failed attempt is not a disable, and the code is left where a report can find it.

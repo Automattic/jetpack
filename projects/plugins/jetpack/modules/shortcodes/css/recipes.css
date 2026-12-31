@@ -36,6 +36,11 @@
 	text-align: right;
 }
 
+.jetpack-recipe-image {
+	max-inline-size: 100%;
+	block-size: auto;
+}
+
 .jetpack-recipe-notes {
 	font-style: italic;
 }

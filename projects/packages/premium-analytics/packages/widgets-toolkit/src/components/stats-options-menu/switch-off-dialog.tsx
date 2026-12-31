@@ -7,6 +7,7 @@ import {
 	submitStatsUserFeedback,
 } from '@jetpack-premium-analytics/data';
 import { Button, Dialog, Notice, Stack } from '@jetpack-premium-analytics/externals';
+import { speak } from '@wordpress/a11y';
 import { __ } from '@wordpress/i18n';
 import { useCallback, useRef, useState } from 'react';
 /**
@@ -22,6 +23,9 @@ const PRODUCT_NAME = 'Jetpack Stats v2 (switched off)';
 type SwitchOffDialogProps = {
 	onClose: () => void;
 };
+
+const failureMessage = () =>
+	__( "We couldn't switch it off. Please try again.", 'jetpack-premium-analytics-pkg' );
 
 /**
  * Confirms switching the new Stats off, and asks why on the way out;
@@ -62,6 +66,7 @@ export function SwitchOffDialog( { onClose }: SwitchOffDialogProps ) {
 			// eslint-disable-next-line no-console -- the notice names no cause, so the code goes where a report can find it
 			console.error( 'Switching the new Stats off failed:', getApiErrorCode( error ) ?? error );
 			setHasFailed( true );
+			speak( failureMessage(), 'assertive' );
 			setIsSwitchingOff( false );
 			return;
 		}
@@ -118,12 +123,7 @@ export function SwitchOffDialog( { onClose }: SwitchOffDialogProps ) {
 
 						{ hasFailed && (
 							<Notice.Root intent="error">
-								<Notice.Description>
-									{ __(
-										"We couldn't switch it off. Please try again.",
-										'jetpack-premium-analytics-pkg'
-									) }
-								</Notice.Description>
+								<Notice.Description>{ failureMessage() }</Notice.Description>
 							</Notice.Root>
 						) }
 					</Stack>

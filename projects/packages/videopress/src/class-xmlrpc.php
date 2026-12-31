@@ -101,6 +101,11 @@ class XMLRPC {
 			}
 
 			$post_update = array();
+			// WordPress.com signs this request as the site's owner, and says apart who uploaded the video.
+			$uploader_id = (int) ( $media_item['external_user_id'] ?? 0 );
+			if ( $uploader_id > 0 && user_can( $uploader_id, 'upload_files' ) ) {
+				$post_update['post_author'] = $uploader_id;
+			}
 			if ( isset( $media_item['description'] ) && '' !== $media_item['description'] ) {
 				$post_update['post_content'] = sanitize_textarea_field( $media_item['description'] );
 			}

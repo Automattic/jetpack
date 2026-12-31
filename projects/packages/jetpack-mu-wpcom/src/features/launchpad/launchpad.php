@@ -52,7 +52,6 @@ function wpcom_launchpad_get_task_list_definitions() {
 			'task_ids'            => array(
 				'plan_selected',
 				'setup_free',
-				'design_completed',
 				'site_theme_selected',
 				'domain_upsell',
 				'first_post_published',
@@ -157,7 +156,6 @@ function wpcom_launchpad_get_task_list_definitions() {
 				return __( 'Next steps for your site', 'jetpack-mu-wpcom' );
 			},
 			'task_ids'            => array(
-				'design_completed',
 				'setup_blog',
 				'domain_upsell',
 				'plan_completed',

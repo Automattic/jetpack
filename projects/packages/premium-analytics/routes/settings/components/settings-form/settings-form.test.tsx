@@ -1,7 +1,10 @@
 import { useStatsSettings } from '@jetpack-premium-analytics/data';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { reloadPage } from './reload-page';
 import { SettingsForm } from './settings-form';
+
+jest.mock( './reload-page', () => ( { reloadPage: jest.fn() } ) );
 
 jest.mock( '@jetpack-premium-analytics/data', () => ( {
 	...jest.requireActual( '@jetpack-premium-analytics/data' ),
@@ -130,6 +133,52 @@ describe( 'SettingsForm', () => {
 		expect( mockTrackEvent.mock.calls ).toEqual(
 			events.map( event => [ 'jetpack_premium_analytics_settings_changed', event ] )
 		);
+	} );
+
+	it.each( [
+		[ 'reloads the page once the AI tab is saved', 'Show the AI tab', 1 ],
+		[ 'stays on the page once another setting is saved', 'Include a small chart in admin bar', 0 ],
+	] )( '%s', async ( _title, toggle, reloads ) => {
+		setScriptData( [ 'admin_bar', 'ai_tab' ] );
+		useStatsSettingsMock.mockReturnValue( {
+			settings: { ...SETTINGS, ai_tab: true },
+			isError: false,
+			saveChange: jest.fn().mockResolvedValue( undefined ),
+		} );
+
+		render( <SettingsForm /> );
+		await userEvent.click( screen.getByRole( 'checkbox', { name: toggle } ) );
+
+		expect( reloadPage ).toHaveBeenCalledTimes( reloads );
+	} );
+
+	it( 'locks every setting while the AI tab saves, and unlocks them with focus back on the switch when the site refuses it', async () => {
+		setScriptData( [ 'admin_bar', 'ai_tab', 'roles' ] );
+		let refuse = () => {};
+		useStatsSettingsMock.mockReturnValue( {
+			settings: { ...SETTINGS, ai_tab: true },
+			isError: false,
+			saveChange: () =>
+				new Promise(
+					( _resolve, reject ) => ( refuse = () => reject( { code: 'offline_error' } ) )
+				),
+		} );
+
+		render( <SettingsForm /> );
+		const aiTab = screen.getByRole( 'checkbox', { name: 'Show the AI tab' } );
+		await userEvent.click( aiTab );
+		// jsdom keeps focus on a disabled control, where a browser drops it.
+		act( () => aiTab.blur() );
+		const adminBar = screen.getByRole( 'checkbox', { name: 'Include a small chart in admin bar' } );
+		const roles = screen.getByRole( 'combobox', { name: 'Allow Jetpack Stats to be viewed by' } );
+		expect( adminBar ).toBeDisabled();
+		expect( roles ).toBeDisabled();
+
+		await act( async () => refuse() );
+
+		expect( adminBar ).toBeEnabled();
+		expect( roles ).toBeEnabled();
+		expect( aiTab ).toHaveFocus();
 	} );
 
 	it( 'records nothing when the site refuses the save', async () => {

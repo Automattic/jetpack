@@ -20,7 +20,7 @@ export type ReportRequestParams = Record< string, ReportParamValue >;
 export type ReportRequestOptions = {
 	/** A provider this package registers, or `auto` to follow the site setting. */
 	provider?: 'auto' | 'wpcom' | 'local';
-	/** The summary fields the caller reads, checked against the report's contract. */
+	/** The contract fields the caller reads, checked against the report's contract. */
 	reportFields?: readonly string[];
 };
 
@@ -77,18 +77,22 @@ export function normalizeReportOptions(
 
 /**
  * Why the site refused a report: it needs a connection, or none of its sources serves the request.
+ * Reads the error's `refusal` as `refusalMessage()` does, and its code.
  *
  * @param error - The error a report request threw.
  * @return The refusal, or null for any other error.
  */
 export function getReportRefusal( error: unknown ): 'needs-connection' | 'unsupported' | null {
-	if ( ! isPlainErrorBody( error ) || typeof error.code !== 'string' ) {
+	if ( ! isPlainErrorBody( error ) ) {
 		return null;
 	}
-	if ( error.code === 'needs_connection' ) {
+
+	const refusal = isPlainErrorBody( error.data ) ? error.data.refusal : undefined;
+	const code = typeof error.code === 'string' ? error.code : '';
+	if ( refusal === 'connection' || code === 'needs_connection' ) {
 		return 'needs-connection';
 	}
-	return UNSUPPORTED_CODES.includes( error.code ) ? 'unsupported' : null;
+	return refusal === 'source' || UNSUPPORTED_CODES.includes( code ) ? 'unsupported' : null;
 }
 
 function isFinalReportError( error: Record< string, unknown > ): boolean {

@@ -58,6 +58,7 @@ export function ChipSelectEdit< Item >( {
 			items={ items }
 			value={ selected }
 			onValueChange={ onValueChange }
+			disabled={ field.isDisabled( { item: data, field } ) }
 		/>
 	);
 }

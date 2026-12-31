@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Block editor: Prevent the editor from crashing on browsers without Intl.Segmenter, such as Firefox before 125.

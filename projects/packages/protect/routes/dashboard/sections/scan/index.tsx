@@ -2,6 +2,7 @@ import ScanInspector from './inspector';
 import ScanCard from './scan-card';
 import ScanSettingsCard from './settings-card';
 import { THREAT_PARAM } from './store';
+import ScanUpgradeCard from './upgrade-card';
 import type { ProtectSection } from '../types';
 import type { ScanContext, ScanState } from './types';
 
@@ -14,6 +15,9 @@ import type { ScanContext, ScanState } from './types';
  * @return The card.
  */
 function ScanOverviewCard( { state, openTab }: ScanContext ) {
+	if ( state?.upgradeOnly ) {
+		return <ScanUpgradeCard url={ state.url } />;
+	}
 	return state ? <ScanCard openTab={ openTab } /> : null;
 }
 
