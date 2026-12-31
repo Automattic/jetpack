@@ -3,7 +3,9 @@ import '../shared/public-path';
 import { render } from 'preact';
 import { DialogHost, mountDialog } from '../modal/host';
 import { resolveSubmitted } from '../shared/draft';
+import { logError } from '../shared/log-error';
 import { CommentSignals, createSignals } from '../shared/state';
+import { readCookie, shouldOpen, SUBSCRIBE_PROMPT_COOKIE } from '../shared/subscribe-prompt';
 import { recordEvent } from '../shared/tracks';
 import { CommentForm } from './comment-form';
 import type { FormSettings } from '../shared/types';
@@ -11,6 +13,7 @@ import type { FormSettings } from '../shared/types';
 import './style.scss';
 // Here, not with the dialog: its shadow root links this page's stylesheet.
 import '../modal/style.scss';
+import '../subscribe/style.scss';
 
 // A page cache can pair settings from an older release with this bundle. The
 // mount holds a plain form for that case, for a browser without form-associated
@@ -57,7 +60,22 @@ if (
 		}
 
 		// Before the signals read the draft, so a comment that landed is not offered back.
-		resolveSubmitted( formSettings.postId );
+		const submitted = resolveSubmitted( formSettings.postId );
+		const config = JetpackComments.subscribePrompt;
+
+		if (
+			config &&
+			shouldOpen( {
+				submitted,
+				hash: location.hash,
+				cookie: readCookie( SUBSCRIBE_PROMPT_COOKIE, document.cookie ),
+				config,
+			} )
+		) {
+			import( /* webpackChunkName: "subscribe-prompt" */ '../subscribe' )
+				.then( ( { open } ) => open( form, formSettings.submit, config ) )
+				.catch( error => logError( error, { stage: 'subscribe-prompt' } ) );
+		}
 
 		const signals = createSignals( formSettings );
 

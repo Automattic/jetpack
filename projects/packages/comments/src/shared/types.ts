@@ -109,6 +109,25 @@ export type Strings = {
 	signInFailed: string;
 	tooLong: string;
 	signInRateLimited: string;
+	subscribePromptTitle: string;
+	subscribePromptText: string;
+	subscribePromptEmail: string;
+	subscribePromptSubscribe: string;
+	subscribePromptDecline: string;
+	subscribePromptWorking: string;
+	subscribePromptCheckInbox: string;
+	subscribePromptSubscribed: string;
+	subscribePromptFailed: string;
+	subscribePromptClose: string;
+};
+
+/** How the box after a posted comment may send a yes, and what the answers mean. */
+export type SubscribePrompt = {
+	knock?: { fields: Record< string, string > };
+	form?: { action: string; fields: Record< string, string > };
+	api?: { siteId: number };
+	resultParam: string;
+	results: Record< string, 'check_inbox' | 'subscribed' >;
 };
 
 /** What build/editor-loader.js hands a host that is not the comment form. */
@@ -152,6 +171,8 @@ export type Settings = {
 	/** Empty `editProfileUrl` for a user who may not edit their own profile. */
 	user: { name: string; editProfileUrl: string } | null;
 	identity: IdentitySettings;
+	/** Absent where nothing offers a subscription after a comment posts. */
+	subscribePrompt?: SubscribePrompt;
 };
 
 declare global {
