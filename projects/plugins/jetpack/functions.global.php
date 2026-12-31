@@ -12,7 +12,6 @@
 
 use Automattic\Jetpack\Connection\Client;
 use Automattic\Jetpack\Redirect;
-use Automattic\Jetpack\Status\Host;
 use Automattic\Jetpack\Status\Request;
 
 // Disable direct access.
@@ -142,19 +141,6 @@ function jetpack_get_future_removed_version( $version ) {
 	}
 
 	return false;
-}
-
-/**
- * Determine if this site is an WoA site or not by looking for presence of the wpcomsh plugin.
- *
- * @since 4.8.1
- * @deprecated 10.3.0
- *
- * @return bool
- */
-function jetpack_is_atomic_site() {
-	jetpack_deprecated_function( __FUNCTION__, 'Automattic/Jetpack/Status/Host::is_woa_site', 'jetpack-10.3.0' );
-	return ( new Host() )->is_woa_site();
 }
 
 /**
