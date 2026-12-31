@@ -465,6 +465,15 @@ jest.mock( './components', () => ( {
 	),
 } ) );
 
+// A stand-in, since the real banner reads the plan's history window. Covered here: where the stage puts it and what View last 30 days does.
+jest.mock( './components/history-window-notice', () => ( {
+	HistoryWindowNotice: ( { onViewRecent }: { onViewRecent: () => void } ) => (
+		<button type="button" onClick={ onViewRecent }>
+			View last 30 days
+		</button>
+	),
+} ) );
+
 jest.mock( '../widget-module-i18n', () => ( {
 	useWidgetModuleResolver: () => jest.fn(),
 	useWidgetTypesWithI18n: jest.fn( () => [ [], false ] ),
@@ -1284,6 +1293,7 @@ describe( 'Dashboard header date control', () => {
 	beforeEach( () => {
 		jest.clearAllMocks();
 		useActiveSectionMock.mockReturnValue( [ 'insights', jest.fn(), true ] );
+		mockActiveSectionSlug = 'insights';
 		useSectionDateFilterMock.mockReturnValue( DATE_FILTER_RANGE );
 	} );
 
@@ -1322,6 +1332,24 @@ describe( 'Dashboard header date control', () => {
 			mockDateFiltersPanelProps.onApply();
 		} );
 
+		expect( select( preferencesStore ).get( DASHBOARD_PREFERENCES_SCOPE, 'datePreset' ) ).toBe(
+			'last-30-days'
+		);
+	} );
+
+	it( 'applies, tracks and remembers View last 30 days from the Traffic banner', async () => {
+		const trackedOnChange = jest.fn();
+		const trackedOnApply = jest.fn();
+		mockUseTrackedDateRangeApply.mockReturnValue( { trackedOnChange, trackedOnApply } );
+		useActiveSectionMock.mockReturnValue( [ 'traffic', jest.fn(), true ] );
+		mockActiveSectionSlug = 'traffic';
+		mockSection( { slug: 'traffic', label: 'Traffic', date_filter: DATE_FILTER_RANGE } );
+
+		render( <Dashboard /> );
+		await userEvent.click( screen.getByRole( 'button', { name: 'View last 30 days' } ) );
+
+		expect( trackedOnChange ).toHaveBeenCalledWith( expect.anything(), 'last-30-days' );
+		expect( trackedOnApply ).toHaveBeenCalledTimes( 1 );
 		expect( select( preferencesStore ).get( DASHBOARD_PREFERENCES_SCOPE, 'datePreset' ) ).toBe(
 			'last-30-days'
 		);

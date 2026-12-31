@@ -391,15 +391,6 @@ function Dashboard(): JSX.Element {
 		zoomOut,
 	} = dateFilters;
 
-	// `commit()` reads what `onChange` staged in the same tick, so this lands as one navigation.
-	const viewRecentDays = useCallback( () => {
-		const range = computePrimaryRange( PRESET_LAST_30_DAYS, dateFilters.timeZone );
-		if ( range ) {
-			changeDateRange( range, PRESET_LAST_30_DAYS );
-			applyDateRange();
-		}
-	}, [ dateFilters.timeZone, changeDateRange, applyDateRange ] );
-
 	const { trackedOnChange, trackedOnApply } = useTrackedDateRangeApply(
 		{
 			presetId: dateFilters.presetId,
@@ -433,6 +424,16 @@ function Dashboard(): JSX.Element {
 		trackedOnApply();
 		rememberOnApply();
 	}, [ applyDateRange, trackedOnApply, rememberOnApply ] );
+
+	// Through the picker's handlers, so it is tracked and remembered like a pick.
+	// `commit()` reads what `onChange` staged in the same tick, so this lands as one navigation.
+	const viewRecentDays = useCallback( () => {
+		const range = computePrimaryRange( PRESET_LAST_30_DAYS, dateFilters.timeZone );
+		if ( range ) {
+			onDateChange( range, PRESET_LAST_30_DAYS );
+			onDateApply();
+		}
+	}, [ dateFilters.timeZone, onDateChange, onDateApply ] );
 
 	const onComparisonChange = useCallback< typeof changeComparison >(
 		( range, presetId ) => {
