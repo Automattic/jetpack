@@ -1,4 +1,4 @@
-Significance: patch
-Type: fixed
+Significance: major
+Type: removed
 
-Brute Force Protection: Prevent a fatal error on PHP 8 when code calls the deprecated allow list methods.
+Brute Force Protection: Remove the deprecated `ip_is_whitelisted()` and `is_current_ip_whitelisted()` methods.
