@@ -150,7 +150,6 @@ const Seo = () => {
 		initialOpen: isSeoEnhancerAvailable && isAiSeoFeatureEnabled,
 	};
 
-	// TODO: remove all code related to the SeoAssistantWizard if it's a no-go
 	return (
 		<>
 			<JetpackPluginSidebar>
