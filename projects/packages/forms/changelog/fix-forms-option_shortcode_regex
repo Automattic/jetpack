@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Prevent PHP warnings when a large number of shortcodes are registered.
