@@ -283,6 +283,11 @@ class Coming_Soon_Test extends \WorDBless\BaseTestCase {
 		the_post();
 		$this->assertTrue( is_singular() );
 
+		// The other features' hooks need functions and built files that are missing here.
+		remove_all_actions( 'wp_head' );
+		remove_all_actions( 'wp_footer' );
+		add_action( 'wp_head', 'feed_links_extra' );
+
 		ob_start();
 		render_fallback_coming_soon_page();
 		$html = ob_get_clean();
