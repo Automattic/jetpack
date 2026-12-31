@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Newsletter: Respect "Email new posts to subscribers by default" when the Blocks feature is off, so sites with that setting off stop emailing new posts.

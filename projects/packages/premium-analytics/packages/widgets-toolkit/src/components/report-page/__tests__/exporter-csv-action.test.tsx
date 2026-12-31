@@ -101,4 +101,25 @@ describe( 'ExporterCsvAction', () => {
 
 		expect( reportCsvActionMock ).not.toHaveBeenCalled();
 	} );
+
+	it.each( [
+		[ 'offers no download for a locked range', true, false ],
+		[ 'keeps the download on a report that does not lock', false, true ],
+	] )( '%s', ( _, locks, offered ) => {
+		jest.mocked( getScriptData ).mockReturnValue( {
+			premium_analytics: { plan_gates: { history_window: { earliest_date: '2026-03-05' } } },
+		} as unknown as ReturnType< typeof getScriptData > );
+
+		render(
+			<ExporterCsvAction
+				exporter={ buildExporter() }
+				items={ ITEMS }
+				status={ SETTLED }
+				reportParams={ REPORT_PARAMS }
+				locksBeforeHistoryWindow={ locks }
+			/>
+		);
+
+		expect( reportCsvActionMock.mock.calls.length > 0 ).toBe( offered );
+	} );
 } );

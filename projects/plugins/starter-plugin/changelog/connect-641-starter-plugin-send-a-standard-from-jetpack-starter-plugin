@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Send a standard connection name (jetpack_starter_plugin_dashboard) from the connect screen, so WordPress.com shows its unified connection screen.

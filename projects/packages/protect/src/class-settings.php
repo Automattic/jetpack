@@ -129,9 +129,12 @@ class Settings {
 	 * @return array
 	 */
 	public static function get_settings() {
-		// Always return the saved choice (on by default), even when a Scan plan keeps checks on.
 		$modules  = new Modules();
-		$settings = array( self::CHECKS_OPTION_NAME => (bool) get_option( self::CHECKS_OPTION_NAME, true ) );
+		$settings = array();
+		if ( ! Dashboard::is_scan_upgrade_only() ) {
+			// Return the saved choice even when a Scan plan keeps checks on.
+			$settings[ self::CHECKS_OPTION_NAME ] = (bool) get_option( self::CHECKS_OPTION_NAME, true );
+		}
 
 		foreach ( self::MODULES as $module ) {
 			if ( $modules->is_module( $module ) ) {
@@ -165,6 +168,9 @@ class Settings {
 		$patch = self::sanitize_ip_lists( (array) $request->get_json_params() );
 		if ( $patch instanceof WP_Error ) {
 			return $patch;
+		}
+		if ( array_key_exists( self::CHECKS_OPTION_NAME, $patch ) && Dashboard::is_scan_upgrade_only() ) {
+			return new WP_Error( 'scan_plan_required', __( 'Upgrade your plan to change Scan settings.', 'jetpack-protect-pkg' ), array( 'status' => 403 ) );
 		}
 		if ( class_exists( Waf_Multisite::class ) ) {
 			$patch = Waf_Multisite::filter_changes( $patch );

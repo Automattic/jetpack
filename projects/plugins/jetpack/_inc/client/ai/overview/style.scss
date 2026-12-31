@@ -66,8 +66,9 @@
 	// under the digits' baseline, but a placeholder bar has no whitespace to
 	// tuck into, so the same pull would sit it on top of the bar above.
 	&__skeleton-meter {
-		block-size: 4px;
-		// Pill, as above — at 4px the radius only softens the ends.
+		// The ui Meter track's own height.
+		block-size: var(--wpds-dimension-size-4xs);
+		// Pill, as above — at this height the radius only softens the ends.
 		border-radius: 999px;
 	}
 
@@ -286,17 +287,9 @@
 	}
 
 	&__meter {
-		inline-size: 100%;
 		// The frame's meter sits flush under the number's line box, so the
 		// cell's own gap is cancelled here.
 		margin-block-start: calc(-1 * var(--wpds-dimension-gap-sm));
-	}
-
-	// The frame wants a neutral track under the brand-coloured fill, which
-	// the Indicator's `color` prop sets.
-	&__meter-track {
-		block-size: 4px;
-		background-color: var(--wpds-color-background-interactive-neutral-weak-active);
 	}
 }
 

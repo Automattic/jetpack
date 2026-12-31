@@ -91,35 +91,39 @@ class Jetpack_Sitemap_Finder {
 	 * }
 	 */
 	public function recognize_sitemap_uri( $raw_uri ) {
+		global $wp_rewrite;
+
 		$query = array();
 		wp_parse_str( (string) wp_parse_url( $raw_uri, PHP_URL_QUERY ), $query );
 		if ( isset( $query['jetpack-sitemap'] ) && 'sitemap-labels.css' === $query['jetpack-sitemap'] ) {
 			return array( 'sitemap_name' => 'sitemap-labels.css' );
 		}
 
-		// The path+query where sitemaps are served.
-		$sitemap_path = $this->the_jetpack_sitemap_path_and_query_prefix();
-
-		// A regex which detects $sitemap_path at the beginning of a string.
-		$path_regex = '/^' . preg_quote( $sitemap_path, '/' ) . '/';
-
-		// Check that the request URI begins with the sitemap path.
-		if ( preg_match( $path_regex, $raw_uri ) ) {
-			// Strip off the $sitemap_path and any trailing slash.
-			$stripped_uri = preg_replace( $path_regex, '', rtrim( $raw_uri, '/' ) );
-		} else {
-			$stripped_uri = '';
+		// Every sitemap filename contains "sitemap", so skip building URLs for other requests.
+		if ( ! str_contains( $raw_uri, 'sitemap' ) ) {
+			return array( 'sitemap_name' => null );
 		}
 
-		// Check that the stripped uri begins with one of the sitemap prefixes.
-		if ( preg_match( '/^sitemap|^image-s|^news-s|^video-s/', $stripped_uri ) ) {
-			$filename = $stripped_uri;
-		} else {
-			$filename = null;
+		$uri      = $wp_rewrite->using_permalinks() ? explode( '?', $raw_uri, 2 )[0] : $raw_uri;
+		$prefixes = array( $this->the_jetpack_sitemap_path_and_query_prefix() );
+
+		// Filters can give home_url() a different path from the published URL, so try the published one first.
+		$index = wp_make_link_relative( jetpack_sitemap_uri() );
+		if ( str_ends_with( $index, 'sitemap.xml' ) ) {
+			array_unshift( $prefixes, substr( $index, 0, -strlen( 'sitemap.xml' ) ) );
 		}
 
-		return array(
-			'sitemap_name' => $filename,
-		);
+		foreach ( array_unique( $prefixes ) as $prefix ) {
+			if ( ! str_starts_with( $uri, $prefix ) ) {
+				continue;
+			}
+
+			$filename = rtrim( substr( $uri, strlen( $prefix ) ), '/' );
+			if ( preg_match( '/^sitemap|^image-s|^news-s|^video-s/', $filename ) ) {
+				return array( 'sitemap_name' => $filename );
+			}
+		}
+
+		return array( 'sitemap_name' => null );
 	}
 }

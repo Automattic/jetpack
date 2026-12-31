@@ -20,7 +20,7 @@ export type ConnectionStateId =
 	| 'connected';
 
 /**
- * What "Manage connection" does: link to the Connectors screen, or open the connection dialog before WordPress 7.0.
+ * What "Manage connection" does: link to the Connectors screen, or open the connection dialog for viewers without access.
  */
 export type ManageConnection = { type: 'link'; url: string } | { type: 'dialog' };
 
@@ -46,7 +46,7 @@ type StoreSelector = (
 /**
  * What "Manage connection" does on this site, for this viewer.
  *
- * @return The Connectors screen when WordPress has one and the viewer can open it, else the dialog.
+ * @return The Connectors screen when the viewer can open it, else the dialog.
  */
 export function getManageConnection(): ManageConnection {
 	const url = getMyJetpackWindowInitialState()?.header?.connectorsUrl;

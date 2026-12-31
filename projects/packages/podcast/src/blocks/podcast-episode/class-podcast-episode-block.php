@@ -369,19 +369,17 @@ class Podcast_Episode_Block {
 	 * `loading` and `sizes` for the square poster. The CSS crops covers with `object-fit: cover`,
 	 * so a landscape image fills the square by its height and needs a source wider than the box.
 	 * WordPress prepends `auto` to `sizes` on lazy images, and browsers then pick a source by the
-	 * box width alone, so landscape covers load eagerly to keep their wider `sizes`.
+	 * box width alone, so landscape covers load eagerly to keep their wider `sizes`. Other covers
+	 * leave `loading` to WordPress, which skips lazy loading for images near the top of the page.
 	 *
 	 * @param array $image_meta Attachment image metadata.
-	 * @return array{loading: string, sizes: string} Image attributes.
+	 * @return array{loading?: string, sizes: string} Image attributes.
 	 */
 	private static function poster_loading_and_sizes( $image_meta ) {
 		$width  = (int) ( $image_meta['width'] ?? 0 );
 		$height = (int) ( $image_meta['height'] ?? 0 );
 		if ( $height <= 0 || $width <= $height ) {
-			return array(
-				'loading' => 'lazy',
-				'sizes'   => '(max-width: 600px) 100vw, 160px',
-			);
+			return array( 'sizes' => '(max-width: 600px) 100vw, 160px' );
 		}
 
 		$ratio = $width / $height;

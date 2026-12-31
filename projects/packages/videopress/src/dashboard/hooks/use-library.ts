@@ -3,7 +3,12 @@ import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import apiFetch from '@wordpress/api-fetch';
 import { useRef } from '@wordpress/element';
 import { addQueryArgs } from '@wordpress/url';
-import { type ApiMediaItem, privacyStringToInt, toLibraryItem } from '../utils/library-item';
+import {
+	API_MEDIA_ITEM_FIELDS,
+	type ApiMediaItem,
+	privacyStringToInt,
+	toLibraryItem,
+} from '../utils/library-item';
 import { nextProcessingPoll, type ProcessingPollAnchor } from '../utils/processing-poll';
 import type { LibraryItem, LibraryItemPrivacy } from '../types/library';
 import type { View } from '@wordpress/dataviews';
@@ -152,7 +157,7 @@ async function fetchMediaPage(
 	args: Record< string, string | number >
 ): Promise< { raw: ApiMediaItem[]; totalItems: number; totalPages: number } > {
 	const response = ( await apiFetch( {
-		path: addQueryArgs( REST_PATH, args ),
+		path: addQueryArgs( REST_PATH, { ...args, _fields: API_MEDIA_ITEM_FIELDS } ),
 		parse: false,
 	} ) ) as Response;
 	const totalItems = Number( response.headers.get( 'X-WP-Total' ) ?? 0 );

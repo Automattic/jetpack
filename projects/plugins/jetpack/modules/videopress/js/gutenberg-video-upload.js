@@ -173,8 +173,8 @@ wp.apiFetch.use( function ( options, next ) {
 	var method = options.method;
 	var body = options.body;
 
-	// Override only requests to the WP REST API media endpoint uploading new videos.
-	if ( ! path || path.indexOf( '/wp/v2/media' ) === -1 ) {
+	// Override only the media collection route; sub-routes such as /media/{id}/sideload pass through.
+	if ( ! path || ! /\/wp\/v2\/media(\?|$)/.test( path ) ) {
 		return next( options );
 	}
 	if ( ! method || 'post' !== method.toLowerCase() ) {

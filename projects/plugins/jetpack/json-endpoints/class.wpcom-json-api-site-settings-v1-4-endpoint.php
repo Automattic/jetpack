@@ -145,7 +145,7 @@ new WPCOM_JSON_API_Site_Settings_V1_4_Endpoint(
 			'wpcom_reader_views_enabled'                => '(bool) Whether showing post views in WordPress.com Reader is enabled for the site',
 			'wpcom_subscription_emails_use_excerpt'     => '(bool) Whether site subscription emails (e.g. New Post email notification) will use post excerpts',
 			'wpcom_subscription_emails_only_track_if_allowed' => '(bool) Whether to only track newsletter email opens and clicks for subscribers who allow it',
-			'jetpack_subscriptions_reply_to'            => '(string) The reply to email behaviour for newsletter emails',
+			'jetpack_subscriptions_reply_to'            => '(string) The reply to email behaviour for newsletter emails: comment, author, no-reply, or custom (requires a confirmed reply-to address)',
 			'jetpack_subscriptions_from_name'           => '(string) The from name for newsletter emails',
 			'jetpack_subscriptions_mailing_address'     => '(string) The mailing address in the footer of newsletter emails',
 			'jetpack_subscriptions_copyright'           => '(string) The copyright name in the footer of newsletter emails',
@@ -161,6 +161,7 @@ new WPCOM_JSON_API_Site_Settings_V1_4_Endpoint(
 			'jetpack_comment_form_color_scheme'         => '(string) The color scheme for the comment form',
 			'is_fully_managed_agency_site'              => '(bool) Whether the site is a fully managed agency site',
 			'wpcom_hide_action_bar'                     => '(bool) Whether to hide the Action bar',
+			'show_share_invite'                         => '(bool) Whether to invite visitors to subscribe to the person who shared a post',
 			'mcp_abilities'                             => '(array) List of MCP Abilities',
 		),
 

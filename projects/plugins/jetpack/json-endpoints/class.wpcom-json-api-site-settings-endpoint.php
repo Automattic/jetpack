@@ -521,7 +521,7 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 						'page_for_posts'                   => (string) get_option( 'page_for_posts' ),
 						'subscription_options'             => $this->get_subscription_options_in_user_locale(),
 						'supports_free_tier_customization' => true,
-						'jetpack_verbum_subscription_modal' => (bool) get_option( 'jetpack_verbum_subscription_modal', true ),
+						'jetpack_verbum_subscription_modal' => (bool) get_option( 'jetpack_verbum_subscription_modal', ( new Automattic\Jetpack\Status\Host() )->is_wpcom_platform() ),
 						'enable_verbum_commenting'         => (bool) get_option( 'enable_verbum_commenting', true ),
 						'enable_blocks_comments'           => (bool) get_option( 'enable_blocks_comments', true ),
 						'highlander_comment_form_prompt'   => $this->get_highlander_comment_form_prompt_option(),
@@ -537,6 +537,7 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 						'jetpack_waf_automatic_rules_last_updated_timestamp' => (int) get_option( 'jetpack_waf_automatic_rules_last_updated_timestamp' ),
 						'is_fully_managed_agency_site'     => (bool) get_option( 'is_fully_managed_agency_site' ),
 						'wpcom_hide_action_bar'            => (bool) get_option( 'wpcom_hide_action_bar' ),
+						'show_share_invite'                => (bool) get_option( 'show_share_invite', true ),
 						'mcp_abilities'                    => $mcp_abilities,
 					);
 
@@ -1335,6 +1336,9 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 
 				case 'jetpack_subscriptions_reply_to':
 					require_once JETPACK__PLUGIN_DIR . 'modules/subscriptions/class-settings.php';
+					if ( 'custom' === $value && ! Automattic\Jetpack\Modules\Subscriptions\Settings::is_valid_reply_to( $value ) ) {
+						return new WP_Error( 'reply_to_email_not_confirmed', __( 'Confirm a reply-to email address before sending replies to it.', 'jetpack' ), 400 );
+					}
 					$to_set_value = Automattic\Jetpack\Modules\Subscriptions\Settings::is_valid_reply_to( $value )
 						? (string) $value
 						: Automattic\Jetpack\Modules\Subscriptions\Settings::$default_reply_to;
@@ -1493,6 +1497,7 @@ class WPCOM_JSON_API_Site_Settings_Endpoint extends WPCOM_JSON_API_Endpoint {
 
 				case 'is_fully_managed_agency_site':
 				case 'wpcom_hide_action_bar':
+				case 'show_share_invite':
 					$coerce_value = (int) (bool) $value;
 					if ( update_option( $key, $coerce_value ) ) {
 						$updated[ $key ] = (bool) $coerce_value;

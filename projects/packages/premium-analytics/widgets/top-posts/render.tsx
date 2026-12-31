@@ -464,7 +464,7 @@ export default function TopPosts( { attributes = {} }: TopPostsWidgetProps ) {
 	const contentView = attributes.contentView ?? 'posts';
 
 	return (
-		<WidgetRoot attributes={ attributes }>
+		<WidgetRoot attributes={ attributes } locksBeforeHistoryWindow>
 			<div className={ styles.root }>
 				{ contentView === 'archives' ? <ArchivesReport /> : <TopPostsReport /> }
 			</div>

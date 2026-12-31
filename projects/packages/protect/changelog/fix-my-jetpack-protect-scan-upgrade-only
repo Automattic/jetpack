@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Scan: Record upgrade clicks when the link leaves the page.

@@ -18,6 +18,7 @@ import {
 	canRedo as canRedoHistory,
 	canUndo as canUndoHistory,
 } from '../../src/client/components/chapters-editor/state/history';
+import { useChapterSuggestions } from '../../src/client/components/chapters-editor/suggestions/use-chapter-suggestions';
 import { useChaptersStore } from '../../src/client/components/chapters-editor/use-chapters-store';
 import { fetchVideoItem } from '../../src/client/lib/fetch-video-item';
 import {
@@ -350,6 +351,13 @@ function EditorReady( { video, onSelectTool }: ReadyProps ): ReactElement {
 		locked: chaptersLocked,
 	} );
 
+	// The timeline previews what the panel offers, so both read this one instance.
+	const suggestions = useChapterSuggestions(
+		chaptersProbe === 'editable' ? video.guid : undefined,
+		session,
+		dispatch
+	);
+
 	// Chapters dirt participates in Save and the navigation guards only once
 	// the probe has landed 'editable': the pending-probe lock means user dirt
 	// cannot arise earlier, and a 'manual' session must stay inert —
@@ -572,6 +580,7 @@ function EditorReady( { video, onSelectTool }: ReadyProps ): ReactElement {
 										onScrubEnd={ onScrubEnd }
 										shortcutsEnabled={ ! confirmDiscardOpen }
 										readOnly={ chaptersProbe === 'manual' }
+										suggestions={ suggestions.staged }
 									/>
 								</div>
 							</div>
@@ -588,6 +597,7 @@ function EditorReady( { video, onSelectTool }: ReadyProps ): ReactElement {
 									onSeek={ onSeek }
 									locked={ chaptersLocked }
 									readOnly={ chaptersProbe === 'manual' }
+									suggestions={ suggestions }
 								/>
 							</div>
 						</div>

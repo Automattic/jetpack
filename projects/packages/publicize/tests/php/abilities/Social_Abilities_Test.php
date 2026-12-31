@@ -90,9 +90,6 @@ class Social_Abilities_Test extends BaseTestCase {
 	}
 
 	public function test_register_abilities_registers_every_slug_in_the_social_category(): void {
-		if ( ! function_exists( 'wp_register_ability' ) ) {
-			$this->markTestSkipped( 'Abilities API not available.' );
-		}
 		// The package's own plugins_loaded wiring already hooked these while the test environment loaded.
 		remove_action( 'wp_abilities_api_categories_init', array( Social_Abilities::class, 'register_category' ) );
 		remove_action( 'wp_abilities_api_init', array( Social_Abilities::class, 'register_abilities' ) );
@@ -570,9 +567,6 @@ class Social_Abilities_Test extends BaseTestCase {
 	}
 
 	public function test_abilities_are_not_registered_while_the_publicize_module_is_off(): void {
-		if ( ! function_exists( 'wp_register_ability' ) ) {
-			$this->markTestSkipped( 'Abilities API not available.' );
-		}
 		add_filter( 'jetpack_social_abilities_should_load', '__return_false' );
 		global $wp_current_filter;
 		$wp_current_filter[] = 'wp_abilities_api_init';

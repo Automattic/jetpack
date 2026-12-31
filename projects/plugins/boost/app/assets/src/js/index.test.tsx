@@ -1,4 +1,8 @@
-import { SETTINGS_SLOT_ID, SUBPAGE_SLOT_ID } from '../../../../_inc/runtime-contract';
+import {
+	SETTINGS_SLOT_ID,
+	SUBPAGE_SLOT_ID,
+	TOP_NOTICE_SLOT_ID,
+} from '../../../../_inc/runtime-contract';
 import { MODERN_ROOT_ID } from '$lib/modern/mode';
 
 const mockRender = jest.fn();
@@ -41,6 +45,7 @@ describe( 'dashboard boot', () => {
 		addRoot( MODERN_ROOT_ID );
 		const settingsSlot = addRoot( SETTINGS_SLOT_ID );
 		addRoot( SUBPAGE_SLOT_ID );
+		addRoot( TOP_NOTICE_SLOT_ID );
 		await new Promise( resolve => setTimeout( resolve, 0 ) );
 
 		expect( mockCreateRoot ).toHaveBeenCalledTimes( 1 );
@@ -51,6 +56,7 @@ describe( 'dashboard boot', () => {
 		addRoot( MODERN_ROOT_ID );
 		const settingsSlot = addRoot( SETTINGS_SLOT_ID );
 		addRoot( SUBPAGE_SLOT_ID );
+		addRoot( TOP_NOTICE_SLOT_ID );
 
 		await boot();
 
@@ -66,6 +72,7 @@ describe( 'dashboard boot', () => {
 
 		addRoot( SETTINGS_SLOT_ID );
 		addRoot( SUBPAGE_SLOT_ID );
+		addRoot( TOP_NOTICE_SLOT_ID );
 		await new Promise( resolve => setTimeout( resolve, 0 ) );
 
 		expect( mockCreateRoot ).toHaveBeenCalledTimes( 1 );

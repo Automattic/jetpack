@@ -15,7 +15,7 @@ class Comments {
 	/**
 	 * Package version.
 	 */
-	const PACKAGE_VERSION = '0.9.9';
+	const PACKAGE_VERSION = '0.9.10';
 
 	/**
 	 * Whether Jetpack Comments handles comments on the current blog. Checked again where comments render,
@@ -55,5 +55,6 @@ class Comments {
 		Block_Editor::init();
 		Embeds::init();
 		Tracks::init();
+		Subscribe_Prompt::init();
 	}
 }

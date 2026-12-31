@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { calendar as calendarIcon } from '@wordpress/icons';
 import { Button, Popover, RangeCalendar, Stack, VisuallyHidden } from '@wordpress/ui';
-import { localDateFromYmd, selectionFromDates } from '../range';
+import { selectionFromDates, utcDateFromYmd } from '../range';
 import type { PodcastStatsSelection } from '../types';
 import type { MouseEvent } from 'react';
 
@@ -11,11 +11,12 @@ type DateRange = NonNullable< Parameters< typeof RangeCalendar >[ 0 ][ 'value' ]
 
 const MAX_RANGE_DAYS = 365;
 
-// Dates are local midnight, so format them locally rather than through the
+// Dates are UTC midnight, so format them in UTC rather than through the
 // site timezone that `dateI18n` applies.
 const formatLabel = ( start: Date, end: Date ) => {
 	const format = new Intl.DateTimeFormat( document.documentElement.lang || undefined, {
 		dateStyle: 'medium',
+		timeZone: 'UTC',
 	} );
 	return sprintf(
 		/* translators: %1$s: start date, %2$s: end date */
@@ -56,18 +57,17 @@ export function getPeriodHeading(
 			? __( 'Last 12 months', 'jetpack-podcast' )
 			: __( 'All time', 'jetpack-podcast' );
 	}
-	return formatLabel( localDateFromYmd( range.from ), localDateFromYmd( range.to ) );
+	return formatLabel( utcDateFromYmd( range.from ), utcDateFromYmd( range.to ) );
 }
 
-const startOfToday = () => {
-	const today = new Date();
-	today.setHours( 0, 0, 0, 0 );
-	return today;
+const startOfUtcToday = () => {
+	const now = new Date();
+	return new Date( Date.UTC( now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() ) );
 };
 
-const daysAgo = ( days: number ) => {
-	const date = startOfToday();
-	date.setDate( date.getDate() - days );
+const utcDaysAgo = ( days: number ) => {
+	const date = startOfUtcToday();
+	date.setUTCDate( date.getUTCDate() - days );
 	return date;
 };
 
@@ -75,40 +75,43 @@ const daysAgo = ( days: number ) => {
 const getPresets = () => [
 	{
 		label: __( 'Today', 'jetpack-podcast' ),
-		range: () => ( { start: startOfToday(), end: startOfToday() } ),
+		range: () => ( { start: startOfUtcToday(), end: startOfUtcToday() } ),
 	},
 	{
 		label: __( 'Yesterday', 'jetpack-podcast' ),
-		range: () => ( { start: daysAgo( 1 ), end: daysAgo( 1 ) } ),
+		range: () => ( { start: utcDaysAgo( 1 ), end: utcDaysAgo( 1 ) } ),
 	},
 	{
 		label: __( 'Last 7 days', 'jetpack-podcast' ),
-		range: () => ( { start: daysAgo( 6 ), end: startOfToday() } ),
+		range: () => ( { start: utcDaysAgo( 6 ), end: startOfUtcToday() } ),
 	},
 	{
 		label: __( 'Last 30 days', 'jetpack-podcast' ),
-		range: () => ( { start: daysAgo( 29 ), end: startOfToday() } ),
+		range: () => ( { start: utcDaysAgo( 29 ), end: startOfUtcToday() } ),
 	},
 	{
 		label: __( 'Last 90 days', 'jetpack-podcast' ),
-		range: () => ( { start: daysAgo( 89 ), end: startOfToday() } ),
+		range: () => ( { start: utcDaysAgo( 89 ), end: startOfUtcToday() } ),
 	},
 	{
 		label: __( 'Month to date', 'jetpack-podcast' ),
 		range: () => {
-			const today = startOfToday();
-			return { start: new Date( today.getFullYear(), today.getMonth(), 1 ), end: today };
+			const today = startOfUtcToday();
+			return {
+				start: new Date( Date.UTC( today.getUTCFullYear(), today.getUTCMonth(), 1 ) ),
+				end: today,
+			};
 		},
 	},
 	{
 		label: __( 'Last 12 months', 'jetpack-podcast' ),
-		range: () => ( { start: daysAgo( MAX_RANGE_DAYS - 1 ), end: startOfToday() } ),
+		range: () => ( { start: utcDaysAgo( MAX_RANGE_DAYS - 1 ), end: startOfUtcToday() } ),
 	},
 	{
 		label: __( 'Year to date', 'jetpack-podcast' ),
 		range: () => {
-			const today = startOfToday();
-			return { start: new Date( today.getFullYear(), 0, 1 ), end: today };
+			const today = startOfUtcToday();
+			return { start: new Date( Date.UTC( today.getUTCFullYear(), 0, 1 ) ), end: today };
 		},
 	},
 ];
@@ -123,12 +126,9 @@ const PeriodControl = ( { value, onChange }: PeriodControlProps ) => {
 	const [ draft, setDraft ] = useState< DateRange | null >( null );
 	const isSmall = useViewportMatch( 'medium', '<' );
 
-	const label = formatLabel(
-		localDateFromYmd( value.range.from ),
-		localDateFromYmd( value.range.to )
-	);
-	const today = startOfToday();
-	const earliest = daysAgo( MAX_RANGE_DAYS - 1 );
+	const label = formatLabel( utcDateFromYmd( value.range.from ), utcDateFromYmd( value.range.to ) );
+	const today = startOfUtcToday();
+	const earliest = utcDaysAgo( MAX_RANGE_DAYS - 1 );
 
 	const apply = useCallback(
 		( next: PodcastStatsSelection ) => {
@@ -142,7 +142,7 @@ const PeriodControl = ( { value, onChange }: PeriodControlProps ) => {
 		( open: boolean ) => {
 			setDraft(
 				open
-					? { from: localDateFromYmd( value.range.from ), to: localDateFromYmd( value.range.to ) }
+					? { from: utcDateFromYmd( value.range.from ), to: utcDateFromYmd( value.range.to ) }
 					: null
 			);
 			setIsOpen( open );
@@ -216,6 +216,7 @@ const PeriodControl = ( { value, onChange }: PeriodControlProps ) => {
 							defaultMonth={ draft?.from }
 							onValueChange={ handleCalendarChange }
 							locale={ document.documentElement.lang }
+							timeZone="UTC"
 							numberOfMonths={ isSmall ? 1 : 2 }
 							startMonth={ earliest }
 							endMonth={ today }

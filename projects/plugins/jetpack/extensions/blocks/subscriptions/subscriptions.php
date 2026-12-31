@@ -26,8 +26,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 require_once __DIR__ . '/class-jetpack-subscription-site.php';
 require_once __DIR__ . '/constants.php';
+require_once __DIR__ . '/paywall-access.php';
 require_once JETPACK__PLUGIN_DIR . 'modules/subscriptions/class-jetpack-subscriber-data.php';
+require_once JETPACK__PLUGIN_DIR . 'modules/subscriptions/class-jetpack-newsletter-send-default.php';
 require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/_inc/subscription-service/include.php';
+// Only the constants: gating must keep working on sites that remove the Paywall block.
+require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/paywall/constants.php';
 
 /**
  * These block defaults should match ./constants.js
@@ -103,24 +107,8 @@ function register_block() {
 		)
 	);
 
-	// The meta is a "don't send" flag, so invert the blog option (which defaults to true = "send").
-	$dont_email_default = ! get_option( 'wpcom_newsletter_send_default', true );
-
-	register_post_meta(
-		'post',
-		META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS,
-		array(
-			'default'       => $dont_email_default,
-			'show_in_rest'  => true,
-			'single'        => true,
-			'type'          => 'boolean',
-			/* translators: Keep the quoted values, block names and meta keys in English. */
-			'description'   => __( 'Set to true to publish without emailing the post to subscribers. The email is sent once, when the post goes live, so this has to be set in the request that publishes it, or any time before the date of a scheduled post. Once the post is published, changing it neither sends nor recalls the email. The default comes from the site\'s newsletter settings and can be either value, so send it explicitly when the email matters.', 'jetpack' ),
-			'auth_callback' => function () {
-				return wp_get_current_user()->has_cap( 'edit_posts' );
-			},
-		)
-	);
+	// The Newsletter module registers this too, but it doesn't run on WordPress.com Simple.
+	\Jetpack_Newsletter_Send_Default::register();
 
 	register_post_meta(
 		'post',
@@ -137,22 +125,9 @@ function register_block() {
 		)
 	);
 
-	if ( \Jetpack_Memberships_Paywall_Rules::is_enabled() ) {
-		register_post_meta(
-			'post',
-			META_NAME_FOR_POST_ACCESS_SET_BY_HAND,
-			array(
-				'show_in_rest'  => true,
-				'single'        => true,
-				'type'          => 'boolean',
-				/* translators: Keep the quoted values and meta keys in English. */
-				'description'   => __( 'True when the creator picked this post\'s _jetpack_newsletter_access and _jetpack_newsletter_tier_id by hand, so site-wide paywall rules do not apply to it. False or unset means a paywall rule that covers the post decides who can read it. Set it only for a choice the creator made for this post.', 'jetpack' ),
-				'auth_callback' => function () {
-					return wp_get_current_user()->has_cap( 'edit_posts' );
-				},
-			)
-		);
-	}
+	register_manual_access_meta();
+	add_action( 'rest_api_init', __NAMESPACE__ . '\register_paywall_access' );
+	add_action( 'restapi_theme_init', __NAMESPACE__ . '\register_paywall_access', 20 );
 
 	register_post_meta(
 		'post',
@@ -177,7 +152,6 @@ function register_block() {
 				$allowed_meta,
 				array(
 					META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS,
-					META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS,
 					META_NAME_CONTAINS_PAYWALLED_CONTENT,
 					META_NAME_FOR_POST_TIER_ID_SETTINGS,
 					META_NAME_CONTAINS_PAID_CONTENT,
@@ -211,7 +185,7 @@ function register_block() {
 		}
 	);
 	add_filter( 'comment_feed_join', __NAMESPACE__ . '\remember_comment_feed_join', PHP_INT_MAX, 2 );
-	add_filter( 'comment_feed_where', __NAMESPACE__ . '\exclude_gated_comments_from_feed', 10, 2 );
+	add_filter( 'comment_feed_where', __NAMESPACE__ . '\exclude_gated_comments_from_feed', PHP_INT_MAX, 2 );
 
 	// Add a 'Newsletter' column to the Edit posts page
 	// We only display the "Newsletter" column if we have configured the paid newsletter plan
@@ -228,12 +202,6 @@ function register_block() {
 	add_action( 'wp_after_insert_post', __NAMESPACE__ . '\add_paywalled_content_post_meta', 99, 2 );
 
 	add_filter( 'rest_pre_insert_post', __NAMESPACE__ . '\reject_unknown_access_level', 10, 2 );
-
-	// On WordPress.com, public-api and async jobs run `init` on their own blog, so the default registered
-	// above isn't the site's. Priority 11 runs after core's filter_default_metadata().
-	if ( ( new Host() )->is_wpcom_simple() ) {
-		add_filter( 'default_post_metadata', __NAMESPACE__ . '\get_dont_email_post_to_subs_default', 11, 4 );
-	}
 
 	add_filter(
 		'jetpack_options_whitelist',
@@ -272,6 +240,8 @@ add_action( 'wp_after_insert_post', __NAMESPACE__ . '\update_gated_content_post_
 /**
  * Defaults the "don't email" flag of a post from the newsletter settings of the site the post is read on.
  *
+ * @deprecated $$next-version$$ Use Jetpack_Newsletter_Send_Default::filter_default().
+ *
  * @param mixed  $value     Default value so far.
  * @param int    $object_id Post ID.
  * @param string $meta_key  Meta key being read.
@@ -279,13 +249,8 @@ add_action( 'wp_after_insert_post', __NAMESPACE__ . '\update_gated_content_post_
  * @return mixed
  */
 function get_dont_email_post_to_subs_default( $value, $object_id, $meta_key, $single ) {
-	if ( META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS !== $meta_key || 'post' !== get_post_type( $object_id ) ) {
-		return $value;
-	}
-
-	$dont_email = ! get_option( 'wpcom_newsletter_send_default', true );
-
-	return $single ? $dont_email : array( $dont_email );
+	_deprecated_function( __FUNCTION__, 'jetpack-$$next-version$$', 'Jetpack_Newsletter_Send_Default::filter_default' );
+	return \Jetpack_Newsletter_Send_Default::filter_default( $value, $object_id, $meta_key, $single );
 }
 
 /**
@@ -636,6 +601,7 @@ function get_element_class_names_from_attributes( $attributes ) {
 			'wp-block-jetpack-subscriptions__supports-newline' => true,
 			'wp-block-jetpack-subscriptions__use-newline' => (bool) get_attribute( $attributes, 'buttonOnNewLine' ),
 			'wp-block-jetpack-subscriptions__show-subs'   => (bool) get_attribute( $attributes, 'showSubscribersTotal' ),
+			'wp-block-jetpack-subscriptions__post-end'    => 'subscribe-block-post-end' === get_attribute( $attributes, 'appSource' ),
 		)
 	);
 
@@ -1589,6 +1555,10 @@ function is_reading_comments_in_background() {
 function exclude_gated_comments_from_feed( $where, $query ) {
 	global $wpdb;
 
+	$joins = &get_comment_feed_joins();
+	$join  = $joins[ spl_object_id( $query ) ] ?? "JOIN {$wpdb->posts} ON ( {$wpdb->comments}.comment_post_ID = {$wpdb->posts}.ID )";
+	unset( $joins[ spl_object_id( $query ) ] );
+
 	if ( is_reading_comments_in_background() ) {
 		return $where;
 	}
@@ -1599,63 +1569,75 @@ function exclude_gated_comments_from_feed( $where, $query ) {
 		return $post && ! Jetpack_Memberships::user_can_view_post( $post->ID ) ? "$where AND 0 = 1" : $where;
 	}
 
-	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks the cheaper query; access is checked below either way.
-	if ( ! is_user_logged_in() && ! isset( $_GET['token'] ) && ! isset( $_COOKIE[ Abstract_Token_Subscription_Service::JWT_AUTH_TOKEN_COOKIE_NAME ] ) ) {
-		$is_gated = $wpdb->prepare(
-			"( gated.meta_key = %s AND gated.meta_value IN ( %s, %s, %s ) ) OR ( gated.meta_key = %s AND gated.meta_value = '1' )",
-			META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS,
-			Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_SUBSCRIBERS,
-			Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS,
-			Abstract_Token_Subscription_Service::POST_ACCESS_LEVEL_PAID_SUBSCRIBERS_ALL_TIERS,
-			META_NAME_CONTAINS_PAYWALLED_CONTENT
-		);
-		$where   .= " AND NOT EXISTS ( SELECT 1 FROM {$wpdb->postmeta} AS gated WHERE gated.post_id = {$wpdb->comments}.comment_post_ID AND ( $is_gated ) )";
+	// Core applies these filters next, so the lookup finds the comments core would and core can fetch them by ID.
+	/** This filter is documented in core/src/wp-includes/class-wp-query.php */
+	$group_by = apply_filters_ref_array( 'comment_feed_groupby', array( $query->is_archive || $query->is_search ? "{$wpdb->comments}.comment_ID" : '', &$query ) );
+	/** This filter is documented in core/src/wp-includes/class-wp-query.php */
+	$order_by = apply_filters_ref_array( 'comment_feed_orderby', array( 'comment_date_gmt DESC', &$query ) );
+	/** This filter is documented in core/src/wp-includes/class-wp-query.php */
+	$limits   = apply_filters_ref_array( 'comment_feed_limits', array( 'LIMIT ' . (int) get_option( 'posts_per_rss' ), &$query ) );
+	$group_by = $group_by ? "GROUP BY $group_by" : '';
+	$order_by = $order_by ? "ORDER BY $order_by" : '';
+	$limits   = trim( (string) $limits );
+	if ( '' === $limits ) {
+		// Cap unlimited feeds so one request cannot pull an entire comments table into PHP.
+		$limit = 1000;
+	} elseif ( preg_match_all( '/\d+/', $limits, $numbers ) ) {
+		// Sum offset + count; treat huge MySQL "no limit" values (such as MAX_BIGINT) like an empty limit (1,000).
+		$limit = (int) array_sum( array_map( static fn( $n ) => (float) $n > 100000 ? 1000 : (float) $n, $numbers[0] ) );
+	} else {
+		$limit = 10;
 	}
-
-	// Pages and posts flagged before they got a Paywall slip past the meta, so check the posts behind the comments this feed shows.
-	$joins    = &get_comment_feed_joins();
-	$join     = $joins[ spl_object_id( $query ) ] ?? "JOIN {$wpdb->posts} ON ( {$wpdb->comments}.comment_post_ID = {$wpdb->posts}.ID )";
-	$group_by = $query->is_archive || $query->is_search ? "GROUP BY {$wpdb->comments}.comment_ID" : '';
-	$limit    = max( 1, (int) get_option( 'posts_per_rss' ) );
-	unset( $joins[ spl_object_id( $query ) ] );
+	if ( 0 === $limit ) {
+		return "$where AND 0 = 1";
+	}
+	$max_posts = $limit + 200;
 
 	// Only the SQL results are cached; access is still checked for the current reader below.
-	$last_changed = wp_cache_get_last_changed( 'comment' ) . ':' . wp_cache_get_last_changed( 'posts' ) . ':' . wp_cache_get_last_changed( 'terms' );
-	$checked      = array();
-	$hidden       = array();
+	$last_changed = wp_cache_get_last_changed( 'comment' ) . ':' . wp_cache_get_last_changed( 'posts' );
+	if ( $query->is_archive || $query->is_search || str_contains( $join, $wpdb->term_relationships ) ) {
+		$last_changed .= ':' . wp_cache_get_last_changed( 'terms' );
+	}
+	$checked = array();
+	$hidden  = array();
+	$visible = array();
+	// Each round skips the gated posts found so far. A few busy ones can take many rounds, many quiet ones reach $max_posts.
 	for ( $round = 0; $round < 10; $round++ ) {
+		$batch     = $round ? $max_posts : $limit;
 		$not_in    = $hidden ? " AND {$wpdb->comments}.comment_post_ID NOT IN (" . implode( ',', $hidden ) . ')' : '';
-		$sql       = "SELECT {$wpdb->comments}.comment_post_ID FROM {$wpdb->comments} $join $where $not_in $group_by ORDER BY comment_date_gmt DESC LIMIT $limit";
+		$sql       = "SELECT {$wpdb->comments}.comment_ID, {$wpdb->comments}.comment_post_ID FROM {$wpdb->comments} $join $where $not_in $group_by $order_by LIMIT $batch";
 		$cache_key = 'jetpack_gated_comment_feed:' . md5( $sql ) . ":$last_changed";
 		$found     = wp_cache_get( $cache_key, 'comment-queries' );
 		if ( ! is_array( $found ) ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.NotPrepared -- The feed's own clauses, plus integer IDs.
-			$found = $wpdb->get_col( $sql );
-			// A failed query also returns an empty array, which would skip the access check until the next change.
-			if ( '' === $wpdb->last_error ) {
-				wp_cache_set( $cache_key, $found, 'comment-queries' );
+			$found = $wpdb->get_results( $sql );
+			// Keep only what earlier rounds checked, and don't cache the failure.
+			if ( '' !== $wpdb->last_error ) {
+				break;
 			}
-		}
-		$post_ids = array_diff( array_unique( array_map( 'intval', $found ) ), $checked );
-		if ( ! $post_ids ) {
-			break;
+			$found = array_map( 'intval', array_column( $found, 'comment_post_ID', 'comment_ID' ) );
+			wp_cache_set( $cache_key, $found, 'comment-queries' );
 		}
 
-		$checked = array_merge( $checked, $post_ids );
-		_prime_post_caches( $post_ids, \Jetpack_Memberships_Paywall_Rules::is_enabled(), true );
-		$newly_hidden = array();
-		foreach ( $post_ids as $post_id ) {
-			if ( ! Jetpack_Memberships::user_can_view_post( $post_id ) ) {
-				$newly_hidden[] = $post_id;
+		_prime_post_caches( array_unique( $found ), \Jetpack_Memberships_Paywall_Rules::is_enabled(), true );
+		$visible = array();
+		foreach ( $found as $comment_id => $post_id ) {
+			$checked[ $post_id ] = true;
+			if ( Jetpack_Memberships::user_can_view_post( $post_id ) ) {
+				$visible[] = $comment_id;
+				if ( count( $visible ) >= $limit ) {
+					break;
+				}
+			} else {
+				$hidden[ $post_id ] = $post_id;
 			}
 		}
-		if ( ! $newly_hidden ) {
+		if ( count( $visible ) >= $limit || count( $found ) < $batch || count( $checked ) >= $max_posts ) {
 			break;
 		}
-		$hidden = array_merge( $hidden, $newly_hidden );
 	}
 
-	return $hidden ? $where . " AND {$wpdb->comments}.comment_post_ID NOT IN (" . implode( ',', $hidden ) . ')' : $where;
+	return $visible ? "$where AND {$wpdb->comments}.comment_ID IN (" . implode( ',', $visible ) . ')' : "$where AND 0 = 1";
 }
 
 /**

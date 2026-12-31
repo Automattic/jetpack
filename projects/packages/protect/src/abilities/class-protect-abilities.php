@@ -123,7 +123,7 @@ class Protect_Abilities extends Registrar {
 				'input_schema'        => $no_input,
 				'output_schema'       => self::status_schema(),
 				'execute_callback'    => array( __CLASS__, 'get_scan_status' ),
-				'permission_callback' => array( Dashboard::class, 'can_manage' ),
+				'permission_callback' => array( Dashboard::class, 'can_manage_scan' ),
 				'meta'                => array(
 					'annotations' => array(
 						'readonly'    => true,
@@ -187,7 +187,7 @@ class Protect_Abilities extends Registrar {
 					),
 				),
 				'execute_callback'    => array( __CLASS__, 'get_threats' ),
-				'permission_callback' => array( Dashboard::class, 'can_manage' ),
+				'permission_callback' => array( Dashboard::class, 'can_manage_scan' ),
 				'meta'                => array(
 					'annotations' => array(
 						'readonly'    => true,
@@ -213,7 +213,7 @@ class Protect_Abilities extends Registrar {
 					)
 				),
 				'execute_callback'    => array( __CLASS__, 'start_scan' ),
-				'permission_callback' => array( Dashboard::class, 'can_manage' ),
+				'permission_callback' => array( Dashboard::class, 'can_manage_scan' ),
 				'meta'                => array(
 					'annotations' => array(
 						'readonly'    => false,
@@ -256,7 +256,7 @@ class Protect_Abilities extends Registrar {
 					),
 				),
 				'execute_callback'    => array( __CLASS__, 'set_threat_ignored' ),
-				'permission_callback' => array( Dashboard::class, 'can_manage' ),
+				'permission_callback' => array( Dashboard::class, 'can_manage_scan' ),
 				'meta'                => array(
 					// Destructive, so site owners can let agents scan without letting them hide threats.
 					'annotations' => array(

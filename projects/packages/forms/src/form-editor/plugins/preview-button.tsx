@@ -22,7 +22,7 @@ const previewFormMessage = __( 'Preview form', 'jetpack-forms' );
  * Form Preview Menu Item component.
  *
  * Adds a "Preview form" item to the editor's preview dropdown menu.
- * Uses the PluginPreviewMenuItem slot introduced in WordPress 6.7.
+ * Uses the PluginPreviewMenuItem slot.
  * Only renders when editing a jetpack_form post type.
  *
  * @see https://make.wordpress.org/core/2024/10/18/extending-the-preview-dropdown-menu-in-wordpress-6-7/
@@ -81,11 +81,6 @@ const FormPreviewMenuItem = () => {
 
 	// Only show for jetpack_form post type.
 	if ( postType !== FORM_POST_TYPE ) {
-		return null;
-	}
-
-	// PluginPreviewMenuItem may not be available in older WordPress versions (pre-6.7).
-	if ( ! PluginPreviewMenuItem ) {
 		return null;
 	}
 

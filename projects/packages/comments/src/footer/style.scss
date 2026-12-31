@@ -1,3 +1,5 @@
+@use "../shared/busy";
+
 // Reversed so the submit precedes the identity line in the DOM, and Tab
 // reaches it straight from the textarea. Wraps for the too-long notice, or
 // when a wide theme button leaves the identity line no room.
@@ -69,16 +71,8 @@
 			-webkit-text-fill-color: color-mix(in sRGB, currentColor 40%, transparent);
 		}
 
-		// Core's busy button: the theme's fill, with darker bands sliding over it.
-		// The keyframes are in modal/style.scss, built into this same file.
 		&.is-busy {
-			$band: rgb(0 0 0 / 15%);
-			background-image: linear-gradient(-45deg, transparent 33%, $band 33%, $band 70%, transparent 70%) !important;
-			background-size: 100px 100%;
-
-			@media not (prefers-reduced-motion) {
-				animation: jetpack-comments-busy 2500ms infinite linear;
-			}
+			@include busy.busy-bands;
 		}
 	}
 }

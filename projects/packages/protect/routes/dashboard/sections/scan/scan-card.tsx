@@ -260,7 +260,7 @@ export default function ScanCard( { openTab }: Pick< DashboardContext, 'openTab'
 			}
 		>
 			{ body }
-			{ ! scan.hasPlan && ! scan.error && scan.checksEnabled !== false && (
+			{ ! scan.hasPlan && ! scan.error && scan.checksEnabled !== false && scan.url && (
 				<ScanUpsell
 					variant={ scan.upsellVariant }
 					forced={ scan.upsellVariantForced }

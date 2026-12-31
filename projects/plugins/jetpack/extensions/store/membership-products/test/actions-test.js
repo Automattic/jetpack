@@ -3,6 +3,7 @@ import { PRODUCT_TYPE_PAYMENT_PLAN } from '../../../shared/components/product-ma
 import * as message from '../../../shared/components/product-management-controls/utils';
 import * as currencies from '../../../shared/currencies';
 import {
+	previewAccess,
 	saveProduct,
 	setApiState,
 	setConnectUrl,
@@ -366,4 +367,31 @@ describe( 'Membership Products Actions', () => {
 			postId,
 		} );
 	} );
+} );
+
+test( 'a slow preview cannot replace the rule for newer terms', async () => {
+	let preview;
+	const store = {
+		select: { getAccessPreview: () => preview },
+		dispatch: {
+			setAccessPreview: value => {
+				preview = value;
+			},
+		},
+	};
+	let finish;
+	apiFetch.mockImplementationOnce(
+		() =>
+			new Promise( resolve => {
+				finish = resolve;
+			} )
+	);
+	const key = JSON.stringify( { id: 1, categories: [ 1 ], tags: [] } );
+	const first = previewAccess( key )( store );
+	apiFetch.mockResolvedValue( { rule: null } );
+	await previewAccess( JSON.stringify( { id: 1, categories: [ 2 ], tags: [] } ) )( store );
+	await previewAccess( key )( store );
+	finish( { rule: { id: 'old' } } );
+	await first;
+	expect( preview ).toMatchObject( { key, rule: null, error: false } );
 } );

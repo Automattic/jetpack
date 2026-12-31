@@ -120,11 +120,8 @@ module.exports = [
 				},
 				{
 					context: 'src/dashboard/components/onboarding-modal/images',
-					// Every extension in this folder has to be listed or the file
-					// silently 404s at runtime: JPEG and PNG for the stills, SVG
-					// for the wireframe brand artwork. Deliberately no video
-					// extensions — the plugin bundle must not ship one; the welcome
-					// modal's intro film is VideoPress-hosted (see intro-video.tsx).
+					// Every extension in this folder must match or the file silently 404s at
+					// runtime. Deliberately no video: the intro film is VideoPress-hosted.
 					from: './*.{jpeg,png,svg}',
 					filename: './dashboard/onboarding-modal/images/[name][ext]',
 				},

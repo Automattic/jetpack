@@ -22,6 +22,7 @@ export type ApiMediaItem = {
 		height?: number;
 		videopress?: {
 			original?: string;
+			original_file_size?: number;
 			duration?: number;
 			poster?: string;
 			finished?: boolean;
@@ -45,6 +46,22 @@ export type ApiMediaItem = {
 		tracks?: VideoTracksResponseBodyProps;
 	};
 };
+
+// The `_fields` value for /wp/v2/media: the top-level keys of ApiMediaItem. Without it
+// WordPress also renders each item's `description`, which builds a VideoPress player and
+// makes the site request that video from WordPress.com, one blocking request per video.
+export const API_MEDIA_ITEM_FIELDS = (
+	[
+		'id',
+		'title',
+		'slug',
+		'source_url',
+		'date',
+		'mime_type',
+		'media_details',
+		'jetpack_videopress',
+	] satisfies Array< keyof ApiMediaItem >
+ ).join( ',' );
 
 const PRIVACY_TO_INT: Record< LibraryItemPrivacy, 0 | 1 | 2 > = {
 	public: 0,
@@ -138,7 +155,9 @@ export function toLibraryItem( raw: ApiMediaItem, simple: boolean ): LibraryItem
 		uploadDate: raw.date ?? '',
 		privacy: privacyIntToString( vp?.privacy_setting ),
 		isPrivate: Boolean( vp?.is_private ),
-		fileSizeBytes: raw.media_details?.filesize ?? 0,
+		// Core records `filesize` for files on this site only. WordPress.com sends the
+		// size of a hosted video's original with its other details.
+		fileSizeBytes: details?.filesize || vpDetails?.original_file_size || 0,
 		upload: { status: 'idle', progress: 0 },
 		description: vp?.description ?? '',
 		rating: ( vp?.rating ?? 'G' ) as LibraryItem[ 'rating' ],

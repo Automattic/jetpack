@@ -350,6 +350,7 @@ if ( class_exists( 'WP_CLI_Command' ) ) {
 
 			$green_check_mark = WP_CLI::colorize( "%G\xE2\x9C\x94%n" );
 			$red_x            = WP_CLI::colorize( '%Rx%n' );
+			$failed_plugins   = array();
 			foreach ( $plugins_to_reactivate as $plugin ) {
 				$reactivate = true;
 				if ( $interactive ) {
@@ -368,12 +369,17 @@ if ( class_exists( 'WP_CLI_Command' ) ) {
 					if ( 0 === $result->return_code ) {
 						WP_CLI::log( "  $green_check_mark activated '$plugin'" );
 					} else {
+						$failed_plugins[] = $plugin;
 						WP_CLI::log( "  $red_x failed to activate '$plugin'" );
 						if ( ! empty( $result->stderr ) ) {
 							WP_CLI::log( $result->stderr );
 						}
 					}
 				}
+			}
+
+			if ( ! empty( $failed_plugins ) ) {
+				WP_CLI::error( 'Failed to activate: ' . implode( ', ', $failed_plugins ) );
 			}
 		}
 
@@ -1791,7 +1797,9 @@ if ( class_exists( 'WP_CLI_Command' ) ) {
 
 					WP_CLI::runcommand(
 						'--skip-themes --skip-plugins wpcomsh reactivate-user-plugins',
-						array()
+						array(
+							'exit_error' => false, // a failed reactivation must not change this command's exit code.
+						)
 					);
 					return;
 				}

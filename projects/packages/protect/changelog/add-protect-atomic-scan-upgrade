@@ -1,0 +1,4 @@
+Significance: minor
+Type: changed
+
+Show an upgrade in place of Scan results and settings when a host provides background scanning only.

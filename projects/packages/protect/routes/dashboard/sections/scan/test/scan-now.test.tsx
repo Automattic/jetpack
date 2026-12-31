@@ -132,16 +132,22 @@ describe( 'Scan now', () => {
 	} );
 
 	it.each( [
-		[ false, 'true', 'Vulnerabilities are checked once a day. Upgrade to Scan to check anytime.' ],
-		[ true, 'false', '' ],
+		[
+			false,
+			'#',
+			'true',
+			'Vulnerabilities are checked once a day. Upgrade to Scan to check anytime.',
+		],
+		[ false, '', 'true', 'Vulnerabilities are checked once a day.' ],
+		[ true, '#', 'false', '' ],
 	] )(
-		'with hasPlan %s, an hour after the last check, sets the header button aria-disabled to %s',
-		( hasPlan, disabled, description ) => {
+		'with hasPlan %s and url %p, an hour after the last check, sets the header button aria-disabled to %s',
+		( hasPlan, url, disabled, description ) => {
 			const lastChecked = new Date( Date.now() - 60 * 60 * 1000 )
 				.toISOString()
 				.slice( 0, 19 )
 				.replace( 'T', ' ' );
-			setScan( () => ( { ...report, hasPlan, lastChecked } ) );
+			setScan( () => ( { ...report, hasPlan, url, lastChecked } ) );
 			render( <HeaderScanButton /> );
 
 			const button = screen.getByRole( 'button', { name: 'Scan site' } );

@@ -432,6 +432,8 @@ type ProtectData = {
 		themes: ScanItem[];
 		threats?: ThreatItem[];
 	};
+	// True where Protect offers only a Scan upgrade, so scanData holds no results.
+	scanUpgradeOnly?: boolean;
 	// Protect's badge count, without threats fixed since the last scan; null when unknown.
 	threatCount: number | null;
 	// How many of those are critical; null when threatCount is.
@@ -530,6 +532,7 @@ type OfflineFeaturesSeed = {
 
 type OfflineFeaturesScriptData = import( '@automattic/jetpack-script-data' ).MyJetpackScriptData & {
 	offlineFeatures?: OfflineFeaturesSeed;
+	availableAdminPages?: string[];
 };
 
 type MainFeatureModuleGroup = {
@@ -597,7 +600,7 @@ interface Window {
 		onboardingWizard?: OnboardingWizardState;
 		// Optional: a plugin carrying an older copy of this package sends none.
 		header?: {
-			connectorsUrl: string | null;
+			connectorsUrl: string;
 		};
 		siteSuffix: string;
 		siteUrl: string;
@@ -634,7 +637,10 @@ interface Window {
 		planUrls?: { purchase: string | false; manage: string | false };
 		myJetpackFlags: {
 			accountConnect?: boolean;
+			aiForcedOff?: boolean;
+			aiHeldOff?: boolean;
 			headerControls?: boolean;
+			hostAllowsAi?: boolean;
 			overviewV1: boolean;
 			premiumAnalyticsEnabled: boolean;
 			showAiModuleToggle: boolean;
@@ -692,6 +698,7 @@ interface Window {
 					has_free_offering: boolean;
 					feature_identifying_paid_plan: string;
 					has_paid_plan_for_product: boolean;
+					has_free_plan_for_product?: boolean;
 					has_protect_page?: boolean;
 					scan_results_url?: string;
 					host_may_sell?: boolean;

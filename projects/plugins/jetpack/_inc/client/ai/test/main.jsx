@@ -619,43 +619,43 @@ describe( 'AI admin page (main.jsx)', () => {
 			}
 		);
 
-		// Trunk shows the card in offline mode and on a broken connection; this PR
-		// consolidates notices and must not quietly change that.
 		test.each( [
-			[ 'offline mode', { isOfflineMode: true } ],
-			[ 'a broken connection', {} ],
-		] )( 'overview tab: the usage card survives %s', async ( label, extra ) => {
-			if ( label === 'a broken connection' ) {
-				useConnectionErrorNotice.mockReturnValue( { hasConnectionError: true } );
+			[
+				'while AI is off by its switch',
+				{ showFeaturesView: true, masterEnabled: false },
+				MASTER_OFF_TITLE,
+			],
+			[
+				'while AI is off by custom code on a host without the switch',
+				{ masterForcedOff: 'filter' },
+				'Jetpack AI is turned off by custom code on this site.',
+			],
+			[
+				'while AI is off by its switch in offline mode',
+				{ showFeaturesView: true, masterEnabled: false, isOfflineMode: true },
+				'Jetpack AI is not available in Offline Mode.',
+			],
+			[
+				'in offline mode',
+				{ showFeaturesView: true, isConnected: false, isOfflineMode: true },
+				'Jetpack AI is not available in Offline Mode.',
+			],
+		] )(
+			'overview tab: usage is neither shown nor asked for %s',
+			async ( _label, pageData, notice ) => {
+				window.jetpackAiSettings = { blogId: 1, isUserConnected: true, ...pageData };
+				window.location.hash = '#/overview';
+				mockApiFetch();
+
+				render( <App /> );
+
+				await expect( screen.findByText( notice, IGNORE_A11Y ) ).resolves.toBeInTheDocument();
+				expect( apiFetch ).not.toHaveBeenCalledWith(
+					expect.objectContaining( { path: expect.stringContaining( 'ai-assistant-feature' ) } )
+				);
+				expect( screen.queryByText( 'Available requests' ) ).not.toBeInTheDocument();
 			}
-			window.jetpackAiSettings = {
-				showFeaturesView: true,
-				blogId: 1,
-				isUserConnected: true,
-				...extra,
-			};
-			window.location.hash = '#/overview';
-			mockApiFetch();
-
-			render( <App /> );
-
-			await expect( screen.findByText( 'Available requests' ) ).resolves.toBeInTheDocument();
-		} );
-
-		// The usage endpoint answers for the account, not the module, so switching
-		// AI off leaves the figures true and worth showing.
-		test( 'overview tab: the usage card survives the master switch', async () => {
-			window.jetpackAiSettings = masterOffPage( { showFeaturesView: true, blogId: 1 } );
-			window.location.hash = '#/overview';
-			mockApiFetch( { featureGet: masterOffSettings() } );
-
-			render( <App /> );
-
-			await expect(
-				screen.findByText( MASTER_OFF_TITLE, IGNORE_A11Y )
-			).resolves.toBeInTheDocument();
-			await expect( screen.findByText( 'Available requests' ) ).resolves.toBeInTheDocument();
-		} );
+		);
 
 		test( 'overview tab: the notice shows', async () => {
 			window.jetpackAiSettings = masterOffPage( { showFeaturesView: true, blogId: 1 } );
@@ -779,6 +779,7 @@ describe( 'AI admin page (main.jsx)', () => {
 			await expect(
 				screen.findByText( 'This site is not connected to WordPress.com.', IGNORE_A11Y )
 			).resolves.toBeInTheDocument();
+			await expect( screen.findByText( 'Available requests' ) ).resolves.toBeInTheDocument();
 		} );
 
 		test( 'the usage card asks nothing of an unlinked account', async () => {

@@ -74,11 +74,17 @@ function isEmailBreakdownSummaryValue( value: unknown ): boolean {
 }
 
 function normalizeEmailBreakdownScalarSummary( response: StatsRecord ) {
-	return Object.fromEntries(
+	const summary: Record< string, number | boolean > = Object.fromEntries(
 		Object.entries( response )
 			.filter( ( [ , value ] ) => isEmailBreakdownSummaryValue( value ) )
 			.map( ( [ key, value ] ) => [ key, safeParseFloat( value ) ] )
 	);
+
+	if ( response.tracking_disabled === true ) {
+		summary.tracking_disabled = true;
+	}
+
+	return summary;
 }
 
 /**

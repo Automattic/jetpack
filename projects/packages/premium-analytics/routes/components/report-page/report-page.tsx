@@ -25,6 +25,7 @@ import {
 	TrackingPageProvider,
 	joinLayoutTypes,
 	useStoredDetailLayout,
+	useTrackEvent,
 	useTrackView,
 	useTrackedDateRangeApply,
 	type PageNoticeProps,
@@ -307,6 +308,8 @@ export function ReportPage( {
 		pinnedScope !== 'pending' &&
 		( isPinned || ! isAnchoringAllTime );
 
+	const trackEvent = useTrackEvent();
+
 	// Recorded once the widgets show, with the ones shown, for each record and tab.
 	useTrackView(
 		'jetpack_premium_analytics_page_view',
@@ -454,7 +457,11 @@ export function ReportPage( {
 									{ emptyState ? <PageEmptyState { ...emptyState } /> : null }
 									{ /* Keyed by section: each is its own layout, so the grid mounts fresh. */ }
 									{ showWidgets ? (
-										<TrackingPageProvider surface={ surface } section={ activeSlug }>
+										<TrackingPageProvider
+											surface={ surface }
+											section={ activeSlug }
+											record={ trackEvent }
+										>
 											<WidgetDashboard.Widgets key={ activeSlug } />
 										</TrackingPageProvider>
 									) : null }

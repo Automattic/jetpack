@@ -44,6 +44,40 @@ class Jetpack_Plan_Test extends TestCase {
 	}
 
 	/**
+	 * A plan without a list of active features supports nothing extra, rather than crashing.
+	 *
+	 * @dataProvider plans_without_active_features
+	 * @param array|null $features The plan's `features` value.
+	 */
+	#[DataProvider( 'plans_without_active_features' )]
+	public function test_plan_without_active_features_has_an_empty_list( $features ) {
+		Jetpack_Plan::update_from_site_record(
+			array(
+				'plan' => array(
+					'product_slug' => 'jetpack_free',
+					'features'     => $features,
+				),
+			)
+		);
+
+		$this->assertFalse( Jetpack_Plan::supports( 'some-feature' ) );
+		$this->assertSame( array(), Jetpack_Plan::get()['features']['active'] );
+	}
+
+	/**
+	 * Values of `features` that hold no list of active features.
+	 *
+	 * @return array
+	 */
+	public static function plans_without_active_features() {
+		return array(
+			'empty features' => array( array() ),
+			'null features'  => array( null ),
+			'null active'    => array( array( 'active' => null ) ),
+		);
+	}
+
+	/**
 	 * Blog ID the connection state and the cached site record are keyed on.
 	 */
 	const TEST_BLOG_ID = 1234;

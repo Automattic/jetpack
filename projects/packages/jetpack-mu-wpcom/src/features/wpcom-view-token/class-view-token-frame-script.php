@@ -62,7 +62,7 @@ class View_Token_Frame_Script {
 		return array(
 			'postId'       => $post_id > 0 ? $post_id : null,
 			'postType'     => is_string( $post_type ) && '' !== $post_type ? $post_type : null,
-			'isBlockTheme' => function_exists( 'wp_is_block_theme' ) && wp_is_block_theme(),
+			'isBlockTheme' => wp_is_block_theme(),
 		);
 	}
 

@@ -4,15 +4,17 @@
  */
 
 import { AiIcon, getRedirectUrl } from '@automattic/jetpack-components';
+import { formatNumber } from '@automattic/number-formatters';
 import { speak } from '@wordpress/a11y';
+import { gmdateI18n } from '@wordpress/date';
 import { useEffect } from '@wordpress/element';
 import { sprintf, __ } from '@wordpress/i18n';
 import { connection, list, payment, starEmpty, tool } from '@wordpress/icons';
 import {
 	Card,
 	ButtonLink,
+	Meter,
 	Notice,
-	Progress,
 	Skeleton,
 	Stack,
 	Text,
@@ -22,7 +24,7 @@ import { getActivityLogDescription, onActivityLogClick } from '../activity-log';
 import NavRow from '../components/nav-row';
 import { EVENTS, recordAiHubEvent } from '../tracks';
 import SkillsHero from './skills-hero';
-import { normalizeUsage, useAiUsage } from './use-ai-usage';
+import { anchorDateToUtc, normalizeUsage, useAiUsage } from './use-ai-usage';
 
 import './style.scss';
 
@@ -78,10 +80,10 @@ function usageSummary( usage ) {
 		return '';
 	}
 	return sprintf(
-		/* translators: %1$d: requests still available. %2$d: total requests in the plan. */
-		__( '%1$d of %2$d requests available', 'jetpack' ),
-		usage.requestsAvailable,
-		usage.requestsLimit
+		/* translators: %1$s: formatted number of requests still available. %2$s: formatted total requests in the plan. */
+		__( '%1$s of %2$s requests available', 'jetpack' ),
+		formatNumber( usage.requestsAvailable ),
+		formatNumber( usage.requestsLimit )
 	);
 }
 
@@ -128,9 +130,6 @@ function RequestsMeter( { usage } ) {
 	// One translatable sentence for screen readers; the visible value/limit
 	// pair and the meter are its visual restatements.
 	const srSummary = usageSummary( usage );
-	// normalizeUsage floors availability at 0 and it can never exceed the
-	// limit, so the ratio needs no clamping here.
-	const meterValue = ( usage.requestsAvailable / usage.requestsLimit ) * 100;
 
 	return (
 		<>
@@ -149,11 +148,11 @@ function RequestsMeter( { usage } ) {
 				aria-hidden={ srSummary ? 'true' : undefined }
 			>
 				<Text render={ <p /> } variant="heading-xl" className="jetpack-ai-overview__requests-value">
-					{ hasNumbers ? usage.requestsAvailable : '—' }
+					{ hasNumbers ? formatNumber( usage.requestsAvailable ) : '—' }
 				</Text>
 				{ hasNumbers && (
 					<Text render={ <p /> } variant="body-md" className="jetpack-ai-overview__muted">
-						{ usage.requestsLimit }
+						{ formatNumber( usage.requestsLimit ) }
 					</Text>
 				) }
 			</Stack>
@@ -161,24 +160,75 @@ function RequestsMeter( { usage } ) {
 				// The bar only restates the visible numbers, so it is
 				// decorative — screen readers get "8 of 20" from the text
 				// (VoiceOver reads a named bar's label and percent again).
-				<Progress.Root
+				<Meter.Root
 					aria-hidden="true"
 					className="jetpack-ai-overview__meter"
-					value={ meterValue }
+					value={ usage.requestsAvailable }
+					max={ usage.requestsLimit }
 				>
-					<Progress.Track className="jetpack-ai-overview__meter-track">
-						<Progress.Indicator color="var(--wpds-color-foreground-interactive-brand)" />
-					</Progress.Track>
-				</Progress.Root>
+					<Meter.Track>
+						<Meter.Indicator tone="brand" />
+					</Meter.Track>
+				</Meter.Root>
 			) }
 		</>
 	);
 }
 
 /**
- * The requests card, free plans only: a paid plan has nothing to meter, so no card. With an
- * upgrade URL it is an upsell with the Upgrade button; without one, the plain readout. Loading
- * stays inside the card and errors replace it, so the rest of the Overview renders at once.
+ * The line under a paid plan's readout: when its count starts over, or that the limit is reached.
+ *
+ * @param {object} usage - Normalized usage from normalizeUsage().
+ * @return {string} The line, or '' when there is nothing to add.
+ */
+function fairUsageNote( usage ) {
+	const resetsOn = anchorDateToUtc( usage.resetsOn );
+	const day =
+		resetsOn && ! Number.isNaN( Date.parse( resetsOn ) ) ? gmdateI18n( 'M j', resetsOn ) : null;
+	if ( ! day ) {
+		return usage.isOverLimit ? __( 'Limit reached', 'jetpack' ) : '';
+	}
+	if ( usage.isOverLimit ) {
+		return sprintf(
+			/* translators: %s is a short date, e.g. "Jan 1". */
+			__( 'Limit reached · resets %s', 'jetpack' ),
+			day
+		);
+	}
+	return sprintf(
+		/* translators: %s is a short date, e.g. "Jan 1". */
+		__( 'Resets %s', 'jetpack' ),
+		day
+	);
+}
+
+/**
+ * A paid plan's readout: the requests meter against its fair-usage limit, then when the count starts over.
+ *
+ * @param {object} props       - Component props.
+ * @param {object} props.usage - Normalized usage from normalizeUsage().
+ * @return {object} Component markup.
+ */
+function FairUsage( { usage } ) {
+	const note = fairUsageNote( usage );
+
+	return (
+		<>
+			<RequestsMeter usage={ usage } />
+			{ note && (
+				<Text render={ <p /> } variant="body-sm" className="jetpack-ai-overview__muted">
+					{ note }
+				</Text>
+			) }
+		</>
+	);
+}
+
+/**
+ * The requests card, for free plans and, off WordPress.com, paid ones with a fair-usage limit.
+ * With an upgrade URL a free plan's card is an upsell with the Upgrade button; otherwise it is
+ * the plain readout. Loading stays inside the card and errors replace it, so the rest of the
+ * Overview renders at once.
  *
  * @param {object}  props               - Component props.
  * @param {string}  props.upgradeUrl    - Upgrade destination (shared with the MCP upsell).
@@ -191,6 +241,10 @@ function RequestsMeter( { usage } ) {
 function UsageCard( { upgradeUrl, planName, usageState, isWpcomSite } ) {
 	const { isLoading, data, error } = usageState;
 	const usage = normalizeUsage( data );
+	// Not on WordPress.com, as in the My Jetpack header.
+	const showFairUsage =
+		usage.isUnlimited && ! isWpcomSite && usage.requestsCount !== null && usage.requestsLimit > 0;
+	const hasCard = usage.isFree || showFairUsage;
 	const hasNumbers = usage.requestsAvailable !== null && usage.requestsLimit > 0;
 	// The upsell copy is a pitch for the button, so it only shows when an
 	// upgrade can actually be offered; otherwise the plain two-cell card
@@ -202,7 +256,7 @@ function UsageCard( { upgradeUrl, planName, usageState, isWpcomSite } ) {
 	// known to have no plan gets a placeholder: one that then vanishes is a resize for nothing.
 	const expectUpsell = !! upgradeUrl && planName !== null && ! planName;
 	const { heading: upsellHeading, pitch: upsellPitch } = upsellCopy( isDepleted, isWpcomSite );
-	const srSummary = usageSummary( usage );
+	const srSummary = hasCard ? usageSummary( usage ) : '';
 
 	// A live region that mounts with its text already inside it is not reliably
 	// announced, and removing one announces nothing at all — so the region lives
@@ -224,11 +278,11 @@ function UsageCard( { upgradeUrl, planName, usageState, isWpcomSite } ) {
 	}, [ isLoading, error, srSummary, expectUpsell ] );
 
 	// Nothing to show while the fetch is in flight on an expected-paid site,
-	// and nothing after it on any paid site.
+	// and nothing after it on a site that gets no card.
 	if ( isLoading && ! expectUpsell ) {
 		return null;
 	}
-	if ( ! isLoading && ! error && ! usage.isFree ) {
+	if ( ! isLoading && ! error && ! hasCard ) {
 		return null;
 	}
 	// A notice already draws its own box, so it stands alone rather than
@@ -287,7 +341,7 @@ function UsageCard( { upgradeUrl, planName, usageState, isWpcomSite } ) {
 				{ ! isLoading && ! showUpsell && (
 					<div className="jetpack-ai-overview__usage jetpack-ai-overview__fade-in">
 						<div className="jetpack-ai-overview__usage-cell">
-							<RequestsMeter usage={ usage } />
+							{ showFairUsage ? <FairUsage usage={ usage } /> : <RequestsMeter usage={ usage } /> }
 						</div>
 					</div>
 				) }
@@ -344,8 +398,8 @@ function upsellCopy( isDepleted, isWpcomSite ) {
  * @param {string}   [props.upgradeUrl]          - Upgrade destination for the usage card.
  * @param {?string}  [props.planName]            - Purchase name granting AI, from the page data; null when unknown.
  * @param {boolean}  [props.showActivityLog]     - Whether the activity-log row applies; it needs MCP.
- * @param {boolean}  [props.canLoadUsage]        - Whether the usage endpoint can answer for this
- *                                               site; when it cannot, usage is neither shown nor asked for.
+ * @param {boolean}  [props.canLoadUsage]        - Whether the usage endpoint can answer for this site
+ *                                               and AI is on; if not, usage is neither shown nor asked for.
  * @param {boolean}  [props.isMcpEnabled]        - Whether agents can reach the site yet; the
  *                                               connect actions point at Settings while they cannot.
  * @param {Function} [props.onOpenSettings]      - Opens the Settings tab in-app.

@@ -135,7 +135,8 @@ class Jetpack_Mu_Wpcom {
 			add_filter( 'jetpack_my_jetpack_feature_docs_url', array( \Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Feature_Docs::class, 'filter_docs_url' ), 10, 2 );
 			// WoA runs a platform firewall, which is why Jetpack's stays off there.
 			add_filter( 'jetpack_protect_firewall_provided_by_host', '__return_true' );
-			// WoA sites should list threats, but not announce them.
+			add_filter( 'jetpack_protect_dashboard_scan_upgrade_only', array( \Automattic\Jetpack\Jetpack_Mu_Wpcom\WPCOM_Scan::class, 'is_scan_upgrade_only' ) );
+			// WoA handles threat notifications.
 			add_filter( 'jetpack_protect_threat_notifications_enabled', '__return_false' );
 		}
 
@@ -573,6 +574,8 @@ class Jetpack_Mu_Wpcom {
 		if ( class_exists( 'Automattic\Jetpack\Agents_Manager\Agents_Manager' ) ) {
 			\Automattic\Jetpack\Agents_Manager\Agents_Manager::init();
 			require_once __DIR__ . '/features/wpcom-agents-manager/wpcom-agents-manager.php';
+			require_once __DIR__ . '/features/wpcom-agent-teaser/class-wpcom-agent-teaser.php';
+			require_once __DIR__ . '/features/wpcom-agent-teaser/class-wpcom-agent-teaser-ai-editor-page.php';
 		}
 	}
 

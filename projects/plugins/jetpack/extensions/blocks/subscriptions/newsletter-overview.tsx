@@ -10,12 +10,14 @@ import { Notice, Stack } from '@wordpress/ui';
 import {
 	accessOptions,
 	META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS,
+	META_NAME_FOR_POST_TIER_ID_SETTINGS,
 } from '../../shared/memberships/constants';
 import { getNewsletterOverviewText } from '../../shared/memberships/newsletter-copy';
 import { useSetSendEmail } from '../../shared/memberships/settings';
 import SubscribersAffirmation, {
 	getCurrentTierName,
 } from '../../shared/memberships/subscribers-affirmation';
+import { usePaywallAccess } from '../../shared/memberships/use-paywall-access';
 import { store as membershipProductsStore } from '../../store/membership-products';
 import paywallBlockMetadata from '../paywall/block.json';
 import type { JSX } from 'react';
@@ -81,10 +83,12 @@ export default function NewsletterOverview( {
 	const setSendEmail = useSetSendEmail();
 	const { closePublishSidebar } = useDispatch( editorStore );
 
+	const { inherited, tier, message } = usePaywallAccess();
 	const {
 		isPublished,
 		isAlreadySent,
 		isEmailEnabled,
+		hasTitle,
 		postVisibility,
 		hasPaywall,
 		tierName,
@@ -113,11 +117,16 @@ export default function NewsletterOverview( {
 				isPublished: isCurrentPostPublished(),
 				isAlreadySent: postId ? getPostEmailSentState( postId )?.email_sent_at != null : false,
 				isEmailEnabled: ! meta?.[ META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS ],
+				hasTitle: !! ( getEditedPostAttribute( 'title' ) as string | undefined )?.trim(),
 				postVisibility: getEditedPostVisibility(),
 				hasPaywall: select( blockEditorStore )
 					.getBlocks()
 					.some( block => block.name === paywallBlockMetadata.name ),
-				tierName: getCurrentTierName( accessLevel, meta, getNewsletterTierProducts() ),
+				tierName: getCurrentTierName(
+					accessLevel,
+					inherited ? { [ META_NAME_FOR_POST_TIER_ID_SETTINGS ]: tier } : meta,
+					getNewsletterTierProducts()
+				),
 				// Store references only: a new array here would fail useSelect's equality check
 				// and re-render on every editor change, so derived lists are built below.
 				categoriesEnabled: getNewsletterCategoriesEnabled(),
@@ -125,7 +134,7 @@ export default function NewsletterOverview( {
 				postCategories: ( getEditedPostAttribute( 'categories' ) ?? EMPTY_ARRAY ) as number[],
 			};
 		},
-		[ accessLevel ]
+		[ accessLevel, inherited, tier ]
 	);
 
 	const categoryNames = categoriesEnabled
@@ -182,6 +191,15 @@ export default function NewsletterOverview( {
 		);
 	}
 
+	if ( message && ! isPublished && ! isAlreadySent ) {
+		return (
+			<div className="jetpack-newsletter-overview">
+				<p>{ message }</p>
+				{ settingsLink }
+			</div>
+		);
+	}
+
 	// Once the post is out (or its email already went), report what happened instead.
 	if ( isPublished || isAlreadySent ) {
 		return (
@@ -203,6 +221,18 @@ export default function NewsletterOverview( {
 
 	return (
 		<div className="jetpack-newsletter-overview">
+			{ ! hasTitle && ! newsletterOverview.isEmailOff && (
+				// A `Notice` outside a `Notice.List` is not announced, so mark it as an alert.
+				<Notice.Root intent="warning" icon={ null } role="alert">
+					<Notice.Title>{ __( 'This post has no title', 'jetpack' ) }</Notice.Title>
+					<Notice.Description>
+						{ __(
+							'The email will have no title, and its subject will be your site name. Add a title to use it as the subject.',
+							'jetpack'
+						) }
+					</Notice.Description>
+				</Notice.Root>
+			) }
 			<p className="jetpack-newsletter-overview__main">{ newsletterOverview.main }</p>
 			{ !! newsletterOverview.categoryNames?.length && (
 				<ul className="jetpack-newsletter-overview__categories">

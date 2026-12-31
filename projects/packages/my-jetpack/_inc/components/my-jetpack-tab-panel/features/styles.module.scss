@@ -94,7 +94,8 @@ $band-ground: #f8f8f8;
 // rather than squeezing it.
 @media (max-width: #{breakpoints.$break-small - 1px}) {
 
-	.feature-item--connect {
+	.feature-item--connect,
+	.feature-item--stacked {
 		flex-wrap: wrap;
 
 		&.feature-item--static:not(.feature-row) .feature-item__text {
@@ -107,6 +108,19 @@ $band-ground: #f8f8f8;
 			order: 1;
 		}
 	}
+}
+
+// Start for free over Upgrade, since side by side they leave the card. The
+// description gives way first, so a long translation never splits a word.
+.feature-item--stacked .feature-item__text {
+	min-inline-size: 0;
+}
+
+.stacked-actions {
+	align-items: flex-start;
+	display: flex;
+	flex-direction: column;
+	gap: var(--wpds-dimension-gap-xs);
 }
 
 // The interactive card's title is a button, which resets the font; WPDS would

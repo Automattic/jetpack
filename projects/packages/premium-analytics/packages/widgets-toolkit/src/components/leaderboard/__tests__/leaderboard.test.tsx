@@ -1,7 +1,6 @@
 /**
  * External dependencies
  */
-import analytics from '@automattic/jetpack-analytics';
 import { GlobalChartsProvider } from '@jetpack-premium-analytics/externals';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -217,8 +216,9 @@ describe( 'Leaderboard', () => {
 			value: hidden.reduce( ( sum, row ) => sum + row.value, 0 ),
 			children: hidden,
 		} );
+		const record = jest.fn();
 		const renderRows = ( rows: LeaderboardRowInput[] ) => (
-			<TrackingPageProvider surface="dashboard">
+			<TrackingPageProvider surface="dashboard" record={ record }>
 				<Leaderboard
 					rows={ rows }
 					status={ READY }
@@ -238,14 +238,12 @@ describe( 'Leaderboard', () => {
 		expect( screen.getByText( 'Row 1' ) ).toBeVisible();
 		expect( screen.getByText( 'Row 2' ) ).not.toBeVisible();
 
-		const recordEvent = jest.spyOn( analytics.tracks, 'recordEvent' ).mockImplementation();
 		await userEvent.click( screen.getByRole( 'button', { name: 'View 4 more' } ) );
 
-		expect( recordEvent ).toHaveBeenCalledWith( 'jetpack_premium_analytics_widget_drill_down', {
+		expect( record ).toHaveBeenCalledWith( 'jetpack_premium_analytics_widget_drill_down', {
 			surface: 'dashboard',
 			overflow: true,
 		} );
-		recordEvent.mockRestore();
 		expect( screen.getByText( 'Row 2' ) ).toBeVisible();
 		expect( screen.queryByText( 'Row 0' ) ).not.toBeInTheDocument();
 

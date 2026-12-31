@@ -97,3 +97,15 @@ it.each( [
 
 	expect( ( recordEvent as jest.Mock ).mock.calls ).toEqual( expected );
 } );
+
+it( "shows no Get Scan link on a site that can't buy a plan", () => {
+	render(
+		<ScanSettingsCard
+			state={ { ...report, url: '' } }
+			settings={ settings }
+			openTab={ jest.fn() }
+		/>
+	);
+
+	expect( screen.queryByText( GET_SCAN ) ).not.toBeInTheDocument();
+} );

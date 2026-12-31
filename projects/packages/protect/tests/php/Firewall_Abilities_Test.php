@@ -45,9 +45,6 @@ class Firewall_Abilities_Test extends BaseTestCase {
 	 */
 	public function set_up() {
 		parent::set_up();
-		if ( ! function_exists( 'wp_register_ability' ) ) {
-			$this->markTestSkipped( 'Abilities API not available.' );
-		}
 		$this->server           = $_SERVER;
 		$_SERVER['REMOTE_ADDR'] = '203.0.113.7';
 		// A host the firewall doesn't run on, so saving skips the rules rebuild, which needs a registered site.

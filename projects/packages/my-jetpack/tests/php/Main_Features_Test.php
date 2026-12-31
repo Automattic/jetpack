@@ -1200,7 +1200,49 @@ class Main_Features_Test extends TestCase {
 			'lapsed bundle, active one'    => array( array( 'jetpack_complete', 'jetpack_backup_t1_yearly' ), 'activity-log', 'Jetpack VaultPress Backup', array(), array( 'jetpack_complete' ) ),
 			'free search, lapsed paid'     => array( array( 'jetpack_search_free', 'jetpack_search' ), 'search', null, array( 'search' ), array( 'jetpack_search' ) ),
 			'Atomic plan with akismet'     => array( array(), 'anti-spam', '', array( 'akismet' ), array(), true ),
-			'Atomic plan with republicize' => array( array(), 'social', '', array( 'republicize' ), array(), true ),
+			'Atomic plan with paid Social' => array( array(), 'social', '', array( 'social-enhanced-publishing' ), array(), true ),
+		);
+	}
+
+	/**
+	 * Whether Backup counts as included follows the host's identifying feature.
+	 *
+	 * @dataProvider provide_backup_site_features
+	 *
+	 * @param string[] $site_features The site's active features.
+	 * @param bool     $woa           Whether the site is WordPress.com on Atomic.
+	 * @param bool     $included      Whether Backup counts as included.
+	 */
+	#[DataProvider( 'provide_backup_site_features' )]
+	public function test_backup_is_included_by_the_hosts_identifying_feature( $site_features, $woa, $included ) {
+		if ( $woa ) {
+			Constants::set_constant( 'ATOMIC_SITE_ID', 1 );
+			Constants::set_constant( 'ATOMIC_CLIENT_ID', 2 );
+			Constants::set_constant( 'WPCOMSH__PLUGIN_FILE', true );
+		}
+		Cache::clear();
+		$this->own( array() );
+		set_transient( Product::MY_JETPACK_SITE_FEATURES_TRANSIENT_KEY, array( 'active' => $site_features ), HOUR_IN_SECONDS );
+
+		$feature = array_column( Main_Features::get_features(), null, 'slug' )['backup'];
+
+		Constants::clear_single_constant( 'ATOMIC_SITE_ID' );
+		Constants::clear_single_constant( 'ATOMIC_CLIENT_ID' );
+		Constants::clear_single_constant( 'WPCOMSH__PLUGIN_FILE' );
+		Cache::clear();
+		$this->assertSame( $included, $feature['included'] );
+	}
+
+	/**
+	 * Data provider for test_backup_is_included_by_the_hosts_identifying_feature.
+	 *
+	 * @return array
+	 */
+	public static function provide_backup_site_features() {
+		return array(
+			'Atomic Personal or Premium'  => array( array( 'backups' ), true, false ),
+			'Atomic Business or Commerce' => array( array( 'backups', 'backups-self-serve' ), true, true ),
+			'self-hosted'                 => array( array( 'backups' ), false, true ),
 		);
 	}
 
@@ -1353,6 +1395,49 @@ class Main_Features_Test extends TestCase {
 		$notes = array_column( Main_Features::get_features(), 'setup_note', 'slug' );
 		$this->assertSame( '', $notes['backup'] );
 		$this->assertSame( '', $notes['search'] );
+	}
+
+	/**
+	 * Blaze registers no page on a site it can't run on, so Features must not link to it.
+	 *
+	 * @dataProvider provide_blaze_eligibility
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 *
+	 * @param string|null $reason      Why Blaze can't run, or null when it can.
+	 * @param bool        $coming_soon Whether the site hasn't launched.
+	 * @param bool        $links       Whether the feature links to the page.
+	 * @param string      $note        What the feature says to do next.
+	 */
+	#[DataProvider( 'provide_blaze_eligibility' )]
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_blaze_links_to_its_page_only_where_the_site_can_run_it( $reason, $coming_soon, $links, $note ) {
+		require_once __DIR__ . '/stubs/class-blaze.php';
+		$GLOBALS['my_jetpack_test_blaze_reason'] = $reason;
+		Cache::clear();
+		update_option( 'wpcom_public_coming_soon', (int) $coming_soon );
+
+		$blaze = array_column( Main_Features::get_features(), null, 'slug' )['blaze'];
+
+		$this->assertSame( $links ? admin_url( 'admin.php?page=advertising' ) : '', $blaze['manage_url'] );
+		$this->assertSame( $note, $blaze['setup_note'] );
+	}
+
+	/**
+	 * Data provider for test_blaze_links_to_its_page_only_where_the_site_can_run_it.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_blaze_eligibility() {
+		return array(
+			'eligible'                  => array( null, false, true, '' ),
+			'not launched'              => array( 'site_not_eligible', true, false, 'Launch your site to use Blaze Ads.' ),
+			'ineligible once live'      => array( 'site_not_eligible', false, false, '' ),
+			'turned off by a filter'    => array( 'initialization_disabled', true, false, '' ),
+			'sync is off'               => array( 'sync_disabled', true, false, '' ),
+			'only the user is at fault' => array( 'user_not_connected', true, true, '' ),
+		);
 	}
 
 	/**

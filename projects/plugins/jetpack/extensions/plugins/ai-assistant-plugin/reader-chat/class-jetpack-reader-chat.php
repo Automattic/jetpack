@@ -26,6 +26,7 @@ use Automattic\Jetpack\Search\Plan;
 use Automattic\Jetpack\SEO\Content_Gate;
 use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Status\Host;
+use Automattic\Jetpack\Status\Visitor;
 use Jetpack_Options;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -397,6 +398,13 @@ JS;
 			// The site locale, not the viewer's: the chat speaks the site's language.
 			'locale'    => get_locale(),
 		);
+
+		// Logged-in viewers only: a cached public page would give one viewer's value to everyone.
+		// `method_exists()` covers another plugin loading an older jetpack-status.
+		$visitor = new Visitor();
+		if ( is_user_logged_in() && method_exists( $visitor, 'is_tracking_automattician' ) ) {
+			$config['isA11n'] = $visitor->is_tracking_automattician();
+		}
 
 		$current_post = self::get_current_post_context();
 		if ( null !== $current_post ) {

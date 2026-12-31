@@ -6,9 +6,19 @@ import {
 	queryClient,
 	ReportScopeProvider,
 } from '@jetpack-premium-analytics/data';
-import { PRESET_CUSTOM } from '@jetpack-premium-analytics/datetime';
+import {
+	PRESET_CUSTOM,
+	PRESET_LAST_30_DAYS,
+	computePrimaryRange,
+} from '@jetpack-premium-analytics/datetime';
 import { StatsErrorBoundary } from '@jetpack-premium-analytics/error-reporting';
-import { Icon, JetpackFooter, Stack, VisuallyHidden } from '@jetpack-premium-analytics/externals';
+import {
+	Icon,
+	JetpackFooter,
+	Spinner,
+	Stack,
+	VisuallyHidden,
+} from '@jetpack-premium-analytics/externals';
 import { jetpack } from '@jetpack-premium-analytics/icons';
 import {
 	DashboardWidgetHostProvider,
@@ -24,6 +34,7 @@ import {
 	PeriodChangeStatus,
 	SectionHeader,
 	SectionTabPanel,
+	SectionTabs,
 	StatsBreadcrumbs,
 } from '@jetpack-premium-analytics/ui';
 import {
@@ -37,11 +48,11 @@ import {
 	usePromoSlot,
 	joinLayoutTypes,
 	useTrackCustomize,
+	useTrackEvent,
 	useTrackedDateRangeApply,
 	useTrackView,
 } from '@jetpack-premium-analytics/widgets-toolkit';
 import { Page } from '@wordpress/admin-ui';
-import { Spinner } from '@wordpress/components';
 import { useViewportMatch } from '@wordpress/compose';
 import { useCallback, useEffect, useMemo, useState } from '@wordpress/element';
 import { WidgetDashboard } from '@wordpress/widget-dashboard';
@@ -58,7 +69,6 @@ import { useWidgetModuleResolver, useWidgetTypesWithI18n } from '../widget-modul
 import {
 	ConnectSection,
 	DashboardNotices,
-	DashboardSections,
 	FeedbackBanner,
 	OnboardingTour,
 	onboardingTourSteps,
@@ -67,6 +77,10 @@ import {
 	SectionNotice,
 	SectionSyncNotice,
 } from './components';
+import {
+	historyWindowNoticeHoldsUpgrade,
+	HistoryWindowNotice,
+} from './components/history-window-notice';
 import {
 	buildWidgetTypeRenames,
 	DASHBOARD_GRID,
@@ -96,6 +110,9 @@ import type { OnboardingFlow } from './hooks/use-onboarding';
 import type { DateRange, YearSurfacePresetId } from '@jetpack-premium-analytics/datetime';
 import type { DashboardWidget } from '@wordpress/widget-dashboard';
 import type { JSX } from 'react';
+
+// The section whose widgets lock before the plan's history window.
+const HISTORY_WINDOW_SECTION = 'traffic';
 
 /**
  * The promo registered for the end of a section, if any.
@@ -153,8 +170,13 @@ function Dashboard(): JSX.Element {
 	const activeSectionRecord = sections.find( section => section.slug === activeSection );
 	// The order the reader is trying in the Arrange tabs dialog: the tab bar alone follows it.
 	const [ previewOrder, setPreviewOrder ] = useState< string[] >();
-	const tabBarSections = useMemo(
-		() => orderSections( sections, previewOrder ?? [] ),
+	// Keyed by the URL-facing slug the active section state uses, not the namespaced id.
+	const sectionTabs = useMemo(
+		() =>
+			orderSections( sections, previewOrder ?? [] ).map( ( { slug, label } ) => ( {
+				id: slug,
+				label,
+			} ) ),
 		[ sections, previewOrder ]
 	);
 	const arrangeableTabs = useMemo(
@@ -214,6 +236,7 @@ function Dashboard(): JSX.Element {
 
 	const resolveWidgetModule = useWidgetModuleResolver( widgetModules );
 
+	const trackEvent = useTrackEvent();
 	const trackCustomize = useTrackCustomize( 'dashboard', activeSection );
 	// Every way into and out of edit mode arrives here: the menu below, the command
 	// palette, an empty layout, and the dashboard's own Cancel and Done.
@@ -409,6 +432,16 @@ function Dashboard(): JSX.Element {
 		trackedOnApply();
 		rememberOnApply();
 	}, [ applyDateRange, trackedOnApply, rememberOnApply ] );
+
+	// Through the picker's handlers, so it is tracked and remembered like a pick.
+	// `commit()` reads what `onChange` staged in the same tick, so this lands as one navigation.
+	const viewRecentDays = useCallback( () => {
+		const range = computePrimaryRange( PRESET_LAST_30_DAYS, dateFilters.timeZone );
+		if ( range ) {
+			onDateChange( range, PRESET_LAST_30_DAYS );
+			onDateApply();
+		}
+	}, [ dateFilters.timeZone, onDateChange, onDateApply ] );
 
 	const onComparisonChange = useCallback< typeof changeComparison >(
 		( range, presetId ) => {
@@ -608,6 +641,7 @@ function Dashboard(): JSX.Element {
 											<DashboardSectionProvider section={ activeSection }>
 												<StatsOptionsMenu
 													isSiteConnected={ isSiteConnected }
+													isCustomizing={ editMode }
 													onCustomize={
 														editMode || ! canCustomizeSection ? undefined : startCustomizing
 													}
@@ -619,10 +653,11 @@ function Dashboard(): JSX.Element {
 								}
 								className={ clsx( styles.dashboard, hasTightHeader && styles.tightHeader ) }
 							>
-								<DashboardSections
-									sections={ tabBarSections }
+								<SectionTabs
+									tabs={ sectionTabs }
 									value={ activeSection }
 									onChange={ setActiveSection }
+									rootClassName={ styles.sections }
 									tabListRef={ setTabListFrame }
 								>
 									{ sections.map( section => (
@@ -650,7 +685,14 @@ function Dashboard(): JSX.Element {
 												<DashboardSectionProvider section={ section.slug }>
 													<div className={ styles.body } data-testid="section-body">
 														<RefreshFailureNotice />
-														{ ! editMode && isSiteConnected && <DashboardNotices /> }
+														{ ! editMode && isSiteConnected && (
+															<DashboardNotices
+																withoutFreeSiteUpgrade={
+																	section.slug === HISTORY_WINDOW_SECTION &&
+																	historyWindowNoticeHoldsUpgrade( dateFilters.appliedRange.from )
+																}
+															/>
+														) }
 
 														{ /* Behind the onboarding journey: it introduces the tabs
 														     the banner asks about. */ }
@@ -676,9 +718,20 @@ function Dashboard(): JSX.Element {
 															section.notice && <SectionNotice message={ section.notice } />
 														) }
 
+														{ ! editMode && section.slug === HISTORY_WINDOW_SECTION && (
+															<HistoryWindowNotice
+																from={ dateFilters.appliedRange.from }
+																onViewRecent={ viewRecentDays }
+															/>
+														) }
+
 														{ ! isSectionLocked && <WidgetDashboard.NoWidgetsState /> }
 														<div ref={ setWidgetsFrame }>
-															<TrackingPageProvider surface="dashboard" section={ section.slug }>
+															<TrackingPageProvider
+																surface="dashboard"
+																section={ section.slug }
+																record={ trackEvent }
+															>
 																<WidgetDashboard.Widgets className={ styles.widgets } />
 															</TrackingPageProvider>
 														</div>
@@ -693,7 +746,7 @@ function Dashboard(): JSX.Element {
 									) ) }
 
 									<JetpackFooter />
-								</DashboardSections>
+								</SectionTabs>
 
 								<WidgetDashboard.Commands />
 

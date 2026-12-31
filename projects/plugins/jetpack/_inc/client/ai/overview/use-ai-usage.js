@@ -6,8 +6,10 @@
  * exposes an error state the card's error notice can render.
  */
 
+import { AI_USAGE_CHANGE_EVENT } from '@automattic/jetpack-my-jetpack/header-controls';
 import {
 	PLAN_TYPE_FREE,
+	PLAN_TYPE_UNLIMITED,
 	usePlanType as getPlanType,
 } from '@automattic/jetpack-shared-extension-utils';
 import apiFetch from '@wordpress/api-fetch';
@@ -36,24 +38,31 @@ export function anchorDateToUtc( value ) {
 }
 
 /**
- * Normalize the ai-assistant-feature payload for display, with the live
- * entitlement as the only source of truth (billing metadata can lag behind
- * migrations). The product has two states: Free gets a meter and an upgrade
- * offer; any paid plan gets nothing — nothing to meter, no higher tier to
- * sell. The i4 card shows what is AVAILABLE (limit − used), so that is
- * derived here.
+ * Normalize the ai-assistant-feature payload for display from the live entitlement, since billing
+ * metadata can lag behind migrations. Free gets a meter and an upgrade offer. The unlimited tier
+ * gets this period's count against its fair-usage limit. The card shows what is AVAILABLE
+ * (limit − used), so that is derived here.
  *
  * @param {object} data - Raw endpoint payload (dash-cased keys).
- * @return {object} { isFree, requestsCount, requestsLimit, requestsAvailable, showUpgrade }
+ * @return {object} { isFree, isUnlimited, requestsCount, requestsLimit, requestsAvailable, resetsOn, isOverLimit, showUpgrade }
  */
 export function normalizeUsage( data ) {
 	const planType = getPlanType( data?.[ 'current-tier' ] ?? null );
-	// A payload that doesn't positively identify the free tier gets no card
-	// rather than a guessed meter.
+	// A payload that doesn't positively identify the free or unlimited tier
+	// gets no card rather than a guessed meter.
 	const isFree = planType === PLAN_TYPE_FREE;
+	const isUnlimited = planType === PLAN_TYPE_UNLIMITED;
+	const period = isUnlimited ? data?.[ 'usage-period' ] : null;
+	// The server's verdict, so the card agrees with what it enforces.
+	const isOverLimit = isUnlimited && data?.[ 'is-over-limit' ] === true;
+	// The server sends false for a count it failed to read, and older payloads leave out the limit.
+	const periodCount = period?.[ 'requests-count' ];
+	const periodLimit = period?.[ 'fair-usage-limit' ];
+	const paidCount = typeof periodCount === 'number' ? periodCount : null;
+	const paidLimit = typeof periodLimit === 'number' && periodLimit > 0 ? periodLimit : null;
 
-	const requestsCount = ( isFree ? data?.[ 'requests-count' ] : null ) ?? null;
-	const requestsLimit = ( isFree ? data?.[ 'requests-limit' ] : null ) ?? null;
+	const requestsCount = ( isFree ? data?.[ 'requests-count' ] : paidCount ) ?? null;
+	const requestsLimit = ( isFree ? data?.[ 'requests-limit' ] : paidLimit ) ?? null;
 	const requestsAvailable =
 		requestsCount !== null && requestsLimit !== null
 			? Math.max( 0, requestsLimit - requestsCount )
@@ -61,16 +70,19 @@ export function normalizeUsage( data ) {
 
 	return {
 		isFree,
+		isUnlimited,
 		requestsCount,
 		requestsLimit,
-		requestsAvailable,
+		requestsAvailable: isOverLimit ? 0 : requestsAvailable,
+		resetsOn: period?.[ 'next-start' ] ?? null,
+		isOverLimit,
 		// Free is upgradable by definition, whatever the payload says about tiers.
 		showUpgrade: isFree,
 	};
 }
 
 /**
- * Fetch the AI usage data once, when enabled.
+ * Fetch the AI usage data once, when enabled, then follow the answers the header menu sends.
  *
  * @param {boolean} [enabled] - Whether to ask at all; off, nothing loads.
  * @return {object} { isLoading, data, error }
@@ -84,13 +96,28 @@ export function useAiUsage( enabled = true ) {
 		if ( ! enabled ) {
 			return;
 		}
+		// Set on unmount and when an answer arrives in the event; either way, this request's result is dropped.
 		let cancelled = false;
+		const onUsageChange = event => {
+			const received = event.detail?.data;
+			if ( ! received || typeof received !== 'object' || Array.isArray( received ) ) {
+				return;
+			}
+			cancelled = true;
+			setData( received );
+			setError( null );
+			setIsLoading( false );
+		};
+		window.addEventListener( AI_USAGE_CHANGE_EVENT, onUsageChange );
 		setIsLoading( true );
 		apiFetch( { path: ENDPOINT } )
 			.then( response => {
 				if ( ! cancelled ) {
 					setData( response );
 					setError( null );
+					window.dispatchEvent(
+						new CustomEvent( AI_USAGE_CHANGE_EVENT, { detail: { data: response } } )
+					);
 				}
 			} )
 			.catch( err => {
@@ -105,6 +132,7 @@ export function useAiUsage( enabled = true ) {
 			} );
 		return () => {
 			cancelled = true;
+			window.removeEventListener( AI_USAGE_CHANGE_EVENT, onUsageChange );
 		};
 	}, [ enabled ] );
 

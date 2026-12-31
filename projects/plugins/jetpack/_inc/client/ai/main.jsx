@@ -6,6 +6,7 @@
 
 import { AdminPage, JitmSlot } from '@automattic/jetpack-components';
 import { useConnectionErrorNotice } from '@automattic/jetpack-connection';
+import { getHeaderControlsSlot } from '@automattic/jetpack-my-jetpack/header-controls';
 import { useViewportMatch } from '@wordpress/compose';
 import { useDispatch } from '@wordpress/data';
 import {
@@ -387,9 +388,19 @@ export default function App() {
 		showFeaturesView,
 	} );
 
+	// Off by custom code, or by the switch where this host offers one. Not the
+	// notice state: another notice can outrank the one that says AI is off.
+	const isAiOff = !! masterForcedOff || ( masterEnabled === false && showFeaturesView );
+
 	// The three things the usage endpoint needs: a registered site, a host that
-	// allows AI, and this user's own account linked. Nothing else stops it.
-	const canLoadUsage = !! blogId && hostAllowsAi !== false && isUserConnected !== false;
+	// allows AI, and this user's own account linked. Usage is also left out
+	// while AI is off or the site is in offline mode.
+	const canLoadUsage =
+		!! blogId &&
+		hostAllowsAi !== false &&
+		isUserConnected !== false &&
+		! isOfflineMode &&
+		! isAiOff;
 
 	// The hash is the single source of truth for the current view: popstate
 	// covers back/forward, hashchange covers direct hash edits and links.
@@ -728,6 +739,7 @@ export default function App() {
 			}
 			// The tab bar separates the header from the content.
 			showBottomBorder={ false }
+			globalControls={ getHeaderControlsSlot( 'jetpack-ai' ) }
 			apiRoot={ apiRoot }
 			apiNonce={ apiNonce }
 		>

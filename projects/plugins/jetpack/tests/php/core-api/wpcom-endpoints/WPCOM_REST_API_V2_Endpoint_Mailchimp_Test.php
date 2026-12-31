@@ -1,11 +1,12 @@
 <?php
 /**
- * Tests for the /wpcom/v2/mailchimp/settings endpoint.
+ * Tests for the /wpcom/v2/mailchimp endpoints.
  *
  * @covers WPCOM_REST_API_V2_Endpoint_Mailchimp
  */
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use WpOrg\Requests\Requests;
 
 require_once dirname( __DIR__, 2 ) . '/lib/Jetpack_REST_TestCase.php';
@@ -176,5 +177,42 @@ class WPCOM_REST_API_V2_Endpoint_Mailchimp_Test extends Jetpack_REST_TestCase {
 
 		$this->assertSame( 400, $response->get_status() );
 		$this->assertSame( 'Please make these merge fields not required in Mailchimp: PHONE', $response->get_data()['message'] );
+	}
+
+	/**
+	 * Without this, a site that is not connected would be reported as a server error.
+	 *
+	 * @param string $route   Route to request.
+	 * @param array  $options Stored Jetpack options.
+	 * @param string $code    Expected error code.
+	 * @dataProvider provide_missing_connections
+	 */
+	#[DataProvider( 'provide_missing_connections' )]
+	public function test_missing_connection_is_forbidden( $route, $options, $code ) {
+		$mock_options = function () use ( $options ) {
+			return $options;
+		};
+		add_filter( 'pre_option_jetpack_options', $mock_options, 20 );
+
+		$response = $this->server->dispatch( new WP_REST_Request( Requests::GET, $route ) );
+
+		remove_filter( 'pre_option_jetpack_options', $mock_options, 20 );
+
+		$this->assertSame( $code, $response->get_data()['code'] );
+		$this->assertSame( 403, $response->get_status() );
+	}
+
+	/**
+	 * Data provider for test_missing_connection_is_forbidden.
+	 *
+	 * @return array
+	 */
+	public static function provide_missing_connections() {
+		return array(
+			'status without a site ID'   => array( '/wpcom/v2/mailchimp', array(), 'unavailable_site_id' ),
+			'groups without a site ID'   => array( '/wpcom/v2/mailchimp/groups', array(), 'unavailable_site_id' ),
+			'settings without a site ID' => array( '/wpcom/v2/mailchimp/settings', array(), 'unavailable_site_id' ),
+			'groups without Mailchimp'   => array( '/wpcom/v2/mailchimp/groups', array( 'id' => 123 ), 'mailchimp_not_connected' ),
+		);
 	}
 }

@@ -10,6 +10,7 @@ namespace Automattic\Jetpack\Activity_Log;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\My_Jetpack\Products as My_Jetpack_Products;
 use Automattic\Jetpack\Status;
+use Automattic\Jetpack\Status\Host;
 use function add_query_arg;
 use function admin_url;
 use function apply_filters;
@@ -55,6 +56,7 @@ class Initial_State {
 			'upgrade'       => $upgrade,
 			'jetpackStatus' => array(
 				'calypsoSlug'        => $site_suffix,
+				'canRestore'         => self::can_restore(),
 				/**
 				 * Filters the in-admin address "Restore backup" opens, with `{rewindId}` as the placeholder.
 				 * Empty keeps the Jetpack Cloud restore flow.
@@ -126,6 +128,19 @@ class Initial_State {
 			),
 			'https://wordpress.com/setup/plan-upgrade/'
 		);
+	}
+
+	/**
+	 * Whether the plan lets the customer restore a backup on their own, which on WordPress.com starts at Business.
+	 *
+	 * @return bool
+	 */
+	private static function can_restore() {
+		if ( ! ( new Host() )->is_wpcom_platform() || ! function_exists( 'wpcom_site_has_feature' ) ) {
+			return true;
+		}
+
+		return wpcom_site_has_feature( 'backups-self-serve', get_current_blog_id() );
 	}
 
 	/**

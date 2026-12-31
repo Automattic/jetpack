@@ -231,6 +231,7 @@ export function FeatureItem( {
 			className={ clsx( styles[ 'feature-item' ], className, {
 				[ styles[ 'feature-item--static' ] ]: ! onOpen,
 				[ styles[ 'feature-item--connect' ] ]: ! state.pending && offersConnect( state ),
+				[ styles[ 'feature-item--stacked' ] ]: state.control.kind === 'free-product',
 			} ) }
 			data-feature={ feature.slug }
 		>

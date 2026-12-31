@@ -50,3 +50,9 @@ $report-page-sections-max-inline-size: 1440px;
 	border-radius: var(--wpds-border-radius-md);
 	padding: var(--wpds-dimension-padding-2xl);
 }
+
+// Fills the page like the report empty state, so the lock sits in the middle.
+.historyLock {
+	flex: 1 0 auto;
+	display: flex;
+}

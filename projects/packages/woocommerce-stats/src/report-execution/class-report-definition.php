@@ -8,7 +8,7 @@
 namespace Automattic\Jetpack\WooCommerceStats\Report_Execution;
 
 /**
- * A report's identity, routes and contract: its summary fields, the datasets it reads and the
+ * A report's identity, routes and contract: its fields, the datasets it reads and the
  * semantics two handlers must share to be interchangeable.
  *
  * @since 0.3.3
@@ -37,7 +37,8 @@ class Report_Definition {
 	public $routes;
 
 	/**
-	 * Summary fields by Premium Analytics metric type (`number`, `currency` or `average`), or null for an undescribed report.
+	 * Fields of the summary, or of each row of a report whose semantics name its `row`, by Premium
+	 * Analytics metric type (`number`, `currency` or `average`) or `text`; null for an undescribed report.
 	 *
 	 * @var array<string, string>|null
 	 */
@@ -63,7 +64,7 @@ class Report_Definition {
 	 * @param string                     $id        Report id.
 	 * @param int                        $version   Contract version.
 	 * @param string[]                   $routes    Route patterns.
-	 * @param array<string, string>|null $fields    Summary fields by type, or null.
+	 * @param array<string, string>|null $fields    Fields by type, or null.
 	 * @param string[]                   $datasets  Datasets it reads.
 	 * @param array<string, string>      $semantics Shared rules.
 	 */
@@ -93,7 +94,7 @@ class Report_Definition {
 	}
 
 	/**
-	 * The contract's summary field names, none for an undescribed report.
+	 * The contract's field names, none for an undescribed report.
 	 *
 	 * @return string[]
 	 */

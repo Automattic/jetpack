@@ -1,3 +1,4 @@
+import { formatNumber } from '@automattic/number-formatters';
 import { __, sprintf } from '@wordpress/i18n';
 import { Button, CheckboxControl, Dialog, Notice, Stack, TextareaControl } from '@wordpress/ui';
 import { useCallback, useState } from 'react';
@@ -65,10 +66,10 @@ export default function FreeTierDialog( {
 						<TextareaControl
 							label={ __( 'Description', 'jetpack-monetize' ) }
 							description={ sprintf(
-								/* translators: %1$d: characters used. %2$d: the most allowed. */
-								__( '%1$d/%2$d characters. Markdown is supported.', 'jetpack-monetize' ),
-								description.trim().length,
-								FREE_TIER_DESCRIPTION_MAX
+								/* translators: %1$s: characters used. %2$s: the most allowed. */
+								__( '%1$s/%2$s characters. Markdown is supported.', 'jetpack-monetize' ),
+								formatNumber( description.trim().length ),
+								formatNumber( FREE_TIER_DESCRIPTION_MAX )
 							) }
 							value={ description }
 							onChange={ onDescriptionChange }

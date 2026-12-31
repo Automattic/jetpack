@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [9.25.0] - 2026-12-28
+### Added
+- Site Health: Explain when WordPress.com gets an unexpected response from the site, instead of offering a reconnect that cannot fix it. [#56389]
+- Warn before the connection owner is demoted on the Users screens, with the option to transfer the connection first, and hand the connection to another connected administrator when the owner is deleted or removed from the site. [#56373]
+
+### Fixed
+- Terms of Service: Avoid a fatal error when another plugin has already loaded an older version of the connection package. [#56558]
+
 ## [9.24.0] - 2026-12-21
 ### Added
 - Health tests: Report when the site cannot verify WordPress.com's SSL certificate, and only recommend reconnecting when it can fix the failure. [#56301]
@@ -2359,6 +2367,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Separate the connection library into its own package.
 
+[9.25.0]: https://github.com/Automattic/jetpack-connection/compare/v9.24.0...v9.25.0
 [9.24.0]: https://github.com/Automattic/jetpack-connection/compare/v9.23.2...v9.24.0
 [9.23.2]: https://github.com/Automattic/jetpack-connection/compare/v9.23.1...v9.23.2
 [9.23.1]: https://github.com/Automattic/jetpack-connection/compare/v9.23.0...v9.23.1

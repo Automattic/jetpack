@@ -1,0 +1,4 @@
+Significance: patch
+Type: added
+
+Tell the app whether the Guidelines page exists for the current user, so it can hide its link on sites without that page.

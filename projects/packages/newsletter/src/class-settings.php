@@ -24,7 +24,7 @@ use Jetpack_Tracks_Client;
  */
 class Settings {
 
-	const PACKAGE_VERSION = '0.21.1';
+	const PACKAGE_VERSION = '0.22.0';
 
 	const ADMIN_PAGE_SLUG = 'jetpack-newsletter';
 
@@ -52,9 +52,24 @@ class Settings {
 	const OVERVIEW_FEATURE_FLAG = 'newsletter-overview';
 
 	/**
+	 * Feature flag for the custom reply-to address option. Off until WordPress.com's confirmation flow ships.
+	 */
+	const CUSTOM_REPLY_TO_FEATURE_FLAG = 'newsletter-custom-reply-to';
+
+	/**
 	 * Feature flag for the "Edit rules" links on the subscribe forms that show by themselves.
 	 */
 	const FORM_RULES_FEATURE_FLAG = 'newsletter-form-rules';
+
+	/**
+	 * Feature flag for the "Show who shared a post" toggle. Off until WordPress.com's share invitation ships.
+	 */
+	const SHARE_INVITE_FEATURE_FLAG = 'newsletter-share-invite';
+
+	/**
+	 * Blog option behind the toggle. WordPress.com reads it by this name.
+	 */
+	const SHARE_INVITE_OPTION = 'show_share_invite';
 
 	/**
 	 * Whether the class has been initialized
@@ -93,6 +108,15 @@ class Settings {
 		);
 
 		Feature_Flags::register(
+			self::CUSTOM_REPLY_TO_FEATURE_FLAG,
+			array(
+				'default'     => false,
+				'description' => 'Let site admins send newsletter replies to a confirmed email address of their choice.',
+				'owner'       => 'jetpack-newsletter',
+			)
+		);
+
+		Feature_Flags::register(
 			self::FORM_RULES_FEATURE_FLAG,
 			array(
 				'default'     => true,
@@ -101,7 +125,17 @@ class Settings {
 			)
 		);
 
+		Feature_Flags::register(
+			self::SHARE_INVITE_FEATURE_FLAG,
+			array(
+				'default'     => false,
+				'description' => 'Let WordPress.com Simple site owners turn off the invitation to subscribe to whoever shared a post.',
+				'owner'       => 'jetpack-newsletter',
+			)
+		);
+
 		Subscriber_Stats_Controller::register();
+		Reply_To_Controller::register();
 	}
 
 	/**
@@ -200,6 +234,10 @@ class Settings {
 		// Priority 20 runs after add_script_data(), which replaces the whole `newsletter` key on the Newsletter page.
 		add_filter( 'jetpack_admin_js_script_data', array( __CLASS__, 'add_subscribers_url_script_data' ), 20 );
 
+		if ( self::is_share_invite_supported() ) {
+			add_action( 'rest_api_init', array( __CLASS__, 'register_share_invite_setting' ) );
+		}
+
 		$host = new Host();
 
 		// On wpcom Simple, the Jetpack menu is created at priority 999999 by wpcom-admin-menu.php,
@@ -213,6 +251,39 @@ class Settings {
 		// Use priority 999 to ensure menu items are queued BEFORE Admin_Menu::admin_menu_hook_callback
 		// runs at priority 1000 to process all queued items.
 		add_action( 'admin_menu', array( $this, 'add_wp_admin_menu' ), 999 );
+	}
+
+	/**
+	 * Whether the share invitation can show on this kind of site. Only WordPress.com Simple for now.
+	 *
+	 * @return bool
+	 */
+	private static function is_share_invite_supported() {
+		return ( new Host() )->is_wpcom_simple();
+	}
+
+	/**
+	 * Register the option behind the "Show who shared a post" toggle.
+	 *
+	 * Without the default of true, WordPress ignores the first attempt to save false.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return void
+	 */
+	public static function register_share_invite_setting() {
+		// Not a core group such as `general`: saving that settings screen would overwrite the option.
+		register_setting(
+			'jetpack_newsletter',
+			self::SHARE_INVITE_OPTION,
+			array(
+				'type'              => 'boolean',
+				'description'       => __( 'Invite visitors to subscribe to the person who shared a post.', 'jetpack-newsletter' ),
+				'default'           => true,
+				'sanitize_callback' => 'rest_sanitize_boolean',
+				'show_in_rest'      => true,
+			)
+		);
 	}
 
 	/**
@@ -248,6 +319,11 @@ class Settings {
 	 */
 	public static function maybe_load_wp_build() {
 		if ( ! self::is_modernized() || ! self::is_newsletter_admin_request() ) {
+			return;
+		}
+
+		// The dashboard's styles would hide the "Newsletter is off" screen.
+		if ( ! ( new Modules() )->is_active( 'subscriptions' ) ) {
 			return;
 		}
 
@@ -458,8 +534,11 @@ class Settings {
 			'subscriberManagementUrl'         => $this->get_subscriber_management_url( $wp_admin_subscriber_management_enabled, $is_wpcom, $site_suffix, $blog_id ),
 			'subscriberManagementEnabled'     => (bool) $wp_admin_subscriber_management_enabled,
 			'overviewEnabled'                 => Feature_Flags::is_enabled( self::OVERVIEW_FEATURE_FLAG ),
+			'customReplyToEnabled'            => Feature_Flags::is_enabled( self::CUSTOM_REPLY_TO_FEATURE_FLAG ),
+			'replyToEmail'                    => $this->get_reply_to_email(),
 			'formRulesEnabled'                => Feature_Flags::is_enabled( self::FORM_RULES_FEATURE_FLAG ),
 			'customEmailFooterSupported'      => Current_Plan::supports( 'custom-newsletter-email-footer' ),
+			'shareInviteEnabled'              => self::is_share_invite_supported() && Feature_Flags::is_enabled( self::SHARE_INVITE_FEATURE_FLAG ),
 			'isSubscriptionSiteEditSupported' => $is_block_theme,
 			'setupPaymentPlansUrl'            => $setup_payment_plan_url,
 			'isSitePublic'                    => ! $status->is_private_site() && ! $status->is_coming_soon(),
@@ -467,6 +546,16 @@ class Settings {
 		);
 
 		return $data;
+	}
+
+	/**
+	 * The site's stored confirmed reply-to address.
+	 *
+	 * @return string The address, or an empty string.
+	 */
+	private function get_reply_to_email() {
+		$email = get_option( Reply_To_Controller::REPLY_TO_EMAIL_OPTION, '' );
+		return is_string( $email ) && is_email( $email ) ? $email : '';
 	}
 
 	/**

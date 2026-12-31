@@ -12,6 +12,7 @@ import {
 	PlanType,
 	canUserPurchasePlan,
 } from '@automattic/jetpack-shared-extension-utils';
+import { formatNumber } from '@automattic/number-formatters';
 import { Button } from '@wordpress/components';
 import { gmdateI18n } from '@wordpress/date';
 import { useCallback } from '@wordpress/element';
@@ -57,11 +58,11 @@ const useUpgradeButtonText = ( planType: PlanType, nextTierRequestLimit: number 
 		return __( 'Get more requests', 'jetpack' );
 	}
 
-	// In other cases, the upgrade button text is "Get %d requests"
+	// In other cases, the upgrade button text is "Get %s requests"
 	return sprintf(
-		// translators: %1$d: an integer, the number of requests to upgrade to on the next tier
-		__( 'Get %1$d requests', 'jetpack' ),
-		nextTierRequestLimit
+		// translators: %1$s: the formatted number of requests to upgrade to on the next tier
+		__( 'Get %1$s requests', 'jetpack' ),
+		formatNumber( nextTierRequestLimit )
 	);
 };
 

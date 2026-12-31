@@ -81,7 +81,7 @@ class Jetpack_Ai_Product_Test extends TestCase {
 		( new Connection_Manager() )->reset_connection_status();
 		// Remove all filters to avoid interference between tests.
 		remove_all_filters( 'jetpack_ai_enabled' );
-		unset( $GLOBALS['jetpack_mock_internal_testing_environment'] );
+		unset( $GLOBALS['jetpack_mock_internal_testing_environment'], $GLOBALS['jetpack_mock_ai_forced_off_route'] );
 		Constants::clear_constants();
 		StatusCache::clear();
 		// Reset the mock Jetpack module state so it doesn't leak between tests.
@@ -179,6 +179,45 @@ class Jetpack_Ai_Product_Test extends TestCase {
 		add_filter( 'jetpack_ai_enabled', '__return_true', 99 );
 
 		$this->assertTrue( Jetpack_Ai::is_activated() );
+	}
+
+	/**
+	 * Tests that the page flag for AI held off follows the jetpack_ai_enabled filter.
+	 */
+	public function test_flags_say_whether_ai_is_held_off() {
+		$this->assertFalse( Initializer::get_my_jetpack_flags()['aiHeldOff'] );
+
+		add_filter( 'jetpack_ai_enabled', '__return_false', 99 );
+
+		$this->assertTrue( Initializer::get_my_jetpack_flags()['aiHeldOff'] );
+	}
+
+	/**
+	 * Tests that the page flag follows the AI switch even when a later jetpack_ai_enabled callback returns true.
+	 */
+	public function test_flags_say_ai_is_held_off_while_its_switch_is_off() {
+		activate_plugins( 'jetpack/jetpack.php' );
+		$this->connect_site_and_owner();
+		add_filter( 'jetpack_ai_enabled', '__return_true', 99 );
+
+		$this->assertTrue( Initializer::get_my_jetpack_flags()['aiHeldOff'] );
+
+		\Jetpack::activate_module( 'ai' );
+
+		$this->assertFalse( Initializer::get_my_jetpack_flags()['aiHeldOff'] );
+	}
+
+	/**
+	 * Tests that the page flag for AI forced off follows what the Jetpack plugin reports.
+	 */
+	public function test_flags_say_whether_custom_code_forces_ai_off() {
+		activate_plugins( 'jetpack/jetpack.php' );
+
+		$this->assertFalse( Initializer::get_my_jetpack_flags()['aiForcedOff'] );
+
+		$GLOBALS['jetpack_mock_ai_forced_off_route'] = 'filter';
+
+		$this->assertTrue( Initializer::get_my_jetpack_flags()['aiForcedOff'] );
 	}
 
 	/**

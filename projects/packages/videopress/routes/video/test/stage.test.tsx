@@ -355,6 +355,16 @@ describe( 'video stage', () => {
 	 * equivalent and silently invert the narrow-viewport order, so pin that it
 	 * is outside.
 	 */
+	it( 'shows the stats of a saved video', async () => {
+		await renderReadyStage();
+		expect( screen.getByText( 'Stats' ) ).toBeInTheDocument();
+	} );
+
+	it( 'leaves the stats out while the video is still uploading', async () => {
+		await renderUploadingStage();
+		expect( screen.queryByText( 'Stats' ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'queues Save without a video ID and retains it across navigation', async () => {
 		const { result } = renderHook( useUpload, { wrapper: createTestWrapper( mockTestClient ) } );
 		await act( async () => {
@@ -548,7 +558,11 @@ describe( 'video stage', () => {
 				src: 'https://example.com/clip.mp4',
 			} )
 		);
-		await waitFor( () => expect( apiFetch ).toHaveBeenCalledWith( { path: '/wp/v2/media/42' } ) );
+		await waitFor( () =>
+			expect( apiFetch ).toHaveBeenCalledWith( {
+				path: expect.stringMatching( /^\/wp\/v2\/media\/42\?/ ),
+			} )
+		);
 		expect( screen.getByRole( 'status' ) ).toHaveTextContent( 'Preparing video…' );
 		expect( navigate ).not.toHaveBeenCalled();
 		expect( screen.getByLabelText( 'Title' ) ).toBe( title );
@@ -647,7 +661,11 @@ describe( 'video stage', () => {
 				src: 'https://example.com/clip.mp4',
 			} )
 		);
-		await waitFor( () => expect( apiFetch ).toHaveBeenCalledWith( { path: '/wp/v2/media/42' } ) );
+		await waitFor( () =>
+			expect( apiFetch ).toHaveBeenCalledWith( {
+				path: expect.stringMatching( /^\/wp\/v2\/media\/42\?/ ),
+			} )
+		);
 		expect( navigate ).not.toHaveBeenCalled();
 		expect( screen.getByLabelText( 'Title' ) ).toBeEnabled();
 		expect( screen.queryByText( "We couldn't find that video." ) ).not.toBeInTheDocument();

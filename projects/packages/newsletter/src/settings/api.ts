@@ -9,6 +9,7 @@
 import restApi from '@automattic/jetpack-api';
 import { getSiteData, isSimpleSite } from '@automattic/jetpack-script-data';
 import apiFetch from '@wordpress/api-fetch';
+import type { PaywallState, ReplyToStatus } from './types';
 
 let apiInitialized = false;
 
@@ -245,6 +246,40 @@ async function createCategoryViaWpApi( name: string ): Promise< Category > {
 	return { id: category.id, name: category.name };
 }
 
+const REPLY_TO_PATH = '/wpcom/v2/newsletter/reply-to';
+
+/**
+ * Fetch the custom reply-to state. On Simple, wp-admin's apiFetch middleware adds the site to the path.
+ *
+ * @return {Promise<ReplyToStatus>} The reply-to state.
+ */
+export async function fetchReplyToStatus(): Promise< ReplyToStatus > {
+	return apiFetch< ReplyToStatus >( { path: REPLY_TO_PATH } );
+}
+
+/**
+ * Email a confirmation link to the address, or resend it.
+ *
+ * @param {string} email - The address to confirm.
+ * @return {Promise<ReplyToStatus>} The reply-to state, now pending.
+ */
+export async function sendReplyToConfirmation( email: string ): Promise< ReplyToStatus > {
+	return apiFetch< ReplyToStatus >( {
+		path: `${ REPLY_TO_PATH }/confirmation`,
+		method: 'POST',
+		data: { email },
+	} );
+}
+
+/**
+ * Cancel the pending confirmation so its link stops working.
+ *
+ * @return {Promise<ReplyToStatus>} The reply-to state, with nothing pending.
+ */
+export async function cancelReplyToConfirmation(): Promise< ReplyToStatus > {
+	return apiFetch< ReplyToStatus >( { path: `${ REPLY_TO_PATH }/confirmation`, method: 'DELETE' } );
+}
+
 /**
  * Fetch a taxonomy's terms: the first 100, those matching a search, or the ones with given IDs.
  *
@@ -319,4 +354,39 @@ export async function fetchRuleTaxonomies(): Promise< RuleTaxonomy[] > {
 				searchItems: taxonomy.labels?.search_items ?? taxonomy.name,
 			} ) )
 	);
+}
+
+/**
+ * Save paywall rules independently of other Newsletter settings.
+ *
+ * @param payload          - Settings update.
+ * @param payload.revision - Last saved revision.
+ * @param payload.rules    - Ordered rules to save.
+ * @return The saved rules, revision and conflicts.
+ */
+export async function savePaywallRules( {
+	revision,
+	rules,
+}: Pick< PaywallState, 'revision' | 'rules' > ): Promise< PaywallState > {
+	const data = { jetpack_paywall_rules: { revision, rules } };
+	const blogId = getBlogId();
+	if ( isSimpleSite() && blogId ) {
+		// Simple normalizes parsed errors and drops the server's conflict details.
+		const response = await apiFetch( {
+			path: `/rest/v1.4/sites/${ blogId }/settings`,
+			method: 'POST',
+			data,
+			parse: false,
+		} ).catch( async error => {
+			if ( typeof error?.json !== 'function' ) {
+				throw error;
+			}
+			const body = await error.json();
+			throw Object.assign( new Error( body.message ), { status: error.status, response: body } );
+		} );
+		const body = await response.json();
+		return ( body.updated ?? body ).jetpack_paywall_rules;
+	}
+	const result = await updateSettings( data );
+	return result.jetpack_paywall_rules as PaywallState;
 }

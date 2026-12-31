@@ -816,6 +816,44 @@ class Analytics_Test extends TestCase {
 	}
 
 	/**
+	 * The retired-classic label prefers the classic menu's translation over the generic one.
+	 *
+	 * @dataProvider provide_menu_label_translations
+	 *
+	 * @param string $in_context Translation of the classic menu's context string.
+	 * @param string $generic    Translation of the generic "Stats" string.
+	 * @param string $expected   Expected menu label.
+	 */
+	#[DataProvider( 'provide_menu_label_translations' )]
+	public function test_register_admin_menu_translates_the_label_as_the_classic_menu( $in_context, $generic, $expected ) {
+		add_filter( 'jetpack_feature_flag_enabled_' . Classic_Stats::RETIRED_FLAG, '__return_true' );
+		$translate_in_context = function ( $translation, $text, $context ) use ( $in_context ) {
+			return 'product name shown in menu' === $context ? $in_context : $translation;
+		};
+		$translate_generic    = function ( $translation, $text ) use ( $generic ) {
+			return 'Stats' === $text ? $generic : $translation;
+		};
+		add_filter( 'gettext_with_context_jetpack-premium-analytics-pkg', $translate_in_context, 10, 3 );
+		add_filter( 'gettext_jetpack-premium-analytics-pkg', $translate_generic, 10, 2 );
+
+		$menu_item = $this->register_admin_menu_without_build();
+		remove_filter( 'gettext_with_context_jetpack-premium-analytics-pkg', $translate_in_context, 10 );
+		remove_filter( 'gettext_jetpack-premium-analytics-pkg', $translate_generic, 10 );
+
+		$this->assertSame( $expected, $menu_item[0] ?? null );
+	}
+
+	/**
+	 * @return array<string, array{string, string, string}>
+	 */
+	public static function provide_menu_label_translations() {
+		return array(
+			'context translated'      => array( 'Statistiques', 'Stats', 'Statistiques' ),
+			'context left as "Stats"' => array( 'Stats', 'Statistik', 'Statistik' ),
+		);
+	}
+
+	/**
 	 * Asking for the Dashboard's own position would get a hashed fraction from core, long enough
 	 * for the menu's natural sort to put the entry after Upgrades, whichever label it carries.
 	 *

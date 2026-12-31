@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Dashboard: Show a banner with Upgrade and View last 30 days on Traffic when the range starts before the plan's history window.

@@ -393,7 +393,11 @@ class Initializer_Test extends BaseTestCase {
 			$this->assertContains( 'publicize', $state['hidden_modules'] );
 			$this->assertContains( 'monitor', $state['hidden_modules'] );
 			add_filter( 'jetpack_my_jetpack_offline_features', '__return_false' );
-			$this->assertArrayNotHasKey( 'offlineFeatures', Initializer::add_admin_script_data( array() )['myJetpack'] );
+			$data = Initializer::add_admin_script_data( array() )['myJetpack'];
+			$this->assertArrayNotHasKey( 'offlineFeatures', $data );
+			$this->assertSame( $state['available_admin_pages'], $data['availableAdminPages'] );
+			Jetpack_Options::update_option( 'user_tokens', array( $user => "honey.badger.$user" ) );
+			$this->assertArrayNotHasKey( 'availableAdminPages', Initializer::add_admin_script_data( array() )['myJetpack'] );
 		} finally {
 			$_registered_pages = $original_pages;
 			remove_filter( 'jetpack_my_jetpack_offline_features', '__return_false' );

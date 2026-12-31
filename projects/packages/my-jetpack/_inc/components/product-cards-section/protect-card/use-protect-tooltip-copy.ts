@@ -1,4 +1,5 @@
 import { isWpcomPlatformSite } from '@automattic/jetpack-script-data';
+import { formatNumber } from '@automattic/number-formatters';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { useCallback, useMemo, createElement, type ReactElement } from 'react';
@@ -252,6 +253,17 @@ export const useProtectTooltipCopy = ( data: ProtectData ): TooltipContent => {
 		isWpcomPlatform,
 	] );
 
+	// No results to report: say what the Protect page says.
+	const scanUpgradeTooltip: Tooltip | null = data?.scanUpgradeOnly
+		? {
+				title: __( 'Scan', 'jetpack-my-jetpack' ),
+				text: __(
+					'WordPress.com scans your site every day. Business adds on-demand scans, detailed results, and scan history.',
+					'jetpack-my-jetpack'
+				),
+			}
+		: null;
+
 	return {
 		pluginsThemesTooltip: {
 			title: __( 'Improve site safety: secure plugins & themes', 'jetpack-my-jetpack' ),
@@ -262,19 +274,20 @@ export const useProtectTooltipCopy = ( data: ProtectData ): TooltipContent => {
 					'jetpack-my-jetpack'
 				),
 				sprintf(
-					/* translators: %d is the number of plugins installed on the site. */
-					_n( '%d plugin', '%d plugins', pluginsCount, 'jetpack-my-jetpack' ),
-					pluginsCount
+					/* translators: %s is the formatted number of plugins installed on the site. */
+					_n( '%s plugin', '%s plugins', pluginsCount, 'jetpack-my-jetpack' ),
+					formatNumber( pluginsCount )
 				),
 				sprintf(
-					/* translators: %d is the number of themes installed on the site. */
-					_n( '%d theme', '%d themes', themesCount, 'jetpack-my-jetpack' ),
-					themesCount
+					/* translators: %s is the formatted number of themes installed on the site. */
+					_n( '%s theme', '%s themes', themesCount, 'jetpack-my-jetpack' ),
+					formatNumber( themesCount )
 				)
 			),
 		},
 		scanThreatsTooltip:
-			hasProtectPaidPlan && numThreats
+			scanUpgradeTooltip ??
+			( hasProtectPaidPlan && numThreats
 				? {
 						title: __( 'Auto-fix threats', 'jetpack-my-jetpack' ),
 						text: criticalThreatCount
@@ -286,9 +299,9 @@ export const useProtectTooltipCopy = ( data: ProtectData ): TooltipContent => {
 											'jetpack-my-jetpack'
 										),
 										sprintf(
-											/* translators: %d is the number of detected scan threats on the site. */
-											_n( '%d threat', '%d threats', numThreats, 'jetpack-my-jetpack' ),
-											numThreats
+											/* translators: %s is the formatted number of detected scan threats on the site. */
+											_n( '%s threat', '%s threats', numThreats, 'jetpack-my-jetpack' ),
+											formatNumber( numThreats )
 										),
 										criticalThreatCount,
 										isStandaloneActive ? 'Protect' : 'Scan'
@@ -308,9 +321,9 @@ export const useProtectTooltipCopy = ( data: ProtectData ): TooltipContent => {
 											'jetpack-my-jetpack'
 										),
 										sprintf(
-											/* translators: %d is the number of detected scan threats on the site. */
-											_n( '%d threat', '%d threats', numThreats, 'jetpack-my-jetpack' ),
-											numThreats
+											/* translators: %s is the formatted number of detected scan threats on the site. */
+											_n( '%s threat', '%s threats', numThreats, 'jetpack-my-jetpack' ),
+											formatNumber( numThreats )
 										),
 										isStandaloneActive ? 'Protect' : 'Scan'
 									),
@@ -328,7 +341,7 @@ export const useProtectTooltipCopy = ( data: ProtectData ): TooltipContent => {
 							'We’ve checked items against our database, and all appears well. For a more detailed, line-by-line malware scan, consider upgrading your plan.',
 							'jetpack-my-jetpack'
 						),
-					},
+					} ),
 		firewallTooltips,
 		blockedLoginsTooltip: blockedLoginsTooltip,
 	};

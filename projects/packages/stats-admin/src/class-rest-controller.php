@@ -184,7 +184,7 @@ class REST_Controller {
 					'permission_callback' => array( $this, 'can_user_manage_stats_settings_callback' ),
 					'args'                => array(
 						'admin_bar'   => array(
-							'description' => 'Show a chart of the last 48 hours of views in the admin bar',
+							'description' => 'Show a chart of daily views for the last 7 days in the admin bar',
 							'type'        => 'boolean',
 						),
 						'roles'       => array(

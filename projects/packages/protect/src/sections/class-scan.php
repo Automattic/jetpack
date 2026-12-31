@@ -105,6 +105,14 @@ class Scan implements Dashboard_Section {
 	 * @return array
 	 */
 	public function get_state() {
+		if ( Dashboard::is_scan_upgrade_only() ) {
+			return array(
+				'hasPlan'     => false,
+				'upgradeOnly' => true,
+				'url'         => Dashboard::get_scan_upgrade_url(),
+			);
+		}
+
 		$has_plan = Dashboard::has_scan_plan();
 		// Fetched first: has_credentials() reads the report this caches.
 		$report = self::get_scan_report( $has_plan );
@@ -195,12 +203,12 @@ class Scan implements Dashboard_Section {
 				array(
 					'methods'             => WP_REST_Server::READABLE,
 					'callback'            => array( __CLASS__, 'get_scan' ),
-					'permission_callback' => array( Dashboard::class, 'can_manage' ),
+					'permission_callback' => array( Dashboard::class, 'can_manage_scan' ),
 				),
 				array(
 					'methods'             => WP_REST_Server::CREATABLE,
 					'callback'            => array( __CLASS__, 'start_scan' ),
-					'permission_callback' => array( Dashboard::class, 'can_manage' ),
+					'permission_callback' => array( Dashboard::class, 'can_manage_scan' ),
 				),
 			)
 		);
@@ -270,7 +278,7 @@ class Scan implements Dashboard_Section {
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
 				'callback'            => array( __CLASS__, 'delete_software' ),
-				'permission_callback' => array( Dashboard::class, 'can_manage' ),
+				'permission_callback' => array( Dashboard::class, 'can_manage_scan' ),
 				'args'                => array(
 					'type' => array(
 						'type'     => 'string',
@@ -357,7 +365,7 @@ class Scan implements Dashboard_Section {
 	 * @return bool|WP_Error
 	 */
 	public static function can_act_on_threats() {
-		if ( ! Dashboard::can_manage() ) {
+		if ( ! Dashboard::can_manage_scan() ) {
 			return false;
 		}
 		if ( ! Dashboard::has_scan_plan() ) {

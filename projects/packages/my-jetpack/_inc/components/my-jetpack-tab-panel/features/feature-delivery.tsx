@@ -1,3 +1,4 @@
+import { TermsOfService } from '@automattic/jetpack-components';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { info } from '@wordpress/icons';
@@ -131,13 +132,19 @@ export function FeatureDelivery( { state }: FeatureDeliveryProps ) {
 	// An active plugin does not remove its module's limitation.
 	// One still waiting for an account keeps its setup note, since that step is still ahead.
 	if ( isSettled && ! state.accountNeeded ) {
-		return moduleNote ? <Text variant="body-sm">{ moduleNote }</Text> : null;
+		// A feature that is on but has no page to open still has its next step ahead.
+		const nextStep = state.status === 'active' && ! feature.manage_url ? feature.setup_note : '';
+		const settledNote = moduleNote || nextStep;
+		return settledNote ? <Text variant="body-sm">{ settledNote }</Text> : null;
 	}
 
 	const pluginName = feature.plugin_name || feature.name;
 	const note = isSettled ? '' : getNote( state, pluginName );
-	// A blocked install never reaches the next step, so naming it would only mislead.
-	const setupNote = getInstallBlockReason( state ) ? '' : feature.setup_note;
+	// Neither a blocked install nor Start for free reaches the plan choice it names, so it would only mislead.
+	const setupNote =
+		getInstallBlockReason( state ) || state.control.kind === 'free-product'
+			? ''
+			: feature.setup_note;
 	// Here rather than beside the buttons, where a long reason pushes Upgrade out of a phone-sized
 	// window. A host-forced feature already lists it beside its forced reason. An active feature
 	// gets it too, or its Connect would sit beside Deactivate with nothing saying why.
@@ -148,7 +155,10 @@ export function FeatureDelivery( { state }: FeatureDeliveryProps ) {
 			? getFeatureUnavailableReason( state )
 			: '';
 
-	if ( ! accountNote && ! note && ! setupNote ) {
+	// Start for free creates a WordPress.com subscription, so its terms stand where the install note would.
+	const showsTerms = ! isSettled && state.control.kind === 'free-product';
+
+	if ( ! accountNote && ! note && ! setupNote && ! showsTerms ) {
 		return null;
 	}
 
@@ -171,6 +181,12 @@ export function FeatureDelivery( { state }: FeatureDeliveryProps ) {
 					</Text>
 				) : null }
 				{ setupNote ? <Text variant="body-sm">{ setupNote }</Text> : null }
+				{ showsTerms ? (
+					<TermsOfService
+						variant="body-sm"
+						agreeButtonLabel={ __( 'Start for free', 'jetpack-my-jetpack' ) }
+					/>
+				) : null }
 			</Stack>
 		</Stack>
 	);

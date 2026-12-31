@@ -40,12 +40,18 @@ export const emailsCsvExporter: ReportCsvExporter< StatsEmailSummaryItem, StatsE
 				label: __( 'Sent', 'jetpack-premium-analytics-pkg' ),
 				getValue: row => String( row.date ?? '' ),
 			},
-			{ label: __( 'Opens', 'jetpack-premium-analytics-pkg' ), getValue: row => row.opens },
+			{
+				label: __( 'Opens', 'jetpack-premium-analytics-pkg' ),
+				getValue: row => ( row.tracking_disabled ? undefined : row.opens ),
+			},
 			{
 				label: __( 'Open rate', 'jetpack-premium-analytics-pkg' ),
 				getValue: row => getKnownEmailRate( row.opens_rate, getOpensRateSignals( row ) ),
 			},
-			{ label: __( 'Clicks', 'jetpack-premium-analytics-pkg' ), getValue: row => row.clicks },
+			{
+				label: __( 'Clicks', 'jetpack-premium-analytics-pkg' ),
+				getValue: row => ( row.tracking_disabled ? undefined : row.clicks ),
+			},
 			{
 				label: __( 'Click rate', 'jetpack-premium-analytics-pkg' ),
 				getValue: row => getKnownEmailRate( row.clicks_rate, getClicksRateSignals( row ) ),

@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Subscriptions: Keep the subscribe pop-up and confirmation toast shut when the comment subscribe prompt opens.

@@ -1,0 +1,4 @@
+Significance: patch
+Type: removed
+
+Remove the ended "Get Help" label experiment, which made a blocking request on every signed-in page load.

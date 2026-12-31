@@ -41,7 +41,7 @@ export function recordPageView( tab: string, section?: string ): void {
 		case 'overview':
 			recordEvent( 'jetpack_protect_admin_page_view', {
 				...plan,
-				...( scan && { check_status: getCheckStatus( scan ) } ),
+				...( scan && ! scan.upgradeOnly && { check_status: getCheckStatus( scan ) } ),
 			} );
 			break;
 		case 'history':

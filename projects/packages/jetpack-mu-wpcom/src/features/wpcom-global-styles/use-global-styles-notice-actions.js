@@ -1,6 +1,6 @@
 /* global wpcomGlobalStyles */
 import { useDispatch } from '@wordpress/data';
-import { useCallback } from '@wordpress/element';
+import { useCallback, useMemo } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { wpcomTrackEvent } from '../../common/tracks';
 import { useGlobalStylesConfig } from './use-global-styles-config';
@@ -75,26 +75,30 @@ export default function useGlobalStyleNoticeActions( { isSiteEditor, context = '
 		}
 	}, [ context, isSiteEditor, setShowHelpCenter, setShowSupportDoc ] );
 
-	return {
-		trackUpgradeClick,
-		learnMore: {
-			label: __( 'Learn more', 'jetpack-mu-wpcom' ),
-			onClick: openLearnMoreAboutStylesDialog,
-			variant: 'link',
-			noDefaultClasses: true,
-		},
-		reset: {
-			/* translators: Resets the site styles. Site styles are the sitewide changes made in the Styles panel (Global Styles). Visitors only see them on a paid plan. */
-			label: __( 'Reset site styles', 'jetpack-mu-wpcom' ),
-			onClick: resetGlobalStyles,
-			variant: 'secondary',
-			noDefaultClasses: true,
-		},
-		upgrade: {
-			label: __( 'Upgrade now', 'jetpack-mu-wpcom' ),
-			onClick: upgradePlan,
-			variant: 'primary',
-			noDefaultClasses: true,
-		},
-	};
+	// Memoized so that callers can list the actions as hook dependencies.
+	return useMemo(
+		() => ( {
+			trackUpgradeClick,
+			learnMore: {
+				label: __( 'Learn more', 'jetpack-mu-wpcom' ),
+				onClick: openLearnMoreAboutStylesDialog,
+				variant: 'link',
+				noDefaultClasses: true,
+			},
+			reset: {
+				/* translators: Resets the site styles. Site styles are the sitewide changes made in the Styles panel (Global Styles). Visitors only see them on a paid plan. */
+				label: __( 'Reset site styles', 'jetpack-mu-wpcom' ),
+				onClick: resetGlobalStyles,
+				variant: 'secondary',
+				noDefaultClasses: true,
+			},
+			upgrade: {
+				label: __( 'Upgrade now', 'jetpack-mu-wpcom' ),
+				onClick: upgradePlan,
+				variant: 'primary',
+				noDefaultClasses: true,
+			},
+		} ),
+		[ openLearnMoreAboutStylesDialog, resetGlobalStyles, trackUpgradeClick, upgradePlan ]
+	);
 }

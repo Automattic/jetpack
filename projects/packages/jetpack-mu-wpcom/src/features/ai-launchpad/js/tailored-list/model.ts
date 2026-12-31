@@ -1,4 +1,5 @@
 import { getLaunchSiteUrl } from '../../../../common/launch-site-url.ts';
+import type { AgentTeaserOffer } from '../agent-teaser/agent-teaser-banner.tsx';
 import type { DifmOffer } from '../difm-offer/difm-offer-banner.tsx';
 import type {
 	AboutPageDraft,
@@ -67,6 +68,8 @@ export interface LaunchpadData {
 	user_language?: string;
 	// The free DIFM offer banner under the task list, or null when it must not show.
 	difm_offer?: DifmOffer | null;
+	// The WordPress Agent banner under the task list, or null when it must not show.
+	agent_teaser?: AgentTeaserOffer | null;
 	// Whether the server has latched the list as done.
 	list_completed?: boolean;
 	// Whether the next tailoring is for an AI-built site.

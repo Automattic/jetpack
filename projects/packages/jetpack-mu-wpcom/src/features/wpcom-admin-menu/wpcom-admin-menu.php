@@ -818,9 +818,8 @@ function wpcom_hide_submenu_page( string $menu_slug, string $submenu_slug ) {
  */
 function wpcom_add_plugins_menu() {
 	global $menu;
-	$is_simple_site          = defined( 'IS_WPCOM' ) && IS_WPCOM;
-	$is_atomic_site          = ! $is_simple_site;
-	$uses_wp_admin_interface = get_option( 'wpcom_admin_interface' ) === 'wp-admin';
+	$is_simple_site = defined( 'IS_WPCOM' ) && IS_WPCOM;
+	$is_atomic_site = ! $is_simple_site;
 
 	if ( $is_simple_site ) {
 		$has_plugins_menu = false;
@@ -853,26 +852,10 @@ function wpcom_add_plugins_menu() {
 				'wpcom-install-plugin',
 				'wpcom_plugins_display_marketplace'
 			);
-
-			if ( ! $uses_wp_admin_interface ) {
-				wpcom_hide_submenu_page( 'plugins.php', 'wpcom-install-plugin' );
-			}
 		}
 	}
 
 	$domain = wp_parse_url( home_url(), PHP_URL_HOST );
-	if ( $uses_wp_admin_interface ) {
-		add_submenu_page(
-			'plugins.php',
-			/* translators: Name of the Plugins submenu that links to the Plugins Marketplace */
-				__( 'Marketplace', 'jetpack-mu-wpcom' ),
-			/* translators: Name of the Plugins submenu that links to the Plugins Marketplace */
-				__( 'Marketplace', 'jetpack-mu-wpcom' ),
-			'manage_options', // Roughly means "is a site admin"
-			'https://wordpress.com/plugins/' . $domain,
-			null // @phan-suppress-current-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
-		);
-	}
 
 	if ( $is_atomic_site ) {
 		if (
@@ -892,6 +875,51 @@ function wpcom_add_plugins_menu() {
 	}
 }
 add_action( 'admin_menu', 'wpcom_add_plugins_menu' );
+
+/**
+ * Makes Plugins a plain link to Add Plugins on Simple sites where Add Plugin is the only item to show.
+ *
+ * The submenu itself stays, as core checks there who can open the screen.
+ */
+function wpcom_collapse_plugins_menu() {
+	global $menu, $submenu;
+
+	if ( ! ( defined( 'IS_WPCOM' ) && IS_WPCOM ) ) {
+		return;
+	}
+
+	$visible = array_filter(
+		$submenu['plugins.php'] ?? array(),
+		static function ( $item ) {
+			return ! str_contains( $item[4] ?? '', 'hide-if-js' );
+		}
+	);
+	if ( array( 'wpcom-install-plugin' ) !== array_column( $visible, 2 ) ) {
+		return;
+	}
+
+	$add_plugins = 'plugins.php?page=wpcom-install-plugin';
+	foreach ( (array) $menu as $key => $item ) {
+		if ( 'plugins.php' === $item[2] ) {
+			$menu[ $key ][2] = $add_plugins; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		}
+	}
+
+	// Highlights Plugins on the screen. Core reads this map right after the filter, and any earlier it would change the page's hook name.
+	add_filter(
+		'parent_file',
+		static function ( $parent_file ) use ( $add_plugins ) {
+			global $_wp_real_parent_file;
+
+			if ( 'plugins.php' === $parent_file ) {
+				$_wp_real_parent_file['plugins.php'] = $add_plugins; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+			}
+			return $parent_file;
+		}
+	);
+}
+// Last, once every other callback has hidden items or removed the menu.
+add_action( 'admin_menu', 'wpcom_collapse_plugins_menu', PHP_INT_MAX );
 
 /**
  * Adds some Tools menus that are missing on Simple sites.

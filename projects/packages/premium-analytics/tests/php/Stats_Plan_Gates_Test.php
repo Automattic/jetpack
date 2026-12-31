@@ -39,6 +39,7 @@ require_once ABSPATH . 'wp-admin/includes/plugin.php';
  * @covers ::Automattic\Jetpack\PremiumAnalytics\localize_stats_support_url
  * @covers ::Automattic\Jetpack\PremiumAnalytics\get_stats_upgrade_url
  * @covers ::Automattic\Jetpack\PremiumAnalytics\get_stats_plan_gates
+ * @covers ::Automattic\Jetpack\PremiumAnalytics\get_stats_history_window
  * @covers ::Automattic\Jetpack\PremiumAnalytics\configure_stats_plan_gates
  * @covers ::Automattic\Jetpack\PremiumAnalytics\inject_stats_plan_gates_script_data
  * @covers ::Automattic\Jetpack\PremiumAnalytics\maybe_refresh_jetpack_plan
@@ -61,6 +62,7 @@ require_once ABSPATH . 'wp-admin/includes/plugin.php';
 #[CoversFunction( 'Automattic\Jetpack\PremiumAnalytics\localize_stats_support_url' )]
 #[CoversFunction( 'Automattic\Jetpack\PremiumAnalytics\get_stats_upgrade_url' )]
 #[CoversFunction( 'Automattic\Jetpack\PremiumAnalytics\get_stats_plan_gates' )]
+#[CoversFunction( 'Automattic\Jetpack\PremiumAnalytics\get_stats_history_window' )]
 #[CoversFunction( 'Automattic\Jetpack\PremiumAnalytics\configure_stats_plan_gates' )]
 #[CoversFunction( 'Automattic\Jetpack\PremiumAnalytics\inject_stats_plan_gates_script_data' )]
 #[CoversFunction( 'Automattic\Jetpack\PremiumAnalytics\maybe_refresh_jetpack_plan' )]
@@ -844,6 +846,46 @@ class Stats_Plan_Gates_Test extends BaseTestCase {
 			$data['premium_analytics']['plan_gates']['free_site_upgrade']['upgrade_url']
 		);
 		$this->assertTrue( $data['premium_analytics']['plan_gates']['free_site_upgrade']['has_stats_product'] );
+	}
+
+	/**
+	 * A Jetpack free site without full history gets the first day its window covers.
+	 *
+	 * @dataProvider provide_history_windows
+	 *
+	 * @param string   $tier     The plan tier.
+	 * @param string[] $features The plan's active features.
+	 * @param bool     $limited  Whether the site gets a window.
+	 */
+	#[DataProvider( 'provide_history_windows' )]
+	public function test_script_data_carries_the_history_window( $tier, $features, $limited ) {
+		add_filter( STATS_PLAN_TIER_FILTER, static fn() => $tier );
+		update_option( 'jetpack_active_plan', array( 'features' => array( 'active' => $features ) ) );
+		set_transient( 'jetpack_active_plan_fresh', 1 );
+		$_GET['page'] = Analytics::MENU_PAGE_SLUG;
+		set_current_screen( 'toplevel_page_' . Analytics::MENU_PAGE_SLUG );
+
+		$window = inject_stats_plan_gates_script_data( array() )['premium_analytics']['plan_gates']['history_window'];
+		delete_transient( 'jetpack_active_plan_fresh' );
+
+		if ( ! $limited ) {
+			$this->assertNull( $window );
+			return;
+		}
+		$this->assertSame( array( 'earliest_date' => gmdate( 'Y-m-d', strtotime( current_time( 'Y-m-d' ) . ' -29 days' ) ) ), $window );
+	}
+
+	/**
+	 * Data provider for test_script_data_carries_the_history_window.
+	 *
+	 * @return array<string, array{string, string[], bool}>
+	 */
+	public static function provide_history_windows() {
+		return array(
+			'jetpack free without full history' => array( STATS_TIER_JETPACK_FREE, array( 'akismet' ), true ),
+			'jetpack free with full history'    => array( STATS_TIER_JETPACK_FREE, array( 'stats-full-history' ), false ),
+			'paid'                              => array( STATS_TIER_PAID, array( 'akismet' ), false ),
+		);
 	}
 
 	/**

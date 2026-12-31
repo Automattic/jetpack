@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.28.1] - 2026-12-28
+### Changed
+- Traffic data: Keep the code and the earliest available day when WordPress.com refuses data the plan does not cover. [#56437]
+
 ## [0.28.0] - 2026-12-18
 ### Changed
 - Stats abilities: Limit sites without the stats-full-history feature to the last 30 days, and keep full history while the cached plan is stale and cannot be refreshed. [#56143]
@@ -487,6 +491,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Fixing static method which was called without self reference. [#26640]
 
+[0.28.1]: https://github.com/Automattic/jetpack-stats/compare/v0.28.0...v0.28.1
 [0.28.0]: https://github.com/Automattic/jetpack-stats/compare/v0.27.2...v0.28.0
 [0.27.2]: https://github.com/Automattic/jetpack-stats/compare/v0.27.1...v0.27.2
 [0.27.1]: https://github.com/Automattic/jetpack-stats/compare/v0.27.0...v0.27.1

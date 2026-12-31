@@ -112,6 +112,8 @@ declare module '@automattic/jetpack-script-data' {
 				>;
 				// The paid plan offer the banner shows, or null when the site does not qualify (see docs/dashboard-widgets.md). The URL is empty when there is nowhere to buy it, and `has_stats_product` says whether the site has the free Jetpack Stats product.
 				free_site_upgrade?: { upgrade_url: string; has_stats_product: boolean } | null;
+				// The first day (YYYY-MM-DD) a plan without full history covers; null with full history. Absent from servers that predate it.
+				history_window?: { earliest_date: string } | null;
 			};
 			// Whether this site and user qualify for the Upgrade to Parse.ly prompts. Dashboard only.
 			offers_parsely_prompts?: boolean;

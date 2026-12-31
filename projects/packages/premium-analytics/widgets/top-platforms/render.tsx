@@ -153,7 +153,7 @@ export default function TopPlatformsWidget( { attributes }: TopPlatformsWidgetPr
 	const platformDimension = attributes?.platformDimension ?? 'browser';
 
 	return (
-		<WidgetRoot attributes={ attributes }>
+		<WidgetRoot attributes={ attributes } locksBeforeHistoryWindow>
 			<div className={ styles.root }>
 				<TopPlatformsInner platformDimension={ platformDimension } />
 			</div>

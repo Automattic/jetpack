@@ -89,6 +89,7 @@ function ClicksReport(): JSX.Element {
 			actions={
 				<>
 					<ExporterCsvAction
+						locksBeforeHistoryWindow
 						exporter={ clicksCsvExporter }
 						items={ records.rows }
 						status={ records }
@@ -98,7 +99,12 @@ function ClicksReport(): JSX.Element {
 				</>
 			}
 		>
-			<ReportPageLayout title={ getLabel() } dateFilters={ dateFilters } withAllTime>
+			<ReportPageLayout
+				locksBeforeHistoryWindow
+				title={ getLabel() }
+				dateFilters={ dateFilters }
+				withAllTime
+			>
 				<ReportErrorState
 					status={ records }
 					retryDescription={ __(

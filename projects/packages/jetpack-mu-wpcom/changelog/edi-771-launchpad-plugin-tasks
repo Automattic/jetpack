@@ -1,0 +1,4 @@
+Significance: minor
+Type: changed
+
+Launchpad: Lead plugin tasks to wp-admin on every site, whatever its admin interface.

@@ -391,6 +391,10 @@ abstract class Code_Block {
 				'type'    => 'number',
 				'default' => 1,
 			),
+			'wrapLines'               => array(
+				'type'    => 'boolean',
+				'default' => false,
+			),
 			'filename'                => array(
 				'type'    => 'string',
 				'default' => '',
@@ -479,6 +483,7 @@ abstract class Code_Block {
 		list( $code_string, $replaced_content ) = $processed_content;
 
 		$extra_attrs      = array();
+		$extra_classes    = array();
 		$style_properties = array();
 
 		if ( $attributes['showCopyButton'] ?? false ) {
@@ -487,7 +492,7 @@ abstract class Code_Block {
 
 		$show_line_numbers = $attributes['showLineNumbers'] ?? false;
 		if ( $show_line_numbers ) {
-			$extra_attrs['class']  = 'show-line-numbers';
+			$extra_classes[]       = 'show-line-numbers';
 			$line_numbers_start_at = isset( $attributes['lineNumbersStartAt'] )
 				? max( 0, min( 10000, (int) $attributes['lineNumbersStartAt'] ) )
 				: 1;
@@ -500,6 +505,14 @@ abstract class Code_Block {
 				$style_properties[] = '--line-numbers-start-at: ' . $line_numbers_start_at;
 			}
 			$style_properties[] = '--line-number-gutter-width: ' . $max_line_number_width . 'ch';
+		}
+
+		if ( $attributes['wrapLines'] ?? false ) {
+			$extra_classes[] = 'wrap-lines';
+		}
+
+		if ( ! empty( $extra_classes ) ) {
+			$extra_attrs['class'] = implode( ' ', $extra_classes );
 		}
 
 		$color_attributes = array(

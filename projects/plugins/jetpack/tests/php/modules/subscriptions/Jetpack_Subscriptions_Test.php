@@ -42,6 +42,13 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 	protected $plan_id;
 	protected $product_id = 1234;
 
+	/**
+	 * Registration of the "don't email" meta before a test unregistered it (empty if none), restored in tear_down().
+	 *
+	 * @var array|null
+	 */
+	private $dont_email_meta_args;
+
 	/** Core's Tests_Query_CommentFeed::test_archive_comment_feed args. */
 	const COMMENT_FEED_QUERY_ARGS = array(
 		'withcomments'           => 1,
@@ -88,6 +95,13 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		// Process-wide statics that WP_UnitTestCase does not reset; later tests can reuse these post IDs.
 		\Automattic\Jetpack\Status\Cache::clear();
 		Jetpack_Memberships::clear_post_access_level_cache();
+		if ( null !== $this->dont_email_meta_args ) {
+			unregister_meta_key( 'post', Jetpack_Newsletter_Send_Default::META_KEY, 'post' );
+			if ( $this->dont_email_meta_args ) {
+				register_post_meta( 'post', Jetpack_Newsletter_Send_Default::META_KEY, $this->dont_email_meta_args );
+			}
+			$this->dont_email_meta_args = null;
+		}
 
 		parent::tear_down();
 	}
@@ -157,7 +171,6 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 
 		$expected_meta_keys = array(
 			META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS,
-			META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS,
 			META_NAME_CONTAINS_PAYWALLED_CONTENT,
 			META_NAME_FOR_POST_TIER_ID_SETTINGS,
 			META_NAME_CONTAINS_PAID_CONTENT,
@@ -227,10 +240,115 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		$this->assertFalse( $token_subscription_service->visitor_can_view_content( array( $this->plan_id ), 'paid_subscribers' ) );
 	}
 
+	/**
+	 * Unregisters the "don't email" meta, as with the Blocks feature off and before the module registered it.
+	 */
+	private function unregister_dont_email_meta() {
+		$this->dont_email_meta_args = get_registered_meta_keys( 'post', 'post' )[ Jetpack_Newsletter_Send_Default::META_KEY ] ?? array();
+		unregister_meta_key( 'post', Jetpack_Newsletter_Send_Default::META_KEY, 'post' );
+	}
+
 	public function test_publishing_post_first_time_does_not_set_do_not_send_subscription_flag() {
 		$post_id = $this->factory->post->create();
 		wp_publish_post( $post_id );
 		$this->assertEmpty( get_post_meta( $post_id, '_jetpack_dont_email_post_to_subs', true ) );
+	}
+
+	/**
+	 * @return array
+	 */
+	public static function send_default_and_stored_flag_provider() {
+		return array(
+			'default on, no flag'           => array( 1, null, true ),
+			'default off, no flag'          => array( 0, null, false ),
+			'default off, flag set to send' => array( 0, 0, true ),
+			'default on, flag set to skip'  => array( 1, 1, false ),
+		);
+	}
+
+	/**
+	 * Without the Subscriptions block the meta has no registered default, so the module must read the setting itself.
+	 *
+	 * @param int      $send_default Value of the "Email new posts to subscribers by default" setting.
+	 * @param int|null $stored       Flag stored on the post, or null for none.
+	 * @param bool     $should_send  Expected `send_subscription` flag.
+	 * @dataProvider send_default_and_stored_flag_provider
+	 */
+	#[DataProvider( 'send_default_and_stored_flag_provider' )]
+	public function test_send_flag_follows_stored_flag_then_setting_without_the_block( $send_default, $stored, $should_send ) {
+		$this->unregister_dont_email_meta();
+		update_option( 'wpcom_newsletter_send_default', $send_default );
+		$post_id = $this->factory->post->create( array( 'post_status' => 'draft' ) );
+		if ( null !== $stored ) {
+			update_post_meta( $post_id, Jetpack_Newsletter_Send_Default::META_KEY, $stored );
+		}
+
+		$flags = Jetpack_Subscriptions::init()->set_post_flags( array(), get_post( $post_id ) );
+
+		$this->assertSame( $should_send, $flags['send_subscription'] );
+	}
+
+	/**
+	 * The Newsletter module registers and syncs the flag itself, so it works with the Blocks feature off.
+	 */
+	public function test_module_registers_and_syncs_the_flag() {
+		$this->unregister_dont_email_meta();
+		update_option( 'wpcom_newsletter_send_default', 0 );
+
+		$this->assertSame( 9, has_action( 'init', array( 'Jetpack_Newsletter_Send_Default', 'register' ) ) );
+		Jetpack_Newsletter_Send_Default::register();
+
+		$this->assertContains( Jetpack_Newsletter_Send_Default::META_KEY, Defaults::get_post_meta_whitelist() );
+		$post_id = $this->factory->post->create( array( 'post_status' => 'draft' ) );
+		wp_set_current_user( $this->admin_user_id );
+		$response = rest_do_request( new WP_REST_Request( 'GET', "/wp/v2/posts/$post_id" ) );
+		$this->assertTrue( $response->get_data()['meta'][ Jetpack_Newsletter_Send_Default::META_KEY ] );
+	}
+
+	/**
+	 * @return array
+	 */
+	public static function unpublished_status_provider() {
+		return array(
+			'draft'     => array( 'draft' ),
+			'scheduled' => array( 'future' ),
+		);
+	}
+
+	/**
+	 * Digests only skip posts with the flag stored, and a later change to the setting must not reach the post.
+	 *
+	 * @param string $status Status the post is published from.
+	 * @dataProvider unpublished_status_provider
+	 */
+	#[DataProvider( 'unpublished_status_provider' )]
+	public function test_first_publish_with_the_setting_off_stores_the_flag( $status ) {
+		update_option( 'wpcom_newsletter_send_default', 0 );
+		$post_id = $this->factory->post->create(
+			array(
+				'post_status' => $status,
+				'post_date'   => gmdate( 'Y-m-d H:i:s', time() + DAY_IN_SECONDS ),
+			)
+		);
+
+		wp_publish_post( $post_id );
+
+		$this->assertTrue( metadata_exists( 'post', $post_id, Jetpack_Newsletter_Send_Default::META_KEY ) );
+		$this->assertSame( '1', get_post_meta( $post_id, Jetpack_Newsletter_Send_Default::META_KEY, true ) );
+	}
+
+	public function test_updating_a_published_post_stores_no_flag() {
+		$post_id = $this->factory->post->create( array( 'post_status' => 'publish' ) );
+		update_option( 'wpcom_newsletter_send_default', 0 );
+
+		wp_update_post(
+			array(
+				'ID'         => $post_id,
+				'post_title' => 'Edited',
+			)
+		);
+
+		$this->assertFalse( metadata_exists( 'post', $post_id, Jetpack_Newsletter_Send_Default::META_KEY ) );
 	}
 
 	/**
@@ -1132,6 +1250,46 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		$this->assertSame( $expected, $actual );
 	}
 
+	public static function comment_form_blog_option_provider() {
+		return array(
+			'unsubscribed' => array( null, true ),
+			'pending'      => array( 'pending', false ),
+			'active'       => array( 'active', false ),
+		);
+	}
+
+	/**
+	 * The comment form hides the blog subscribe option from known subscribers and keeps the comments option.
+	 *
+	 * @param string|null $blog_sub Token blog_sub status, or null for no subscription.
+	 * @param bool        $expected Whether the blog option should be drawn.
+	 * @dataProvider comment_form_blog_option_provider
+	 */
+	#[DataProvider( 'comment_form_blog_option_provider' )]
+	public function test_comment_form_blog_option_for_subscription_status( $blog_sub, $expected ) {
+		global $post;
+		$post = get_post( $this->factory->post->create() );
+
+		$service          = new class() extends Jetpack_Token_Subscription_Service {
+			public $payload = array();
+
+			public function get_token_payload() {
+				return $this->payload;
+			}
+		};
+		$service->payload = null === $blog_sub ? array() : array( 'blog_sub' => $blog_sub );
+		$inject_service   = static function () use ( $service ) {
+			return $service;
+		};
+		add_filter( 'earn_premium_content_subscription_service', $inject_service, PHP_INT_MAX );
+
+		$html = Jetpack_Subscriptions::init()->comment_subscribe_init( '' );
+		remove_filter( 'earn_premium_content_subscription_service', $inject_service, PHP_INT_MAX );
+
+		$this->assertSame( $expected, str_contains( $html, 'name="subscribe_blog"' ) );
+		$this->assertStringContainsString( 'name="subscribe_comments"', $html );
+	}
+
 	/**
 	 * Tests for regression from https://github.com/Automattic/jetpack/commit/e2c3b99c39047a15de02ca82f23893185916e2d9
 	 *
@@ -1560,6 +1718,214 @@ class Jetpack_Subscriptions_Test extends WP_UnitTestCase {
 		wp_set_current_user( $this->factory->user->create( array( 'role' => 'subscriber' ) ) );
 
 		$this->assertNotContains( $gated_post_id, $this->get_comment_feed_post_ids() );
+	}
+
+	/**
+	 * Logged-out comment feeds must exclude gated comments without querying postmeta in the feed SQL.
+	 */
+	public function test_logged_out_comment_feed_does_not_query_postmeta() {
+		global $wpdb;
+
+		$this->create_post_with_comment( 'subscribers' );
+		$public_comment_id = self::factory()->comment->create( array( 'comment_post_ID' => self::factory()->post->create() ) );
+
+		$postmeta_comment_queries = array();
+		$capture                  = static function ( $query ) use ( $wpdb, &$postmeta_comment_queries ) {
+			if ( str_contains( $query, $wpdb->comments ) && str_contains( $query, $wpdb->postmeta ) ) {
+				$postmeta_comment_queries[] = $query;
+			}
+			return $query;
+		};
+		add_filter( 'query', $capture );
+		try {
+			$this->go_to( get_feed_link( 'comments_rss2' ) );
+		} finally {
+			remove_filter( 'query', $capture );
+		}
+
+		$this->assertSame( array( (string) $public_comment_id ), wp_list_pluck( $GLOBALS['wp_query']->comments, 'comment_ID' ) );
+		$this->assertSame( array(), $postmeta_comment_queries );
+	}
+
+	/**
+	 * Gated comments must be excluded after other comment_feed_where filters have run.
+	 */
+	public function test_comment_feed_excludes_gated_comments_after_other_where_filters() {
+		global $wpdb;
+
+		update_option( 'posts_per_rss', 1 );
+		$this->create_post_with_comment( 'subscribers' );
+		$public_post_id = self::factory()->post->create();
+		self::factory()->comment->create(
+			array(
+				'comment_post_ID'  => $public_post_id,
+				'comment_date_gmt' => gmdate( 'Y-m-d H:i:s', time() - HOUR_IN_SECONDS ),
+			)
+		);
+		$excluded_post_id = self::factory()->post->create();
+		self::factory()->comment->create(
+			array(
+				'comment_post_ID'  => $excluded_post_id,
+				'comment_date_gmt' => gmdate( 'Y-m-d H:i:s', time() + 60 ),
+			)
+		);
+
+		$exclude_post = static function ( $where ) use ( $wpdb, $excluded_post_id ) {
+			return $where . $wpdb->prepare( " AND {$wpdb->comments}.comment_post_ID != %d", $excluded_post_id );
+		};
+		add_filter( 'comment_feed_where', $exclude_post, 20 );
+		try {
+			$this->go_to( get_feed_link( 'comments_rss2' ) );
+		} finally {
+			remove_filter( 'comment_feed_where', $exclude_post, 20 );
+		}
+
+		$this->assertSame( array( (string) $public_post_id ), wp_list_pluck( $GLOBALS['wp_query']->comments, 'comment_post_ID' ) );
+	}
+
+	/**
+	 * A feed whose order and limit another plugin changes still gets the comments that plugin asked for.
+	 *
+	 * @dataProvider provide_comment_feed_order_and_limit_filters
+	 *
+	 * @param string $limits         Filtered comment_feed_limits value.
+	 * @param int    $expected_start Start index in the ascending comment list.
+	 * @param int    $expected_count Number of comments expected.
+	 */
+	#[DataProvider( 'provide_comment_feed_order_and_limit_filters' )]
+	public function test_comment_feed_keeps_order_and_limit_set_by_later_filters( $limits, $expected_start, $expected_count ) {
+		update_option( 'posts_per_rss', 1 );
+		$this->create_post_with_comment( 'subscribers' );
+		$public_post_id = self::factory()->post->create();
+		$comment_ids    = array();
+		for ( $hours_ago = 13; $hours_ago >= 2; $hours_ago-- ) {
+			$comment_ids[] = (string) self::factory()->comment->create(
+				array(
+					'comment_post_ID'  => $public_post_id,
+					'comment_date_gmt' => gmdate( 'Y-m-d H:i:s', time() - $hours_ago * HOUR_IN_SECONDS ),
+				)
+			);
+		}
+		add_filter( 'comment_feed_orderby', static fn() => 'comment_date_gmt ASC' );
+		add_filter( 'comment_feed_limits', static fn() => $limits );
+
+		$this->go_to( get_feed_link( 'comments_rss2' ) );
+
+		$this->assertSame( array_slice( $comment_ids, $expected_start, $expected_count ), wp_list_pluck( $GLOBALS['wp_query']->comments, 'comment_ID' ) );
+	}
+
+	/**
+	 * Data provider for test_comment_feed_keeps_order_and_limit_set_by_later_filters.
+	 *
+	 * @return array<string, array{string, int, int}>
+	 */
+	public static function provide_comment_feed_order_and_limit_filters() {
+		return array(
+			'ascending order and custom limit'     => array( 'LIMIT 2', 0, 2 ),
+			'offset with MySQL max bigint limit'   => array( 'LIMIT 1, 18446744073709551615', 1, 11 ),
+			'empty limit is not cut to default 10' => array( '', 0, 12 ),
+		);
+	}
+
+	/**
+	 * With more gated posts than one request checks, the feed is shorter rather than filled with old comments.
+	 */
+	public function test_comment_feed_is_shorter_when_too_many_gated_posts_come_first() {
+		update_option( 'posts_per_rss', 2 );
+		$this->create_post_with_comment( 'subscribers' );
+		$public_post_id = self::factory()->post->create();
+		$comment_dates  = array(
+			array( $public_post_id, 1 ),
+			array( $public_post_id, 1000 ),
+			array( self::factory()->post->create(), 999 ),
+		);
+		foreach ( self::factory()->post->create_many( 205 ) as $index => $gated_post_id ) {
+			update_post_meta( $gated_post_id, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, 'subscribers' );
+			$comment_dates[] = array( $gated_post_id, $index + 2 );
+		}
+		$comment_ids = array();
+		foreach ( $comment_dates as list( $post_id, $minutes_ago ) ) {
+			$comment_ids[] = self::factory()->comment->create(
+				array(
+					'comment_post_ID'  => $post_id,
+					'comment_date_gmt' => gmdate( 'Y-m-d H:i:s', time() + HOUR_IN_SECONDS * 24 - $minutes_ago * MINUTE_IN_SECONDS ),
+				)
+			);
+		}
+
+		$this->go_to( get_feed_link( 'comments_rss2' ) );
+
+		$this->assertSame( array( (string) $comment_ids[0] ), wp_list_pluck( $GLOBALS['wp_query']->comments, 'comment_ID' ) );
+	}
+
+	/**
+	 * Lookup DB errors must fail closed without caching the failed result.
+	 *
+	 * @dataProvider provide_comment_feed_db_error_rounds
+	 *
+	 * @param int  $fail_on_probe  1-indexed lookup query number to fail.
+	 * @param bool $expect_public  Whether the already-verified public post should still appear.
+	 */
+	#[DataProvider( 'provide_comment_feed_db_error_rounds' )]
+	public function test_comment_feed_fails_closed_on_lookup_db_error( $fail_on_probe, $expect_public ) {
+		global $wpdb;
+
+		update_option( 'posts_per_rss', 2 );
+		$gated_older_id  = $this->create_post_with_comment( 'subscribers' )[0];
+		$public_post_id  = self::factory()->post->create();
+		$gated_newest_id = self::factory()->post->create();
+		update_post_meta( $gated_newest_id, META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS, 'subscribers' );
+		self::factory()->comment->create(
+			array(
+				'comment_post_ID'  => $public_post_id,
+				'comment_date_gmt' => gmdate( 'Y-m-d H:i:s', time() + 60 ),
+			)
+		);
+		self::factory()->comment->create(
+			array(
+				'comment_post_ID'  => $gated_newest_id,
+				'comment_date_gmt' => gmdate( 'Y-m-d H:i:s', time() + 120 ),
+			)
+		);
+		Jetpack_Memberships::clear_post_access_level_cache();
+
+		$probe_calls = 0;
+		$fail_probe  = static function ( $query ) use ( $wpdb, $fail_on_probe, &$probe_calls ) {
+			if ( str_starts_with( $query, "SELECT {$wpdb->comments}.comment_ID, {$wpdb->comments}.comment_post_ID FROM {$wpdb->comments}" ) ) {
+				++$probe_calls;
+				if ( $probe_calls === $fail_on_probe ) {
+					return 'SELECT 1 FROM nonexistent_jetpack_comment_feed_table';
+				}
+			}
+			return $query;
+		};
+
+		$suppress = $wpdb->suppress_errors();
+		add_filter( 'query', $fail_probe );
+		try {
+			$post_ids = $this->get_comment_feed_post_ids();
+		} finally {
+			remove_filter( 'query', $fail_probe );
+			$wpdb->suppress_errors( $suppress );
+		}
+
+		$this->assertSame( $fail_on_probe, $probe_calls );
+		$this->assertSame( $expect_public ? array( $public_post_id ) : array(), $post_ids );
+		$this->assertNotContains( $gated_older_id, $post_ids );
+		// Confirm the failed probe was not cached so a subsequent healthy request recovers.
+		$this->assertSame( array( $public_post_id ), $this->get_comment_feed_post_ids() );
+	}
+
+	/**
+	 * Data provider for test_comment_feed_fails_closed_on_lookup_db_error.
+	 *
+	 * @return array<string, array{int, bool}>
+	 */
+	public static function provide_comment_feed_db_error_rounds() {
+		return array(
+			'round 0 DB error returns empty feed'      => array( 1, false ),
+			'round 1 DB error keeps only checked post' => array( 2, true ),
+		);
 	}
 
 	/**

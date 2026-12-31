@@ -11,6 +11,7 @@ import { Path, SVG } from '@wordpress/primitives';
 import PlansSetupDialog from '../../shared/components/plans-setup-dialog';
 import { accessOptions } from '../../shared/memberships/constants';
 import { useSetAccess } from '../../shared/memberships/settings';
+import { usePaywallAccess } from '../../shared/memberships/use-paywall-access';
 import {
 	getAskAdminForPaidText,
 	getPaidAccessState,
@@ -104,6 +105,7 @@ function CommandPalette() {
 	}
 
 	function useSubscriptionsCommandLoader() {
+		const { blocked } = usePaywallAccess();
 		// Check for editor context
 		const { postType, isLoading } = useSelect( select => {
 			const { getCurrentPostType } = select( editorStore );
@@ -118,7 +120,7 @@ function CommandPalette() {
 		// Create the commands.
 		const commands = useMemo( () => {
 			// Don't register commands
-			if ( postType !== 'post' || ! isModuleActive ) {
+			if ( postType !== 'post' || ! isModuleActive || blocked ) {
 				return [];
 			}
 
@@ -171,9 +173,17 @@ function CommandPalette() {
 					callback: ( { close } ) => {
 						tracks.recordEvent( 'jetpack_editor_command_palette_access_everyone_click' );
 						removePaywallBlock();
+						if ( getBlocksByName( paywallBlockName ).length ) {
+							createInfoNotice(
+								__( 'Remove the Paywall block before choosing Everyone.', 'jetpack' ),
+								{ type: 'snackbar' }
+							);
+							close();
+							return;
+						}
 						selectAccess( accessOptions.everybody.key );
 
-						createInfoNotice( __( 'Post made accesible to everyone.', 'jetpack' ), {
+						createInfoNotice( __( 'Post made accessible to everyone.', 'jetpack' ), {
 							id: 'jetpack/subscriptions-access-everyone/notice',
 							type: 'snackbar',
 						} );
@@ -182,7 +192,7 @@ function CommandPalette() {
 					},
 				},
 			];
-		}, [ postType ] );
+		}, [ postType, blocked ] );
 
 		return {
 			commands,

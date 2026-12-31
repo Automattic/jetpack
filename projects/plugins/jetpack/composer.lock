@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "c8580b03e13c97d0f15e79c015808769",
+    "content-hash": "405c8cb143f6c7f4044b3504aeeb40d6",
     "packages": [
         {
             "name": "automattic/block-delimiter",
@@ -433,7 +433,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/agents-manager",
-                "reference": "7279ab44a7586ccdfccd3d079fabb537c0e72479"
+                "reference": "993b16dfbfa6d4078d0e5c7282cb5592f6ea6481"
             },
             "require": {
                 "automattic/jetpack-assets": "@dev",
@@ -454,7 +454,7 @@
             "extra": {
                 "autorelease": true,
                 "branch-alias": {
-                    "dev-trunk": "0.13.x-dev"
+                    "dev-trunk": "0.14.x-dev"
                 },
                 "changelogger": {
                     "link-template": "https://github.com/Automattic/jetpack-agents-manager/compare/v${old}...v${new}"
@@ -1186,7 +1186,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/comments",
-                "reference": "695b20ddf5042f710e3bc4661e923cc06d081706"
+                "reference": "4ec86d902b26b632ca80f2fd2694f901fc20b383"
             },
             "require": {
                 "automattic/jetpack-assets": "@dev",
@@ -1232,6 +1232,9 @@
                 ],
                 "phpunit": [
                     "phpunit-select-config phpunit.#.xml.dist --colors=always"
+                ],
+                "test-js": [
+                    "pnpm run test"
                 ],
                 "test-php": [
                     "@composer phpunit"
@@ -1423,7 +1426,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/connection",
-                "reference": "4a9d157ad7bfd8b145bc17419ead62ec7d7a38b1"
+                "reference": "19049b97cf46252bf57237df685ff406d33191e4"
             },
             "require": {
                 "automattic/jetpack-a8c-mc-stats": "@dev",
@@ -1452,7 +1455,7 @@
             "type": "jetpack-library",
             "extra": {
                 "branch-alias": {
-                    "dev-trunk": "9.24.x-dev"
+                    "dev-trunk": "9.25.x-dev"
                 },
                 "changelogger": {
                     "link-template": "https://github.com/Automattic/jetpack-connection/compare/v${old}...v${new}"
@@ -1807,7 +1810,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/external-media",
-                "reference": "d7d67e1453acc2760b5c5b54822ce19bfbad87e0"
+                "reference": "431a4e668f9d99ad6228fa814cc96307bd6a73dc"
             },
             "require": {
                 "automattic/jetpack-assets": "@dev",
@@ -1827,7 +1830,7 @@
             "type": "jetpack-library",
             "extra": {
                 "branch-alias": {
-                    "dev-trunk": "0.9.x-dev"
+                    "dev-trunk": "0.10.x-dev"
                 },
                 "changelogger": {
                     "link-template": "https://github.com/Automattic/jetpack-external-media/compare/v${old}...v${new}"
@@ -2507,7 +2510,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/masterbar",
-                "reference": "642f57abb253c17af358037700d9dbd5c4076262"
+                "reference": "f76f7d0abf1194cd0a911b473e2d5f8c4f3454ad"
             },
             "require": {
                 "automattic/jetpack-assets": "@dev",
@@ -2534,7 +2537,7 @@
             "type": "jetpack-library",
             "extra": {
                 "branch-alias": {
-                    "dev-trunk": "0.30.x-dev"
+                    "dev-trunk": "0.31.x-dev"
                 },
                 "changelogger": {
                     "link-template": "https://github.com/Automattic/jetpack-masterbar/compare/v${old}...v${new}"
@@ -2791,7 +2794,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/my-jetpack",
-                "reference": "cc0e58a0db2f01a16b3063cbbea4fe47179ea8ae"
+                "reference": "43af7145d229386d66d4f46eb67d0c316b65c279"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -2829,7 +2832,7 @@
             "type": "jetpack-library",
             "extra": {
                 "branch-alias": {
-                    "dev-trunk": "6.24.x-dev"
+                    "dev-trunk": "6.25.x-dev"
                 },
                 "changelogger": {
                     "link-template": "https://github.com/Automattic/jetpack-my-jetpack/compare/${old}...${new}"
@@ -2904,7 +2907,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/newsletter",
-                "reference": "a91cdf209e6f6ab9853579beb39f022d88a37bdd"
+                "reference": "b87de1d86164586ef5c61b8523e81b2140f4cafb"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -2929,7 +2932,7 @@
             "extra": {
                 "autorelease": true,
                 "branch-alias": {
-                    "dev-trunk": "0.21.x-dev"
+                    "dev-trunk": "0.22.x-dev"
                 },
                 "changelogger": {
                     "link-template": "https://github.com/Automattic/jetpack-newsletter/compare/v${old}...v${new}"
@@ -4474,7 +4477,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/videopress",
-                "reference": "27872fbd708eea23780d88dac730455f617a4073"
+                "reference": "d97fdffa1f2746f956b3cf60deb051d8fcb2103b"
             },
             "require": {
                 "automattic/jetpack-admin-ui": "@dev",
@@ -4502,7 +4505,7 @@
             "type": "jetpack-library",
             "extra": {
                 "branch-alias": {
-                    "dev-trunk": "0.70.x-dev"
+                    "dev-trunk": "0.71.x-dev"
                 },
                 "changelogger": {
                     "link-template": "https://github.com/Automattic/jetpack-videopress/compare/v${old}...v${new}"
@@ -4639,7 +4642,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/woocommerce-stats",
-                "reference": "7400c7d9ddfb606bdd65ed673ee8dc959b25a27b"
+                "reference": "a6e8197f2cdb2b5b610277b256a53bc494a965cc"
             },
             "require": {
                 "automattic/jetpack-config": "@dev",
@@ -4647,7 +4650,7 @@
                 "automattic/jetpack-feature-flags": "@dev",
                 "automattic/jetpack-premium-analytics": "@dev",
                 "automattic/jetpack-sync": "@dev",
-                "automattic/woocommerce-analytics": "^0.19",
+                "automattic/woocommerce-analytics": "^0.20",
                 "php": ">=7.4"
             },
             "require-dev": {
@@ -4882,16 +4885,16 @@
         },
         {
             "name": "automattic/woocommerce-analytics",
-            "version": "0.19.1",
+            "version": "0.20.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Automattic/woocommerce-analytics.git",
-                "reference": "cc7c6418d3faa889909ee13b0ecdd467b995c7af"
+                "reference": "40a235fd3f10a8e88cf93783dba5723b713a6dbb"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Automattic/woocommerce-analytics/zipball/cc7c6418d3faa889909ee13b0ecdd467b995c7af",
-                "reference": "cc7c6418d3faa889909ee13b0ecdd467b995c7af",
+                "url": "https://api.github.com/repos/Automattic/woocommerce-analytics/zipball/40a235fd3f10a8e88cf93783dba5723b713a6dbb",
+                "reference": "40a235fd3f10a8e88cf93783dba5723b713a6dbb",
                 "shasum": ""
             },
             "require": {
@@ -4919,6 +4922,9 @@
                 }
             },
             "autoload": {
+                "files": [
+                    "src/actions.php"
+                ],
                 "classmap": [
                     "src/"
                 ]
@@ -4929,10 +4935,10 @@
             ],
             "description": "Enhanced analytics for WooCommerce users.",
             "support": {
-                "source": "https://github.com/Automattic/woocommerce-analytics/tree/v0.19.1"
+                "source": "https://github.com/Automattic/woocommerce-analytics/tree/v0.20.0"
             },
-            "time": "2026-11-27T06:41:49+00:00",
-            "published-time": "2026-11-27T06:42:04+00:00"
+            "time": "2026-12-11T09:50:47+00:00",
+            "published-time": "2026-12-11T09:51:02+00:00"
         },
         {
             "name": "wikimedia/aho-corasick",

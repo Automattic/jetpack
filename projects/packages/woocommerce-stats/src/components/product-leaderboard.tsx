@@ -13,6 +13,8 @@ import { useMemo } from 'react';
  * Internal dependencies
  */
 import { useProductDetails, useReportProducts, type FilterCondition } from '../reports';
+import { getReportAvailability } from './report-availability';
+import type { ReportRequestOptions } from '../reports/fetch-report';
 
 /** How many products the report asks for, and how many rows the leaderboard shows. */
 const TOP_PRODUCTS_LIMIT = 5;
@@ -23,6 +25,8 @@ type ProductLeaderboardProps = {
 	/** The product types the leaderboard ranks. */
 	filter: FilterCondition;
 	errorText: string;
+	/** Where to read the products from, and the fields the rows show; omit to read WordPress.com. */
+	request?: ReportRequestOptions;
 };
 
 /**
@@ -30,14 +34,15 @@ type ProductLeaderboardProps = {
  * widget root for its report params.
  *
  * @param {ProductLeaderboardProps} props - The component props.
- * @return {JSX.Element} The leaderboard, or the loading, error or empty state of its report.
+ * @return {JSX.Element} The leaderboard, or the loading, error, empty or unavailable state of its report.
  */
-export function ProductLeaderboard( { filter, errorText }: ProductLeaderboardProps ) {
+export function ProductLeaderboard( { filter, errorText, request }: ProductLeaderboardProps ) {
 	const { reportParams } = useWidgetRootContext();
 	const params = useMemo(
 		() => ( { ...reportParams, filters: [ filter ] } ),
 		[ reportParams, filter ]
 	);
+	const report = useReportProducts( params, TOP_PRODUCTS_LIMIT, request );
 	const {
 		primary,
 		comparison,
@@ -48,15 +53,21 @@ export function ProductLeaderboard( { filter, errorText }: ProductLeaderboardPro
 		isError,
 		error,
 		refetch,
-	} = useReportProducts( params, TOP_PRODUCTS_LIMIT );
+	} = report;
+	const { isRefused, unavailable } = getReportAvailability( report, request?.reportFields ?? [] );
+	const isUnavailable = !! unavailable;
 	// The thumbnails and links follow the rows: the report paints as it answers, the rest fills in behind.
 	const productIds = useMemo(
-		() => ( primary.data?.data ?? [] ).map( item => item.product_id ),
-		[ primary.data ]
+		() => ( isUnavailable ? [] : ( primary.data?.data ?? [] ) ).map( item => item.product_id ),
+		[ primary.data, isUnavailable ]
 	);
 	const details = useProductDetails( productIds, params );
 
 	const rows = useMemo< LeaderboardRowInput[] >( () => {
+		if ( isUnavailable ) {
+			return [];
+		}
+
 		const previous = new Map(
 			( comparison.data?.data ?? [] ).map( item => [ item.product_id, item.product_net_revenue ] )
 		);
@@ -84,7 +95,7 @@ export function ProductLeaderboard( { filter, errorText }: ProductLeaderboardPro
 				},
 			};
 		} );
-	}, [ primary.data, comparison.data, details.primary.data ] );
+	}, [ isUnavailable, primary.data, comparison.data, details.primary.data ] );
 
 	// The range may compare while no shown product carries over: no column then.
 	const hasVisibleComparison = hasComparison && rows.some( row => row.previousValue !== undefined );
@@ -96,11 +107,12 @@ export function ProductLeaderboard( { filter, errorText }: ProductLeaderboardPro
 				isLoading,
 				isFetching: isFetching || details.isFetching,
 				// The queries keep the previous range's data on screen, so an error only shows without it.
-				isError: isError && ! hasData,
+				isError: isError && ! hasData && ! isRefused,
 				hasComparison: hasVisibleComparison,
 				refetch,
 			} }
 			error={ describeError( error, { retryDescription: errorText, onRetry: refetch } ) }
+			empty={ unavailable }
 			maxRows={ TOP_PRODUCTS_LIMIT }
 			format={ CURRENCY_FORMAT }
 		/>

@@ -1,3 +1,4 @@
+import { formatNumber } from '@automattic/number-formatters';
 import apiFetch from '@wordpress/api-fetch';
 import { dateI18n, getSettings } from '@wordpress/date';
 import {
@@ -280,14 +281,14 @@ export default function IndexnowSettings( { isSaving, onSavingChange }: Props ) 
 					{ status.enabled && ! paused && status.pending > 0 && (
 						<Text render={ <p /> }>
 							{ sprintf(
-								/* translators: %d: pending URL notifications. */
+								/* translators: %s: pending URL notifications. */
 								_n(
-									'%d notification waiting for delivery.',
-									'%d notifications waiting for delivery.',
+									'%s notification waiting for delivery.',
+									'%s notifications waiting for delivery.',
 									status.pending,
 									'jetpack-seo'
 								),
-								status.pending
+								formatNumber( status.pending )
 							) }
 						</Text>
 					) }

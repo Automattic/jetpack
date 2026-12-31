@@ -1,7 +1,6 @@
 /**
  * External dependencies
  */
-import analytics from '@automattic/jetpack-analytics';
 import { GlobalChartsProvider } from '@jetpack-premium-analytics/externals';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -41,7 +40,7 @@ describe( 'LeaderboardChart', () => {
 
 	it( 'records a drill-down and a followed link with the widget type and the tab it sits on', async () => {
 		const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
-		const recordEvent = jest.spyOn( analytics.tracks, 'recordEvent' ).mockImplementation();
+		const record = jest.fn();
 		const stayOnPage = ( event: Event ) => event.preventDefault();
 		document.addEventListener( 'click', stayOnPage );
 		const drillDown = jest.fn();
@@ -67,7 +66,7 @@ describe( 'LeaderboardChart', () => {
 		];
 		render(
 			<GlobalChartsProvider>
-				<TrackingPageProvider surface="dashboard" section="traffic">
+				<TrackingPageProvider surface="dashboard" section="traffic" record={ record }>
 					<TrackedWidgetProvider widgetType="jpa/referrers">
 						<LeaderboardChart data={ data } dataFormat={ COMPACT } />
 					</TrackedWidgetProvider>
@@ -86,14 +85,13 @@ describe( 'LeaderboardChart', () => {
 			'jetpack_premium_analytics_widget_link_click',
 			{ ...where, destination: 'site' },
 		];
-		expect( recordEvent.mock.calls ).toEqual( [
+		expect( record.mock.calls ).toEqual( [
 			linkClick,
 			linkClick,
 			[ 'jetpack_premium_analytics_widget_drill_down', where ],
 		] );
 		expect( drillDown ).toHaveBeenCalledTimes( 1 );
 		document.removeEventListener( 'click', stayOnPage );
-		recordEvent.mockRestore();
 	} );
 
 	it( 'names the rows and the metric above the values', () => {

@@ -1192,6 +1192,62 @@ class Agents_Manager_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * The dock hides its Guidelines link on `false`, so a wrong flag either hides a page that
+	 * exists or links to one that doesn't.
+	 *
+	 * @dataProvider provide_guidelines_page_states
+	 *
+	 * @param bool   $is_registered Whether Gutenberg's Guidelines experiment hooked its page.
+	 * @param string $role          The current user's role.
+	 * @param string $expected      The flag in the inline script.
+	 */
+	#[DataProvider( 'provide_guidelines_page_states' )]
+	public function test_enqueue_scripts_reports_whether_the_guidelines_page_exists( $is_registered, $role, $expected ) {
+		$this->set_admin_context();
+
+		global $wp_scripts;
+		$wp_scripts = null;
+
+		wp_set_current_user(
+			wp_insert_user(
+				array(
+					'user_login' => 'guidelines_' . $role,
+					'user_pass'  => 'password',
+					'role'       => $role,
+				)
+			)
+		);
+		wp_register_script( 'agents-manager', 'https://example.com/agents-manager.js', array(), '1.0', true );
+		add_filter( 'agents_manager_should_load', '__return_true', 20 );
+		if ( $is_registered ) {
+			add_action( 'admin_menu', 'gutenberg_register_guidelines_settings_submenu' ); // @phan-suppress-current-line PhanUndeclaredFunctionInCallable -- Gutenberg defines it.
+		}
+
+		try {
+			$this->agents_manager->enqueue_scripts();
+		} finally {
+			remove_action( 'admin_menu', 'gutenberg_register_guidelines_settings_submenu' );
+			remove_filter( 'agents_manager_should_load', '__return_true', 20 );
+		}
+
+		$inline_scripts = $wp_scripts->registered['agents-manager']->extra['before'] ?? array(); // @phan-suppress-current-line PhanTypeExpectedObjectPropAccessButGotNull
+		$this->assertStringContainsString( $expected, implode( "\n", array_filter( $inline_scripts ) ) );
+	}
+
+	/**
+	 * Data provider for the Guidelines flag.
+	 *
+	 * @return array
+	 */
+	public static function provide_guidelines_page_states() {
+		return array(
+			'experiment off'                => array( false, 'administrator', '"hasGuidelines":false' ),
+			'experiment on'                 => array( true, 'administrator', '"hasGuidelines":true' ),
+			'user who cannot open Settings' => array( true, 'editor', '"hasGuidelines":false' ),
+		);
+	}
+
+	/**
 	 * Tests that enqueue_scripts includes sectionName as wp-admin by default.
 	 */
 	public function test_enqueue_scripts_includes_section_name_wp_admin() {

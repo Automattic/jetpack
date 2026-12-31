@@ -1,0 +1,98 @@
+@use "sass:list";
+
+/* Spacing mirrors `ConversionFunnelChart`, which tightens its gaps below a
+ * 180px body; the share-of-first-step heights stay literal. */
+$short-body-block-size: 180px;
+$rate-inline-size: 72px;
+$label-inline-size: 60%;
+$share-inline-size: 40%;
+$bar-block-sizes: 100%, 45%, 28%, 14%;
+
+/* Size containment, so the short-body query reads the widget body. A
+ * container query cannot restyle its container, so the rate keeps a margin. */
+.shape {
+	container-type: size;
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-block-size: 0;
+	overflow: hidden;
+}
+
+.rate {
+	flex: none;
+	inline-size: $rate-inline-size;
+	block-size: var(--wpds-dimension-size-xs);
+	margin-block-end: var(--wpds-dimension-gap-xl);
+	border-radius: var(--wpds-border-radius-md);
+}
+
+.steps {
+	display: flex;
+	flex: 1 1 0;
+	gap: var(--wpds-dimension-gap-lg);
+	min-block-size: 0;
+}
+
+.step {
+	display: flex;
+	flex: 1 1 0;
+	flex-direction: column;
+	gap: var(--wpds-dimension-gap-xl);
+	min-inline-size: 0;
+}
+
+.text {
+	display: flex;
+	flex-direction: column;
+	gap: var(--wpds-dimension-gap-xs);
+}
+
+/* An 8px line centred in the 16px line box of the text it stands in for, so
+ * the bars start where the chart's do. */
+.label,
+.share {
+	block-size: var(--wpds-dimension-size-4xs);
+	margin-block: var(--wpds-dimension-gap-xs);
+	border-radius: var(--wpds-border-radius-md);
+}
+
+.label {
+	inline-size: $label-inline-size;
+}
+
+.share {
+	inline-size: $share-inline-size;
+}
+
+.track {
+	display: flex;
+	flex: 1 1 0;
+	flex-direction: column;
+	justify-content: flex-end;
+	min-block-size: 0;
+}
+
+.bar {
+	inline-size: 100%;
+	border-radius: 0;
+	border-start-start-radius: var(--wpds-border-radius-md);
+	border-start-end-radius: var(--wpds-border-radius-md);
+}
+
+@for $index from 1 through list.length($bar-block-sizes) {
+	.step:nth-child(#{$index}) .bar {
+		block-size: list.nth($bar-block-sizes, $index);
+	}
+}
+
+@container (block-size < #{$short-body-block-size}) {
+
+	.rate {
+		margin-block-end: var(--wpds-dimension-gap-sm);
+	}
+
+	.step {
+		gap: var(--wpds-dimension-gap-sm);
+	}
+}

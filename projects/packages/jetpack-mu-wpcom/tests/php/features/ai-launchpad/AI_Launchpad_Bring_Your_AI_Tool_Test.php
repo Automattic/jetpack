@@ -8,6 +8,7 @@
 use Automattic\Jetpack\Constants;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversFunction;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -22,10 +23,12 @@ require_once \Automattic\Jetpack\Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/ai-la
  * change behaviour once it exists.
  *
  * @covers \AI_Launchpad_Bring_Your_AI_Tool
+ * @covers ::wpcom_site_has_free_plan
  * @runTestsInSeparateProcesses
  * @preserveGlobalState disabled
  */
 #[CoversClass( AI_Launchpad_Bring_Your_AI_Tool::class )]
+#[CoversFunction( 'wpcom_site_has_free_plan' )]
 #[RunTestsInSeparateProcesses]
 #[PreserveGlobalState( false )]
 class AI_Launchpad_Bring_Your_AI_Tool_Test extends \WorDBless\BaseTestCase {

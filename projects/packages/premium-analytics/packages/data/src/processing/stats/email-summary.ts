@@ -23,6 +23,7 @@ export interface StatsEmailSummaryItem extends StatsNormalizedItemBase< null > {
 	unique_opens: number;
 	unique_clicks: number;
 	total_sends: number;
+	tracking_disabled?: boolean;
 }
 
 function normalizeStatsEmailSummaryItem( post: StatsRecord ): StatsEmailSummaryItem {
@@ -44,6 +45,7 @@ function normalizeStatsEmailSummaryItem( post: StatsRecord ): StatsEmailSummaryI
 		unique_opens: safeParseFloat( post.unique_opens ),
 		unique_clicks: safeParseFloat( post.unique_clicks ),
 		total_sends: safeParseFloat( post.total_sends ),
+		tracking_disabled: post.tracking_disabled === true,
 		children: null,
 	};
 }

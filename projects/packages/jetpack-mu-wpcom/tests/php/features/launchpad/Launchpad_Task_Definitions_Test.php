@@ -264,6 +264,18 @@ class Launchpad_Task_Definitions_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * Tests that customize_welcome_message links to the Welcome email section.
+	 */
+	public function test_customize_welcome_message_links_to_welcome_email_section() {
+		$tasks = wpcom_launchpad_get_task_definitions();
+
+		$this->assertSame(
+			wpcom_launchpad_get_newsletter_settings_url() . '#welcome-email',
+			wpcom_launchpad_checklists()->load_calypso_path( $tasks['customize_welcome_message'] )
+		);
+	}
+
+	/**
 	 * Test that tasks returned by {@see wpcom_launchpad_get_task_definitions()} have the correct shape.
 	 */
 	public function test_wpcom_launchpad_get_task_definitions() {

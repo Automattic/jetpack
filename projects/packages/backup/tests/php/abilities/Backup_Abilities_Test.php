@@ -79,14 +79,12 @@ class Backup_Abilities_Test extends BaseTestCase {
 	 * it down here.
 	 */
 	private function deregister_backup_abilities(): void {
-		if ( function_exists( 'wp_has_ability' ) && function_exists( 'wp_unregister_ability' ) ) {
-			foreach ( array_keys( Backup_Abilities::get_abilities() ) as $slug ) {
-				if ( wp_has_ability( $slug ) ) {
-					wp_unregister_ability( $slug );
-				}
+		foreach ( array_keys( Backup_Abilities::get_abilities() ) as $slug ) {
+			if ( wp_has_ability( $slug ) ) {
+				wp_unregister_ability( $slug );
 			}
 		}
-		if ( $this->registered_site_category && function_exists( 'wp_has_ability_category' ) && function_exists( 'wp_unregister_ability_category' ) ) {
+		if ( $this->registered_site_category ) {
 			if ( wp_has_ability_category( 'site' ) ) {
 				wp_unregister_ability_category( 'site' );
 			}
@@ -105,9 +103,6 @@ class Backup_Abilities_Test extends BaseTestCase {
 	 * this first.
 	 */
 	private function ensure_site_category(): void {
-		if ( ! function_exists( 'wp_register_ability_category' ) || ! function_exists( 'wp_has_ability_category' ) ) {
-			return;
-		}
 		if ( wp_has_ability_category( 'site' ) ) {
 			return;
 		}
@@ -472,10 +467,6 @@ class Backup_Abilities_Test extends BaseTestCase {
 	}
 
 	public function test_registered_abilities_preserve_public_schema_and_meta_contracts(): void {
-		if ( ! function_exists( 'wp_register_ability' ) || ! function_exists( 'wp_get_abilities' ) ) {
-			$this->markTestSkipped( 'Abilities API not available in this test environment.' );
-		}
-
 		$this->mock_backup_plan_available();
 		$this->ensure_site_category();
 
@@ -535,10 +526,6 @@ class Backup_Abilities_Test extends BaseTestCase {
 	}
 
 	public function test_register_abilities_registers_every_slug(): void {
-		if ( ! function_exists( 'wp_register_ability' ) || ! function_exists( 'wp_get_abilities' ) ) {
-			$this->markTestSkipped( 'Abilities API not available in this test environment.' );
-		}
-
 		$this->mock_backup_plan_available();
 		$this->ensure_site_category();
 
@@ -619,10 +606,6 @@ class Backup_Abilities_Test extends BaseTestCase {
 	}
 
 	public function test_per_ability_allow_list_filter_is_respected(): void {
-		if ( ! function_exists( 'wp_register_ability' ) || ! function_exists( 'wp_has_ability' ) ) {
-			$this->markTestSkipped( 'Abilities API not available in this test environment.' );
-		}
-
 		$this->mock_backup_plan_available();
 		$this->ensure_site_category();
 
@@ -663,10 +646,6 @@ class Backup_Abilities_Test extends BaseTestCase {
 	 * production scenario, where `site` already exists upstream.
 	 */
 	public function test_register_bails_when_no_backup_plan(): void {
-		if ( ! function_exists( 'wp_register_ability' ) || ! function_exists( 'wp_has_ability' ) ) {
-			$this->markTestSkipped( 'Abilities API not available in this test environment.' );
-		}
-
 		$this->ensure_site_category();
 
 		$this->simulate_doing_abilities_init();
@@ -684,10 +663,6 @@ class Backup_Abilities_Test extends BaseTestCase {
 	 * The plan, not the backup module, decides Backup, so a plan holder who turned the module off still gets the abilities.
 	 */
 	public function test_register_ignores_the_backup_module(): void {
-		if ( ! function_exists( 'wp_register_ability' ) || ! function_exists( 'wp_has_ability' ) ) {
-			$this->markTestSkipped( 'Abilities API not available in this test environment.' );
-		}
-
 		$this->activate_mock_jetpack_plugin();
 		\Jetpack_Options::update_option( 'active_modules', array() );
 		update_option( 'jetpack_active_plan', array( 'features' => array( 'active' => array( 'backups' ) ) ) );
@@ -707,10 +682,6 @@ class Backup_Abilities_Test extends BaseTestCase {
 	 * Without a current plan the abilities stay out, and deciding that asks WordPress.com nothing.
 	 */
 	public function test_register_bails_without_a_current_plan_and_without_asking_wpcom(): void {
-		if ( ! function_exists( 'wp_register_ability' ) || ! function_exists( 'wp_has_ability' ) ) {
-			$this->markTestSkipped( 'Abilities API not available in this test environment.' );
-		}
-
 		// A connected site with nothing cached, where a plan lookup would reach WordPress.com.
 		( new \Automattic\Jetpack\Connection\Tokens() )->update_blog_token( 'test.test' );
 		\Jetpack_Options::update_option( 'id', 123 );

@@ -24,9 +24,11 @@ To disable the licensing UI at `/wp-admin/admin.php?page=my-jetpack#/add-license
 
 ### Shared header controls
 
-The `my-jetpack-header-controls` flag is on by default. My Jetpack and the modern Boost dashboard show an avatar and connection status control that opens connection and plan details. Controls stay hidden when My Jetpack is disabled or using offline Features, and dashboards must opt in to show them. On connected sites, Boost loads purchases only when the control is opened.
+The `my-jetpack-header-controls` flag is on by default. My Jetpack, the modern Boost dashboard and the Jetpack AI page show an avatar and connection status control that opens connection and plan details. Controls stay hidden when My Jetpack is disabled or using offline Features, and dashboards must opt in to show them. On connected sites, Boost loads purchases only when the control is opened.
 
 For rollback or testing, disable the controls with `add_filter( 'jetpack_feature_flag_enabled_my-jetpack-header-controls', '__return_false' );` in a must-use plugin.
+
+The control and the Jetpack AI page's Overview keep the site's AI request usage in step through the `jetpack-my-jetpack:ai-usage-change` event on `window`, exported as `AI_USAGE_CHANGE_EVENT` from `@automattic/jetpack-my-jetpack/header-controls`. Each sends it only after its own request to `/wpcom/v2/jetpack-ai/ai-assistant-feature` succeeds, with the response as `detail.data`. A listener shows that answer in place of its own, drops the result of its own request still in progress, and never sends a received answer again. Listeners ignore a `detail.data` that is not a JSON object, and a control that would not ask for usage itself, such as for a user whose account is not connected, ignores the event. The control treats a received answer as fresh, so opening it within a minute skips the usage request.
 
 ### Managing features
 

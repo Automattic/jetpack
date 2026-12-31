@@ -9,11 +9,14 @@
 // subscribe (the thumbnail overlay and the title-cell pill both render per
 // item), and tears the socket down when the last subscriber unmounts.
 
+import { isSimpleSite } from '@automattic/jetpack-script-data';
 import { useCallback, useSyncExternalStore } from '@wordpress/element';
 import { io } from 'socket.io-client';
 import { fetchVideoItem } from '../../client/lib/fetch-video-item';
+import type { LibraryItem } from '../types/library';
 import type { Socket } from 'socket.io-client';
 
+const DAY_IN_MS = 24 * 60 * 60 * 1000;
 const PROGRESS_SOCKET_ORIGIN = 'https://io.videopress.com';
 
 type ConversionStatusEvent = {
@@ -23,12 +26,27 @@ type ConversionStatusEvent = {
 
 type ProgressEntry = {
 	progress: number | null;
+	isUnavailable: boolean;
 	subscribers: Set< () => void >;
 	socket: Socket | null;
 	disposed: boolean;
 };
 
 const entries = new Map< string, ProgressEntry >();
+
+/**
+ * Whether WordPress.com keeps a video under a site other than this one, as
+ * happens when a migration or a reconnection gives the site a new blog ID.
+ *
+ * @param blogId - The blog ID WordPress.com reports for the video.
+ * @return False also when either ID is unknown.
+ */
+function belongsToAnotherSite( blogId?: number ): boolean {
+	const siteId = Number(
+		typeof JPVIDEOPRESS_INITIAL_STATE !== 'undefined' ? JPVIDEOPRESS_INITIAL_STATE?.siteData?.id : 0
+	);
+	return ! isSimpleSite() && !! blogId && !! siteId && Number( blogId ) !== siteId;
+}
 
 /**
  * Fetch the video's `files_status` and connect the entry's socket.
@@ -51,11 +69,19 @@ async function connect( guid: string, isPrivate: boolean, entry: ProgressEntry )
 		if ( info?.files_status?.dvd ) {
 			supportedTypes = [ 'dvd_mp4' ];
 		}
-	} catch {
-		// No video info yet; std_mp4 is produced for every upload.
+		entry.isUnavailable = belongsToAnotherSite( info?.blog_id );
+	} catch ( error ) {
+		// Otherwise there's no video info yet; std_mp4 is produced for every upload.
+		entry.isUnavailable = error?.cause?.error === 'unknown_media';
 	}
 
 	if ( entry.disposed ) {
+		return;
+	}
+
+	if ( entry.isUnavailable ) {
+		// No conversion to follow: this site will never hear about it.
+		entry.subscribers.forEach( notify => notify() );
 		return;
 	}
 
@@ -103,7 +129,13 @@ async function connect( guid: string, isPrivate: boolean, entry: ProgressEntry )
 function subscribeToProgress( guid: string, isPrivate: boolean, notify: () => void ): () => void {
 	let entry = entries.get( guid );
 	if ( ! entry ) {
-		entry = { progress: null, subscribers: new Set(), socket: null, disposed: false };
+		entry = {
+			progress: null,
+			isUnavailable: false,
+			subscribers: new Set(),
+			socket: null,
+			disposed: false,
+		};
 		entries.set( guid, entry );
 		void connect( guid, isPrivate, entry );
 	}
@@ -167,6 +199,36 @@ export function useProcessingProgress(
 
 	const getSnapshot = useCallback(
 		() => ( enabled && guid ? readProgress( guid ) : null ),
+		[ guid, enabled ]
+	);
+
+	return useSyncExternalStore( subscribe, getSnapshot, getSnapshot );
+}
+
+/**
+ * Whether a video shown as processing can never finish on this site, because
+ * WordPress.com has no such video or keeps it under another site.
+ *
+ * @param item - The library item.
+ * @return True once WordPress.com has confirmed it.
+ */
+export function useIsVideoUnavailable( item: LibraryItem ): boolean {
+	const { guid, isPrivate, isProcessing, type, upload, uploadDate } = item;
+	// A new upload may not be readable yet, so only question older videos.
+	const enabled =
+		type === 'videopress' &&
+		upload.status === 'idle' &&
+		isProcessing &&
+		Boolean( guid ) &&
+		Date.now() - Date.parse( uploadDate ) > DAY_IN_MS;
+
+	const subscribe = useCallback(
+		( notify: () => void ) =>
+			enabled ? subscribeToProgress( guid, isPrivate, notify ) : () => {},
+		[ guid, isPrivate, enabled ]
+	);
+	const getSnapshot = useCallback(
+		() => enabled && Boolean( entries.get( guid )?.isUnavailable ),
 		[ guid, enabled ]
 	);
 

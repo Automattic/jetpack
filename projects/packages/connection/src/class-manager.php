@@ -4299,7 +4299,7 @@ class Manager {
 	 * Hands the connection on when its owner is deleted or removed from the site, before disconnect_user_force() unlinks them.
 	 *
 	 * @internal Hooked on `delete_user` and `remove_user_from_blog`.
-	 * @since $$next-version$$
+	 * @since 9.25.0
 	 *
 	 * @param int $user_id The user being deleted or removed.
 	 */
@@ -4635,7 +4635,7 @@ class Manager {
 				: new \WP_Error(
 					'unavailable_site_id',
 					__( 'Sorry, something is wrong with your Jetpack connection.', 'jetpack-connection' ),
-					403
+					array( 'status' => 403 )
 				);
 		}
 		return (int) $site_id;
