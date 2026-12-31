@@ -159,6 +159,47 @@ class Jetpack_Subscriptions_Widget_Submit_Test extends WP_UnitTestCase {
 		$this->assertSame( 'passport@example.com', $this->calls[0]['email'] );
 	}
 
+	/**
+	 * @return array
+	 */
+	public static function provide_fetch_headers() {
+		return array(
+			'same-site fetch'      => array( array( 'HTTP_SEC_FETCH_SITE' => 'same-site' ), 0 ),
+			'cross-site fetch'     => array( array( 'HTTP_SEC_FETCH_SITE' => 'cross-site' ), 0 ),
+			'sibling origin'       => array( array( 'HTTP_ORIGIN' => 'https://other.example.org' ), 0 ),
+			'same-origin fetch'    => array( array( 'HTTP_SEC_FETCH_SITE' => 'same-origin' ), 1 ),
+			'own origin'           => array( array( 'HTTP_ORIGIN' => home_url() ), 1 ),
+			'no fetch information' => array( array(), 1 ),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_fetch_headers
+	 * @param array $headers Request headers, as $_SERVER keys.
+	 * @param int   $expected_calls Expected subscribe calls.
+	 */
+	#[DataProvider( 'provide_fetch_headers' )]
+	public function test_prompt_without_address_checks_request_origin( $headers, $expected_calls ) {
+		add_filter(
+			'jetpack_subscriptions_comments_modal_email',
+			function () {
+				return 'passport@example.com';
+			}
+		);
+
+		foreach ( $headers as $key => $value ) {
+			$_SERVER[ $key ] = $value;
+		}
+
+		try {
+			$this->submit( array( 'sub-type' => 'jetpack-comments-modal' ) );
+		} finally {
+			unset( $_SERVER['HTTP_SEC_FETCH_SITE'], $_SERVER['HTTP_ORIGIN'] );
+		}
+
+		$this->assertCount( $expected_calls, $this->calls );
+	}
+
 	public function test_prompt_without_address_is_refused_on_get() {
 		wp_set_current_user( self::factory()->user->create( array( 'user_email' => 'account@example.com' ) ) );
 
