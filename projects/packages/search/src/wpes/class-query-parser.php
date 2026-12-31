@@ -692,28 +692,4 @@ class Query_Parser extends Query_Builder {
 		$regex               = '/' . $field_name . '(("[^"]+")|([^\\p{Z}]+))/';
 		$this->current_query = preg_replace( $regex, '', $this->current_query );
 	}
-
-	//Best effort string truncation that splits on word breaks
-	protected function truncate_string( $string, $limit, $break = ' ' ) {
-		if ( mb_strwidth( $string ) <= $limit ) {
-			return $string;
-		}
-
-		// walk backwards from $limit to find first break
-		$breakpoint = $limit;
-		$broken     = false;
-		while ( $breakpoint > 0 ) {
-			if ( mb_strimwidth( $string, $breakpoint, 1 ) === $break ) {
-				$string = mb_strimwidth( $string, 0, $breakpoint );
-				$broken = true;
-				break;
-			}
-			--$breakpoint;
-		}
-		// if we weren't able to find a break, need to chop mid-word
-		if ( ! $broken ) {
-			$string = mb_strimwidth( $string, 0, $limit );
-		}
-		return $string;
-	}
 }
