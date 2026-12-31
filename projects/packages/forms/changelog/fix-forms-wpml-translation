@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Forms: Render the translation of a synced form in the current language on multilingual sites.
