@@ -43,12 +43,7 @@ jp install plugins/jetpack        # Install project dependencies
 jp clean plugins/jetpack          # Clean build artifacts
 jp docker up -d                   # Start Docker environment
 jp docker install                 # Install WordPress in Docker
-# In a git worktree, run `tools/docker/bin/seed-worktree-env.sh` once BEFORE `jp docker up`.
-# It writes a unique COMPOSE_PROJECT_NAME + free ports to tools/docker/.env (which `jp docker up`
-# reads) so worktrees don't clobber the primary jetpack_dev or each other. Without it, every
-# bare `up` shares jetpack_dev on the default ports. The script is idempotent and a no-op in the
-# primary checkout, so it's safe to run before every `up`.
-# See tools/docker/README.md § "Parallel development environments", or use the `/work-on` skill end-to-end.
+# In a git worktree, first run tools/docker/bin/seed-worktree-env.sh to avoid clobbering other environments (see tools/docker/README.md).
 jp phan                           # Run PHP static analysis
 ```
 
@@ -108,8 +103,7 @@ Follow `docs/coding-guidelines.md` § "Deprecating code":
 - Importing from `react` directly is fine. `@wordpress/element` also works but is no longer required — follow the convention used in the package you're working in
 - Use WordPress data stores (`@wordpress/data`) for state management
 - Use `@wordpress/i18n` for translations with an appropriate unique text domain
-- Format displayed counts and quantities with `formatNumber()` from `@automattic/number-formatters`; preserve required decimal precision, use `%s` for formatted values in `sprintf()`, and keep numeric counts for plural selection in `_n()`. Use compact notation only when the layout needs it. See `docs/coding-guidelines.md`.
-- When using TypeScript with Webpack, use `@babel/preset-typescript` rather than `ts-loader`
+- Format displayed counts and quantities with `formatNumber()` from `@automattic/number-formatters`; see `docs/coding-guidelines.md` § "Formatting displayed quantities"
 - For UI with `@wordpress/ui` or `@wordpress/components`, follow the `wp-package-ui` skill (`.agents/skills/wp-package-ui/SKILL.md`), including its migration reference
 
 ### CSS / SCSS
@@ -186,7 +180,6 @@ Before adding a test, name the realistic bug it catches that no existing test do
 
 ### PHP Testing
 
-- `jp test php` works for most projects. A few plugins that require a full WordPress copy (`plugins/jetpack` and `plugins/wpcomsh`) use `jp docker phpunit` instead.
 - **PHP version matrix**: CI runs PHP tests against every supported version (see `MIN_PHP_VERSION` and `MAX_PHP_VERSION` in `.github/versions.sh` for current values). When fixing an issue on one PHP version, ensure the fix is compatible with all supported versions — don't use syntax or functions unavailable in `MIN_PHP_VERSION` unless the project's `composer.json` requires a higher minimum.
 - `jp test php` does not support passthrough options like `--filter`. To filter tests in Docker-based projects, use: `jp docker phpunit jetpack -- --filter=Jetpack_Sync_Post_Test` or `jp docker phpunit jetpack -- --group jetpack-sync`
 - PHP testing approaches vary by project:
@@ -224,8 +217,7 @@ composer phpcs:fix                # PHPCS autofix (phpcbf)
 composer phpcs:compatibility      # PHP cross-version compatibility
 ```
 
-- `composer php:lint` is a PHP **syntax** check (parallel-lint), NOT PHPCS. The other `php:*` composer scripts (`php:autofix`, `php:changed`, `php:lint:errors`, `php:requirelist`) are deprecated aliases that print a warning — use the `phpcs:*` names.
-- Watch the runner: `pnpm run php:lint` is PHPCS (it forwards to `composer phpcs:lint`), while `composer php:lint` is the syntax check. Same name, opposite tool. Prefer the `composer phpcs:*` names above, which are unambiguous.
+- `composer php:lint` is a PHP **syntax** check, but `pnpm run php:lint` runs PHPCS. Use the `composer phpcs:*` names for PHPCS.
 - A husky **pre-commit hook** runs most of this on staged files and rewrites them in place: Prettier, `eslint --fix`, `stylelint --fix`, and `phpcs:fix`, plus `composer php:lint`, `phpcs:compatibility`, `shellcheck` (when available), GitHub Actions YAML linting, and repo consistency checks. It fails the commit on anything left unfixed, so expect files to be reformatted and re-staged under you.
 - A husky **pre-push hook** blocks the push on two things the pre-commit hook does not check: filename collisions that only break case-insensitive filesystems, and missing changelog entries (see "Changelog Entries" below). On a TTY the changelog check offers to run `jp changelog add` for you and commits the result as a separate `changelog` commit, then asks you to push again — so a push can leave you one commit ahead of where you thought you were.
 - **post-checkout / post-merge** hooks don't run anything; they just print a `jp install ...` line when lock files changed. Run it, or builds pick up stale dependencies.
