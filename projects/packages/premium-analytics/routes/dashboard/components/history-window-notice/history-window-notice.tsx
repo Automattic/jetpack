@@ -7,7 +7,7 @@ import {
 	useStatsUpgradeLinkProps,
 	useTrackEvent,
 } from '@jetpack-premium-analytics/widgets-toolkit';
-import { useCallback, useEffect, useState } from '@wordpress/element';
+import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 /**
  * Internal dependencies
@@ -61,6 +61,19 @@ export function HistoryWindowNotice( {
 	const upgradeLink = useStatsUpgradeLinkProps( 'jetpack-premium-analytics-history-banner' );
 
 	const isVisible = ! dismissed && !! getHistoryLockStart( from );
+	const rootRef = useRef< HTMLDivElement >( null );
+
+	// Both actions unmount the notice under the focused control, so the surrounding
+	// region catches focus instead of `<body>`.
+	const keepFocusNearby = useCallback( () => {
+		const region = rootRef.current?.parentElement;
+
+		if ( region ) {
+			region.tabIndex = -1;
+			region.focus();
+			region.addEventListener( 'blur', () => region.removeAttribute( 'tabindex' ), { once: true } );
+		}
+	}, [] );
 
 	useEffect( () => {
 		if ( ! isVisible || viewedThisLoad ) {
@@ -72,10 +85,16 @@ export function HistoryWindowNotice( {
 	}, [ isVisible, trackEvent ] );
 
 	const dismiss = useCallback( () => {
+		keepFocusNearby();
 		dismissedThisLoad = true;
 		setDismissed( true );
 		trackEvent( 'jetpack_premium_analytics_history_banner_dismiss' );
-	}, [ trackEvent ] );
+	}, [ keepFocusNearby, trackEvent ] );
+
+	const viewRecent = useCallback( () => {
+		keepFocusNearby();
+		onViewRecent();
+	}, [ keepFocusNearby, onViewRecent ] );
 
 	const recordUpgradeClick = useCallback( () => {
 		trackEvent( 'jetpack_premium_analytics_plan_upgrade_click', {
@@ -89,7 +108,7 @@ export function HistoryWindowNotice( {
 	}
 
 	return (
-		<Notice.Root intent="info" className={ styles.notice }>
+		<Notice.Root ref={ rootRef } intent="info" className={ styles.notice }>
 			<Notice.Description>
 				{ __(
 					'Free plans include the last 30 days of traffic. Upgrade to Jetpack Stats for full history.',
@@ -106,7 +125,7 @@ export function HistoryWindowNotice( {
 						{ __( 'Upgrade', 'jetpack-premium-analytics-pkg' ) }
 					</Notice.ActionButtonLink>
 				) }
-				<Notice.ActionButton variant="minimal" onClick={ onViewRecent }>
+				<Notice.ActionButton variant="minimal" onClick={ viewRecent }>
 					{ __( 'View last 30 days', 'jetpack-premium-analytics-pkg' ) }
 				</Notice.ActionButton>
 			</Notice.Actions>

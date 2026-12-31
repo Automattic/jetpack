@@ -3,8 +3,9 @@
  */
 import jetpackAnalytics from '@automattic/jetpack-analytics';
 import { getScriptData, isWpcomPlatformSite } from '@automattic/jetpack-script-data';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useCallback, useState } from 'react';
 /**
  * Internal dependencies
  */
@@ -29,6 +30,7 @@ jest.mock(
 
 const recordEvent = jest.mocked( jetpackAnalytics.tracks.recordEvent );
 const BEFORE_WINDOW = new Date( '2026-01-01T00:00:00Z' );
+const INSIDE_WINDOW = new Date( '2026-01-20T00:00:00Z' );
 const COPY =
 	'Free plans include the last 30 days of traffic. Upgrade to Jetpack Stats for full history.';
 
@@ -83,7 +85,6 @@ describe( 'HistoryWindowNotice', () => {
 
 	it( 'holds the upgrade prompt while it applies, and for the rest of the load once shown', () => {
 		givenHistoryWindow( '2026-01-10' );
-		const INSIDE_WINDOW = new Date( '2026-01-20T00:00:00Z' );
 
 		expect( historyWindowNoticeHoldsUpgrade( INSIDE_WINDOW ) ).toBe( false );
 		expect( historyWindowNoticeHoldsUpgrade( BEFORE_WINDOW ) ).toBe( true );
@@ -92,6 +93,35 @@ describe( 'HistoryWindowNotice', () => {
 
 		expect( historyWindowNoticeHoldsUpgrade( INSIDE_WINDOW ) ).toBe( true );
 	} );
+
+	it.each( [ 'View last 30 days', 'Dismiss' ] )(
+		'keeps focus in the surrounding region when %s closes it from the keyboard',
+		async name => {
+			givenHistoryWindow( '2026-01-10' );
+			const user = userEvent.setup();
+			/**
+			 * The notice inside a region, closing once the reader moves to the last 30 days.
+			 *
+			 * @return The region.
+			 */
+			function Region() {
+				const [ from, setFrom ] = useState( BEFORE_WINDOW );
+				const viewRecent = useCallback( () => setFrom( INSIDE_WINDOW ), [] );
+				return (
+					<section aria-label="Traffic">
+						<HistoryWindowNotice from={ from } onViewRecent={ viewRecent } />
+					</section>
+				);
+			}
+			render( <Region /> );
+
+			act( () => screen.getByRole( 'button', { name } ).focus() );
+			await user.keyboard( '{Enter}' );
+
+			expect( screen.queryByText( COPY ) ).not.toBeInTheDocument();
+			expect( screen.getByRole( 'region', { name: 'Traffic' } ) ).toHaveFocus();
+		}
+	);
 
 	it.each( [
 		[ 'a range inside the window', '2026-01-01', BEFORE_WINDOW ],
