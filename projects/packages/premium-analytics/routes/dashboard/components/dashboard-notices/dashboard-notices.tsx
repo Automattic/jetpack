@@ -14,13 +14,20 @@ import { hasPurchaseSuccess, PurchaseSuccessNotice } from '../purchase-success-n
 import { useVisitorConsentNoticeVisibility, VisitorConsentNotice } from '../visitor-consent-notice';
 import type { JSX } from 'react';
 
+type DashboardNoticesProps = {
+	/** Holds back the free-site upgrade notice, for a banner on the page that already offers the upgrade. */
+	withoutFreeSiteUpgrade?: boolean;
+};
+
 /**
  * Picks the first notice that applies, in Stats' priority order. A notice waits while a
  * higher-priority one is still loading, so the reader never sees one replaced by another.
  *
+ * @param props                        - Component props.
+ * @param props.withoutFreeSiteUpgrade - Holds back the free-site upgrade notice.
  * @return The notice, or nothing.
  */
-function ConnectedNotices(): JSX.Element | null {
+function ConnectedNotices( { withoutFreeSiteUpgrade }: DashboardNoticesProps ): JSX.Element | null {
 	const showVisitorConsent = useVisitorConsentNoticeVisibility();
 	const showFreeSiteUpgrade = useFreeSiteUpgradeNoticeVisibility();
 
@@ -41,8 +48,9 @@ function ConnectedNotices(): JSX.Element | null {
 		return null;
 	}
 
+	// Held back rather than dismissed, since a dismissal lasts ten years.
 	if ( showFreeSiteUpgrade ) {
-		return <FreeSiteUpgradeNotice />;
+		return withoutFreeSiteUpgrade ? null : <FreeSiteUpgradeNotice />;
 	}
 
 	return <PlanLimitNotice />;
@@ -52,12 +60,14 @@ function ConnectedNotices(): JSX.Element | null {
  * The Stats notices above a section, one at a time. Brings its own query provider,
  * since the dashboard stage has none.
  *
+ * @param props                        - Component props.
+ * @param props.withoutFreeSiteUpgrade - Holds back the free-site upgrade notice.
  * @return The notice, or nothing.
  */
-export function DashboardNotices(): JSX.Element {
+export function DashboardNotices( { withoutFreeSiteUpgrade }: DashboardNoticesProps ): JSX.Element {
 	return (
 		<AnalyticsQueryClientProvider>
-			<ConnectedNotices />
+			<ConnectedNotices withoutFreeSiteUpgrade={ withoutFreeSiteUpgrade } />
 		</AnalyticsQueryClientProvider>
 	);
 }

@@ -6,7 +6,11 @@ import {
 	queryClient,
 	ReportScopeProvider,
 } from '@jetpack-premium-analytics/data';
-import { PRESET_CUSTOM } from '@jetpack-premium-analytics/datetime';
+import {
+	PRESET_CUSTOM,
+	PRESET_LAST_30_DAYS,
+	computePrimaryRange,
+} from '@jetpack-premium-analytics/datetime';
 import { StatsErrorBoundary } from '@jetpack-premium-analytics/error-reporting';
 import {
 	Icon,
@@ -74,6 +78,10 @@ import {
 	SectionSyncNotice,
 } from './components';
 import {
+	historyWindowNoticeHoldsUpgrade,
+	HistoryWindowNotice,
+} from './components/history-window-notice';
+import {
 	buildWidgetTypeRenames,
 	DASHBOARD_GRID,
 	DATE_FILTER_YEAR,
@@ -102,6 +110,9 @@ import type { OnboardingFlow } from './hooks/use-onboarding';
 import type { DateRange, YearSurfacePresetId } from '@jetpack-premium-analytics/datetime';
 import type { DashboardWidget } from '@wordpress/widget-dashboard';
 import type { JSX } from 'react';
+
+// The section whose widgets lock before the plan's history window.
+const HISTORY_WINDOW_SECTION = 'traffic';
 
 /**
  * The promo registered for the end of a section, if any.
@@ -422,6 +433,16 @@ function Dashboard(): JSX.Element {
 		rememberOnApply();
 	}, [ applyDateRange, trackedOnApply, rememberOnApply ] );
 
+	// Through the picker's handlers, so it is tracked and remembered like a pick.
+	// `commit()` reads what `onChange` staged in the same tick, so this lands as one navigation.
+	const viewRecentDays = useCallback( () => {
+		const range = computePrimaryRange( PRESET_LAST_30_DAYS, dateFilters.timeZone );
+		if ( range ) {
+			onDateChange( range, PRESET_LAST_30_DAYS );
+			onDateApply();
+		}
+	}, [ dateFilters.timeZone, onDateChange, onDateApply ] );
+
 	const onComparisonChange = useCallback< typeof changeComparison >(
 		( range, presetId ) => {
 			changeComparison( range, presetId );
@@ -664,7 +685,14 @@ function Dashboard(): JSX.Element {
 												<DashboardSectionProvider section={ section.slug }>
 													<div className={ styles.body } data-testid="section-body">
 														<RefreshFailureNotice />
-														{ ! editMode && isSiteConnected && <DashboardNotices /> }
+														{ ! editMode && isSiteConnected && (
+															<DashboardNotices
+																withoutFreeSiteUpgrade={
+																	section.slug === HISTORY_WINDOW_SECTION &&
+																	historyWindowNoticeHoldsUpgrade( dateFilters.appliedRange.from )
+																}
+															/>
+														) }
 
 														{ /* Behind the onboarding journey: it introduces the tabs
 														     the banner asks about. */ }
@@ -688,6 +716,13 @@ function Dashboard(): JSX.Element {
 															/>
 														) : (
 															section.notice && <SectionNotice message={ section.notice } />
+														) }
+
+														{ ! editMode && section.slug === HISTORY_WINDOW_SECTION && (
+															<HistoryWindowNotice
+																from={ dateFilters.appliedRange.from }
+																onViewRecent={ viewRecentDays }
+															/>
 														) }
 
 														{ ! isSectionLocked && <WidgetDashboard.NoWidgetsState /> }
