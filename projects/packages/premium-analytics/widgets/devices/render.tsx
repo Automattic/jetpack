@@ -251,7 +251,7 @@ function DevicesBarChart( { interval }: { interval?: DevicesChartGranularity } )
  */
 export default function DevicesWidget( { attributes = {} }: DevicesWidgetProps ) {
 	return (
-		<WidgetRoot attributes={ attributes }>
+		<WidgetRoot attributes={ attributes } locksBeforeHistoryWindow>
 			{ attributes.chartType === 'bar' ? (
 				<DevicesBarChart interval={ attributes.chartInterval } />
 			) : (

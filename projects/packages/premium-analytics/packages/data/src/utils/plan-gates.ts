@@ -111,3 +111,17 @@ export function getLockedWidgetFeature( widgetType: string ): StatsFeatureKey | 
 		widgetType
 	) as StatsFeatureKey | undefined;
 }
+
+/**
+ * The first day (YYYY-MM-DD, in the site's time zone) of Stats a plan without full history covers.
+ */
+export type StatsHistoryWindow = { earliest_date: string };
+
+/**
+ * The site's history window. Undefined with full history, or when the server published none.
+ *
+ * @return The window, or undefined.
+ */
+export function getStatsHistoryWindow(): StatsHistoryWindow | undefined {
+	return getScriptData()?.premium_analytics?.plan_gates?.history_window ?? undefined;
+}

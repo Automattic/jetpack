@@ -173,6 +173,7 @@ export default function LocationsReportPage(): JSX.Element {
 				<>
 					{ ! tabLocked && (
 						<ExporterCsvAction
+							locksBeforeHistoryWindow
 							exporter={ csvExporter }
 							items={ records.table.rows }
 							status={ records.table }
@@ -184,6 +185,7 @@ export default function LocationsReportPage(): JSX.Element {
 			}
 		>
 			<ReportPageLayout
+				locksBeforeHistoryWindow
 				title={ getTabLabel( activeTab ) }
 				tabs={ <ReportPageTabs tabs={ tabs } value={ activeTab } onChange={ setActiveTab } /> }
 				dateFilters={ dateFilters }

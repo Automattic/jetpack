@@ -276,7 +276,7 @@ function ClicksInner() {
  */
 export default function ClicksWidget( { attributes = {} }: ClicksWidgetProps ) {
 	return (
-		<WidgetRoot attributes={ attributes }>
+		<WidgetRoot attributes={ attributes } locksBeforeHistoryWindow>
 			<div className={ styles.root }>
 				<ClicksInner />
 			</div>

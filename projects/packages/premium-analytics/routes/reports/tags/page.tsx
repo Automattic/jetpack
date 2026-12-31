@@ -98,6 +98,7 @@ function TagsReport(): JSX.Element {
 			actions={
 				<>
 					<ExporterCsvAction
+						locksBeforeHistoryWindow
 						exporter={ termType ? tagsCsvExportersByType[ termType ] : tagsCsvExporter }
 						items={ records.rows }
 						status={ records }
@@ -108,6 +109,7 @@ function TagsReport(): JSX.Element {
 			}
 		>
 			<ReportPageLayout
+				locksBeforeHistoryWindow
 				// "All" would be a bare heading, so that tab keeps the report's name.
 				title={ activeTab === 'all' ? getLabel() : getTabLabel( activeTab ) }
 				tabs={ <ReportPageTabs tabs={ tabs } value={ activeTab } onChange={ setActiveTab } /> }

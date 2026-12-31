@@ -127,6 +127,7 @@ export {
 	getLockedFeature,
 	getLockedSection,
 	getLockedWidgetFeature,
+	getStatsHistoryWindow,
 	isStatsFeatureLocked,
 	type LockedSectionGate,
 	type StatsFeatureKey,

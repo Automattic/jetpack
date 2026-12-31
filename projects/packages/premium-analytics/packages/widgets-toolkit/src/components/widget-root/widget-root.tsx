@@ -6,6 +6,7 @@ import {
 	useReportScope,
 	withoutComparison,
 } from '@jetpack-premium-analytics/data';
+import { parseSiteDateTime } from '@jetpack-premium-analytics/datetime';
 import { StatsErrorBoundary } from '@jetpack-premium-analytics/error-reporting';
 import { useMemo, type ReactNode } from 'react';
 /**
@@ -13,6 +14,7 @@ import { useMemo, type ReactNode } from 'react';
  */
 import { useNormalizedReportParams } from '../../hooks/use-normalized-report-params';
 import { ChartsProvider } from '../charts-provider';
+import { getHistoryLockStart, HistoryLock } from '../history-lock';
 import { WidgetRootContext } from './context';
 import styles from './widget-root.module.scss';
 import type { ReportParamsFieldAttributes } from '../../fields';
@@ -29,6 +31,12 @@ type WidgetRootProps = {
 	 */
 	setError?: ( error: WidgetErrorConfig | true | null ) => void;
 
+	/**
+	 * Show a lock instead of the widget when the range starts before the plan's history window.
+	 * For list and total widgets; a time-series chart shades the days before the window instead.
+	 */
+	locksBeforeHistoryWindow?: boolean;
+
 	options?: {
 		/**
 		 * Deprecated. Report params are now always read from the current matched
@@ -40,7 +48,12 @@ type WidgetRootProps = {
 };
 
 /** Wraps a lazy-loaded widget with its query client, chart theme, and resolved report params. */
-export function WidgetRoot( { attributes, children, setError }: WidgetRootProps ) {
+export function WidgetRoot( {
+	attributes,
+	children,
+	setError,
+	locksBeforeHistoryWindow = false,
+}: WidgetRootProps ) {
 	const navigationParams = useNormalizedReportParams( attributes );
 
 	// Stripped after resolution, not at the source, so a no-comparison surface
@@ -50,6 +63,10 @@ export function WidgetRoot( { attributes, children, setError }: WidgetRootProps 
 		() => ( offersComparison ? navigationParams : withoutComparison( navigationParams ) ),
 		[ navigationParams, offersComparison ]
 	);
+
+	const historyLockStart = locksBeforeHistoryWindow
+		? getHistoryLockStart( parseSiteDateTime( reportParams.from ) )
+		: undefined;
 
 	const contextValue = useMemo(
 		() => ( { reportParams, navigationParams, setError } ),
@@ -61,7 +78,9 @@ export function WidgetRoot( { attributes, children, setError }: WidgetRootProps 
 			<AnalyticsQueryClientProvider>
 				<ChartsProvider>
 					<WidgetRootContext.Provider value={ contextValue }>
-						<div className={ styles.root }>{ children }</div>
+						<div className={ styles.root }>
+							{ historyLockStart ? <HistoryLock earliestDate={ historyLockStart } /> : children }
+						</div>
 					</WidgetRootContext.Provider>
 				</ChartsProvider>
 			</AnalyticsQueryClientProvider>

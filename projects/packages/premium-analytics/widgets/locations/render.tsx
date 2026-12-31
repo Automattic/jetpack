@@ -320,7 +320,7 @@ export default function Locations( { attributes = {} }: LocationsWidgetProps ) {
 	}
 
 	return (
-		<WidgetRoot attributes={ attributes }>
+		<WidgetRoot attributes={ attributes } locksBeforeHistoryWindow>
 			<div className={ styles.root }>
 				{ /* Keyed so a drill-down picked in one mode never outlives a switch to another. */ }
 				<LocationsInner key={ geoGranularity } geoGranularity={ geoGranularity } />
