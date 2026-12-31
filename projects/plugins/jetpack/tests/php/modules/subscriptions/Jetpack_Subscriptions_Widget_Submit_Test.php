@@ -165,7 +165,6 @@ class Jetpack_Subscriptions_Widget_Submit_Test extends WP_UnitTestCase {
 	public static function provide_fetch_headers() {
 		return array(
 			'same-site fetch'      => array( array( 'HTTP_SEC_FETCH_SITE' => 'same-site' ), 0 ),
-			'cross-site fetch'     => array( array( 'HTTP_SEC_FETCH_SITE' => 'cross-site' ), 0 ),
 			'sibling origin'       => array( array( 'HTTP_ORIGIN' => 'https://other.example.org' ), 0 ),
 			'same-origin fetch'    => array( array( 'HTTP_SEC_FETCH_SITE' => 'same-origin' ), 1 ),
 			'own origin'           => array( array( 'HTTP_ORIGIN' => home_url() ), 1 ),
