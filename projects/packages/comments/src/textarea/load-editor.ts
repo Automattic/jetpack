@@ -1,3 +1,4 @@
+import { paintedBackground } from '../shared/background';
 import type { LocaleData } from '@wordpress/i18n';
 
 // Shared by every form on the page. A failure clears it, so the next reach tries again.
@@ -34,14 +35,7 @@ export const matchTheme = ( box: HTMLElement, textarea: HTMLTextAreaElement ) =>
 	// Its height as the reader reached for it, which a theme can size apart from ours.
 	const height = textarea.offsetHeight;
 	const { color } = getComputedStyle( box );
-	// The first ancestor that paints a background.
-	let background = '';
-	for ( let node = box.parentElement; node && ! background; node = node.parentElement ) {
-		const { backgroundColor } = getComputedStyle( node );
-		if ( backgroundColor !== 'rgba(0, 0, 0, 0)' && backgroundColor !== 'transparent' ) {
-			background = backgroundColor;
-		}
-	}
+	const background = paintedBackground( box );
 
 	// Every read before any write, so the page restyles once.
 	box.style.setProperty( '--jetpack-comments-font-family', fontFamily );
