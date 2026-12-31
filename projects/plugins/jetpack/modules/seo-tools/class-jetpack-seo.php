@@ -179,11 +179,9 @@ class Jetpack_SEO {
 			$post_custom_description = wp_strip_all_tags( strip_shortcodes( $this->get_posts_page_description( $posts_page ) ) );
 		}
 
-		if ( class_exists( 'woocommerce' ) && is_shop() ) {
-			$shop_page_id = get_option( 'woocommerce_shop_page_id' );
-			if ( $shop_page_id ) {
-				$post_custom_description = $this->get_public_custom_description( get_post( $shop_page_id ) );
-			}
+		$shop_page = Jetpack_SEO_Utils::get_viewed_shop_page();
+		if ( $shop_page ) {
+			$post_custom_description = $this->get_public_custom_description( $shop_page );
 		}
 
 		if ( is_front_page() && ! empty( $front_page_meta ) ) {
@@ -228,6 +226,7 @@ class Jetpack_SEO {
 		$description         = $front_page_meta ? $front_page_meta : get_bloginfo( 'description' );
 		$meta['description'] = trim( $description );
 		$posts_page          = Jetpack_SEO_Utils::get_viewed_posts_page();
+		$shop_page           = Jetpack_SEO_Utils::get_viewed_shop_page();
 
 		// Try to target things if we're on a "specific" page of any kind.
 		if ( is_singular() ) {
@@ -245,6 +244,13 @@ class Jetpack_SEO {
 			}
 		} elseif ( $posts_page ) {
 			$description = $this->get_posts_page_description( $posts_page );
+
+			if ( $description ) {
+				$meta['description'] = wp_trim_words( strip_shortcodes( wp_strip_all_tags( $description, true ) ) );
+			}
+		} elseif ( $shop_page ) {
+			// When the shop is the homepage, the site-wide homepage description wins.
+			$description = is_front_page() && $front_page_meta ? '' : $this->get_public_custom_description( $shop_page );
 
 			if ( $description ) {
 				$meta['description'] = wp_trim_words( strip_shortcodes( wp_strip_all_tags( $description, true ) ) );

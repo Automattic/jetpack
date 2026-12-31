@@ -400,6 +400,69 @@ class Jetpack_SEO_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The shop shows the Shop page's own SEO description, or the homepage's when it has none to show.
+	 *
+	 * @dataProvider provide_shop_page_descriptions
+	 *
+	 * @param array  $page_args       Post fields for the Shop page.
+	 * @param string $seo_description SEO description saved on the Shop page.
+	 * @param array  $query_args      Query arguments added to the shop's URL.
+	 * @param string $expected        The Shop page's description in its tags, or empty for none.
+	 */
+	#[DataProvider( 'provide_shop_page_descriptions' )]
+	public function test_shop_page_description( $page_args, $seo_description, $query_args, $expected ) {
+		$this->go_to_shop( $page_args, array( Jetpack_SEO_Posts::DESCRIPTION_META_KEY => $seo_description ), $query_args );
+
+		ob_start();
+		$this->seo->meta_tags();
+		$output = ob_get_clean();
+		$tags   = $this->seo->set_custom_og_tags( array() );
+
+		$this->assertStringContainsString( '<meta name="description" content="' . ( $expected ? $expected : 'Front page description.' ) . '" />', $output );
+		$this->assertSame( $expected, $tags['og:description'] ?? '' );
+	}
+
+	/**
+	 * Data provider for test_shop_page_description.
+	 *
+	 * @return array
+	 */
+	public static function provide_shop_page_descriptions() {
+		return array(
+			'SEO description'    => array( array(), 'Shop SEO description.', array(), 'Shop SEO description.' ),
+			'none set'           => array( array(), '', array(), '' ),
+			'password-protected' => array( array( 'post_password' => 'secret' ), 'Shop SEO description.', array(), '' ),
+			'private page'       => array( array( 'post_status' => 'private' ), 'Shop SEO description.', array(), '' ),
+			'product search'     => array( array(), 'Shop SEO description.', array( 's' => 'Hoodie' ), '' ),
+		);
+	}
+
+	/**
+	 * When the Shop page is the static homepage, the site-wide homepage description still wins.
+	 */
+	public function test_shop_as_homepage_keeps_site_wide_description() {
+		$shop_page_id = $this->go_to_shop( array(), array( Jetpack_SEO_Posts::DESCRIPTION_META_KEY => 'Shop SEO description.' ) );
+		update_option( 'show_on_front', 'page' );
+		update_option( 'page_on_front', $shop_page_id );
+		$this->go_to( home_url( '/' ) );
+
+		// Copy WooCommerce's rewrite of the homepage query; the queried object is cached first, as is_front_page() needs it.
+		global $wp_query;
+		get_queried_object();
+		$wp_query->is_singular          = false;
+		$wp_query->is_archive           = true;
+		$wp_query->is_post_type_archive = true;
+		$wp_query->set( 'post_type', 'product' );
+		$this->assertTrue( is_front_page() && is_shop() );
+
+		ob_start();
+		$this->seo->meta_tags();
+		$output = ob_get_clean();
+
+		$this->assertStringContainsString( '<meta name="description" content="Front page description." />', $output );
+	}
+
+	/**
 	 * Creates a WooCommerce Shop page and a product, and views the shop's product archive.
 	 *
 	 * @param array $page_args  Post fields for the Shop page.
