@@ -1,0 +1,38 @@
+<?php
+/**
+ * A dummy file to test the MediaWiki.Commenting imports into the Jetpack phpcs standard.
+ *
+ * @package automattic/jetpack-codesniffer
+ */
+
+/**
+ * A dummy test class, as FunctionComment calls `isTestFunction()`.
+ */
+class Dummy_TestCase extends TestCase {
+
+	/**
+	 * A property.
+	 *
+	 * @var Boolean[]|String
+	 */
+	public $prop;
+
+	/**
+	 * Long and uppercase types.
+	 *
+	 * @param integer     $a A.
+	 * @param Array|NULL  $b B.
+	 * @param string|bool $c C.
+	 * @return boolean|WP_Error
+	 */
+	public function provide_types( $a, $b, $c ) {
+		return $a && $b && $c;
+	}
+
+	/**
+	 * Undocumented params and return should not be flagged by MediaWiki.
+	 */
+	public function test_undocumented( $a ) {
+		return $a;
+	}
+}
