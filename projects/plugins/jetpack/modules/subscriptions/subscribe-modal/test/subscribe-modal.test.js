@@ -256,6 +256,33 @@ describe( 'Subscribe pop-up', () => {
 		] );
 	} );
 
+	describe( 'with the comment subscribe prompt', () => {
+		const PROMPT_COOKIE = 'jetpack_comments_subscribe_prompt';
+
+		afterEach( () => {
+			document.cookie = `${ PROMPT_COOKIE }=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
+			window.location.hash = '';
+		} );
+
+		it.each( [
+			[ '123', '#comment-123', false ],
+			[ '123', '#comment-456', true ],
+			[ '123', '', true ],
+			[ 'subscribed', '#comment-123', true ],
+			[ null, '#comment-123', true ],
+		] )( 'with cookie %p and hash %p, the modal opens: %p', ( cookie, hash, opens ) => {
+			document.cookie = `${ PROMPT_COOKIE }=${ cookie ?? '' }; path=/`;
+			window.location.hash = hash;
+
+			loadModalScript();
+
+			expect( { open: isOpen(), stored: window.localStorage.getItem( STORAGE_KEY ) } ).toEqual( {
+				open: opens,
+				stored: null,
+			} );
+		} );
+	} );
+
 	it( 'stays closed without throwing on a page cached before the helper and its data existed', () => {
 		delete window.JetpackSubscribeFormRules;
 		delete window.JetpackSubscribeModal;
