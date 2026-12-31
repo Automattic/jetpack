@@ -78,4 +78,47 @@ describe( 'emails fields', () => {
 		expect( order( 'asc' ) ).toEqual( [ 'unopened', 'email', 'legacy' ] );
 		expect( order( 'desc' ) ).toEqual( [ 'email', 'unopened', 'legacy' ] );
 	} );
+
+	it( 'shows em dashes for counts and Tracking off for rates when tracking is disabled', () => {
+		const trackingOffEmail = {
+			...email,
+			id: 99,
+			opens: 0,
+			unique_opens: 0,
+			opens_rate: 0,
+			clicks: 0,
+			unique_clicks: 0,
+			clicks_rate: 0,
+			total_sends: 100,
+			tracking_disabled: true,
+		};
+
+		const byId = Object.fromEntries( getEmailsFields().map( field => [ field.id, field ] ) );
+
+		expect( byId.opens.getValue!( { item: trackingOffEmail } ) ).toBeUndefined();
+		expect( byId.clicks.getValue!( { item: trackingOffEmail } ) ).toBeUndefined();
+		expect( byId.opens_rate.getValue!( { item: trackingOffEmail } ) ).toBeUndefined();
+		expect( byId.clicks_rate.getValue!( { item: trackingOffEmail } ) ).toBeUndefined();
+
+		const { container: opensCell } = render(
+			createElement( byId.opens.render!, { item: trackingOffEmail, field: byId.opens as never } )
+		);
+		expect( opensCell ).toHaveTextContent( '—' );
+
+		const { container: opensRateCell } = render(
+			createElement( byId.opens_rate.render!, {
+				item: trackingOffEmail,
+				field: byId.opens_rate as never,
+			} )
+		);
+		expect( opensRateCell ).toHaveTextContent( 'Tracking off' );
+
+		const { container: clicksRateCell } = render(
+			createElement( byId.clicks_rate.render!, {
+				item: trackingOffEmail,
+				field: byId.clicks_rate as never,
+			} )
+		);
+		expect( clicksRateCell ).toHaveTextContent( 'Tracking off' );
+	} );
 } );

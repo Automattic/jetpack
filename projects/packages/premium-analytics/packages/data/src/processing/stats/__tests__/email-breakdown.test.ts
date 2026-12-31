@@ -26,6 +26,27 @@ describe( 'Stats email breakdown normalizer', () => {
 		} );
 	} );
 
+	it( 'preserves tracking_disabled on the scalar rate summary', () => {
+		expect(
+			sanitizeStatsEmailBreakdownResponse( {
+				total_sends: 100,
+				total_opens: 0,
+				unique_opens: 0,
+				opens_rate: 0,
+				tracking_disabled: true,
+			} )
+		).toEqual( {
+			summary: {
+				total_sends: 100,
+				total_opens: 0,
+				unique_opens: 0,
+				opens_rate: 0,
+				tracking_disabled: true,
+			},
+			data: [],
+		} );
+	} );
+
 	it( 'normalizes country breakdowns', () => {
 		const result = sanitizeStatsEmailBreakdownResponse( emailCountriesFixture, {
 			period: 'day',
