@@ -237,53 +237,38 @@ Every PR touching `/projects` MUST include a changelog file in the project's `ch
 
 Two gates enforce this, both running `tools/check-changelogger-use.php`: the pre-push hook (see "Linting & Formatting" above) and the `linting.yml` CI job. The repo-gardening bot also comments on the PR listing any projects still missing entries. There is no AI-generated-changelog checkbox in the PR template — that feature was removed. Write the entries yourself, with `jp changelog add`.
 
-### User-Facing Changes Outside a Plugin Also Need Plugin Entries
+### User-Facing Changes Outside a Plugin Also May Need Plugin Entries
 
-An entry only lands in the CHANGELOG of the project it was added to. A PR confined to a shared project — a PHP package under `projects/packages/`, a JS package under `projects/js-packages/`, or any other non-plugin project — therefore reaches that project's CHANGELOG and nowhere else: the plugins that bundle it get, at most, the generic "Update package dependencies." line the release tooling files under "Other changes", which is never copied to `readme.txt`. Users, release posts, and support documentation read the plugin changelog, so the change is invisible to them.
+An entry only lands in the CHANGELOG of the project it was added to, so a user-facing change to a package or js-package is invisible to plugin users unless the plugin gets an entry too.
 
-**When a change to a package or js-package is user-facing — a new block, new or changed UI, a behavior change, a bug fix someone would notice — add an entry to each plugin whose own users would notice it, on top of the project's own entry.** That is usually a subset of the plugins that bundle the project, sometimes just one — though a change to something a shared dashboard renders can legitimately reach most of them. Write each one from that plugin's user's perspective; the wording rarely needs to be identical.
+**When a change to a shared project is user-facing — a new block, new or changed UI, a behavior change, a bug fix someone would notice — consider whether it would be appropriate to add an entry to each plugin whose own users would notice it, on top of the project's own entry.** That is usually a subset of the plugins that bundle it, sometimes just one. Don't over-report: plugin users read these entries.
 
-Over-reporting is not free: it puts a line about a product the plugin does not ship into a changelog and `readme.txt` that its users do read.
+Write each entry from that plugin's user's perspective, prefixed with the product the shared project backs (e.g. `Search:` for `packages/search`). Omit the prefix in the plugin named for that product (e.g. `plugins/search`).
 
-Prefix each plugin's entry with the product the shared project backs — `Premium Analytics:` for `packages/premium-analytics`, `Search:` for `packages/search` — so readers of a plugin changelog that bundles many products can place the change. The exception is a plugin named for that same product (`plugins/premium-analytics`, `plugins/search`): there the prefix would only repeat the plugin's own name, so leave it off (or use a narrower component prefix), as in the example below.
-
-Start from the plugins that bundle the project (works the same for `packages/…` and `js-packages/…`):
+List the plugins that bundle the project:
 
 ```bash
 jp dependencies list packages/search --add-dependents --extra build --no-dev | grep '^plugins/'
-jp dependencies list js-packages/components --add-dependents --extra build --no-dev | grep '^plugins/'
 ```
 
-Then narrow that list. A widely-shared js-package can list well over a dozen plugins; add an entry for one only when a user of *that plugin* could notice the change. Skip it when:
+Then skip a plugin when:
 
-- **The change belongs to another product and this plugin only contains it via a My Jetpack product card.** A change to a My Jetpack product card belongs in the changelogs of the plugins that ship that product. Every other plugin renders the card only for someone who already has that product, and they read about it in that product's changelog. Check that the card really is the only route, though: `packages/waf` sits behind the Protect card, but `plugins/jetpack` also runs the firewall itself and configures it from Settings › Security, so a change there reaches Jetpack plugin users too.
-- **The plugin never reaches the changed code.** `js-packages/components` is a build dependency of nearly every plugin in the monorepo, but `DiffViewer` reaches only `plugins/protect`.
-- **It is reachable only under conditions the plugin never creates** — a module it does not register, a plan or product it does not sell, or a host it does not run on. Check the gate rather than the dependency, because the same code can qualify for one plugin and not another: the WordPress.com-only paths in `packages/masterbar` never run on a self-hosted site, but they are the whole reason `plugins/wpcomsh` bundles the package.
-- **The plugin's changelog is not a product record.** `starter-plugin` is a scaffolding template, and `mu-wpcom-plugin` is the wrapper that exists so `packages/jetpack-mu-wpcom` can be deployed to WordPress.com Simple at all (it doubles as a test plugin for the package). Nobody installs either one, so nobody reads either changelog to find out what changed on their site — what a Simple site owner would notice belongs in the package's own entry. Keep this one narrow: it is about those two, not about any plugin you have not heard of.
+- **It only contains the change via another product's My Jetpack card.** Add the entry to the plugins that ship that product. Check that the card is the only route: `packages/waf` sits behind the Protect card, but `plugins/jetpack` also runs the firewall itself.
+- **It never reaches the changed code.** `js-packages/components` is a build dependency of nearly every plugin, but `DiffViewer` reaches only `plugins/protect`.
+- **It never creates the conditions the change needs** — a module it does not register, a plan or product it does not sell, or a host it does not run on. For example, the WordPress.com-only paths in `packages/masterbar` matter to `plugins/wpcomsh`, not to self-hosted sites.
+- **It is `starter-plugin` or `mu-wpcom-plugin`.** Nobody reads those changelogs as a product record.
 
-To settle the reachability case, work backwards from the code rather than forwards from the plugin. Grepping `projects/plugins/<plugin>/` alone misses a plugin that is little more than a loader for a package, and grepping its whole dependency closure always matches, since the project that defines the symbol is in every dependent's closure. Find the projects that import it, then ask which plugins bundle *those* — every one except the project that defines the symbol, which is in the grep output too and would hand back its full set of dependents. Run one `jp dependencies list` per lead rather than passing every lead to a single command: it is the lead a plugin arrives on that you then have to argue with, and merging them hides which lead carried which plugin.
+Bundling a project is not the same as rendering its code. If reachability is unclear, find what imports the changed code with `git grep` (`grep -r` also matches build output and classmaps), then confirm the plugin actually uses it.
 
-```bash
-git grep -l DiffViewer -- projects/ ':!*/CHANGELOG.md'
-jp dependencies list js-packages/scan --add-dependents --extra build --no-dev | grep '^plugins/'
-jp dependencies list plugins/protect --add-dependents --extra build --no-dev | grep '^plugins/'
-```
-
-Use `git grep`, not `grep -r`. A checkout you have built or run `composer install` in carries the symbol in webpack caches and in `vendor/composer/*classmap.php`, and those classmaps name every class in a plugin's whole dependency closure — so `grep -r` on a PHP symbol hands back every dependent plugin, which is the answer this section exists to talk you out of. Exclude `CHANGELOG.md` while you are there: a changelog naming the symbol is a record that a project once touched it, not a lead that it still does.
-
-What that gives you is a shortlist, not an answer. Bundling a project is not the same as rendering its code, which is the distinction the whole section turns on, so finish the job by hand, one lead at a time. `DiffViewer` is the cautionary case. The `js-packages/scan` lead offers `plugins/protect` and `plugins/jetpack` and settles neither: that package touches `DiffViewer` only inside `ThreatModal`, which is barrel-exported and then rendered by nothing outside its own story — `packages/protect`, the Jetpack plugin's only route to the package, imports `ThreatSeverityBadge` and threat helpers and never `ThreatModal`. `plugins/protect` survives on the other lead entirely, where it imports `DiffViewer` from `@automattic/jetpack-components` itself. So a `DiffViewer` change is noticeable in `plugins/protect` alone — but not by the route the dependency graph suggested, which is why the leads are worth keeping apart.
-
-Then add one entry per plugin that survives. Each project defines its own types — `plugins/jetpack` uses `major` | `enhancement` | `compat` | `bugfix` | `other`:
+Add one entry per remaining plugin. Each project defines its own types — `plugins/jetpack` uses `major` | `enhancement` | `compat` | `bugfix` | `other`:
 
 ```bash
-jp changelog add packages/search -s minor -t added       -e "Add a Search Results block."
-jp changelog add plugins/search  -s minor -t added       -e "Add a Search Results block."
+jp changelog add packages/search -s minor -t added -e "Add a Search Results block."
+jp changelog add plugins/search  -s minor -t added -e "Add a Search Results block."
 jp changelog add plugins/jetpack -s minor -t enhancement -e "Search: Add a Search Results block."
 ```
 
-**The non-interactive form never prompts for this.** Naming a project (`jp changelog add <project> -s … -t … -e …`) disables the indirect-plugin check, so dependent plugins are silently skipped; only bare `jp changelog add` offers to write those entries for you. Using the non-interactive form means adding the plugin entries yourself — or running `jp changelog add --check-indirect-plugins` afterwards to be asked.
-
-**And the prompt it does show is all-or-nothing.** It lists every indirectly-affected plugin at once and asks a single yes/no. A `yes` hands the whole list to the same prompts the main run uses, which choose between one shared entry and individual wording — never between plugins. When only some of the list qualifies, answer `no` and add those entries yourself with the non-interactive form.
+**The non-interactive form never prompts for dependent plugins**, so add their entries yourself. The interactive prompt is all-or-nothing: when only some of the listed plugins qualify, answer `no` and add those entries non-interactively.
 
 The project's own entry alone is correct only when nothing is observable to a site owner: internal refactors, tests, tooling, type fixes.
 
