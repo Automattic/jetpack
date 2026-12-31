@@ -159,6 +159,7 @@ new WPCOM_JSON_API_Site_Settings_V1_4_Endpoint(
 			'jetpack_comment_form_color_scheme'         => '(string) The color scheme for the comment form',
 			'is_fully_managed_agency_site'              => '(bool) Whether the site is a fully managed agency site',
 			'wpcom_hide_action_bar'                     => '(bool) Whether to hide the Action bar',
+			'show_share_invite'                         => '(bool) Whether to invite visitors to subscribe to the person who shared a post',
 			'mcp_abilities'                             => '(array) List of MCP Abilities',
 		),
 
