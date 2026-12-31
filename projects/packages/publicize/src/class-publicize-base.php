@@ -297,21 +297,6 @@ abstract class Publicize_Base {
 	abstract public function get_services( $filter = 'all', $_blog_id = false, $_user_id = false );
 
 	/**
-	 * Whether the site has the feature flag enabled.
-	 *
-	 * @deprecated 0.69.1 Use Current_Plan::supports() directly instead.
-	 *
-	 * @todo Remove this method After March 2026.
-	 *
-	 * @param string $flag_name The feature flag to check. Will be prefixed with 'jetpack_social_has_' for the option.
-	 * @param string $feature_name The feature name to check for for the Current_Plan check, without the social- prefix.
-	 * @return bool
-	 */
-	public function has_feature_flag( $flag_name, $feature_name ): bool {
-		return Publicize_Script_Data::has_feature_flag( $feature_name );
-	}
-
-	/**
 	 * Does the given user have a connection to the service on the given blog?
 	 *
 	 * @param string    $service_name 'facebook', 'twitter', etc.

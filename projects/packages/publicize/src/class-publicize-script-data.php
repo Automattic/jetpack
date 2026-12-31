@@ -281,20 +281,6 @@ class Publicize_Script_Data {
 	}
 
 	/**
-	 * Whether the site has the feature flag enabled.
-	 *
-	 * @deprecated 0.69.1 Use Current_Plan::supports() directly instead.
-	 *
-	 * @todo Remove this method After March 2026.
-	 *
-	 * @param string $feature The feature name to check for, without the "social-" prefix.
-	 * @return bool
-	 */
-	public static function has_feature_flag( $feature ): bool {
-		return Current_Plan::supports( 'social-' . $feature );
-	}
-
-	/**
 	 * Get the list of supported Publicize services.
 	 *
 	 * @return array List of external services and their settings.
