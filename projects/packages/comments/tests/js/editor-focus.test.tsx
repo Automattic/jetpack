@@ -11,7 +11,13 @@ describe( 'mountEditor', () => {
 		await act( async () => {
 			mountEditor( container, {
 				initialContent: 'hello world',
-				labels: { blockTools: '', addBlock: '', embedUrl: '', images: false, imageError: '' },
+				labels: {
+					blockTools: 'Block tools',
+					addBlock: '',
+					embedUrl: '',
+					images: false,
+					imageError: '',
+				},
 				placeholder: '',
 				focus: () => 5,
 				onChange: () => {},
@@ -22,7 +28,5 @@ describe( 'mountEditor', () => {
 		} );
 
 		expect( container.querySelector( '[contenteditable="true"]' ) ).toHaveFocus();
-		// Gutenberg's own Toolbar deprecation, from the block toolbar.
-		expect( console ).toHaveWarned();
 	} );
 } );
