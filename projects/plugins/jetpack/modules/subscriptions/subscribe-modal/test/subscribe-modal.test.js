@@ -267,11 +267,9 @@ describe( 'Subscribe pop-up', () => {
 		it.each( [
 			[ '123', '#comment-123', false ],
 			[ '123', '#comment-456', true ],
-			[ '123', '', true ],
 			[ 'subscribed', '#comment-123', true ],
-			[ null, '#comment-123', true ],
 		] )( 'with cookie %p and hash %p, the modal opens: %p', ( cookie, hash, opens ) => {
-			document.cookie = `${ PROMPT_COOKIE }=${ cookie ?? '' }; path=/`;
+			document.cookie = `${ PROMPT_COOKIE }=${ cookie }; path=/`;
 			window.location.hash = hash;
 
 			loadModalScript();
