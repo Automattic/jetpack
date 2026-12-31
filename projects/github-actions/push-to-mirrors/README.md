@@ -41,6 +41,10 @@ This action is intended to be triggered by a `push` event.
     # `source-directory` to fetch the message used for the commit.
     commit-message:
 
+    # Maximum number of mirrors to process at once. Defaults to 8. Most of the
+    # time is spent waiting on the network, so this can exceed the CPU count.
+    max-parallel:
+
     # Set to `true` to suppress the addition of "Upstream-Ref" footers in the
     # mirrored commits. Not recommended.
     no-upstream-refs:

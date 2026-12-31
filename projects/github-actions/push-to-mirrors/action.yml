@@ -9,6 +9,11 @@ inputs:
       Commit message to use for the mirror commits. If omitted, it will be read
       from the monorepo checkout pointed at by `source-directory`.
     required: false
+  max-parallel:
+    description: >
+      Maximum number of mirrors to process at once. Defaults to 8. Most of the
+      time is spent waiting on the network, so this can exceed the CPU count.
+    required: false
   no-upstream-refs:
     description: >
       Set to `true` to suppress the "Upstream-Ref" footers in mirrored commits.
@@ -61,6 +66,7 @@ runs:
         BUILD_BASE: ${{ inputs.working-directory }}
         COMMIT_MESSAGE: ${{ inputs.commit-message }}
         DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        MAX_PARALLEL: ${{ inputs.max-parallel }}
         NO_UPSTREAM_REFS: ${{ inputs.no-upstream-refs }}
         SOURCE_DIR: ${{ inputs.source-directory }}
         UPSTREAM_REF_COUNT: ${{ inputs.upstream-ref-count }}

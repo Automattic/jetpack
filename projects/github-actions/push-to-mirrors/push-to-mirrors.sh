@@ -19,6 +19,7 @@
 # - DEFAULT_BRANCH: Branch to base new commits on if the `GITHUB_REF` branch doesn't already exist in the mirror and a better commit can't be found.
 # - GITHUB_RUN_ID: GH Actions run ID, used in the commit message if `COMMIT_MESSAGE` is not specified.
 # - GITHUB_SHA: Head sha. HEAD will be assumed if not specified.
+# - MAX_PARALLEL: Maximum number of mirrors to process at once. Defaults to 8.
 # - NO_UPSTREAM_REFS: Set to 'true' to suppress the "Upstream-Ref" footer in commit messages. Note this will make `DEFAULT_BRANCH` be used more often.
 # - UPSTREAM_REF_COUNT: When checking Upstream-Ref to find a base commit for a new mirror branch, only consider this many monorepo commits at most.
 # - UPSTREAM_REF_SINCE: When checking Upstream-Ref to find a base commit for a new mirror branch, only consider monorepo commits since this date (in any format accepted by `git log`'s `--since` or `--since-as-filter` parameter).
@@ -55,6 +56,12 @@ if [[ "$GITHUB_REF" =~ ^refs/heads/ ]]; then
 	BRANCH=${GITHUB_REF#refs/heads/}
 else
 	echo "::error::Could not determine branch name from $GITHUB_REF"
+	exit 1
+fi
+
+MAX_PARALLEL=${MAX_PARALLEL:-8}
+if [[ ! "$MAX_PARALLEL" =~ ^[1-9][0-9]*$ ]]; then
+	echo "::error::MAX_PARALLEL must be a positive integer, got \"$MAX_PARALLEL\""
 	exit 1
 fi
 
@@ -254,7 +261,6 @@ function push_mirror {
 	fi
 }
 
-MAX_PARALLEL=8 # Mostly waiting on the network, so this can exceed the CPU count.
 PIDS=()
 while read -r GIT_SLUG; do
 	if [[ ${#PIDS[@]} -ge $MAX_PARALLEL ]]; then
