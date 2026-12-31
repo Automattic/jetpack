@@ -1954,7 +1954,7 @@ class Error_Handler {
 	 * @since 8.9.0
 	 *
 	 * @param mixed $check The input sent by the filter.
-	 * @return bool
+	 * @return mixed
 	 */
 	public function delete_all_errors_and_return_unfiltered_value( $check ) {
 		$this->delete_all_errors();
