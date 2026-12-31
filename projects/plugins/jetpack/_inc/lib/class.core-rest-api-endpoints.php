@@ -2134,7 +2134,7 @@ class Jetpack_Core_Json_Api_Endpoints {
 			'jetpack_verbum_subscription_modal'         => array(
 				'description'       => esc_html__( 'Show subscription pop-up after commenting on a post', 'jetpack' ),
 				'type'              => 'boolean',
-				'default'           => ( new Host() )->is_woa_site() ? 1 : 0,
+				'default'           => ( new Host() )->is_wpcom_platform() ? 1 : 0,
 				'validate_callback' => __CLASS__ . '::validate_boolean',
 				'jp_group'          => 'subscriptions',
 			),

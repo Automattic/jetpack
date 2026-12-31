@@ -25,6 +25,11 @@ class Jetpack_Core_Api_Module_Activate_Endpoint_Test extends Jetpack_REST_TestCa
 		);
 	}
 
+	public function tear_down() {
+		Status_Cache::clear();
+		parent::tear_down();
+	}
+
 	/**
 	 * @author zinigor
 	 * @dataProvider api_routes
@@ -552,7 +557,7 @@ class Jetpack_Core_Api_Module_Activate_Endpoint_Test extends Jetpack_REST_TestCa
 	}
 
 	/**
-	 * The post-comment subscription modal option defaults on for Atomic only.
+	 * The post-comment subscription modal option defaults on for WordPress.com-hosted sites only.
 	 *
 	 * @dataProvider provider_is_woa_site
 	 *
@@ -564,11 +569,7 @@ class Jetpack_Core_Api_Module_Activate_Endpoint_Test extends Jetpack_REST_TestCa
 		delete_option( $option_name );
 		Status_Cache::set( 'is_woa_site', $is_woa );
 
-		try {
-			$settings = ( new Jetpack_Core_API_Data() )->get_all_options()->get_data();
-		} finally {
-			Status_Cache::clear();
-		}
+		$settings = ( new Jetpack_Core_API_Data() )->get_all_options()->get_data();
 
 		$this->assertSame( $is_woa, $settings[ $option_name ] );
 	}
@@ -600,18 +601,13 @@ class Jetpack_Core_Api_Module_Activate_Endpoint_Test extends Jetpack_REST_TestCa
 		delete_option( $option_name );
 		Status_Cache::set( 'is_woa_site', $is_woa );
 
-		try {
-			$request = new WP_REST_Request();
-			$request->set_body_params( array( $option_name => $new_value ) );
-			$result   = ( new Jetpack_Core_API_Data() )->update_data( $request );
-			$returned = ( new Jetpack_Core_API_Data() )->get_all_options()->get_data()[ $option_name ];
-		} finally {
-			Status_Cache::clear();
-		}
+		$request = new WP_REST_Request();
+		$request->set_body_params( array( $option_name => $new_value ) );
+		$result = ( new Jetpack_Core_API_Data() )->update_data( $request );
 
 		$this->assertSame( 200, $result->get_status() );
 		$this->assertSame( $expected_stored, get_option( $option_name ) );
-		$this->assertSame( $new_value, $returned );
+		$this->assertSame( $new_value, ( new Jetpack_Core_API_Data() )->get_all_options()->get_data()[ $option_name ] );
 	}
 
 	/**

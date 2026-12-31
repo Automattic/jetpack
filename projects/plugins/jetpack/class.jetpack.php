@@ -3257,13 +3257,12 @@ p {
 			return;
 		}
 
-		$host = new Host();
-		if ( $host->is_woa_site() || $host->is_wpcom_simple() ) {
+		if ( ( new Host() )->is_wpcom_platform() ) {
 			return;
 		}
 
 		delete_option( 'jetpack_verbum_subscription_modal' );
-		update_option( 'jetpack_verbum_subscription_modal_reset', true );
+		update_option( 'jetpack_verbum_subscription_modal_reset', true, false );
 	}
 
 	/**
