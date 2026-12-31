@@ -80,7 +80,7 @@ Detailed guidelines are in `docs/coding-guidelines.md`.
 
 ### PHP Standards
 
-- Prefix global PHP functions and hooks with `jetpack_`
+- Prefix global PHP functions and hooks with `jetpack_`, except in `plugins/wpcomsh` (`wpcomsh_`) and `packages/jetpack-mu-wpcom` (`wpcom_`)
 - WordPress PHP Coding Standards apply and are enforced by PHPCS (see "Linting & Formatting" below), including nonce verification on form/AJAX handlers and `$wpdb` prepared statements
 
 #### Version Annotations
