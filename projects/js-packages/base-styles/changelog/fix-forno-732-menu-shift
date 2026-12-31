@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Admin page layout: Keep the page from shifting sideways when a menu or dialog opens in a browser with a permanent scrollbar.

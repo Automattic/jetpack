@@ -175,9 +175,14 @@ $jp-breakpoint-mobile: 782px;
 	// scroll the window, whose overlay scrollbar would cover this column's.
 	// `100vw - 100%` is a classic window scrollbar's width; it is 0 with an
 	// overlay scrollbar or when the window doesn't scroll.
+	// An open `@wordpress/ui` menu or dialog swaps a classic scrollbar for an
+	// inline `scrollbar-gutter` on <html>. Chrome leaves that gutter out of
+	// `100vw`, so without the `:not()` its width would be reserved twice.
+	// `:where()` keeps the specificity below the docked AI chat's rule for
+	// this column's right edge.
 	@media (min-width: #{$jp-breakpoint-mobile + 1px}) {
 
-		&:not(.sticky-menu) #wpbody-content {
+		:where(:root:not([style*="scrollbar-gutter"])) &:not(.sticky-menu) #wpbody-content {
 			inset-inline-end: max(0px, #{$jp-overlay-scrollbar-reserve} - (100vw - 100%));
 		}
 	}
