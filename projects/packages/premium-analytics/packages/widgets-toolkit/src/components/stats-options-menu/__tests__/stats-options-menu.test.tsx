@@ -5,6 +5,7 @@ import analytics from '@automattic/jetpack-analytics';
 import { currentUserCan, getScriptData, isSimpleSite } from '@automattic/jetpack-script-data';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { speak } from '@wordpress/a11y';
 import apiFetch from '@wordpress/api-fetch';
 import { dispatch } from '@wordpress/data';
 import { store as preferencesStore } from '@wordpress/preferences';
@@ -29,6 +30,7 @@ jest.mock(
 	() =>
 		jest.requireActual( '../../../../../../tests/js/script-data-test-utils' ).mockJetpackScriptData
 );
+jest.mock( '@wordpress/a11y', () => ( { speak: jest.fn() } ) );
 jest.mock( '@wordpress/api-fetch', () => jest.fn() );
 
 const recordEvent = jest.mocked( analytics.tracks.recordEvent );
@@ -762,6 +764,10 @@ describe( 'stats-options-menu', () => {
 			await expect(
 				within( dialog ).findByText( "We couldn't switch it off. Please try again." )
 			).resolves.toBeInTheDocument();
+			expect( speak ).toHaveBeenCalledWith(
+				"We couldn't switch it off. Please try again.",
+				'assertive'
+			);
 			expect( screen.getByRole( 'button', { name: 'Switch it off' } ) ).toBeEnabled();
 			expect( returnToClassicStats ).not.toHaveBeenCalled();
 			// A failed attempt is not a disable, and the code is left where a report can find it.
