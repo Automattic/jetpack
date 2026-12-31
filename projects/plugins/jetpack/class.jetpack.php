@@ -5791,10 +5791,6 @@ endif;
 	 */
 	public function deprecated_hooks() {
 		$filter_deprecated_list = array(
-			'jetpack_widget_authors_exclude'           => array(
-				'replacement' => 'jetpack_widget_authors_params',
-				'version'     => 'jetpack-7.7.0',
-			),
 			'jetpack_check_mobile'                     => array(
 				'replacement' => null,
 				'version'     => 'jetpack-8.3.0',
