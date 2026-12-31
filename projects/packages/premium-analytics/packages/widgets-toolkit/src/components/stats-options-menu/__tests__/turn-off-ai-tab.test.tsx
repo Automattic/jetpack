@@ -41,14 +41,15 @@ const withFields = ( fields: string[] ) =>
 /**
  * Renders the menu on a dashboard tab and opens it.
  *
- * @param section - The tab the menu sits on.
+ * @param section       - The tab the menu sits on.
+ * @param isCustomizing - Whether the layout is being customized.
  * @return The `userEvent` session.
  */
-async function openMenu( section: string ) {
+async function openMenu( section: string, isCustomizing = false ) {
 	const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
 	render(
 		<DashboardSectionProvider section={ section }>
-			<StatsOptionsMenu />
+			<StatsOptionsMenu isCustomizing={ isCustomizing } />
 		</DashboardSectionProvider>
 	);
 	await user.click( screen.getByRole( 'button', { name: 'Stats options' } ) );
@@ -97,11 +98,17 @@ describe( 'stats-options-menu Turn off AI tab', () => {
 			offered: false,
 			fields: [ 'admin_bar' ],
 		},
-	] )( 'is on offer only $where', async ( { section, offered, fields } ) => {
+		{
+			where: 'while the layout is being customized',
+			section: 'ai',
+			offered: false,
+			isCustomizing: true,
+		},
+	] )( 'is on offer only $where', async ( { section, offered, fields, isCustomizing } ) => {
 		if ( fields ) {
 			jest.mocked( getScriptData ).mockReturnValue( withFields( fields ) );
 		}
-		await openMenu( section );
+		await openMenu( section, isCustomizing );
 
 		expect( !! screen.queryByRole( 'menuitem', { name: 'Turn off AI tab' } ) ).toBe( offered );
 	} );

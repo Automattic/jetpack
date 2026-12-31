@@ -92,6 +92,12 @@ type StatsOptionsMenuProps = {
 	 * Whether a promo registered for the options menu is on offer.
 	 */
 	withPromo?: boolean;
+
+	/*
+	 * Whether the layout is being customized. Turn off AI tab is left out then,
+	 * since its reload would drop the unsaved layout.
+	 */
+	isCustomizing?: boolean;
 };
 
 /**
@@ -110,6 +116,7 @@ export function StatsOptionsMenu( {
 	tabs,
 	isSiteConnected = true,
 	withPromo = true,
+	isCustomizing = false,
 }: StatsOptionsMenuProps ) {
 	const trackEvent = useTrackEvent();
 	const section = useDashboardSection();
@@ -126,7 +133,8 @@ export function StatsOptionsMenu( {
 	// Present only for users who can manage the settings, on sites where the dashboard owns them.
 	const statsSettings = getScriptData()?.premium_analytics?.stats_settings;
 	const hasSettings = !! statsSettings;
-	const canTurnOffAiTab = section === AI_SECTION && !! statsSettings?.fields?.includes( 'ai_tab' );
+	const canTurnOffAiTab =
+		! isCustomizing && section === AI_SECTION && !! statsSettings?.fields?.includes( 'ai_tab' );
 
 	const openFeedback = useCallback( () => {
 		trackEvent( 'jetpack_premium_analytics_feedback_open', { source: 'menu' } );
