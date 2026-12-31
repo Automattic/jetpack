@@ -338,7 +338,7 @@ The exception is the **WordPress.com Tests** check (the TeamCity `JetpackPreFlig
 
 When reviewing code, check for:
 - Adherence to `docs/coding-guidelines.md`
-- Changelog entries in the wrong set of plugins — a user-facing package change missing an entry in a plugin that surfaces it, or an entry added to plugins that cannot reach the change at all (see "User-Facing Changes Outside a Plugin Also Need Plugin Entries" above). CI only checks the directly-touched project, so both directions are reviewer-only
+- Changelog entries in the wrong set of plugins — a user-facing package change missing an entry in a plugin that surfaces it, or an entry added to plugins that cannot reach the change at all (see "User-Facing Changes Outside a Plugin Also May Need Plugin Entries" above). CI only checks the directly-touched project, so both directions are reviewer-only
 - Missing documentation for public APIs, or missing explanations for non-obvious logic
 - Public PHP API (functions, methods, classes, hooks, loaded files) removed or renamed without first being deprecated, or removed before its deprecation period is over (see "Deprecating Public Code" above)
 - Typos in user-facing strings, comments, and docs — PHPCS and ESLint check naming and formatting, not spelling, so this needs human eyes
