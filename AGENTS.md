@@ -68,7 +68,7 @@ Deterministic results are best when possible. If a script or `jp` command does t
 | --- | --- |
 | Release a plugin | `tools/release-plugin.sh <plugin> [<version>]` |
 | Release from an existing release branch | `tools/release-plugin.sh -R <plugin> <version>` |
-| Fix project versions and intra-monorepo dependencies | `tools/fixup-project-versions.sh` |
+| Fix project versions, intra-monorepo dependencies, and lock files (after changing them, or resolving merge conflicts) | `tools/fixup-project-versions.sh` |
 | Change a project's version | `tools/project-version.sh -u <version> <slug>` |
 | Check for missing changelog entries | `tools/check-changelogger-use.php --maybe-merge origin/trunk HEAD` |
 
@@ -170,7 +170,6 @@ jp test js-coverage <project>     # Generate JS coverage report
   1. `jp docker up -d` — Start Docker WordPress containers
   2. `jp docker install` — Install WordPress in Docker
   Then run: `jp docker phpunit <target>` where `<target>` can be `jetpack`, `jp-multisite`, `wpcomsh`, or `jp-wpcomsh` (see `jp docker phpunit --help` for the full list).
-- If you've modified package versions or dependencies between monorepo packages, run `tools/fixup-project-versions.sh` to update lock files before testing.
 - If a project's `composer.json` doesn't define `test-js`, the JS test step is skipped automatically — this is normal, not an error.
 
 ### What to Test
