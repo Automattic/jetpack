@@ -1,0 +1,4 @@
+Significance: major
+Type: changed
+
+Allow changes to be pushed to mirror repos in parallel.
