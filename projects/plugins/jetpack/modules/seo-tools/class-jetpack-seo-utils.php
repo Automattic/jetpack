@@ -76,8 +76,8 @@ class Jetpack_SEO_Utils {
 			return null;
 		}
 
-		// is_shop() is also true for product search results.
-		if ( ! is_shop() || is_search() ) {
+		// is_shop() is also true for product searches and for the shop filtered by a category or tag.
+		if ( ! is_shop() || is_search() || is_tax() ) {
 			return null;
 		}
 

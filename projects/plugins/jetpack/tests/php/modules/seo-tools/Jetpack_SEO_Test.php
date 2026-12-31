@@ -29,7 +29,7 @@ class Jetpack_SEO_Test extends WP_UnitTestCase {
 	private $seo;
 
 	/**
-	 * Whether the current test registered the product post type.
+	 * Whether the current test registered the product post type and category.
 	 *
 	 * @var bool
 	 */
@@ -54,6 +54,7 @@ class Jetpack_SEO_Test extends WP_UnitTestCase {
 		delete_option( Jetpack_SEO_Titles::TITLE_FORMATS_OPTION );
 		delete_option( 'woocommerce_shop_page_id' );
 		if ( $this->registered_product ) {
+			unregister_taxonomy( 'product_cat' );
 			unregister_post_type( 'product' );
 			$this->registered_product = false;
 		}
@@ -396,6 +397,7 @@ class Jetpack_SEO_Test extends WP_UnitTestCase {
 			'neither set'                         => array( array(), '', false, array(), 'Default Title', '' ),
 			'private page'                        => array( array( 'post_status' => 'private' ), 'Shop SEO Title', false, array(), 'Default Title', '' ),
 			'product search'                      => array( array(), 'Shop SEO Title', false, array( 's' => 'Hoodie' ), 'Default Title', '' ),
+			'filtered by category'                => array( array(), 'Shop SEO Title', false, array( 'product_cat' => 'hoodies' ), 'Default Title', '' ),
 		);
 	}
 
@@ -435,6 +437,21 @@ class Jetpack_SEO_Test extends WP_UnitTestCase {
 			'private page'       => array( array( 'post_status' => 'private' ), 'Shop SEO description.', array(), '' ),
 			'product search'     => array( array(), 'Shop SEO description.', array( 's' => 'Hoodie' ), '' ),
 		);
+	}
+
+	/**
+	 * The shop filtered by a product category describes that category, not the Shop page.
+	 */
+	public function test_shop_filtered_by_category_keeps_term_description() {
+		$this->go_to_shop( array(), array( Jetpack_SEO_Posts::DESCRIPTION_META_KEY => 'Shop SEO description.' ), array( 'product_cat' => 'hoodies' ) );
+		$this->assertTrue( is_shop() && is_tax( 'product_cat' ) );
+
+		ob_start();
+		$this->seo->meta_tags();
+		$output = ob_get_clean();
+
+		$this->assertStringContainsString( '<meta name="description" content="All our hoodies." />', $output );
+		$this->assertArrayNotHasKey( 'og:description', $this->seo->set_custom_og_tags( array() ) );
 	}
 
 	/**
@@ -480,6 +497,7 @@ class Jetpack_SEO_Test extends WP_UnitTestCase {
 					'label'       => 'Products',
 				)
 			);
+			register_taxonomy( 'product_cat', 'product' );
 			$this->registered_product = true;
 		}
 
@@ -490,6 +508,15 @@ class Jetpack_SEO_Test extends WP_UnitTestCase {
 			)
 		);
 		update_post_meta( $product_id, Jetpack_SEO_Posts::HTML_TITLE_META_KEY, 'Hoodie SEO Title' );
+		$term_id = self::factory()->term->create(
+			array(
+				'taxonomy'    => 'product_cat',
+				'name'        => 'Hoodies',
+				'slug'        => 'hoodies',
+				'description' => 'All our hoodies.',
+			)
+		);
+		wp_set_object_terms( $product_id, $term_id, 'product_cat' );
 
 		$shop_page_id = self::factory()->post->create(
 			$page_args + array(
