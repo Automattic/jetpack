@@ -226,6 +226,12 @@ export default function VideoPressEdit( {
 	// Get video preview status.
 	const { preview, isRequestingEmbedPreview } = usePreview( videoPressUrl );
 
+	/*
+	 * VideoPress only sends a preview to other sites when sharing is on for the video,
+	 * so asking again won't help. Both values are undefined or null until they are known.
+	 */
+	const isSharingOff = videoData.display_embed === false && videoBelongToSite === false;
+
 	// Pick video properties from preview.
 	const { html: previewHtml, width: previewWidth, height: previewHeight } = preview;
 
@@ -326,6 +332,11 @@ export default function VideoPressEdit( {
 			return cleanRegeneratingProcessTimer();
 		}
 
+		if ( isSharingOff ) {
+			debug( 'Generating preview ➡ Sharing is off for this video' );
+			return cleanRegeneratingProcessTimer();
+		}
+
 		// Bail early (clean the timer) when preview is defined.
 		if ( preview.html ) {
 			debug( 'Generating preview ➡ Preview achieved 🎉 %o', preview );
@@ -362,6 +373,7 @@ export default function VideoPressEdit( {
 		preview,
 		videoPressUrl,
 		isRequestingEmbedPreview,
+		isSharingOff,
 	] );
 
 	const { className: blockMainClassName, ...blockProps } = useBlockProps( {
@@ -564,6 +576,7 @@ export default function VideoPressEdit( {
 	if (
 		( isRequestingEmbedPreview || ! preview.html ) &&
 		! getInlinePlayerConfig() &&
+		! isSharingOff &&
 		generatingPreviewCounter > 0 &&
 		generatingPreviewCounter < VIDEO_PREVIEW_ATTEMPTS_LIMIT
 	) {
@@ -582,7 +595,8 @@ export default function VideoPressEdit( {
 
 	// 5 - Generating video preview failed.
 	if (
-		generatingPreviewCounter >= VIDEO_PREVIEW_ATTEMPTS_LIMIT &&
+		( generatingPreviewCounter >= VIDEO_PREVIEW_ATTEMPTS_LIMIT ||
+			( isSharingOff && ! isRequestingEmbedPreview ) ) &&
 		! preview.html &&
 		! getInlinePlayerConfig()
 	) {
@@ -590,6 +604,7 @@ export default function VideoPressEdit( {
 			<div { ...blockProps } className={ blockMainClassName }>
 				<PreviewError
 					guid={ guid }
+					isSharingOff={ isSharingOff }
 					onRetry={ () => {
 						// Restart the attempt loop so the progress state shows again.
 						setGeneratingPreviewCounter( 1 );

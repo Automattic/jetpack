@@ -6,6 +6,7 @@ import { CardRow, ProtectCard } from '../../components/card';
 import SettingToggle from '../../components/settings/setting-toggle';
 import { recordEvent } from '../../data/tracks';
 import { editScan, refreshScan } from './store';
+import ScanUpgradeCard from './upgrade-card';
 import type { ScanContext } from './types';
 import type { ProtectSettingsData } from '../../data/use-protect-settings';
 
@@ -52,6 +53,10 @@ export default function ScanSettingsCard( { state: scan, settings }: ScanContext
 	const checksData = useChecksToggleData( settings );
 	if ( ! scan ) {
 		return null;
+	}
+
+	if ( scan.upgradeOnly ) {
+		return <ScanUpgradeCard url={ scan.url } />;
 	}
 
 	let description: string;

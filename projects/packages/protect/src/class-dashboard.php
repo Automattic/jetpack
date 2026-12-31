@@ -317,7 +317,36 @@ class Dashboard {
 	}
 
 	/**
-	 * Where a site without Scan can buy it.
+	 * Whether the host manages scanning and offers only an upgrade in place of results and settings.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return bool
+	 */
+	public static function is_scan_upgrade_only() {
+		/**
+		 * Filters whether sites without a Scan plan see only an upgrade in the Scan section.
+		 *
+		 * @since $$next-version$$
+		 *
+		 * @param bool $upgrade_only Whether to withhold Scan results and controls. Default false.
+		 */
+		return apply_filters( 'jetpack_protect_dashboard_scan_upgrade_only', false ) && ! self::has_scan_plan();
+	}
+
+	/**
+	 * Whether the current user can access Scan results and controls.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return bool
+	 */
+	public static function can_manage_scan() {
+		return self::can_manage() && ! self::is_scan_upgrade_only();
+	}
+
+	/**
+	 * Where a site without Scan can buy it, or an empty string when the host disallows upgrades.
 	 *
 	 * @return string
 	 */
@@ -333,6 +362,11 @@ class Dashboard {
 			'protect-dashboard',
 			false
 		);
+
+		// An explicit empty URL means the host cannot sell a plan to this site.
+		if ( is_array( $upgrade ) && '' === ( $upgrade['url'] ?? null ) && self::is_scan_upgrade_only() ) {
+			return '';
+		}
 
 		$url = is_array( $upgrade ) ? esc_url_raw( (string) ( $upgrade['url'] ?? '' ) ) : '';
 

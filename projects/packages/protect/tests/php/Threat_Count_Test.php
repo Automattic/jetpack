@@ -37,6 +37,7 @@ class Threat_Count_Test extends BaseTestCase {
 	public function tear_down() {
 		self::clear_plugin_cache();
 		remove_all_filters( 'jetpack_protect_threat_notifications_enabled' );
+		remove_all_filters( 'jetpack_protect_dashboard_scan_upgrade_only' );
 		Notification_Counts::reset();
 		Status::$status = null;
 		Protect_Status::delete_option();
@@ -138,6 +139,17 @@ class Threat_Count_Test extends BaseTestCase {
 
 		$this->assertSame( $expected, Notification_Counts::all()[ Dashboard::MENU_SLUG ]['count'] ?? null );
 		$this->assertSame( 0, $requests );
+	}
+
+	public function test_upgrade_only_hides_cached_threats_from_the_admin_bar_and_menu() {
+		$this->sign_in( 'administrator' );
+		$this->store_report( -1 );
+		add_filter( 'jetpack_protect_dashboard_scan_upgrade_only', '__return_true' );
+
+		Threat_Count::register_menu_badge();
+
+		$this->assertNull( Threat_Count::get_cached() );
+		$this->assertArrayNotHasKey( Dashboard::MENU_SLUG, Notification_Counts::all() );
 	}
 
 	/**

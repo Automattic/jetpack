@@ -17,9 +17,9 @@ require_once Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/premium-analytics/stats-s
 #[CoversFunction( 'wpcom_premium_analytics_simple_stats_settings_fields' )]
 class Stats_Settings_Fields_Test extends \WorDBless\BaseTestCase {
 
-	public function test_simple_keeps_only_the_admin_bar_setting_on_the_package_filter() {
-		$fields = apply_filters( Stats_Settings::FIELDS_FILTER, array( 'admin_bar', 'roles', 'count_roles', 'consent' ) );
+	public function test_simple_keeps_only_the_admin_bar_and_ai_tab_settings_on_the_package_filter() {
+		$fields = apply_filters( Stats_Settings::FIELDS_FILTER, array( 'admin_bar', 'roles', 'count_roles', 'consent', 'ai_tab' ) );
 
-		$this->assertSame( array( 'admin_bar' ), $fields );
+		$this->assertSame( array( 'admin_bar', 'ai_tab' ), $fields );
 	}
 }
