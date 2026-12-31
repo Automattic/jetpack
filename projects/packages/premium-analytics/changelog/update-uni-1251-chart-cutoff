@@ -1,0 +1,5 @@
+Significance: patch
+Type: added
+Comment: Forward cutoffDate through the comparative chart wrappers; no widget passes one yet.
+
+

@@ -6,6 +6,7 @@ import type {
 	SeriesChartLegendConfig,
 	SeriesVisibilityProps,
 	CompactWhenShortProps,
+	DateCutoffProps,
 	AnnotationStyles,
 	DataPoint,
 } from '../../types';
@@ -32,7 +33,11 @@ export type RenderLineGlyphProps< Datum extends object > = GlyphProps< Datum > &
 };
 
 export interface LineChartProps
-	extends BaseChartProps< SeriesData[] >, SeriesVisibilityProps, CompactWhenShortProps {
+	extends
+		BaseChartProps< SeriesData[] >,
+		SeriesVisibilityProps,
+		CompactWhenShortProps,
+		DateCutoffProps {
 	/**
 	 * Legend configuration. Supports `collapseGroups` on top of the shared options.
 	 */

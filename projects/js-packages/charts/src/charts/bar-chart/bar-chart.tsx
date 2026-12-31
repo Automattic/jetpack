@@ -26,6 +26,7 @@ import { warnOnce } from '../../utils/warn-once';
 import { useChartChildren } from '../private/chart-composition';
 import { ChartInstanceContext } from '../private/chart-instance-context';
 import { ChartLayout } from '../private/chart-layout';
+import { DateCutoff } from '../private/date-cutoff';
 import { formatReading, isInvalidReading } from '../private/readings';
 import { useSeriesEmphasis } from '../private/series-emphasis';
 import { getAllHiddenMessage, SvgEmptyState } from '../private/svg-empty-state';
@@ -139,6 +140,7 @@ const BarChartInternal: FC< BarChartProps > = props => {
 		onBandHighlightChange,
 		defaultHiddenSeries,
 		emphasizedSeries,
+		cutoffDate,
 		animation,
 		children,
 		gap = 'md',
@@ -281,6 +283,7 @@ const BarChartInternal: FC< BarChartProps > = props => {
 		barSlots?.kind === 'stacked'
 			? barSlots.entries.length === 0
 			: seriesWithVisibility.every( ( { isVisible } ) => ! isVisible );
+	const cutoff = horizontal || allSeriesHidden ? undefined : cutoffDate;
 
 	// A stack's comparison item names its total bar, so it leaves the legend whenever that bar does.
 	const hasComparisonTotal = !! barSlots?.slotKeys.includes( COMPARISON_SLOT );
@@ -821,6 +824,8 @@ const BarChartInternal: FC< BarChartProps > = props => {
 										horizontal={ horizontal }
 										pointerEventsDataKey="nearest"
 									>
+										{ cutoff && <DateCutoff date={ cutoff } layer="shade" /> }
+
 										{ withTooltips && ( withBandHighlight || onBandHighlightChange ) && (
 											<BandHighlight
 												visible={ withBandHighlight }
@@ -914,6 +919,7 @@ const BarChartInternal: FC< BarChartProps > = props => {
 											xAccessor={ chartOptions.accessors.xAccessor }
 											yAccessor={ chartOptions.accessors.yAccessor }
 										/>
+										{ cutoff && <DateCutoff date={ cutoff } layer="line" /> }
 										{ /* Do not reorder: for one key the last showTooltip wins, so this must run after the primary series. */ }
 										{ ( withTooltips || onPointerDown || onPointerUp ) && (
 											<BandTooltip
