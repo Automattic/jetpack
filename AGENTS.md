@@ -342,8 +342,10 @@ Entries MUST:
 PR descriptions MUST follow the template in `.github/PULL_REQUEST_TEMPLATE.md` — CI checks expect the metadata format defined there.
 
 ```bash
-gh pr create --title "Title" --body-file pr-body.md --label "[Status] Needs Review" --label "Enhancement" --assignee @me
+gh pr create --title "Title" --body-file pr-body.md --label "[Status] In Progress" --label "Enhancement" --assignee @me
 ```
+
+Use `[Status] Needs Review` instead once the PR is ready for review.
 
 ### Re-running CI Checks
 
