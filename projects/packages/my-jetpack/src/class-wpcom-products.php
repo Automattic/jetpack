@@ -244,7 +244,7 @@ class Wpcom_Products {
 	 *
 	 * @param bool $skip_cache If true it will ignore the cache and attempt to fetch fresh information from WPCOM.
 	 *
-	 * @return object|WP_Error
+	 * @return object|WP_Error|null
 	 */
 	public static function get_products( $skip_cache = false ) {
 		// This is only available for logged in users.
