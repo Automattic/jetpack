@@ -138,7 +138,11 @@ export function UsagePanel( {
 								<Button
 									target="_blank"
 									variant="primary"
-									label={ __( 'Upgrade your Jetpack AI plan', 'jetpack' ) }
+									label={
+										isWpcomPlatformSite()
+											? __( 'Upgrade your plan', 'jetpack' )
+											: __( 'Upgrade your Jetpack AI plan', 'jetpack' )
+									}
 									href={ checkoutUrl }
 									onClick={ handleUpgradeClick }
 								>

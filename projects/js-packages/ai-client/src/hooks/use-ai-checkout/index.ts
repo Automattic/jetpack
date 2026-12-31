@@ -7,7 +7,7 @@ import {
 	getSiteFragment,
 	useAutosaveAndRedirect,
 } from '@automattic/jetpack-shared-extension-utils';
-import useAiFeature from '../use-ai-feature/index.ts';
+import { addQueryArgs } from '@wordpress/url';
 /*
  * Types
  */
@@ -37,14 +37,10 @@ type UseAICheckoutReturn = {
  * @return {UseAICheckoutReturn} - Object containing properties for AICheckout.
  */
 export default function useAICheckout(): UseAICheckoutReturn {
-	const { nextTier, tierPlansEnabled } = useAiFeature();
-
 	const wpcomRedirectToURL = getWPComRedirectToURL();
 
-	const wpcomCheckoutUrl = getRedirectUrl( 'jetpack-ai-yearly-tier-upgrade-nudge', {
-		site: getSiteFragment() as string,
-		path: tierPlansEnabled ? `jetpack_ai_yearly:-q-${ nextTier?.limit }` : 'jetpack_ai_yearly',
-		query: `redirect_to=${ encodeURIComponent( wpcomRedirectToURL ) }`,
+	const wpcomPlansUrl = addQueryArgs( `https://wordpress.com/plans/${ getSiteFragment() }`, {
+		redirect_to: wpcomRedirectToURL,
 	} );
 
 	const jetpackCheckoutUrl = getRedirectUrl( 'jetpack-ai-upgrade-url-for-jetpack-sites', {
@@ -52,7 +48,7 @@ export default function useAICheckout(): UseAICheckoutReturn {
 		path: 'jetpack_ai_yearly',
 	} );
 
-	const checkoutUrl = isWpcomPlatformSite() ? wpcomCheckoutUrl : jetpackCheckoutUrl;
+	const checkoutUrl = isWpcomPlatformSite() ? wpcomPlansUrl : jetpackCheckoutUrl;
 
 	const { autosaveAndRedirect, isRedirecting } = useAutosaveAndRedirect( checkoutUrl );
 
