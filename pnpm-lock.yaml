@@ -51,8 +51,8 @@ importers:
         specifier: 6.1.1
         version: 6.1.1
       glob:
-        specifier: 14.0.6
-        version: 14.0.6
+        specifier: 15.0.14
+        version: 15.0.14
       graphql:
         specifier: 16.12.0
         version: 16.12.0
@@ -131,8 +131,8 @@ importers:
         specifier: 7.15.1
         version: 7.15.1(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
       glob:
-        specifier: 14.0.6
-        version: 14.0.6
+        specifier: 15.0.14
+        version: 15.0.14
       minimatch:
         specifier: 11.0.31
         version: 11.0.31
@@ -2484,8 +2484,8 @@ importers:
         specifier: 10.4.20
         version: 10.4.20(postcss@8.5.23)
       glob:
-        specifier: 14.0.6
-        version: 14.0.6
+        specifier: 15.0.14
+        version: 15.0.14
       postcss:
         specifier: 8.5.23
         version: 8.5.23
@@ -2657,8 +2657,8 @@ importers:
         specifier: ^11.0.0
         version: 11.0.0
       glob:
-        specifier: 14.0.6
-        version: 14.0.6
+        specifier: 15.0.14
+        version: 15.0.14
       jest:
         specifier: 30.5.2
         version: 30.5.2(@types/node@24.19.4)(supports-color@10.2.2)
@@ -3160,8 +3160,8 @@ importers:
         specifier: 10.0.5
         version: 10.0.5
       glob:
-        specifier: 14.0.6
-        version: 14.0.6
+        specifier: 15.0.14
+        version: 15.0.14
       jest:
         specifier: 30.5.2
         version: 30.5.2(@types/node@24.19.4)(supports-color@10.2.2)
@@ -3595,8 +3595,8 @@ importers:
         specifier: 10.4.20
         version: 10.4.20(postcss@8.5.23)
       glob:
-        specifier: 14.0.6
-        version: 14.0.6
+        specifier: 15.0.14
+        version: 15.0.14
       postcss:
         specifier: 8.5.23
         version: 8.5.23
@@ -6817,8 +6817,8 @@ importers:
         specifier: 0.1.8
         version: 0.1.8
       glob:
-        specifier: 14.0.6
-        version: 14.0.6
+        specifier: 15.0.14
+        version: 15.0.14
       jest:
         specifier: 30.5.2
         version: 30.5.2(@types/node@24.19.4)(supports-color@10.2.2)
@@ -7363,8 +7363,8 @@ importers:
         specifier: 7.0.0
         version: 7.0.0
       glob:
-        specifier: 14.0.6
-        version: 14.0.6
+        specifier: 15.0.14
+        version: 15.0.14
       ignore:
         specifier: 7.0.0
         version: 7.0.0
@@ -7609,8 +7609,8 @@ importers:
         specifier: 6.14.0
         version: 6.14.0
       glob:
-        specifier: 14.0.6
-        version: 14.0.6
+        specifier: 15.0.14
+        version: 15.0.14
       globals:
         specifier: 16.5.0
         version: 16.5.0
@@ -14460,6 +14460,10 @@ packages:
     resolution: {integrity: sha512-OwXjVP2svY5EyLY75Vek96C8qK43gqrt4xsZ+qSILdnaEiJPXkd62mcfUSNx/TQErQRdu5uM5kF67sfONragKw==}
     engines: {node: 18 || 20 || >=22}
 
+  glob@15.0.14:
+    resolution: {integrity: sha512-JkjkvDiWnQ5FkEJrS8ttopgKak3MZMshiBVQBEEiisSdiw1bcE8rGmAz/WkfLXNU9XljJwpWyqvZQIlyg5YTgw==}
+    engines: {node: 20 || >=22}
+
   global@4.4.0:
     resolution: {integrity: sha512-wv/LAoHdRE3BeTGz53FAamhGlPLhlssK45usmGFThIi4XqnBmjKQ16u+RNbP7WvigRZDxUsM0J3gcQ5yicaL0w==}
 
@@ -16290,6 +16294,10 @@ packages:
   path-scurry@3.0.3:
     resolution: {integrity: sha512-Ie3c3F+7WJOUCr0r8V8uEunY5Sj4PGFDoBZvFw7JmHJs/+H5GZK+GsIM8tHMcZy7c27Zj+U1NOcVzqlC7tBJpg==}
     engines: {node: 18 || 20 || >=22}
+
+  path-scurry@4.1.8:
+    resolution: {integrity: sha512-Mv6fY5Eyc8PaF4BzBYbAWaTzpcF8nEzFF9O6hRVuiPI7TdJg5HYVtqgkilP8HbGAHpfHzI5jtlaB8GDKFMAr3Q==}
+    engines: {node: 20 || >=22}
 
   path-to-regexp@1.9.0:
     resolution: {integrity: sha512-xIp7/apCFJuUHdDLWe8O1HIkb0kQrOMb/0u6FXQjemHn/ii5LrIzU6bdECnsiTF/GjZkMEKg1xdiZwNqDYlZ6g==}
@@ -26931,6 +26939,11 @@ snapshots:
       minipass: 7.1.3
       path-scurry: 3.0.3
 
+  glob@15.0.14:
+    dependencies:
+      minimatch: 11.0.31
+      path-scurry: 4.1.8
+
   global@4.4.0:
     dependencies:
       min-document: 2.19.2
@@ -29167,6 +29180,8 @@ snapshots:
     dependencies:
       lru-cache: 11.5.4
       minipass: 7.1.3
+
+  path-scurry@4.1.8: {}
 
   path-to-regexp@1.9.0:
     dependencies:
