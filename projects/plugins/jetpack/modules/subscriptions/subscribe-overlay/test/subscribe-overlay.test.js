@@ -147,6 +147,37 @@ describe( 'Subscribe overlay', () => {
 		] );
 	} );
 
+	describe( 'with a page-view hold', () => {
+		beforeEach( () => {
+			document.documentElement.dataset.subscribePopupHold = '';
+		} );
+
+		afterEach( () => {
+			delete document.documentElement.dataset.subscribePopupHold;
+		} );
+
+		it( 'stays closed at setup, and opens on the next page', () => {
+			loadOverlay( {}, { blog_id: 1, platform: 'simple' } );
+
+			expect( isOpen() ).toBe( false );
+			expect( document.cookie ).not.toContain( COOKIE );
+			expect( window.localStorage.getItem( COOKIE ) ).toBeNull();
+			expect( window._tkq ).toEqual( [] );
+
+			delete document.documentElement.dataset.subscribePopupHold;
+			reloadOverlay();
+			expect( isOpen() ).toBe( true );
+		} );
+
+		it( 'opens as usual when the hold is removed before the delay ends', () => {
+			loadOverlay( { delay: 5 } );
+			delete document.documentElement.dataset.subscribePopupHold;
+			jest.advanceTimersByTime( 5000 );
+
+			expect( isOpen() ).toBe( true );
+		} );
+	} );
+
 	it( 'stays closed without throwing on a page cached before the helper and its data existed', () => {
 		delete window.JetpackSubscribeFormRules;
 		delete window.JetpackSubscribeOverlay;

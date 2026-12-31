@@ -74,6 +74,16 @@
 		return /^\d+$/.test( id ) && window.location.hash === `#comment-${ id }`;
 	}
 
+	/**
+	 * Whether another prompt, such as a share invitation, holds the pop-ups for this page view.
+	 * The page sets `data-subscribe-popup-hold` on <html>, and removes it if that prompt does not open.
+	 *
+	 * @return {boolean} Whether they are held.
+	 */
+	function isHeld() {
+		return document.documentElement.hasAttribute( 'data-subscribe-popup-hold' );
+	}
+
 	class SubscribeFormRules {
 		/**
 		 * @param {object}      data        - Data the form's PHP class printed.
@@ -123,7 +133,7 @@
 		/**
 		 * Call `open` once, when the delay ends or the reader scrolls far enough, whichever comes first.
 		 * A null `delay` or `scroll` switches that trigger off.
-		 * When `open` returns false the form could not open, and the scroll trigger stays armed.
+		 * When `open` returns false or the page holds the pop-ups, the scroll trigger stays armed.
 		 *
 		 * @param {Function} open   - Receives `delay` or `scroll`.
 		 * @param {Element}  target - Element the scroll depth is measured on.
@@ -151,7 +161,7 @@
 				window.removeEventListener( 'scroll', onScroll );
 			};
 			const fire = trigger => {
-				if ( ! fired && false !== open( trigger ) ) {
+				if ( ! fired && ! isHeld() && false !== open( trigger ) ) {
 					fired = true;
 					cancel();
 				}

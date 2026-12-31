@@ -281,6 +281,51 @@ describe( 'Subscribe pop-up', () => {
 		} );
 	} );
 
+	describe( 'with a page-view hold', () => {
+		const tracks = { blog_id: 1, platform: 'simple' };
+
+		beforeEach( () => {
+			document.documentElement.dataset.subscribePopupHold = '';
+			jest.spyOn( window, 'requestAnimationFrame' ).mockImplementation( callback => callback() );
+		} );
+
+		afterEach( () => {
+			delete document.documentElement.dataset.subscribePopupHold;
+		} );
+
+		it( 'stays closed when its triggers fire, and opens on the next page', () => {
+			loadModalScript( { delay: 5 }, { tracks } );
+			jest.advanceTimersByTime( 5000 );
+			window.dispatchEvent( new Event( 'scroll' ) );
+
+			expect( isOpen() ).toBe( false );
+			expect( window.localStorage.getItem( STORAGE_KEY ) ).toBeNull();
+			expect( window._tkq ).toEqual( [] );
+
+			delete document.documentElement.dataset.subscribePopupHold;
+			addModalMarkup();
+			loadModalScript();
+			expect( isOpen() ).toBe( true );
+		} );
+
+		it( 'opens as usual when the hold is removed before the delay ends', () => {
+			loadModalScript( { delay: 5 } );
+			delete document.documentElement.dataset.subscribePopupHold;
+			jest.advanceTimersByTime( 5000 );
+
+			expect( isOpen() ).toBe( true );
+		} );
+
+		it( 'stays closed when the hold is set after setup', () => {
+			delete document.documentElement.dataset.subscribePopupHold;
+			loadModalScript( { delay: 5 } );
+			document.documentElement.dataset.subscribePopupHold = '';
+			jest.advanceTimersByTime( 5000 );
+
+			expect( isOpen() ).toBe( false );
+		} );
+	} );
+
 	it( 'stays closed without throwing on a page cached before the helper and its data existed', () => {
 		delete window.JetpackSubscribeFormRules;
 		delete window.JetpackSubscribeModal;
