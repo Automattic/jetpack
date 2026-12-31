@@ -17,8 +17,6 @@ class Verbum_Subscription_Modal_Reset_Test extends WP_UnitTestCase {
 
 	public function tear_down() {
 		Status_Cache::clear();
-		delete_option( 'jetpack_verbum_subscription_modal' );
-		delete_option( 'jetpack_verbum_subscription_modal_reset' );
 		parent::tear_down();
 	}
 
