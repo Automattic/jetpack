@@ -2,13 +2,15 @@
 /**
  * Launch Site REST API endpoint.
  *
- * Used by Atomic sites (where WPCOM APIs are not directly accessible) to launch
- * the site by proxying the request to WPCOM via the Jetpack Connection.
+ * Used where wp-admin can't reach the WPCOM APIs directly, such as on a custom
+ * domain. Atomic sites proxy the request to WPCOM via the Jetpack Connection;
+ * Simple sites, which have no connection, use their own launch route.
  *
  * @package automattic/jetpack-mu-wpcom
  */
 
 use Automattic\Jetpack\Connection\Client;
+use Automattic\Jetpack\Status\Host;
 
 /**
  * Launches the site by proxying to the WPCOM REST API.
@@ -52,11 +54,16 @@ class WPCOM_REST_API_V2_Endpoint_Jetpack_Launch_Site extends WP_REST_Controller 
 	}
 
 	/**
-	 * Proxies a launch request to the WPCOM REST API.
+	 * Launches the site: through its own launch route on Simple sites, and by
+	 * proxying to the WPCOM REST API elsewhere.
 	 *
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function launch_site() {
+		if ( ( new Host() )->is_wpcom_simple() ) {
+			return rest_do_request( new WP_REST_Request( 'POST', '/wpcom/v2/launch' ) );
+		}
+
 		$blog_id  = \Jetpack_Options::get_option( 'id' );
 		$response = Client::wpcom_json_api_request_as_user(
 			'/sites/' . rawurlencode( $blog_id ) . '/launch',
