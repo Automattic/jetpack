@@ -14,7 +14,11 @@ import { useMemo, type ReactNode } from 'react';
  */
 import { useNormalizedReportParams } from '../../hooks/use-normalized-report-params';
 import { ChartsProvider } from '../charts-provider';
-import { getHistoryLockStart, HistoryLock } from '../history-lock';
+import {
+	comparisonStartsBeforeHistoryWindow,
+	getHistoryLockStart,
+	HistoryLock,
+} from '../history-lock';
 import { WidgetRootContext } from './context';
 import styles from './widget-root.module.scss';
 import type { ReportParamsFieldAttributes } from '../../fields';
@@ -37,6 +41,12 @@ type WidgetRootProps = {
 	 */
 	locksBeforeHistoryWindow?: boolean;
 
+	/**
+	 * Drop a comparison that starts before the plan's history window, which the API refuses.
+	 * Implied by `locksBeforeHistoryWindow`; for a capped widget that does not lock, like a time-series chart.
+	 */
+	dropsComparisonBeforeHistoryWindow?: boolean;
+
 	options?: {
 		/**
 		 * Deprecated. Report params are now always read from the current matched
@@ -53,15 +63,21 @@ export function WidgetRoot( {
 	children,
 	setError,
 	locksBeforeHistoryWindow = false,
+	dropsComparisonBeforeHistoryWindow = false,
 }: WidgetRootProps ) {
 	const navigationParams = useNormalizedReportParams( attributes );
 
 	// Stripped after resolution, not at the source, so a no-comparison surface
 	// never shows one regardless of URL/attributes; params stay in the URL for others.
 	const { offersComparison } = useReportScope();
+	const capsComparison = locksBeforeHistoryWindow || dropsComparisonBeforeHistoryWindow;
 	const reportParams = useMemo(
-		() => ( offersComparison ? navigationParams : withoutComparison( navigationParams ) ),
-		[ navigationParams, offersComparison ]
+		() =>
+			offersComparison &&
+			! ( capsComparison && comparisonStartsBeforeHistoryWindow( navigationParams ) )
+				? navigationParams
+				: withoutComparison( navigationParams ),
+		[ navigationParams, offersComparison, capsComparison ]
 	);
 
 	const historyLockStart = locksBeforeHistoryWindow

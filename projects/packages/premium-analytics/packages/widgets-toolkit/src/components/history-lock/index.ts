@@ -1,1 +1,5 @@
-export { getHistoryLockStart, HistoryLock } from './history-lock';
+export {
+	comparisonStartsBeforeHistoryWindow,
+	getHistoryLockStart,
+	HistoryLock,
+} from './history-lock';

@@ -1,7 +1,12 @@
 /**
  * External dependencies
  */
-import { getStatsHistoryWindow, startsBeforePolicy } from '@jetpack-premium-analytics/data';
+import {
+	getStatsHistoryWindow,
+	hasComparisonEnabled,
+	startsBeforePolicy,
+	type ReportParams,
+} from '@jetpack-premium-analytics/data';
 import { parseSiteDateTime } from '@jetpack-premium-analytics/datetime';
 import { formatDate } from '@jetpack-premium-analytics/formatters';
 import { __, sprintf } from '@wordpress/i18n';
@@ -23,6 +28,19 @@ import styles from './history-lock.module.scss';
 export function getHistoryLockStart( from: Date | undefined ): Date | undefined {
 	const earliestDate = parseSiteDateTime( getStatsHistoryWindow()?.earliest_date );
 	return earliestDate && startsBeforePolicy( from, { earliestDate } ) ? earliestDate : undefined;
+}
+
+/**
+ * Whether the params ask for a comparison that starts before the plan's history window.
+ *
+ * @param params - The resolved report params.
+ * @return True when the comparison reaches back past the window.
+ */
+export function comparisonStartsBeforeHistoryWindow( params: ReportParams ): boolean {
+	return (
+		hasComparisonEnabled( params ) &&
+		!! getHistoryLockStart( parseSiteDateTime( params.compare_from ) )
+	);
 }
 
 type HistoryLockProps = {

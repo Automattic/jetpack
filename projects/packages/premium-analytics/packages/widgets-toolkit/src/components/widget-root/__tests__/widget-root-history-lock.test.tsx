@@ -9,6 +9,7 @@ import userEvent from '@testing-library/user-event';
  * Internal dependencies
  */
 import { setMockRouteSearch } from '../../../../../../tests/js/route-test-utils';
+import { useWidgetRootContext } from '../context';
 import { WidgetRoot } from '../widget-root';
 
 jest.mock(
@@ -40,6 +41,11 @@ function givenHistoryWindow( earliestDate: string | null ) {
 
 function setRange( from: string ) {
 	setMockRouteSearch( { from, to: '2026-01-31T23:59:59.999Z', interval: 'day' } );
+}
+
+function ComparisonProbe() {
+	const { reportParams } = useWidgetRootContext();
+	return <span>{ reportParams.compare_from ?? 'No comparison' }</span>;
 }
 
 describe( 'WidgetRoot history lock', () => {
@@ -88,5 +94,59 @@ describe( 'WidgetRoot history lock', () => {
 
 		expect( screen.getByText( 'Widget data' ) ).toBeInTheDocument();
 		expect( screen.queryByRole( 'link', { name: 'Upgrade' } ) ).not.toBeInTheDocument();
+	} );
+
+	it.each( [
+		[
+			'drops',
+			'a comparison before the window',
+			{ dropsComparisonBeforeHistoryWindow: true },
+			'2025-12-01',
+			'2026-01-10',
+			false,
+		],
+		[
+			'drops',
+			'it for a widget that locks',
+			{ locksBeforeHistoryWindow: true },
+			'2025-12-01',
+			'2026-01-10',
+			false,
+		],
+		[
+			'keeps',
+			'a comparison inside the window',
+			{ dropsComparisonBeforeHistoryWindow: true },
+			'2026-01-12',
+			'2026-01-10',
+			true,
+		],
+		[ 'keeps', 'it for an uncapped widget', {}, '2025-12-01', '2026-01-10', true ],
+		[
+			'keeps',
+			'it with full history',
+			{ dropsComparisonBeforeHistoryWindow: true },
+			'2025-12-01',
+			null,
+			true,
+		],
+	] )( '%s %s', ( _, __, props, compareFrom, earliestDate, kept ) => {
+		givenHistoryWindow( earliestDate );
+		setMockRouteSearch( {
+			from: '2026-01-20T00:00:00.000Z',
+			to: '2026-01-31T23:59:59.999Z',
+			interval: 'day',
+			comp: '1',
+			compare_from: `${ compareFrom }T00:00:00.000Z`,
+			compare_to: '2026-01-19T23:59:59.999Z',
+		} );
+
+		render(
+			<WidgetRoot { ...props }>
+				<ComparisonProbe />
+			</WidgetRoot>
+		);
+
+		expect( screen.queryByText( 'No comparison' ) === null ).toBe( kept );
 	} );
 } );
