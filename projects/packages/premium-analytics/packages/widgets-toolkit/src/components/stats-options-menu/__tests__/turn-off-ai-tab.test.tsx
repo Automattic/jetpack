@@ -128,6 +128,18 @@ describe( 'stats-options-menu Turn off AI tab', () => {
 		);
 	} );
 
+	it( 'stays open on Escape while the write is pending', async () => {
+		jest.mocked( apiFetch ).mockReturnValue( new Promise( () => {} ) );
+		const user = await openMenu( 'ai' );
+		await user.click( screen.getByRole( 'menuitem', { name: 'Turn off AI tab' } ) );
+		const dialog = screen.getByRole( 'dialog', { name: 'Turn off the AI tab?' } );
+
+		await user.click( within( dialog ).getByRole( 'button', { name: 'Turn it off' } ) );
+		await user.keyboard( '{Escape}' );
+
+		expect( screen.getByRole( 'dialog', { name: 'Turn off the AI tab?' } ) ).toBeInTheDocument();
+	} );
+
 	it( 'stays on the page when the site does not store the setting', async () => {
 		const error = jest.spyOn( console, 'error' ).mockImplementation( () => {} );
 		// The route drops a setting it does not know and still answers 200.
