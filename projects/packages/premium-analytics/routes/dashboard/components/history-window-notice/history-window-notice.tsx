@@ -27,6 +27,16 @@ export function resetHistoryWindowNoticeForTesting() {
 	viewedThisLoad = false;
 }
 
+/**
+ * Whether the notice holds the page's upgrade prompt: while it applies, and for the rest of the load once it has shown.
+ *
+ * @param from - The applied range's first day.
+ * @return True while the free-site upgrade notice should stay out of its way.
+ */
+export function historyWindowNoticeHoldsUpgrade( from: Date | undefined ): boolean {
+	return viewedThisLoad || !! getHistoryLockStart( from );
+}
+
 type HistoryWindowNoticeProps = {
 	/** The applied range's first day. */
 	from: Date | undefined;

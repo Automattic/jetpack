@@ -8,7 +8,11 @@ import userEvent from '@testing-library/user-event';
 /**
  * Internal dependencies
  */
-import { HistoryWindowNotice, resetHistoryWindowNoticeForTesting } from './history-window-notice';
+import {
+	historyWindowNoticeHoldsUpgrade,
+	HistoryWindowNotice,
+	resetHistoryWindowNoticeForTesting,
+} from './history-window-notice';
 
 jest.mock(
 	'@automattic/jetpack-script-data',
@@ -75,6 +79,18 @@ describe( 'HistoryWindowNotice', () => {
 		render( <HistoryWindowNotice from={ BEFORE_WINDOW } onViewRecent={ onViewRecent } /> );
 
 		expect( screen.queryByText( COPY ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'holds the upgrade prompt while it applies, and for the rest of the load once shown', () => {
+		givenHistoryWindow( '2026-01-10' );
+		const INSIDE_WINDOW = new Date( '2026-01-20T00:00:00Z' );
+
+		expect( historyWindowNoticeHoldsUpgrade( INSIDE_WINDOW ) ).toBe( false );
+		expect( historyWindowNoticeHoldsUpgrade( BEFORE_WINDOW ) ).toBe( true );
+
+		render( <HistoryWindowNotice from={ BEFORE_WINDOW } onViewRecent={ jest.fn() } /> );
+
+		expect( historyWindowNoticeHoldsUpgrade( INSIDE_WINDOW ) ).toBe( true );
 	} );
 
 	it.each( [

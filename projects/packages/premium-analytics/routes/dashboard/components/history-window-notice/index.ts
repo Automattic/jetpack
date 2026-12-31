@@ -1,1 +1,1 @@
-export { HistoryWindowNotice } from './history-window-notice';
+export { historyWindowNoticeHoldsUpgrade, HistoryWindowNotice } from './history-window-notice';

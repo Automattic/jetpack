@@ -77,7 +77,10 @@ import {
 	SectionNotice,
 	SectionSyncNotice,
 } from './components';
-import { HistoryWindowNotice } from './components/history-window-notice';
+import {
+	historyWindowNoticeHoldsUpgrade,
+	HistoryWindowNotice,
+} from './components/history-window-notice';
 import {
 	buildWidgetTypeRenames,
 	DASHBOARD_GRID,
@@ -675,7 +678,14 @@ function Dashboard(): JSX.Element {
 												<DashboardSectionProvider section={ section.slug }>
 													<div className={ styles.body } data-testid="section-body">
 														<RefreshFailureNotice />
-														{ ! editMode && isSiteConnected && <DashboardNotices /> }
+														{ ! editMode && isSiteConnected && (
+															<DashboardNotices
+																withoutFreeSiteUpgrade={
+																	section.slug === HISTORY_WINDOW_SECTION &&
+																	historyWindowNoticeHoldsUpgrade( dateFilters.appliedRange.from )
+																}
+															/>
+														) }
 
 														{ /* Behind the onboarding journey: it introduces the tabs
 														     the banner asks about. */ }

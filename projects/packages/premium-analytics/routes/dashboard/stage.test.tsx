@@ -50,6 +50,7 @@ const JULY_2026 = {
 };
 let mockAppliedRange: Partial< typeof JULY_2026 > = { from: undefined, to: undefined };
 let mockMountedSectionSlugs: string[] | null = null;
+let mockHistoryNoticeHoldsUpgrade = false;
 let mockSyncState: { data?: SyncStatus; error: Error | null; isComplete: boolean };
 let mockIsSyncFinished: boolean;
 let mockSyncOptions: { enabled?: boolean; autoStart?: boolean } | undefined;
@@ -435,7 +436,11 @@ jest.mock( './components', () => ( {
 	),
 	OnboardingTour: () => <div data-testid="onboarding-tour" />,
 	onboardingTourSteps: jest.fn( () => [] ),
-	DashboardNotices: () => <div data-testid="dashboard-notices" />,
+	DashboardNotices: ( { withoutFreeSiteUpgrade }: { withoutFreeSiteUpgrade?: boolean } ) => (
+		<div data-testid="dashboard-notices">
+			{ withoutFreeSiteUpgrade && 'without free-site upgrade' }
+		</div>
+	),
 	ConnectSection: () => <div data-testid="connect-section" />,
 	// A marker, not the real notice, which reads a query cache these tests do not
 	// stand up. Covered here: where the stage puts it.
@@ -467,6 +472,7 @@ jest.mock( './components', () => ( {
 
 // A stand-in, since the real banner reads the plan's history window. Covered here: where the stage puts it and what View last 30 days does.
 jest.mock( './components/history-window-notice', () => ( {
+	historyWindowNoticeHoldsUpgrade: () => mockHistoryNoticeHoldsUpgrade,
 	HistoryWindowNotice: ( { onViewRecent }: { onViewRecent: () => void } ) => (
 		<button type="button" onClick={ onViewRecent }>
 			View last 30 days
@@ -1354,6 +1360,24 @@ describe( 'Dashboard header date control', () => {
 			'last-30-days'
 		);
 	} );
+
+	it.each( [
+		{ section: 'traffic', heldBack: true },
+		{ section: 'insights', heldBack: false },
+	] )(
+		'holds the free-site upgrade back on $section while the history banner holds the upgrade: $heldBack',
+		( { section, heldBack } ) => {
+			mockHistoryNoticeHoldsUpgrade = true;
+			useActiveSectionMock.mockReturnValue( [ section, jest.fn(), true ] );
+			mockActiveSectionSlug = section;
+			mockSection( { slug: section, date_filter: DATE_FILTER_RANGE } );
+
+			render( <Dashboard /> );
+
+			expect( !! screen.queryByText( 'without free-site upgrade' ) ).toBe( heldBack );
+			mockHistoryNoticeHoldsUpgrade = false;
+		}
+	);
 
 	it( 'tracks a step from the header as an applied range, leaving the remembered preset alone', () => {
 		const trackedOnChange = jest.fn();
