@@ -126,14 +126,14 @@ function get_upstream_sha {
 	tmpgit=$( mktemp -d -p . .git-tmp-XXXXXXXX ) || return 1
 	if
 		cp -a .git/. "$tmpgit/." &&
-		GIT_DIR=$tmpgit git -c protocol.version=2 fetch --filter=tree:0 --tags --progress --no-recurse-submodules origin >&2
+		GIT_DIR=$tmpgit git -c protocol.version=2 fetch --filter=tree:0 --tags --no-recurse-submodules origin >&2
 	then
 		local regex
 		for regex in "${UPSTREAM_REGEXES[@]}"; do
 			local dstsha
 			if dstsha=$( GIT_DIR=$tmpgit git rev-parse --verify --quiet ":/$regex" ) &&
 				# Fetch the sha into the real .git, not $tmpgit
-				git -c protocol.version=2 fetch --no-tags --prune --progress --no-recurse-submodules --depth=1 origin "$dstsha" >&2
+				git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin "$dstsha" >&2
 			then
 				rm -rf "$tmpgit"
 				echo "$dstsha"
@@ -178,14 +178,14 @@ function push_mirror {
 	echo "Fetching ${GIT_SLUG}"
 
 	FORCE_COMMIT=
-	if git -c protocol.version=2 fetch --no-tags --prune --progress --no-recurse-submodules --depth=1 origin "$BRANCH"; then
+	if git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin "$BRANCH"; then
 		git reset --soft FETCH_HEAD
 		echo "Fetched revision $(git rev-parse HEAD) for branch $BRANCH"
 	elif UPSTREAM_SHA=$( get_upstream_sha ); then
 		FORCE_COMMIT=--allow-empty
 		git reset --soft "$UPSTREAM_SHA"
 		echo "Found parent comment $UPSTREAM_SHA"
-	elif [[ -n "$DEFAULT_BRANCH" ]] && git -c protocol.version=2 fetch --no-tags --prune --progress --no-recurse-submodules --depth=1 origin "$DEFAULT_BRANCH"; then
+	elif [[ -n "$DEFAULT_BRANCH" ]] && git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin "$DEFAULT_BRANCH"; then
 		FORCE_COMMIT=--allow-empty
 		git reset --soft FETCH_HEAD
 		echo "Fetched revision $(git rev-parse HEAD) for branch $DEFAULT_BRANCH"
