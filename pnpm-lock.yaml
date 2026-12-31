@@ -61,7 +61,7 @@ importers:
         version: 2.31.0
       openai:
         specifier: 5.3.0
-        version: 5.3.0(ws@8.23.1)
+        version: 5.3.0(ws@8.23.4)
     devDependencies:
       '@babel/core':
         specifier: ^7.29.0
@@ -15176,8 +15176,8 @@ packages:
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
 
-  js-yaml@4.3.2:
-    resolution: {integrity: sha512-SFNOvSJ+Dgf/9An904Yx+CgSlIPCkIpao4qo51lpee25TIRejdH3rhR4EZMGoNx3/TP3O+wzWuiTFl4sqbltzA==}
+  js-yaml@4.3.3:
+    resolution: {integrity: sha512-Ba8qCsNXxvfnGJyExbqwstn5IFwq8XC2HkzWmJasttDy0B+wDPhZ6CfwcSpSUcgjChic8VBPQG0yumFhofT0rQ==}
     hasBin: true
 
   js-yaml@5.4.1:
@@ -18610,8 +18610,8 @@ packages:
     resolution: {integrity: sha512-dYwyZredl67GyLLIHJnRM3h2PcOmN5SkcgC7eM5DPDEOEl6dLFqVrMg3F1Ea32usj4VSVZtd2H4MtKTNOf6nPg==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
 
-  ws@8.23.1:
-    resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
+  ws@8.23.4:
+    resolution: {integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -20556,7 +20556,7 @@ snapshots:
       camelcase: 5.3.1
       find-up: 4.1.0
       get-package-type: 0.1.0
-      js-yaml: 4.3.2
+      js-yaml: 4.3.3
       resolve-from: 5.0.0
 
   '@istanbuljs/schema@0.1.6': {}
@@ -22835,7 +22835,7 @@ snapshots:
       sirv: 3.0.2
       tinyrainbow: 3.2.1
       vitest: 4.1.12(@types/node@24.19.4)(@vitest/browser-playwright@4.1.12)(jsdom@31.0.0(@noble/hashes@1.8.0))(vite@8.4.2(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.97.3)(terser@5.51.4)(yaml@2.8.3))
-      ws: 8.23.1
+      ws: 8.23.4
     transitivePeerDependencies:
       - bufferutil
       - msw
@@ -25470,7 +25470,7 @@ snapshots:
     dependencies:
       env-paths: 2.2.1
       import-fresh: 3.3.1
-      js-yaml: 4.3.2
+      js-yaml: 4.3.3
       parse-json: 5.2.0
     optionalDependencies:
       typescript: 6.0.3
@@ -25958,7 +25958,7 @@ snapshots:
       '@socket.io/component-emitter': 3.1.2
       debug: 4.4.3(supports-color@10.2.2)
       engine.io-parser: 5.2.3
-      ws: 8.23.1
+      ws: 8.23.4
       xmlhttprequest-ssl: 2.1.2
     transitivePeerDependencies:
       - bufferutil
@@ -27806,7 +27806,7 @@ snapshots:
 
   js-tokens@4.0.0: {}
 
-  js-yaml@4.3.2:
+  js-yaml@4.3.3:
     dependencies:
       argparse: 2.0.1
 
@@ -28031,7 +28031,7 @@ snapshots:
       chokidar: 4.0.3
       livereload-js: 4.0.3
       opts: 2.0.2
-      ws: 8.23.1
+      ws: 8.23.4
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -28955,9 +28955,9 @@ snapshots:
       powershell-utils: 0.2.1
       wsl-utils: 1.0.1
 
-  openai@5.3.0(ws@8.23.1):
+  openai@5.3.0(ws@8.23.4):
     optionalDependencies:
-      ws: 8.23.1
+      ws: 8.23.4
 
   opencollective-postinstall@2.0.3: {}
 
@@ -30808,7 +30808,7 @@ snapshots:
       recast: 0.23.21
       semver: 7.8.6
       use-sync-external-store: 1.7.0(react@19.3.0)
-      ws: 8.23.1
+      ws: 8.23.4
     optionalDependencies:
       '@types/react': 19.3.3
       prettier: 3.10.2
@@ -30835,7 +30835,7 @@ snapshots:
       recast: 0.23.21
       semver: 7.8.6
       use-sync-external-store: 1.7.0(react@19.3.0)
-      ws: 8.23.1
+      ws: 8.23.4
     optionalDependencies:
       '@types/react': 19.3.3
       prettier: wp-prettier@3.9.6
@@ -31759,7 +31759,7 @@ snapshots:
       schema-utils: 4.8.7(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.114.1)
     optionalDependencies:
       webpack: 5.114.1(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
-      ws: 8.23.1
+      ws: 8.23.4
     transitivePeerDependencies:
       - bufferutil
       - supports-color
@@ -31775,7 +31775,7 @@ snapshots:
       schema-utils: 4.8.7(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.114.1)
     optionalDependencies:
       webpack: 5.114.1(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
-      ws: 8.23.1
+      ws: 8.23.4
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -31808,7 +31808,7 @@ snapshots:
       serve-index: 1.9.2(supports-color@10.2.2)
       tinyglobby: 0.2.17
       webpack-dev-middleware: 8.6.3(supports-color@10.2.2)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.114.1)
-      ws: 8.23.1
+      ws: 8.23.4
     optionalDependencies:
       webpack: 5.114.1(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(supports-color@10.2.2)(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(supports-color@10.2.2)(webpack-dev-server@6.1.0)(webpack@5.114.1)
@@ -31842,7 +31842,7 @@ snapshots:
       serve-index: 1.9.2(supports-color@10.2.2)
       tinyglobby: 0.2.17
       webpack-dev-middleware: 8.6.3(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)(webpack@5.114.1)
-      ws: 8.23.1
+      ws: 8.23.4
     optionalDependencies:
       webpack: 5.114.1(clean-css@5.3.3)(cssnano@7.1.9(postcss@8.5.23))(csso@5.0.5)(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.23)(sharp@0.35.5(@types/node@24.19.4))(svgo@4.1.0)(webpack-cli@7.2.1)(webpack-dev-server@6.1.0)
       webpack-cli: 7.2.1(js-yaml@5.4.1)(json5@2.2.3)(webpack-dev-server@6.1.0)(webpack@5.114.1)
@@ -32085,7 +32085,7 @@ snapshots:
     dependencies:
       signal-exit: 4.1.0
 
-  ws@8.23.1: {}
+  ws@8.23.4: {}
 
   wsl-utils@0.1.0:
     dependencies:
