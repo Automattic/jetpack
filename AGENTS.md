@@ -60,6 +60,20 @@ Use `jp generate` to create new projects:
 - **JS Packages**: `jp generate js-package --name my-js-package`
 - **GitHub Actions**: `jp generate github-action --name my-action`
 
+## Use Existing Scripts
+
+Deterministic results are best when possible. If a script or `jp` command does the job, use it; don't reproduce its steps by hand. Check `tools/` and `jp --help` first, and read a script's usage before running it.
+
+| Task | Use |
+| --- | --- |
+| Release a plugin | `tools/release-plugin.sh <plugin> [<version>]` |
+| Release from an existing release branch | `tools/release-plugin.sh -R <plugin> <version>` |
+| Fix project versions and intra-monorepo dependencies | `tools/fixup-project-versions.sh` |
+| Change a project's version | `tools/project-version.sh -u <version> <slug>` |
+| Check for missing changelog entries | `tools/check-changelogger-use.php --maybe-merge origin/trunk HEAD` |
+
+`release-plugin.sh` is interactive, pushes branches, and opens PRs. Give the developer the command to run; never run it, or the deploy, stable-tag, or revert scripts, unasked.
+
 ## Coding Conventions
 
 Detailed guidelines are in `docs/coding-guidelines.md`.
