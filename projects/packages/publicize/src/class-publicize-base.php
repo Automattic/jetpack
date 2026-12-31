@@ -12,8 +12,6 @@ namespace Automattic\Jetpack\Publicize;
 use Automattic\Jetpack\Connection\Client;
 use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Paths;
-use Automattic\Jetpack\Redirect;
-use Automattic\Jetpack\Status;
 use WP_Error;
 use WP_Post;
 
@@ -2168,16 +2166,6 @@ abstract class Publicize_Base {
 }
 
 // phpcs:disable Universal.Files.SeparateFunctionsFromOO.Mixed -- TODO: Move these functions to some other file.
-
-/**
- * Get Calypso URL for Publicize connections.
- *
- * @return string
- */
-function publicize_calypso_url() {
-	_deprecated_function( __METHOD__, '0.2.0', 'Publicize::publicize_connections_url' );
-	return Redirect::get_url( 'calypso-marketing-connections', array( 'site' => ( new Status() )->get_site_suffix() ) );
-}
 
 /**
  * Adds support for the post-thumbnails feature, regardless of underlying theme support.
