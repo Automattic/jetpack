@@ -5,7 +5,6 @@ import analytics from '@automattic/jetpack-analytics';
 import { getScriptData } from '@automattic/jetpack-script-data';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { speak } from '@wordpress/a11y';
 import apiFetch from '@wordpress/api-fetch';
 /**
  * Internal dependencies
@@ -29,7 +28,6 @@ jest.mock(
 	'@wordpress/route',
 	() => jest.requireActual( '../../../../../../tests/js/route-test-utils' ).mockWordPressRoute
 );
-jest.mock( '@wordpress/a11y', () => ( { speak: jest.fn() } ) );
 jest.mock( '@wordpress/api-fetch', () => jest.fn() );
 jest.mock( '../reload-page' );
 
@@ -148,12 +146,12 @@ describe( 'stats-options-menu Turn off AI tab', () => {
 		jest.mocked( apiFetch ).mockResolvedValue( {} );
 		await confirmTurnOff();
 
+		const dialog = screen.getByRole( 'dialog', { name: 'Turn off the AI tab?' } );
 		await expect(
-			screen.findByText( "We couldn't turn it off. Please try again." )
+			within( dialog ).findByText( "We couldn't turn it off. Please try again." )
 		).resolves.toBeInTheDocument();
-		expect( speak ).toHaveBeenCalledWith(
-			"We couldn't turn it off. Please try again.",
-			'assertive'
+		expect( document.getElementById( 'a11y-speak-assertive' ) ).toHaveTextContent(
+			"We couldn't turn it off. Please try again."
 		);
 		expect( screen.getByRole( 'button', { name: 'Turn it off' } ) ).toBeEnabled();
 		expect( reloadPage ).not.toHaveBeenCalled();
