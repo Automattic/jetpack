@@ -1,0 +1,4 @@
+Significance: patch
+Type: enhancement
+
+Subscriptions: Let a page hold the subscribe pop-up and overlay for one page view, so they never open on top of another subscribe prompt.
