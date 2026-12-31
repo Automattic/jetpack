@@ -9,6 +9,8 @@ if ( ! function_exists( 'wc_get_page_id' ) ) {
 	/**
 	 * Gets the ID of a WooCommerce page.
 	 *
+	 * @phan-suppress PhanRedefineFunction -- Phan also loads WooCommerce's own stubs.
+	 *
 	 * @param string $page Page slug, such as 'shop'.
 	 * @return int Page ID, or -1 if not set.
 	 */
@@ -22,6 +24,8 @@ if ( ! function_exists( 'wc_get_page_id' ) ) {
 if ( ! function_exists( 'is_shop' ) ) {
 	/**
 	 * Whether the shop is being viewed.
+	 *
+	 * @phan-suppress PhanRedefineFunction -- Phan also loads WooCommerce's own stubs.
 	 *
 	 * @return bool
 	 */
