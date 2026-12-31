@@ -41,7 +41,6 @@ use Automattic\Jetpack\SEO\Initializer as Jetpack_SEO_Initializer;
 use Automattic\Jetpack\SEO\Seo_Tools as Jetpack_SEO_Tools;
 use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Status\Host;
-use Automattic\Jetpack\Status\Visitor;
 use Automattic\Jetpack\Sync\Actions as Sync_Actions;
 use Automattic\Jetpack\Sync\Health;
 use Automattic\Jetpack\Sync\Sender;
@@ -1968,21 +1967,6 @@ class Jetpack {
 			return self::get_connected_user_email( $master_user_id );
 		}
 		return '';
-	}
-
-	/**
-	 * Gets current user IP address.
-	 *
-	 * @param  bool $check_all_headers Check all headers? Default is `false`.
-	 *
-	 * @deprecated Jetpack 10.6
-	 *
-	 * @return string                  Current user IP address.
-	 */
-	public static function current_user_ip( $check_all_headers = false ) {
-		_deprecated_function( __METHOD__, 'jetpack-10.6', 'Automattic\\Jetpack\\Status\\Visitor::get_ip' );
-
-		return ( new Visitor() )->get_ip( $check_all_headers );
 	}
 
 	/**
