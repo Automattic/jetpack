@@ -634,6 +634,27 @@ class Jetpack_Subscriptions {
 	}
 
 	/**
+	 * Whether the browser marked the current request as coming from another site.
+	 *
+	 * Requests with neither header are not treated as cross-site.
+	 *
+	 * @return bool
+	 */
+	private static function is_cross_site_request() {
+		if ( isset( $_SERVER['HTTP_SEC_FETCH_SITE'] ) ) {
+			return ! in_array( sanitize_text_field( wp_unslash( $_SERVER['HTTP_SEC_FETCH_SITE'] ) ), array( 'same-origin', 'none' ), true );
+		}
+
+		if ( isset( $_SERVER['HTTP_ORIGIN'] ) ) {
+			$origin_host = wp_parse_url( sanitize_text_field( wp_unslash( $_SERVER['HTTP_ORIGIN'] ) ), PHP_URL_HOST );
+			$site_hosts  = array( wp_parse_url( home_url(), PHP_URL_HOST ), wp_parse_url( site_url(), PHP_URL_HOST ) );
+			return ! in_array( $origin_host, $site_hosts, true );
+		}
+
+		return false;
+	}
+
+	/**
 	 * Jetpack_Subscriptions::widget_submit()
 	 *
 	 * When a user submits their email via the blog subscription widget, check the details and call the subsribe() method.
@@ -649,6 +670,10 @@ class Jetpack_Subscriptions {
 
 		// A one-click yes from the comment prompt carries no address. Require POST so a link click can't subscribe a signed-in reader.
 		if ( empty( $email ) && 'jetpack-comments-modal' === $source && isset( $_SERVER['REQUEST_METHOD'] ) && 'POST' === $_SERVER['REQUEST_METHOD'] ) {
+			if ( self::is_cross_site_request() ) {
+				return false;
+			}
+
 			$user  = wp_get_current_user();
 			$email = $user->exists() ? $user->user_email : '';
 
