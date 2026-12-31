@@ -163,8 +163,8 @@ function filter_get_download_url( $url, $file_id ) {
  *
  *   1 - Missing or unrecognized token_version.
  *   2 - Token signature did not verify.
- *   3 - Legacy nonce did not verify.
- *   4 - No token and no legacy nonce supplied.
+ *   3 - Legacy nonce did not verify (unused).
+ *   4 - No token supplied.
  *
  * @since 16.0
  *
@@ -189,11 +189,10 @@ function invalid_download_link( $code ) {
 /**
  * Authorize a download request and return the requested file ID.
  *
- * Holds the security-critical gate (capability check, then either the current signed-token
- * scheme or the legacy nonce fallback). Terminates the request via wp_die() on any failure and
- * only returns when the caller is allowed to download the file. Kept separate from the
- * file-serving logic in handle_file_download() so each branch is unit-testable without the
- * headers/exit of the serving path.
+ * Holds the security-critical gate (capability check, then the signed token). Terminates the
+ * request via wp_die() on any failure and only returns when the caller is allowed to download
+ * the file. Kept separate from the file-serving logic in handle_file_download() so each branch
+ * is unit-testable without the headers/exit of the serving path.
  *
  * @since 16.0
  *
@@ -204,6 +203,7 @@ function authorize_file_download() {
 		wp_die( esc_html__( 'Sorry, you are not allowed to access this page.', 'jetpack' ), '', array( 'response' => 403 ) );
 	}
 
+	// phpcs:disable WordPress.Security.NonceVerification.Recommended -- The signed token is verified below instead of a nonce.
 	$file_id = isset( $_GET['file_id'] ) ? absint( wp_unslash( $_GET['file_id'] ) ) : 0;
 
 	if ( ! $file_id ) {
@@ -232,21 +232,10 @@ function authorize_file_download() {
 		if ( ! verify_download_token( $file_id, $expires, $token, DOWNLOAD_TOKEN_VERSION ) ) {
 			invalid_download_link( 2 );
 		}
-	} elseif ( isset( $_GET['_wpnonce'] ) ) {
-		/*
-		 * Backward compatibility for legacy per-file nonce links that may still be circulating
-		 * in already-sent emails. WordPress nonces are only valid for ~24h, so these links
-		 * expire on their own shortly after the signed-token scheme ships.
-		 *
-		 * @todo Remove this legacy nonce fallback in Jetpack 16.3 or later; links signed under
-		 *       the old scheme self-expire within ~24h of the signed-token scheme shipping.
-		 */
-		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'jetpack_unauth_file_download_nonce_' . $file_id ) ) {
-			invalid_download_link( 3 );
-		}
 	} else {
 		invalid_download_link( 4 );
 	}
+	// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
 	return $file_id;
 }

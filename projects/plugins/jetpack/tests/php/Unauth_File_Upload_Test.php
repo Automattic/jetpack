@@ -345,35 +345,7 @@ class Unauth_File_Upload_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A legacy link with a valid nonce is accepted.
-	 */
-	public function test_authorize_accepts_valid_legacy_nonce() {
-		$file_id = 42;
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
-
-		$_GET = array(
-			'file_id'  => (string) $file_id,
-			'_wpnonce' => wp_create_nonce( 'jetpack_unauth_file_download_nonce_' . $file_id ),
-		);
-
-		$this->assertSame( $file_id, \Automattic\Jetpack\UnauthFileUpload\authorize_file_download() );
-	}
-
-	/**
-	 * A legacy link with a bad nonce is rejected with code 3.
-	 */
-	public function test_authorize_rejects_bad_legacy_nonce() {
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
-		$_GET = array(
-			'file_id'  => '42',
-			'_wpnonce' => 'not-a-real-nonce',
-		);
-
-		$this->assertStringContainsString( '(3)', $this->authorize_and_catch_die( 42 ) );
-	}
-
-	/**
-	 * A request with neither a token nor a nonce is rejected with code 4.
+	 * A request without a token is rejected with code 4.
 	 */
 	public function test_authorize_rejects_missing_credentials() {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
