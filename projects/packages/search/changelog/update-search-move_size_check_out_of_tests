@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Tooling: Move size-limit check from tests to build.
