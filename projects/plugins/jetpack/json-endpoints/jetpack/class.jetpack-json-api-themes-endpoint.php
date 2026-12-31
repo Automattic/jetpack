@@ -180,22 +180,6 @@ abstract class Jetpack_JSON_API_Themes_Endpoint extends Jetpack_JSON_API_Endpoin
 	}
 
 	/**
-	 * Checks the query_args our collection endpoint was passed to ensure that it's in the proper bounds.
-	 *
-	 * @return bool|WP_Error a WP_Error object if the args are out of bounds, true if things are good.
-	 */
-	protected function check_query_args() {
-		$args = $this->query_args();
-		if ( $args['offset'] < 0 ) {
-			return new WP_Error( 'invalid_offset', __( 'Offset must be greater than or equal to 0.', 'jetpack' ), 400 );
-		}
-		if ( $args['limit'] < 0 ) {
-			return new WP_Error( 'invalid_limit', __( 'Limit must be greater than or equal to 0.', 'jetpack' ), 400 );
-		}
-		return true;
-	}
-
-	/**
 	 * Format a list of themes for public display, using the supplied offset and limit args
 	 *
 	 * @uses   WPCOM_JSON_API_Endpoint::query_args()
