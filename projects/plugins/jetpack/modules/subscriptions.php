@@ -644,7 +644,27 @@ class Jetpack_Subscriptions {
 			return false;
 		}
 
-		if ( empty( $_REQUEST['email'] ) || ! is_string( $_REQUEST['email'] ) ) {
+		$source = isset( $_REQUEST['sub-type'] ) && 'jetpack-comments-modal' === $_REQUEST['sub-type'] ? 'jetpack-comments-modal' : 'widget';
+		$email  = isset( $_REQUEST['email'] ) ? wp_unslash( $_REQUEST['email'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated inside self::subscribe().
+
+		// A one-click yes from the comment prompt carries no address. Require POST so a link click can't subscribe a signed-in reader.
+		if ( empty( $email ) && 'jetpack-comments-modal' === $source && isset( $_SERVER['REQUEST_METHOD'] ) && 'POST' === $_SERVER['REQUEST_METHOD'] ) {
+			$user  = wp_get_current_user();
+			$email = $user->exists() ? $user->user_email : '';
+
+			/**
+			 * Filters the address used for a comment prompt signup that posted none, such as a WordPress.com reader.
+			 *
+			 * @module subscriptions
+			 *
+			 * @since $$next-version$$
+			 *
+			 * @param string $email Address to subscribe. Defaults to the signed-in user's email, or an empty string.
+			 */
+			$email = apply_filters( 'jetpack_subscriptions_comments_modal_email', $email );
+		}
+
+		if ( empty( $email ) || ! is_string( $email ) ) {
 			return false;
 		}
 
@@ -657,11 +677,11 @@ class Jetpack_Subscriptions {
 		}
 
 		$subscribe = self::subscribe(
-			isset( $_REQUEST['email'] ) ? wp_unslash( $_REQUEST['email'] ) : null, // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Validated inside self::subscribe().
+			$email,
 			0,
 			false,
 			array(
-				'source'         => 'widget',
+				'source'         => $source,
 				'widget-in-use'  => is_active_widget( false, false, 'blog_subscription', true ) ? 'yes' : 'no',
 				'comment_status' => '',
 				'server_data'    => jetpack_subscriptions_cherry_pick_server_data(),
@@ -720,6 +740,20 @@ class Jetpack_Subscriptions {
 		 */
 		do_action( 'jetpack_subscriptions_form_submission', $result );
 
+		if ( in_array( $result, array( 'success', 'pending', 'already' ), true ) ) {
+			/**
+			 * Fires when a reader is subscribed, or already was, through the widget form handler.
+			 *
+			 * @module subscriptions
+			 *
+			 * @since $$next-version$$
+			 *
+			 * @param string $result Result of the signup: success, pending or already.
+			 * @param string $source Signup source: widget or jetpack-comments-modal.
+			 */
+			do_action( 'jetpack_comments_reader_subscribed', $result, $source );
+		}
+
 		wp_safe_redirect( "$redirect#$redirect_fragment" );
 		exit( 0 );
 	}
@@ -777,7 +811,9 @@ class Jetpack_Subscriptions {
 			$str .= '</p>';
 		}
 
-		if ( 1 === (int) get_option( 'stb_enabled', 1 ) ) {
+		require_once __DIR__ . '/memberships/class-jetpack-memberships.php';
+
+		if ( 1 === (int) get_option( 'stb_enabled', 1 ) && ! Jetpack_Memberships::is_current_user_subscribed() && ! Jetpack_Memberships::user_is_pending_subscriber() ) {
 			// Subscribe to blog checkbox.
 			$str          .= '<p class="comment-subscription-form"><input type="checkbox" name="subscribe_blog" id="subscribe_blog" value="subscribe" style="width: auto; -moz-appearance: checkbox; -webkit-appearance: checkbox;"' . $blog_checked . ' /> ';
 			$blog_sub_text = __( 'Notify me of new posts by email.', 'jetpack' );
@@ -1137,6 +1173,7 @@ require __DIR__ . '/subscriptions/subscribe-overlay/class-jetpack-subscribe-over
 require __DIR__ . '/subscriptions/subscribe-floating-button/class-jetpack-subscribe-floating-button.php';
 require __DIR__ . '/subscriptions/newsletter-widget/class-jetpack-newsletter-dashboard-widget.php';
 require_once __DIR__ . '/subscriptions/email-design-editor/class-jetpack-email-design-editor.php';
+require_once __DIR__ . '/subscriptions/class-comment-subscribe-prompt.php';
 
 require_once __DIR__ . '/subscriptions/abilities/class-newsletter-abilities.php';
 \Automattic\Jetpack\Plugin\Abilities\Newsletter_Abilities::init();

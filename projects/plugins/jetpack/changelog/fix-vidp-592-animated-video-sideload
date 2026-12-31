@@ -1,0 +1,5 @@
+Significance: patch
+Type: bugfix
+
+VideoPress: Fix animated GIF uploads failing in the block editor on WordPress 7.1.
+

@@ -109,8 +109,9 @@ export function getEmailsFields(): Field< StatsEmailSummaryItem >[] {
 		{
 			id: 'opens',
 			label: __( 'Opens', 'jetpack-premium-analytics-pkg' ),
-			getValue: ( { item } ) => item.opens,
-			render: ( { item } ) => <>{ formatNumber( item.opens ) }</>,
+			getValue: ( { item } ) => ( item.tracking_disabled ? undefined : item.opens ),
+			sort: compareOptionalNumbers,
+			render: ( { item } ) => <>{ item.tracking_disabled ? '—' : formatNumber( item.opens ) }</>,
 		},
 		{
 			id: 'opens_rate',
@@ -124,8 +125,9 @@ export function getEmailsFields(): Field< StatsEmailSummaryItem >[] {
 		{
 			id: 'clicks',
 			label: __( 'Clicks', 'jetpack-premium-analytics-pkg' ),
-			getValue: ( { item } ) => item.clicks,
-			render: ( { item } ) => <>{ formatNumber( item.clicks ) }</>,
+			getValue: ( { item } ) => ( item.tracking_disabled ? undefined : item.clicks ),
+			sort: compareOptionalNumbers,
+			render: ( { item } ) => <>{ item.tracking_disabled ? '—' : formatNumber( item.clicks ) }</>,
 		},
 		{
 			id: 'clicks_rate',
