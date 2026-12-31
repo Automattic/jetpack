@@ -538,6 +538,12 @@ class Comment_Form {
 				Identity::settings()
 			);
 
+			// Left out rather than null, so the page sees undefined.
+			$prompt = Subscribe_Prompt::settings( get_post() );
+			if ( null !== $prompt ) {
+				$settings['subscribePrompt'] = $prompt;
+			}
+
 			// The nonce is added by script, so a bot posting the form's fields has none. Inline and ES5, so
 			// a reader whose bundle never runs gets it too, and the plain form once the page has loaded.
 			// Added again on DOMContentLoaded, for an optimizer that moves this script above the form.

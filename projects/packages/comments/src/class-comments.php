@@ -55,5 +55,6 @@ class Comments {
 		Block_Editor::init();
 		Embeds::init();
 		Tracks::init();
+		Subscribe_Prompt::init();
 	}
 }
