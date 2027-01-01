@@ -1,0 +1,4 @@
+Significance: major
+Type: removed
+
+Brute Force Protection: Remove the deprecated `ip_is_whitelisted()` and `is_current_ip_whitelisted()` methods.
