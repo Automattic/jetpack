@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Star Rating block: Set the rating when Space is pressed on a focused star in the editor.
