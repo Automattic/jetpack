@@ -56,16 +56,22 @@ if ( ! function_exists( 'wpme_dec2sixtwo' ) ) {
  * @return string
  */
 function wpme_get_shortlink( $id = 0, $context = 'post', $allow_slugs = true ) {
-	global $wp_query;
-
 	$blog_id = Jetpack_Options::get_option( 'id' );
 
 	if ( 'query' === $context ) {
-		if ( is_singular() ) {
-			$id      = $wp_query->get_queried_object_id();
-			$context = 'post';
-		} elseif ( is_front_page() ) {
+		$use_blog_link = is_front_page();
+		if ( $use_blog_link && is_singular() ) {
+			// A translated front page can have its own permalink, such as /fr/.
+			$permalink     = get_permalink( get_queried_object_id() );
+			$use_blog_link = untrailingslashit( $permalink ) === untrailingslashit( home_url( '/' ) );
+		}
+
+		if ( $use_blog_link ) {
+			$id      = $blog_id;
 			$context = 'blog';
+		} elseif ( is_singular() ) {
+			$id      = get_queried_object_id();
+			$context = 'post';
 		} else {
 			return '';
 		}
