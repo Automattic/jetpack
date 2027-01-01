@@ -1145,7 +1145,7 @@ if ( ! class_exists( __NAMESPACE__ . '\Nova_Restaurant' ) ) {
 
 					if ( $term instanceof \WP_Term ) {
 						echo esc_html( sanitize_term_field( 'name', $term_name, (int) $term_id, self::MENU_TAX, 'display' ) );
-						edit_term_link( __( 'edit', 'jetpack-classic-theme-helper' ), '<span class="edit-nova-section"><span class="dashicon dashicon-edit"></span>', '</span>', $term );
+						edit_term_link( __( 'edit', 'jetpack-classic-theme-helper' ), '<span class="edit-nova-section"><span class="dashicon dashicon-edit" aria-hidden="true"></span>', '</span>', $term );
 
 					} else {
 						esc_html_e( 'Uncategorized', 'jetpack-classic-theme-helper' );
@@ -1355,7 +1355,7 @@ if ( ! class_exists( __NAMESPACE__ . '\Nova_Restaurant' ) ) {
 					</tbody>
 					<tfoot>
 						<tr>
-							<th><a class="button button-secondary nova-new-row"><span class="dashicon dashicon-plus"></span> <?php esc_html_e( 'New Row', 'jetpack-classic-theme-helper' ); ?></a></th>
+							<th><a class="button button-secondary nova-new-row"><span class="dashicon dashicon-plus" aria-hidden="true"></span> <?php esc_html_e( 'New Row', 'jetpack-classic-theme-helper' ); ?></a></th>
 							<th class="nova-price"></th>
 							<th></th>
 							<th></th>

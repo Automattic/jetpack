@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+SSO: Hide the decorative icon in the WordPress.com log in button from screen readers.

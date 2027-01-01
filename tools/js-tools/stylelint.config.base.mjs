@@ -70,6 +70,8 @@ const baseConfig = {
 		// Disabled due to widespread inconsistent patterns throughout that would require coordinated changes across CSS, JS, and PHP across multiple repos.
 		'selector-id-pattern': null,
 
+		'scss/declaration-property-value-no-unknown': true,
+
 		'selector-pseudo-class-no-unknown': [
 			true,
 			{

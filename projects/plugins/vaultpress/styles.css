@@ -587,13 +587,6 @@ Helpers
 	background: none;
 }
 
-@media only screen and (-moz-min-device-pixel-ratio: 1.5), only screen and (-o-min-device-pixel-ratio: 3, "/", 2), only screen and (-webkit-min-device-pixel-ratio: 1.5) {
-
-	#no-access-credentials::before {
-		background-image: url(images/dashboard-icon-sprite-2x.png) no-repeat;
-	}
-}
-
 /* --- Toolbar --- */
 #wpadminbar #wp-admin-bar-vp-notice a {
 	position: relative;

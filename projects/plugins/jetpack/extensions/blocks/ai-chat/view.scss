@@ -31,6 +31,7 @@
 			flex: auto;
 			flex-grow: 1;
 			text-wrap: nowrap;
+			// stylelint-disable-next-line scss/declaration-property-value-no-unknown -- Firefox accepts `-moz-pre-space`.
 			white-space: -moz-pre-space;
 			margin-left: 10px;
 			height: 53px;

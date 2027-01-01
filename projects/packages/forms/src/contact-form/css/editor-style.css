@@ -221,7 +221,6 @@ input[type="checkbox"]:checked::before {
 	line-height: 1;
 	-webkit-font-smoothing: antialiased;
 	-moz-osx-font-smoothing: grayscale;
-	speak: none;
 	color: #00aadc;
 }
 
