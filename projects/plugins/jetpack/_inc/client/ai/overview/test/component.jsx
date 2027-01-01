@@ -601,7 +601,7 @@ describe( 'AiOverview', () => {
 		}
 	} );
 
-	test( 'connect: WordPress.com sites go straight to each agent’s directory', async () => {
+	test( 'connect: WordPress.com buttons go through the redirect service', async () => {
 		window.jetpackAiSettings.isSelfHosted = false;
 		apiFetch.mockResolvedValueOnce( freePayload() );
 
@@ -610,11 +610,13 @@ describe( 'AiOverview', () => {
 
 		expect( screen.getByRole( 'link', { name: /Connect Claude/ } ) ).toHaveAttribute(
 			'href',
-			'https://claude.ai/directory/wordpress-com'
+			expect.stringMatching( 'source=jetpack-ai-hub-overview-quick-start-claude(&|$)' )
 		);
 		expect( screen.getByRole( 'link', { name: /Connect ChatGPT/ } ) ).toHaveAttribute(
 			'href',
-			'https://chatgpt.com/plugins/wordpress-com?open_in_app'
+			expect.stringMatching(
+				'source=jetpack-ai-hub-overview-quick-start-chatgpt&query=open_in_app(&|$)'
+			)
 		);
 	} );
 

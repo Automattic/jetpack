@@ -36,20 +36,20 @@ describe( 'ConnectAgentsActions', () => {
 	} );
 
 	test.each( [
-		[ 'Claude', 'https://claude.ai/directory/wordpress-com' ],
-		[ 'ChatGPT', 'https://chatgpt.com/plugins/wordpress-com?open_in_app' ],
-	] )( 'Connect %s opens its directory listing in a new tab, and says so', ( name, href ) => {
+		[ 'Claude', 'source=jetpack-ai-hub-overview-quick-start-claude(&|$)' ],
+		[ 'ChatGPT', 'source=jetpack-ai-hub-overview-quick-start-chatgpt&query=open_in_app(&|$)' ],
+	] )( 'Connect %s opens its redirect in a new tab, and says so', ( name, href ) => {
 		renderCard();
 
 		const link = screen.getByRole( 'link', {
 			name: new RegExp( `^Connect ${ name }.*\\(opens in a new tab\\)` ),
 		} );
-		expect( link ).toHaveAttribute( 'href', href );
+		expect( link ).toHaveAttribute( 'href', expect.stringMatching( href ) );
 		expect( link ).toHaveAttribute( 'target', '_blank' );
 		expect( link ).toHaveAttribute( 'rel', 'noopener noreferrer' );
 	} );
 
-	test( 'a self-hosted site goes through the redirect service instead', () => {
+	test( 'a self-hosted site gets its own redirect', () => {
 		window.jetpackAiSettings.isSelfHosted = true;
 		renderCard();
 
