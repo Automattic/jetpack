@@ -94,19 +94,6 @@ class Jetpack_Widget_Authors extends WP_Widget {
 		$query_number = max( $instance['number'], 1 );
 
 		/**
-		 * Filter authors from the Widget Authors widget.
-		 *
-		 * @module widgets
-		 *
-		 * @deprecated 7.7.0 Use jetpack_widget_authors_params instead.
-		 *
-		 * @since 4.5.0
-		 *
-		 * @param array $default_excluded_authors Array of user ID's that will be excluded
-		 */
-		$excluded_authors = apply_filters( 'jetpack_widget_authors_exclude', array() );
-
-		/**
 		 * Filter the parameters of `get_users` call in the Widget Authors widget.
 		 *
 		 * See the following for `get_users` default arguments:
@@ -122,7 +109,7 @@ class Jetpack_Widget_Authors extends WP_Widget {
 			'jetpack_widget_authors_params',
 			array(
 				'capability' => array( 'edit_posts' ),
-				'exclude'    => (array) $excluded_authors,
+				'exclude'    => array(),
 			)
 		);
 

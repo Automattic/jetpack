@@ -41,7 +41,6 @@ use Automattic\Jetpack\SEO\Initializer as Jetpack_SEO_Initializer;
 use Automattic\Jetpack\SEO\Seo_Tools as Jetpack_SEO_Tools;
 use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Status\Host;
-use Automattic\Jetpack\Status\Visitor;
 use Automattic\Jetpack\Sync\Actions as Sync_Actions;
 use Automattic\Jetpack\Sync\Health;
 use Automattic\Jetpack\Sync\Sender;
@@ -143,24 +142,6 @@ class Jetpack {
 			array( 'jetpack-widget-visibility/widget-visibility.php', 'Jetpack Widget Visibility' ),
 			array( 'widget-visibility-without-jetpack/widget-visibility-without-jetpack.php', 'Widget Visibility Without Jetpack' ),
 		),
-	);
-
-	/**
-	 * Map of roles we care about, and their corresponding minimum capabilities.
-	 *
-	 * @deprecated 7.6 Use Automattic\Jetpack\Roles::$capability_translations instead.
-	 *
-	 * @access public
-	 * @static
-	 *
-	 * @var array
-	 */
-	public static $capability_translations = array(
-		'administrator' => 'manage_options',
-		'editor'        => 'edit_others_posts',
-		'author'        => 'publish_posts',
-		'contributor'   => 'edit_posts',
-		'subscriber'    => 'read',
 	);
 
 	/**
@@ -1986,21 +1967,6 @@ class Jetpack {
 			return self::get_connected_user_email( $master_user_id );
 		}
 		return '';
-	}
-
-	/**
-	 * Gets current user IP address.
-	 *
-	 * @param  bool $check_all_headers Check all headers? Default is `false`.
-	 *
-	 * @deprecated Jetpack 10.6
-	 *
-	 * @return string                  Current user IP address.
-	 */
-	public static function current_user_ip( $check_all_headers = false ) {
-		_deprecated_function( __METHOD__, 'jetpack-10.6', 'Automattic\\Jetpack\\Status\\Visitor::get_ip' );
-
-		return ( new Visitor() )->get_ip( $check_all_headers );
 	}
 
 	/**
@@ -5791,224 +5757,67 @@ endif;
 	 */
 	public function deprecated_hooks() {
 		$filter_deprecated_list = array(
-			'jetpack_bail_on_shortcode'                    => array(
-				'replacement' => 'jetpack_shortcodes_to_include',
-				'version'     => 'jetpack-3.1.0',
-			),
-			'wpl_sharing_2014_1'                           => array(
-				'replacement' => null,
-				'version'     => 'jetpack-3.6.0',
-			),
-			'jetpack-tools-to-include'                     => array(
-				'replacement' => 'jetpack_tools_to_include',
-				'version'     => 'jetpack-3.9.0',
-			),
-			'jetpack_identity_crisis_options_to_check'     => array(
-				'replacement' => null,
-				'version'     => 'jetpack-4.0.0',
-			),
-			'update_option_jetpack_single_user_site'       => array(
-				'replacement' => null,
-				'version'     => 'jetpack-4.3.0',
-			),
-			'audio_player_default_colors'                  => array(
-				'replacement' => null,
-				'version'     => 'jetpack-4.3.0',
-			),
-			'add_option_jetpack_featured_images_enabled'   => array(
-				'replacement' => null,
-				'version'     => 'jetpack-4.3.0',
-			),
-			'add_option_jetpack_update_details'            => array(
-				'replacement' => null,
-				'version'     => 'jetpack-4.3.0',
-			),
-			'add_option_jetpack_updates'                   => array(
-				'replacement' => null,
-				'version'     => 'jetpack-4.3.0',
-			),
-			'add_option_jetpack_network_name'              => array(
-				'replacement' => null,
-				'version'     => 'jetpack-4.3.0',
-			),
-			'add_option_jetpack_network_allow_new_registrations' => array(
-				'replacement' => null,
-				'version'     => 'jetpack-4.3.0',
-			),
-			'add_option_jetpack_network_add_new_users'     => array(
-				'replacement' => null,
-				'version'     => 'jetpack-4.3.0',
-			),
-			'add_option_jetpack_network_site_upload_space' => array(
-				'replacement' => null,
-				'version'     => 'jetpack-4.3.0',
-			),
-			'add_option_jetpack_network_upload_file_types' => array(
-				'replacement' => null,
-				'version'     => 'jetpack-4.3.0',
-			),
-			'add_option_jetpack_network_enable_administration_menus' => array(
-				'replacement' => null,
-				'version'     => 'jetpack-4.3.0',
-			),
-			'add_option_jetpack_is_multi_site'             => array(
-				'replacement' => null,
-				'version'     => 'jetpack-4.3.0',
-			),
-			'add_option_jetpack_is_main_network'           => array(
-				'replacement' => null,
-				'version'     => 'jetpack-4.3.0',
-			),
-			'add_option_jetpack_main_network_site'         => array(
-				'replacement' => null,
-				'version'     => 'jetpack-4.3.0',
-			),
-			'jetpack_sync_all_registered_options'          => array(
-				'replacement' => null,
-				'version'     => 'jetpack-4.3.0',
-			),
-			'jetpack_has_identity_crisis'                  => array(
-				'replacement' => 'jetpack_sync_error_idc_validation',
-				'version'     => 'jetpack-4.4.0',
-			),
-			'jetpack_is_post_mailable'                     => array(
-				'replacement' => null,
-				'version'     => 'jetpack-4.4.0',
-			),
-			'jetpack_seo_site_host'                        => array(
-				'replacement' => null,
-				'version'     => 'jetpack-5.1.0',
-			),
-			'jetpack_installed_plugin'                     => array(
-				'replacement' => 'jetpack_plugin_installed',
-				'version'     => 'jetpack-6.0.0',
-			),
-			'jetpack_holiday_snow_option_name'             => array(
-				'replacement' => null,
-				'version'     => 'jetpack-6.0.0',
-			),
-			'jetpack_holiday_chance_of_snow'               => array(
-				'replacement' => null,
-				'version'     => 'jetpack-6.0.0',
-			),
-			'jetpack_holiday_snow_js_url'                  => array(
-				'replacement' => null,
-				'version'     => 'jetpack-6.0.0',
-			),
-			'jetpack_is_holiday_snow_season'               => array(
-				'replacement' => null,
-				'version'     => 'jetpack-6.0.0',
-			),
-			'jetpack_holiday_snow_option_updated'          => array(
-				'replacement' => null,
-				'version'     => 'jetpack-6.0.0',
-			),
-			'jetpack_holiday_snowing'                      => array(
-				'replacement' => null,
-				'version'     => 'jetpack-6.0.0',
-			),
-			'jetpack_sso_auth_cookie_expirtation'          => array(
-				'replacement' => 'jetpack_sso_auth_cookie_expiration',
-				'version'     => 'jetpack-6.1.0',
-			),
-			'jetpack_cache_plans'                          => array(
-				'replacement' => null,
-				'version'     => 'jetpack-6.1.0',
-			),
-			'jetpack_enable_site_verification'             => array(
-				'replacement' => null,
-				'version'     => 'jetpack-6.5.0',
-			),
-			'can_display_jetpack_manage_notice'            => array(
-				'replacement' => null,
-				'version'     => 'jetpack-7.3.0',
-			),
-			'atd_http_post_timeout'                        => array(
-				'replacement' => null,
-				'version'     => 'jetpack-7.3.0',
-			),
-			'atd_service_domain'                           => array(
-				'replacement' => null,
-				'version'     => 'jetpack-7.3.0',
-			),
-			'atd_load_scripts'                             => array(
-				'replacement' => null,
-				'version'     => 'jetpack-7.3.0',
-			),
-			'jetpack_widget_authors_exclude'               => array(
-				'replacement' => 'jetpack_widget_authors_params',
-				'version'     => 'jetpack-7.7.0',
-			),
-			// Removed in Jetpack 7.9.0.
-			'jetpack_pwa_manifest'                         => array(
-				'replacement' => null,
-				'version'     => 'jetpack-7.9.0',
-			),
-			'jetpack_pwa_background_color'                 => array(
-				'replacement' => null,
-				'version'     => 'jetpack-7.9.0',
-			),
-			'jetpack_check_mobile'                         => array(
+			'jetpack_check_mobile'                     => array(
 				'replacement' => null,
 				'version'     => 'jetpack-8.3.0',
 			),
-			'jetpack_mobile_stylesheet'                    => array(
+			'jetpack_mobile_stylesheet'                => array(
 				'replacement' => null,
 				'version'     => 'jetpack-8.3.0',
 			),
-			'jetpack_mobile_template'                      => array(
+			'jetpack_mobile_template'                  => array(
 				'replacement' => null,
 				'version'     => 'jetpack-8.3.0',
 			),
-			'jetpack_mobile_theme_menu'                    => array(
+			'jetpack_mobile_theme_menu'                => array(
 				'replacement' => null,
 				'version'     => 'jetpack-8.3.0',
 			),
-			'minileven_show_featured_images'               => array(
+			'minileven_show_featured_images'           => array(
 				'replacement' => null,
 				'version'     => 'jetpack-8.3.0',
 			),
-			'minileven_attachment_size'                    => array(
+			'minileven_attachment_size'                => array(
 				'replacement' => null,
 				'version'     => 'jetpack-8.3.0',
 			),
-			'instagram_cache_oembed_api_response_body'     => array(
+			'instagram_cache_oembed_api_response_body' => array(
 				'replacement' => null,
 				'version'     => 'jetpack-9.1.0',
 			),
-			'jetpack_can_make_outbound_https'              => array(
+			'jetpack_can_make_outbound_https'          => array(
 				'replacement' => null,
 				'version'     => 'jetpack-9.1.0',
 			),
-			'sharing_email_can_send'                       => array(
+			'sharing_email_can_send'                   => array(
 				'replacement' => null,
 				'version'     => 'jetpack-11.0.0',
 			),
-			'sharing_email_check'                          => array(
+			'sharing_email_check'                      => array(
 				'replacement' => null,
 				'version'     => 'jetpack-11.0.0',
 			),
-			'sharing_services_email'                       => array(
+			'sharing_services_email'                   => array(
 				'replacement' => null,
 				'version'     => 'jetpack-11.0.0',
 			),
-			'jetpack_dsp_promote_posts_enabled'            => array(
+			'jetpack_dsp_promote_posts_enabled'        => array(
 				'replacement' => null,
 				'version'     => 'jetpack-11.8.0',
 			),
-			'jetpack_are_blogging_prompts_enabled'         => array(
+			'jetpack_are_blogging_prompts_enabled'     => array(
 				'replacement' => null,
 				'version'     => 'jetpack-11.8.0',
 			),
-			'jetpack_subscriptions_modal_enabled'          => array(
+			'jetpack_subscriptions_modal_enabled'      => array(
 				'replacement' => null,
 				'version'     => 'jetpack-12.7.0',
 			),
-			'jetpack_pre_connection_prompt_helpers'        => array(
+			'jetpack_pre_connection_prompt_helpers'    => array(
 				'replacement' => null,
 				'version'     => 'jetpack-13.2.0',
 			),
-			'jetpack_contact_form_use_package'             => array(
+			'jetpack_contact_form_use_package'         => array(
 				'replacement' => null,
 				'version'     => 'jetpack-13.4.0',
 			),
@@ -6027,14 +5836,6 @@ endif;
 		}
 
 		$action_deprecated_list = array(
-			'jetpack_updated_theme'        => array(
-				'replacement' => 'jetpack_updated_themes',
-				'version'     => 'jetpack-6.2.0',
-			),
-			'atd_http_post_error'          => array(
-				'replacement' => null,
-				'version'     => 'jetpack-7.3.0',
-			),
 			'mobile_reject_mobile'         => array(
 				'replacement' => null,
 				'version'     => 'jetpack-8.3.0',

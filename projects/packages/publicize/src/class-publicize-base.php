@@ -12,8 +12,6 @@ namespace Automattic\Jetpack\Publicize;
 use Automattic\Jetpack\Connection\Client;
 use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Paths;
-use Automattic\Jetpack\Redirect;
-use Automattic\Jetpack\Status;
 use WP_Error;
 use WP_Post;
 
@@ -297,21 +295,6 @@ abstract class Publicize_Base {
 	 * @return array
 	 */
 	abstract public function get_services( $filter = 'all', $_blog_id = false, $_user_id = false );
-
-	/**
-	 * Whether the site has the feature flag enabled.
-	 *
-	 * @deprecated 0.69.1 Use Current_Plan::supports() directly instead.
-	 *
-	 * @todo Remove this method After March 2026.
-	 *
-	 * @param string $flag_name The feature flag to check. Will be prefixed with 'jetpack_social_has_' for the option.
-	 * @param string $feature_name The feature name to check for for the Current_Plan check, without the social- prefix.
-	 * @return bool
-	 */
-	public function has_feature_flag( $flag_name, $feature_name ): bool {
-		return Publicize_Script_Data::has_feature_flag( $feature_name );
-	}
 
 	/**
 	 * Does the given user have a connection to the service on the given blog?
@@ -2168,16 +2151,6 @@ abstract class Publicize_Base {
 }
 
 // phpcs:disable Universal.Files.SeparateFunctionsFromOO.Mixed -- TODO: Move these functions to some other file.
-
-/**
- * Get Calypso URL for Publicize connections.
- *
- * @return string
- */
-function publicize_calypso_url() {
-	_deprecated_function( __METHOD__, '0.2.0', 'Publicize::publicize_connections_url' );
-	return Redirect::get_url( 'calypso-marketing-connections', array( 'site' => ( new Status() )->get_site_suffix() ) );
-}
 
 /**
  * Adds support for the post-thumbnails feature, regardless of underlying theme support.

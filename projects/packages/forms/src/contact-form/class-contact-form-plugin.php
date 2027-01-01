@@ -4025,33 +4025,6 @@ class Contact_Form_Plugin {
 	}
 
 	/**
-	 * Get the names of all the form's fields
-	 *
-	 * @param array|int $posts the post we want the fields of.
-	 *
-	 * @return array     the array of fields
-	 *
-	 * @deprecated As this is no longer necessary as of the CSV export rewrite. - 2015-12-29
-	 */
-	protected function get_field_names( $posts ) {
-		$posts      = (array) $posts;
-		$all_fields = array();
-
-		foreach ( $posts as $post ) {
-			$fields = self::parse_fields_from_content( $post );
-
-			if ( isset( $fields['_feedback_all_fields'] ) ) {
-				$extra_fields = array_keys( $fields['_feedback_all_fields'] );
-				$all_fields   = array_merge( $all_fields, $extra_fields );
-			}
-		}
-
-		$all_fields = array_unique( $all_fields );
-
-		return $all_fields;
-	}
-
-	/**
 	 * Returns if the feedback post has JSON data
 	 *
 	 * @param int $post_id The feedback post ID to check.
@@ -4157,48 +4130,6 @@ class Contact_Form_Plugin {
 		}
 
 		return array();
-	}
-
-	/**
-	 * Creates a valid csv row from a post id
-	 *
-	 * @param int   $post_id The id of the post.
-	 * @param array $fields  An array containing the names of all the fields of the csv.
-	 *
-	 * @return String The csv row
-	 *
-	 * @deprecated This is no longer needed, as of the CSV export rewrite.
-	 */
-	protected static function make_csv_row_from_feedback( $post_id, $fields ) {
-		$content_fields = self::parse_fields_from_content( $post_id );
-		$all_fields     = array();
-
-		if ( isset( $content_fields['_feedback_all_fields'] ) ) {
-			$all_fields = $content_fields['_feedback_all_fields'];
-		}
-
-		// Overwrite the parsed content with the content we stored in post_meta in a better format.
-		$extra_fields = get_post_meta( $post_id, '_feedback_extra_fields', true );
-		foreach ( $extra_fields as $extra_field => $extra_value ) {
-			$all_fields[ $extra_field ] = $extra_value;
-		}
-
-		// The first element in all of the exports will be the subject
-		$row_items   = array();
-		$row_items[] = $content_fields['_feedback_subject'];
-
-		// Loop the fields array in order to fill the $row_items array correctly
-		foreach ( $fields as $field ) {
-			if ( $field === __( 'Contact Form', 'jetpack-forms' ) ) { // the first field will ever be the contact form, so we can continue
-				continue;
-			} elseif ( array_key_exists( $field, $all_fields ) ) {
-				$row_items[] = $all_fields[ $field ];
-			} else {
-				$row_items[] = '';
-			}
-		}
-
-		return $row_items;
 	}
 
 	/**

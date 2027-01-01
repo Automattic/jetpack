@@ -258,46 +258,6 @@ const OverviewSection = ( { isFreePlan, planInfo, sendPaidPlanToCart, isPlanJust
 	);
 };
 
-// TODO: Remove this if no longer needed.
-// Currently not called. Not removing yet, pending review of new CTA logic (which feels messy).
-// eslint-disable-next-line no-unused-vars
-const getUpgradeMessages = () => {
-	const upgradeMessages = {
-		records: {
-			description: __(
-				"You’re close to exceeding this plan's number of records.",
-				'jetpack-search-pkg'
-			),
-			cta: __(
-				'Upgrade now to increase your monthly records limit and to avoid interruption!',
-				'jetpack-search-pkg'
-			),
-		},
-		requests: {
-			description: __(
-				"You’re close to exceeding this plan's number of requests.",
-				'jetpack-search-pkg'
-			),
-			cta: __(
-				'Upgrade now to increase your monthly requests limit and to avoid interruption!',
-				'jetpack-search-pkg'
-			),
-		},
-		both: {
-			description: __(
-				'You’re close to exceeding the number of records and search requests available in the free plan.',
-				'jetpack-search-pkg'
-			),
-			cta: __(
-				'Upgrade now to increase your limits and to avoid interruption!',
-				'jetpack-search-pkg'
-			),
-		},
-	};
-
-	return upgradeMessages;
-};
-
 const UpgradeTrigger = ( { upgradeMessage, ctaCallback } ) => {
 	if ( ! upgradeMessage ) {
 		return null;

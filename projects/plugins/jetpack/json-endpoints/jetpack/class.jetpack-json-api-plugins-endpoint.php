@@ -1,6 +1,5 @@
 <?php // phpcs:ignore WordPress.Files.FileName.InvalidClassFileName
 
-use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Sync\Functions;
 
@@ -299,54 +298,6 @@ abstract class Jetpack_JSON_API_Plugins_Endpoint extends Jetpack_JSON_API_Endpoi
 	 */
 	protected function plugin_has_translations_autoupdates_enabled( $plugin_file ) {
 		return in_array( $plugin_file, Jetpack_Options::get_option( 'autoupdate_plugins_translations', array() ), true );
-	}
-
-	/**
-	 * Get file mod capabilities.
-	 */
-	protected function get_file_mod_capabilities() {
-		$reasons_can_not_autoupdate   = array();
-		$reasons_can_not_modify_files = array();
-
-		$has_file_system_write_access = Functions::file_system_write_access();
-		if ( ! $has_file_system_write_access ) {
-			$reasons_can_not_modify_files['has_no_file_system_write_access'] = __( 'The file permissions on this host prevent editing files.', 'jetpack' );
-		}
-
-		$disallow_file_mods = Constants::get_constant( 'DISALLOW_FILE_MODS' );
-		if ( $disallow_file_mods ) {
-			$reasons_can_not_modify_files['disallow_file_mods'] = __( 'File modifications are explicitly disabled by a site administrator.', 'jetpack' );
-		}
-
-		$automatic_updater_disabled = Constants::get_constant( 'AUTOMATIC_UPDATER_DISABLED' );
-		if ( $automatic_updater_disabled ) {
-			$reasons_can_not_autoupdate['automatic_updater_disabled'] = __( 'Any autoupdates are explicitly disabled by a site administrator.', 'jetpack' );
-		}
-
-		if ( is_multisite() ) {
-			// is it the main network ? is really is multi network
-			if ( Jetpack::is_multi_network() ) {
-				$reasons_can_not_modify_files['is_multi_network'] = __( 'Multi network install are not supported.', 'jetpack' );
-			}
-			// Is the site the main site here.
-			if ( ! is_main_site() ) {
-				$reasons_can_not_modify_files['is_sub_site'] = __( 'The site is not the main network site', 'jetpack' );
-			}
-		}
-
-		$file_mod_capabilities = array(
-			'modify_files'     => empty( $reasons_can_not_modify_files ), // install, remove, update
-			'autoupdate_files' => empty( $reasons_can_not_modify_files ) && empty( $reasons_can_not_autoupdate ), // enable autoupdates
-		);
-
-		if ( ! empty( $reasons_can_not_modify_files ) ) {
-			$file_mod_capabilities['reasons_modify_files_unavailable'] = $reasons_can_not_modify_files;
-		}
-
-		if ( ! $file_mod_capabilities['autoupdate_files'] ) {
-			$file_mod_capabilities['reasons_autoupdate_unavailable'] = array_merge( $reasons_can_not_autoupdate, $reasons_can_not_modify_files );
-		}
-		return $file_mod_capabilities;
 	}
 
 	/**

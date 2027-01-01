@@ -58,17 +58,6 @@ class Posts extends Module {
 	private static $deleted_posts_in_request = array();
 
 	/**
-	 * Import end.
-	 *
-	 * @access private
-	 *
-	 * @todo This appears to be unused - let's remove it.
-	 *
-	 * @var boolean
-	 */
-	private $import_end = false;
-
-	/**
 	 * Max bytes allowed for post_content => length.
 	 * Current Setting : 5MB.
 	 *

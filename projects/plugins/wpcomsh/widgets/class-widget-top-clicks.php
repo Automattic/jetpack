@@ -214,68 +214,6 @@ class Widget_Top_Clicks extends WP_Widget {
 
 		return "<a href='$url' target='_blank'>$text</a>";
 	}
-
-	/**
-	 * Determine if URL is presentable.
-	 *
-	 * @param string $url URL.
-	 *
-	 * @return bool
-	 */
-	protected function is_presentable_url( $url ) {
-		if ( empty( $url ) ) {
-			return false;
-		}
-
-		// ALL NON-URL REFERRERS ARE ALLOWED UNLESS ADDED HERE
-		if ( in_array(
-			$url,
-			array(
-				'internal',
-				'DOCUMENT_REFERRER',
-			),
-			true
-		) ) {
-			return false;
-		}
-		$parts = @ wp_parse_url( $url ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
-		if ( empty( $parts['host'] ) ) {
-			return true;
-		}
-
-		// ALL NON-HTTP REFERRERS FAIL
-		if ( $parts['scheme'] !== 'http' && $parts['scheme'] !== 'https' ) {
-			return false;
-		}
-
-		// ALL HOSTS ARE ALLOWED UNLESS ADDED HERE
-		if ( in_array(
-			$parts['host'],
-			array(
-				'redirect.ad-feeds.com',
-				'shots.snap.com',
-			),
-			true
-		) ) {
-			return false;
-		}
-
-		// Filter out wp-admin links
-		if ( str_starts_with( $parts['path'], '/wp-admin/' ) ) {
-			return false;
-		}
-
-		// Filter out clicks on abuse link
-		if ( false !== strpos( $url, 'wordpress.com/abuse' ) ) {
-			return false;
-		}
-
-		if ( wp_check_invalid_utf8( $url ) === '' ) {
-			return false;
-		}
-
-		return true;
-	}
 }
 
 /**

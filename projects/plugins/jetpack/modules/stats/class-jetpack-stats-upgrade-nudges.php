@@ -435,40 +435,6 @@ class Jetpack_Stats_Upgrade_Nudges {
 	}
 
 	/**
-	 * Prints the Scan item
-	 *
-	 * @since 10.1
-	 * @since 10.3 The scan nudge has been removed, but leaving this here in case we reverse course.
-	 *
-	 * @todo Remove this function is not used ~6 months.
-	 *
-	 * @return void
-	 */
-	private static function print_scan() {
-		$link       = self::get_product_description_link( 'scan' );
-		$learn_link = self::get_upgrade_link( 'stats-nudges-scan-learn' );
-		$text       = __( 'Stay ahead of security threats with automated scanning and one-click fixes.', 'jetpack' );
-		self::print_item( __( 'Scan', 'jetpack' ), $text, 'product-jetpack-scan.svg', $link, 'scan', $learn_link, true );
-	}
-
-	/**
-	 * Prints the Akismet item
-	 *
-	 * @since 10.1
-	 * @since 10.3 The anti-spam nudge has been removed, but leaving this here in case we reverse course.
-	 *
-	 * @todo Remove this function is not used ~6 months.
-	 *
-	 * @return void
-	 */
-	private static function print_akismet() {
-		$link       = self::get_product_description_link( 'akismet' );
-		$learn_link = self::get_upgrade_link( 'stats-nudges-akismet-learn' );
-		$text       = __( 'Automatically clear spam from comments and forms.', 'jetpack' );
-		self::print_item( __( 'Akismet Anti-spam', 'jetpack' ), $text, 'product-jetpack-anti-spam.svg', $link, 'akismet', $learn_link, true );
-	}
-
-	/**
 	 * Prints the Search item
 	 *
 	 * @return void

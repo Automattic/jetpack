@@ -252,17 +252,6 @@ class Jetpack_Gutenberg {
 	}
 
 	/**
-	 * Prepend the 'jetpack/' prefix to a block name
-	 *
-	 * @param string $block_name The block name.
-	 *
-	 * @return string The prefixed block name.
-	 */
-	private static function prepend_block_prefix( $block_name ) {
-		return 'jetpack/' . $block_name;
-	}
-
-	/**
 	 * Remove the 'jetpack/' or jetpack-' prefix from an extension name
 	 *
 	 * @param string $extension_name The extension name.
@@ -274,18 +263,6 @@ class Jetpack_Gutenberg {
 			return substr( $extension_name, strlen( 'jetpack/' ) );
 		}
 		return $extension_name;
-	}
-
-	/**
-	 * Whether two arrays share at least one item
-	 *
-	 * @param array $a An array.
-	 * @param array $b Another array.
-	 *
-	 * @return boolean True if $a and $b share at least one item
-	 */
-	protected static function share_items( $a, $b ) {
-		return array_intersect( $a, $b ) !== array();
 	}
 
 	/**

@@ -1178,23 +1178,6 @@ class PayPal_Admin_Page {
 	}
 
 	/**
-	 * Render a single detail row with HTML content.
-	 *
-	 * @param string $label Row label.
-	 * @param string $html  Pre-built HTML (sanitized via wp_kses_post).
-	 */
-	private static function render_detail_row_html( $label, $html ) {
-		if ( '' === $html ) {
-			return;
-		}
-		printf(
-			'<tr><th scope="row">%s</th><td>%s</td></tr>',
-			esc_html( $label ),
-			wp_kses_post( $html )
-		);
-	}
-
-	/**
 	 * The Button Locations table rows for a set of posts, escaped.
 	 *
 	 * @param \WP_Post[] $posts Posts embedding the button.
