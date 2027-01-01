@@ -145,6 +145,9 @@ export function TailoredList( {
 	const [ difmOffer, setDifmOffer ] = useState< DifmOffer | null >(
 		() => initialData?.difm_offer ?? null
 	);
+	const [ usePublishCopy, setUsePublishCopy ] = useState(
+		() => initialData?.use_publish_copy ?? false
+	);
 	// The WordPress Agent banner under the task list; null when the server withholds it or the user dismisses it.
 	const [ agentTeaser, setAgentTeaser ] = useState< AgentTeaserOffer | null >(
 		() => initialData?.agent_teaser ?? null
@@ -165,6 +168,7 @@ export function TailoredList( {
 			setAllDone( !! initialData.list_completed );
 			setOutput( initialData.ai_output?.payload ?? null );
 			setDifmOffer( initialData.difm_offer ?? null );
+			setUsePublishCopy( initialData.use_publish_copy ?? false );
 			setAgentTeaser( initialData.agent_teaser ?? null );
 			if ( initialData.site ) {
 				setSiteUrl( initialData.site.url ?? null );
@@ -205,6 +209,7 @@ export function TailoredList( {
 				setSiteEditUrl( data.site.edit_url ?? null );
 			}
 			setDifmOffer( data?.difm_offer ?? null );
+			setUsePublishCopy( data?.use_publish_copy ?? false );
 			setAgentTeaser( data?.agent_teaser ?? null );
 
 			let nextOutput: TailoredOutput | null = null;
@@ -491,6 +496,7 @@ export function TailoredList( {
 						<TaskCard
 							key={ task.id }
 							task={ task }
+							usePublishCopy={ usePublishCopy }
 							busyAction={ busy?.id === task.id ? busy.action : null }
 							isLocked={ busy !== null }
 							canStart={ isTaskActionable( task, output, siteUrl ) }

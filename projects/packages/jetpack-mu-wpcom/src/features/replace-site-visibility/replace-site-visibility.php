@@ -12,6 +12,7 @@ use Automattic\Jetpack\Status\Host;
  * Load dependencies.
  */
 require_once __DIR__ . '/../../utils.php';
+require_once __DIR__ . '/../../common/site-launch-publish-copy.php';
 
 /**
  * Whether the current site is connected to Jetpack.
@@ -130,6 +131,7 @@ function replace_site_visibility_load_assets() {
 		'sitePlan'               => $current_plan,
 		'hasCustomDomain'        => wpcom_site_has_mapped_custom_domain(),
 		'isTrial'                => function_exists( 'wpcom_site_has_feature' ) && wpcom_site_has_feature( 'trial' ),
+		'usePublishCopy'         => wpcom_site_launch_uses_publish_copy(),
 	);
 
 	// If the site is launched, replace the option value with the actual site visibility.

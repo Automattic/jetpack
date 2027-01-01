@@ -23,6 +23,7 @@ declare global {
 			sitePlan?: { product_slug: string; product_name?: string };
 			hasCustomDomain: boolean;
 			isTrial: boolean;
+			usePublishCopy: boolean;
 		};
 	}
 }

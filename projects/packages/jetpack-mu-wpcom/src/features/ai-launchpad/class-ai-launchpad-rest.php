@@ -672,6 +672,17 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 
 		// Testing aid: ?all_tasks=1 renders the whole catalog, independent of the persisted tailored output.
 		$all_tasks = $request instanceof WP_REST_Request && $request->get_param( 'all_tasks' );
+
+		// The client shows the wizard when there is no AI output and ?all_tasks=1 is off (decideInitialView()
+		// in js/lib/orchestration.ts). The banners never render there, so the offers, and the ExPlat assignments
+		// they make, are skipped while it shows. The list reads this endpoint again once the wizard finishes, and
+		// that read carries the offers.
+		$shows_wizard      = ! is_array( $ai_output ) && ! $all_tasks;
+		$starts_on_ai_tool = $request instanceof WP_REST_Request && 'ai-tool' === $request->get_param( 'start' );
+
+		// Assigned before the tasks are built, so the launch task's title (which only peeks) matches its CTA.
+		$use_publish_copy = ! $shows_wizard && wpcom_site_launch_uses_publish_copy();
+
 		if ( $all_tasks ) {
 			$tasks = $this->apply_skipped_tasks( $this->build_all_catalog_tasks() );
 		} else {
@@ -689,14 +700,9 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 
 		$this->maybe_mark_completed();
 
-		// The client shows the wizard when there is no AI output and ?all_tasks=1 is off (decideInitialView()
-		// in js/lib/orchestration.ts). The banners never render there, so the offers, and the ExPlat assignments
-		// they make, are skipped while it shows. The list reads this endpoint again once the wizard finishes, and
-		// that read carries the offers. A completed list hides the banners too, so it skips the agent's offer; the
-		// DIFM offer's read is left as it was.
-		$shows_wizard      = ! is_array( $ai_output ) && ! $all_tasks;
-		$starts_on_ai_tool = $request instanceof WP_REST_Request && 'ai-tool' === $request->get_param( 'start' );
-		$offers_agent      = ! $shows_wizard && ! get_option( self::OPTION_COMPLETED ) && $request instanceof WP_REST_Request && $request->get_param( 'agent_teaser' );
+		// A completed list hides the banners too, so it skips the agent's offer; the DIFM offer's read is left
+		// as it was.
+		$offers_agent = ! $shows_wizard && ! get_option( self::OPTION_COMPLETED ) && $request instanceof WP_REST_Request && $request->get_param( 'agent_teaser' );
 
 		$inferred_input = null;
 		if ( $shows_wizard && current_user_can( 'manage_options' ) ) {
@@ -747,6 +753,8 @@ class AI_Launchpad_REST extends WP_REST_Controller {
 			),
 			// The free DIFM offer banner under the task list, or null when it must not show.
 			'difm_offer'         => $shows_wizard ? null : AI_Launchpad_Difm_Offer::get_offer(),
+			// Whether the launch task's CTA says "Publish" instead of "Launch".
+			'use_publish_copy'   => $use_publish_copy,
 			// The WordPress Agent teaser banner, or null when it must not show or the read did not ask for it.
 			'agent_teaser'       => $offers_agent ? AI_Launchpad_Agent_Teaser::get_offer() : null,
 			// The goals step's experiment variation, assigned only when the wizard opens on its own first step.
