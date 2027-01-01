@@ -776,7 +776,7 @@ class WPCOM_JSON_API_Update_Post_v1_1_Endpoint extends WPCOM_JSON_API_Post_v1_1_
 			$this->update_publicize_skip_meta( $post_id, $publicize );
 		}
 
-		if ( $publicize_custom_message !== null ) {
+		if ( $publicize_custom_message !== null && ! empty( $GLOBALS['publicize_ui']->publicize ) ) {
 			if ( empty( $publicize_custom_message ) ) {
 				delete_post_meta( $post_id, $GLOBALS['publicize_ui']->publicize->POST_MESS );
 			} else {
@@ -950,6 +950,11 @@ class WPCOM_JSON_API_Update_Post_v1_1_Endpoint extends WPCOM_JSON_API_Post_v1_1_
 	 * @param array|bool $publicize The request's `publicize` value.
 	 */
 	protected function update_publicize_skip_meta( $post_id, $publicize ) {
+		// Publicize isn't loaded when the module is off, or on private WordPress.com sites.
+		if ( empty( $GLOBALS['publicize_ui']->publicize ) ) {
+			return;
+		}
+
 		$skip_publicize = false === $publicize;
 
 		// We ask the user/dev to pass Publicize services he/she wants activated for the post, but Publicize expects us
