@@ -2,8 +2,8 @@
  * External dependencies
  */
 import { getStatsHistoryWindow, startsBeforePolicy } from '@jetpack-premium-analytics/data';
-import { Link } from '@jetpack-premium-analytics/externals';
 import { parseSiteDateTime } from '@jetpack-premium-analytics/datetime';
+import { Link } from '@jetpack-premium-analytics/externals';
 import { formatDate } from '@jetpack-premium-analytics/formatters';
 import { __, sprintf } from '@wordpress/i18n';
 import { lock } from '@wordpress/icons';
