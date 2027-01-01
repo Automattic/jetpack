@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Fix a crash that closed the media window when a source returned no media list.
