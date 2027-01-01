@@ -8,7 +8,7 @@ import { log } from './debug';
 
 // How far below the content area's top the last stand-in header ended, for a page showing none.
 const OFFSET_KEY = 'jetpack-admin-shell-loader-offset';
-// A switch that is over sooner shows nothing, so a prewarmed dashboard doesn't flash a bar.
+// A switch that is over sooner shows nothing, so a dashboard that is already loaded doesn't flash a bar.
 const SHOW_AFTER = 120;
 const STYLE_ID = 'jetpack-admin-shell-loader-style';
 const BAR_WIDTH = 200;
