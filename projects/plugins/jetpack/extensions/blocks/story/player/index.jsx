@@ -44,6 +44,13 @@ export default function StoryPlayer( { id, slides, metadata, disabled, ...settin
 
 	const onKeyDown = useCallback(
 		event => {
+			// Enter and Space already trigger a click on a focused button.
+			if (
+				[ ENTER, SPACE ].includes( event.keyCode ) &&
+				event.target.tagName.toLowerCase() === 'button'
+			) {
+				return;
+			}
 			switch ( event.keyCode ) {
 				case ENTER:
 					if ( fullscreen ) {
@@ -87,6 +94,7 @@ export default function StoryPlayer( { id, slides, metadata, disabled, ...settin
 			fullscreenClassName="wp-story-fullscreen"
 			bodyFullscreenClassName="wp-story-in-fullscreen"
 			playerQuerySelector=".wp-story-container"
+			playButtonQuerySelector=".wp-story-play-story"
 			fullscreen={ fullscreen }
 			onExitFullscreen={ exitFullscreen }
 			onKeyDown={ onKeyDown }

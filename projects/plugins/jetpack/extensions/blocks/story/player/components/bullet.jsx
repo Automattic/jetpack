@@ -19,7 +19,7 @@ export default function Bullet( { isEllipsis, disabled, index, isSelected, progr
 	}
 	return (
 		<button
-			role={ bulletDisabled ? 'presentation' : 'tab' }
+			role={ isEllipsis ? 'presentation' : 'tab' }
 			key={ index }
 			className={ clsx( 'wp-story-pagination-bullet', {
 				'wp-story-pagination-ellipsis': isEllipsis,
