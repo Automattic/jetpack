@@ -137,7 +137,7 @@ class Search_Abilities extends Registrar {
 				),
 				'ai_answers_enabled'                   => array(
 					'type'        => 'boolean',
-					'description' => 'Whether AI-written answers are shown with the search results. Applies to the overlay experience.',
+					'description' => 'Whether the overlay shows AI-written answers. In embedded and overlay_blocks, the AI Answer block shows answers either way; turning this on syncs the saved Personality so the block can use it.',
 				),
 				'override_woocommerce_search_template' => array(
 					'type'        => 'boolean',
@@ -277,10 +277,10 @@ class Search_Abilities extends Registrar {
 						array( 'status' => 403 )
 					);
 				}
-				if ( Module_Control::EXPERIENCE_OVERLAY !== $experience ) {
+				if ( ! Module_Control::can_show_ai_answers( $experience ) ) {
 					return new WP_Error(
 						'jetpack_search_ai_answers_need_overlay',
-						__( 'AI answers work only with the overlay experience.', 'jetpack-search-pkg' ),
+						__( 'AI answers work only with the overlay, embedded, or overlay_blocks experiences.', 'jetpack-search-pkg' ),
 						array( 'status' => 400 )
 					);
 				}
@@ -387,14 +387,6 @@ class Search_Abilities extends Registrar {
 		if ( $plan->supports_instant_search() ) {
 			$experiences[] = Module_Control::EXPERIENCE_OVERLAY;
 		}
-		/** This filter is documented in src/initializers/class-initializer.php */
-		if ( ! apply_filters( 'jetpack_search_blocks_enabled', true ) ) {
-			return $experiences;
-		}
-		$experiences[] = Module_Control::EXPERIENCE_EMBEDDED;
-		if ( Search_Blocks::is_block_template_overlay_filter_on() ) {
-			$experiences[] = Module_Control::EXPERIENCE_OVERLAY_BLOCKS;
-		}
-		return $experiences;
+		return array_merge( $experiences, Module_Control::get_enabled_block_experiences() );
 	}
 }

@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+AI Answers: Stop asking to enable Instant Search when Embedded search or the blocks-powered overlay is active.

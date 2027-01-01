@@ -150,19 +150,31 @@ class Search_Abilities_Test extends Search_TestCase {
 		$this->assertSame( $expected, $settings['available_experiences'] );
 	}
 
-	public function test_update_settings_applies_the_experience_before_the_other_settings(): void {
+	/**
+	 * @dataProvider provide_ai_answers_experiences
+	 */
+	#[DataProvider( 'provide_ai_answers_experiences' )]
+	public function test_update_settings_applies_the_experience_before_the_other_settings( string $experience ): void {
 		$result = self::execute_ability(
 			'jetpack-search/update-settings',
 			array(
-				'experience'         => Module_Control::EXPERIENCE_OVERLAY,
+				'experience'         => $experience,
 				'ai_answers_enabled' => true,
 			)
 		);
 
-		$this->assertSame( Module_Control::EXPERIENCE_OVERLAY, $result['settings']['experience'] );
+		$this->assertSame( $experience, $result['settings']['experience'] );
 		$this->assertTrue( $result['settings']['ai_answers_enabled'] );
 		$this->assertSame( array( 'experience', 'ai_answers_enabled' ), $result['changed'] );
 		$this->assertTrue( ( new Module_Control() )->is_active() );
+	}
+
+	public static function provide_ai_answers_experiences(): array {
+		return array(
+			'overlay'        => array( Module_Control::EXPERIENCE_OVERLAY ),
+			'embedded'       => array( Module_Control::EXPERIENCE_EMBEDDED ),
+			'blocks overlay' => array( Module_Control::EXPERIENCE_OVERLAY_BLOCKS ),
+		);
 	}
 
 	public static function provide_suggestion_updates(): array {
