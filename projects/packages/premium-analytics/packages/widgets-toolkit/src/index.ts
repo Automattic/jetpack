@@ -95,6 +95,8 @@ export {
 	useStatsUpgradeLinkProps,
 	getHistoryLockStart,
 	HistoryCutoffLabel,
+	splitRangeAtHistoryWindow,
+	type HistoryWindowSplit,
 	PostTitleLink,
 	POST_URL_SEARCH_PARAM,
 	type PostTitleLinkProps,

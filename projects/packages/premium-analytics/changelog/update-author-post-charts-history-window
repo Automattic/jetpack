@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Dashboard: Start the author and post views charts at the plan's history window, shading the earlier periods behind a cutoff line.

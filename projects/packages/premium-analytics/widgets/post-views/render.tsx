@@ -17,6 +17,7 @@ import {
 	useWidgetRootContext,
 	type MetricTab,
 	type ReportParamsFieldAttributes,
+	HistoryCutoffLabel,
 } from '@jetpack-premium-analytics/widgets-toolkit';
 import { useMemo } from '@wordpress/element';
 import { __, _n } from '@wordpress/i18n';
@@ -46,8 +47,16 @@ function PostViewsInner( { chartType }: PostViewsInnerProps ) {
 	const postId = toPostId( reportParams.post_id );
 	const period = defaultPeriodForInterval( reportParams.interval, STATS_CHART_BUCKET_PERIODS );
 
-	const { current, postType, isLoading, isFetching, isError, isPlaceholderData, refetch } =
-		usePostViews( postId, reportParams, period );
+	const {
+		current,
+		historyStart,
+		postType,
+		isLoading,
+		isFetching,
+		isError,
+		isPlaceholderData,
+		refetch,
+	} = usePostViews( postId, reportParams, period );
 
 	// The post detail page has no comparison control, so there is no previous
 	// series, and the headline is just the sum of the window's buckets.
@@ -59,7 +68,7 @@ function PostViewsInner( { chartType }: PostViewsInnerProps ) {
 				countLabel: count =>
 					/* translators: %s: number of views. */
 					_n( '%s View', '%s Views', count, 'jetpack-premium-analytics-pkg' ),
-				value: current.reduce( ( sum, point ) => sum + point.value, 0 ),
+				value: current.reduce( ( sum, point ) => sum + ( point.value ?? 0 ), 0 ),
 				current,
 			},
 		],
@@ -67,7 +76,7 @@ function PostViewsInner( { chartType }: PostViewsInnerProps ) {
 	);
 	const csv = useMemo(
 		() =>
-			metricTabsToCsv( current.some( point => point.value > 0 ) ? metricTabs : [], {
+			metricTabsToCsv( current.some( point => ( point.value ?? 0 ) > 0 ) ? metricTabs : [], {
 				zone: reportingTimeZone(),
 				withTime: false,
 				dateLabel: __( 'Date', 'jetpack-premium-analytics-pkg' ),
@@ -112,6 +121,8 @@ function PostViewsInner( { chartType }: PostViewsInnerProps ) {
 					dataFormat={ HEADLINE_COUNT_FORMAT }
 					chartType={ chartType }
 					tickResolution={ period }
+					cutoffDate={ historyStart }
+					cutoffLabel={ historyStart && <HistoryCutoffLabel earliestDate={ historyStart } /> }
 					chartTitle={ getPostTypeCopy( postType ).views }
 					empty={ <ChartEmptyState /> }
 					hideSingleMetricLabel

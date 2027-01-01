@@ -1,1 +1,7 @@
-export { getHistoryLockStart, HistoryCutoffLabel, HistoryLock } from './history-lock';
+export {
+	getHistoryLockStart,
+	HistoryCutoffLabel,
+	HistoryLock,
+	splitRangeAtHistoryWindow,
+} from './history-lock';
+export type { HistoryWindowSplit } from './history-lock';

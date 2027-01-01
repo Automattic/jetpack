@@ -24,6 +24,8 @@ jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 		metrics,
 		chartType,
 		tickResolution,
+		cutoffDate,
+		cutoffLabel,
 		chartTitle,
 		empty,
 		hideSingleMetricLabel,
@@ -32,12 +34,14 @@ jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 			key: string;
 			label: string;
 			value: number;
-			current: { date: Date; endDate?: Date; value: number }[];
+			current: { date: Date; endDate?: Date; value: number | null }[];
 			countLabel?: ( count: number ) => string;
 			dataFormat?: { type: string };
 		}[];
 		chartType?: string;
 		tickResolution?: string;
+		cutoffDate?: Date;
+		cutoffLabel?: ReactNode;
 		chartTitle?: string;
 		empty?: ReactNode;
 		hideSingleMetricLabel?: boolean;
@@ -46,6 +50,7 @@ jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 			data-testid="metric-tabs-chart"
 			data-chart-type={ String( chartType ) }
 			data-tick-resolution={ tickResolution }
+			data-cutoff={ String( !! cutoffDate && !! cutoffLabel ) }
 			data-chart-title={ chartTitle }
 			data-hide-single-metric-label={ String( hideSingleMetricLabel ) }
 			data-metrics={ JSON.stringify(
@@ -161,6 +166,25 @@ describe( 'PostViewsWidget', () => {
 
 		const requestedPath = mockApiFetch.mock.calls[ 0 ][ 0 ].path as string;
 		expect( requestedPath ).toContain( 'stats/post/779' );
+	} );
+
+	it( 'leaves the days before the history window as gaps behind a cutoff, out of the total', async () => {
+		window.JetpackScriptData = {
+			premium_analytics: { plan_gates: { history_window: { earliest_date: '2026-07-03' } } },
+		} as unknown as typeof window.JetpackScriptData;
+		mockApiFetch.mockResolvedValue( STATS_POST_RESPONSE );
+
+		try {
+			render( <PostViewsWidget attributes={ { reportParams: WINDOW_PARAMS } } /> );
+
+			const chart = await screen.findByTestId( 'metric-tabs-chart' );
+			const [ views ] = chartedMetrics( chart );
+			expect( views.values ).toEqual( [ null, null, 0, 7, 0, 0, 0 ] );
+			expect( views.value ).toBe( 7 );
+			expect( chart ).toHaveAttribute( 'data-cutoff', 'true' );
+		} finally {
+			delete ( window as { JetpackScriptData?: unknown } ).JetpackScriptData;
+		}
 	} );
 
 	it( 'anchors bucket days at site-local midnight so negative-offset sites keep the calendar day', async () => {

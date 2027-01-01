@@ -2,7 +2,12 @@
  * External dependencies
  */
 import { getStatsHistoryWindow, startsBeforePolicy } from '@jetpack-premium-analytics/data';
-import { parseSiteDateTime } from '@jetpack-premium-analytics/datetime';
+import {
+	getRangeBuckets,
+	parseSiteDateTime,
+	type DayRange,
+	type RangeBucketPeriod,
+} from '@jetpack-premium-analytics/datetime';
 import { Link } from '@jetpack-premium-analytics/externals';
 import { formatDate } from '@jetpack-premium-analytics/formatters';
 import { __, sprintf } from '@wordpress/i18n';
@@ -24,6 +29,45 @@ import styles from './history-lock.module.scss';
 export function getHistoryLockStart( from: Date | undefined ): Date | undefined {
 	const earliestDate = parseSiteDateTime( getStatsHistoryWindow()?.earliest_date );
 	return earliestDate && startsBeforePolicy( from, { earliestDate } ) ? earliestDate : undefined;
+}
+
+export type HistoryWindowSplit = {
+	/** The first day the plan covers, when the range starts before it. */
+	historyStart?: Date;
+	/** An empty point for each bucket wholly before the window's first bucket, oldest first. */
+	gaps: Array< { date: Date; endDate?: Date; value: null } >;
+	/** The part of the range the plan covers. */
+	covered: DayRange;
+};
+
+/**
+ * Splits a range at the plan's history window, for a chart that shades what the plan leaves out.
+ *
+ * @param range  - The range the reader picked.
+ * @param period - The chart's bucket size.
+ * @return The buckets before the window's first bucket, and the days the plan covers.
+ */
+export function splitRangeAtHistoryWindow(
+	range: DayRange,
+	period: RangeBucketPeriod
+): HistoryWindowSplit {
+	const historyStart = getHistoryLockStart( parseSiteDateTime( range.from ) );
+	const firstDay = getStatsHistoryWindow()?.earliest_date;
+	if ( ! historyStart || ! firstDay ) {
+		return { gaps: [], covered: range };
+	}
+
+	const firstBucket =
+		getRangeBuckets( { from: firstDay, to: firstDay }, period )[ 0 ]?.date ?? firstDay;
+	const gaps = getRangeBuckets( { from: range.from, to: firstDay }, period ).flatMap( bucket => {
+		const date = parseSiteDateTime( bucket.from );
+		const endDate = parseSiteDateTime( bucket.to );
+		return date && bucket.date < firstBucket
+			? [ { date, ...( endDate ? { endDate } : {} ), value: null } ]
+			: [];
+	} );
+
+	return { historyStart, gaps, covered: { from: firstDay, to: range.to } };
 }
 
 type HistoryLockProps = {

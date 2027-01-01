@@ -14,6 +14,7 @@ import {
 	useWidgetRootContext,
 	type MetricTab,
 	type ReportParamsFieldAttributes,
+	HistoryCutoffLabel,
 } from '@jetpack-premium-analytics/widgets-toolkit';
 import { useMemo } from '@wordpress/element';
 import { __, _n } from '@wordpress/i18n';
@@ -44,6 +45,7 @@ function AuthorPerformanceInner( { chartType }: AuthorPerformanceInnerProps ) {
 
 	const {
 		current,
+		historyStart,
 		views,
 		likes,
 		comments,
@@ -130,6 +132,8 @@ function AuthorPerformanceInner( { chartType }: AuthorPerformanceInnerProps ) {
 					dataFormat={ HEADLINE_COUNT_FORMAT }
 					chartType={ chartType }
 					tickResolution={ period }
+					cutoffDate={ historyStart }
+					cutoffLabel={ historyStart && <HistoryCutoffLabel earliestDate={ historyStart } /> }
 					empty={ <ChartEmptyState /> }
 				/>
 			</WidgetState>
