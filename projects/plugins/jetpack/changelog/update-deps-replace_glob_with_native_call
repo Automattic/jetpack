@@ -1,0 +1,4 @@
+Significance: patch
+Type: other
+
+Replace external glob package with native Node globbing.
