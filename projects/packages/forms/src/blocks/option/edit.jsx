@@ -128,6 +128,7 @@ const OptionEdit = ( {
 						<RichText
 							ref={ useEnterRequiredRef }
 							allowedFormats={ ALLOWED_FORMATS }
+							aria-label={ __( 'Required text', 'jetpack-forms' ) }
 							className="required"
 							onChange={ value => setAttributes( { requiredText: value } ) }
 							tagName="span"
