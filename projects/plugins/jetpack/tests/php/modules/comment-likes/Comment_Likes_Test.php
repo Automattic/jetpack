@@ -43,6 +43,24 @@ class Comment_Likes_Test extends WP_UnitTestCase {
 		$instance->load_styles_register_scripts();
 
 		$this->assertTrue( wp_style_is( 'jetpack_likes' ) );
+		$this->assertSame( array(), wp_styles()->registered['jetpack_likes']->deps );
+		$this->assertTrue( wp_script_is( 'jetpack_likes_queuehandler', 'registered' ) );
+		$this->assertFalse( wp_script_is( 'jetpack_likes_queuehandler' ) );
+	}
+
+	/**
+	 * The queue handler is only enqueued once a comment like button renders.
+	 */
+	public function test_comment_likes_enqueues_queuehandler() {
+		add_filter( 'wpl_is_likes_visible', '__return_true' );
+		$instance = Jetpack_Comment_Likes::init();
+		$instance->load_styles_register_scripts();
+
+		$comment = get_comment( self::factory()->comment->create( array( 'comment_post_ID' => self::factory()->post->create() ) ) );
+		$html    = $instance->comment_likes( 'Nice post.', $comment );
+
+		$this->assertStringContainsString( 'jetpack-comment-likes-widget-wrapper', $html );
+		$this->assertTrue( wp_script_is( 'jetpack_likes_queuehandler' ) );
 	}
 
 	/**

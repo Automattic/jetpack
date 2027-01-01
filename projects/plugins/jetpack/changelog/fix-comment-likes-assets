@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Comment Likes: Stop loading the Open Sans font and load minified Likes assets.
