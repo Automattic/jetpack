@@ -10,6 +10,10 @@ namespace Automattic\Jetpack\WooCommerceStats\Report_Execution;
 use Automattic\WooCommerce\Utilities\FeaturesUtil;
 use WP_Error;
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 0 );
+}
+
 /**
  * The `local` provider: WooCommerce with its Analytics, whose `wc-analytics` routes the handlers call.
  *

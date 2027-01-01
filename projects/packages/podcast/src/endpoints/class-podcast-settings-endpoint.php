@@ -13,6 +13,10 @@ use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 0 );
+}
+
 /**
  * Reads and writes the `podcasting_*` options for the dashboard SPA over its own
  * `wpcom/v2/podcast/settings` route. Schema and sanitizers live in {@see Settings}.

@@ -9,6 +9,10 @@ namespace Automattic\Jetpack\Connection;
 
 use Jetpack_Options;
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 0 );
+}
+
 /**
  * Registers the `jetpack/v4/jetpack-ai-jwt` route, which asks WordPress.com for a JWT that
  * Jetpack AI clients use to call the AI completion service.

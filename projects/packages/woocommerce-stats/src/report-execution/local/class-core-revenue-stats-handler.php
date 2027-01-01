@@ -7,6 +7,10 @@
 
 namespace Automattic\Jetpack\WooCommerceStats\Report_Execution;
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 0 );
+}
+
 /**
  * The `orders.by_date` fields core's revenue stats produce.
  *

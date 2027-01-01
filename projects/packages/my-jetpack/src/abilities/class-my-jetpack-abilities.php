@@ -15,6 +15,10 @@ use Automattic\Jetpack\My_Jetpack\Wpcom_Products;
 use Automattic\Jetpack\WP_Abilities\Registrar;
 use WP_Error;
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 0 );
+}
+
 /**
  * Lets agents list every Jetpack product and its status, as My Jetpack shows them.
  */

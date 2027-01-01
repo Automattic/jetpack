@@ -15,6 +15,10 @@ use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 0 );
+}
+
 /**
  * Forwards `wp.apiFetch` calls from the wp-admin Create tab to the wpcom-side
  * endpoint as the current user (the upstream endpoint requires user identity).
