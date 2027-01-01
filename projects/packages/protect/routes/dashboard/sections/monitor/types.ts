@@ -13,6 +13,8 @@ export type MonitorState = {
 	userConnected: boolean;
 	/** The email address of the user's WordPress.com account, where their alerts go; null when unknown. */
 	alertEmail: string | null;
+	/** Whether the site and user could see the hosting message, before WordPress.com is asked. */
+	hostingMessage: boolean;
 };
 
 export type UptimeDay = {

@@ -77,6 +77,7 @@ it.each( [
 					offlineMode: false,
 					userConnected: false,
 					alertEmail: null,
+					hostingMessage: false,
 				} }
 				settings={ settings }
 				openTab={ jest.fn() }

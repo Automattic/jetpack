@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Dashboard: Show a message in the Downtime monitoring card when the site was down for an hour or more in the last 30 days.
