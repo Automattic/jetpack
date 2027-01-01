@@ -1,0 +1,4 @@
+Significance: minor
+Type: bugfix
+
+VideoPress: Warn when a video is added with the browser uploader on the Add Media File screen, since it is saved on the site instead of VideoPress.

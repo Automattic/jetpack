@@ -190,6 +190,7 @@ class Jetpack_VideoPress {
 					),
 					esc_url( $upgrade_url )
 				),
+				'browserUploaderVideo'   => __( 'Videos added with the browser uploader are saved on this site, not on VideoPress. Switch to the multi-file uploader to send this video to VideoPress.', 'jetpack' ),
 			),
 		);
 	}
