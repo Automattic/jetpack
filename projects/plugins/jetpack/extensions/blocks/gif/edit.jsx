@@ -98,12 +98,11 @@ function GifEdit( { attributes, setAttributes, isSelected } ) {
 						</div>
 					) }
 					<div className="wp-block-jetpack-gif-wrapper" style={ { paddingTop } }>
-						<div
+						<button
+							type="button"
 							className="wp-block-jetpack-gif_cover"
+							aria-label={ __( 'Search for a different GIF', 'jetpack' ) }
 							onClick={ setSearchInputFocus }
-							onKeyDown={ setSearchInputFocus }
-							role="button"
-							tabIndex="0"
 						/>
 						<iframe src={ giphyUrl } title={ searchText } />
 					</div>
