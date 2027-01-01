@@ -54,7 +54,6 @@ if ( typeof window !== 'undefined' ) {
 
 const NAMESPACE = 'jetpack/form';
 const config = getConfig( NAMESPACE );
-let errorTimeout = null;
 
 // Must match Feedback::FORM_FILL_DURATION_FIELD in src/contact-form/class-feedback.php.
 const FORM_FILL_DURATION_FIELD = 'jetpack_form_fill_duration';
@@ -707,6 +706,7 @@ const { state, actions } = store( NAMESPACE, {
 			const context = getContext();
 			context.fields = [];
 			context.showErrors = false;
+			context.submissionError = null;
 			// Start the fill timer over. Without this, going back from the success panel and
 			// filling the form in again would report a duration that also covers the first
 			// submission and the time spent reading the confirmation. The hidden input needs no
@@ -736,6 +736,9 @@ const { state, actions } = store( NAMESPACE, {
 			// from preview are allowed and marked as test responses on the
 			// server. Leave `window.jetpackFormsPreviewMode` untouched so other
 			// code can still detect preview context if needed.
+
+			// Cleared before validating, or single-input forms keep showing it over the validation error.
+			context.submissionError = null;
 
 			if ( ! state.isFormValid ) {
 				context.showErrors = true;
@@ -785,7 +788,6 @@ const { state, actions } = store( NAMESPACE, {
 			if ( context.useAjax ) {
 				event.preventDefault();
 				event.stopPropagation();
-				context.submissionError = null;
 
 				// Capture file preview URLs before submission (blob URLs for images, icon URLs for other files)
 				capturedFilePreviews = captureFilePreviews( context.formHash );
@@ -806,14 +808,6 @@ const { state, actions } = store( NAMESPACE, {
 					}
 				} else {
 					context.submissionError = error;
-
-					if ( errorTimeout ) {
-						clearTimeout( errorTimeout );
-					}
-
-					errorTimeout = setTimeout( () => {
-						context.submissionError = null;
-					}, 5000 );
 
 					setSubmissionData( [] );
 				}
@@ -985,8 +979,8 @@ const { state, actions } = store( NAMESPACE, {
 					ref.focus();
 					context.didFocusSubmissionError = true;
 				}
-			} else if ( context.didFocusSubmissionError ) {
-				// Reset when errors clear so future errors can move focus again.
+			} else if ( context.didFocusSubmissionError && ! context.submissionError ) {
+				// Not when a validation error only covers it: fixing the field would then lose focus mid-typing.
 				context.didFocusSubmissionError = false;
 			}
 		},

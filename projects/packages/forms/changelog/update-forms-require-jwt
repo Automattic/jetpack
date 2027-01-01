@@ -1,0 +1,4 @@
+Significance: minor
+Type: changed
+
+Ignore form submissions that arrive without a signed token when the server is able to issue one.

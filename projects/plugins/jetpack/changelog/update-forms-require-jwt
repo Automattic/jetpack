@@ -1,0 +1,4 @@
+Significance: patch
+Type: enhancement
+
+Forms: Ignore form submissions that arrive without the security token included in every form.

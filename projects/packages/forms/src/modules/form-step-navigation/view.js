@@ -75,6 +75,7 @@ const { state } = store( NAMESPACE, {
 			}
 
 			context.showErrors = false; // Reset the showErrors state
+			context.submissionError = null;
 
 			// Set direction to backward for animation
 			context.direction = 'backward';

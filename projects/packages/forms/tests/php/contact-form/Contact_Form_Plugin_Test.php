@@ -848,6 +848,186 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 	}
 
 	/**
+	 * A submission without a token is ignored, whichever kind of form it claims to be.
+	 *
+	 * @dataProvider data_provider_missing_token_form_ids
+	 *
+	 * @param string|null $id The posted form id, or null for the id of the post holding the form.
+	 */
+	#[DataProvider( 'data_provider_missing_token_form_ids' )]
+	public function test_process_form_without_jwt_is_rejected( $id ) {
+		$this->setup_token_test( null, 'Test User' );
+		unset( $_POST['jetpack_contact_form_jwt'] );
+		$_POST['contact-form-id'] = $id ?? (string) $_POST['contact-form-id'];
+		$rendered                 = did_filter( 'the_content' );
+
+		$result = Contact_Form_Plugin::init()->process_form_submission();
+
+		$this->assertInstanceOf( Form_Submission_Error::class, $result );
+		$this->assertSame( 'missing_jwt', $result->get_error_code() );
+		$this->assertTrue( $result->is_system_type() );
+		$this->assertSame( $rendered, did_filter( 'the_content' ), 'The form should not be rebuilt from content.' );
+	}
+
+	/**
+	 * A full-page submission has no other response, so the form it renders again must show the error and keep the answers.
+	 *
+	 * @dataProvider data_provider_rejected_tokens
+	 *
+	 * @param string|null $jwt The submitted token, or null for none.
+	 */
+	#[DataProvider( 'data_provider_rejected_tokens' )]
+	public function test_rejected_submission_shows_error_on_rendered_form( $jwt ) {
+		global $post;
+
+		wp_set_current_user( 0 );
+		$post   = get_post( $this->create_published_post( 'Form page.' ) );
+		$_POST  = array_filter(
+			array(
+				'contact-form-id'          => (string) $post->ID,
+				'contact-form-hash'        => 'abcdef',
+				'jetpack_contact_form_jwt' => $jwt,
+				"g{$post->ID}-name"        => 'Typed Name',
+			)
+		);
+		$render = function () {
+			Contact_Form::$forms         = array();
+			Contact_Form::$forms_context = array();
+			return Contact_Form::parse( array(), '[contact-field label="Name" type="name" /]' );
+		};
+		$this->assertStringNotContainsString( 'form-error-message', $render() );
+
+		Contact_Form_Plugin::init()->process_form_submission();
+		$html = $render();
+		Contact_Form::reset_errors();
+
+		$this->assertStringContainsString( "<li class='form-error-message'>Your form was not submitted.", $html );
+		$this->assertMatchesRegularExpression( "/<div class='form-error'[^>]* autofocus/", $html, 'The page should scroll to the error.' );
+		$this->assertStringContainsString( 'Typed Name', $html );
+		$this->assertStringContainsString( "name='jetpack_contact_form_jwt'", $html );
+	}
+
+	/**
+	 * AJAX errors need somewhere to show when the step navigation block was removed from a multi-step form.
+	 */
+	public function test_multistep_form_without_navigation_has_error_area() {
+		$html = Contact_Form::parse(
+			array(),
+			'<div data-wp-context=\'{"step":1}\'>[contact-field label="Name" type="name" /]</div><div class="wp-block-button"><button type="submit">Send</button></div>'
+		);
+
+		$this->assertSame( 1, substr_count( $html, 'state.showSubmissionError' ) );
+	}
+
+	/**
+	 * The error is printed in the footer only when no form showed it, such as when the form is gone from the page.
+	 */
+	public function test_submission_error_falls_back_to_footer() {
+		global $post;
+
+		$post = get_post( $this->create_published_post( 'Form page.' ) );
+		Contact_Form::set_submission_error( "{$post->ID}-1", 'Not submitted.' );
+		Contact_Form::$forms_context = array();
+
+		Contact_Form::parse( array(), '[contact-field label="Name" type="name" /]' );
+		ob_start();
+		Contact_Form::render_unshown_submission_errors();
+		$before = ob_get_clean();
+
+		Contact_Form::parse( array(), '[contact-field label="Name" type="name" /]' );
+		ob_start();
+		Contact_Form::render_unshown_submission_errors();
+		$after = ob_get_clean();
+		Contact_Form::reset_errors();
+
+		$this->assertStringContainsString( 'Not submitted.', $before );
+		$this->assertSame( '', $after );
+	}
+
+	/**
+	 * Data provider for test_rejected_submission_shows_error_on_rendered_form.
+	 *
+	 * @return array
+	 */
+	public static function data_provider_rejected_tokens() {
+		return array(
+			'missing' => array( null ),
+			'invalid' => array( 'not-a-token' ),
+		);
+	}
+
+	/**
+	 * A submission that fails after its token check must show why, on the form it came from.
+	 *
+	 * @dataProvider data_provider_late_failures
+	 *
+	 * @param bool        $with_token Whether the submission carries the form's token.
+	 * @param string|null $hash       The posted form hash, or null for the form's own.
+	 * @param string      $expected   The message the form should show.
+	 */
+	#[DataProvider( 'data_provider_late_failures' )]
+	public function test_late_failure_shows_error_on_rendered_form( $with_token, $hash, $expected ) {
+		global $post;
+
+		wp_set_current_user( 0 );
+		add_filter( 'jetpack_forms_require_jwt', '__return_false' );
+		add_filter( 'jetpack_contact_form_is_spam', array( $this, 'return_error_for_test' ) );
+		kses_remove_filters(); // Kses would leave the shortcode's quotes slashed in WorDBless.
+		$post = get_post( $this->create_published_post( '[contact-form][contact-field label="Name" type="name" /][/contact-form]' ) );
+		kses_init_filters();
+		$render = function () use ( $post ) {
+			return apply_filters( 'the_content', $post->post_content );
+		};
+
+		Contact_Form::$forms_context = array();
+		$html                        = $render();
+		preg_match( "/name='contact-form-hash' value='([0-9a-f]+)'/", $html, $form_hash );
+		preg_match( "/name='jetpack_contact_form_jwt' value='([^']+)'/", $html, $jwt );
+		$_POST = array(
+			'action'            => 'grunion-contact-form',
+			'contact-form-id'   => (string) $post->ID,
+			'contact-form-hash' => $hash ?? $form_hash[1],
+			"g{$post->ID}-name" => 'Typed Name',
+		) + ( $with_token ? array( 'jetpack_contact_form_jwt' => $jwt[1] ) : array() );
+
+		// The submission request starts with fresh per-request form state.
+		Contact_Form::$forms         = array();
+		Contact_Form::$forms_context = array();
+		Contact_Form_Plugin::init()->process_form_submission();
+		$html = $render();
+		Contact_Form::reset_errors();
+
+		$this->assertStringContainsString( "<li class='form-error-message'>{$expected}</li>", $html );
+	}
+
+	/**
+	 * Data provider for test_late_failure_shows_error_on_rendered_form.
+	 *
+	 * @return array
+	 */
+	public static function data_provider_late_failures() {
+		return array(
+			'aborted by the spam check'                 => array( true, null, 'check_spam form submission.' ),
+			'aborted by the spam check without a token' => array( false, null, 'check_spam form submission.' ),
+			'form not found without a token'            => array( false, 'abcdef', 'An error occurred. Please try again later.' ),
+		);
+	}
+
+	/**
+	 * Data provider for test_process_form_without_jwt_is_rejected.
+	 *
+	 * @return array
+	 */
+	public static function data_provider_missing_token_form_ids() {
+		return array(
+			'post'                => array( null ),
+			'widget'              => array( 'widget-text-2-sidebar-1' ),
+			'block template'      => array( 'block-template-canvas' ),
+			'block template part' => array( 'block-template-part-theme//footer' ),
+		);
+	}
+
+	/**
 	 * A submission without a token renders the post it names as that post, whatever page receives it.
 	 *
 	 * @dataProvider data_provider_submission_receiving_page
@@ -862,6 +1042,7 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 	public function test_process_form_without_jwt_renders_content_as_the_requested_post( $receiver, $page_in_url, $content, $expected_page, $expected_content ) {
 		global $post, $page, $wp_query;
 
+		add_filter( 'jetpack_forms_require_jwt', '__return_false' );
 		wp_set_current_user( 0 );
 		$current_id   = $this->create_published_post( 'Current page.' );
 		$requested_id = $this->create_published_post( $content );
@@ -932,6 +1113,7 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 	public function test_process_form_without_jwt_after_a_loop_in_the_content() {
 		global $post, $page, $wp_query;
 
+		add_filter( 'jetpack_forms_require_jwt', '__return_false' );
 		wp_set_current_user( 0 );
 		$current_id   = $this->create_published_post( 'Current page.' );
 		$requested_id = $this->create_published_post( 'Requested post.' );
@@ -973,6 +1155,7 @@ class Contact_Form_Plugin_Test extends BaseTestCase {
 	public function test_process_form_without_jwt_respects_gated_content( $content, $expected ) {
 		global $post, $page;
 
+		add_filter( 'jetpack_forms_require_jwt', '__return_false' );
 		wp_set_current_user( 0 );
 		$requested_id = $this->create_published_post( $content );
 		add_filter( 'jetpack_contact_form_is_spam', array( $this, 'return_error_for_test' ) );
