@@ -2,11 +2,8 @@
 /**
  * Rewrite the recovery-mode email WordPress sends when a fatal error is
  * detected, so a non-technical site admin can understand what happened and
- * act without needing wp-admin credentials.
- *
- * Copy and structure mirror the fatal-error screen (fatal-error-screen.php)
- * so the email and the page the admin lands on feel like one experience and
- * share translation strings.
+ * act without needing wp-admin credentials. It uses the WordPress.com email
+ * template, like the other emails the site sends.
  *
  * @package wpcomsh
  */
@@ -70,6 +67,7 @@ function wpcomsh_fatal_customize_recovery_email( $email, $url = '', $extension =
 	return $email;
 }
 add_filter( 'recovery_mode_email', 'wpcomsh_fatal_customize_recovery_email', 20, 3 );
+require_once dirname( __DIR__ ) . '/email-template/email-template.php';
 
 /**
  * Force the Content-Type header to HTML while preserving any other headers
@@ -79,15 +77,7 @@ add_filter( 'recovery_mode_email', 'wpcomsh_fatal_customize_recovery_email', 20,
  * @return array
  */
 function wpcomsh_fatal_merge_html_content_type( $headers ) {
-	$existing = is_array( $headers ) ? $headers : preg_split( "/\r\n|\n|\r/", (string) $headers, -1, PREG_SPLIT_NO_EMPTY );
-	$kept     = array();
-	foreach ( (array) $existing as $header ) {
-		if ( is_string( $header ) && 0 !== stripos( ltrim( $header ), 'content-type:' ) ) {
-			$kept[] = $header;
-		}
-	}
-	$kept[] = 'Content-Type: text/html; charset=UTF-8';
-	return $kept;
+	return wpcomsh_email_template_html_headers( $headers );
 }
 
 /**
@@ -138,31 +128,8 @@ function wpcomsh_fatal_build_email_subject( $site_name, $plugin ) {
 }
 
 /**
- * Build the HTML message body. Structure, copy, and color palette mirror
- * the fatal-error screen's admin view (see
- * `wpcomsh_fatal_render_admin_view` in fatal-error-screen.php):
- *
- *   - Same headline ("Your site hit a critical error") and intro sentence
- *     (the email intro additionally names the site + hostname so multi-site
- *     admins can tell at a glance which install broke).
- *   - Same "Suspected plugin" / "Suspected theme" red card, with plugin
- *     or theme name / version / description. The card has no in-line
- *     action: during an active fatal, plugins.php itself re-hits the same
- *     error, so we route all remediation through the recovery-mode link in
- *     "What you can try next" instead.
- *   - Same "What you can try next" list (recovery mode, support).
- *   - Separate "Error details" and "Environment" sections, each an
- *     always-open <pre> block (we drop the <details> disclosure because
- *     Gmail and Outlook strip it, defeating the toggle UX). The Error
- *     details message comes from error_get_last() in the same request as
- *     the fatal; Environment is computed at send time.
- *
- * Styles are kept in a <style> block inside <head> rather than inlined.
- * That's legible but Outlook desktop (Windows) strips <style> via its
- * Word engine and renders unstyled. Everything else (Gmail web/mobile,
- * Apple Mail, iOS Mail, Outlook.com, Yahoo) honors it. Content stays
- * fully readable in the unstyled fallback. Colors mirror
- * fatal-error-screen.css.
+ * Build the HTML message body in the WordPress.com email template: one main action
+ * (Fix my site), recovery mode as the fallback, and error details for developers last.
  *
  * @param string     $site_url     Site home URL.
  * @param string     $recovery_url Core recovery-mode URL, or '' when unavailable.
@@ -172,136 +139,99 @@ function wpcomsh_fatal_build_email_subject( $site_name, $plugin ) {
  * @return string
  */
 function wpcomsh_fatal_build_email_message( $site_url, $recovery_url, $plugin, $error_info = null, $environment = array() ) {
-	$css            = wpcomsh_fatal_email_styles();
-	$document_title = __( 'Your site hit a critical error', 'wpcomsh' );
+	$kind = $plugin ? ( 'themes' === $plugin['kind'] ? 'theme' : 'plugin' ) : '';
+	$host = (string) wp_parse_url( $site_url, PHP_URL_HOST );
 
-	$dashboard_url = wpcomsh_fatal_dashboard_url();
-	$admin_screen  = wpcomsh_fatal_admin_screen();
+	$intro     = array(
+		/* translators: %s: site address, e.g. example.com. */
+		'plugin' => __( 'A plugin on %s caused a fatal error, so your site may be down for visitors until it’s fixed.', 'wpcomsh' ),
+		/* translators: %s: site address, e.g. example.com. */
+		'theme'  => __( 'A theme on %s caused a fatal error, so your site may be down for visitors until it’s fixed.', 'wpcomsh' ),
+		/* translators: %s: site address, e.g. example.com. */
+		''       => __( 'Something on %s caused a fatal error, so your site may be down for visitors until it’s fixed.', 'wpcomsh' ),
+	)[ $kind ];
+	$next_step = array(
+		'plugin' => __( 'Open your site in the dashboard to see what went wrong and how to fix it. In most cases, deactivating this plugin brings your site back.', 'wpcomsh' ),
+		'theme'  => __( 'Open your site in the dashboard to see what went wrong and how to fix it. In most cases, switching to another theme brings your site back.', 'wpcomsh' ),
+		''       => __( 'Open your site in the dashboard to see what went wrong and how to fix it.', 'wpcomsh' ),
+	)[ $kind ];
+	$recovery  = array(
+		'plugin' => __( 'Use recovery mode. It signs you in with this plugin paused, so you can deactivate it safely.', 'wpcomsh' ),
+		'theme'  => __( 'Use recovery mode. It signs you in with this theme paused, so you can switch themes safely.', 'wpcomsh' ),
+		''       => __( 'Use recovery mode. It signs you in with the broken code paused, so you can fix it safely.', 'wpcomsh' ),
+	)[ $kind ];
 
-	ob_start();
-	?>
-<!DOCTYPE html>
-<html lang="<?php echo esc_attr( str_replace( '_', '-', get_locale() ) ); ?>">
-<head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="x-apple-disable-message-reformatting" />
-<title><?php echo esc_html( $document_title ); ?></title>
-<style><?php echo $css; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static CSS. ?></style>
-</head>
-<body style="margin:0;padding:0;">
-<div class="wpcomsh-fatal-email-wrap">
-	<div class="wpcomsh-fatal-email-card">
-		<h1 class="wpcomsh-fatal-email-h1"><?php esc_html_e( 'Your site hit a critical error', 'wpcomsh' ); ?></h1>
-		<p class="wpcomsh-fatal-email-p"><?php esc_html_e( 'Howdy!', 'wpcomsh' ); ?></p>
-		<p class="wpcomsh-fatal-email-p">
-			<?php esc_html_e( 'WordPress.com has a built-in feature that detects when a plugin or theme causes a fatal error on your site, and notifies you with this automated email.', 'wpcomsh' ); ?>
-		</p>
-		<?php if ( $plugin ) : ?>
-			<h2 class="wpcomsh-fatal-email-subhead">
-				<?php
-				if ( 'themes' === $plugin['kind'] ) {
-					esc_html_e( 'Suspected theme', 'wpcomsh' );
-				} else {
-					esc_html_e( 'Suspected plugin', 'wpcomsh' );
-				}
-				?>
-			</h2>
-			<div class="wpcomsh-fatal-email-notice">
-				<p class="wpcomsh-fatal-email-notice-title">
-					<strong><?php echo esc_html( $plugin['name'] ); ?></strong>
-					<?php if ( ! empty( $plugin['version'] ) ) : ?>
-						<small class="wpcomsh-fatal-email-notice-ver">v<?php echo esc_html( $plugin['version'] ); ?></small>
-					<?php endif; ?>
-				</p>
-				<?php if ( ! empty( $plugin['description'] ) ) : ?>
-					<p class="wpcomsh-fatal-email-notice-desc"><?php echo esc_html( $plugin['description'] ); ?></p>
-				<?php endif; ?>
-			</div>
-		<?php endif; ?>
+	$body = wpcomsh_email_template_paragraph( sprintf( esc_html( $intro ), '<span style="font-weight: 500;">' . esc_html( $host ) . '</span>' ) );
 
-		<h2 class="wpcomsh-fatal-email-subhead"><?php esc_html_e( 'What you can try next', 'wpcomsh' ); ?></h2>
-		<p class="wpcomsh-fatal-email-p">
-			<?php
-			printf(
-				/* translators: %s: site URL (wrapped in <a>). */
-				esc_html__( 'First, visit your website (%s) and check for any visible issues.', 'wpcomsh' ),
-				'<a href="' . esc_url( $site_url ) . '">' . esc_html( $site_url ) . '</a>'
+	if ( $plugin ) {
+		$meta = 'theme' === $kind ? __( 'Theme', 'wpcomsh' ) : __( 'Plugin', 'wpcomsh' );
+		if ( ! empty( $plugin['version'] ) ) {
+			/* translators: 1: "Plugin" or "Theme", 2: version number. */
+			$meta = sprintf( __( '%1$s · Version %2$s', 'wpcomsh' ), $meta, $plugin['version'] );
+		}
+		$body .= '<div style="margin: 0 0 16px; padding: 16px 20px; background-color: #fcf0f1; border: 1px solid #facfd2; border-radius: 4px;">'
+			. wpcomsh_email_template_paragraph( esc_html__( 'Likely cause', 'wpcomsh' ), 'margin-bottom: 4px; font-size: 12px; line-height: 20px; font-weight: 500; color: #b32d2e; text-transform: uppercase;' )
+			. wpcomsh_email_template_paragraph( esc_html( $plugin['name'] ), 'margin-bottom: 4px; font-size: 20px; line-height: 26px; font-weight: 500;' )
+			. wpcomsh_email_template_paragraph( esc_html( $meta ), 'margin-bottom: 0; font-size: 14px; line-height: 20px; color: ' . WPCOMSH_EMAIL_TEMPLATE_MUTED_COLOR . ';' )
+			. '</div>';
+	}
+
+	$body .= wpcomsh_email_template_paragraph( esc_html( $next_step ) );
+	$body .= wpcomsh_email_template_button( __( 'Fix my site', 'wpcomsh' ), wpcomsh_fatal_dashboard_url() );
+
+	$admin_screen = wpcomsh_fatal_admin_screen();
+	if ( '' !== $admin_screen ) {
+		$body .= wpcomsh_email_template_paragraph(
+			sprintf(
+				/* translators: %s: path of the wp-admin screen that crashed, such as /wp-admin/edit.php. */
+				esc_html__( 'The error happened on this admin screen: %s', 'wpcomsh' ),
+				'<code>' . esc_html( $admin_screen ) . '</code>'
+			)
+		);
+	}
+
+	if ( '' !== $recovery_url ) {
+		$body .= wpcomsh_email_template_paragraph( esc_html__( 'Can’t open your dashboard?', 'wpcomsh' ), 'margin-bottom: 8px; font-weight: 500;' );
+		$body .= wpcomsh_email_template_paragraph( esc_html( $recovery ), 'margin-bottom: 8px;' );
+		$body .= wpcomsh_email_template_paragraph( wpcomsh_email_template_link( $recovery_url, __( 'Sign in with recovery mode', 'wpcomsh' ) ), 'margin-bottom: 8px;' );
+		$body .= wpcomsh_email_template_paragraph( esc_html__( 'This link works for 1 day. If the error happens again after that, we’ll email you a new one.', 'wpcomsh' ), 'margin-bottom: 24px; font-size: 14px; line-height: 20px; color: ' . WPCOMSH_EMAIL_TEMPLATE_MUTED_COLOR . ';' );
+	}
+
+	$body .= wpcomsh_email_template_paragraph(
+		sprintf(
+			/* translators: %s: site address, linked. */
+			esc_html__( 'P.S. Not sure anything’s wrong? Visit %s to check.', 'wpcomsh' ),
+			wpcomsh_email_template_link( $site_url, $host )
+		),
+		'margin-bottom: 24px;'
+	);
+
+	if ( $error_info ) {
+		$error_line = (string) $error_info['message'];
+		if ( '' !== $error_info['file'] && $error_info['line'] > 0 && false === strpos( $error_line, $error_info['file'] ) ) {
+			$error_line .= sprintf(
+				/* translators: 1: error file path, 2: error line number. */
+				' ' . __( '(in %1$s, line %2$d)', 'wpcomsh' ),
+				$error_info['file'],
+				$error_info['line']
 			);
-			?>
-		</p>
-		<p class="wpcomsh-fatal-email-p">
-			<?php
-			printf(
-				/* translators: %s: WordPress.com dashboard URL for this site (wrapped in <a>). */
-				esc_html__( 'Next, open your site in the WordPress.com dashboard to see what happened and how to fix it: %s', 'wpcomsh' ),
-				'<a href="' . esc_url( $dashboard_url ) . '">' . esc_html( $dashboard_url ) . '</a>'
-			);
-			?>
-		</p>
-		<?php if ( '' !== $admin_screen ) : ?>
-			<p class="wpcomsh-fatal-email-p">
-				<?php
-				printf(
-					/* translators: %s: path of the wp-admin screen that crashed, such as /wp-admin/edit.php. */
-					esc_html__( 'The error happened on this admin screen: %s', 'wpcomsh' ),
-					'<code>' . esc_html( $admin_screen ) . '</code>'
-				);
-				?>
-			</p>
-		<?php endif; ?>
-		<?php if ( '' !== $recovery_url ) : ?>
-			<p class="wpcomsh-fatal-email-p">
-				<?php esc_html_e( 'If your site appears broken and you can’t access your dashboard normally, WordPress.com has a special "recovery mode". This lets you safely login to your dashboard and investigate further.', 'wpcomsh' ); ?>
-			</p>
-			<p class="wpcomsh-fatal-email-p">
-				<span class="wpcomsh-fatal-email-steps-url"><a href="<?php echo esc_url( $recovery_url ); ?>"><?php echo esc_html( $recovery_url ); ?></a></span>
-			</p>
-			<p class="wpcomsh-fatal-email-p">
-				<?php esc_html_e( 'To keep your site safe, this link will expire in 1 day. Don’t worry about that, though: a new link will be emailed to you if the error occurs again after it expires.', 'wpcomsh' ); ?>
-			</p>
-		<?php endif; ?>
-		<p class="wpcomsh-fatal-email-p">
-			<?php
-			$support_url = 'https://wordpress.com/help/contact';
-			printf(
-				/* translators: %s: WordPress.com support URL (wrapped in <a>). */
-				esc_html__( 'Still stuck? Contact WordPress.com support and we’ll help you investigate further: %s', 'wpcomsh' ),
-				'<a href="' . esc_url( $support_url ) . '">' . esc_html( $support_url ) . '</a>'
-			);
-			?>
-		</p>
+		}
+		$body .= wpcomsh_email_template_code_box( __( 'Error details for developers', 'wpcomsh' ), $error_line );
+	}
 
-		<?php
-		if ( $error_info ) :
-			$error_line = (string) $error_info['message'];
-			if ( '' !== $error_info['file'] && $error_info['line'] > 0 ) {
-				$error_line .= sprintf(
-					/* translators: 1: error file path, 2: error line number. */
-					' ' . __( '(in %1$s, line %2$d)', 'wpcomsh' ),
-					$error_info['file'],
-					$error_info['line']
-				);
-			}
-			?>
-			<div class="wpcomsh-fatal-email-details">
-				<h2 class="wpcomsh-fatal-email-details-heading"><?php esc_html_e( 'Error details', 'wpcomsh' ); ?></h2>
-				<pre><?php echo esc_html( $error_line ); ?></pre>
-			</div>
-		<?php endif; ?>
+	if ( ! empty( $environment ) ) {
+		$environment = preg_replace( '/^(WordPress|PHP): /', '$1 ', $environment );
+		$body       .= wpcomsh_email_template_code_box( __( 'Environment', 'wpcomsh' ), implode( ' · ', $environment ) );
+	}
 
-		<?php if ( ! empty( $environment ) ) : ?>
-			<div class="wpcomsh-fatal-email-details">
-				<h2 class="wpcomsh-fatal-email-details-heading"><?php esc_html_e( 'Environment', 'wpcomsh' ); ?></h2>
-				<pre><?php echo esc_html( implode( "\n", $environment ) ); ?></pre>
-			</div>
-		<?php endif; ?>
-	</div>
-</div>
-</body>
-</html>
-	<?php
-	return (string) ob_get_clean();
+	return wpcomsh_email_template_render(
+		array(
+			'subject'   => __( 'Your site has a critical error', 'wpcomsh' ),
+			'heading'   => __( 'Your site has a critical error', 'wpcomsh' ),
+			'preheader' => sprintf( $intro, $host ),
+			'body'      => $body,
+		)
+	);
 }
 
 /**
@@ -349,107 +279,12 @@ function wpcomsh_fatal_admin_screen() {
 }
 
 /**
- * Stylesheet for the email. Lives here (rather than in a sibling .css file)
- * because emails are rendered inline and we want a single-function surface
- * for the email markup + styles.
+ * Stylesheet for the previous email design.
  *
+ * @deprecated $$next-version$$ The email now uses the WordPress.com email template's inline styles.
  * @return string
  */
 function wpcomsh_fatal_email_styles() {
-	return <<<'CSS'
-.wpcomsh-fatal-email-wrap {
-	margin: 0;
-	padding: 24px 16px;
-	background: #f6f7f7;
-	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-	color: #3c434a;
-}
-.wpcomsh-fatal-email-card {
-	max-width: 560px;
-	margin: 0 auto;
-	padding: 32px;
-	background: #ffffff;
-	border: 1px solid #dcdcde;
-	border-radius: 8px;
-}
-.wpcomsh-fatal-email-h1 {
-	margin: 0 0 12px;
-	font-size: 20px;
-	line-height: 1.3;
-	font-weight: 600;
-	color: #1d2327;
-}
-.wpcomsh-fatal-email-p {
-	margin: 0 0 16px;
-	font-size: 14px;
-	line-height: 1.55;
-	color: #3c434a;
-}
-.wpcomsh-fatal-email-subhead {
-	margin: 24px 0 8px;
-	font-size: 14px;
-	font-weight: 600;
-	color: #1d2327;
-}
-.wpcomsh-fatal-email-notice {
-	margin: 0 0 20px;
-	padding: 16px;
-	background: #fcf0f1;
-	border: 1px solid #f1b1b3;
-	border-radius: 6px;
-}
-.wpcomsh-fatal-email-notice-title {
-	margin: 0 0 4px;
-	font-size: 14px;
-	line-height: 1.4;
-	color: #1d2327;
-}
-.wpcomsh-fatal-email-notice-ver {
-	margin-left: 4px;
-	font-size: 12px;
-	color: #646970;
-}
-.wpcomsh-fatal-email-notice-desc {
-	margin: 0;
-	font-size: 13px;
-	line-height: 1.5;
-	color: #3c434a;
-}
-.wpcomsh-fatal-email-steps-url {
-	display: inline-block;
-	word-break: break-all;
-	color: #1d2327;
-}
-.wpcomsh-fatal-email-card a {
-	color: #3858e9;
-	text-decoration: underline;
-}
-.wpcomsh-fatal-email-details {
-	margin-top: 24px;
-	padding-top: 16px;
-	border-top: 1px solid #dcdcde;
-}
-.wpcomsh-fatal-email-details + .wpcomsh-fatal-email-details {
-	margin-top: 16px;
-	padding-top: 0;
-	border-top: 0;
-}
-.wpcomsh-fatal-email-details-heading {
-	margin: 0 0 8px;
-	font-size: 14px;
-	font-weight: 600;
-	color: #1d2327;
-}
-.wpcomsh-fatal-email-details pre {
-	margin: 0;
-	padding: 12px;
-	background: #f6f7f7;
-	border: 1px solid #dcdcde;
-	border-radius: 4px;
-	font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace;
-	color: #2c3338;
-	white-space: pre-wrap;
-	overflow-wrap: anywhere;
-}
-CSS;
+	_deprecated_function( __FUNCTION__, 'wpcomsh-$$next-version$$' );
+	return '';
 }

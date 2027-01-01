@@ -179,6 +179,9 @@ require_once __DIR__ . '/feature-plugins/wordpress-mods.php';
 require_once __DIR__ . '/feature-plugins/wpcom-reader-link.php';
 require_once __DIR__ . '/feature-plugins/featured-image-in-email.php';
 
+// WordPress.com email template for core's own emails.
+require_once __DIR__ . '/email-template/core-emails.php';
+
 // Jetpack Connection Handlers (external storage and protected owner).
 // Load this file before jetpack-mu-wpcom, so that the storage provider is in place before its init() reads the blog ID.
 require_once __DIR__ . '/connection/connection-handlers.php';
