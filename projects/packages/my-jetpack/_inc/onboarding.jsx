@@ -8,7 +8,6 @@ import { createRoot } from '@wordpress/element';
 import './style.module.scss';
 import OnboardingScreen from './components/onboarding-screen';
 import Providers from './providers';
-import './design-tokens.scss';
 
 /**
  * Render the onboarding takeover; the dashboard renders through wp-build.

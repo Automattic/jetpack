@@ -1,0 +1,4 @@
+Significance: patch
+Type: other
+Comment: Stop bundling @wordpress/theme and @wordpress/private-apis in the plugins page and Network Admin scripts.
+

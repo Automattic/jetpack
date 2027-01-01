@@ -225,11 +225,12 @@ class Form_Editor {
 			'../../dist/form-editor/jetpack-form-editor.js',
 			__FILE__,
 			array(
-				'in_footer'    => true,
-				'textdomain'   => 'jetpack-forms',
-				'enqueue'      => true,
-				'dependencies' => $asset['dependencies'],
-				'version'      => $asset['version'],
+				'in_footer'        => true,
+				'textdomain'       => 'jetpack-forms',
+				'enqueue'          => true,
+				'dependencies'     => $asset['dependencies'],
+				'css_dependencies' => array( 'wp-theme' ),
+				'version'          => $asset['version'],
 			)
 		);
 	}

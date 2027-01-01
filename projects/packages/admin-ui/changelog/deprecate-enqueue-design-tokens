@@ -1,0 +1,4 @@
+Significance: patch
+Type: deprecated
+
+Deprecate `Admin_Menu::enqueue_design_tokens()`. Call `wp_enqueue_style( 'wp-theme' )` directly instead.

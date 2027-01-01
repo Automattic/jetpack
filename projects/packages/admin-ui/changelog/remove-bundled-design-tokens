@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+Comment: Point docs and the internal caller at the wp-theme style handle instead of enqueue_design_tokens().
+

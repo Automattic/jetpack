@@ -1040,9 +1040,12 @@ class Admin_Menu {
 	/**
 	 * Enqueues WPDS design tokens so `var(--wpds-*)` values resolve at runtime.
 	 *
+	 * @deprecated since $$next-version$$ Call `wp_enqueue_style( 'wp-theme' )` directly.
+	 *
 	 * @return void
 	 */
 	public static function enqueue_design_tokens() {
+		_deprecated_function( __METHOD__, 'admin-ui-$$next-version$$', "wp_enqueue_style( 'wp-theme' )" );
 		wp_enqueue_style( 'wp-theme' );
 	}
 
@@ -1051,8 +1054,7 @@ class Admin_Menu {
 	 *
 	 * This is the admin_enqueue_scripts callback for the modernized Jetpack
 	 * dashboards. Scoped to self::$page_hooks so the tokens load wherever a
-	 * modernized dashboard renders, regardless of plan or connection state; the
-	 * actual enqueue is delegated to the reusable enqueue_design_tokens() API.
+	 * modernized dashboard renders, regardless of plan or connection state.
 	 *
 	 * @param string $hook_suffix The current admin page's hook suffix.
 	 * @return void
@@ -1062,7 +1064,7 @@ class Admin_Menu {
 			return;
 		}
 
-		self::enqueue_design_tokens();
+		wp_enqueue_style( 'wp-theme' );
 	}
 
 	/**
