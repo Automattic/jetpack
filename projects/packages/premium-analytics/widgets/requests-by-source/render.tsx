@@ -113,17 +113,8 @@ type RequestsBySourceInnerProps = {
 
 function RequestsBySourceInner( { chartType, interval }: RequestsBySourceInnerProps ) {
 	const { reportParams } = useWidgetRootContext();
-	const {
-		sources,
-		period,
-		isLoading,
-		isFetching,
-		isError,
-		isEmpty,
-		isRangeTooLong,
-		error,
-		refetch,
-	} = useRequestsBySource( reportParams, interval );
+	const { sources, period, isLoading, isFetching, isError, isEmpty, error, refetch } =
+		useRequestsBySource( reportParams, interval );
 	const series = useMemo( () => sources.map( source => source.series ), [ sources ] );
 	// The totals double as the chart's legend, so they take its colors.
 	const seriesStyles = useSeriesStyles( series );
@@ -153,16 +144,6 @@ function RequestsBySourceInner( { chartType, interval }: RequestsBySourceInnerPr
 					),
 					onRetry: refetch,
 				} ) }
-				empty={
-					isRangeTooLong
-						? {
-								description: __(
-									'Requests are available for up to a year at a time. Choose a shorter period.',
-									'jetpack-premium-analytics-pkg'
-								),
-							}
-						: undefined
-				}
 			>
 				<div ref={ setBodyRef } className={ styles.body }>
 					<ul ref={ setTotalsRef } className={ styles.totals }>

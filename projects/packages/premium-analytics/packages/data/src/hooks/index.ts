@@ -130,12 +130,9 @@ export type { StatsHighlightsParams, StatsHighlightsResponse } from './use-stats
 export { useStatsTags, type StatsTagsParams, type StatsTagsResponse } from './use-stats-tags';
 export { useStatsDevices, useStatsDevicesPeriods } from './use-stats-devices';
 export { useStatsAiCompanies } from './use-stats-ai-companies';
-export { isTopAiUrlsRangeTooLong, useStatsTopAiUrls } from './use-stats-top-ai-urls';
-export { isEdgeWindowTooLong, useStatsBotActivity } from './use-stats-bot-activity';
-export {
-	isEdgeBotRequestsRangeTooLong,
-	useStatsEdgeBotRequests,
-} from './use-stats-edge-bot-requests';
+export { useStatsTopAiUrls } from './use-stats-top-ai-urls';
+export { useStatsBotActivity } from './use-stats-bot-activity';
+export { useStatsEdgeBotRequests } from './use-stats-edge-bot-requests';
 export {
 	useStatsAppSiteHasNeverPublishedPost,
 	type StatsAppSiteHasNeverPublishedPostParams,

@@ -1,7 +1,7 @@
 /**
  * External dependencies
  */
-import { isEdgeWindowTooLong, useStatsBotActivity } from '@jetpack-premium-analytics/data';
+import { useStatsBotActivity } from '@jetpack-premium-analytics/data';
 import {
 	Leaderboard,
 	describeError,
@@ -42,9 +42,7 @@ function BotActivityInner() {
 	const { reportParams } = useWidgetRootContext();
 	const { comparisonRows, hasComparison, isLoading, isFetching, isError, error, refetch } =
 		useStatsBotActivity( reportParams );
-	const isRangeTooLong = isEdgeWindowTooLong( reportParams );
-	// No request is sent for a range that long, so the data on hand is the previous range's placeholder.
-	const groups = isRangeTooLong ? undefined : comparisonRows?.rows;
+	const groups = comparisonRows?.rows;
 	const rows = useMemo( () => buildBotGroupRows( groups ?? [] ), [ groups ] );
 	// Rows from a successful load stay on screen when a refresh fails.
 	const showError = isError && ! rows.length;
@@ -83,16 +81,6 @@ function BotActivityInner() {
 								),
 								onRetry: refetch,
 							} )
-						: undefined
-				}
-				empty={
-					isRangeTooLong
-						? {
-								description: __(
-									'Bot activity is available for up to a year at a time. Choose a shorter period.',
-									'jetpack-premium-analytics-pkg'
-								),
-							}
 						: undefined
 				}
 				columns={ columns }

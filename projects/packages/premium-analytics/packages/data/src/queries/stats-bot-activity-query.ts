@@ -1,12 +1,7 @@
 /**
  * Internal dependencies
  */
-import {
-	edgeCompanyFilter,
-	edgeWindow,
-	isEdgeWindowTooLong,
-	type EdgeScopeParams,
-} from './edge-window';
+import { edgeCompanyFilter, edgeWindow, type EdgeScopeParams } from './edge-window';
 import {
 	statsProxyQuery,
 	type StatsReportParams,
@@ -36,7 +31,7 @@ export const statsBotActivityQuery = (
 			...edgeCompanyFilter( params ),
 		},
 		sanitizer: 'botActivity',
-		enabled: !! ( start && end ) && ! isEdgeWindowTooLong( params ),
+		enabled: !! ( start && end ),
 		windowEnd: params.to || null,
 	} );
 };

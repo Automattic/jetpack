@@ -6,13 +6,7 @@ import { toBucketStamp, toLocalTZ } from '@jetpack-premium-analytics/datetime';
  * Internal dependencies
  */
 import { resolveReportTimeZone, type ReportTimeZoneParams } from '../utils/report-timezone';
-import {
-	EDGE_RAW_MAX_DAYS,
-	EDGE_ROLLUP_MAX_DAYS,
-	edgeCompanyFilter,
-	edgeWindow,
-	type EdgeScopeParams,
-} from './edge-window';
+import { edgeCompanyFilter, edgeWindow, type EdgeScopeParams } from './edge-window';
 import { statsProxyQuery, type StatsReportQueryOptions } from './stats-query';
 import type { StatsChartBucketPeriod } from '../processing/stats';
 
@@ -27,12 +21,6 @@ export type StatsEdgeBotRequestsParams = EdgeScopeParams &
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
-
-/** The most days the endpoint serves at each granularity; it answers a longer range with a 400. */
-const MAX_DAYS: Record< EdgeGranularity, number > = {
-	hour: EDGE_RAW_MAX_DAYS,
-	day: EDGE_ROLLUP_MAX_DAYS,
-};
 
 function edgeGranularity( params: StatsEdgeBotRequestsParams ): EdgeGranularity {
 	return params.period === 'hour' ? 'hour' : 'day';
@@ -78,22 +66,6 @@ function requestWindow( params: StatsEdgeBotRequestsParams ) {
 }
 
 /**
- * Whether the window is longer than the endpoint serves at its granularity, so no request is worth sending.
- *
- * @param params - The report window and bucket size.
- * @return True when the endpoint would refuse the range.
- */
-export function isEdgeBotRequestsRangeTooLong( params: StatsEdgeBotRequestsParams ): boolean {
-	const bounds = requestWindow( params );
-	if ( ! bounds ) {
-		return false;
-	}
-	const days = ( Date.parse( bounds.end ) - Date.parse( bounds.start ) ) / MS_PER_DAY;
-
-	return days > MAX_DAYS[ edgeGranularity( params ) ];
-}
-
-/**
  * Requests the edge saw per day or hour, split by who sent them, for the site or for one page.
  *
  * The endpoint picks the table and has every day up to today; hours cover at most 30 days.
@@ -129,7 +101,7 @@ export const statsEdgeBotRequestsQuery = (
 					}
 				: bucket && { bucket },
 		sanitizer: 'edgeBotRequests',
-		enabled: !! bounds && ! isEdgeBotRequestsRangeTooLong( params ),
+		enabled: !! bounds,
 		windowEnd: params.to || null,
 	} );
 };

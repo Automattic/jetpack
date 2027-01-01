@@ -16,8 +16,6 @@ import type { StatsTopAiUrlsReport } from '../processing/stats';
 import type { StatsReportParams } from '../queries/stats-query';
 import type { StatsTopAiUrlsParams } from '../queries/stats-top-ai-urls-query';
 
-export { isTopAiUrlsRangeTooLong } from '../queries/stats-top-ai-urls-query';
-
 /**
  * The URLs AI bots requested most, each with its requests in the comparison period when there is one.
  *

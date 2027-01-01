@@ -2,7 +2,6 @@
  * External dependencies
  */
 import {
-	isTopAiUrlsRangeTooLong,
 	useSiteHomeUrl,
 	useStatsTopAiUrls,
 	type ReportParams,
@@ -17,7 +16,7 @@ import { useMemo } from '@wordpress/element';
  * Fetch and derive the AI pages report table records.
  *
  * @param reportParams - The shared report-window parameters.
- * @return Table records, and whether the window is too long to request.
+ * @return Table records.
  */
 export function useAiPagesReportRecords( reportParams: ReportParams ) {
 	const homeUrl = useSiteHomeUrl();
@@ -26,9 +25,7 @@ export function useAiPagesReportRecords( reportParams: ReportParams ) {
 		[ reportParams ]
 	);
 	const report = useStatsTopAiUrls( params );
-	const isRangeTooLong = isTopAiUrlsRangeTooLong( reportParams );
-	// A window too long to request still holds the previous window's rows as placeholder data.
-	const urls = isRangeTooLong ? undefined : report.primary.data?.data;
+	const urls = report.primary.data?.data;
 	const rows = useMemo( () => buildAiPageRecords( urls ?? [], homeUrl ), [ urls, homeUrl ] );
 
 	return {
@@ -38,6 +35,5 @@ export function useAiPagesReportRecords( reportParams: ReportParams ) {
 		rows,
 		isLoading: report.isLoading,
 		isFetching: report.isFetching,
-		isRangeTooLong,
 	};
 }

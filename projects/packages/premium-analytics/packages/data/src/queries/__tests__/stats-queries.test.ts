@@ -44,7 +44,7 @@ import { statsSingleVideoQuery } from '../stats-single-video-query';
 import { statsStreakQuery } from '../stats-streak-query';
 import { statsSubscribersQuery, statsSubscribersReportQuery } from '../stats-subscribers-query';
 import { statsTagsQuery } from '../stats-tags-query';
-import { isTopAiUrlsRangeTooLong, statsTopAiUrlsQuery } from '../stats-top-ai-urls-query';
+import { statsTopAiUrlsQuery } from '../stats-top-ai-urls-query';
 import { statsTopAuthorsQuery } from '../stats-top-authors-query';
 import { statsTopPostsQuery } from '../stats-top-posts-query';
 import { statsUtmQuery } from '../stats-utm-query';
@@ -1545,15 +1545,6 @@ describe( 'Stats query factories', () => {
 		}
 	);
 
-	it.each( [
-		[ 'a year', '2025-11-08', true ],
-		[ 'more than the endpoint serves', '2023-11-08', false ],
-	] )( 'sends an edge request for %s: %s', ( _, from, enabled ) => {
-		const query = statsEdgeBotRequestsQuery( { from, to: '2026-11-07', interval: 'day' } );
-
-		expect( query.enabled ).toBe( enabled );
-	} );
-
 	it( 'asks visits for quarters, not months, when the interval is a quarter', () => {
 		const query = statsVisitsQuery( {
 			from: '2025-07-01',
@@ -1767,10 +1758,38 @@ describe( 'Stats query factories', () => {
 			} );
 		} );
 
-		it( 'sends nothing for a window longer than the table serves', () => {
-			const tooLong = { from: '2025-11-01', to: '2026-11-07', interval: 'day' } as const;
+		it( 'asks for only the days the rollup keeps when the window is longer', () => {
+			const query = statsAiCompaniesQuery( {
+				from: '2020-01-01',
+				to: '2026-11-07',
+				interval: 'month',
+			} );
 
-			expect( statsAiCompaniesQuery( tooLong ).enabled ).toBe( false );
+			expect( query.enabled ).toBe( true );
+			expect( query.queryKey[ 5 ] ).toMatchObject( { start: '2024-11-07', end: '2026-11-08' } );
+		} );
+
+		it( 'counts the days it keeps back from the site’s today when a longer window ends in the future', () => {
+			// 20:00 UTC on the 24th is already the 25th in Kolkata.
+			const settings = getSettings();
+			setSettings( {
+				...settings,
+				timezone: { string: 'Asia/Kolkata', offset: 5.5, offsetFormatted: '5:30', abbr: 'IST' },
+			} );
+			jest.useFakeTimers().setSystemTime( new Date( '2026-12-24T20:00:00Z' ) );
+
+			try {
+				const query = statsAiCompaniesQuery( {
+					from: '2024-01-01',
+					to: '2028-12-31',
+					interval: 'month',
+				} );
+
+				expect( query.queryKey[ 5 ] ).toMatchObject( { start: '2024-12-25', end: '2026-12-26' } );
+			} finally {
+				jest.useRealTimers();
+				setSettings( settings );
+			}
 		} );
 	} );
 
@@ -1790,14 +1809,6 @@ describe( 'Stats query factories', () => {
 				end: '2026-11-08',
 				limit: 10,
 			} );
-		} );
-
-		it( 'sends nothing for a window longer than the table serves', () => {
-			const tooLong = { from: '2025-11-01', to: '2026-11-07', interval: 'day' } as const;
-
-			expect( isTopAiUrlsRangeTooLong( tooLong ) ).toBe( true );
-			expect( statsTopAiUrlsQuery( tooLong ).enabled ).toBe( false );
-			expect( isTopAiUrlsRangeTooLong( { from: '2025-11-08', to: '2026-11-07' } ) ).toBe( false );
 		} );
 	} );
 } );

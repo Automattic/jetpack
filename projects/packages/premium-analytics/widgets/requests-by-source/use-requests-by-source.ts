@@ -4,7 +4,6 @@
 import {
 	EDGE_REQUEST_SOURCES,
 	chartInterval,
-	isEdgeBotRequestsRangeTooLong,
 	useScopeLockedIntervals,
 	useStatsEdgeBotRequests,
 	type EdgeRequestSource,
@@ -61,7 +60,6 @@ export default function useRequestsBySource(
 		lockedIntervals
 	);
 	const params = useMemo( () => ( { ...reportParams, period } ), [ reportParams, period ] );
-	const isRangeTooLong = isEdgeBotRequestsRangeTooLong( params );
 	const { primary, comparison, timezone, isLoading, isFetching, isError, error, refetch } =
 		useStatsEdgeBotRequests( params );
 	const report = primary.data;
@@ -111,8 +109,7 @@ export default function useRequestsBySource(
 		isFetching,
 		// Placeholder rows from the previous window outlive a failed refetch.
 		isError: isError && ! report?.data.length,
-		isEmpty: isRangeTooLong || ( ! isLoading && ! hasRequests ),
-		isRangeTooLong,
+		isEmpty: ! isLoading && ! hasRequests,
 		error,
 		refetch,
 	};

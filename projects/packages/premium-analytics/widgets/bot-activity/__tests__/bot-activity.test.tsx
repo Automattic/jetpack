@@ -178,21 +178,4 @@ describe( 'BotActivity', () => {
 			} )
 		);
 	} );
-
-	it( 'asks for a shorter period, not the previous rows, when the range grows past a year', async () => {
-		const { rerender } = renderWidget();
-		await expect(
-			screen.findByRole( 'button', { name: 'View the bots in AI training' } )
-		).resolves.toBeInTheDocument();
-
-		rerender( <BotActivity attributes={ { reportParams: paramsFor( 'last-3-years' ) } } /> );
-
-		await expect(
-			screen.findByText(
-				'Bot activity is available for up to a year at a time. Choose a shorter period.'
-			)
-		).resolves.toBeInTheDocument();
-		expect( groupRows() ).toEqual( [] );
-		expect( mockApiFetch ).toHaveBeenCalledTimes( 1 );
-	} );
 } );

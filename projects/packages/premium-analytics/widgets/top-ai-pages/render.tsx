@@ -1,11 +1,7 @@
 /**
  * External dependencies
  */
-import {
-	isTopAiUrlsRangeTooLong,
-	useSiteHomeUrl,
-	useStatsTopAiUrls,
-} from '@jetpack-premium-analytics/data';
+import { useSiteHomeUrl, useStatsTopAiUrls } from '@jetpack-premium-analytics/data';
 import {
 	Leaderboard,
 	WIDGET_ROW_LIMIT,
@@ -45,9 +41,7 @@ function TopAiPagesInner() {
 	);
 	const { comparisonRows, hasComparison, isLoading, isFetching, isError, error, refetch } =
 		useStatsTopAiUrls( params );
-	const isRangeTooLong = isTopAiUrlsRangeTooLong( reportParams );
-	// A window too long to request still holds the previous window's rows as placeholder data.
-	const urls = isRangeTooLong ? undefined : comparisonRows.rows;
+	const urls = comparisonRows.rows;
 	const rows = useMemo( () => {
 		const sources = urls ?? [];
 		// `buildAiPageRecords` keeps the order it is given, so each record lines up with its source row.
@@ -97,16 +91,6 @@ function TopAiPagesInner() {
 					),
 					onRetry: refetch,
 				} ) }
-				empty={
-					isRangeTooLong
-						? {
-								description: __(
-									'Requests are available for up to a year at a time. Choose a shorter period.',
-									'jetpack-premium-analytics-pkg'
-								),
-							}
-						: undefined
-				}
 				columns={ columns }
 			/>
 		</div>

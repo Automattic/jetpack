@@ -5,7 +5,6 @@ import {
 	STATS_CHART_BUCKET_PERIODS,
 	defaultPeriodForInterval,
 	getDaysBetweenInclusive,
-	isEdgeBotRequestsRangeTooLong,
 	useStatsEdgeBotRequests,
 	type ReportParams,
 	type StatsChartBucketPeriod,
@@ -57,7 +56,6 @@ export default function useCompanyRequests( reportParams: ReportParams ) {
 			? 'hour'
 			: defaultPeriodForInterval( reportParams.interval, STATS_CHART_BUCKET_PERIODS );
 	const params = useMemo( () => ( { ...reportParams, period } ), [ reportParams, period ] );
-	const isRangeTooLong = isEdgeBotRequestsRangeTooLong( params );
 	// Without the company scope the template counts the whole site, which this widget would name one company's.
 	const hasCompany = !! reportParams.company;
 	const { primary, timezone, isLoading, isFetching, isError, error, refetch } =
@@ -90,9 +88,8 @@ export default function useCompanyRequests( reportParams: ReportParams ) {
 		isFetching,
 		// A disabled query still answers from the cache, which may hold the whole site's requests.
 		isError: hasCompany && showError,
-		isEmpty: ! hasCompany || isRangeTooLong || ( ! isLoading && ! hasRequests ),
+		isEmpty: ! hasCompany || ( ! isLoading && ! hasRequests ),
 		hasCompany,
-		isRangeTooLong,
 		error: hasCompany && showError ? error : null,
 		refetch,
 	};
