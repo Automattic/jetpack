@@ -1,0 +1,4 @@
+Significance: minor
+Type: changed
+
+Stats abilities: Page the history download with `page` instead of `from` and `to`, so it keeps the whole history on every plan.
