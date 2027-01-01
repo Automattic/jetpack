@@ -1012,6 +1012,13 @@ class Table_Checksum {
 			return new WP_Error( 'invalid_input', $ex->getMessage() );
 		}
 
+		$chunk_size = $this->get_meta_key_chunk_size();
+
+		if ( $this->meta_key_list_needs_chunking( $this->filter_values, $chunk_size )
+			|| $this->meta_key_list_needs_chunking( $filter_values, $chunk_size ) ) {
+			return $this->calculate_checksum_in_chunks( $range_from, $range_to, $filter_values, $granular_result, $simple_return_value, $chunk_size );
+		}
+
 		$query = $this->build_checksum_query( $range_from, $range_to, $filter_values, $granular_result );
 
 		global $wpdb;
@@ -1037,6 +1044,207 @@ class Table_Checksum {
 			$result = $wpdb->get_results( $query, ARRAY_A );
 			return $this->prepare_results_for_output( $result );
 		}
+	}
+
+	/**
+	 * Get the maximum number of meta keys to include in a single checksum query.
+	 *
+	 * MySQL and MariaDB only perform index dives for IN lists with fewer values
+	 * than eq_range_index_dive_limit, which defaults to 200. Larger lists make
+	 * the optimizer guess from statistics, which on large sites picks the
+	 * meta_key index over the parent ID index and scans every row with a synced
+	 * meta key. Chunking the list keeps each query on the cheap plan.
+	 *
+	 * @return int Chunk size, at least 1.
+	 */
+	protected function get_meta_key_chunk_size() {
+		/**
+		 * Filter the maximum number of meta keys in a single checksum query.
+		 *
+		 * Hosts with a lower eq_range_index_dive_limit can lower this so checksum
+		 * queries keep using index dives.
+		 *
+		 * @since $$next-version$$
+		 *
+		 * @param int $chunk_size Maximum meta keys per checksum query. Default 199.
+		 */
+		$chunk_size = apply_filters( 'jetpack_sync_checksum_meta_chunk_size', 199 );
+
+		return max( 1, (int) $chunk_size );
+	}
+
+	/**
+	 * Get the meta key values from a filter values array, if it filters by meta key.
+	 *
+	 * @param array|null $filter_values Filter values to inspect.
+	 *
+	 * @return array|null Meta key values, or null if there is no meta_key IN filter.
+	 */
+	protected function get_meta_key_filter_values( $filter_values ) {
+		if ( ! is_array( $filter_values )
+			|| ! isset( $filter_values['meta_key']['operator'], $filter_values['meta_key']['values'] )
+			|| 'IN' !== $filter_values['meta_key']['operator']
+			|| ! is_array( $filter_values['meta_key']['values'] ) ) {
+			return null;
+		}
+
+		return $filter_values['meta_key']['values'];
+	}
+
+	/**
+	 * Whether a filter values array has a meta key list too large for one query.
+	 *
+	 * @param array|null $filter_values Filter values to inspect.
+	 * @param int        $chunk_size    Maximum meta keys per checksum query.
+	 *
+	 * @return bool
+	 */
+	protected function meta_key_list_needs_chunking( $filter_values, $chunk_size ) {
+		$values = $this->get_meta_key_filter_values( $filter_values );
+
+		return null !== $values && count( $values ) > $chunk_size;
+	}
+
+	/**
+	 * Calculate the checksum in chunks of meta keys.
+	 *
+	 * Each row has a single meta_key, so chunks of the key list are disjoint and
+	 * their checksums sum to exactly the single-query total. The checksum values
+	 * are identical to the unchunked query; only the number of queries changes.
+	 *
+	 * @param int|null   $range_from          The start of the range.
+	 * @param int|null   $range_to            The end of the range.
+	 * @param array|null $filter_values       Additional filter values.
+	 * @param bool       $granular_result     If the returned result should be granular or only the checksum.
+	 * @param bool       $simple_return_value If we want to use a simple return value for non-granular results.
+	 * @param int        $chunk_size          Maximum meta keys per checksum query.
+	 *
+	 * @return array|mixed|WP_Error|null
+	 */
+	protected function calculate_checksum_in_chunks( $range_from, $range_to, $filter_values, $granular_result, $simple_return_value, $chunk_size ) {
+		global $wpdb;
+
+		$config_values = $this->get_meta_key_filter_values( $this->filter_values );
+		$param_values  = $this->get_meta_key_filter_values( $filter_values );
+
+		// De-duplicate first: duplicates inside one IN list are harmless, but a
+		// duplicate landing in two chunks would be counted twice.
+		if ( null !== $config_values && null !== $param_values ) {
+			// Both filters must match, so chunk their intersection.
+			$keys = array_values( array_unique( array_intersect( $config_values, $param_values ) ) );
+		} elseif ( null !== $config_values ) {
+			$keys = array_values( array_unique( $config_values ) );
+		} else {
+			$keys = array_values( array_unique( $param_values ) );
+		}
+
+		$original_config_values = $config_values;
+		$original_param_values  = $param_values;
+
+		$total   = null;
+		$results = array();
+
+		try {
+			foreach ( array_chunk( $keys, $chunk_size ) as $chunk ) {
+				if ( null !== $config_values ) {
+					$this->filter_values['meta_key']['values'] = $chunk;
+				}
+				if ( null !== $param_values ) {
+					$filter_values['meta_key']['values'] = $chunk;
+				}
+
+				$query = $this->build_checksum_query( $range_from, $range_to, $filter_values, $granular_result );
+
+				if ( ! $granular_result ) {
+					// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+					$result = $wpdb->get_row( $query, ARRAY_A );
+
+					if ( ! is_array( $result ) ) {
+						// Never return a partial total.
+						return new WP_Error( 'invalid_query', "Result wasn't an array" );
+					}
+
+					if ( null !== $result['checksum'] ) {
+						$total = null === $total ? $result['checksum'] : $this->add_checksum_values( $total, $result['checksum'] );
+					}
+				} else {
+					// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+					$result = $wpdb->get_results( $query, ARRAY_A );
+
+					if ( ! is_array( $result ) || ! empty( $wpdb->last_error ) ) {
+						// Never return partial results.
+						return new WP_Error( 'invalid_query', "Result wasn't an array" );
+					}
+
+					// Chunks are disjoint by meta key, so compound keys do not
+					// repeat; add anyway in case key fields omit meta_key.
+					foreach ( $this->prepare_results_for_output( $result ) as $key => $checksum ) {
+						$results[ $key ] = array_key_exists( $key, $results )
+							? $this->add_checksum_values( $results[ $key ], $checksum )
+							: $checksum;
+					}
+				}
+			}
+		} finally {
+			if ( null !== $original_config_values ) {
+				$this->filter_values['meta_key']['values'] = $original_config_values;
+			}
+			if ( null !== $original_param_values ) {
+				$filter_values['meta_key']['values'] = $original_param_values;
+			}
+		}
+
+		if ( $granular_result ) {
+			return $results;
+		}
+
+		// Preserve null when no chunk matched any rows, as the single query does.
+		if ( $simple_return_value ) {
+			return $total;
+		}
+
+		return array(
+			'range'    => $range_from . '-' . $range_to,
+			'checksum' => $total,
+		);
+	}
+
+	/**
+	 * Add two checksum values without losing precision.
+	 *
+	 * SUM(CRC32(...)) over a large table exceeds the exact integer range of a
+	 * PHP float, and MySQL returns it as a decimal string, so add digit by
+	 * digit and keep returning a string like the single query does.
+	 *
+	 * @param string|int $total Total so far.
+	 * @param string|int $value Value to add.
+	 *
+	 * @return string|float Sum, as a decimal string for integer inputs.
+	 */
+	protected function add_checksum_values( $total, $value ) {
+		$total = (string) $total;
+		$value = (string) $value;
+
+		if ( ! ctype_digit( $total ) || ! ctype_digit( $value ) ) {
+			return (float) $total + (float) $value;
+		}
+
+		$sum   = '';
+		$carry = 0;
+		$i     = strlen( $total ) - 1;
+		$j     = strlen( $value ) - 1;
+
+		while ( $i >= 0 || $j >= 0 || $carry > 0 ) {
+			$digit = $carry
+				+ ( $i >= 0 ? (int) $total[ $i ] : 0 )
+				+ ( $j >= 0 ? (int) $value[ $j ] : 0 );
+			$sum   = ( $digit % 10 ) . $sum;
+			$carry = intdiv( $digit, 10 );
+			--$i;
+			--$j;
+		}
+
+		return '' === $sum ? '0' : $sum;
 	}
 
 	/**

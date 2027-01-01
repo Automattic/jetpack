@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Sync: Chunk large meta key lists in checksum queries so MySQL keeps using index dives on large sites.
