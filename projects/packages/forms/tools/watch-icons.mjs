@@ -16,9 +16,8 @@
  */
 
 import { spawn } from 'child_process';
-import { watch } from 'fs';
+import { globSync, watch } from 'fs';
 import { join } from 'path';
-import { glob } from 'glob';
 import { iconPipelineConfig } from './webpack.config.extract-icons.js';
 
 const __dirname = import.meta.dirname;
@@ -82,7 +81,7 @@ async function runPipeline() {
 
 // Discover all field-* block directories and watch each one individually.
 // Per-directory fs.watch (without recursive) works on macOS, Linux, and Windows.
-const blockDirs = await glob( join( blocksDir, blockDirPattern ), { posix: false } );
+const blockDirs = globSync( join( blocksDir, blockDirPattern ) );
 
 if ( blockDirs.length === 0 ) {
 	console.log( '[watch:icons] No block directories found — nothing to watch.' );

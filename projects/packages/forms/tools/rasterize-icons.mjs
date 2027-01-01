@@ -14,10 +14,10 @@
  * Usage: node tools/rasterize-icons.mjs
  */
 
+import { globSync } from 'fs';
 import { mkdir, readFile, writeFile } from 'fs/promises';
 import { Buffer } from 'node:buffer';
 import { basename, dirname, join, relative } from 'path';
-import { glob } from 'glob';
 import sharp from 'sharp';
 import { iconPipelineConfig } from './webpack.config.extract-icons.js';
 
@@ -96,7 +96,7 @@ let totalFailed = 0;
 
 // --- Block field icons (src/blocks/field-*/icon.svg) -------------------------
 
-const blockSvgFiles = await glob( join( blocksDir, blockDirPattern, svgPattern ) );
+const blockSvgFiles = globSync( join( blocksDir, blockDirPattern, svgPattern ) );
 
 if ( blockSvgFiles.length > 0 ) {
 	console.log( `Found ${ blockSvgFiles.length } block icon(s). Rasterizing...\n` );
@@ -119,7 +119,7 @@ if ( blockSvgFiles.length > 0 ) {
 
 // --- File-type icons (src/contact-form/images/file-icons/*.svg) --------------
 
-const fileIconSvgs = await glob( join( fileIconsDir, '*.svg' ) );
+const fileIconSvgs = globSync( join( fileIconsDir, '*.svg' ) );
 
 if ( fileIconSvgs.length > 0 ) {
 	console.log( `\nFound ${ fileIconSvgs.length } file-type icon(s). Rasterizing...\n` );

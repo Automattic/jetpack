@@ -1,4 +1,4 @@
-import { glob } from 'glob';
+import fs from 'fs';
 import getPrWorkspace from './get-pr-workspace.ts';
 
 /**
@@ -9,7 +9,7 @@ import getPrWorkspace from './get-pr-workspace.ts';
 function getChangeloggerProjects(): string[] {
 	const projects: string[] = [];
 	const workspace = getPrWorkspace();
-	const composerFiles = glob.sync( workspace + '/projects/*/*/composer.json' );
+	const composerFiles = fs.globSync( workspace + '/projects/*/*/composer.json' );
 	composerFiles.forEach( file => {
 		projects.push( getProject( file ).fullName );
 	} );

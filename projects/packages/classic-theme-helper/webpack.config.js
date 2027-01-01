@@ -1,5 +1,5 @@
+const fs = require( 'fs' );
 const jetpackWebpackConfig = require( '@automattic/jetpack-webpack-config/webpack' );
-const { glob } = require( 'glob' );
 
 const sharedWebpackConfig = {
 	mode: jetpackWebpackConfig.mode,
@@ -41,8 +41,8 @@ const sharedWebpackConfig = {
 };
 
 const classicThemeHelperFiles = {};
-for ( const file of glob
-	.sync( 'src/**/*.js' )
+for ( const file of fs
+	.globSync( 'src/**/*.js' )
 	.filter( name => ! name.endsWith( '.min.js' ) && name.indexOf( '/test/' ) < 0 ) ) {
 	classicThemeHelperFiles[ file.substring( 4, file.length - 3 ) ] = './' + file;
 }

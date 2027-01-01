@@ -4,7 +4,6 @@ import { spawnSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import chalk from 'chalk';
-import { glob } from 'glob';
 import ignore from 'ignore';
 import { javascriptFiles, jsonFiles } from '../eslintrc/files.mjs';
 import loadIgnorePatterns from '../load-ignore-patterns.js';
@@ -442,9 +441,9 @@ function runCheckGitHubActionsYamlFiles() {
 		cwd: new URL( '../../../', import.meta.url ).pathname,
 	};
 	const allFiles = new Set( [
-		...glob.sync( '.github/workflows/*.{yml,yaml}', options ),
-		...glob.sync( '.github/actions/*/action.{yml,yaml}', options ),
-		...glob.sync( 'projects/github-actions/*/action.{yml,yaml}', options ),
+		...fs.globSync( '.github/workflows/*.{yml,yaml}', options ),
+		...fs.globSync( '.github/actions/*/action.{yml,yaml}', options ),
+		...fs.globSync( 'projects/github-actions/*/action.{yml,yaml}', options ),
 	] );
 	const files = gitFiles.filter( f => allFiles.has( f ) );
 	if ( ! files.length ) {

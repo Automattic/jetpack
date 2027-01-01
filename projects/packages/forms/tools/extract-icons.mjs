@@ -11,10 +11,9 @@
  * Usage: node tools/extract-icons.mjs
  */
 
-import { unlinkSync, writeFileSync } from 'fs';
+import { globSync, unlinkSync, writeFileSync } from 'fs';
 import { createRequire } from 'module';
 import { basename, dirname, join, relative } from 'path';
-import { glob } from 'glob';
 import { iconPipelineConfig } from './webpack.config.extract-icons.js';
 
 const { formsRoot, blocksDir, blockDirPattern, iconFilenames } = iconPipelineConfig;
@@ -24,9 +23,8 @@ const { formsRoot, blocksDir, blockDirPattern, iconFilenames } = iconPipelineCon
 // ---------------------------------------------------------------------------
 
 // Glob for each supported extension to find all icon component files.
-const iconFiles = (
-	await Promise.all( iconFilenames.map( ext => glob( join( blocksDir, blockDirPattern, ext ) ) ) )
-)
+const iconFiles = iconFilenames
+	.map( ext => globSync( join( blocksDir, blockDirPattern, ext ) ) )
 	.flat()
 	.sort();
 
