@@ -1110,17 +1110,23 @@ class Contact_Form extends Contact_Form_Shortcode {
 	}
 
 	/**
+	 * Whether this server can encrypt form attributes, and so puts a token in every form it renders.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @return bool
+	 */
+	public static function can_issue_jwt() {
+		return null !== self::encrypt_attributes( 'test' );
+	}
+
+	/**
 	 * Get the JWT token for the contact form instance.
 	 *
 	 * @return string The JWT token, or an empty string when the attributes cannot be encrypted.
 	 */
 	public function get_jwt() {
-		$secret = self::get_secret();
-
-		// Derive separate keys using HKDF for proper key separation and context binding
-		$jwt_signing_key = hash_hkdf( 'sha256', $secret, 32, 'jetpack-forms-jwt-hmac-v2' );
-		$encryption_key  = hash_hkdf( 'sha256', $secret, 32, 'jetpack-forms-aes-gcm-v2' );
-		$sodium_key      = hash_hkdf( 'sha256', $secret, 32, 'jetpack-forms-secretbox-v2' );
+		$jwt_signing_key = hash_hkdf( 'sha256', self::get_secret(), 32, 'jetpack-forms-jwt-hmac-v2' );
 
 		$attributes   = $this->attributes;
 		$this->source = Feedback_Source::get_current( $attributes );
@@ -1128,7 +1134,7 @@ class Contact_Form extends Contact_Form_Shortcode {
 		// Only encrypt the attributes field as it contains sensitive information
 		// Content, hash, and source are not sensitive and can remain unencrypted
 		$plaintext = wp_json_encode( $attributes, JSON_UNESCAPED_SLASHES );
-		$encrypted = self::openssl_encrypt_attributes( $plaintext, $encryption_key ) ?? self::sodium_encrypt( $plaintext, $sodium_key );
+		$encrypted = self::encrypt_attributes( $plaintext );
 
 		// Without encryption no token is issued, and submissions rebuild the form on the server.
 		if ( null === $encrypted ) {
@@ -1137,6 +1143,10 @@ class Contact_Form extends Contact_Form_Shortcode {
 		}
 
 		list( $cipher, $encrypted_blob ) = $encrypted;
+
+		if ( self::SODIUM_CIPHER === $cipher ) {
+			do_action( 'jetpack_forms_log', 'jwt_encrypted_with_sodium' );
+		}
 
 		return JWT::encode(
 			array(
@@ -1149,6 +1159,20 @@ class Contact_Form extends Contact_Form_Shortcode {
 			),
 			$jwt_signing_key
 		);
+	}
+
+	/**
+	 * Encrypt with OpenSSL, or with sodium where OpenSSL is unavailable.
+	 *
+	 * @param string $plaintext The data to encrypt.
+	 * @return array{0: string, 1: string}|null The cipher and the encrypted blob, or null if this server cannot encrypt.
+	 */
+	private static function encrypt_attributes( $plaintext ) {
+		$secret = self::get_secret();
+
+		// Derive separate keys using HKDF for proper key separation and context binding
+		return self::openssl_encrypt_attributes( $plaintext, hash_hkdf( 'sha256', $secret, 32, 'jetpack-forms-aes-gcm-v2' ) )
+			?? self::sodium_encrypt( $plaintext, hash_hkdf( 'sha256', $secret, 32, 'jetpack-forms-secretbox-v2' ) );
 	}
 
 	/**
@@ -1277,7 +1301,6 @@ class Contact_Form extends Contact_Form_Shortcode {
 		try {
 			$nonce     = random_bytes( SODIUM_CRYPTO_SECRETBOX_NONCEBYTES );
 			$encrypted = $nonce . sodium_crypto_secretbox( $plaintext, $nonce, $key );
-			do_action( 'jetpack_forms_log', 'jwt_encrypted_with_sodium' );
 			return array( self::SODIUM_CIPHER, $encrypted );
 		} catch ( \Throwable $e ) {
 			return null;

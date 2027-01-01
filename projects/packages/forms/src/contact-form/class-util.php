@@ -469,12 +469,15 @@ class Util {
 			'form_type'   => $form_type,
 			'context'     => $context,
 			'has_consent' => empty( $all_values['email_marketing_consent'] ) ? 0 : 1,
+			'has_token'   => empty( $_POST['jetpack_contact_form_jwt'] ) ? 0 : 1, // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Only checks for presence.
 		);
 
-		// Tracks fires a blocking pixel request, so keep it off the visitor's submission request.
+		// Tracks and the Akismet key check can make blocking requests, so keep them off the visitor's submission request.
 		add_action(
 			'shutdown',
 			static function () use ( $plugin, $event_props ) {
+				$event_props['can_encrypt']    = Contact_Form::can_issue_jwt() ? 1 : 0;
+				$event_props['akismet_active'] = is_callable( array( 'Jetpack', 'is_akismet_active' ) ) && \Jetpack::is_akismet_active() ? 1 : 0;
 				$plugin->record_tracks_event( 'jetpack_forms_message_sent', $event_props );
 			}
 		);

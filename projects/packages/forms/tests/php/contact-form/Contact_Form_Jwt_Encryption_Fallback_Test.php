@@ -9,6 +9,7 @@ namespace Automattic\Jetpack\Forms\ContactForm;
 
 use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\JWT;
+use Jetpack_Options;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use WorDBless\BaseTestCase;
@@ -161,5 +162,73 @@ class Contact_Form_Jwt_Encryption_Fallback_Test extends BaseTestCase {
 		$this->assertInstanceOf( \WP_Error::class, $result );
 		$this->assertSame( 'stop_before_send', $result->get_error_code() );
 		$this->assertSame( 'private-recipient@example.com', Contact_Form::$forms[ $matches[1] ]->get_attribute( 'to' ) );
+	}
+
+	/**
+	 * Submissions as they arrive, and the Tracks properties they should produce.
+	 *
+	 * @return array
+	 */
+	public static function provide_token_tracks_props() {
+		return array(
+			'token'                     => array( 'a.b.c', true, '1', '1' ),
+			'no token'                  => array( null, true, '0', '1' ),
+			'server without encryption' => array( null, false, '0', '0' ),
+		);
+	}
+
+	/**
+	 * The message sent event says whether a token arrived and whether the server could have issued one.
+	 *
+	 * @dataProvider provide_token_tracks_props
+	 *
+	 * @param string|null $token       The posted token.
+	 * @param bool        $encrypts    Whether the server can encrypt.
+	 * @param string      $has_token   Expected has_token property.
+	 * @param string      $can_encrypt Expected can_encrypt property.
+	 */
+	#[DataProvider( 'provide_token_tracks_props' )]
+	public function test_message_sent_event_records_token_props( $token, $encrypts, $has_token, $can_encrypt ) {
+		self::$no_ciphers   = ! $encrypts;
+		self::$sodium_fails = ! $encrypts;
+
+		$owner_id = wp_insert_user(
+			array(
+				'user_login' => 'token_props_owner',
+				'user_pass'  => 'abc123',
+				'role'       => 'administrator',
+			)
+		);
+		Jetpack_Options::update_option( 'master_user', $owner_id );
+		Jetpack_Options::update_option( 'user_tokens', array( $owner_id => 'token.secret.' . $owner_id ) );
+		Jetpack_Options::update_option( 'id', 1234 );
+		update_option( 'jetpack_tos_agreed', true );
+		update_user_meta( $owner_id, 'jetpack_tracks_wpcom_id', '99001' );
+		wp_set_current_user( 0 );
+
+		$props = array();
+		add_filter(
+			'pre_http_request',
+			function ( $preempt, $args, $url ) use ( &$props ) {
+				parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $props );
+				return array(
+					'response' => array( 'code' => 200 ),
+					'body'     => '',
+				);
+			},
+			10,
+			3
+		);
+
+		remove_all_actions( 'shutdown' );
+		$_POST = null === $token ? array() : array( 'jetpack_contact_form_jwt' => $token );
+		Util::jetpack_tracks_record_grunion_pre_message_sent( 0 );
+		$_POST = array();
+		do_action( 'shutdown' );
+
+		$this->assertSame( 'jetpack_jetpack_forms_message_sent', $props['_en'] ?? null );
+		$this->assertSame( $has_token, $props['has_token'] ?? null );
+		$this->assertSame( $can_encrypt, $props['can_encrypt'] ?? null );
+		$this->assertSame( '0', $props['akismet_active'] ?? null );
 	}
 }
