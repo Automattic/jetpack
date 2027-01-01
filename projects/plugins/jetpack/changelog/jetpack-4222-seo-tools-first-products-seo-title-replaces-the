@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+SEO Tools: Use the homepage's own SEO title when a plugin such as WooCommerce shows its Shop page as the homepage.

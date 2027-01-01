@@ -9,6 +9,8 @@ require_once JETPACK__PLUGIN_DIR . 'modules/seo-tools/class-jetpack-seo-titles.p
 require_once JETPACK__PLUGIN_DIR . 'modules/seo-tools/class-jetpack-seo-posts.php';
 require_once JETPACK__PLUGIN_DIR . 'modules/seo-tools/class-jetpack-seo-utils.php';
 
+use PHPUnit\Framework\Attributes\DataProvider;
+
 /**
  * Class Jetpack_SEO_Titles_Test
  */
@@ -132,6 +134,63 @@ class Jetpack_SEO_Titles_Test extends WP_UnitTestCase {
 
 		// Clean up.
 		delete_option( Jetpack_SEO_Titles::TITLE_FORMATS_OPTION );
+	}
+
+	/**
+	 * Data provider for test_front_page_title_ignores_rewritten_query.
+	 *
+	 * @return array
+	 */
+	public static function provide_rewritten_front_page_titles() {
+		return array(
+			'front page has an SEO title'            => array( 'Homepage SEO Title', array(), 'Homepage SEO Title' ),
+			'front page title via Front Page format' => array(
+				'',
+				array(
+					array(
+						'type'  => 'token',
+						'value' => 'page_title',
+					),
+				),
+				'Shop',
+			),
+		);
+	}
+
+	/**
+	 * A plugin that swaps the front page's query (WooCommerce Shop) must not hand the title to the first listed post.
+	 *
+	 * @dataProvider provide_rewritten_front_page_titles
+	 *
+	 * @param string $front_seo_title   SEO title saved on the front page.
+	 * @param array  $front_page_format Front Page title format.
+	 * @param string $expected          Expected document title.
+	 */
+	#[DataProvider( 'provide_rewritten_front_page_titles' )]
+	public function test_front_page_title_ignores_rewritten_query( $front_seo_title, $front_page_format, $expected ) {
+		$page_id    = self::factory()->post->create(
+			array(
+				'post_type'  => 'page',
+				'post_title' => 'Shop',
+			)
+		);
+		$product_id = self::factory()->post->create( array( 'post_title' => 'Hoodie' ) );
+		update_post_meta( $page_id, Jetpack_SEO_Posts::HTML_TITLE_META_KEY, $front_seo_title );
+		update_post_meta( $product_id, Jetpack_SEO_Posts::HTML_TITLE_META_KEY, 'Hoodie SEO Title' );
+		update_option( 'show_on_front', 'page' );
+		update_option( 'page_on_front', $page_id );
+		update_option( Jetpack_SEO_Titles::TITLE_FORMATS_OPTION, array( 'front_page' => $front_page_format ) );
+
+		$this->go_to( home_url( '/' ) );
+		$GLOBALS['post'] = get_post( $product_id ); // Simulates the rewritten main query.
+
+		$title = Jetpack_SEO_Titles::get_custom_title( 'Default Title' );
+
+		update_option( 'show_on_front', 'posts' );
+		delete_option( 'page_on_front' );
+		delete_option( Jetpack_SEO_Titles::TITLE_FORMATS_OPTION );
+
+		$this->assertSame( $expected, $title );
 	}
 
 	/**
