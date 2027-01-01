@@ -63,7 +63,7 @@ For instance, if your newer version of a class comes from a new package versione
 
 ### Jetpack Autoloader uses transient cache
 
-This is a caveat to be aware of when dealing with issues. The JP Autoloader uses transients to cache a list of available plugins to speed up the lookup process. This can sometimes mask problems that arise when loading code too early. See the [Debugging](#debugging) section for more information on how to detect situations like this.
+This is a caveat to be aware of when dealing with issues. The JP Autoloader uses a transient to cache a list of the plugins that it can't find in the active plugins options, such as mu-plugins, so that it knows about them from the start of the next request. This can sometimes mask problems that arise when loading code too early. See the [Debugging](#debugging) section for more information on how to detect situations like this.
 
 Debugging
 -----

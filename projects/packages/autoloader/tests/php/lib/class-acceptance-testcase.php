@@ -223,16 +223,17 @@ abstract class Acceptance_TestCase extends TestCase {
 			$active_plugins = array();
 		}
 
-		if ( in_array( $slug, $active_plugins, true ) ) {
+		if ( isset( $active_plugins[ $slug ] ) || in_array( $slug, $active_plugins, true ) ) {
 			return;
 		}
 
-		$active_plugins[] = $slug;
-
 		// Make sure to set the list back to the appropriate option.
 		if ( $sitewide ) {
+			// Network plugins are stored as keys, with the time of their activation.
+			$active_plugins[ $slug ] = 1;
 			add_test_site_option( 'active_sitewide_plugins', $active_plugins );
 		} else {
+			$active_plugins[] = $slug;
 			add_test_option( 'active_plugins', $active_plugins );
 		}
 	}
@@ -373,12 +374,8 @@ abstract class Acceptance_TestCase extends TestCase {
 	 * Asserts that the autoloader cache is empty.
 	 */
 	protected function assertAutoloaderCacheEmpty() {
-		$transient = get_transient( Plugins_Handler::TRANSIENT_KEY );
-		if ( empty( $transient ) ) {
-			$transient = array();
-		}
-
-		$this->assertEmpty( $transient, 'The autoloader cache was not empty.' );
+		// A missing transient is not an empty cache.
+		$this->assertSame( array(), get_transient( Plugins_Handler::TRANSIENT_KEY ), 'The autoloader cache was not empty.' );
 	}
 
 	/**

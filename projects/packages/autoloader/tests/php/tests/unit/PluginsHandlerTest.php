@@ -81,7 +81,7 @@ class PluginsHandlerTest extends TestCase {
 			->method( 'find_current_plugin' )
 			->willReturn( WP_PLUGIN_DIR . '/dummy_newer' );
 
-		$plugin_paths = $this->plugins_handler->get_active_plugins( true, true );
+		$plugin_paths = $this->plugins_handler->get_active_plugins( true );
 
 		$this->assertEquals(
 			array(
@@ -122,7 +122,7 @@ class PluginsHandlerTest extends TestCase {
 			->method( 'find_current_plugin' )
 			->willReturn( WP_PLUGIN_DIR . '' );
 
-		$plugin_paths = $this->plugins_handler->get_active_plugins( true, true );
+		$plugin_paths = $this->plugins_handler->get_active_plugins( true );
 
 		$this->assertEquals(
 			array(
@@ -152,7 +152,7 @@ class PluginsHandlerTest extends TestCase {
 			->method( 'find_current_plugin' )
 			->willReturn( WP_PLUGIN_DIR . '/dummy_newer' );
 
-		$plugin_paths = $this->plugins_handler->get_active_plugins( true, true );
+		$plugin_paths = $this->plugins_handler->get_active_plugins( true );
 
 		$this->assertEquals(
 			array(
@@ -182,7 +182,7 @@ class PluginsHandlerTest extends TestCase {
 			->method( 'find_current_plugin' )
 			->willReturn( WP_PLUGIN_DIR . '/dummy_newer' );
 
-		$plugin_paths = $this->plugins_handler->get_active_plugins( true, false );
+		$plugin_paths = $this->plugins_handler->get_active_plugins( false );
 
 		$this->assertEmpty( $plugin_paths );
 
@@ -208,7 +208,7 @@ class PluginsHandlerTest extends TestCase {
 			->method( 'find_current_plugin' )
 			->willReturn( WP_PLUGIN_DIR . '/dummy_current' );
 
-		$plugin_paths = $this->plugins_handler->get_active_plugins( true, true );
+		$plugin_paths = $this->plugins_handler->get_active_plugins( true );
 
 		$this->assertEquals(
 			array(
@@ -220,38 +220,19 @@ class PluginsHandlerTest extends TestCase {
 	}
 
 	/**
-	 * Tests that the active plugin list excludes those that are deactivating.
+	 * Tests that the plugins to cache exclude those that are deactivating.
 	 */
-	public function test_gets_active_plugins_excludes_deactivating() {
+	public function test_gets_plugins_to_cache_excludes_deactivating() {
 		global $jetpack_autoloader_activating_plugins_paths;
-		$jetpack_autoloader_activating_plugins_paths = array();
-		$this->plugin_locator->expects( $this->once() )
-			->method( 'find_using_option' )
-			->with( 'active_plugins', false )
-			->willReturn( array( WP_PLUGIN_DIR . '/dummy_newer' ) );
-		$this->plugin_locator->expects( $this->exactly( 2 ) )
-			->method( 'find_using_request_action' )
-			->with(
-				...with_consecutive(
-					array( array( 'activate', 'activate-selected', 'deactivate', 'deactivate-selected' ) ),
-					array( array( 'deactivate', 'deactivate-selected' ) )
-				)
-			)
-			->willReturnOnConsecutiveCalls(
-				array( WP_PLUGIN_DIR . '/dummy_dev' ),
-				array(
-					WP_PLUGIN_DIR . '/dummy_current',
-					WP_PLUGIN_DIR . '/dummy_newer',
-					WP_PLUGIN_DIR . '/dummy_dev',
-				)
-			);
-		$this->plugin_locator->expects( $this->once() )
-			->method( 'find_current_plugin' )
-			->willReturn( WP_PLUGIN_DIR . '/dummy_current' );
+		$jetpack_autoloader_activating_plugins_paths = array( WP_PLUGIN_DIR . '/dummy_newer', WP_PLUGIN_DIR . '/dummy_current' );
+		$this->plugin_locator->method( 'find_added_by_filter' )->willReturn( array() );
+		$this->plugin_locator->method( 'find_using_stored_option' )->willReturn( array() );
+		$this->plugin_locator->method( 'find_using_request_action' )
+			->willReturnCallback( fn( $actions ) => in_array( 'deactivate', $actions, true ) ? array( WP_PLUGIN_DIR . '/dummy_newer' ) : array( WP_PLUGIN_DIR . '/dummy_dev' ) );
 
-		$plugin_paths = $this->plugins_handler->get_active_plugins( false, true );
+		$plugin_paths = $this->plugins_handler->get_plugins_to_cache();
 
-		$this->assertEmpty( $plugin_paths );
+		$this->assertSame( array( WP_PLUGIN_DIR . '/dummy_current', WP_PLUGIN_DIR . '/dummy_dev' ), $plugin_paths );
 	}
 
 	/**

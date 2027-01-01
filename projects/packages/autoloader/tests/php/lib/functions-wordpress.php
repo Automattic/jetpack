@@ -85,13 +85,86 @@ if ( ! function_exists( 'get_option' ) ) {
 	 * @return mixed Value set for the option.
 	 */
 	function get_option( $option, $default = false ) {
-		global $test_options;
+		$options = wp_load_alloptions();
+		$value   = isset( $options[ $option ] ) ? maybe_unserialize( $options[ $option ] ) : $default;
 
-		if ( isset( $test_options[ $option ] ) ) {
-			return $test_options[ $option ];
+		return apply_test_option_filters( "option_$option", $value );
+	}
+
+	/**
+	 * Applies the filters added for an option, as WordPress does each time it reads one.
+	 *
+	 * @param string $tag   The name of the option's filter.
+	 * @param mixed  $value The stored value.
+	 * @return mixed The filtered value.
+	 */
+	function apply_test_option_filters( $tag, $value ) {
+		global $test_filters;
+		foreach ( $test_filters[ $tag ] ?? array() as $record ) {
+			$value = call_user_func( $record['callable'], $value );
 		}
 
-		return $default;
+		return $value;
+	}
+
+	/**
+	 * A drop-in for a WordPress core function.
+	 *
+	 * @return array The stored options, serialized.
+	 */
+	function wp_load_alloptions() {
+		global $test_options;
+		return apply_test_option_filters( 'alloptions', array_map( 'serialize', (array) $test_options ) );
+	}
+
+	/**
+	 * A drop-in for a WordPress core function. Only options are supported.
+	 *
+	 * @param string $key   The cache key.
+	 * @param string $group The cache group.
+	 * @return mixed The stored, unfiltered value, or false when the option was not read since the last flush.
+	 */
+	function wp_cache_get( $key, $group = '' ) {
+		global $test_options, $test_site_options, $test_cached_site_options, $test_is_installing;
+		if ( 'options' === $group ) {
+			return 'alloptions' === $key && ! $test_is_installing ? array_map( 'serialize', (array) $test_options ) : false;
+		}
+
+		$option = substr( $key, strlen( '1:' ) );
+		if ( 'site-options' !== $group || ! isset( $test_cached_site_options[ $option ] ) ) {
+			return false;
+		}
+
+		return $test_site_options[ $option ] ?? false;
+	}
+
+	/**
+	 * Sets whether or not WordPress is installing, in which case a network does not cache its options.
+	 *
+	 * @param bool $is_installing Whether WordPress is installing.
+	 */
+	function set_test_is_installing( $is_installing ) {
+		global $test_is_installing;
+		$test_is_installing = $is_installing;
+	}
+
+	/**
+	 * A drop-in for a WordPress core function.
+	 *
+	 * @return int
+	 */
+	function get_current_network_id() {
+		return 1;
+	}
+
+	/**
+	 * A drop-in for a WordPress core function.
+	 *
+	 * @param mixed $data The data to unserialize if needed.
+	 * @return mixed
+	 */
+	function maybe_unserialize( $data ) {
+		return is_string( $data ) ? unserialize( $data, array( 'allowed_classes' => false ) ) : $data;
 	}
 
 	/**
@@ -113,13 +186,12 @@ if ( ! function_exists( 'get_option' ) ) {
 	 * @return mixed Value set for the option.
 	 */
 	function get_site_option( $option, $default = false ) {
-		global $test_site_options;
+		global $test_site_options, $test_cached_site_options;
 
-		if ( isset( $test_site_options[ $option ] ) ) {
-			return $test_site_options[ $option ];
-		}
+		// WordPress caches a network option when it is read.
+		$test_cached_site_options[ $option ] = true;
 
-		return $default;
+		return apply_test_option_filters( "site_option_$option", $test_site_options[ $option ] ?? $default );
 	}
 
 	/**
@@ -427,6 +499,8 @@ function cleanup_test_wordpress_data() {
 	$test_site_options = array();
 	global $test_is_multisite;
 	$test_is_multisite = false;
+	global $test_is_installing;
+	$test_is_installing = false;
 	global $test_filters;
 	$test_filters = array();
 	global $test_transients;

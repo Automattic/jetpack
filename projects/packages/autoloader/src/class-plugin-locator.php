@@ -45,18 +45,103 @@ class Plugin_Locator {
 	/**
 	 * Checks a given option for plugin paths.
 	 *
+	 * @param string        $option_name The option that we want to check for plugin information.
+	 * @param bool          $site_option Indicates whether or not we want to check the site option.
+	 * @param string[]|null $added       Set to the paths among the result that only a filter adds to the option.
+	 *
+	 * @return array $plugin_paths The list of absolute paths we've found.
+	 */
+	public function find_using_option( $option_name, $site_option = false, &$added = null ) {
+		list( $raw, $stored ) = $this->read_option( $option_name, $site_option );
+		$added                = $this->convert_plugins_to_paths( $this->get_added_plugins( $raw, $stored, $site_option ) );
+
+		return $this->convert_plugins_to_paths( $raw );
+	}
+
+	/**
+	 * Checks a given option for the paths of plugins that only a filter adds, without resolving the other paths.
+	 *
+	 * @param string $option_name The option that we want to check for plugin information.
+	 * @param bool   $site_option Indicates whether or not we want to check the site option.
+	 *
+	 * @return array $plugin_paths The list of absolute paths we've found.
+	 */
+	public function find_added_by_filter( $option_name, $site_option = false ) {
+		list( $raw, $stored ) = $this->read_option( $option_name, $site_option );
+
+		return $this->convert_plugins_to_paths( $this->get_added_plugins( $raw, $stored, $site_option ) );
+	}
+
+	/**
+	 * Checks a given option for plugin paths, leaving out those that only a filter adds or that a filter removes.
+	 *
 	 * @param string $option_name  The option that we want to check for plugin information.
 	 * @param bool   $site_option  Indicates whether or not we want to check the site option.
 	 *
 	 * @return array $plugin_paths The list of absolute paths we've found.
 	 */
-	public function find_using_option( $option_name, $site_option = false ) {
-		$raw = $site_option ? get_site_option( $option_name ) : get_option( $option_name );
-		if ( false === $raw ) {
+	public function find_using_stored_option( $option_name, $site_option = false ) {
+		list( $raw, $stored ) = $this->read_option( $option_name, $site_option );
+
+		return $this->convert_plugins_to_paths( $site_option ? array_intersect_key( $stored, $raw ) : array_intersect( $stored, $raw ) );
+	}
+
+	/**
+	 * Gets the plugins that are in an option's filtered value but not in the stored one.
+	 *
+	 * @param array $raw         The filtered value.
+	 * @param array $stored      The stored value.
+	 * @param bool  $site_option Indicates whether or not the values are from the site option.
+	 *
+	 * @return array
+	 */
+	private function get_added_plugins( $raw, $stored, $site_option ) {
+		if ( $raw === $stored ) {
 			return array();
 		}
 
-		return $this->convert_plugins_to_paths( $raw );
+		return $site_option ? array_diff_key( $raw, $stored ) : array_diff( $raw, $stored );
+	}
+
+	/**
+	 * Reads an option with and without filters. The site option has the plugins as keys, the other one as values.
+	 *
+	 * @param string $option_name The option to read.
+	 * @param bool   $site_option Indicates whether or not to read the site option.
+	 *
+	 * @return array[] The filtered value, then the stored value.
+	 */
+	private function read_option( $option_name, $site_option ) {
+		// Do not reorder: a plugin that another request deactivates in between must not look like one that a filter adds.
+		$stored = $this->get_cached_option( $option_name, $site_option );
+		$raw    = $site_option ? get_site_option( $option_name ) : get_option( $option_name );
+
+		// Reading the option has cached it if it was not cached before.
+		$stored = maybe_unserialize( false === $stored ? $this->get_cached_option( $option_name, $site_option ) : $stored );
+
+		return array( is_array( $raw ) ? $raw : array(), is_array( $stored ) ? $stored : array() );
+	}
+
+	/**
+	 * Gets an option from the object cache, where no filter has changed it.
+	 *
+	 * @param string $option_name The option to get.
+	 * @param bool   $site_option Indicates whether or not to get the site option.
+	 *
+	 * @return mixed The value, which may be serialized, or false if it is not cached.
+	 */
+	private function get_cached_option( $option_name, $site_option ) {
+		if ( $site_option ) {
+			return wp_cache_get( get_current_network_id() . ':' . $option_name, 'site-options' );
+		}
+
+		$options = wp_cache_get( 'alloptions', 'options' );
+		if ( ! is_array( $options ) ) {
+			// A network does not cache its options while installing, such as in wp-activate.php.
+			$options = wp_load_alloptions();
+		}
+
+		return $options[ $option_name ] ?? wp_cache_get( $option_name, 'options' );
 	}
 
 	/**
