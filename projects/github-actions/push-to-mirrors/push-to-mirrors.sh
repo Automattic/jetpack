@@ -19,6 +19,7 @@
 # - DEFAULT_BRANCH: Branch to base new commits on if the `GITHUB_REF` branch doesn't already exist in the mirror and a better commit can't be found.
 # - GITHUB_RUN_ID: GH Actions run ID, used in the commit message if `COMMIT_MESSAGE` is not specified.
 # - GITHUB_SHA: Head sha. HEAD will be assumed if not specified.
+# - MAX_PARALLEL: Maximum number of mirrors to process at once. Defaults to 8.
 # - NO_UPSTREAM_REFS: Set to 'true' to suppress the "Upstream-Ref" footer in commit messages. Note this will make `DEFAULT_BRANCH` be used more often.
 # - UPSTREAM_REF_COUNT: When checking Upstream-Ref to find a base commit for a new mirror branch, only consider this many monorepo commits at most.
 # - UPSTREAM_REF_SINCE: When checking Upstream-Ref to find a base commit for a new mirror branch, only consider monorepo commits since this date (in any format accepted by `git log`'s `--since` or `--since-as-filter` parameter).
@@ -55,6 +56,12 @@ if [[ "$GITHUB_REF" =~ ^refs/heads/ ]]; then
 	BRANCH=${GITHUB_REF#refs/heads/}
 else
 	echo "::error::Could not determine branch name from $GITHUB_REF"
+	exit 1
+fi
+
+MAX_PARALLEL=${MAX_PARALLEL:-8}
+if [[ ! "$MAX_PARALLEL" =~ ^[1-9][0-9]*$ ]]; then
+	echo "::error::MAX_PARALLEL must be a positive integer, got \"$MAX_PARALLEL\""
 	exit 1
 fi
 
@@ -126,14 +133,14 @@ function get_upstream_sha {
 	tmpgit=$( mktemp -d -p . .git-tmp-XXXXXXXX ) || return 1
 	if
 		cp -a .git/. "$tmpgit/." &&
-		GIT_DIR=$tmpgit git -c protocol.version=2 fetch --filter=tree:0 --tags --progress --no-recurse-submodules origin >&2
+		GIT_DIR=$tmpgit git -c protocol.version=2 fetch --filter=tree:0 --tags --no-recurse-submodules origin >&2
 	then
 		local regex
 		for regex in "${UPSTREAM_REGEXES[@]}"; do
 			local dstsha
 			if dstsha=$( GIT_DIR=$tmpgit git rev-parse --verify --quiet ":/$regex" ) &&
 				# Fetch the sha into the real .git, not $tmpgit
-				git -c protocol.version=2 fetch --no-tags --prune --progress --no-recurse-submodules --depth=1 origin "$dstsha" >&2
+				git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin "$dstsha" >&2
 			then
 				rm -rf "$tmpgit"
 				echo "$dstsha"
@@ -145,17 +152,19 @@ function get_upstream_sha {
 	return 1
 }
 
-EXIT=0
-while read -r GIT_SLUG; do
-	printf "\n\n\e[7m Mirror: %s \e[0m\n" "$GIT_SLUG"
+# Process one mirror. Must be run in a subshell, as it changes directory and relies on `set -e`.
+function push_mirror {
+	local GIT_SLUG=$1
+	local CLONE_DIR FORCE_COMMIT LAST_COMMIT MB UPSTREAM_SHA
+
+	printf "\e[7m Mirror: %s \e[0m\n" "$GIT_SLUG"
 	CLONE_DIR="${BUILD_BASE}/${GIT_SLUG}"
 	cd "${CLONE_DIR}"
 
 	if [[ -e .git ]]; then
 		echo "::error::Artifact $GIT_SLUG contains a \`.git\` directory."
 		echo "Skipping."
-		EXIT=1
-		continue
+		return 1
 	fi
 
 	# Initialize the directory as a git repo, and set the remote
@@ -170,21 +179,20 @@ while read -r GIT_SLUG; do
 	if ! git ls-remote -h origin >/dev/null 2>&1; then
 		echo "::error::Mirror repo for ${GIT_SLUG} does not exist."
 		echo "Skipping."
-		EXIT=1
-		continue
+		return 1
 	fi
 
-	echo "::group::Fetching ${GIT_SLUG}"
+	echo "Fetching ${GIT_SLUG}"
 
 	FORCE_COMMIT=
-	if git -c protocol.version=2 fetch --no-tags --prune --progress --no-recurse-submodules --depth=1 origin "$BRANCH"; then
+	if git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin "$BRANCH"; then
 		git reset --soft FETCH_HEAD
 		echo "Fetched revision $(git rev-parse HEAD) for branch $BRANCH"
 	elif UPSTREAM_SHA=$( get_upstream_sha ); then
 		FORCE_COMMIT=--allow-empty
 		git reset --soft "$UPSTREAM_SHA"
 		echo "Found parent comment $UPSTREAM_SHA"
-	elif [[ -n "$DEFAULT_BRANCH" ]] && git -c protocol.version=2 fetch --no-tags --prune --progress --no-recurse-submodules --depth=1 origin "$DEFAULT_BRANCH"; then
+	elif [[ -n "$DEFAULT_BRANCH" ]] && git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin "$DEFAULT_BRANCH"; then
 		FORCE_COMMIT=--allow-empty
 		git reset --soft FETCH_HEAD
 		echo "Fetched revision $(git rev-parse HEAD) for branch $DEFAULT_BRANCH"
@@ -193,7 +201,6 @@ while read -r GIT_SLUG; do
 		FORCE_COMMIT=--allow-empty
 	fi
 	git add -Af
-	echo "::endgroup::"
 
 	# If we're updating and existing branch (i.e. FORCE_COMMIT is empty) and we have an Upstream-Ref, check that the commit we're about to mirror isn't an ancestor of the Upstream-Ref commit.
 	# If it is, that probably means the Actions runs for multiple source commits happened in the wrong order and we'd be reverting later commits that were already mirrored.
@@ -204,24 +211,20 @@ while read -r GIT_SLUG; do
 			echo "Last Upstream-Ref commit was $LAST_COMMIT"
 			if [[ "$LAST_COMMIT" == "$SHA" ]]; then
 				echo "That's the same as what we're trying to commit now! Skipping $GIT_SLUG."
-				continue
+				return 0
 			fi
 			cd "$SOURCE_DIR"
 
 			if [[ -f .git/shallow ]]; then
-				echo "::group::Fetching treeless commits for source repo"
 				# Git 2.56 bug: It breaks when combining --unshallow and --filter. Seems we can avoid it by fetching without --unshallow first, then repeating with --unshallow.
 				# https://lore.kernel.org/git/CAJwQ=KQynymg4CJOLkyebACYVQa+LhXB2UifniTASkLyArWejA@mail.gmail.com/
 				git -c protocol.version=2 fetch --filter=tree:0 --no-tags --progress --no-recurse-submodules origin HEAD
 				git -c protocol.version=2 fetch --unshallow --filter=tree:0 --no-tags --progress --no-recurse-submodules origin HEAD
-				echo "::endgroup::"
 			fi
-			echo "::group::Fetching treeless commits for source repo $LAST_COMMIT and $SHA"
 			# We hit a git bug here. https://lore.kernel.org/git/20250428192320.3595509-1-jonathantanmy@google.com/
 			# Running the command twice seems to work around it.
 			git -c protocol.version=2 fetch --filter=tree:0 --no-tags --progress --no-recurse-submodules origin "$LAST_COMMIT" "$SHA" ||
 				git -c protocol.version=2 fetch --filter=tree:0 --no-tags --progress --no-recurse-submodules origin "$LAST_COMMIT" "$SHA"
-			echo "::endgroup::"
 			MB=$( git merge-base "$LAST_COMMIT" "$SHA" || true )
 			if [[ -z "$MB" ]]; then
 				echo "No merge base for ${LAST_COMMIT:0:8} and ${SHA:0:8}, which is unexpected. Going to proceed with mirroring."
@@ -229,7 +232,7 @@ while read -r GIT_SLUG; do
 				echo "${LAST_COMMIT:0:8} is an ancestor of ${SHA:0:8}, good."
 			elif [[ "$MB" == "$SHA" ]]; then
 				echo "${LAST_COMMIT:0:8} is a descendent of ${SHA:0:8}, not good. Apparently some other run already updated the mirror. Skipping $GIT_SLUG."
-				continue
+				return 0
 			else
 				echo "::info::Merge-base of ${LAST_COMMIT:0:8} and ${SHA:0:8} is ${MB:0:8}, which is unexpected. Going to proceed with mirroring."
 			fi
@@ -245,16 +248,33 @@ while read -r GIT_SLUG; do
 		if git commit --quiet $FORCE_COMMIT --author="${COMMIT_ORIGINAL_AUTHOR}" -m "${COMMIT_MESSAGE}" -m "${UPSTREAM_REF}" &&
 			{ [[ -z "$CI" ]] || git push origin "$BRANCH"; } # Only do the actual push from the GitHub Action
 		then
-			git show --pretty= --src-prefix="a/$GIT_SLUG/" --dst-prefix="b/$GIT_SLUG/" >> "$BUILD_BASE/changes.diff"
+			# Lock so parallel jobs do not mix their output in changes.diff.
+			flock "$BUILD_BASE" git show --pretty= --src-prefix="a/$GIT_SLUG/" --dst-prefix="b/$GIT_SLUG/" >> "$BUILD_BASE/changes.diff"
 			echo "${GITHUB_SERVER_URL}/$GIT_SLUG/commit/$(git rev-parse HEAD)"
 			echo "Completed $GIT_SLUG"
 		else
 			echo "::error::Commit of ${GIT_SLUG} failed"
-			EXIT=1
+			return 1
 		fi
 	else
 		echo "No changes, skipping $GIT_SLUG"
 	fi
+}
+
+PIDS=()
+while read -r GIT_SLUG; do
+	if [[ ${#PIDS[@]} -ge $MAX_PARALLEL ]]; then
+		wait -n || true # Failures are collected below.
+	fi
+	# Prefix output with repo name, but keep workflow keywords at the start of a line.
+	# The subshell is needed for `wait` to reliably report a failure from the pipeline.
+	( push_mirror "$GIT_SLUG" 2>&1 | sed -u -E "s|^(::error::)?|\1[$GIT_SLUG] |" ) &
+	PIDS+=( $! )
 done < "$BUILD_BASE/mirrors.txt"
+
+EXIT=0
+for PID in "${PIDS[@]}"; do
+	wait "$PID" || EXIT=1
+done
 
 exit $EXIT
