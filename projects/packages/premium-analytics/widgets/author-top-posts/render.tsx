@@ -119,7 +119,7 @@ function AuthorTopPostsInner() {
 
 export default function AuthorTopPosts( { attributes = {} }: AuthorTopPostsWidgetProps ) {
 	return (
-		<WidgetRoot attributes={ attributes }>
+		<WidgetRoot attributes={ attributes } locksBeforeHistoryWindow>
 			<div className={ styles.root }>
 				<AuthorTopPostsInner />
 			</div>
