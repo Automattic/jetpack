@@ -6,6 +6,7 @@ import {
 	addDays,
 	addHours,
 	addMonths,
+	addSeconds,
 	addWeeks,
 	addYears,
 	format,
@@ -15,6 +16,8 @@ import {
 	startOfYear,
 } from 'date-fns';
 import type { StatsPeriod } from '@jetpack-premium-analytics/data';
+
+const STAMP = 'yyyy-MM-dd HH:mm:ss';
 
 type BucketedReport = { data?: Array< { date_start: string } > };
 
@@ -66,7 +69,12 @@ export function padBeforeWindow< TReport extends BucketedReport >(
 	const padding = [];
 	// A bucket belongs to the range while it ends after the range starts.
 	for ( let previous = STEP[ period ]( bucket, -1 ); bucket > rangeStart; ) {
-		padding.unshift( { ...empty, date_start: format( previous, 'yyyy-MM-dd HH:mm:ss' ) } );
+		// Stamped like the report's own edge bucket: cut at the range start, ending where the next begins.
+		padding.unshift( {
+			...empty,
+			date_start: format( previous < rangeStart ? rangeStart : previous, STAMP ),
+			date_end: format( addSeconds( bucket, -1 ), STAMP ),
+		} );
 		bucket = previous;
 		previous = STEP[ period ]( bucket, -1 );
 	}

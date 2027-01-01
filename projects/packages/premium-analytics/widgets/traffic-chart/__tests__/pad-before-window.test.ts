@@ -10,8 +10,8 @@ import { padBeforeWindow } from '../pad-before-window';
 describe( 'padBeforeWindow', () => {
 	it.each( [
 		[ 'day', '2026-06-27', [ '2026-06-27', '2026-06-28', '2026-06-29' ] ],
-		// The week the range starts in counts, though it starts on the Monday before.
-		[ 'week', '2026-06-10', [ '2026-06-08', '2026-06-15', '2026-06-22', '2026-06-29' ] ],
+		// The week the range starts in counts, cut at the range start.
+		[ 'week', '2026-06-10', [ '2026-06-10', '2026-06-15', '2026-06-22', '2026-06-29' ] ],
 	] as const )(
 		'pads every %s from the range start up to the first bucket',
 		( period, from, days ) => {
@@ -36,7 +36,7 @@ describe( 'padBeforeWindow', () => {
 			'week',
 			'2026-07-02 00:00:00',
 			[
-				'2026-05-18',
+				'2026-05-20',
 				'2026-05-25',
 				'2026-06-01',
 				'2026-06-08',
@@ -45,7 +45,7 @@ describe( 'padBeforeWindow', () => {
 				'2026-07-02',
 			],
 		],
-		[ 'month', '2026-07-03 00:00:00', [ '2026-05-01', '2026-06-01', '2026-07-03' ] ],
+		[ 'month', '2026-07-03 00:00:00', [ '2026-05-20', '2026-06-01', '2026-07-03' ] ],
 	] as const )(
 		'steps back by whole %ss from a first bucket clipped to the window',
 		( period, firstStart, days ) => {
@@ -60,6 +60,11 @@ describe( 'padBeforeWindow', () => {
 			);
 
 			expect( padded?.data?.map( row => row.date_start.slice( 0, 10 ) ) ).toEqual( days );
+			// Each padded bucket ends the second before the next one begins.
+			expect( padded?.data?.[ days.length - 2 ] ).toHaveProperty(
+				'date_end',
+				period === 'week' ? '2026-06-28 23:59:59' : '2026-06-30 23:59:59'
+			);
 		}
 	);
 } );
