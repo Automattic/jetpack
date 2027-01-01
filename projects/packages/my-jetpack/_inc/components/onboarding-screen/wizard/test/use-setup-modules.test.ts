@@ -126,8 +126,8 @@ describe( 'Applying the wizard’s switches', () => {
 				await running;
 			} );
 		}
-		// The read before the switches, then the read-back.
-		expect( mockApiFetch ).toHaveBeenCalledTimes( 2 );
+		// The read before the switches, the read-back, then forgetting the held-back defaults.
+		expect( mockApiFetch ).toHaveBeenCalledTimes( 3 );
 	} );
 
 	it( 'stops waiting on a switch that never answers', async () => {
@@ -200,8 +200,8 @@ describe( 'Applying the wizard’s switches', () => {
 				} );
 
 				expect( mockRequestModuleSwitch ).toHaveBeenCalledTimes( requests );
-				// Only the read before the switches, and only when the queue was free for it.
-				expect( mockApiFetch ).toHaveBeenCalledTimes( holdFirst ? 0 : 1 );
+				// The read before the switches only when the queue was free for it, and no read-back.
+				expect( mockApiFetch ).toHaveBeenCalledTimes( holdFirst ? 1 : 2 );
 				expect( results ).toEqual( [
 					{ slug: 'stats', name: 'stats', wanted: true, ok: false, changed: true },
 					{ slug: 'monitor', name: 'monitor', wanted: true, ok: false, changed: true },

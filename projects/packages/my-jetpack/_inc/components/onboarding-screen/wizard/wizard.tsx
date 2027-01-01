@@ -27,7 +27,6 @@ import {
 	openingStep,
 	SITE_TYPE_OTHER,
 	siteTypeAnswer,
-	forgetHeldModules,
 	settleOnboarding,
 	tallyResults,
 	TOTAL_STEPS,
@@ -51,9 +50,6 @@ import { readSavedRun, useSavedRun } from './use-saved-run';
 import { useApplySetupModules, useSetupModules } from './use-setup-modules';
 import type { SetupModuleResult } from './use-setup-modules';
 import type { MouseEvent } from 'react';
-
-// How long the step change waits for the held-back defaults to be forgotten.
-const FORGET_HELD_WAIT_MS = 3_000;
 
 /*
  * Seeds for the two color ramps, not colors in their own right: ThemeProvider
@@ -379,12 +375,8 @@ export function Wizard( { exitUrl, featuresUrl, dashboardUrl }: WizardProps ) {
 		panelRef.current?.focus();
 
 		apply( modules, wantedModules )
-			.then( async results => {
-				// Before the finish step, so a later skip can't switch on what the user declined; bounded so it can't hang.
-				await Promise.race( [
-					forgetHeldModules().catch( () => {} ),
-					new Promise( resolve => setTimeout( resolve, FORGET_HELD_WAIT_MS ) ),
-				] );
+			.then( results => {
+				// Don't await anything from here on: apply() has already let the controls go.
 				setModuleResults( results );
 				// Counts, not a list, because a property holding a list cannot be grouped on.
 				const { on, off, failed } = tallyResults( results );

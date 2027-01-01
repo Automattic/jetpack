@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Onboarding: Keep the setup wizard's controls locked until the last step opens.
