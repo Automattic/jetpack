@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Forms: Show the saved slider increment when reopening a form in the editor.

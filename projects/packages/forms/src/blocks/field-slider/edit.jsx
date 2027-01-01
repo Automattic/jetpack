@@ -11,6 +11,7 @@ import JetpackFieldControls from '../shared/components/jetpack-field-controls.js
 import JetpackFieldHints from '../shared/components/jetpack-field-hints.jsx';
 import useFieldSelected from '../shared/hooks/use-field-selected.js';
 import useFormWrapper from '../shared/hooks/use-form-wrapper.js';
+import { normalizeStep } from './utils.js';
 import './editor.scss';
 
 export default function SliderFieldEdit( props ) {
@@ -86,7 +87,7 @@ export default function SliderFieldEdit( props ) {
 
 	const onChangeStep = useCallback(
 		newStep => {
-			const stepSize = newStep > 0 ? newStep : 1;
+			const stepSize = normalizeStep( newStep );
 			const snappedDefault = snapToStep( defaultValue, stepSize );
 			setAttributes( { step: stepSize, default: snappedDefault } );
 		},
