@@ -51,6 +51,7 @@ abstract class Proposals_TestCase extends TestCase {
 		remove_all_filters( 'jetpack_feature_flag_enabled_' . Proposals::FLAG );
 		remove_all_filters( 'jetpack_proposals_handlers' );
 		remove_all_filters( 'jetpack_proposals_user_has_access' );
+		remove_all_filters( 'jetpack_proposals_max_pending' );
 		remove_filter( 'map_meta_cap', array( $this, 'deny_unfiltered_html' ), 10 );
 		wp_set_current_user( 0 );
 		parent::tearDown();

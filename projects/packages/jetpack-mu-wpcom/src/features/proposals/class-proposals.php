@@ -26,6 +26,9 @@ class Proposals {
 	/** Most pending proposals checked when marking overlapping ones stale. */
 	const STALE_SCAN_LIMIT = 100;
 
+	/** Most pending proposals a site holds by default. */
+	const MAX_PENDING = 50;
+
 	/** Most proposals query() returns. */
 	const QUERY_LIMIT = 20;
 
@@ -167,9 +170,9 @@ class Proposals {
 	 * @return array{proposal: array, warnings: array}|WP_Error
 	 */
 	public static function create( string $title, array $items ) {
-		$unavailable = self::check_available();
-		if ( $unavailable ) {
-			return $unavailable;
+		$refused = self::check_available() ?? self::check_pending_limit();
+		if ( $refused ) {
+			return $refused;
 		}
 
 		$built = self::build_items( $items );
@@ -229,6 +232,11 @@ class Proposals {
 				// A new title alone would reopen it against content that no longer matches the live site.
 				if ( 'stale' === $proposal['status'] && null === $items ) {
 					return new WP_Error( 'proposal_stale', 'Nothing was changed: the live content changed since this proposal was made. Send its changes again so it is rebuilt against the current content.', array( 'status' => 409 ) );
+				}
+				// Revising a rejected or stale proposal reopens it.
+				$full = 'pending' !== $proposal['status'] ? self::check_pending_limit() : null;
+				if ( $full ) {
+					return $full;
 				}
 
 				$warnings = array();
@@ -809,6 +817,28 @@ class Proposals {
 				Proposal_Lock::release( (int) $post->ID );
 			}
 		}
+	}
+
+	/**
+	 * Refuse another pending proposal when the site holds its limit, which keeps every pending one within the stale scan.
+	 */
+	private static function check_pending_limit(): ?WP_Error {
+		/**
+		 * Filters how many pending proposals a site can hold. Values above STALE_SCAN_LIMIT are lowered to it.
+		 *
+		 * @since $$next-version$$
+		 *
+		 * @param int $limit Defaults to MAX_PENDING.
+		 */
+		$limit = min( self::STALE_SCAN_LIMIT, (int) apply_filters( 'jetpack_proposals_max_pending', self::MAX_PENDING ) );
+		if ( $limit > 0 && Proposal_Store::count_with_status( array( 'pending' ), $limit ) < $limit ) {
+			return null;
+		}
+		return new WP_Error(
+			'proposal_limit_reached',
+			sprintf( 'Nothing was saved: this site already has %d pending proposals, the most it can hold. List the pending proposals and discard the ones no longer needed, or revise one instead of creating another. A site administrator can discard proposals other people made.', max( 0, $limit ) ),
+			array( 'status' => 409 )
+		);
 	}
 
 	/**

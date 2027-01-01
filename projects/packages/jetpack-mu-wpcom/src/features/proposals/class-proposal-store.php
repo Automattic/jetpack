@@ -129,18 +129,36 @@ class Proposal_Store {
 	 * @return WP_Post[]
 	 */
 	public static function posts_with_status( array $statuses, int $limit ): array {
+		return get_posts( self::status_query( $statuses, $limit ) );
+	}
+
+	/**
+	 * How many proposals have any of these statuses, counting at most $limit.
+	 *
+	 * @param string[] $statuses Keys of STATUSES.
+	 * @param int      $limit    Stop counting at this many. At least 1.
+	 */
+	public static function count_with_status( array $statuses, int $limit ): int {
+		return count( get_posts( self::status_query( $statuses, $limit ) + array( 'fields' => 'ids' ) ) );
+	}
+
+	/**
+	 * Query arguments for the newest proposals with any of these statuses.
+	 *
+	 * @param string[] $statuses Keys of STATUSES.
+	 * @param int      $limit    At most this many.
+	 */
+	private static function status_query( array $statuses, int $limit ): array {
 		self::register();
 
-		return get_posts(
-			array(
-				'post_type'        => self::POST_TYPE,
-				'post_status'      => array_values( array_intersect_key( self::STATUSES, array_flip( $statuses ) ) ),
-				'posts_per_page'   => $limit,
-				'orderby'          => 'ID',
-				'order'            => 'DESC',
-				'no_found_rows'    => true,
-				'suppress_filters' => true,
-			)
+		return array(
+			'post_type'        => self::POST_TYPE,
+			'post_status'      => array_values( array_intersect_key( self::STATUSES, array_flip( $statuses ) ) ),
+			'posts_per_page'   => $limit,
+			'orderby'          => 'ID',
+			'order'            => 'DESC',
+			'no_found_rows'    => true,
+			'suppress_filters' => true,
 		);
 	}
 
