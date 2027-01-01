@@ -18,7 +18,9 @@ jest.mock( '@wordpress/block-editor', () => {
 		store: { name: 'core/block-editor' },
 		useBlockProps: props => props,
 		// Amount passes RichText a ref, which React 18 only accepts on a forwardRef component.
-		RichText: forwardRef( ( { value }, ref ) => createElement( 'span', { ref }, value ) ),
+		RichText: forwardRef( ( { value, allowedFormats }, ref ) =>
+			createElement( 'span', { ref, 'data-allowed-formats': allowedFormats?.join( ' ' ) }, value )
+		),
 	};
 } );
 jest.mock( '../../../shared/use-is-user-connected', () => () => true );
@@ -63,9 +65,10 @@ registry.registerStore( 'jetpack/membership-products', {
 	selectors: { getConnectUrl: () => null, getConnectedAccountDefaultCurrency: () => 'USD' },
 	actions: { setConnectUrl: noop, setConnectedAccountDefaultCurrency: noop },
 } );
+const formatTypes = [ 'core/bold', 'core/image', 'core/link' ].map( name => ( { name } ) );
 registry.registerStore( 'core/rich-text', {
 	reducer: () => ( {} ),
-	selectors: { getFormatTypes: () => [] },
+	selectors: { getFormatTypes: () => formatTypes },
 } );
 
 const status = {
@@ -110,6 +113,23 @@ describe( 'Donations Edit', () => {
 		jest.clearAllMocks();
 		events = [];
 		fetchStatus.mockResolvedValue( status );
+	} );
+
+	test( 'excludes images and links only from the donate button label', async () => {
+		const oneTimeDonation = {
+			...donationsFormAttributes.oneTimeDonation,
+			buttonText: 'Donate',
+			extraText: 'Thank you',
+		};
+		const block = within(
+			renderBlock( { ...donationsFormAttributes, oneTimeDonation } ).container
+		);
+
+		await expect( block.findByText( 'Donate' ) ).resolves.toHaveAttribute(
+			'data-allowed-formats',
+			'core/bold'
+		);
+		expect( block.getByText( 'Thank you' ) ).not.toHaveAttribute( 'data-allowed-formats' );
 	} );
 
 	test.each( [

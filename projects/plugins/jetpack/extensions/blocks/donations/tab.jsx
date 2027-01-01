@@ -64,7 +64,7 @@ const Tab = ( { activeTab, attributes, setAttributes } ) => {
 	const formatTypes = useSelect( select => select( 'core/rich-text' ).getFormatTypes(), [] );
 	const allowedFormatsForButton = formatTypes
 		.map( format => format.name )
-		.filter( format => format !== 'core/link' );
+		.filter( format => format !== 'core/link' && format !== 'core/image' );
 
 	return (
 		<div className="donations__tab">
