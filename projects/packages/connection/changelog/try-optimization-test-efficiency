@@ -1,0 +1,5 @@
+Significance: patch
+Type: changed
+Comment: Tests: cache the code Patchwork rewrites. No change to functionality.
+
+

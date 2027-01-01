@@ -964,6 +964,8 @@ class Jetpack_Sync_Functions_Test extends Jetpack_Sync_TestBase {
 	public function test_plugin_action_links_get_synced() {
 		// Makes sure that we start fresh
 		delete_transient( 'jetpack_plugin_api_action_links_refresh' );
+		// My Jetpack only adds its link on REST and admin requests, so don't rely on an earlier test having made one.
+		\Automattic\Jetpack\My_Jetpack\Products::extend_plugins_action_links();
 		$helper_all = new Jetpack_Sync_Test_Helper();
 
 		$helper_all->array_override = array( '<a href="fun.php">fun 😀</a>' );

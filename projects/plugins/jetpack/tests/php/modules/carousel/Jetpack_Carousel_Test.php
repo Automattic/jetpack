@@ -8,6 +8,7 @@
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
+require_once JETPACK__PLUGIN_DIR . '3rd-party/class.jetpack-amp-support.php';
 require_once JETPACK__PLUGIN_DIR . 'modules/carousel/jetpack-carousel.php';
 
 /**

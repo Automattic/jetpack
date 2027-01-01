@@ -1,0 +1,5 @@
+Significance: patch
+Type: changed
+Comment: Tests: record retry delays instead of waiting for them. No change to functionality.
+
+

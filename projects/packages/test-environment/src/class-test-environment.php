@@ -50,15 +50,22 @@ class Test_Environment {
 	/**
 	 * Create a temporary directory.
 	 *
-	 * @param string $prefix Directory name prefix. The created directory will be under `sys_get_temp_dir()` with a random suffix added to this prefix.
+	 * @param string $prefix Directory name prefix. The created directory will be under `/dev/shm` or `sys_get_temp_dir()` with a random suffix added to this prefix.
 	 * @return string Created path.
 	 * @throws \RuntimeException On failure to create any directory.
 	 */
 	private static function make_temp_dir( $prefix ) {
+		$parent = sys_get_temp_dir();
+		// Prefer memory over disk where the system offers it: sqlite waits for the disk on every write.
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable -- WP isn't loaded yet.
+		if ( is_dir( '/dev/shm' ) && is_writable( '/dev/shm' ) && disk_free_space( '/dev/shm' ) > 64 * 1024 * 1024 ) {
+			$parent = '/dev/shm';
+		}
+
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.rand_rand -- Not security sensitive, and `wp_rand` isn't loaded yet.
 		$mask = rand( 0, 0xffffff );
 		for ( $i = 0; $i < 0xffffff; $i++ ) {
-			$tmpdir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . $prefix . sprintf( '%06x', $i ^ $mask );
+			$tmpdir = $parent . DIRECTORY_SEPARATOR . $prefix . sprintf( '%06x', $i ^ $mask );
 			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- WP isn't loaded yet, and we're handling errors here.
 			if ( @mkdir( $tmpdir, 0700 ) ) {
 				return $tmpdir;
@@ -118,6 +125,11 @@ class Test_Environment {
 
 		// phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.NotAbsolutePath
 		require_once self::find_autoloader();
+
+		// Fail requests that a test didn't mock right away, instead of sending them to live services.
+		if ( ! defined( 'WP_HTTP_BLOCK_EXTERNAL' ) ) {
+			define( 'WP_HTTP_BLOCK_EXTERNAL', true );
+		}
 
 		$tmpdir = null;
 

@@ -28,12 +28,16 @@ class BinTest extends TestCase {
 			);
 		}
 		\Patchwork\redefine( 'extension_loaded', \Patchwork\always( false ) );
+		putenv( 'PHPUNIT_SELECT_CONFIG_OPCACHE=0' );
 	}
 
 	public function tearDown(): void {
 		// @phan-suppress-previous-line PhanCompatibleAnyReturnTypePHP56, PhanCompatibleVoidTypePHP70 -- While the package claims earlier versions, we only run tests with 7.4+.
 		parent::tearDown();
 		\Patchwork\restoreAll();
+		putenv( 'PHPUNIT_SELECT_CONFIG_OPCACHE' );
+		putenv( 'PHPUNIT_SELECT_CONFIG_OPCACHE_DIR' );
+		putenv( 'PHP_INI_SCAN_DIR' );
 	}
 
 	public function testBadSapi() {
@@ -157,6 +161,75 @@ class BinTest extends TestCase {
 				'baz.php',
 			)
 		);
+	}
+
+	public function testOpcacheIsSharedWithChildProcesses() {
+		$dir = sys_get_temp_dir() . '/phpunit-select-config-test-' . uniqid( '', true );
+		putenv( 'PHPUNIT_SELECT_CONFIG_OPCACHE' );
+		putenv( "PHPUNIT_SELECT_CONFIG_OPCACHE_DIR=$dir" );
+		putenv( 'PHP_INI_SCAN_DIR=/custom' );
+
+		try {
+			$this->testSimpleRun();
+			$this->assertSame( '/custom' . PATH_SEPARATOR . $dir, getenv( 'PHP_INI_SCAN_DIR' ) );
+			$this->assertSame( "$dir/files", parse_ini_file( "$dir/opcache.ini" )['opcache.file_cache'] );
+			$this->assertSame( 0700, fileperms( $dir ) & 0777 );
+		} finally {
+			unlink( "$dir/opcache.ini" );
+			rmdir( "$dir/files" );
+			rmdir( $dir );
+		}
+	}
+
+	public function testProjectsWithPatchworkDoNotShareOpcache() {
+		$tmp = sys_get_temp_dir() . '/phpunit-select-config-test-' . uniqid( '', true );
+		$cwd = getcwd();
+		foreach ( array( 'tmp', 'a', 'b' ) as $dir ) {
+			mkdir( "$tmp/$dir", 0700, true );
+		}
+		putenv( 'PHPUNIT_SELECT_CONFIG_OPCACHE' );
+		\Patchwork\redefine( 'sys_get_temp_dir', \Patchwork\always( "$tmp/tmp" ) );
+
+		try {
+			$used = array();
+			foreach ( array( 'a', 'b', 'a' ) as $project ) {
+				chdir( "$tmp/$project" );
+				putenv( 'PHP_INI_SCAN_DIR=/custom' );
+				$this->testSimpleRun();
+				$used[] = getenv( 'PHP_INI_SCAN_DIR' );
+			}
+			$this->assertNotSame( $used[0], $used[1] );
+			$this->assertSame( $used[0], $used[2] );
+		} finally {
+			chdir( $cwd );
+			foreach ( glob( "$tmp/tmp/*" ) as $dir ) {
+				unlink( "$dir/opcache.ini" );
+				rmdir( "$dir/files" );
+				rmdir( $dir );
+			}
+			foreach ( array( "$tmp/tmp", "$tmp/a", "$tmp/b", $tmp ) as $dir ) {
+				rmdir( $dir );
+			}
+		}
+	}
+
+	public function testOpcacheIsNotUsedFromADirectoryOthersCanWriteTo() {
+		$dir = sys_get_temp_dir() . '/phpunit-select-config-test-' . uniqid( '', true );
+		mkdir( $dir );
+		mkdir( "$dir/files" );
+		chmod( $dir, 0777 );
+		putenv( 'PHPUNIT_SELECT_CONFIG_OPCACHE' );
+		putenv( "PHPUNIT_SELECT_CONFIG_OPCACHE_DIR=$dir" );
+		putenv( 'PHP_INI_SCAN_DIR=/custom' );
+
+		try {
+			$this->testSimpleRun();
+			$this->assertSame( '/custom', getenv( 'PHP_INI_SCAN_DIR' ) );
+			$this->assertFileDoesNotExist( "$dir/opcache.ini" );
+		} finally {
+			rmdir( "$dir/files" );
+			rmdir( $dir );
+		}
 	}
 
 	public function testPcovRun() {
