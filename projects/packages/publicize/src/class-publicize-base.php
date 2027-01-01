@@ -12,6 +12,7 @@ namespace Automattic\Jetpack\Publicize;
 use Automattic\Jetpack\Connection\Client;
 use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Paths;
+use Automattic\Jetpack\Post_Media\Images;
 use Automattic\Jetpack\Redirect;
 use Automattic\Jetpack\Status;
 use WP_Error;
@@ -1740,6 +1741,7 @@ abstract class Publicize_Base {
 	 *     @type string $url Image source URL.
 	 *     @type int    $width Image width in pixels.
 	 *     @type int    $height Image height in pixels.
+	 *     @type string $alt Image alt text, or an empty string if it has none.
 	 * }
 	 */
 	public function get_attached_media_image( $post_id ) {
@@ -1765,6 +1767,7 @@ abstract class Publicize_Base {
 			'url'    => $image[0],
 			'width'  => $image[1],
 			'height' => $image[2],
+			'alt'    => Images::get_alt_text( $media_id ),
 		);
 	}
 
@@ -1778,6 +1781,7 @@ abstract class Publicize_Base {
 	 *     @type string $url Image source URL.
 	 *     @type int    $width Image width in pixels.
 	 *     @type int    $height Image height in pixels.
+	 *     @type string $alt Image alt text, or an empty string if it has none. Not set for a crop of the featured image.
 	 * }
 	 */
 	public function get_social_opengraph_image( $post_id ) {
@@ -1788,6 +1792,7 @@ abstract class Publicize_Base {
 				'url'    => $generated_image_url,
 				'width'  => 1200,
 				'height' => 630,
+				'alt'    => '',
 			);
 		}
 
@@ -1934,6 +1939,18 @@ abstract class Publicize_Base {
 		// Some active plugins disable Jetpack's Twitter Cards, so we need
 		// to check if the class was instantiated before adding the cards.
 		$needs_twitter_cards = class_exists( \Automattic\Jetpack\Post_Media\Twitter_Cards::class );
+
+		// The current alt text describes the image we're replacing.
+		if ( isset( $opengraph_image['alt'] ) ) {
+			unset( $tags['og:image:alt'], $tags['twitter:image:alt'] );
+
+			if ( '' !== $opengraph_image['alt'] ) {
+				$tags['og:image:alt'] = $opengraph_image['alt'];
+				if ( $needs_twitter_cards ) {
+					$tags['twitter:image:alt'] = mb_substr( $opengraph_image['alt'], 0, 420 );
+				}
+			}
+		}
 
 		return array_merge(
 			$tags,
