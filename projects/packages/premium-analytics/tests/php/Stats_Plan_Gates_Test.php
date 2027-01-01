@@ -441,7 +441,7 @@ class Stats_Plan_Gates_Test extends BaseTestCase {
 			'jetpack free' => array( STATS_TIER_JETPACK_FREE, array( 'utm', 'devices', 'regions-cities' ) ),
 			'paid'         => array( STATS_TIER_PAID, $commercial ),
 			'legacy basic' => array( STATS_TIER_LEGACY_BASIC, array_merge( $commercial, array( 'referrers', 'clicks', 'csv', 'intervals', 'long-date-presets' ) ) ),
-			'free'         => array( STATS_TIER_FREE, array_merge( $commercial, array( 'top-posts', 'referrers', 'countries', 'clicks', 'file-downloads', 'insights', 'tags', 'csv', 'intervals', 'long-date-presets', 'recent-7-days' ) ) ),
+			'free'         => array( STATS_TIER_FREE, array_merge( $commercial, array( 'top-posts', 'referrers', 'countries', 'clicks', 'file-downloads', 'insights', 'tags', 'csv', 'intervals', 'long-date-presets', 'recent-7-days', 'full-history' ) ) ),
 		);
 	}
 
@@ -508,12 +508,42 @@ class Stats_Plan_Gates_Test extends BaseTestCase {
 				array(
 					'jpa/devices'               => 'devices',
 					'jpa/locations'             => 'countries',
-					'jpa/post-all-time-traffic' => 'recent-7-days',
+					'jpa/post-all-time-traffic' => 'full-history',
 					'jpa/referrers'             => 'referrers',
 					'plugin/top-videos'         => 'videos',
 				),
 			),
 		);
+	}
+
+	/**
+	 * A Jetpack free site locks a post's all-time traffic only while its plan keeps a history window.
+	 *
+	 * @dataProvider provide_history_windows
+	 *
+	 * @param string   $tier     The plan tier.
+	 * @param string[] $features The plan's active features.
+	 * @param bool     $limited  Whether the site gets a window.
+	 */
+	#[DataProvider( 'provide_history_windows' )]
+	public function test_a_history_window_locks_a_posts_all_time_traffic( $tier, $features, $limited ) {
+		add_filter( STATS_PLAN_TIER_FILTER, static fn() => $tier );
+		update_option( 'jetpack_active_plan', array( 'features' => array( 'active' => $features ) ) );
+		set_transient( 'jetpack_active_plan_fresh', 1 );
+
+		$gates = get_stats_plan_gates();
+		delete_transient( 'jetpack_active_plan_fresh' );
+
+		$this->assertSame( $limited, isset( $gates['locked_widget_types']['jpa/post-all-time-traffic'] ) );
+		if ( $limited ) {
+			$this->assertSame( 'See more than the last 30 days of your stats.', $gates['locked_features']['full-history']['description'] );
+		}
+	}
+
+	public function test_a_wpcom_free_site_keeps_the_seven_day_copy() {
+		add_filter( STATS_PLAN_TIER_FILTER, static fn() => STATS_TIER_FREE );
+
+		$this->assertSame( 'See more than the last 7 days of your stats.', get_stats_plan_gates()['locked_features']['full-history']['description'] );
 	}
 
 	/**
@@ -987,7 +1017,10 @@ class Stats_Plan_Gates_Test extends BaseTestCase {
 	 */
 	public function test_a_stale_plan_refreshed_with_the_advanced_modules_opens_them() {
 		update_option( 'jetpack_active_plan', self::FREE_PLAN );
+		// Read as fresh, or the history window's own refresh would start the throttle the refresh below waits on.
+		set_transient( 'jetpack_active_plan_fresh', 1 );
 		$this->assertArrayHasKey( 'utm', get_stats_plan_gates()['locked_features'] );
+		delete_transient( 'jetpack_active_plan_fresh' );
 
 		$plan = array( 'features' => array( 'active' => array( 'stats-advanced-modules' ) ) ) + self::FREE_PLAN;
 		$this->open_dashboard_with_counted_plan_fetches(
