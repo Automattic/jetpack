@@ -17,6 +17,38 @@ export const SUBSCRIBE_PROMPT_COOKIE = 'jetpack_comments_subscribe_prompt';
 /** Marks the address a form trip comes back to. */
 export const TRIP_FLAG = 'jetpack_comments_subscribe';
 
+/** Holds the ID of the comment whose form trip this tab started. */
+export const TRIP_MARKER_KEY = 'jetpack_comments_subscribe_trip';
+
+/**
+ * Leave a marker for the form trip about to start. Fails shut when storage is blocked.
+ *
+ * @param hash - `location.hash`.
+ */
+export const markTrip = ( hash: string ): void => {
+	try {
+		sessionStorage.setItem( TRIP_MARKER_KEY, hash );
+	} catch {
+		// Without a marker the return opens no box.
+	}
+};
+
+/**
+ * Read the trip marker and remove it, so one trip counts once.
+ *
+ * @return The marker, or null when none is set or storage is blocked.
+ */
+export const takeTripMarker = (): string | null => {
+	try {
+		const marker = sessionStorage.getItem( TRIP_MARKER_KEY );
+		sessionStorage.removeItem( TRIP_MARKER_KEY );
+
+		return marker;
+	} catch {
+		return null;
+	}
+};
+
 /**
  * A cookie's value, matched on its full name.
  *
@@ -83,14 +115,16 @@ export const shouldOpen = ( {
  * @param address - The address the page loaded with.
  * @param hash    - `location.hash`.
  * @param config  - `JetpackComments.subscribePrompt`.
- * @return The answer, or null when this load is not a return from a form trip.
+ * @param marker  - What takeTripMarker() answered.
+ * @return The answer, or null when this load is not a return from a form trip this tab started.
  */
 export const tripResult = (
 	address: string,
 	hash: string,
-	config: SubscribePrompt
+	config: SubscribePrompt,
+	marker: string | null
 ): TripResult | null => {
-	if ( ! /^#comment-\d+$/.test( hash ) || ! hasForm( config ) ) {
+	if ( ! /^#comment-\d+$/.test( hash ) || marker !== hash || ! hasForm( config ) ) {
 		return null;
 	}
 

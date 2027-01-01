@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { paintedBackground } from '../shared/background';
 import { readPassport } from '../shared/checkpoint';
 import {
+	markTrip,
 	outcomeFor,
 	pickWay,
 	TRIP_FLAG,
@@ -138,6 +139,7 @@ const formTrip = ( config: SubscribePrompt, email: string ) => {
 		form.appendChild( input );
 	}
 	document.body.appendChild( form );
+	markTrip( location.hash );
 	form.submit();
 };
 

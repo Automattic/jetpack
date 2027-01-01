@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Action bar: Skip its subscribe panel when the comments subscribe box shows the result.
