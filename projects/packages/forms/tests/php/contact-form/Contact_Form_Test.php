@@ -3748,6 +3748,28 @@ class Contact_Form_Test extends BaseTestCase {
 		$this->assertEquals( 'https://example.com/redirected', $redirect_url_via_filter, 'Redirect URL should match the filter return value.' );
 	}
 
+	/**
+	 * A redirect address without a scheme or host, such as a page slug, is a path on this site.
+	 */
+	public function test_get_redirect_url_with_page_slug() {
+		$addresses = array(
+			'thank-you'          => home_url( '/thank-you' ),
+			'about/thank-you'    => home_url( '/about/thank-you' ),
+			'example.com/thanks' => 'http://example.com/thanks',
+		);
+
+		foreach ( $addresses as $address => $expected ) {
+			$form = new Contact_Form(
+				array(
+					'customThankyou'         => 'redirect',
+					'customThankyouRedirect' => $address,
+				),
+				''
+			);
+			$this->assertSame( $expected, $form->get_redirect_url( array(), 123, $this->post->ID ), $address );
+		}
+	}
+
 	public function redirect_filter() {
 		return 'https://example.com/redirected';
 	}
