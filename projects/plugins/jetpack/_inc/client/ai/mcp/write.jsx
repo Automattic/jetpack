@@ -111,7 +111,10 @@ export default function McpWrite( {
 		[ blogId, onUpdate ]
 	);
 
-	const remoteDefaultEnabled = getRemoteAbilitiesDefaultEnabled( writeTools );
+	const remoteDefaultEnabled = getRemoteAbilitiesDefaultEnabled(
+		writeTools,
+		mcpAbilities?.remote_defaults?.write
+	);
 	const publishedAbilities = remoteAbilities?.abilities ?? [];
 	const savedRemoteGroups = getSiteRemoteGroups( mcpAbilities, blogId );
 	const remoteOptIn = mcpAbilities?.remote_abilities_requiring_opt_in;

@@ -209,6 +209,14 @@ class WPCOM_REST_API_V2_Endpoint_MCP_Settings extends WP_REST_Controller {
 			}
 		}
 
+		$mcp_abilities_extra = array();
+		if ( isset( $body['remote_defaults'] ) && is_array( $body['remote_defaults'] ) ) {
+			$mcp_abilities_extra['remote_defaults'] = array(
+				'read'  => (bool) ( $body['remote_defaults']['read'] ?? false ),
+				'write' => (bool) ( $body['remote_defaults']['write'] ?? false ),
+			);
+		}
+
 		return rest_ensure_response(
 			array(
 				'has_mcp_access' => true,
@@ -226,7 +234,7 @@ class WPCOM_REST_API_V2_Endpoint_MCP_Settings extends WP_REST_Controller {
 					'site_level_enabled_default'        => $site_level_enabled_default,
 					'groups'                            => $groups,
 					'remote_abilities_requiring_opt_in' => $body['remote_abilities_requiring_opt_in'] ?? array(),
-				),
+				) + $mcp_abilities_extra,
 			)
 		);
 	}

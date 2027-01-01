@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+AI: Show plugin abilities with no saved setting on the MCP Read and Write pages as WordPress.com enforces them.
