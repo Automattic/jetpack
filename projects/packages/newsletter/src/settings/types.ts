@@ -60,6 +60,7 @@ export interface NewsletterSettings {
 	jetpack_subscriptions_from_name: string;
 	jetpack_subscriptions_mailing_address?: string;
 	jetpack_subscriptions_copyright?: string;
+	jetpack_subscriptions_hide_branding?: boolean;
 	wpcom_newsletter_send_default: boolean;
 	wpcom_newsletter_categories_enabled: boolean;
 	wpcom_newsletter_categories: string[];
@@ -99,6 +100,8 @@ export interface NewsletterScriptData {
 	formRulesEnabled?: boolean;
 	/** Whether the plan lets the site put its own address and copyright name in the email footer. */
 	customEmailFooterSupported?: boolean;
+	/** Whether the plan lets the site remove WordPress.com and Jetpack branding. */
+	hideBrandingSupported?: boolean;
 	/** Whether to show the "Show who shared a post" toggle: WordPress.com sites with the feature flag on. */
 	shareInviteEnabled?: boolean;
 	isSubscriptionSiteEditSupported: boolean;

@@ -102,6 +102,7 @@ class Jetpack_Sync_Options_Test extends Jetpack_Sync_TestBase {
 			'jetpack_subscriptions_from_name'              => 'newsletter name',
 			'jetpack_subscriptions_mailing_address'        => "1 Main St\nSpringfield",
 			'jetpack_subscriptions_copyright'              => 'pineapple',
+			'jetpack_subscriptions_hide_branding'          => true,
 			'show_share_invite'                            => 1,
 			'comment_registration'                         => 'pineapple',
 			'show_avatars'                                 => 'pineapple',

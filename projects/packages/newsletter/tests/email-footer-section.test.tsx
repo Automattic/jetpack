@@ -3,22 +3,33 @@ jest.mock( '@wordpress/dataviews', () => ( {
 	DataForm: ( {
 		data,
 		fields,
+		form,
 		onChange,
 	}: {
 		data: Record< string, string >;
-		fields: Array< { id: string; label: string } >;
+		fields: Array< { id: string; label: string; Edit?: string | React.ElementType } >;
+		form: { fields: string[] };
 		onChange: ( updates: Record< string, string > ) => void;
 	} ) =>
-		fields.map( field => (
-			<input
-				key={ field.id }
-				aria-label={ field.label }
-				value={ data[ field.id ] ?? '' }
-				// Test-only mock; rebinding is irrelevant to this isolated render.
-				// eslint-disable-next-line react/jsx-no-bind
-				onChange={ event => onChange( { [ field.id ]: event.target.value } ) }
-			/>
-		) ),
+		fields
+			.filter( field => form.fields.includes( field.id ) )
+			.map( field => {
+				if ( field.Edit && typeof field.Edit !== 'string' ) {
+					return (
+						<field.Edit key={ field.id } data={ data } field={ field } onChange={ onChange } />
+					);
+				}
+				return (
+					<input
+						key={ field.id }
+						aria-label={ field.label }
+						value={ data[ field.id ] ?? '' }
+						// Test-only mock; rebinding is irrelevant to this isolated render.
+						// eslint-disable-next-line react/jsx-no-bind
+						onChange={ event => onChange( { [ field.id ]: event.target.value } ) }
+					/>
+				);
+			} ),
 } ) );
 
 jest.mock( '@automattic/jetpack-analytics', () => ( {
@@ -29,8 +40,10 @@ jest.mock( '@automattic/jetpack-analytics', () => ( {
 jest.mock( '@automattic/jetpack-script-data', () => ( {
 	getSiteData: jest.fn( () => ( { title: 'Test site' } ) ),
 	getSiteType: jest.fn( () => 'jetpack' ),
+	getScriptData: jest.fn(),
 } ) );
 
+import { getScriptData } from '@automattic/jetpack-script-data';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { EmailFooterSection } from '../src/settings/sections/email-footer-section';
 import type { NewsletterSettings } from '../src/settings/types';
@@ -39,12 +52,12 @@ import type { NewsletterSettings } from '../src/settings/types';
  * Render the Email footer card with saveable defaults and optional state overrides.
  *
  * @param props - Component prop overrides.
- * @return Render spies for change and save behavior.
+ * @return Render spies for change and save behavior, and unmount.
  */
 function renderSection( props: Partial< React.ComponentProps< typeof EmailFooterSection > > = {} ) {
 	const onChange = jest.fn();
 	const onSave = jest.fn();
-	render(
+	const { unmount } = render(
 		<EmailFooterSection
 			data={ {} as NewsletterSettings }
 			onChange={ onChange }
@@ -56,7 +69,7 @@ function renderSection( props: Partial< React.ComponentProps< typeof EmailFooter
 			{ ...props }
 		/>
 	);
-	return { onChange, onSave };
+	return { onChange, onSave, unmount };
 }
 
 describe( 'EmailFooterSection', () => {
@@ -81,6 +94,25 @@ describe( 'EmailFooterSection', () => {
 			jetpack_subscriptions_copyright: 'Pineapple Press',
 		} );
 		expect( onSave ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( 'offers the branding toggle, on by default, only when the plan includes it', () => {
+		const name = 'Show WordPress.com and Jetpack branding';
+		const { unmount } = renderSection();
+		expect( screen.queryByRole( 'checkbox', { name } ) ).not.toBeInTheDocument();
+		unmount();
+
+		jest.mocked( getScriptData ).mockReturnValueOnce( {
+			newsletter: { hideBrandingSupported: true },
+		} as ReturnType< typeof getScriptData > );
+		const { onChange } = renderSection();
+		const toggle = screen.getByRole( 'checkbox', { name } );
+		expect( toggle ).toBeChecked();
+
+		// user-event is not a dependency of this package.
+		// eslint-disable-next-line testing-library/prefer-user-event
+		fireEvent.click( toggle );
+		expect( onChange ).toHaveBeenCalledWith( { jetpack_subscriptions_hide_branding: true } );
 	} );
 
 	it.each( [

@@ -527,6 +527,7 @@ class Settings {
 			'replyToEmail'                    => $this->get_reply_to_email(),
 			'formRulesEnabled'                => Feature_Flags::is_enabled( self::FORM_RULES_FEATURE_FLAG ),
 			'customEmailFooterSupported'      => Current_Plan::supports( 'custom-newsletter-email-footer' ),
+			'hideBrandingSupported'           => Current_Plan::supports( 'hide-newsletter-branding' ),
 			'shareInviteEnabled'              => $is_wpcom && Feature_Flags::is_enabled( self::SHARE_INVITE_FEATURE_FLAG ),
 			'isSubscriptionSiteEditSupported' => $is_block_theme,
 			'setupPaymentPlansUrl'            => $setup_payment_plan_url,
