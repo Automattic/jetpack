@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Skip compromised password detection at login when Jetpack is in Offline Mode, as the verification code cannot be sent.
