@@ -318,8 +318,8 @@ class Jetpack_Podcast_Helper {
 	/**
 	 * Gets a specific track from the supplied feed URL.
 	 *
-	 * @param string  $guid          The GUID of the track.
-	 * @param boolean $force_refresh Clear the feed cache.
+	 * @param string $guid          The GUID of the track.
+	 * @param bool   $force_refresh Clear the feed cache.
 	 * @return array|WP_Error The track object or an error object.
 	 */
 	public function get_track_data( $guid, $force_refresh = false ) {
@@ -422,8 +422,8 @@ class Jetpack_Podcast_Helper {
 	/**
 	 * Strip unallowed html tags and decode entities.
 	 *
-	 * @param string  $str Input string.
-	 * @param boolean $strip_all_tags Strip all tags, otherwise allow post_content safe tags.
+	 * @param string $str Input string.
+	 * @param bool   $strip_all_tags Strip all tags, otherwise allow post_content safe tags.
 	 * @return string Sanitized and decoded text.
 	 */
 	protected function sanitize_and_decode_text( $str, $strip_all_tags = true ) {
@@ -449,7 +449,7 @@ class Jetpack_Podcast_Helper {
 	/**
 	 * Loads an RSS feed, reusing the one already loaded for this URL in the current request.
 	 *
-	 * @param boolean $force_refresh Clear the feed cache.
+	 * @param bool $force_refresh Clear the feed cache.
 	 * @return SimplePie\SimplePie|WP_Error The RSS object or error.
 	 */
 	public function load_feed( $force_refresh = false ) {
@@ -469,7 +469,7 @@ class Jetpack_Podcast_Helper {
 	 *
 	 * @since 16.6
 	 *
-	 * @param boolean $force_refresh Clear the feed cache.
+	 * @param bool $force_refresh Clear the feed cache.
 	 * @return SimplePie\SimplePie|WP_Error The RSS object or error.
 	 */
 	protected function fetch_and_parse_feed( $force_refresh = false ) {

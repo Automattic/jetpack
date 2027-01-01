@@ -155,7 +155,7 @@ add_filter( 'jetpack_load_admin_menu_class', 'wpcomsh_activate_nav_unification' 
  * For further information/context on Atomic_Persistent_Data and site_stickers please also see this diff: D66496-code
  *
  * @param string $sticker_name Name of the site sticker to check.
- * @return boolean
+ * @return bool
  */
 function wpcomsh_is_site_sticker_active( $sticker_name ) {
 	if ( ! class_exists( '\Atomic_Persistent_Data' ) ) {

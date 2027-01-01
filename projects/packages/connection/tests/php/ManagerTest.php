@@ -977,8 +977,8 @@ class ManagerTest extends TestCase {
 	 * Data provider test_jetpack_connection_custom_caps.
 	 *
 	 * Structure of the test data arrays:
-	 *     [0] => 'in_offline_mode'   boolean Whether offline mode is active.
-	 *     [1] => 'owner_exists'      boolean Whether a connection owner exists.
+	 *     [0] => 'in_offline_mode'   bool Whether offline mode is active.
+	 *     [1] => 'owner_exists'      bool Whether a connection owner exists.
 	 *     [2] => 'custom_cap'        string The custom capability that is being tested.
 	 *     [3] => 'expected_caps'     array The expected output of the call to jetpack_connection_custom_caps.
 	 */
@@ -1476,9 +1476,9 @@ class ManagerTest extends TestCase {
 	 * Test the case where internal verification function encounters malformed data.
 	 *
 	 * @dataProvider signature_data_provider
-	 * @param String $token auth token.
-	 * @param String $signature auth signature.
-	 * @param String $error_code the returned error code.
+	 * @param string $token auth token.
+	 * @param string $signature auth signature.
+	 * @param string $error_code the returned error code.
 	 * @return void
 	 */
 	#[DataProvider( 'signature_data_provider' )]

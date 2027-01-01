@@ -84,7 +84,7 @@ WP_CLI::add_hook(
  * Ask the user to confirm a yes/no question.
  *
  * @param  string $question The yes/no question to ask the user.
- * @return boolean Whether the user confirmed or not.
+ * @return bool Whether the user confirmed or not.
  */
 function wpcomsh_cli_confirm( $question ) {
 	fwrite( STDOUT, $question . ' [Y/n] ' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
@@ -168,7 +168,7 @@ function wpcomsh_cli_remove_expired_from_deactivation_record() {
 /**
  * Keeps a single event scheduled to clean up the deactivated user plugin record.
  *
- * @return boolean Whether the scheduling update succeeded.
+ * @return bool Whether the scheduling update succeeded.
  */
 function wpcomsh_cli_reschedule_deactivated_list_cleanup() {
 	static $rescheduled_cleanup = false;

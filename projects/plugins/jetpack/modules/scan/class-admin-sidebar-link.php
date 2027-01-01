@@ -35,7 +35,7 @@ class Admin_Sidebar_Link {
 	/**
 	 * Used to check if we need to schedule the refresh or we need to do it.
 	 *
-	 * @var boolean | null
+	 * @var bool | null
 	 */
 	private $schedule_refresh_checked;
 
@@ -117,7 +117,7 @@ class Admin_Sidebar_Link {
 	/**
 	 * Returns true if the link should appear.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	private function should_show_link() {
 		// Jetpack Scan is currently not supported on multisite.
@@ -139,7 +139,7 @@ class Admin_Sidebar_Link {
 	 *
 	 * It will only be displayed if site has Scan enabled, is not an Atomic site, and no Protect page is registered, because that has a menu item of its own.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	private function should_show_scan() {
 		return $this->has_scan() && ! $this->has_protect_page() && ! ( new Host() )->is_woa_site();
@@ -150,7 +150,7 @@ class Admin_Sidebar_Link {
 	 *
 	 * It will only be displayed if site has Scan enabled, is an Atomic site, and no Protect page is registered.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	private function should_show_scan_history_only() {
 		return $this->has_scan() && ! $this->has_protect_page() && ( new Host() )->is_woa_site() && get_option( 'wpcom_admin_interface' ) === 'wp-admin';
@@ -159,7 +159,7 @@ class Admin_Sidebar_Link {
 	/**
 	 * Detects if Scan is enabled.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	private function has_scan() {
 		$this->maybe_refresh_transient_cache();
@@ -174,7 +174,7 @@ class Admin_Sidebar_Link {
 	/**
 	 * Detects if the Protect plugin or the Protect dashboard module provides the Protect page.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	private function has_protect_page() {
 		if ( method_exists( Protect::class, 'has_protect_page' ) ) {

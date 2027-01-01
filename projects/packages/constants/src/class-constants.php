@@ -83,7 +83,7 @@ class Constants {
 		 * @since 1.2.0
 		 *
 		 * @param null The constant value to be filtered. The default is null.
-		 * @param String $name The constant name.
+		 * @param string $name The constant name.
 		 */
 		return apply_filters( 'jetpack_constant_default_value', null, $name );
 	}

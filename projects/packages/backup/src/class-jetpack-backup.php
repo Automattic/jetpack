@@ -869,11 +869,11 @@ class Jetpack_Backup {
 	/**
 	 * Check for user licenses.
 	 *
-	 * @param boolean $has_license If the user already has a license found.
-	 * @param array   $licenses List of unattached licenses belonging to the user.
-	 * @param string  $plugin_slug The plugin that initiated the flow.
+	 * @param bool   $has_license If the user already has a license found.
+	 * @param array  $licenses List of unattached licenses belonging to the user.
+	 * @param string $plugin_slug The plugin that initiated the flow.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function jetpack_check_user_licenses( $has_license, $licenses, $plugin_slug ) {
 		if ( $plugin_slug !== static::JETPACK_BACKUP_SLUG || $has_license ) {

@@ -513,7 +513,7 @@ class Instant_Search extends Classic_Search {
 	 *
 	 * @param string $block_content - Block content.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function content_has_search_block( $block_content ) {
 		return preg_match( '/(<!--\swp:search\s[^>]*-->)/i', $block_content ) > 0;
@@ -609,7 +609,7 @@ class Instant_Search extends Classic_Search {
 	/**
 	 * Returns true if  'header', 'footer' or 'home' has core search block
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	protected function template_parts_have_search_block() {
 		$template_part_names = array( 'header', 'footer', 'home' );

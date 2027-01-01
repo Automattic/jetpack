@@ -32,7 +32,7 @@ function get_ios_version_from_user_agent( $user_agent ) {
 /**
  * Force enable Classic Search for browsers for iOS versions < 16.
  *
- * @param boolean $classic_search_enabled whether Classic Search is enabled.
+ * @param bool $classic_search_enabled whether Classic Search is enabled.
  */
 function enable_classic_search_for_unsupported_browsers( $classic_search_enabled ) {
 	$ios_version = get_ios_version_from_user_agent( isset( $_SERVER['HTTP_USER_AGENT'] ) ? filter_var( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ) : '' );

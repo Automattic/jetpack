@@ -1629,7 +1629,7 @@ class Contact_Form_Endpoint extends \WP_REST_Posts_Controller {
 	 * Check whether a given request has proper authorization to view and edit feedback items.
 	 *
 	 * @param  WP_REST_Request $request Full details about the request.
-	 * @return WP_Error|boolean
+	 * @return WP_Error|bool
 	 */
 	public function get_items_permissions_check( $request ) { //phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
 		if ( is_super_admin() ) {
@@ -1655,7 +1655,7 @@ class Contact_Form_Endpoint extends \WP_REST_Posts_Controller {
 	 * Check whether a given request has proper authorization to delete feedback items.
 	 *
 	 * @param  WP_REST_Request $request Full details about the request.
-	 * @return WP_Error|boolean
+	 * @return WP_Error|bool
 	 */
 	public function delete_items_permissions_check( $request ) { //phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
 		if ( is_super_admin() ) {
@@ -1681,7 +1681,7 @@ class Contact_Form_Endpoint extends \WP_REST_Posts_Controller {
 	 * Check whether a given request has proper authorization to view feedback item.
 	 *
 	 * @param  WP_REST_Request $request Full details about the request.
-	 * @return WP_Error|boolean
+	 * @return WP_Error|bool
 	 */
 	public function get_item_permissions_check( $request ) { //phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
 		if ( ! current_user_can( 'edit_pages' ) ) {

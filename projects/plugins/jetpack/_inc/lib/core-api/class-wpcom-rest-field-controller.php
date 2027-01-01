@@ -86,7 +86,7 @@ abstract class WPCOM_REST_API_V2_Field_Controller {
 	 * Checks if the field is already registered for the object_type
 	 *
 	 * @param string $object_type The name of the object type.
-	 * @return boolean Whether the field has been registered for the type.
+	 * @return bool Whether the field has been registered for the type.
 	 */
 	public function is_registered( $object_type ) {
 		global $wp_rest_additional_fields;

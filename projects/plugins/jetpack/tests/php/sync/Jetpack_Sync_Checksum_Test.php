@@ -94,8 +94,8 @@ class Jetpack_Sync_Checksum_Test extends WP_UnitTestCase {
 	 *
 	 * @dataProvider table_provider
 	 *
-	 * @param string  $table    Table name.
-	 * @param boolean $is_valid Is it a valid table name.
+	 * @param string $table    Table name.
+	 * @param bool   $is_valid Is it a valid table name.
 	 */
 	#[DataProvider( 'table_provider' )]
 	public function test_checksum_validate_table_name( $table, $is_valid ) {
@@ -230,7 +230,7 @@ class Jetpack_Sync_Checksum_Test extends WP_UnitTestCase {
 	 * @dataProvider field_validation_provider
 	 *
 	 * @param array   $table_configurations Table Configuration to overide defaults.
-	 * @param boolean $is_valid             Is this a valid field name.
+	 * @param bool    $is_valid             Is this a valid field name.
 	 * @param ?string $field                Field under test.
 	 */
 	#[DataProvider( 'field_validation_provider' )]
@@ -328,7 +328,7 @@ class Jetpack_Sync_Checksum_Test extends WP_UnitTestCase {
 	 * @dataProvider field_table_validation_provider
 	 *
 	 * @param array   $table_configurations Table Configuration to overide defaults.
-	 * @param boolean $is_valid             Is this a valid field name.
+	 * @param bool    $is_valid             Is this a valid field name.
 	 * @param ?string $field                Field under test.
 	 */
 	#[DataProvider( 'field_table_validation_provider' )]

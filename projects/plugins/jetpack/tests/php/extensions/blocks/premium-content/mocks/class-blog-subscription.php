@@ -26,8 +26,8 @@ if ( ! class_exists( 'Blog_Subscription' ) ) {
 		 * Mirrors the real Blog_Subscription::get_subscription_status_for_blog().
 		 *
 		 * @param Blog_Subscriber $subscriber The subscriber.
-		 * @param integer         $blog_id    The blog ID.
-		 * @param boolean         $use_cache  Whether to use the cache.
+		 * @param int             $blog_id    The blog ID.
+		 * @param bool            $use_cache  Whether to use the cache.
 		 *
 		 * @return string
 		 */

@@ -180,9 +180,9 @@ class File_Storage implements Storage {
 	 * @param array  $args - The parameters defining the cache filename.
 	 * Example:
 	 * array(
-	 *  'rebuild' => (boolean) default true - If true, cache files will be rebuilt instead of being deleted.
+	 *  'rebuild' => (bool) default true - If true, cache files will be rebuilt instead of being deleted.
 	 *  'parameters' => false | array, default false - If array is provided, the files created for that specific request matching the parameter will be effected. If parameter is provided, recursive is ignored and considered as false.
-	 *  'recursive' => (boolean) default false - If true, the cache will be deleted recursively in subdirectories.
+	 *  'recursive' => (bool) default false - If true, the cache will be deleted recursively in subdirectories.
 	 * )
 	 */
 	public function clear( $path, $args = array() ) {

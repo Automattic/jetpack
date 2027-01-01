@@ -127,7 +127,7 @@ class Social_Image_Generator_Controller extends Base_Controller {
 	/**
 	 * Ensure the user has proper permissions.
 	 *
-	 * @return boolean|WP_Error True if the user has permissions, WP_Error otherwise.
+	 * @return bool|WP_Error True if the user has permissions, WP_Error otherwise.
 	 */
 	public function permissions_check() {
 		$permissions = $this->publicize_permissions_check();

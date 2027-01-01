@@ -184,7 +184,7 @@ class Crm extends Product {
 	 * Checks whether the current plan (or purchases) of the site already supports the product
 	 * CRM is available as part of Jetpack Complete
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function has_paid_plan_for_product() {
 		$purchases_data = Wpcom_Products::get_site_current_purchases();
@@ -225,7 +225,7 @@ class Crm extends Product {
 	 * Return product bundles list
 	 * that supports the product.
 	 *
-	 * @return boolean|array Products bundle list.
+	 * @return bool|array Products bundle list.
 	 */
 	public static function is_upgradable_by_bundle() {
 		return array( 'pro', 'complete' );

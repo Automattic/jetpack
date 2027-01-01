@@ -157,7 +157,7 @@ class Jetpack_Social {
 	 * It also caches the result to make sure that we don't call the API
 	 * more than once a request.
 	 *
-	 * @return boolean True if the site has a plan that supports a higher share limit.
+	 * @return bool True if the site has a plan that supports a higher share limit.
 	 */
 	public function has_paid_plan() {
 		static $has_plan = null;
@@ -170,7 +170,7 @@ class Jetpack_Social {
 	/**
 	 * Checks to see if the current post supports Publicize
 	 *
-	 * @return boolean True if Publicize is supported
+	 * @return bool True if Publicize is supported
 	 */
 	public function is_supported_post() {
 		$post_type = get_post_type();
@@ -180,7 +180,7 @@ class Jetpack_Social {
 	/**
 	 * Checks that we're connected, Publicize is active and that we're editing a post that supports it.
 	 *
-	 * @return boolean True if the criteria are met.
+	 * @return bool True if the criteria are met.
 	 */
 	public function should_enqueue_block_editor_scripts() {
 		return is_admin() && $this->is_connected() && self::is_publicize_active() && $this->is_supported_post();

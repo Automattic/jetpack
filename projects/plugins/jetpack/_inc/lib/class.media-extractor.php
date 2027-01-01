@@ -48,10 +48,10 @@ class Jetpack_Media_Meta_Extractor {
 	 * Gets the specified media and meta info from the given post.
 	 * NOTE: If you have the post's HTML content already and don't need image data, use extract_from_content() instead.
 	 *
-	 * @param int     $blog_id The ID of the blog.
-	 * @param int     $post_id The ID of the post.
-	 * @param int     $what_to_extract A mask of things to extract, e.g. Jetpack_Media_Meta_Extractor::IMAGES | Jetpack_Media_Meta_Extractor::MENTIONS.
-	 * @param boolean $extract_alt_text Should alt_text be extracted, defaults to false.
+	 * @param int  $blog_id The ID of the blog.
+	 * @param int  $post_id The ID of the post.
+	 * @param int  $what_to_extract A mask of things to extract, e.g. Jetpack_Media_Meta_Extractor::IMAGES | Jetpack_Media_Meta_Extractor::MENTIONS.
+	 * @param bool $extract_alt_text Should alt_text be extracted, defaults to false.
 	 *
 	 * @return array|WP_Error a structure containing metadata about the embedded things, or empty array if nothing found, or WP_Error on error.
 	 */
@@ -405,7 +405,7 @@ class Jetpack_Media_Meta_Extractor {
 	 *
 	 * @param WP_Post $post A post object.
 	 * @param array   $args Optional args, see defaults list for details.
-	 * @param boolean $extract_alt_text Should alt_text be extracted, defaults to false.
+	 * @param bool    $extract_alt_text Should alt_text be extracted, defaults to false.
 	 *
 	 * @return array Returns an array of all images meeting the specified criteria in $args.
 	 */
@@ -538,9 +538,9 @@ class Jetpack_Media_Meta_Extractor {
 	/**
 	 * Extracts images from html.
 	 *
-	 * @param string  $html Some markup, possibly containing image tags.
-	 * @param array   $images_already_extracted (just an array of image URLs without query strings, no special structure), used for de-duplication.
-	 * @param boolean $extract_alt_text Should alt_text be extracted, defaults to false.
+	 * @param string $html Some markup, possibly containing image tags.
+	 * @param array  $images_already_extracted (just an array of image URLs without query strings, no special structure), used for de-duplication.
+	 * @param bool   $extract_alt_text Should alt_text be extracted, defaults to false.
 	 *
 	 * @return array Image URLs extracted from the HTML, stripped of query params and de-duped
 	 */

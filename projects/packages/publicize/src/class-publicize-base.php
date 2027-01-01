@@ -861,7 +861,7 @@ abstract class Publicize_Base {
 	 * @since 0.1.0
 	 * @since-jetpack 6.7.0
 	 *
-	 * @param integer $selected_post_id Optional. Post ID to query connection status for.
+	 * @param int $selected_post_id Optional. Post ID to query connection status for.
 	 *
 	 * @return array {
 	 *     Array of UI setup data for connection list form.
@@ -1006,7 +1006,7 @@ abstract class Publicize_Base {
 	 * @since 0.1.0
 	 * @since-jetpack 6.7.0
 	 *
-	 * @param integer $post_id Optional. Post ID to query connection status for: will use current post if missing.
+	 * @param int $post_id Optional. Post ID to query connection status for: will use current post if missing.
 	 *
 	 * @return bool True if post has already been shared by Publicize, false otherwise.
 	 */
@@ -1816,7 +1816,7 @@ abstract class Publicize_Base {
 	 * @deprecated 0.66.3
 	 *
 	 * @param  string $image_url       Image URL.
-	 * @return integer|null $bytes      Image size in bytes, or null if request failed.
+	 * @return int|null $bytes      Image size in bytes, or null if request failed.
 	 */
 	public function get_remote_filesize( $image_url ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
 		_deprecated_function( __METHOD__, '0.66.3', 'add_jetpack_social_og_images' );

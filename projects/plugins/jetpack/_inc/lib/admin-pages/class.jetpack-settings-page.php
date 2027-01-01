@@ -21,7 +21,7 @@ class Jetpack_Settings_Page extends Jetpack_Admin_Page {
 	/**
 	 * Show the settings page only when Jetpack is connected or in dev mode.
 	 *
-	 * @var boolean
+	 * @var bool
 	 */
 	protected $dont_show_if_not_active = true;
 

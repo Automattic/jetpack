@@ -313,7 +313,7 @@ class Comments extends Module {
 	 * A comment type is allowed if it's present in the comment type whitelist.
 	 *
 	 * @param int $comment_id ID of the comment.
-	 * @return boolean Whether the comment type is allowed.
+	 * @return bool Whether the comment type is allowed.
 	 */
 	public function is_comment_type_allowed( $comment_id ) {
 		$comment = get_comment( $comment_id );
@@ -345,9 +345,9 @@ class Comments extends Module {
 	 *
 	 * @access public
 	 *
-	 * @param array   $config               Full sync configuration for this sync module.
-	 * @param int     $max_items_to_enqueue Maximum number of items to enqueue.
-	 * @param boolean $state                True if full sync has finished enqueueing this module, false otherwise.
+	 * @param array $config               Full sync configuration for this sync module.
+	 * @param int   $max_items_to_enqueue Maximum number of items to enqueue.
+	 * @param bool  $state                True if full sync has finished enqueueing this module, false otherwise.
 	 * @return array Number of actions enqueued, and next module state.
 	 */
 	public function enqueue_full_sync_actions( $config, $max_items_to_enqueue, $state ) {
@@ -467,7 +467,7 @@ class Comments extends Module {
 		 * @since 1.6.3
 		 * @since-jetpack 4.2.0
 		 *
-		 * @param boolean false prevent post data from bing synced to WordPress.com
+		 * @param bool false prevent post data from bing synced to WordPress.com
 		 * @param mixed $comment WP_COMMENT object
 		 */
 		if ( apply_filters( 'jetpack_sync_prevent_sending_comment_data', false, $comment ) ) {
@@ -488,7 +488,7 @@ class Comments extends Module {
 	 * @access public
 	 *
 	 * @param string $meta_key Comment meta key.
-	 * @return boolean Whether the meta key is whitelisted.
+	 * @return bool Whether the meta key is whitelisted.
 	 */
 	public function is_whitelisted_comment_meta( $meta_key ) {
 		return in_array( $meta_key, Settings::get_setting( 'comment_meta_whitelist' ), true );
@@ -500,7 +500,7 @@ class Comments extends Module {
 	 * @access public
 	 *
 	 * @param array $args Hook args.
-	 * @return array|boolean False if not whitelisted, the original hook args otherwise.
+	 * @return array|bool False if not whitelisted, the original hook args otherwise.
 	 */
 	public function filter_meta( $args ) {
 		if ( ! is_array( $args ) || count( $args ) < 3 ) {

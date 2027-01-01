@@ -57,7 +57,7 @@ class Uploader {
 	 * Checks whether this feature is supported by the server
 	 *
 	 * @param int $attachment_id The ID of the video attachment we want to upload to VideoPress.
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_valid_attachment_id( $attachment_id ) {
 		$file_path = get_attached_file( $attachment_id );
@@ -130,7 +130,7 @@ class Uploader {
 	/**
 	 * Checks if the mime type of the attachment is supported to be uploaded
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function file_has_supported_mime_type() {
 		return str_starts_with( $this->get_file_mime_type(), 'video/' );
@@ -178,7 +178,7 @@ class Uploader {
 	/**
 	 * Checks whether this attachment was uploaded before
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function is_uploaded() {
 		return ! empty( $this->get_uploaded_attachment_id() );
@@ -187,7 +187,7 @@ class Uploader {
 	/**
 	 * Gets the ID of the VideoPress video attachment in case this attachment was uploaded before
 	 *
-	 * @return boolean|string False if value is absent. Post ID on success.
+	 * @return bool|string False if value is absent. Post ID on success.
 	 */
 	public function get_uploaded_attachment_id() {
 		return get_post_meta( $this->attachment_id, self::UPLOADED_KEY, true );

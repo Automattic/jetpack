@@ -111,7 +111,7 @@ class Status {
 	/**
 	 * Checks if the current cached status is expired and should be renewed
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_cache_expired() {
 		$option_timestamp = get_option( static::OPTION_TIMESTAMP_NAME );
@@ -126,7 +126,7 @@ class Status {
 	/**
 	 * Checks if we should consider the stored cache or bypass it
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function should_use_cache() {
 		return ! ( defined( 'JETPACK_PROTECT_DEV__BYPASS_CACHE' ) && JETPACK_PROTECT_DEV__BYPASS_CACHE );
@@ -218,7 +218,7 @@ class Status {
 	/**
 	 * Checks the current status to see if there are any threats found
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function has_threats() {
 		return 0 < self::get_total_threats();
@@ -227,7 +227,7 @@ class Status {
 	/**
 	 * Gets the total number of threats found
 	 *
-	 * @return integer
+	 * @return int
 	 */
 	public static function get_total_threats() {
 		$status = static::get_status();

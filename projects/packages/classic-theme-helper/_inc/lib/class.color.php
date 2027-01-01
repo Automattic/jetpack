@@ -341,7 +341,7 @@ if ( ! class_exists( 'Jetpack_Color' ) ) {
 		 * Assumes r, g, and b are contained in the set [0, 255] and
 		 * returns h in [0, 360], s in [0, 100], l in [0, 100]
 		 *
-		 * @return  Array          The HSL representation
+		 * @return  array          The HSL representation
 		 */
 		public function toHsl() {
 			list( $r, $g, $b ) = array_values( $this->toRgbInt() );
@@ -630,8 +630,8 @@ if ( ! class_exists( 'Jetpack_Color' ) ) {
 		/**
 		 * Gets a readable contrasting color. $this is assumed to be the text and $color the background color.
 		 *
-		 * @param  object  $bg_color      A Color object that will be compared against $this.
-		 * @param  integer $min_contrast The minimum contrast to achieve, if possible.
+		 * @param  object $bg_color      A Color object that will be compared against $this.
+		 * @param  int    $min_contrast The minimum contrast to achieve, if possible.
 		 * @return object                A Color object, an increased contrast $this compared against $bg_color
 		 */
 		public function getReadableContrastingColor( $bg_color = null, $min_contrast = 5 ) {

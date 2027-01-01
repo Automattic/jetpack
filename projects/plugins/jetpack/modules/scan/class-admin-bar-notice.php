@@ -301,9 +301,9 @@ class Admin_Bar_Notice {
 	}
 
 	/**
+	 * Return whether cached threats exist, or null if the state is unknown.
 	 *
-	 * Return Whether boolean cached threats exist or null if the state is unknown.
-	 * * @return boolean or null
+	 * @return bool|null
 	 */
 	public function has_threats() {
 		if ( $this->uses_protect_count() ) {

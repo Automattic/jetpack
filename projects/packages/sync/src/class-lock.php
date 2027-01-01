@@ -39,7 +39,7 @@ class Lock {
 	 * @param string $name lock name.
 	 * @param int    $expiry lock duration in seconds.
 	 *
-	 * @return boolean True if succeeded, false otherwise.
+	 * @return float|false Lock expiration timestamp if succeeded, false otherwise.
 	 */
 	public function attempt( $name, $expiry = self::LOCK_TRANSIENT_EXPIRY ) {
 		$lock_name   = self::LOCK_PREFIX . $name;

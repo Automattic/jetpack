@@ -211,7 +211,7 @@ class Social extends Hybrid_Product {
 	 * Return product bundles list
 	 * that supports the product.
 	 *
-	 * @return boolean|array Products bundle list.
+	 * @return bool|array Products bundle list.
 	 */
 	public static function is_upgradable_by_bundle() {
 		return array( 'growth', 'complete' );

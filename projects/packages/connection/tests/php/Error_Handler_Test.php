@@ -294,8 +294,8 @@ class Error_Handler_Test extends BaseTestCase {
 	/**
 	 * Test get_user_id_from_token
 	 *
-	 * @param string         $token token.
-	 * @param string|integer $expected expected user_id.
+	 * @param string     $token token.
+	 * @param string|int $expected expected user_id.
 	 *
 	 * @dataProvider get_user_id_from_token_data
 	 */

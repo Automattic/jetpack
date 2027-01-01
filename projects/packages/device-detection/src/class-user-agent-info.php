@@ -1431,7 +1431,7 @@ class User_Agent_Info {
 	 *
 	 * @param string|null $user_agent Optional. User agent string to check. If not provided, uses $_SERVER['HTTP_USER_AGENT'].
 	 *
-	 * @return boolean true if the browser is Android otherwise false
+	 * @return bool true if the browser is Android otherwise false
 	 */
 	public static function is_android( $user_agent = null ) {
 		$user_agent = self::maybe_get_user_agent_from_server( $user_agent );
@@ -1458,7 +1458,7 @@ class User_Agent_Info {
 	 *
 	 * @param string|null $user_agent Optional. User agent string to check. If not provided, uses $_SERVER['HTTP_USER_AGENT'].
 	 *
-	 * @return boolean true if the browser is Android and not 'mobile' otherwise false
+	 * @return bool true if the browser is Android and not 'mobile' otherwise false
 	 */
 	public static function is_android_tablet( $user_agent = null ) {
 		$user_agent = self::maybe_get_user_agent_from_server( $user_agent );
@@ -1491,7 +1491,7 @@ class User_Agent_Info {
 	 *
 	 * @param string|null $user_agent Optional. User agent string to check. If not provided, uses $_SERVER['HTTP_USER_AGENT'].
 	 *
-	 * @return boolean true if the browser is Kindle Fire Native browser otherwise false
+	 * @return bool true if the browser is Kindle Fire Native browser otherwise false
 	 */
 	public static function is_kindle_fire( $user_agent = null ) {
 		$user_agent = self::maybe_get_user_agent_from_server( $user_agent );
@@ -1516,7 +1516,7 @@ class User_Agent_Info {
 	 *
 	 * @param string|null $user_agent Optional. User agent string to check. If not provided, uses $_SERVER['HTTP_USER_AGENT'].
 	 *
-	 * @return boolean true if the browser is Kindle monochrome Native browser otherwise false
+	 * @return bool true if the browser is Kindle monochrome Native browser otherwise false
 	 */
 	public static function is_kindle_touch( $user_agent = null ) {
 		$user_agent = self::maybe_get_user_agent_from_server( $user_agent );
@@ -1948,7 +1948,7 @@ class User_Agent_Info {
 	 *
 	 * @param string|null $user_agent Optional. User agent string to check. If not provided, uses $_SERVER['HTTP_USER_AGENT'].
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_bot( $user_agent = null ) {
 		static $is_bot = null;
@@ -1980,7 +1980,7 @@ class User_Agent_Info {
 	 *
 	 * @param string $ua A user-agent string.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_bot_user_agent( $ua = null ) {
 

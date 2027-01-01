@@ -147,7 +147,7 @@ class Autoloader_Debug_Helper {
 	 * is currently in use. We can't do it statically because the namespace is
 	 * randomized for each version of the build.
 	 *
-	 * @return String $namespace
+	 * @return string $namespace
 	 * */
 	public function get_autoloader_namespace() {
 		global $jetpack_autoloader_loader;
@@ -174,7 +174,7 @@ class Autoloader_Debug_Helper {
 	/**
 	 * Returns autoloader debugging data to be displayed on the screen.
 	 *
-	 * @return Array $data
+	 * @return array $data
 	 */
 	public function get_autoloader_data() {
 		$data = array();

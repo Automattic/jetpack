@@ -335,7 +335,7 @@ class Site_Logo {
 	 * Determine if a site logo is assigned or not.
 	 *
 	 * @uses Site_Logo::$logo
-	 * @return boolean True if there is an active logo, false otherwise
+	 * @return bool True if there is an active logo, false otherwise
 	 */
 	public function has_site_logo() {
 		return (bool) $this->logo;

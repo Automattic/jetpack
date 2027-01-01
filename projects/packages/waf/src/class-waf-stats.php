@@ -100,7 +100,7 @@ class Waf_Stats {
 	/**
 	 * Checks if the current cached global stats is expired and should be renewed
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_global_stats_cache_expired() {
 		$option_timestamp = get_option( 'jetpack_protect_global_stats_timestamp' );
@@ -115,7 +115,7 @@ class Waf_Stats {
 	/**
 	 * Checks if we should consider the stored cache or bypass it
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function should_use_global_stats_cache() {
 		return ! ( defined( 'JETPACK_PROTECT_DEV__BYPASS_CACHE' ) && JETPACK_PROTECT_DEV__BYPASS_CACHE );

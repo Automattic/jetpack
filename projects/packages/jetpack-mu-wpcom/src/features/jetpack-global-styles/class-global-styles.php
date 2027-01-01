@@ -360,7 +360,7 @@ class Global_Styles {
 	 * Whether we should load Global Styles
 	 * per this user and site.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function can_use_global_styles() {
 		return is_user_logged_in() &&
@@ -449,7 +449,7 @@ class Global_Styles {
 	/**
 	 * Prepare the inline CSS.
 	 *
-	 * @param boolean $only_selected_fonts Whether it should load all the fonts or only the selected. False by default.
+	 * @param bool $only_selected_fonts Whether it should load all the fonts or only the selected. False by default.
 	 * @return string
 	 */
 	private function get_inline_css( $only_selected_fonts = false ) {

@@ -75,7 +75,7 @@ class WP_REST_WPCOM_Block_Editor_Four_For_Four_Controller extends \WP_REST_Contr
 	/**
 	 * Callback to determine whether the request can proceed.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function permission_callback() {
 		return current_user_can( 'edit_posts' );
@@ -144,7 +144,7 @@ class WP_REST_WPCOM_Block_Editor_Four_For_Four_Controller extends \WP_REST_Contr
 	 * controller, this is read when the editor loads, while
 	 * `has_never_published_post` is still set for the post being written.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	private function is_site_eligible() {
 		/**

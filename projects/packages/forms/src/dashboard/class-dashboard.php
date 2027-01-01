@@ -521,7 +521,7 @@ class Dashboard {
 	/**
 	 * Returns true if there are any feedback posts on the site.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function has_feedback() {
 		$posts = new \WP_Query(
@@ -773,7 +773,7 @@ class Dashboard {
 	/**
 	 * Returns true if the current screen is the Jetpack Forms admin page.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_jetpack_forms_admin_page() {
 		if ( ! function_exists( 'get_current_screen' ) ) {
@@ -792,7 +792,7 @@ class Dashboard {
 	/**
 	 * Returns true if form notes feature is enabled.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_notes_enabled() {
 		/**

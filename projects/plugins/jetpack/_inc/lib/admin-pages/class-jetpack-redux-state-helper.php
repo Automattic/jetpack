@@ -417,7 +417,7 @@ class Jetpack_Redux_State_Helper {
 	 * The purchase token should be appended to all CTA url's that lead to checkout.
 	 *
 	 * @since 9.8.0
-	 * @return string|boolean
+	 * @return string|bool
 	 */
 	public static function get_purchase_token() {
 		if ( ! Jetpack::current_user_can_purchase() ) {

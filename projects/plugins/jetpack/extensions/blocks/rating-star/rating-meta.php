@@ -48,8 +48,8 @@ if ( ! function_exists( 'jetpack_rating_meta_get_symbol_high_fidelity' ) ) {
 	/**
 	 * Returns the high fidelity symbol for the block.
 	 *
-	 * @param array   $attributes Array containing the block attributes.
-	 * @param integer $pos Value to render whole and half symbols.
+	 * @param array $attributes Array containing the block attributes.
+	 * @param int   $pos Value to render whole and half symbols.
 	 * @return string
 	 */
 	function jetpack_rating_meta_get_symbol_high_fidelity( $attributes, $pos ) {
@@ -65,8 +65,8 @@ if ( ! function_exists( 'jetpack_rating_get_schema_for_symbol' ) ) {
 	/**
 	 * Returns an itemprop and content for rating symbols
 	 *
-	 * @param  integer $position   the position of the symbol.
-	 * @param  integer $max_rating the maximum symbol score.
+	 * @param  int $position   the position of the symbol.
+	 * @param  int $max_rating the maximum symbol score.
 	 *
 	 * @return string
 	 */

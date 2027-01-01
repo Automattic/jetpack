@@ -49,8 +49,8 @@ class Jetpack_Modules_Overrides {
 	/**
 	 * Gets the override for a given module.
 	 *
-	 * @param string  $module_slug The module's slug.
-	 * @param boolean $use_cache   Whether or not cached overrides should be used.
+	 * @param string $module_slug The module's slug.
+	 * @param bool   $use_cache   Whether or not cached overrides should be used.
 	 *
 	 * @return bool|string False if no override for module. 'active' or 'inactive' if there is an override.
 	 */

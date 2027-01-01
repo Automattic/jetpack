@@ -38,7 +38,7 @@ class Config {
 	/**
 	 * The initial setting values.
 	 *
-	 * @var Array
+	 * @var array
 	 */
 	protected $config = array(
 		'jitm'               => false,
@@ -82,7 +82,7 @@ class Config {
 	 *
 	 * Run the options method (if exists) every time the method is called.
 	 *
-	 * @param String $feature the feature slug.
+	 * @param string $feature the feature slug.
 	 * @param array  $options Additional options, optional.
 	 */
 	public function ensure( $feature, array $options = array() ) {
@@ -173,10 +173,10 @@ class Config {
 	 * Returns true if the required class is available and alerts the user if it's not available
 	 * in case the site is in debug mode.
 	 *
-	 * @param String  $classname a fully qualified class name.
-	 * @param Boolean $log_notice whether the E_USER_NOTICE should be generated if the class is not found.
+	 * @param string $classname a fully qualified class name.
+	 * @param bool   $log_notice whether the E_USER_NOTICE should be generated if the class is not found.
 	 *
-	 * @return Boolean whether the class is available.
+	 * @return bool whether the class is available.
 	 */
 	protected function ensure_class( $classname, $log_notice = true ) {
 		$available = class_exists( $classname );
@@ -201,8 +201,8 @@ class Config {
 	/**
 	 * Ensures a feature is enabled, sets it up if it hasn't already been set up.
 	 *
-	 * @param String $feature slug of the feature.
-	 * @return Integer either FEATURE_ENSURED, FEATURE_ALREADY_ENSURED or FEATURE_NOT_AVAILABLE constants.
+	 * @param string $feature slug of the feature.
+	 * @return int either FEATURE_ENSURED, FEATURE_ALREADY_ENSURED or FEATURE_NOT_AVAILABLE constants.
 	 */
 	protected function ensure_feature( $feature ) {
 		$method = 'enable_' . $feature;

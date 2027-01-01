@@ -36,8 +36,8 @@ class VersionSelectorTest extends TestCase {
 	/**
 	 * Tests is_version_update_required().
 	 *
-	 * @param String $selected_version The currently selected package version.
-	 * @param String $compare_version The package version that is being compared to the
+	 * @param string $selected_version The currently selected package version.
+	 * @param string $compare_version The package version that is being compared to the
 	 *                                currently selected version to determine if the version
 	 *                                needs to be updated.
 	 * @param bool   $expected The expected Version_Selector::is_version_update_required() output.
@@ -54,8 +54,8 @@ class VersionSelectorTest extends TestCase {
 	/**
 	 * Tests is_version_update_required() with the JETPACK_AUTOLOAD_DEV constant set to true.
 	 *
-	 * @param String $selected_version The currently selected package version.
-	 * @param String $compare_version The package version that is being compared to the
+	 * @param string $selected_version The currently selected package version.
+	 * @param string $compare_version The package version that is being compared to the
 	 *                                currently selected version to determine if the version
 	 *                                needs to be updated.
 	 * @param bool   $expected The expected Version_Selector::is_version_update_required() output.
@@ -80,7 +80,7 @@ class VersionSelectorTest extends TestCase {
 	 * This data provider covers inputs that are not affected by the JETPACK_AUTOLOAD_DEV
 	 * constant.
 	 *
-	 * @return Array The test data.
+	 * @return array The test data.
 	 */
 	public static function is_version_update_required_provider() {
 		return array(
@@ -102,7 +102,7 @@ class VersionSelectorTest extends TestCase {
 	 * constant. The expected outputs in this provider are for environments where the
 	 * JETPACK_AUTOLOAD_DEV constant is not set.
 	 *
-	 * @return Array The test data.
+	 * @return array The test data.
 	 */
 	public static function is_version_update_required_without_dev_constant_provider() {
 		return array(
@@ -118,7 +118,7 @@ class VersionSelectorTest extends TestCase {
 	 * constant. The expected outputs in this provider are for environments where the
 	 * JETPACK_AUTOLOAD_DEV constant is set to 'true'.
 	 *
-	 * @return Array The test data.
+	 * @return array The test data.
 	 */
 	public static function is_version_update_required_with_dev_constant_provider() {
 		return array(

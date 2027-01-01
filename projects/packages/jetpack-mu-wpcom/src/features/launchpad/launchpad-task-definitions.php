@@ -839,7 +839,7 @@ function wpcom_launchpad_get_task_definitions() {
  * @param Task $task The task object.
  * @param bool $is_complete The current task status.
  *
- * @return boolean
+ * @return bool
  */
 function wpcom_launchpad_is_site_launched( $task, $is_complete ) {
 	if ( $is_complete ) {
@@ -859,7 +859,7 @@ function wpcom_launchpad_is_site_launched( $task, $is_complete ) {
 /**
  * Disabled when the site is already launched.
  *
- * @return boolean
+ * @return bool
  */
 function wpcom_launchpad_is_site_launched_disabled() {
 	return 'launched' === get_option( 'launch-status' );
@@ -871,7 +871,7 @@ function wpcom_launchpad_is_site_launched_disabled() {
  * @param Task $task The task object.
  * @param bool $is_complete The current task status.
  *
- * @return boolean
+ * @return bool
  */
 function wpcom_launchpad_is_woocommerce_task_completed( $task, $is_complete ) {
 	if ( $is_complete ) {
@@ -1153,7 +1153,7 @@ function wpcom_launchpad_track_edit_site_task() {
 /**
  * Callback for design task enabled state
  *
- * @return boolean
+ * @return bool
  */
 function wpcom_launchpad_is_design_step_enabled() {
 	if ( wpcom_launchpad_has_site_been_created_through_onboarding_flow() ) {
@@ -1964,7 +1964,7 @@ function wpcom_launchpad_has_goal_import_subscribers() {
 /**
  * Determines whether or not the link-in-bio launch task is enabled
  *
- * @return boolean True if link-in-bio launch task is enabled
+ * @return bool True if link-in-bio launch task is enabled
  */
 function wpcom_launchpad_is_link_in_bio_launch_disabled() {
 	return ! wpcom_is_checklist_task_complete( 'links_added' );
@@ -1973,7 +1973,7 @@ function wpcom_launchpad_is_link_in_bio_launch_disabled() {
 /**
  * Determines whether or not the videopress launch task is enabled
  *
- * @return boolean True if videopress launch task is enabled
+ * @return bool True if videopress launch task is enabled
  */
 function wpcom_launchpad_is_videopress_launch_disabled() {
 	return ! wpcom_is_checklist_task_complete( 'videopress_upload' );
@@ -1982,7 +1982,7 @@ function wpcom_launchpad_is_videopress_launch_disabled() {
 /**
  * Determines whether or not the blog launch task is enabled
  *
- * @return boolean True if blog launch task is enabled
+ * @return bool True if blog launch task is enabled
  */
 function wpcom_launchpad_is_blog_launched_task_disabled() {
 	if ( 'design-first' === get_option( 'site_intent' ) ) {
@@ -2000,7 +2000,7 @@ function wpcom_launchpad_is_blog_launched_task_disabled() {
 /**
  * Determines whether or not the videopress upload task is enabled
  *
- * @return boolean True if videopress upload task is enabled
+ * @return bool True if videopress upload task is enabled
  */
 function wpcom_launchpad_is_videopress_upload_disabled() {
 	return wpcom_is_checklist_task_complete( 'videopress_upload' );
@@ -2854,7 +2854,7 @@ add_action( 'jetpack_sync_current_theme_support', 'wpcom_launchpad_mark_theme_se
  *
  * The response is cached for the lifetime of the current request.
  *
- * @return int | boolean
+ * @return int | bool
  */
 function wpcom_launchpad_get_latest_draft_id() {
 	// The result is cached for the current request

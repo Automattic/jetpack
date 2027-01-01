@@ -58,7 +58,7 @@ class VideoPress_Rest_Api_V1_Stats {
 	/**
 	 * Checks wether the user have permissions to see stats
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function permissions_callback() {
 		return current_user_can( 'manage_options' );

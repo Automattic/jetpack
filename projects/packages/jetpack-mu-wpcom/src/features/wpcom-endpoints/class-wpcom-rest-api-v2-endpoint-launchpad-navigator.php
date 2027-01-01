@@ -145,7 +145,7 @@ class WPCOM_REST_API_V2_Endpoint_Launchpad_Navigator extends WP_REST_Controller 
 	/**
 	 * Permission callback for the REST route.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function can_access() {
 		return current_user_can( 'manage_options' );

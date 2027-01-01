@@ -3721,7 +3721,7 @@ class Contact_Form_Field extends Contact_Form_Shortcode {
 	 * carries the field width). Use type_has_inset_label() to decide whether a given
 	 * field actually renders an inset label.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	private function has_inset_label() {
 		$form_style = $this->get_form_style();
@@ -3734,7 +3734,7 @@ class Contact_Form_Field extends Contact_Form_Shortcode {
 	 *
 	 * @param string $type The field type.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	private function type_has_inset_label( $type ) {
 		return $this->has_inset_label()

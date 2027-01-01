@@ -88,7 +88,7 @@ class Sharing_Admin {
 		 *
 		 * @since 6.2.0
 		 *
-		 * @param boolean $var should Jetpack use minified assets.
+		 * @param bool $var should Jetpack use minified assets.
 		 */
 		$postfix = apply_filters( 'jetpack_should_use_minified_assets', true ) ? '.min' : '';
 		if ( is_rtl() ) {

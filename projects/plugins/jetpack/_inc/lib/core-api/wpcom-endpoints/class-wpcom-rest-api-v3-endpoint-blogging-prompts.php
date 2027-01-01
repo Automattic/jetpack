@@ -32,14 +32,14 @@ class WPCOM_REST_API_V3_Endpoint_Blogging_Prompts extends WP_REST_Posts_Controll
 	 *
 	 * Used with yearless dates like `--12-20`, to get prompts by month and day, regardless of year.
 	 *
-	 * @var integer
+	 * @var int
 	 */
 	public $day_of_year_query = 0;
 
 	/**
 	 * A year used to force one prompt per day for a specific year.
 	 *
-	 * @var integer
+	 * @var int
 	 */
 	public $force_year = 0;
 

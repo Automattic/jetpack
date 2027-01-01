@@ -42,10 +42,10 @@ class Jetpack_Widgets {
 	 *  )
 	 * )
 	 *
-	 * @param string|integer $position The position of the widget in its sidebar.
-	 * @param string         $widget_id The widget's id (eg: 'text-3').
-	 * @param string         $sidebar The widget's sidebar id (eg: 'sidebar-1').
-	 * @param array|null     $settings The settings for the widget.
+	 * @param string|int $position The position of the widget in its sidebar.
+	 * @param string     $widget_id The widget's id (eg: 'text-3').
+	 * @param string     $sidebar The widget's sidebar id (eg: 'sidebar-1').
+	 * @param array|null $settings The settings for the widget.
 	 *
 	 * @return array A normalized array representing this widget.
 	 */
@@ -96,7 +96,7 @@ class Jetpack_Widgets {
 	 *
 	 * @param string $widget_id The id of a widget.
 	 *
-	 * @return integer The instance key of that widget.
+	 * @return int The instance key of that widget.
 	 */
 	public static function get_widget_instance_key( $widget_id ) {
 		// Grab all numbers from the end of the id.
@@ -258,9 +258,9 @@ class Jetpack_Widgets {
 	 *
 	 * If position is not set, it will be set to the next available position.
 	 *
-	 * @param string         $widget_id The newly-formed id of the widget to be added.
-	 * @param string         $sidebar   The id of the sidebar where the widget will be added.
-	 * @param string|integer $position  (Optional) The position within the sidebar where the widget will be added.
+	 * @param string     $widget_id The newly-formed id of the widget to be added.
+	 * @param string     $sidebar   The id of the sidebar where the widget will be added.
+	 * @param string|int $position  (Optional) The position within the sidebar where the widget will be added.
 	 *
 	 * @return bool
 	 */
@@ -297,9 +297,9 @@ class Jetpack_Widgets {
 	 * Can be used to move a widget within a sidebar as well if
 	 * $widget['sidebar'] === $sidebar.
 	 *
-	 * @param array          $widget   The widget to be moved (see format_widget).
-	 * @param string         $sidebar  The sidebar where this widget will be moved.
-	 * @param string|integer $position (Optional) The position where this widget will be moved in the sidebar.
+	 * @param array      $widget   The widget to be moved (see format_widget).
+	 * @param string     $sidebar  The sidebar where this widget will be moved.
+	 * @param string|int $position (Optional) The position where this widget will be moved in the sidebar.
 	 *
 	 * @return bool
 	 */
@@ -352,7 +352,7 @@ class Jetpack_Widgets {
 	 *
 	 * @param string $sidebar The id of a sidebar.
 	 *
-	 * @return integer|null The last index position of a widget in that sidebar.
+	 * @return int|null The last index position of a widget in that sidebar.
 	 */
 	public static function get_last_position_in_sidebar( $sidebar ) {
 		$widgets = self::get_widgets_in_sidebar( $sidebar );
@@ -377,7 +377,7 @@ class Jetpack_Widgets {
 	 * @param string $widget_id The id of a widget.
 	 * @param array  $settings An associative array of settings to merge with any existing settings on this widget.
 	 *
-	 * @return boolean|WP_Error True if update was successful.
+	 * @return bool|WP_Error True if update was successful.
 	 */
 	public static function set_widget_settings( $widget_id, $settings ) {
 		$widget_option_name = self::get_widget_option_name( $widget_id );
@@ -440,7 +440,7 @@ class Jetpack_Widgets {
 	 *
 	 * @param string              $widget_id The id of a widget to update.
 	 * @param string              $sidebar (Optional) A sidebar to which this widget will be moved.
-	 * @param string|integer      $position (Optional) A new position to which this widget will be moved within its new or existing sidebar.
+	 * @param string|int          $position (Optional) A new position to which this widget will be moved within its new or existing sidebar.
 	 * @param array|object|string $settings Settings to merge with the existing settings of the widget (will be passed through `decode_settings`).
 	 *
 	 * @return array|WP_Error The newly added widget as an associative array with all the above properties.
@@ -525,7 +525,7 @@ class Jetpack_Widgets {
 	 *
 	 * @param string              $id_base The id_base of the new widget (eg: 'text').
 	 * @param string              $sidebar The id of the sidebar where this widget will go. Dependent on theme. (eg: 'sidebar-1').
-	 * @param string|integer      $position (Optional) The position of the widget in the sidebar. Defaults to the last position.
+	 * @param string|int          $position (Optional) The position of the widget in the sidebar. Defaults to the last position.
 	 * @param array|object|string $settings (Optional) An associative array of settings for this widget (will be passed through `decode_settings`). Varies by widget.
 	 *
 	 * @return array|WP_Error The newly added widget as an associative array with all the above properties except 'id_base' replaced with the generated 'id'.
@@ -612,7 +612,7 @@ class Jetpack_Widgets {
 	 *
 	 * @param string $id_base The id_base of a type of widget. (eg: 'rss').
 	 *
-	 * @return integer The last instance key of that type of widget.
+	 * @return int The last instance key of that type of widget.
 	 */
 	public static function get_last_widget_instance_key_with_id_base( $id_base ) {
 		$similar_widgets = self::get_widgets_with_id_base( $id_base );
@@ -682,7 +682,7 @@ class Jetpack_Widgets {
 	 *
 	 * @param string $id_base The id_base of a type of widget.
 	 *
-	 * @return boolean True if the widget is of a known type.
+	 * @return bool True if the widget is of a known type.
 	 */
 	public static function validate_id_base( $id_base ) {
 		return ( false !== self::get_registered_widget_object( $id_base ) );

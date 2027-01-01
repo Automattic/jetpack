@@ -51,7 +51,7 @@ class Status_Model {
 	/**
 	 * Whether the site includes items that have not been checked.
 	 *
-	 * @var boolean
+	 * @var bool
 	 */
 	public $has_unchecked_items;
 

@@ -147,7 +147,7 @@ class Anti_Spam extends Product {
 	 *
 	 * @since 6.23.7
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function has_paid_plan_from_site_feature() {
 		if ( ( new Host() )->is_wpcom_platform() && static::does_site_have_feature( 'akismet' ) ) {
@@ -200,7 +200,7 @@ class Anti_Spam extends Product {
 	 * Return product bundles list
 	 * that supports the product.
 	 *
-	 * @return boolean|array Products bundle list.
+	 * @return bool|array Products bundle list.
 	 */
 	public static function is_upgradable_by_bundle() {
 		return array( 'security', 'complete' );

@@ -460,7 +460,7 @@ if ( ! function_exists( 'jetpack_content_options_sanitize_checkbox' ) ) {
 	 *
 	 * @deprecated 13.9 Moved to Classic Theme Helper package.
 	 * @param int $input The unsanitized value from the setting.
-	 * @return boolean|string
+	 * @return int|string 1 if checked, '' otherwise.
 	 */
 	function jetpack_content_options_sanitize_checkbox( $input ) {
 		_deprecated_function( __FUNCTION__, 'jetpack-13.9' );

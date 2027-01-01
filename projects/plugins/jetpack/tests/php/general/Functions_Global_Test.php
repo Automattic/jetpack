@@ -64,7 +64,7 @@ class Functions_Global_Test extends WP_UnitTestCase {
 	/**
 	 * Data provider for the test_jetpack_get_future_removed_version() test.
 	 *
-	 * @return Array test version numbers potentially passed to the function.
+	 * @return array test version numbers potentially passed to the function.
 	 */
 	public static function jetpack_deprecated_function_versions() {
 		return array(

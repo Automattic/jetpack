@@ -256,7 +256,7 @@ class csstidy { // phpcs:ignore
 	/**
 	 * Saves the line number
 	 *
-	 * @var integer
+	 * @var int
 	 * @access private
 	 */
 	public $line = 1;
@@ -425,9 +425,9 @@ class csstidy { // phpcs:ignore
 	/**
 	 * Add a message to the message log
 	 *
-	 * @param string  $message - the message.
-	 * @param string  $type - the type of message.
-	 * @param integer $line - the line.
+	 * @param string $message - the message.
+	 * @param string $type - the type of message.
+	 * @param int    $line - the line.
 	 * @access private
 	 * @version 1.0
 	 */
@@ -448,8 +448,8 @@ class csstidy { // phpcs:ignore
 	/**
 	 * Parse unicode notations and find a replacement character
 	 *
-	 * @param string  $string - a string.
-	 * @param integer $i - counting integer.
+	 * @param string $string - a string.
+	 * @param int    $i - counting integer.
 	 * @access private
 	 * @return string
 	 * @version 1.2
@@ -579,8 +579,8 @@ class csstidy { // phpcs:ignore
 	/**
 	 * Checks if there is a token at the current position
 	 *
-	 * @param string  $string - the string we're checking.
-	 * @param integer $i - an int.
+	 * @param string $string - the string we're checking.
+	 * @param int    $i - an int.
 	 * @access public
 	 * @version 1.11
 	 */
@@ -1029,8 +1029,8 @@ class csstidy { // phpcs:ignore
 	/**
 	 * Checks if a character is escaped (and returns true if it is)
 	 *
-	 * @param string  $string - the string.
-	 * @param integer $pos - the position.
+	 * @param string $string - the string.
+	 * @param int    $pos - the position.
 	 * @access public
 	 * @return bool
 	 * @version 1.02
@@ -1213,8 +1213,8 @@ class csstidy { // phpcs:ignore
 	/**
 	 * Checks if the next word in a string from pos is a CSS property
 	 *
-	 * @param string  $istring - if it's a string.
-	 * @param integer $pos - position.
+	 * @param string $istring - if it's a string.
+	 * @param int    $pos - position.
 	 * @return bool
 	 * @access private
 	 * @version 1.2

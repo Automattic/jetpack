@@ -215,8 +215,6 @@ if ( ! class_exists( 'Brute_Force_Protection_Math_Authenticate' ) ) {
 
 		/**
 		 * Requires a user to solve a simple equation. Added to any WordPress login form.
-		 *
-		 * @return VOID outputs html
 		 */
 		public static function math_form() {
 			// Check if jpp_math_pass cookie is set and it matches valid transient.
@@ -225,7 +223,7 @@ if ( ! class_exists( 'Brute_Force_Protection_Math_Authenticate' ) ) {
 				$transient              = $brute_force_protection->get_transient( 'jpp_math_pass_' . sanitize_key( $_COOKIE['jpp_math_pass'] ) );
 
 				if ( $transient && $transient > 0 ) {
-					return '';
+					return;
 				}
 			}
 

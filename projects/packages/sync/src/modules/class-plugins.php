@@ -232,7 +232,7 @@ class Plugins extends Module {
 	 * @access private
 	 *
 	 * @param \Automatic_Upgrader_Skin|\WP_Upgrader_Skin $skin The upgrader skin being used.
-	 * @return array|boolean Error on error, false otherwise.
+	 * @return array|bool Error on error, false otherwise.
 	 */
 	private function get_errors( $skin ) {
 		// @phan-suppress-next-line PhanUndeclaredMethod -- Checked before being called. See also https://github.com/phan/phan/issues/1204.
@@ -356,8 +356,8 @@ class Plugins extends Module {
 	 *
 	 * @access public
 	 *
-	 * @param string  $plugin_path Path to the plugin main file.
-	 * @param boolean $is_deleted  Whether the plugin was deleted successfully.
+	 * @param string $plugin_path Path to the plugin main file.
+	 * @param bool   $is_deleted  Whether the plugin was deleted successfully.
 	 */
 	public function deleted_plugin( $plugin_path, $is_deleted ) {
 		call_user_func( $this->action_handler, $plugin_path, $is_deleted, $this->plugin_info[ $plugin_path ] );

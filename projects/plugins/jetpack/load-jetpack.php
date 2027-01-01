@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @since 6.2.0
  *
- * @return boolean
+ * @return bool
  *
  * @filter jetpack_should_use_minified_assets
  */

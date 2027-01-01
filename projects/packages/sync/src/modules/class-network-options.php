@@ -98,9 +98,9 @@ class Network_Options extends Module {
 	 *
 	 * @access public
 	 *
-	 * @param array   $config               Full sync configuration for this sync module.
-	 * @param int     $max_items_to_enqueue Maximum number of items to enqueue.
-	 * @param boolean $state                True if full sync has finished enqueueing this module, false otherwise.
+	 * @param array $config               Full sync configuration for this sync module.
+	 * @param int   $max_items_to_enqueue Maximum number of items to enqueue.
+	 * @param bool  $state                True if full sync has finished enqueueing this module, false otherwise.
 	 * @return array Number of actions enqueued, and next module state.
 	 */
 	public function enqueue_full_sync_actions( $config, $max_items_to_enqueue, $state ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
@@ -110,7 +110,7 @@ class Network_Options extends Module {
 		 * @since 1.6.3
 		 * @since-jetpack 4.2.0
 		 *
-		 * @param boolean Whether to expand options (should always be true)
+		 * @param bool Whether to expand options (should always be true)
 		 */
 		do_action( 'jetpack_full_sync_network_options', true );
 
@@ -226,7 +226,7 @@ class Network_Options extends Module {
 	 * @access public
 	 *
 	 * @param string $option Option name.
-	 * @return boolean True if this is a whitelisted network option.
+	 * @return bool True if this is a whitelisted network option.
 	 */
 	public function is_whitelisted_network_option( $option ) {
 		return in_array( $option, $this->network_options_whitelist, true );

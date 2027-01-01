@@ -629,7 +629,7 @@ class Hooks {
 	/**
 	 * Callback function to include Jetpack beta options into Jetpack sync whitelist.
 	 *
-	 * @param Array $whitelist List of whitelisted options to sync.
+	 * @param array $whitelist List of whitelisted options to sync.
 	 */
 	public function add_to_options_whitelist( $whitelist ) {
 		$whitelist = array_merge( $whitelist, Utils::options_to_sync() );

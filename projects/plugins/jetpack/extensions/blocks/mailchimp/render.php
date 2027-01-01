@@ -141,7 +141,7 @@ function load_assets_implementation( $attr, $content ) {
 /**
  * Mailchimp connection/list selection verification.
  *
- * @return boolean
+ * @return bool
  */
 function verify_connection() {
 	$option = get_option( 'jetpack_mailchimp' );

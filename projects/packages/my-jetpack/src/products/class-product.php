@@ -133,7 +133,7 @@ abstract class Product {
 	/**
 	 * Whether this module is a Jetpack feature
 	 *
-	 * @var boolean
+	 * @var bool
 	 */
 	public static $is_feature = false;
 
@@ -498,7 +498,7 @@ abstract class Product {
 	/**
 	 * Get the tiers for the product
 	 *
-	 * @return boolean|string[] The slugs of the tiers (i.e. [ "free", "basic", "advanced" ]), or False if the product has no tiers.
+	 * @return bool|string[] The slugs of the tiers (i.e. [ "free", "basic", "advanced" ]), or False if the product has no tiers.
 	 */
 	public static function get_tiers() {
 		return array();
@@ -668,7 +668,7 @@ abstract class Product {
 	 *
 	 * @since 6.23.7
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function has_paid_plan_from_site_feature() {
 		$feature = static::get_paid_plan_site_feature();
@@ -695,7 +695,7 @@ abstract class Product {
 	 * `get_paid_plan_product_slugs()` and `get_paid_bundles_that_include_product()` which return all the product slugs and
 	 * bundle slugs that include the product, respectively.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function has_paid_plan_for_product() {
 		if ( static::has_paid_plan_from_site_feature() ) {
@@ -908,7 +908,7 @@ abstract class Product {
 	 *
 	 * Free products will always return false.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function has_trial_support() {
 		return false;
@@ -917,7 +917,7 @@ abstract class Product {
 	/**
 	 * Checks whether the product can be upgraded to a different product.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_upgradable() {
 		return ! static::has_paid_plan_for_product() && ! static::is_bundle_product();
@@ -926,7 +926,7 @@ abstract class Product {
 	/**
 	 * Checks whether product is a bundle.
 	 *
-	 * @return boolean True if product is a bundle. Otherwise, False.
+	 * @return bool True if product is a bundle. Otherwise, False.
 	 */
 	public static function is_bundle_product() {
 		return false;
@@ -936,7 +936,7 @@ abstract class Product {
 	 * Check whether the product is upgradable
 	 * by a product bundle.
 	 *
-	 * @return boolean|array Bundles list or False if not upgradable by a bundle.
+	 * @return bool|array Bundles list or False if not upgradable by a bundle.
 	 */
 	public static function is_upgradable_by_bundle() {
 		return false;
@@ -961,7 +961,7 @@ abstract class Product {
 	 * - The user has a plan that includes the product
 	 * - The user has the standalone plugin for the product installed
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_owned() {
 		$historically_active_modules = Jetpack_Options::get_option( 'historically_active_modules', array() );
@@ -1073,7 +1073,7 @@ abstract class Product {
 	/**
 	 * Checks whether the Product is active
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_active() {
 		return static::is_plugin_active() && ( static::has_any_plan_for_product() || ( ! static::$requires_plan && static::$has_free_offering ) );
@@ -1098,7 +1098,7 @@ abstract class Product {
 	 * Unlike is_active(), this never asks WordPress.com, so it is safe on every admin page load.
 	 * An override must keep it that way.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_activated() {
 		return static::is_plugin_active();
@@ -1107,7 +1107,7 @@ abstract class Product {
 	/**
 	 * Checks whether the plugin is installed
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_plugin_installed() {
 		return (bool) static::get_installed_plugin_filename();
@@ -1116,7 +1116,7 @@ abstract class Product {
 	/**
 	 * Checks whether the plugin is active
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_plugin_active() {
 		return Plugins_Installer::is_plugin_active( static::get_installed_plugin_filename() );
@@ -1125,7 +1125,7 @@ abstract class Product {
 	/**
 	 * Checks whether the Jetpack plugin is installed
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_jetpack_plugin_installed() {
 		return (bool) static::get_installed_plugin_filename( 'jetpack' );
@@ -1134,7 +1134,7 @@ abstract class Product {
 	/**
 	 * Checks whether the Jetpack plugin is active
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_jetpack_plugin_active() {
 		return Plugins_Installer::is_plugin_active( static::get_installed_plugin_filename( 'jetpack' ) );
@@ -1217,7 +1217,7 @@ abstract class Product {
 	/**
 	 * Activates the product by installing and activating its plugin
 	 *
-	 * @return boolean|WP_Error
+	 * @return bool|WP_Error
 	 */
 	final public static function activate() {
 
@@ -1251,7 +1251,7 @@ abstract class Product {
 	/**
 	 * Deactivate the product
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function deactivate() {
 		deactivate_plugins( static::get_installed_plugin_filename() );
@@ -1318,7 +1318,7 @@ abstract class Product {
 	/**
 	 * Install and activate the standalone plugin in the case it's missing.
 	 *
-	 * @return boolean|WP_Error
+	 * @return bool|WP_Error
 	 */
 	public static function install_and_activate_standalone() {
 		/**
@@ -1359,7 +1359,7 @@ abstract class Product {
 	 * Determines whether the module/plugin/product needs the users attention.
 	 * Typically due to some sort of error where user troubleshooting is needed.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function does_module_need_attention() {
 		return false;

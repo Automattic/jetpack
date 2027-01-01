@@ -132,7 +132,7 @@ class External_Connections {
 	 * Deletes a connection for the provided service.
 	 *
 	 * @param string $service The service identifier.
-	 * @return boolean Whether the connection was deleted.
+	 * @return bool Whether the connection was deleted.
 	 */
 	public static function delete_connection( $service ) {
 		$connection = self::get_connection( $service );

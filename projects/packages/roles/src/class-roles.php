@@ -33,7 +33,7 @@ class Roles {
 	 *
 	 * @access public
 	 *
-	 * @return string|boolean Current user's role, false if not enough capabilities for any of the roles.
+	 * @return string|bool Current user's role, false if not enough capabilities for any of the roles.
 	 */
 	public function translate_current_user_to_role() {
 		foreach ( $this->capability_translations as $role => $cap ) {
@@ -51,7 +51,7 @@ class Roles {
 	 * @access public
 	 *
 	 * @param \WP_User $user User object.
-	 * @return string|boolean User's role, false if not enough capabilities for any of the roles.
+	 * @return string|bool User's role, false if not enough capabilities for any of the roles.
 	 */
 	public function translate_user_to_role( $user ) {
 		foreach ( $this->capability_translations as $role => $cap ) {
@@ -69,7 +69,7 @@ class Roles {
 	 * @access public
 	 *
 	 * @param string $role Role name.
-	 * @return string|boolean Capability, false if role isn't mapped to any capabilities.
+	 * @return string|bool Capability, false if role isn't mapped to any capabilities.
 	 */
 	public function translate_role_to_cap( $role ) {
 		if ( ! isset( $this->capability_translations[ $role ] ) ) {

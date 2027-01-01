@@ -19,7 +19,7 @@ class Jetpack_Podcast_Feed_Locator extends SimplePie\Locator {
 	 * appropriate podcast elements.
 	 *
 	 * @param SimplePie\HTTP\Response $file The file being checked.
-	 * @param boolean                 $check_html Adds text/html to the mimetypes checked.
+	 * @param bool                    $check_html Adds text/html to the mimetypes checked.
 	 */
 	public function is_feed( $file, $check_html = false ) {
 		return parent::is_feed( $file, $check_html ) &&
@@ -95,7 +95,7 @@ class Jetpack_Podcast_Feed_Locator extends SimplePie\Locator {
 	 * It's pretty loose and just checks the URI for itunes.com
 	 *
 	 * @param DOMDocument $dom The XML document to check.
-	 * @return boolean Whether the itunes namespace is defined.
+	 * @return bool Whether the itunes namespace is defined.
 	 */
 	private function has_itunes_ns( $dom ) {
 		$xpath = new DOMXPath( $dom );
@@ -114,7 +114,7 @@ class Jetpack_Podcast_Feed_Locator extends SimplePie\Locator {
 	 * Checks the RSS feed for the presence of enclosures with an audio mimetype.
 	 *
 	 * @param DOMDocument $dom The XML document to check.
-	 * @return boolean Whether enclosures were found.
+	 * @return bool Whether enclosures were found.
 	 */
 	private function has_audio_enclosures( $dom ) {
 		$xpath      = new DOMXPath( $dom );

@@ -335,7 +335,7 @@ add_action( 'wp', __NAMESPACE__ . '\render_single_block_page' );
 /**
  * Helper function to generate the markup of the block in PHP.
  *
- * @param Array $points - Array containing geo location points.
+ * @param array $points - Array containing geo location points.
  *
  * @return string Markup for the jetpack/map block.
  */

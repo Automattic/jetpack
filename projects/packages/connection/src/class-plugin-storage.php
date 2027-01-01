@@ -25,7 +25,7 @@ class Plugin_Storage {
 	/**
 	 * Whether this class was configured for the first time or not.
 	 *
-	 * @var boolean
+	 * @var bool
 	 */
 	private static $configured = false;
 

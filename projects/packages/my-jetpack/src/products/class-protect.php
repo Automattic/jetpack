@@ -426,7 +426,7 @@ class Protect extends Hybrid_Product {
 	 * Only open threats count: not those the site fixed since Scan last scanned.
 	 * When refreshing the status fails, the stored one is used, as Protect's threat count does.
 	 *
-	 * @return boolean|array
+	 * @return bool|array
 	 */
 	public static function does_module_need_attention() {
 		if ( self::is_scan_upgrade_only() ) {
@@ -507,7 +507,7 @@ class Protect extends Hybrid_Product {
 	/**
 	 * Checks whether the product can be upgraded - i.e. this shows the /#add-protect interstitial
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_upgradable() {
 		return ! self::has_paid_plan_for_product();

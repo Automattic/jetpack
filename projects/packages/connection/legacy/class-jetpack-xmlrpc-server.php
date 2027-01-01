@@ -219,8 +219,8 @@ class Jetpack_XMLRPC_Server {
 		 * @since 1.7.0
 		 * @since-jetpack 8.0.0
 		 *
-		 * @param String  $action the action name, i.e., 'remote_authorize'.
-		 * @param String  $stage  the execution stage, can be 'begin', 'success', 'error', etc.
+		 * @param string  $action the action name, i.e., 'remote_authorize'.
+		 * @param string  $stage  the execution stage, can be 'begin', 'success', 'error', etc.
 		 * @param array   $parameters extra parameters from the event.
 		 * @param WP_User $user the acting user.
 		 */
@@ -815,7 +815,7 @@ class Jetpack_XMLRPC_Server {
 	 * @deprecated since 1.25.0
 	 * @see Jetpack_XMLRPC_Methods::disconnect_blog() in the Jetpack plugin
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function disconnect_blog() {
 		_deprecated_function( __METHOD__, '1.25.0', 'Jetpack_XMLRPC_Methods::disconnect_blog()' );

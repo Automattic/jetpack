@@ -15,7 +15,7 @@ use WP_REST_Server;
 
 /**
  * Handler for POST lcp/update. Expects the following body params:
- * - success: boolean - False if the whole LCP job failed.
+ * - success: bool - False if the whole LCP job failed.
  * - message: string - Error message if success is false.
  * - data: object - All results from the LCP job:
  *
@@ -25,7 +25,7 @@ use WP_REST_Server;
  * - devices: object - The LCP data for both mobile and desktop.
  *
  * Each device key contains:
- * - success: boolean - False if this device key failed.
+ * - success: bool - False if this device key failed.
  * - element: string - The selector of the LCP element.
  * - type: string - The type of the LCP element. Either 'img' or 'background-image'.
  * - url: string - Only for 'img' elements. The URL of LCP element.

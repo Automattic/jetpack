@@ -479,7 +479,7 @@ class Full_Sync extends Module {
 	 * @access public
 	 *
 	 * @param array $queue_item Item of the sync queue.
-	 * @return string|boolean Name of the action, false if queue item is invalid.
+	 * @return string|bool Name of the action, false if queue item is invalid.
 	 */
 	public function get_action_name( $queue_item ) {
 		if ( is_array( $queue_item ) && isset( $queue_item[0] ) ) {
@@ -538,7 +538,7 @@ class Full_Sync extends Module {
 	 *
 	 * @access public
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function is_started() {
 		return (bool) $this->get_status_option( 'started' );
@@ -549,7 +549,7 @@ class Full_Sync extends Module {
 	 *
 	 * @access public
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function is_finished() {
 		return (bool) $this->get_status_option( 'finished' );
@@ -663,9 +663,9 @@ class Full_Sync extends Module {
 	 *
 	 * @access private
 	 *
-	 * @param string  $name     Name of the option.
-	 * @param mixed   $value    Value of the option.
-	 * @param boolean $autoload Whether the option should be autoloaded at the beginning of the request.
+	 * @param string $name     Name of the option.
+	 * @param mixed  $value    Value of the option.
+	 * @param bool   $autoload Whether the option should be autoloaded at the beginning of the request.
 	 */
 	private function update_status_option( $name, $value, $autoload = false ) {
 		\Jetpack_Options::update_raw_option( self::STATUS_OPTION_PREFIX . "_$name", $value, $autoload );
@@ -687,7 +687,7 @@ class Full_Sync extends Module {
 	 *
 	 * @access private
 	 *
-	 * @return boolean Whether the status was deleted.
+	 * @return bool Whether the status was deleted.
 	 */
 	private function delete_enqueue_status() {
 		return \Jetpack_Options::delete_raw_option( 'jetpack_sync_full_enqueue_status' );
@@ -720,7 +720,7 @@ class Full_Sync extends Module {
 	 *
 	 * @access private
 	 *
-	 * @return boolean Whether the configuration was deleted.
+	 * @return bool Whether the configuration was deleted.
 	 */
 	private function delete_config() {
 		return \Jetpack_Options::delete_raw_option( 'jetpack_sync_full_config' );

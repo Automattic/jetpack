@@ -22,7 +22,7 @@ class A8c_Mc_Stats {
 	/**
 	 * Indicates whether to use the transparent pixel (b.gif) instead of the regular smiley (g.gif)
 	 *
-	 * @var boolean
+	 * @var bool
 	 */
 	public $use_transparent_pixel = true;
 
@@ -36,7 +36,7 @@ class A8c_Mc_Stats {
 	/**
 	 * Class Constructor
 	 *
-	 * @param boolean $use_transparent_pixel Use the transparent pixel instead of the smiley.
+	 * @param bool $use_transparent_pixel Use the transparent pixel instead of the smiley.
 	 */
 	public function __construct( $use_transparent_pixel = true ) {
 		$this->use_transparent_pixel = $use_transparent_pixel;
@@ -48,7 +48,7 @@ class A8c_Mc_Stats {
 	 * @param string $group The stat group.
 	 * @param string $name The stat name to bump.
 	 *
-	 * @return boolean true if stat successfully added
+	 * @return bool true if stat successfully added
 	 */
 	public function add( $group, $name ) {
 

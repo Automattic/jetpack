@@ -42,9 +42,9 @@ class XMLRPC_Async_Call {
 	/**
 	 * Adds a new XMLRPC call to the queue to be processed on shutdown
 	 *
-	 * @param string  $method The XML-RPC method.
-	 * @param integer $user_id The user ID used to make the request (will use this user's token); Use 0 for the blog token.
-	 * @param mixed   ...$args This function accepts any number of additional arguments, that will be passed to the call.
+	 * @param string $method The XML-RPC method.
+	 * @param int    $user_id The user ID used to make the request (will use this user's token); Use 0 for the blog token.
+	 * @param mixed  ...$args This function accepts any number of additional arguments, that will be passed to the call.
 	 * @return void
 	 */
 	public static function add_call( $method, $user_id = 0, ...$args ) {

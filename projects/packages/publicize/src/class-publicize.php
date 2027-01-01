@@ -603,7 +603,7 @@ class Publicize extends Publicize_Base {
 	 * @since 0.1.0
 	 * @since-jetpack 6.7.0
 	 *
-	 * @param integer $post_id Optional. Post ID to query connection status for: will use current post if missing.
+	 * @param int $post_id Optional. Post ID to query connection status for: will use current post if missing.
 	 *
 	 * @return bool True if post has already been shared by Publicize, false otherwise.
 	 */

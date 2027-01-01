@@ -274,9 +274,9 @@ class Callables extends Module {
 	 *
 	 * @access public
 	 *
-	 * @param array   $config               Full sync configuration for this sync module.
-	 * @param int     $max_items_to_enqueue Maximum number of items to enqueue.
-	 * @param boolean $state                True if full sync has finished enqueueing this module, false otherwise.
+	 * @param array $config               Full sync configuration for this sync module.
+	 * @param int   $max_items_to_enqueue Maximum number of items to enqueue.
+	 * @param bool  $state                True if full sync has finished enqueueing this module, false otherwise.
 	 * @return array Number of actions enqueued, and next module state.
 	 */
 	public function enqueue_full_sync_actions( $config, $max_items_to_enqueue, $state ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
@@ -286,7 +286,7 @@ class Callables extends Module {
 		 * @since 1.6.3
 		 * @since-jetpack 4.2.0
 		 *
-		 * @param boolean Whether to expand callables (should always be true)
+		 * @param bool Whether to expand callables (should always be true)
 		 */
 		do_action( 'jetpack_full_sync_callables', true );
 
@@ -475,7 +475,7 @@ class Callables extends Module {
 	 * @param array  $callable_checksums Callable checksums.
 	 * @param string $name               Name of the callable.
 	 * @param string $checksum           A checksum of the callable.
-	 * @return boolean Whether to send the callable.
+	 * @return bool Whether to send the callable.
 	 */
 	public function should_send_callable( $callable_checksums, $name, $checksum ) {
 		$idc_override_callables = array(

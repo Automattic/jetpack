@@ -840,7 +840,7 @@ class Helper {
 	 * @since 8.9.0
 	 *
 	 * @param mixed $value from the database.
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function sanitize_checkbox_value_for_js( $value ) {
 		return '1' === $value;

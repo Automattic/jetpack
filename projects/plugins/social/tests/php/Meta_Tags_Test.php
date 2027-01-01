@@ -67,9 +67,9 @@ class Meta_Tags_Test extends BaseTestCase {
 	/**
 	 * Create a upload
 	 *
-	 * @param string  $file File path.
-	 * @param integer $parent Parent post ID.
-	 * @return integer
+	 * @param string $file File path.
+	 * @param int    $parent Parent post ID.
+	 * @return int
 	 */
 	public function create_upload_object( $file, $parent = 0 ) {
 		$contents = file_get_contents( $file );

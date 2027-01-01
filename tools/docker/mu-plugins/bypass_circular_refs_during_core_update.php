@@ -18,8 +18,8 @@
  * Unfortunately there's no direct filter in the upgrade routine, but it happens to call `wp_opcache_invalidate()` just
  * before requiring the file, which has a filter we're able to hijack.
  *
- * @param boolean $will_invalidate Whether to invalidate the file.
- * @param string  $filepath Path to file to invalidate.
+ * @param bool   $will_invalidate Whether to invalidate the file.
+ * @param string $filepath Path to file to invalidate.
  *
  * @return true
  */

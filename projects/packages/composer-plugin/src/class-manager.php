@@ -32,7 +32,7 @@ class Manager extends LibraryInstaller {
 	 * that declares itself as a Jetpack library.
 	 *
 	 * @param string $package_type a package type string.
-	 * @return boolean whether the package is supported.
+	 * @return bool whether the package is supported.
 	 */
 	public function supports( $package_type ) {
 		return 'jetpack-library' === $package_type;

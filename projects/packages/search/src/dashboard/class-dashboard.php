@@ -44,7 +44,7 @@ class Dashboard {
 	/**
 	 * Whether the class has been initialized
 	 *
-	 * @var boolean
+	 * @var bool
 	 */
 	private static $initialized = false;
 
@@ -382,7 +382,7 @@ class Dashboard {
 	/**
 	 * Test whether we should show Search menu.
 	 *
-	 * @return boolean Show search sub menu or not.
+	 * @return bool Show search sub menu or not.
 	 */
 	protected function should_add_search_submenu() {
 		/**
@@ -390,7 +390,7 @@ class Dashboard {
 		 *
 		 * @since 0.11.2
 		 *
-		 * @param boolean $should_add_search_submenu Default value is true.
+		 * @param bool $should_add_search_submenu Default value is true.
 		 */
 		return apply_filters( 'jetpack_search_should_add_search_submenu', current_user_can( 'manage_options' ) );
 	}

@@ -123,9 +123,9 @@ class Constants extends Module {
 	 *
 	 * @access public
 	 *
-	 * @param array   $config Full sync configuration for this sync module.
-	 * @param int     $max_items_to_enqueue Maximum number of items to enqueue.
-	 * @param boolean $state True if full sync has finished enqueueing this module, false otherwise.
+	 * @param array $config Full sync configuration for this sync module.
+	 * @param int   $max_items_to_enqueue Maximum number of items to enqueue.
+	 * @param bool  $state True if full sync has finished enqueueing this module, false otherwise.
 	 *
 	 * @return array Number of actions enqueued, and next module state.
 	 */
@@ -133,7 +133,7 @@ class Constants extends Module {
 		/**
 		 * Tells the client to sync all constants to the server
 		 *
-		 * @param boolean Whether to expand constants (should always be true)
+		 * @param bool Whether to expand constants (should always be true)
 		 *
 		 * @since 1.6.3
 		 * @since-jetpack 4.2.0

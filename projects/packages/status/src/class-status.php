@@ -79,7 +79,7 @@ class Status {
 	 * Implemented since there is no core is_multi_network function.
 	 * Right now there is no way to tell which network is the dominant network on the system.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function is_multi_network() {
 		global $wpdb;

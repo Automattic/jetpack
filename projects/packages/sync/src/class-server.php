@@ -79,7 +79,7 @@ class Server {
 	 *
 	 * @param int $blog_id ID of the blog.
 	 * @param int $expiry  Blog lock transient lifetime.
-	 * @return boolean True if succeeded, false otherwise.
+	 * @return bool True if succeeded, false otherwise.
 	 */
 	public function attempt_request_lock( $blog_id, $expiry = self::BLOG_LOCK_TRANSIENT_EXPIRY ) {
 		$transient_name = $this->get_concurrent_request_transient_name( $blog_id );
@@ -173,8 +173,8 @@ class Server {
 			 * @param array       $args           The arguments passed to the action
 			 * @param int         $user_id        The external_user_id who did the action
 			 * @param bool        $silent         Whether the item was created via import
-			 * @param double      $timestamp      Timestamp (in seconds) when the action occurred
-			 * @param double      $sent_timestamp Timestamp (in seconds) when the action was transmitted
+			 * @param float       $timestamp      Timestamp (in seconds) when the action occurred
+			 * @param float       $sent_timestamp Timestamp (in seconds) when the action was transmitted
 			 * @param string      $queue_id       ID of the queue from which the event was sent (sync or full_sync)
 			 * @param object|null $token          The auth token used to invoke the API
 			 */

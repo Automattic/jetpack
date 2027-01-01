@@ -18,7 +18,7 @@ class Rest_Authentication {
 	 * The rest authentication status.
 	 *
 	 * @since 1.17.0
-	 * @var boolean
+	 * @var bool
 	 */
 	private $rest_authentication_status = null;
 
@@ -36,7 +36,7 @@ class Rest_Authentication {
 	 * The Manager object.
 	 *
 	 * @since 1.17.0
-	 * @var Object
+	 * @var object
 	 */
 	private $connection_manager = null;
 
@@ -44,7 +44,7 @@ class Rest_Authentication {
 	 * Holds the singleton instance of this class
 	 *
 	 * @since 1.17.0
-	 * @var Object
+	 * @var object
 	 */
 	private static $instance = false;
 
@@ -52,7 +52,7 @@ class Rest_Authentication {
 	 * Flag used to avoid determine_current_user filter to enter an infinite loop
 	 *
 	 * @since 1.26.0
-	 * @var boolean
+	 * @var bool
 	 */
 	private $doing_determine_current_user_filter = false;
 
@@ -193,7 +193,7 @@ class Rest_Authentication {
 	 * Report authentication status to the WP REST API.
 	 *
 	 * @param  WP_Error|mixed $value Error from another authentication handler, null if we should handle it, or another value if not.
-	 * @return WP_Error|boolean|null {@see WP_JSON_Server::check_authentication}
+	 * @return WP_Error|bool|null {@see WP_JSON_Server::check_authentication}
 	 */
 	public function wp_rest_authentication_errors( $value ) {
 		if ( null !== $value ) {

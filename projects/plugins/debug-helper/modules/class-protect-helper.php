@@ -420,8 +420,8 @@ class Protect_Helper {
 	/**
 	 * Gets a fake list of vulnerabilities
 	 *
-	 * @param string  $type Core, plugins or themes.
-	 * @param integer $how_many Number of vulnerabilities to return.
+	 * @param string $type Core, plugins or themes.
+	 * @param int    $how_many Number of vulnerabilities to return.
 	 * @return array
 	 */
 	public function get_vulnerabilities( $type, $how_many = 2 ) {

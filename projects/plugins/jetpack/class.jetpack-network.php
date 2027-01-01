@@ -128,8 +128,8 @@ class Jetpack_Network {
 	 *
 	 * @since 2.9
 	 *
-	 * @param String $classes current assigned body classes.
-	 * @return String amended class string.
+	 * @param string $classes current assigned body classes.
+	 * @return string amended class string.
 	 */
 	public function body_class( $classes ) {
 		return trim( $classes ) . ' network-admin ';
@@ -232,9 +232,9 @@ class Jetpack_Network {
 	 *
 	 * @since 2.9
 	 *
-	 * @param Mixed $args URL parameters.
+	 * @param mixed $args URL parameters.
 	 *
-	 * @return String
+	 * @return string
 	 **/
 	public function get_url( $args ) {
 		$url = null; // Default url value.
@@ -461,7 +461,7 @@ class Jetpack_Network {
 	/**
 	 * Receives the registration response token.
 	 *
-	 * @param Object $token the received token.
+	 * @param object $token the received token.
 	 */
 	public function filter_register_user_token( $token ) {
 		$is_connection_owner = ! $this->connection->has_connected_owner();
@@ -750,7 +750,7 @@ class Jetpack_Network {
 	 * @param string $key option name.
 	 * @param mixed  $value option value.
 	 *
-	 * @return boolean
+	 * @return bool
 	 **/
 	public function update_option( $key, $value ) {
 		$options         = get_site_option( $this->settings_name, $this->setting_defaults );

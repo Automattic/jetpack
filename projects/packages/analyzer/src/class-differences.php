@@ -15,7 +15,7 @@ class Differences extends PersistentList {
 	 * @param Declarations $new_declarations  List of new declarations.
 	 * @param Declarations $prev_declarations List of previous declarations.
 	 * @param string       $new_root          Path where new delcaration were scanned.
-	 * @param boolean      $find_deprecated   Include deprecated functions.
+	 * @param bool         $find_deprecated   Include deprecated functions.
 	 * @return void
 	 */
 	public function find( $new_declarations, $prev_declarations, $new_root = null, $find_deprecated = false ) {

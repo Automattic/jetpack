@@ -108,7 +108,7 @@ class Extras extends Product {
 	 * Checks whether the Product is active.
 	 * If Jetpack plugin is active, then Extras will be inactive.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_active() {
 		return static::is_jetpack_plugin_active();
@@ -118,7 +118,7 @@ class Extras extends Product {
 	 * Checks whether the plugin is installed
 	 * If Jetpack plugin is installed, then Extras will be inactive.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_plugin_installed() {
 		return static::is_jetpack_plugin_installed();

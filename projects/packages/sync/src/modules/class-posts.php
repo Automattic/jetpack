@@ -64,7 +64,7 @@ class Posts extends Module {
 	 *
 	 * @todo This appears to be unused - let's remove it.
 	 *
-	 * @var boolean
+	 * @var bool
 	 */
 	private $import_end = false;
 
@@ -258,9 +258,9 @@ class Posts extends Module {
 	 *
 	 * @access public
 	 *
-	 * @param array   $config               Full sync configuration for this sync module.
-	 * @param int     $max_items_to_enqueue Maximum number of items to enqueue.
-	 * @param boolean $state                True if full sync has finished enqueueing this module, false otherwise.
+	 * @param array $config               Full sync configuration for this sync module.
+	 * @param int   $max_items_to_enqueue Maximum number of items to enqueue.
+	 * @param bool  $state                True if full sync has finished enqueueing this module, false otherwise.
 	 * @return array Number of actions enqueued, and next module state.
 	 */
 	public function enqueue_full_sync_actions( $config, $max_items_to_enqueue, $state ) {
@@ -613,7 +613,7 @@ class Posts extends Module {
 	 * Whether a post meta key is whitelisted.
 	 *
 	 * @param string $meta_key Meta key.
-	 * @return boolean Whether the post meta key is whitelisted.
+	 * @return bool Whether the post meta key is whitelisted.
 	 */
 	public function is_whitelisted_post_meta( $meta_key ) {
 		if ( ! is_string( $meta_key ) ) {
@@ -628,7 +628,7 @@ class Posts extends Module {
 	 * A post type will be disallowed if it's present in the post type blacklist.
 	 *
 	 * @param int $post_id ID of the post.
-	 * @return boolean Whether the post type is allowed.
+	 * @return bool Whether the post type is allowed.
 	 */
 	public function is_post_type_allowed( $post_id ) {
 		$post = get_post( (int) $post_id );
@@ -708,7 +708,7 @@ class Posts extends Module {
 		 * @since 1.6.3
 		 * @since-jetpack 4.2.0
 		 *
-		 * @param boolean false prevent post data from being synced to WordPress.com
+		 * @param bool false prevent post data from being synced to WordPress.com
 		 * @param mixed $post \WP_Post object
 		 */
 		if ( apply_filters( 'jetpack_sync_prevent_sending_post_data', false, $post ) ) {
@@ -838,7 +838,7 @@ class Posts extends Module {
 	 * The 2nd request is to update post meta, which is not supported on WP REST API.
 	 * When syncing post data, we will include if this was a meta box update.
 	 *
-	 * @return boolean Whether this is a Gutenberg meta box update.
+	 * @return bool Whether this is a Gutenberg meta box update.
 	 */
 	private function is_gutenberg_meta_box_update() {
 		// phpcs:disable WordPress.Security.NonceVerification.Missing, WordPress.Security.NonceVerification.Recommended -- We only check the request to determine if this is a Gutenberg meta box update, and we only use the result to set a boolean logged in the sync event. If anyone anywhere else gets the flag and does something CSRF-able with it, they should ensure that a nonce has been checked.
@@ -857,7 +857,7 @@ class Posts extends Module {
 	 *
 	 * @param int      $post_ID Post ID.
 	 * @param \WP_Post $post    Post object.
-	 * @param boolean  $update  Whether this is an existing post being updated or not.
+	 * @param bool     $update  Whether this is an existing post being updated or not.
 	 */
 	public function wp_insert_post( $post_ID, $post = null, $update = null ) {
 		if ( ! is_numeric( $post_ID ) || ! $post instanceof \WP_Post ) {

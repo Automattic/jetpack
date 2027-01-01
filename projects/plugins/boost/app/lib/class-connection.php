@@ -99,7 +99,7 @@ class Connection {
 	/**
 	 * True if the site is connected to WP.com.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function is_connected() {
 		/**
@@ -241,7 +241,7 @@ class Connection {
 	/**
 	 * Can user manage the connection?
 	 *
-	 * @return boolean | \WP_Error
+	 * @return bool | \WP_Error
 	 */
 	public function can_manage_connection() {
 		if ( current_user_can( 'manage_options' ) ) {
