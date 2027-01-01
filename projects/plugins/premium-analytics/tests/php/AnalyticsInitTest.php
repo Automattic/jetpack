@@ -5,6 +5,7 @@
  * @package automattic/jetpack-premium-analytics-plugin
  */
 
+use Automattic\Jetpack\Connection\Plugin_Storage;
 use Automattic\Jetpack\PremiumAnalytics\Analytics;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
@@ -47,5 +48,25 @@ class AnalyticsInitTest extends TestCase {
 		Jetpack_Premium_Analytics::init_cookie_consent();
 
 		$this->assertSame( array( array( 'enabled' => false ) ), $GLOBALS['jpa_test_cookie_consent_init_configs'] );
+	}
+
+	/**
+	 * Deactivating Jetpack must not disconnect the site under this plugin.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_plugin_registers_as_a_connection_consumer() {
+		$GLOBALS['jpa_test_analytics_init_calls'] = 0;
+
+		require_once __DIR__ . '/fixtures/class-analytics.php';
+		require_once __DIR__ . '/../../src/class-jetpack-premium-analytics.php';
+
+		new Jetpack_Premium_Analytics();
+		Plugin_Storage::configure();
+
+		$this->assertNotNull( Plugin_Storage::get_one( 'jetpack-premium-analytics' ) );
 	}
 }

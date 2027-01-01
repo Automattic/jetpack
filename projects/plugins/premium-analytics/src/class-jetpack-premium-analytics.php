@@ -11,6 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 use Automattic\Jetpack\CookieConsent\Cookie_Consent;
 use Automattic\Jetpack\PremiumAnalytics\Analytics;
+use Automattic\Jetpack\PremiumAnalytics\Connection_Configuration;
 use Automattic\Jetpack\WooCommerceStats\Analytics_Dashboard;
 
 /**
@@ -26,6 +27,10 @@ class Jetpack_Premium_Analytics {
 	 * Constructor.
 	 */
 	public function __construct() {
+		// Only this plugin registers it: a copy bundled in Jetpack or Jetpack Stats would count as
+		// another connected plugin and stop the host from disconnecting the site.
+		Connection_Configuration::configure();
+
 		// No menu_title: the package supplies its own translated label. Passing one here would
 		// mean translating it on plugins_loaded, too early for the textdomain to be loaded.
 		Analytics::init();

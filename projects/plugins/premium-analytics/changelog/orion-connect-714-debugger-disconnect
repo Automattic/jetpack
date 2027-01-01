@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+Comment: Moves the connection registration from the package into the plugin. No change for users of this plugin.
+

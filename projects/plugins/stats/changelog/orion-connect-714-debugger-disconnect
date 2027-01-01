@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Connection: Stop listing Premium Analytics as another plugin using the connection when only Jetpack Stats is installed.

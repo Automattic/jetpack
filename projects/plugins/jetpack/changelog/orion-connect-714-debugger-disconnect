@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Connection: Fix the Debugging Center's disconnect link and plugin deactivation leaving the site connected when the new Stats dashboard is on, and name the plugins that keep it connected.
