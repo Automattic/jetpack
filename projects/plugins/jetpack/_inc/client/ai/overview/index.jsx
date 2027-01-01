@@ -28,10 +28,9 @@ import { anchorDateToUtc, normalizeUsage, useAiUsage } from './use-ai-usage';
 
 import './style.scss';
 
-const USAGE_DOC_SLUG = 'jetpack-ai-hub-overview-docs-billing';
-
 // Redirect-service sources for the documentation rows; the `wpcom*` values
-// replace a row's link and words on WordPress.com sites.
+// replace a row's link and description on WordPress.com sites. The usage row has
+// none: it explains the requests the usage card counts, not WordPress.com's AI credits.
 const DOC_LINKS = [
 	{
 		slug: 'jetpack-ai-hub-overview-docs-mcp-guide',
@@ -49,13 +48,10 @@ const DOC_LINKS = [
 		wpcomDescription: __( 'The AI tools available on WordPress.com.', 'jetpack' ),
 	},
 	{
-		slug: USAGE_DOC_SLUG,
+		slug: 'jetpack-ai-hub-overview-docs-billing',
 		title: __( 'Usage & upgrades', 'jetpack' ),
 		description: __( 'How requests, plans, and upgrades work.', 'jetpack' ),
 		icon: payment,
-		wpcomSlug: 'jetpack-ai-hub-overview-docs-billing-wpcom',
-		wpcomTitle: __( 'AI credits', 'jetpack' ),
-		wpcomDescription: __( 'How monthly AI credits and top-ups work.', 'jetpack' ),
 	},
 	{
 		slug: 'jetpack-ai-hub-overview-docs-mcp-tools',
@@ -428,12 +424,6 @@ export default function AiOverview( {
 			isWpcomSite={ isWpcomSite }
 		/>
 	);
-	// The WordPress.com credits guide is for paid plans, so its row waits for usage data that is not free.
-	const hasNonFreeUsage = !! usageState.data && ! normalizeUsage( usageState.data ).isFree;
-	const hideUsageDoc = isWpcomSite && ! hasNonFreeUsage;
-	const docLinks = DOC_LINKS.filter(
-		( { slug } ) => ! ( hideUsageDoc && slug === USAGE_DOC_SLUG )
-	);
 	return (
 		<Stack direction="column" gap="3xl">
 			{ /* On a free plan the upgrade card comes before the skills, while
@@ -467,11 +457,11 @@ export default function AiOverview( {
 				{ /* One card, a row per guide, split by the weak stroke as the
 				     Discover list is. The rows pad themselves, as above. */ }
 				<Card.Root className="jetpack-ai-overview__row-card jetpack-ai-overview__docs">
-					{ docLinks.map( ( { slug, icon, wpcomSlug, wpcomTitle, wpcomDescription, ...row } ) => (
+					{ DOC_LINKS.map( ( { slug, icon, wpcomSlug, wpcomDescription, ...row } ) => (
 						<NavRow
 							key={ slug }
 							icon={ icon }
-							title={ ( isWpcomSite && wpcomTitle ) || row.title }
+							title={ row.title }
 							description={ ( isWpcomSite && wpcomDescription ) || row.description }
 							href={ getRedirectUrl( ( isWpcomSite && wpcomSlug ) || slug ) }
 							onClick={ recordLinkClick( 'docs', slug ) }
