@@ -22,6 +22,8 @@ env:
   TEST_COMMENT_INDICATOR: "<!-- wpcom-reminder-comment -->"
   # Trade some archive size for much faster compression.
   XZ_OPT: -3 -T0
+  # Finished project builds, keyed by content. See tools/cli/helpers/mirror-cache.js.
+  MIRROR_CACHE: /tmp/jetpack-mirror-cache
 
 jobs:
   # Runs alongside the builds so the pending reminder appears early. merge_artifacts adds the testing instructions.
@@ -149,7 +151,25 @@ jobs:
             done
           fi
 
+      # Release branches always build from scratch. Pull requests only read what trunk saved, so they can't poison it.
+      - name: Restore build cache (wpcom)
+        if: &use_mirror_cache github.event_name == 'pull_request' || github.ref == 'refs/heads/trunk'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ${{ env.MIRROR_CACHE }}
+          key: mirror-cache-build_wpcom-${{ github.run_id }}
+          restore-keys: mirror-cache-build_wpcom-
+      - name: Restore build cache (non-wpcom)
+        if: *use_mirror_cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ${{ env.MIRROR_CACHE }}
+          key: mirror-cache-build_nonwpcom-${{ github.run_id }}
+          restore-keys: mirror-cache-build_nonwpcom-
+
       - name: Build changed projects
+        env:
+          USE_MIRROR_CACHE: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/trunk' }}
         run: |
           mapfile -t PROJECTS < <(jq -r 'to_entries[] | select( .value ) | .key' <<<"$CHANGED")
           if [[ ${#PROJECTS[@]} -eq 0 ]]; then
@@ -157,8 +177,17 @@ jobs:
             mkdir "$BUILD_BASE"
             touch "$BUILD_BASE/mirrors.txt"
           else
-            pnpm jetpack build -v --no-pnpm-install --for-mirrors="$BUILD_BASE" "${PROJECTS[@]}"
+            ARGS=()
+            [[ "$USE_MIRROR_CACHE" == true ]] && ARGS+=( --mirror-cache="$MIRROR_CACHE" )
+            pnpm jetpack build -v --no-pnpm-install --for-mirrors="$BUILD_BASE" "${ARGS[@]}" "${PROJECTS[@]}"
           fi
+
+      - name: Save build cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/trunk'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ${{ env.MIRROR_CACHE }}
+          key: mirror-cache-${{ github.job }}-${{ github.run_id }}
 
       - name: Create archive
         run: |
