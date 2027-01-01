@@ -591,4 +591,62 @@ describe( 'videopress-media-new', () => {
 			expect( window.wpFileError ).toHaveBeenCalledWith( file, 'Upload rejected' );
 		} );
 	} );
+
+	describe( 'browser uploader notice', () => {
+		const message = 'Videos added with the browser uploader stay on this site.';
+
+		/**
+		 * Renders the browser uploader form and runs the script's ready callback.
+		 */
+		function renderBrowserUploader() {
+			document.body.innerHTML =
+				'<form id="file-form"><input type="file" id="async-upload" name="async-upload"></form>';
+			global.videoPressMediaNew = { strings: { browserUploaderVideo: message } };
+			runReadyCallback();
+		}
+
+		/**
+		 * Simulates choosing files in the browser uploader.
+		 *
+		 * @param {Array<{type: string}>} files - The selected files.
+		 */
+		function chooseFiles( files ) {
+			const input = document.getElementById( 'async-upload' );
+			Object.defineProperty( input, 'files', { value: files, configurable: true } );
+			input.dispatchEvent( new Event( 'change' ) );
+		}
+
+		it( 'shows the notice when a video is picked', () => {
+			renderBrowserUploader();
+			chooseFiles( [ { type: 'video/mp4' } ] );
+
+			const notice = document.querySelector( '.videopress-browser-uploader-notice' );
+			expect( notice ).toHaveTextContent( message );
+		} );
+
+		it( 'does not show the notice for non-video files', () => {
+			renderBrowserUploader();
+			chooseFiles( [ { type: 'image/png' } ] );
+
+			expect( document.querySelector( '.videopress-browser-uploader-notice' ) ).toBeNull();
+		} );
+
+		it( 'replaces the notice instead of stacking it when the selection changes', () => {
+			renderBrowserUploader();
+			chooseFiles( [ { type: 'video/mp4' } ] );
+			chooseFiles( [ { type: 'video/mp4' } ] );
+
+			expect( document.querySelectorAll( '.videopress-browser-uploader-notice' ) ).toHaveLength(
+				1
+			);
+		} );
+
+		it( 'removes the notice when the selection no longer contains a video', () => {
+			renderBrowserUploader();
+			chooseFiles( [ { type: 'video/mp4' } ] );
+			chooseFiles( [ { type: 'image/png' } ] );
+
+			expect( document.querySelector( '.videopress-browser-uploader-notice' ) ).toBeNull();
+		} );
+	} );
 } );

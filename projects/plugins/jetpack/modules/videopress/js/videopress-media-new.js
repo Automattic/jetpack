@@ -241,7 +241,55 @@
 		cb( true );
 	} );
 
+	// Class of the notice shown under the browser uploader's file input.
+	var BROWSER_NOTICE_CLASS = 'videopress-browser-uploader-notice';
+
+	/**
+	 * Removes any previously rendered browser uploader notice.
+	 */
+	function removeBrowserUploaderNotice() {
+		var notices = document.querySelectorAll( '.' + BROWSER_NOTICE_CLASS );
+
+		for ( var i = 0; i < notices.length; i++ ) {
+			notices[ i ].parentNode.removeChild( notices[ i ] );
+		}
+	}
+
+	/**
+	 * Warns that a video picked in the browser uploader stays on the site.
+	 *
+	 * The browser uploader is a plain form POST that the plupload routing
+	 * cannot reach, so the warning is the only signal the user gets.
+	 */
+	function watchBrowserUploaderInput() {
+		var input = document.getElementById( 'async-upload' );
+		var message = ( getUploadLimits().strings || {} ).browserUploaderVideo;
+
+		if ( ! input || ! input.form || ! message ) {
+			return;
+		}
+
+		input.addEventListener( 'change', function () {
+			removeBrowserUploaderNotice();
+
+			if ( countVideoFiles( input.files ) === 0 ) {
+				return;
+			}
+
+			var notice = document.createElement( 'div' );
+			notice.className = 'notice notice-warning ' + BROWSER_NOTICE_CLASS;
+
+			var paragraph = document.createElement( 'p' );
+			paragraph.textContent = message;
+
+			notice.appendChild( paragraph );
+			input.form.parentNode.insertBefore( notice, input.form );
+		} );
+	}
+
 	$( function () {
+		watchBrowserUploaderInput();
+
 		// plupload-handlers is a dependency of this script, so its ready
 		// callback ran first and the global `uploader` already exists.
 		if (
