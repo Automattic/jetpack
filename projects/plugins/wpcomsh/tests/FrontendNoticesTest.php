@@ -143,6 +143,24 @@ class FrontendNoticesTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Test should not display gift notice on a site stickered to hide it.
+	 */
+	public function test_should_not_display_gift_notice_when_hide_sticker_set() {
+		$business_plan_purchase = array(
+			'product_slug' => 'business-bundle',
+			'expiry_date'  => ( new DateTime() )->sub( new DateInterval( 'P1D' ) )->format( 'c' ),
+			'auto_renew'   => false,
+		);
+		Atomic_Persistent_Data::set( 'WPCOM_PURCHASES', wp_json_encode( array( $business_plan_purchase ), JSON_UNESCAPED_SLASHES ) );
+		$gifting_banner = new Gifting_Banner();
+		$this->assertTrue( $gifting_banner->should_display_expiring_plan_notice() );
+
+		Atomic_Persistent_Data::set( 'site_sticker_hide-gifting-banner', true );
+		$this->assertFalse( $gifting_banner->should_display_expiring_plan_notice() );
+		Atomic_Persistent_Data::delete( 'site_sticker_hide-gifting-banner' );
+	}
+
+	/**
 	 * Test should not display gift notice when no purchases.
 	 */
 	public function test_should_not_display_gift_notice_when_no_purchases() {
