@@ -69,6 +69,10 @@ if ( ! function_exists( 'jetpack_verification_validate_codes' ) ) {
 	 * @return array Validated verification codes.
 	 */
 	function jetpack_verification_validate_codes( $verification_services_codes ) {
+		if ( ! is_array( $verification_services_codes ) ) {
+			return array();
+		}
+
 		foreach ( $verification_services_codes as $key => $code ) {
 			$code = jetpack_verification_validate_code( $code );
 			$code = false === $code ? '' : $code;
