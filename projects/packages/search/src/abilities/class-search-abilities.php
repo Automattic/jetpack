@@ -98,12 +98,14 @@ class Search_Abilities extends Registrar {
 	}
 
 	/**
-	 * Is the site connected, with a plan that includes Search? The same check Initializer::init() makes before starting Search.
+	 * Is the site connected, with a stored plan that includes Search? The plan Initializer::init() starts Search from.
+	 *
+	 * This runs whenever anything loads the abilities registry, so it leaves fetching a missing plan to Initializer::init().
 	 *
 	 * @return bool
 	 */
 	private static function search_is_available(): bool {
-		return ( new Connection_Manager( Package::SLUG ) )->is_connected() && ( new Plan() )->supports_search();
+		return ( new Connection_Manager( Package::SLUG ) )->is_connected() && ( new Plan() )->stored_plan_supports_search();
 	}
 
 	/**
