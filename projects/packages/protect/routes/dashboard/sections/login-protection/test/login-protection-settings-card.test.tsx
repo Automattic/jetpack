@@ -14,7 +14,7 @@ const ACCOUNT_PROTECTION = 'Protect accounts with weak or leaked passwords';
 const BRUTE_FORCE_HELP =
 	'Stops brute force attacks by blocking IP addresses that keep failing to log in.';
 const ACCOUNT_PROTECTION_HELP =
-	'Asks users with a compromised password to verify their identity and choose a new one.';
+	'Asks users with a common or leaked password to verify their identity, and recommends choosing a new password.';
 
 const available = { available: true, active: true };
 const unavailable = { available: false, active: false };
