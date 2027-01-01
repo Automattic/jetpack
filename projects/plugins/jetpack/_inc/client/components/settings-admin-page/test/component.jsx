@@ -20,7 +20,7 @@ const buildState = ( manageModules, activeModules ) => ( {
 
 describe( 'SettingsAdminPage subtitle at /settings', () => {
 	it.each( [
-		[ 'an admin', true, [ 'publicize' ], /^Your site is protected by Jetpack/ ],
+		[ 'an admin', true, [ 'publicize' ], /^Review your site’s security settings\.$/ ],
 		[
 			'a non-admin with Publicize',
 			false,

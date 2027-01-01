@@ -59,7 +59,7 @@ function getSubTitle( pathname ) {
 		case '/settings':
 		case '/security':
 			return __(
-				'Your site is protected by Jetpack. You’ll be notified if anything needs attention.',
+				'Review your site’s security settings.',
 				'jetpack',
 				/* dummy arg to avoid bad minification */ 0
 			);
