@@ -11,7 +11,6 @@
  * @package automattic/jetpack
  */
 
-use Automattic\Block_Scanner;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Post_Media\Images;
@@ -948,83 +947,35 @@ function jetpack_og_remove_query_blocks( $description ) {
 		return '';
 	}
 
-	// An older block-delimiter copy can load first and lack remove_blocks(); the loop below covers it.
-	if ( method_exists( Block_Scanner::class, 'remove_blocks' ) ) {
-		return Block_Scanner::remove_blocks( $description, 'query' );
-	}
-
-	$output         = '';
-	$offset         = 0;
-	$depth          = 0;
-	$in_query_block = false;
-
-	$scanner = Block_Scanner::create( $description );
-	if ( ! $scanner ) {
+	if ( ! has_block( 'core/query', $description ) ) {
 		return $description;
 	}
 
-	while ( $scanner->next_delimiter() ) {
-		$span     = $scanner->get_span();
-		$match_at = $span->start;
-		$length   = $span->length;
+	return jetpack_og_get_html_without_query_blocks( parse_blocks( $description ) );
+}
 
-		// Check if this is a query block.
-		if ( $scanner->is_block_type( 'query' ) ) {
-			switch ( $scanner->get_delimiter_type() ) {
-				case Block_Scanner::OPENER:
-					if ( ! $in_query_block ) {
-						// Copy content before the query block.
-						$output        .= substr( $description, $offset, $match_at - $offset );
-						$in_query_block = true;
-					}
-					++$depth;
-					break;
+/**
+ * Get the HTML of parsed blocks, without block comments or wp:query blocks.
+ *
+ * @since $$next-version$$
+ *
+ * @param array[] $blocks Parsed blocks.
+ * @return string
+ */
+function jetpack_og_get_html_without_query_blocks( $blocks ) {
+	$html = '';
+	foreach ( $blocks as $block ) {
+		if ( $block['blockName'] === 'core/query' ) {
+			continue;
+		}
 
-				case Block_Scanner::CLOSER:
-					--$depth;
-					if ( $in_query_block && $depth === 0 ) {
-						// We've exited the query block, continue from after it.
-						$in_query_block = false;
-						$offset         = $match_at + $length;
-
-						// Remove extra newline if present
-						if (
-							str_starts_with( substr( $description, $offset ), "\n" )
-							&& str_ends_with( $output, "\n" )
-						) {
-							++$offset;
-						}
-					}
-					break;
-
-				case Block_Scanner::VOID:
-					// Void query blocks should be removed entirely.
-					if ( ! $in_query_block ) {
-						$output .= substr( $description, $offset, $match_at - $offset );
-						$offset  = $match_at + $length;
-						// Remove extra newline if present
-						if (
-							str_starts_with( substr( $description, $offset ), "\n" )
-							&& str_ends_with( $output, "\n" )
-						) {
-							++$offset;
-						}
-					}
-					break;
-			}
-		} elseif ( ! $in_query_block ) {
-			// Not a query block, copy content including the delimiter if we're not inside a query block.
-			$output .= substr( $description, $offset, $match_at - $offset + $length );
-			$offset  = $match_at + $length;
+		$inner_index = 0;
+		foreach ( $block['innerContent'] as $chunk ) {
+			$html .= is_string( $chunk ) ? $chunk : jetpack_og_get_html_without_query_blocks( array( $block['innerBlocks'][ $inner_index++ ] ) );
 		}
 	}
 
-	// Add any remaining content after the last delimiter.
-	if ( ! $in_query_block ) {
-		$output .= substr( $description, $offset );
-	}
-
-	return $output;
+	return $html;
 }
 
 /**

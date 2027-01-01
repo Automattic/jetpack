@@ -804,6 +804,22 @@ class Functions_OpenGraph_Test extends Jetpack_Attachment_TestCase {
 				'This is just plain text with no blocks at all.',
 				'This is just plain text with no blocks at all.',
 			),
+			'nested_query_blocks'       => array(
+				'Before. <!-- wp:query -->a<!-- wp:query -->b<!-- /wp:query -->c<!-- wp:query /-->d<!-- /wp:query --> After.',
+				'Before.  After.',
+			),
+			'void_query_block'          => array(
+				'Before. <!-- wp:query {"queryId":1} /--> After.',
+				'Before.  After.',
+			),
+			'inside_another_block'      => array(
+				'<!-- wp:group --><div>Before.<!-- wp:query -->x<!-- /wp:query --><!-- wp:paragraph --><p>After.</p><!-- /wp:paragraph --></div><!-- /wp:group -->',
+				'<div>Before.<p>After.</p></div>',
+			),
+			'namespaced_lookalike'      => array(
+				'<!-- wp:acme/query -->Kept.<!-- /wp:acme/query --><!-- wp:query /-->',
+				'Kept.',
+			),
 		);
 	}
 

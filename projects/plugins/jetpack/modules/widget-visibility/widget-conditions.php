@@ -5,7 +5,6 @@
  * @package automattic/jetpack
  */
 
-use Automattic\Block_Scanner;
 use Automattic\Jetpack\Assets;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -872,19 +871,15 @@ class Jetpack_Widget_Conditions {
 			return $instance;
 		}
 
-		$scanner = Block_Scanner::create( $content );
-		if ( ! $scanner ) {
-			// No Rules: Display widget.
-			return $instance;
-		}
+		$processor = new WP_Block_Processor( $content );
 
 		// Find the first block that opens
-		while ( $scanner->next_delimiter() ) {
-			if ( ! $scanner->opens_block() ) {
+		while ( $processor->next_delimiter() ) {
+			if ( ! $processor->opens_block() ) {
 				continue;
 			}
 
-			$attributes = $scanner->allocate_and_return_parsed_attributes();
+			$attributes = $processor->allocate_and_return_parsed_attributes();
 
 			if ( ! is_array( $attributes ) || empty( $attributes['conditions']['rules'] ) ) {
 				// No Rules: Display widget.

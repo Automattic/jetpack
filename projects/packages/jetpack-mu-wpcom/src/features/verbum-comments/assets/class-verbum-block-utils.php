@@ -10,9 +10,9 @@
  */
 class Verbum_Block_Utils {
 	/**
-	 * Remove blocks that aren't allowed using hybrid Block_Scanner optimization
+	 * Remove blocks that aren't allowed using hybrid WP_Block_Processor optimization
 	 *
-	 * Uses Block_Scanner for fast pre-filtering when possible, falling back to
+	 * Uses WP_Block_Processor for fast pre-filtering when possible, falling back to
 	 * parse_blocks approach only when disallowed blocks are detected.
 	 *
 	 * @param string $content - Text of the comment.
@@ -33,7 +33,7 @@ class Verbum_Block_Utils {
 	}
 
 	/**
-	 * Quick verification using Block_Scanner to detect if content contains disallowed blocks
+	 * Quick verification using WP_Block_Processor to detect if content contains disallowed blocks
 	 *
 	 * This method provides significant performance benefits by avoiding expensive
 	 * parse_blocks() processing when all blocks are allowed (the common case).
@@ -42,27 +42,19 @@ class Verbum_Block_Utils {
 	 * @return bool True if disallowed blocks found, false if all blocks are allowed.
 	 */
 	private static function has_disallowed_blocks( $content ) {
-		if ( ! class_exists( '\\Automattic\\Block_Scanner' ) ) {
-			return true;
-		}
+		$processor      = new WP_Block_Processor( $content );
+		$allowed_blocks = self::get_allowed_blocks();
 
-		try {
-			$scanner        = \Automattic\Block_Scanner::create( $content );
-			$allowed_blocks = self::get_allowed_blocks();
-
-			while ( $scanner->next_delimiter() ) {
-				if ( $scanner->opens_block() ) {
-					$block_type = $scanner->get_block_type();
-					if ( ! in_array( $block_type, $allowed_blocks, true ) ) {
-						return true; // Found disallowed block
-					}
+		while ( $processor->next_delimiter() ) {
+			if ( $processor->opens_block() ) {
+				$block_type = $processor->get_block_type();
+				if ( ! in_array( $block_type, $allowed_blocks, true ) ) {
+					return true; // Found disallowed block
 				}
 			}
-
-			return false; // All blocks are allowed
-		} catch ( \Exception $e ) {
-			return true;
 		}
+
+		return false; // All blocks are allowed
 	}
 
 	/**

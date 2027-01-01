@@ -7,7 +7,6 @@
 
 namespace Automattic\Jetpack\SEO;
 
-use Automattic\Block_Scanner;
 use WP_Post;
 
 /**
@@ -57,13 +56,34 @@ class Post_Seo {
 			}
 		}
 
-		// WordPress.com can load an older block-delimiter copy without remove_blocks(); the content then keeps its Query Loop blocks.
-		if ( ! method_exists( Block_Scanner::class, 'remove_blocks' ) ) {
+		if ( ! has_block( 'core/query', $content ) ) {
 			return $content;
 		}
 
 		// A Query Loop block lists other posts, so its text doesn't describe this one.
-		return Block_Scanner::remove_blocks( $content, 'query' );
+		return self::get_html_without_query_blocks( parse_blocks( $content ) );
+	}
+
+	/**
+	 * Get the HTML of parsed blocks, without block comments or Query Loop blocks.
+	 *
+	 * @param array[] $blocks Parsed blocks.
+	 * @return string
+	 */
+	private static function get_html_without_query_blocks( $blocks ) {
+		$html = '';
+		foreach ( $blocks as $block ) {
+			if ( $block['blockName'] === 'core/query' ) {
+				continue;
+			}
+
+			$inner_index = 0;
+			foreach ( $block['innerContent'] as $chunk ) {
+				$html .= is_string( $chunk ) ? $chunk : self::get_html_without_query_blocks( array( $block['innerBlocks'][ $inner_index++ ] ) );
+			}
+		}
+
+		return $html;
 	}
 
 	/**

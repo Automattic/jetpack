@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "405c8cb143f6c7f4044b3504aeeb40d6",
+    "content-hash": "f723b9b6bb7451eaa61da21e57c1b401",
     "packages": [
         {
             "name": "automattic/block-delimiter",
@@ -3393,10 +3393,9 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/post-media",
-                "reference": "da2a8ac697f5c6991d6be255dabd081a925dd761"
+                "reference": "73b5f20f49d2ddbd42d46054dce1221f13274c55"
             },
             "require": {
-                "automattic/block-delimiter": "@dev",
                 "automattic/jetpack-connection": "@dev",
                 "automattic/jetpack-image-cdn": "@dev",
                 "php": ">=7.4"
@@ -4042,10 +4041,9 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/seo",
-                "reference": "a5d4d879488ea4d8ce7129c7ddb3796cfa6d3f81"
+                "reference": "3b97b693146f3d26c11758b8c0a82882f9f0f3f5"
             },
             "require": {
-                "automattic/block-delimiter": "@dev",
                 "automattic/jetpack-admin-ui": "@dev",
                 "automattic/jetpack-connection": "@dev",
                 "automattic/jetpack-plans": "@dev",
@@ -7016,7 +7014,6 @@
     "aliases": [],
     "minimum-stability": "dev",
     "stability-flags": {
-        "automattic/block-delimiter": 20,
         "automattic/jetpack-a8c-mc-stats": 20,
         "automattic/jetpack-account-protection": 20,
         "automattic/jetpack-activity-log": 20,

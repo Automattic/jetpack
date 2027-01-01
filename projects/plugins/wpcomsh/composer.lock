@@ -7,68 +7,6 @@
     "content-hash": "4b33b1a7f48642fce7e5efa3d451c25c",
     "packages": [
         {
-            "name": "automattic/block-delimiter",
-            "version": "dev-trunk",
-            "dist": {
-                "type": "path",
-                "url": "../../packages/block-delimiter",
-                "reference": "799a270884793e97fef7b2bb002c11b94ea57d6b"
-            },
-            "require": {
-                "php": ">=7.4"
-            },
-            "require-dev": {
-                "automattic/jetpack-test-environment": "@dev",
-                "automattic/phpunit-select-config": "@dev",
-                "yoast/phpunit-polyfills": "^4.0.0"
-            },
-            "suggest": {
-                "automattic/jetpack-autoloader": "Allow for better interoperability with other plugins that use this package."
-            },
-            "type": "jetpack-library",
-            "extra": {
-                "branch-alias": {
-                    "dev-trunk": "0.4.x-dev"
-                },
-                "changelogger": {
-                    "link-template": "https://github.com/Automattic/block-delimiter/compare/v${old}...v${new}"
-                },
-                "mirror-repo": "Automattic/block-delimiter",
-                "textdomain": "jetpack-block-delimiter"
-            },
-            "autoload": {
-                "classmap": [
-                    "src/"
-                ]
-            },
-            "autoload-dev": {
-                "psr-4": {
-                    "Automattic\\Block_Delimiter\\Tests\\": "tests/php/"
-                },
-                "classmap": [
-                    "tests/php/lib/"
-                ]
-            },
-            "scripts": {
-                "phpunit": [
-                    "phpunit-select-config phpunit.#.xml.dist --colors=always"
-                ],
-                "test-php": [
-                    "@composer phpunit"
-                ],
-                "test-php-coverage": [
-                    "php -dpcov.directory=. ./vendor/bin/phpunit-select-config phpunit.#.xml.dist --coverage-php \"$COVERAGE_DIR/php.cov\""
-                ]
-            },
-            "license": [
-                "GPL-2.0-or-later"
-            ],
-            "description": "Efficiently work with block structure",
-            "transport-options": {
-                "relative": true
-            }
-        },
-        {
             "name": "automattic/custom-fonts",
             "version": "v3.1.0",
             "source": {
@@ -1756,10 +1694,9 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/jetpack-mu-wpcom",
-                "reference": "e24156d038bb88d00bf02e430d556bd434de4b81"
+                "reference": "05450952b8e4195daab7056ea5dfc813fb0a1d05"
             },
             "require": {
-                "automattic/block-delimiter": "@dev",
                 "automattic/jetpack-agents-manager": "@dev",
                 "automattic/jetpack-assets": "@dev",
                 "automattic/jetpack-blocks": "@dev",
@@ -2052,10 +1989,9 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/post-media",
-                "reference": "2a3f400fd151f115d9be404d17d41f035e3f736d"
+                "reference": "2407e915a556b2a279ed4d2d1eb4792be388ef1a"
             },
             "require": {
-                "automattic/block-delimiter": "@dev",
                 "automattic/jetpack-connection": "@dev",
                 "automattic/jetpack-image-cdn": "@dev",
                 "php": ">=7.4"
