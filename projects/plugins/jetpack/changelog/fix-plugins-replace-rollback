@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Plugin upload: restore the previous version when replacing a plugin fails, and refuse to replace symlinked plugins.
