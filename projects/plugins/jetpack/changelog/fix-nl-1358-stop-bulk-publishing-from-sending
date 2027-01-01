@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Newsletter: Skip subscriber emails by default when bulk publishing multiple posts from WP Admin, with an inline Bulk Edit warning and option to override.
