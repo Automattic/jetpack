@@ -1,0 +1,4 @@
+Significance: patch
+Type: deprecated
+
+Disconnect dialog: Deprecate the `connectedUser` prop, now read from the store.

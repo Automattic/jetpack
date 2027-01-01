@@ -15,6 +15,7 @@ import type { MouseEvent } from 'react';
 const StepDisconnect = ( {
 	title,
 	isDisconnecting,
+	isDisconnectUnavailable = false,
 	onDisconnect,
 	disconnectError,
 	disconnectStepComponent,
@@ -128,13 +129,21 @@ const StepDisconnect = ( {
 				/>
 				{ disconnectStepComponent }
 				{ renderFallbackOutput() }
+				{ isDisconnectUnavailable && (
+					<Text>
+						{ __(
+							'Your site is in Offline Mode, so disconnecting is disabled.',
+							'jetpack-connection-js'
+						) }
+					</Text>
+				) }
 			</div>
 			<DisconnectActionFooter
 				stayLabel={ stayLabel }
 				stayDisabled={ isDisconnecting }
 				onStay={ handleStayConnectedClick }
 				disconnectLabel={ disconnectLabel }
-				disconnectDisabled={ isDisconnecting }
+				disconnectDisabled={ isDisconnecting || isDisconnectUnavailable }
 				onDisconnect={ handleDisconnectClick }
 				trailingPeriod
 				onLearnClick={ trackLearnClick }

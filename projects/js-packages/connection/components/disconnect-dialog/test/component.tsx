@@ -1,7 +1,8 @@
 import { jest } from '@jest/globals';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createReduxStore, createRegistry, RegistryProvider, select } from '@wordpress/data';
+import { createReduxStore, createRegistry, RegistryProvider } from '@wordpress/data';
+import type { ReactElement } from 'react';
 
 // ESM test: static jest.mock does not work under --experimental-vm-modules, so mock the modules
 // with unstable_mockModule (must run before the dynamic import of the component below).
@@ -29,7 +30,20 @@ jest.unstable_mockModule( '@automattic/jetpack-analytics', () => ( {
 } ) );
 
 const { default: DisconnectDialog } = await import( '../index' );
-const { STORE_ID } = await import( '../../../state/store' );
+const { STORE_ID, storeConfig } = await import( '../../../state/store' );
+
+/**
+ * Render in a store with no viewer, as on a page without the connection initial state.
+ * Its own store, too, so a completed disconnect cannot leak into later tests.
+ *
+ * @param {ReactElement} ui - The element to render.
+ * @return {object} The render result, and the registry holding the store.
+ */
+const renderInOwnStore = ( ui: ReactElement ) => {
+	const registry = createRegistry();
+	registry.register( createReduxStore( STORE_ID, { ...storeConfig, initialState: {} } ) );
+	return { registry, ...render( <RegistryProvider value={ registry }>{ ui }</RegistryProvider> ) };
+};
 
 describe( 'DisconnectDialog', () => {
 	const testProps = {
@@ -132,20 +146,24 @@ describe( 'DisconnectDialog', () => {
 		it( 'advances to the confirm step, and records the disconnect in the store', async () => {
 			mockDisconnectSite.mockResolvedValueOnce( undefined );
 			const user = userEvent.setup();
-			render( <DisconnectDialog { ...testProps } /> );
+			const { registry } = renderInOwnStore( <DisconnectDialog { ...testProps } /> );
 
 			await user.click( screen.getByRole( 'button', { name: 'Disconnect' } ) );
 
 			await expect(
 				screen.findByText( /Jetpack has been successfully disconnected/i )
 			).resolves.toBeInTheDocument();
-			expect( select( STORE_ID ).getConnectionStatus().isRegistered ).toBe( false );
+			expect( registry.select( STORE_ID ).getConnectionStatus().isRegistered ).toBe( false );
 		} );
 
 		it( 'advances to the confirm step when the registered store has no disconnectSite action', async () => {
 			mockDisconnectSite.mockResolvedValueOnce( undefined );
+			const olderActions = { ...storeConfig.actions };
+			delete olderActions.disconnectSite;
 			const registry = createRegistry();
-			registry.register( createReduxStore( STORE_ID, { reducer: ( state = {} ) => state } ) );
+			registry.register(
+				createReduxStore( STORE_ID, { ...storeConfig, actions: olderActions, initialState: {} } )
+			);
 			const user = userEvent.setup();
 			render(
 				<RegistryProvider value={ registry }>
@@ -177,7 +195,9 @@ describe( 'DisconnectDialog', () => {
 
 		it( 'sends the answer through the authenticated proxy when the current user is connected', async () => {
 			const user = userEvent.setup();
-			render( <DisconnectDialog { ...pluginsProps } connectedUser={ { ID: 7, login: 'me' } } /> );
+			renderInOwnStore(
+				<DisconnectDialog { ...pluginsProps } connectedUser={ { ID: 7, login: 'me' } } />
+			);
 
 			await user.click( screen.getByRole( 'button', { name: 'Deactivate' } ) );
 			expect( deactivate ).not.toHaveBeenCalled();
@@ -197,7 +217,7 @@ describe( 'DisconnectDialog', () => {
 
 		it( 'sends the answer without a user when no user ever connected', async () => {
 			const user = userEvent.setup();
-			render( <DisconnectDialog { ...pluginsProps } hasConnectedUser={ false } /> );
+			renderInOwnStore( <DisconnectDialog { ...pluginsProps } hasConnectedUser={ false } /> );
 
 			await user.click( screen.getByRole( 'button', { name: 'Deactivate' } ) );
 			await user.click( screen.getByRole( 'radio', { name: "I couldn't get it to connect." } ) );
@@ -219,7 +239,7 @@ describe( 'DisconnectDialog', () => {
 		it( 'still deactivates when the submission fails', async () => {
 			mockFetch.mockRejectedValueOnce( new Error( 'offline' ) );
 			const user = userEvent.setup();
-			render( <DisconnectDialog { ...pluginsProps } hasConnectedUser={ false } /> );
+			renderInOwnStore( <DisconnectDialog { ...pluginsProps } hasConnectedUser={ false } /> );
 
 			await user.click( screen.getByRole( 'button', { name: 'Deactivate' } ) );
 			await user.click( screen.getByRole( 'radio', { name: "It's buggy." } ) );
@@ -231,7 +251,9 @@ describe( 'DisconnectDialog', () => {
 		it( 'still deactivates when the proxy reports a failure', async () => {
 			mockSubmitSurvey.mockResolvedValueOnce( { success: false, code: 'nope' } );
 			const user = userEvent.setup();
-			render( <DisconnectDialog { ...pluginsProps } connectedUser={ { ID: 7, login: 'me' } } /> );
+			renderInOwnStore(
+				<DisconnectDialog { ...pluginsProps } connectedUser={ { ID: 7, login: 'me' } } />
+			);
 
 			await user.click( screen.getByRole( 'button', { name: 'Deactivate' } ) );
 			await user.click( screen.getByRole( 'radio', { name: "It's buggy." } ) );
@@ -249,7 +271,9 @@ describe( 'DisconnectDialog', () => {
 			try {
 				mockSubmitSurvey.mockReturnValueOnce( new Promise( () => {} ) );
 				const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
-				render( <DisconnectDialog { ...pluginsProps } connectedUser={ { ID: 7, login: 'me' } } /> );
+				renderInOwnStore(
+					<DisconnectDialog { ...pluginsProps } connectedUser={ { ID: 7, login: 'me' } } />
+				);
 
 				await user.click( screen.getByRole( 'button', { name: 'Deactivate' } ) );
 				await user.click( screen.getByRole( 'radio', { name: "It's buggy." } ) );
@@ -271,7 +295,7 @@ describe( 'DisconnectDialog', () => {
 
 		it( 'uses the proxy before the user data loads when the server says the current user is connected', async () => {
 			const user = userEvent.setup();
-			render( <DisconnectDialog { ...pluginsProps } isCurrentUserConnected /> );
+			renderInOwnStore( <DisconnectDialog { ...pluginsProps } isCurrentUserConnected /> );
 
 			await user.click( screen.getByRole( 'button', { name: 'Deactivate' } ) );
 			await user.click( screen.getByRole( 'radio', { name: "It's buggy." } ) );
@@ -287,7 +311,9 @@ describe( 'DisconnectDialog', () => {
 			try {
 				mockSubmitSurvey.mockReturnValueOnce( new Promise( () => {} ) );
 				const user = userEvent.setup( { advanceTimers: jest.advanceTimersByTime } );
-				render( <DisconnectDialog { ...pluginsProps } connectedUser={ { ID: 7, login: 'me' } } /> );
+				renderInOwnStore(
+					<DisconnectDialog { ...pluginsProps } connectedUser={ { ID: 7, login: 'me' } } />
+				);
 
 				await user.click( screen.getByRole( 'button', { name: 'Deactivate' } ) );
 				await user.click( screen.getByRole( 'radio', { name: "It's buggy." } ) );
@@ -306,7 +332,7 @@ describe( 'DisconnectDialog', () => {
 
 		it( 'deactivates without sending anything when the survey is skipped', async () => {
 			const user = userEvent.setup();
-			render( <DisconnectDialog { ...pluginsProps } hasConnectedUser={ false } /> );
+			renderInOwnStore( <DisconnectDialog { ...pluginsProps } hasConnectedUser={ false } /> );
 
 			await user.click( screen.getByRole( 'button', { name: 'Deactivate' } ) );
 			await user.click( screen.getByRole( 'link', { name: 'Skip and deactivate' } ) );
@@ -318,7 +344,7 @@ describe( 'DisconnectDialog', () => {
 
 		it( 'deactivates right away when another user is connected but the current user is not', async () => {
 			const user = userEvent.setup();
-			render( <DisconnectDialog { ...pluginsProps } /> );
+			renderInOwnStore( <DisconnectDialog { ...pluginsProps } /> );
 
 			await user.click( screen.getByRole( 'button', { name: 'Deactivate' } ) );
 
@@ -330,7 +356,7 @@ describe( 'DisconnectDialog', () => {
 
 		it( 'deactivates right away when there is no site ID', async () => {
 			const user = userEvent.setup();
-			render(
+			renderInOwnStore(
 				<DisconnectDialog
 					{ ...pluginsProps }
 					connectedSiteId={ undefined }
@@ -366,7 +392,7 @@ describe( 'DisconnectDialog', () => {
 
 		it( 'sends the answer with the user ID and thanks the user', async () => {
 			const user = userEvent.setup();
-			render( <DisconnectDialog { ...dashboardProps } /> );
+			renderInOwnStore( <DisconnectDialog { ...dashboardProps } /> );
 
 			await submitAnswer( user );
 
@@ -380,10 +406,23 @@ describe( 'DisconnectDialog', () => {
 			expect( mockSubmitSurvey ).not.toHaveBeenCalled();
 		} );
 
+		it( 'offers no survey when showSurvey is false', async () => {
+			mockDisconnectSite.mockResolvedValueOnce( undefined );
+			const user = userEvent.setup();
+			renderInOwnStore( <DisconnectDialog { ...dashboardProps } showSurvey={ false } /> );
+
+			await user.click( screen.getByRole( 'button', { name: 'Disconnect' } ) );
+
+			await expect(
+				screen.findByRole( 'button', { name: 'Back to my website' } )
+			).resolves.toBeInTheDocument();
+			expect( screen.queryByRole( 'button', { name: 'Help us improve' } ) ).not.toBeInTheDocument();
+		} );
+
 		it( 'still thanks the user when the submission fails', async () => {
 			mockFetch.mockRejectedValueOnce( new Error( 'offline' ) );
 			const user = userEvent.setup();
-			render( <DisconnectDialog { ...dashboardProps } /> );
+			renderInOwnStore( <DisconnectDialog { ...dashboardProps } /> );
 
 			await submitAnswer( user );
 

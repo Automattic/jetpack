@@ -5,6 +5,8 @@ export interface StepDisconnectProps {
 	title?: string;
 	/** Whether or not a request to disconnect is in progress. */
 	isDisconnecting?: boolean;
+	/** Whether the disconnect cannot run here, e.g. in offline mode. */
+	isDisconnectUnavailable?: boolean;
 	/** Callback function that is triggered by clicking the "Disconnect" button. */
 	onDisconnect: ( e?: MouseEvent< HTMLElement > ) => void;
 	/** An error message from a failed disconnect request, or false if none. */

@@ -1,0 +1,5 @@
+Significance: patch
+Type: changed
+Comment: Connectors card: opt out of the disconnect survey with the new showSurvey prop. No behaviour change.
+
+

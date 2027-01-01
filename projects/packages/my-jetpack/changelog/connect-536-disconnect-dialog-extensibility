@@ -1,0 +1,5 @@
+Significance: patch
+Type: changed
+Comment: Keep the connection card's and header's disconnect dialog survey-free with the new showSurvey prop. No behaviour change.
+
+

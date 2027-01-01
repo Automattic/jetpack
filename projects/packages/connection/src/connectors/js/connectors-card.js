@@ -1535,18 +1535,16 @@ function DisconnectSite( { isSafeMode = false } ) {
  *
  * @param {object}   props                  - Component props.
  * @param {boolean}  props.isSafeMode       - Opened from the Safe Mode screen, so its success records Safe Mode's event.
- * @param {object}   props.connectedUser    - The viewer's Tracks identity when the dialog opened.
  * @param {Array}    props.connectedPlugins - The connected plugins when the dialog opened.
  * @param {Function} props.onClose          - Called when the dialog closes.
  * @return {object} React element.
  */
-function SiteDisconnectDialog( { isSafeMode, connectedUser, connectedPlugins, onClose } ) {
+function SiteDisconnectDialog( { isSafeMode, connectedPlugins, onClose } ) {
 	return createElement( DisconnectDialog, {
 		apiRoot,
 		apiNonce,
 		connectedPlugins,
-		// No connectedSiteId: without it the dialog skips the disconnect survey.
-		connectedUser,
+		showSurvey: false,
 		context: TRACKING_CONTEXT,
 		isOpen: true,
 		// The dialog disconnects on its first step; the reload waits for its closing steps.
@@ -1896,17 +1894,16 @@ function JetpackConnectorCard( { name, label, description, logo, icon } ) {
 	} = useCardConnection();
 	const { track } = useTracking( { isOfflineMode, viewerConnectionType } );
 	const [ isConnecting, setIsConnecting ] = useState( false );
-	// Holds what the dialog was opened with, since the disconnect clears the viewer's identity mid-flow.
+	// Holds what the dialog was opened with.
 	const [ disconnectDialog, setDisconnectDialog ] = useState( null );
 	const openDisconnectDialog = useCallback(
 		( { isSafeMode, returnFocusTo } ) =>
 			setDisconnectDialog( {
 				isSafeMode,
 				returnFocusTo,
-				connectedUser: tracksIdentity,
 				connectedPlugins,
 			} ),
-		[ tracksIdentity, connectedPlugins ]
+		[ connectedPlugins ]
 	);
 	// Identify the viewer once here, so every dialog the card opens records events under them.
 	useEffect( () => {
@@ -2134,7 +2131,6 @@ function JetpackConnectorCard( { name, label, description, logo, icon } ) {
 		disconnectDialog
 			? createElement( SiteDisconnectDialog, {
 					isSafeMode: disconnectDialog.isSafeMode,
-					connectedUser: disconnectDialog.connectedUser,
 					connectedPlugins: disconnectDialog.connectedPlugins,
 					onClose: () => {
 						setDisconnectDialog( null );

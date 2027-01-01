@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+My Jetpack: Disable Disconnect in offline mode, where WordPress.com cannot be reached.

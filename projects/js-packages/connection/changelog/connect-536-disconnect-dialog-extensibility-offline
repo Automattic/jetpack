@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Disconnect dialog: Disable Disconnect in offline mode, with a note saying why.

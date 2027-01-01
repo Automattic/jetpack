@@ -6,8 +6,9 @@ import { useDispatch } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
 import { useMemo, useEffect, useCallback, useState } from 'react';
 import { placementProps } from '../../helpers/connection-tracking.ts';
-import useRestApiInit from '../../hooks/use-rest-api-init';
+import { getTracksIdentity } from '../../helpers/tracks-identity.ts';
 import { STORE_ID } from '../../state/store';
+import useConnection from '../use-connection';
 import './style.scss';
 import StepDisconnect from './steps/step-disconnect';
 import StepDisconnectConfirm from './steps/step-disconnect-confirm';
@@ -17,10 +18,16 @@ import type { ConnectionPlacement } from '../../helpers/connection-tracking.ts';
 import type { MouseEvent, ReactElement } from 'react';
 
 interface DisconnectDialogUser {
-	/** The connected user's ID. */
+	/** The connected user's WordPress.com ID. */
 	ID?: number | string;
-	/** The connected user's login. */
+	/** The connected user's WordPress.com login. */
 	login?: string;
+}
+
+/** The viewer and site the survey is sent for. */
+interface SurveyIdentity {
+	user: DisconnectDialogUser;
+	siteId?: number;
 }
 
 interface SurveyData {
@@ -68,10 +75,17 @@ interface DisconnectDialogProps {
 	pluginScreenDisconnectCallback?: ( e?: MouseEvent< HTMLElement > ) => void;
 	/** A component to render as part of the disconnect step. */
 	disconnectStepComponent?: ReactElement;
-	/** An object representing the connected user. */
+	/**
+	 * The viewer's WordPress.com account, used only when the `jetpack-connection` store has no
+	 * viewer, as when the host bundles this package instead of the shared script.
+	 *
+	 * @deprecated $$next-version$$
+	 */
 	connectedUser?: DisconnectDialogUser;
-	/** ID of the currently connected site. */
+	/** ID of the currently connected site. With `showSurvey`, defaults to the store's blog ID. */
 	connectedSiteId?: number;
+	/** Whether to offer the disconnect survey. Defaults to whether `connectedSiteId` is passed. */
+	showSurvey?: boolean;
 	/** Whether any user on the site has a WordPress.com connection. Only used when the context is "plugins". */
 	hasConnectedUser?: boolean;
 	/** Whether the current user has a WordPress.com connection. Only used when the context is "plugins". */
@@ -106,8 +120,10 @@ const DisconnectDialog = ( {
 	disconnectStepComponent,
 	context,
 	placement,
-	connectedUser = {}, // Pass empty object to avoid undefined errors.
+	connectedUser,
 	connectedSiteId,
+	// Hosts written before this prop opted out by leaving out the site ID.
+	showSurvey = connectedSiteId !== undefined,
 	hasConnectedUser = true,
 	isCurrentUserConnected = false,
 	isOpen,
@@ -133,24 +149,35 @@ const DisconnectDialog = ( {
 		};
 	}, [ context, placement, disconnectingPlugin ] );
 
-	/**
-	 * Initialize the REST API.
-	 */
-	useRestApiInit( apiRoot, apiNonce );
+	// The hook also seeds the REST API singleton from these values.
+	const { userConnectionData, isOfflineMode } = useConnection( { apiRoot, apiNonce } );
+	const storeUser = userConnectionData?.currentUser;
+
+	const liveUser = useMemo< DisconnectDialogUser >(
+		() => ( storeUser ? getTracksIdentity( storeUser ) : ( connectedUser ?? {} ) ),
+		[ storeUser, connectedUser ]
+	);
+	const liveSiteId = connectedSiteId ?? ( storeUser?.blogId || undefined );
+
+	// Held from the disconnect on, since its success clears the viewer from the store.
+	const [ heldIdentity, setHeldIdentity ] = useState< SurveyIdentity | null >( null );
+	const { user: surveyUser, siteId: surveySiteId } = heldIdentity ?? {
+		user: liveUser,
+		siteId: liveSiteId,
+	};
 
 	/**
 	 * Initialize tracks with user data.
 	 * Should run when we have a connected user.
 	 */
 	useEffect( () => {
-		if ( connectedUser && connectedUser.ID && connectedUser.login ) {
-			jetpackAnalytics.initialize( connectedUser.ID, connectedUser.login );
+		if ( surveyUser.ID && surveyUser.login ) {
+			jetpackAnalytics.initialize( surveyUser.ID, surveyUser.login );
 		}
-	}, [ connectedUser, connectedUser.ID, connectedUser.login ] );
+	}, [ surveyUser.ID, surveyUser.login ] );
 
 	// On the plugins page the server says up front, so a click before the user data loads still counts.
-	const isUserConnected =
-		!! connectedUser.ID || ( context === 'plugins' && isCurrentUserConnected );
+	const isUserConnected = !! surveyUser.ID || ( context === 'plugins' && isCurrentUserConnected );
 
 	/**
 	 * Run when the disconnect dialog is opened
@@ -208,6 +235,7 @@ const DisconnectDialog = ( {
 			} )
 			.catch( ( error: unknown ) => {
 				setIsDisconnecting( false );
+				setHeldIdentity( null );
 
 				let message: string;
 				if ( error instanceof Error && error.message ) {
@@ -326,14 +354,14 @@ const DisconnectDialog = ( {
 	 * Need the site ID, plus either a connected current user or, on the plugins page, a site no user ever connected.
 	 */
 	const canProvideFeedback = useCallback( () => {
-		if ( ! connectedSiteId ) {
+		if ( ! showSurvey || ! surveySiteId ) {
 			return false;
 		}
 		if ( isUserConnected ) {
 			return true;
 		}
 		return context === 'plugins' && ! hasConnectedUser;
-	}, [ isUserConnected, connectedSiteId, context, hasConnectedUser ] );
+	}, [ showSurvey, isUserConnected, surveySiteId, context, hasConnectedUser ] );
 
 	/**
 	 * Disconnect - Triggered upon clicking the 'Disconnect' button.
@@ -364,6 +392,7 @@ const DisconnectDialog = ( {
 			}
 
 			// Default to making the disconnect API call here.
+			setHeldIdentity( { user: liveUser, siteId: liveSiteId } );
 			_disconnect();
 		},
 		[
@@ -373,6 +402,8 @@ const DisconnectDialog = ( {
 			context,
 			canProvideFeedback,
 			_disconnect,
+			liveUser,
+			liveSiteId,
 		]
 	);
 
@@ -402,8 +433,8 @@ const DisconnectDialog = ( {
 
 			// Format the survey data for submission.
 			const surveyData = {
-				site_id: connectedSiteId,
-				...( connectedUser.ID ? { user_id: connectedUser.ID } : {} ),
+				site_id: surveySiteId,
+				...( surveyUser.ID ? { user_id: surveyUser.ID } : {} ),
 				survey_id: 'jetpack-plugin-disconnect',
 				survey_responses: {
 					'why-cancel': {
@@ -426,8 +457,8 @@ const DisconnectDialog = ( {
 			canProvideFeedback,
 			context,
 			pluginScreenDisconnectCallback,
-			connectedSiteId,
-			connectedUser,
+			surveySiteId,
+			surveyUser.ID,
 			defaultTracksArgs,
 		]
 	);
@@ -501,6 +532,8 @@ const DisconnectDialog = ( {
 					// Component that renders as part of the disconnect step, if passed.
 					disconnectStepComponent={ disconnectStepComponent }
 					isDisconnecting={ isDisconnecting }
+					// WordPress.com cannot be reached offline; deactivating needs no request to it.
+					isDisconnectUnavailable={ isOfflineMode && context !== 'plugins' }
 					closeModal={ onClose }
 					onDisconnect={ handleDisconnect }
 					disconnectError={ disconnectError }

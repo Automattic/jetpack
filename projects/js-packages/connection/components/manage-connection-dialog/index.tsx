@@ -6,7 +6,7 @@ import { Modal } from '@wordpress/components';
 import { useSelect } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
 import { Button, Text } from '@wordpress/ui';
-import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 /**
  * Internal dependencies
  */
@@ -57,6 +57,8 @@ interface ManageConnectionDialogProps {
 	connectedUser?: UserConnectionData;
 	/** ID of the currently connected site. */
 	connectedSiteId?: number;
+	/** Whether the disconnect dialog offers its survey. Defaults to whether `connectedSiteId` is passed. */
+	showSurvey?: boolean;
 	/** Whether or not the dialog modal should be open. */
 	isOpen?: boolean;
 	/** Callback function for when the modal closes. */
@@ -79,6 +81,7 @@ const ManageConnectionDialog = ( {
 	context,
 	placement,
 	connectedSiteId,
+	showSurvey,
 	isOpen = false,
 	onClose,
 }: ManageConnectionDialogProps ) => {
@@ -123,16 +126,6 @@ const ManageConnectionDialog = ( {
 	// The server decides; an older one sends no answer, so only the owner is offered it, as before.
 	const canOfferTransfer =
 		isCurrentUserConnected && ( canChangeOwner ?? ( isCurrentUserAdmin && isCurrentUserOwner ) );
-
-	// Map the connected user into the shape DisconnectDialog expects. Memoized so a
-	// fresh object literal each render doesn't re-fire the dialog's analytics effect.
-	const disconnectDialogUser = useMemo(
-		() => ( {
-			ID: currentUser?.id,
-			login: currentUser?.username,
-		} ),
-		[ currentUser?.id, currentUser?.username ]
-	);
 
 	const handleDisconnectUser = useCallback( ( e?: MouseEvent< HTMLElement > ) => {
 		e && e.preventDefault();
@@ -271,7 +264,7 @@ const ManageConnectionDialog = ( {
 							onDisconnected={ onDisconnected }
 							connectedPlugins={ connectedPlugins }
 							connectedSiteId={ connectedSiteId }
-							connectedUser={ disconnectDialogUser }
+							showSurvey={ showSurvey }
 							isOpen={ isDisconnectDialogOpen }
 							onClose={ closeDisconnectDialog }
 							context={ context }
