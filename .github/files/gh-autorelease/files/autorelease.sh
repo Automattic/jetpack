@@ -130,9 +130,16 @@ else
 fi
 
 if [[ -n "$ROLLING_MODE" ]]; then
-	echo "::group::Deleting stale rolling release"
+	echo "::group::Deleting stale rolling releases"
 
-	for R in $( gh release list --limit 1000000 --json tagName,publishedAt --jq '.[] | select( ( .tagName | contains( "+rolling" ) ) and ( .publishedAt | fromdateiso8601 < now - 86400 ) ) | .tagName' ); do
+	# Keep everything from the last 24 hours, plus the last release of each of the 7 most recent (UTC) days with older releases.
+	JQ='
+		map( select( ( .tagName | contains( "+rolling" ) ) and ( .publishedAt | fromdateiso8601 ) < now - 86400 ) )
+		| sort_by( .publishedAt ) | group_by( .publishedAt[:10] )
+		| flatten - ( .[-7:] | map( last ) )
+		| .[].tagName
+	'
+	for R in $( gh release list --limit 1000000 --json tagName,publishedAt --jq "$JQ" ); do
 		echo "Found $R, deleting"
 		gh release delete "$R" --cleanup-tag --yes
 	done
