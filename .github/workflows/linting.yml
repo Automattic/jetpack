@@ -51,6 +51,9 @@ jobs:
       # Whether any GitHub Actions yaml files have changed.
       ghactionsfiles: ${{ steps.filter.outputs.ghactionsfiles }}
 
+      # Whether any shell scripts or ShellCheck config have changed.
+      shell: ${{ steps.filter.outputs.shell }}
+
       # Whether any miscellaneous files related to linting have changed.
       misc: ${{ steps.filter.outputs.misc }}
 
@@ -145,6 +148,11 @@ jobs:
               - 'projects/github-actions/*/action.{yml,yaml}'
               # If we edit the linting JS files, we need to run it.
               - 'tools/js-tools/lint-gh-actions.{js,mjs}'
+            shell:
+              - added|modified:
+                - '**.sh'
+              - '.shellcheckrc'
+              - '.github/matchers/shellcheck-problem-matcher.json'
             misc_php:
               # If composer, phpcs config, or the codesniffer package itself changed, there may be a new standard.
               - 'composer.json'
@@ -490,6 +498,26 @@ jobs:
       - run: pnpm install
       - name: Run lint
         run: ./tools/js-tools/lint-gh-actions.mjs -v '.github/workflows/*.{yml,yaml}' '.github/actions/*/action.{yml,yaml}' 'projects/github-actions/*/action.{yml,yaml}'
+
+  ### Runs ShellCheck on all shell scripts.
+  # Local equivalent: `shellcheck --severity=warning $(git ls-files '*.sh')`
+  # On trunk: runs on all shell scripts
+  # On PRs: runs only if shell scripts or relevant config changed
+  lint_shell:
+    name: ShellCheck
+    runs-on: ubuntu-latest
+    needs: changed_files
+    if: github.event_name == 'push' || needs.changed_files.outputs.shell == 'true' || needs.changed_files.outputs.misc == 'true'
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Run shellcheck
+        run: |
+          shellcheck --version
+          echo "::add-matcher::.github/matchers/shellcheck-problem-matcher.json"
+          shellcheck --severity=warning -f gcc $(git -c core.quotepath=off ls-files '*.sh')
+          echo "::remove-matcher owner=shellcheck::"
+          echo 'Everything checks out!'
 
   ### Checks that copied files (e.g. readme, license) are in sync
   # Local equivalent: `./tools/check-copied-files.sh`
