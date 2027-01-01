@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Scheduled posts: Publish posts that missed their scheduled time by up to 24 hours.
