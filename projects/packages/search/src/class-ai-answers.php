@@ -131,7 +131,7 @@ class AI_Answers {
 	}
 
 	/**
-	 * Whether the AI filter and the site's master switch allow AI Answers.
+	 * Whether the host, the AI filter and the site's master switch allow AI Answers.
 	 *
 	 * Mirrors Jetpack_AI_Settings without requiring the Jetpack plugin on standalone Search sites.
 	 *
@@ -141,7 +141,7 @@ class AI_Answers {
 	 */
 	public static function should_enforce_master() {
 		/** This filter is documented in projects/plugins/jetpack/_inc/lib/class-jetpack-ai-settings.php */
-		if ( ! apply_filters( 'jetpack_ai_enabled', true ) ) {
+		if ( ! apply_filters( 'jetpack_ai_enabled', true ) || ! self::host_allows_ai() ) {
 			return false;
 		}
 

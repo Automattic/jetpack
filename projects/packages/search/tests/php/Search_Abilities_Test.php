@@ -49,6 +49,7 @@ class Search_Abilities_Test extends Search_TestCase {
 		remove_all_filters( 'jetpack_search_blocks_enabled' );
 		remove_all_filters( 'jetpack_search_overlay_block_template_enabled' );
 		remove_all_filters( 'jetpack_ai_enabled' );
+		remove_all_filters( 'wp_supports_ai' );
 		Search_Blocks::reset_supports_paid_search_cache();
 		( new Connection_Manager() )->reset_connection_status();
 		parent::tearDown();
@@ -220,6 +221,16 @@ class Search_Abilities_Test extends Search_TestCase {
 				'jetpack_search_ai_answers_unavailable',
 				403,
 				array( 'jetpack_ai_enabled' ),
+			),
+			'AI answers with the host AI off'   => array(
+				self::INSTANT_PLAN,
+				array(
+					'experience'         => Module_Control::EXPERIENCE_OVERLAY,
+					'ai_answers_enabled' => true,
+				),
+				'jetpack_search_ai_answers_unavailable',
+				403,
+				array( 'wp_supports_ai' ),
 			),
 			'overlay on a classic plan'         => array(
 				self::CLASSIC_PLAN,

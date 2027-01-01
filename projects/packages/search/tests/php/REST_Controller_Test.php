@@ -3,6 +3,7 @@
 namespace Automattic\Jetpack\Search;
 
 use Automattic\Jetpack\Connection\Rest_Authentication as Connection_Rest_Authentication;
+use Automattic\Jetpack\Constants;
 use Automattic\Jetpack\Search\TestCase as Search_TestCase;
 use Automattic\Jetpack\Status\Cache;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -69,6 +70,8 @@ class REST_Controller_Test extends Search_TestCase {
 		}
 		delete_option( 'reader_chat' );
 		$this->remove_ai_master_filters();
+		remove_filter( 'wp_supports_ai', '__return_false' );
+		Constants::clear_single_constant( 'WP_AI_SUPPORT' );
 		unset( $GLOBALS['jetpack_search_test_internal_env'] );
 		Search_Blocks::reset_supports_paid_search_cache();
 		parent::tearDown();
@@ -1011,6 +1014,51 @@ class REST_Controller_Test extends Search_TestCase {
 		$this->assertFalse( (bool) get_option( 'jetpack_search_ai_answers_enabled', false ) );
 
 		unset( $GLOBALS['jetpack_search_test_internal_env'] );
+	}
+
+	/**
+	 * The host's AI opt-out blocks AI Answers even on a site with no master switch, as the block does.
+	 */
+	public function test_settings_follow_the_host_ai_opt_out() {
+		wp_set_current_user( $this->admin_id );
+		$this->enable_instant_search();
+		$this->turn_host_ai_off();
+
+		$get = new WP_REST_Request( 'GET', '/jetpack/v4/search/settings' );
+		$this->assertFalse( $this->server->dispatch( $get )->get_data()['ai_master_enabled'] );
+
+		$post = new WP_REST_Request( 'POST', '/jetpack/v4/search/settings' );
+		$post->set_header( 'content-type', 'application/json' );
+		$post->set_body( wp_json_encode( array( 'ai_answers_enabled' => true ), JSON_UNESCAPED_SLASHES ) );
+		$response = $this->server->dispatch( $post );
+
+		$this->assertEquals( 400, $response->get_status() );
+		$this->assertFalse( (bool) get_option( 'jetpack_search_ai_answers_enabled', false ) );
+	}
+
+	/**
+	 * AI Answers saved on before the host opted out stays off for visitors, while the saved choice is kept.
+	 */
+	public function test_ai_answers_saved_before_the_host_opt_out_stays_off() {
+		wp_set_current_user( $this->admin_id );
+		$this->enable_instant_search();
+		update_option( 'jetpack_search_ai_answers_enabled', true );
+		$this->turn_host_ai_off();
+
+		$get  = new WP_REST_Request( 'GET', '/jetpack/v4/search/settings' );
+		$data = $this->server->dispatch( $get )->get_data();
+
+		$this->assertFalse( $data['ai_answers_enabled'] );
+		$this->assertTrue( $data['ai_answers_saved'] );
+		$this->assertFalse( Helper::generate_initial_javascript_state()['aiAnswersEnabled'] );
+	}
+
+	/**
+	 * Opt the host out of AI, through core's filter or the constant on WordPress versions without it.
+	 */
+	private function turn_host_ai_off() {
+		add_filter( 'wp_supports_ai', '__return_false' );
+		Constants::set_constant( 'WP_AI_SUPPORT', false );
 	}
 
 	/**
