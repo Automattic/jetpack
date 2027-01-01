@@ -1,0 +1,4 @@
+Significance: minor
+Type: enhancement
+
+Plugin upload: identify the already-installed plugin and its version when a zip is rejected for a duplicate folder, so a replacement can be offered instead of a dead end.
