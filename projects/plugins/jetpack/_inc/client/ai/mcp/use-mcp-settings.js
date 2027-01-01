@@ -23,8 +23,11 @@ const DEFAULT_API = {
  * @return {object} AI Hub MCP settings response.
  */
 export function normalizeWpcomMcpSettings( data, blogId ) {
-	if ( ! data?.has_mcp_plan ) {
+	if ( data?.has_mcp_plan === false ) {
 		return { has_mcp_access: false, mcp_abilities: {} };
+	}
+	if ( data?.has_mcp_plan !== true ) {
+		return { mcp_abilities: {} };
 	}
 
 	const account = {};
@@ -89,7 +92,7 @@ export function prepareWpcomMcpUpdate( update ) {
  * @param {object}  [options]      - Hook options.
  * @param {boolean} [options.skip] - Skip the fetch and expose empty state (for callers
  *                                 that know the request cannot succeed).
- * @return {{ isLoading: boolean, savingToolIds: Set, mcpAbilities: Object|null, hasMcpAccess: boolean|null, error: string|null, updateMcpAbilities: Function }} MCP settings state and updater.
+ * @return {{ isLoading: boolean, savingToolIds: Set, mcpAbilities: Object|null, hasMcpAccess: boolean|null, needsMcpPlan: boolean, error: string|null, updateMcpAbilities: Function }} MCP settings state and updater.
  */
 export function useMcpSettings( { skip = false } = {} ) {
 	const { blogId = 0, mcpSettingsApi = DEFAULT_API } = window?.jetpackAiSettings ?? {};
@@ -99,6 +102,7 @@ export function useMcpSettings( { skip = false } = {} ) {
 	const [ savingToolIds, setSavingToolIds ] = useState( () => new Set() );
 	const [ mcpAbilities, setMcpAbilities ] = useState( null );
 	const [ hasMcpAccess, setHasMcpAccess ] = useState( null );
+	const [ needsMcpPlan, setNeedsMcpPlan ] = useState( false );
 	const [ error, setError ] = useState( null );
 
 	useEffect( () => {
@@ -108,6 +112,7 @@ export function useMcpSettings( { skip = false } = {} ) {
 			setSavingToolIds( new Set() );
 			setMcpAbilities( null );
 			setHasMcpAccess( null );
+			setNeedsMcpPlan( false );
 			setError( null );
 			return;
 		}
@@ -118,6 +123,7 @@ export function useMcpSettings( { skip = false } = {} ) {
 				if ( ! cancelled ) {
 					const response = usesWpcomApi ? normalizeWpcomMcpSettings( data, blogId ) : data;
 					setMcpAbilities( response?.mcp_abilities ?? {} );
+					setNeedsMcpPlan( response?.has_mcp_access === false );
 					// has_mcp_access is explicitly set by the PHP proxy.
 					// Fall back to checking whether any account tools were returned.
 					setHasMcpAccess(
@@ -193,5 +199,13 @@ export function useMcpSettings( { skip = false } = {} ) {
 		[ blogId, endpoint, mcpAbilities, usesWpcomApi ]
 	);
 
-	return { isLoading, savingToolIds, mcpAbilities, hasMcpAccess, error, updateMcpAbilities };
+	return {
+		isLoading,
+		savingToolIds,
+		mcpAbilities,
+		hasMcpAccess,
+		needsMcpPlan,
+		error,
+		updateMcpAbilities,
+	};
 }
