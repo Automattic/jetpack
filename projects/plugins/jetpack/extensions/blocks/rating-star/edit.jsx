@@ -10,10 +10,13 @@ import { __, sprintf } from '@wordpress/i18n';
 
 export const Rating = ( { id, maxRating = 5, setRating, children } ) => {
 	const setNewRating = newRating => () => setRating( newRating );
-	const maybeSetNewRating =
-		newRating =>
-		( { code } ) =>
-			code === 'Enter' ? setRating( newRating ) : null;
+	const maybeSetNewRating = newRating => event => {
+		if ( event.key === 'Enter' || event.key === ' ' ) {
+			// Stop Space from scrolling the page.
+			event.preventDefault();
+			setRating( newRating );
+		}
+	};
 
 	return (
 		<span
