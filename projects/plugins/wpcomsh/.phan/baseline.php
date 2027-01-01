@@ -10,11 +10,11 @@
 return [
     // # Issue statistics:
     // PhanPluginMixedKeyNoKey : 50+ occurrences
-    // PhanUndeclaredStaticMethod : 30+ occurrences
+    // PhanUndeclaredStaticMethod : 35+ occurrences
     // PhanUndeclaredClassMethod : 6 occurrences
+    // PhanTypeMismatchArgument : 5 occurrences
     // PhanTypeMismatchArgumentNullable : 5 occurrences
     // PhanUndeclaredConstant : 5 occurrences
-    // PhanTypeMismatchArgument : 4 occurrences
     // PhanTypeArraySuspiciousNullable : 3 occurrences
     // PhanDeprecatedProperty : 2 occurrences
     // PhanContextNotObject : 1 occurrence
