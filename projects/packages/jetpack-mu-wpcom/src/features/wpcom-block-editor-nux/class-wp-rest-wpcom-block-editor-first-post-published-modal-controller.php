@@ -39,7 +39,7 @@ class WP_REST_WPCOM_Block_Editor_First_Post_Published_Modal_Controller extends \
 	/**
 	 * Callback to determine whether the request can proceed.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function permission_callback() {
 		return current_user_can( 'read' );

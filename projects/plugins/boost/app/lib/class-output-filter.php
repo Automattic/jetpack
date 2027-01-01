@@ -57,7 +57,7 @@ class Output_Filter {
 	/**
 	 * Whether we allow the callbacks to filter incoming chunks of output.
 	 *
-	 * @var boolean
+	 * @var bool
 	 */
 	private $is_filtering = false;
 

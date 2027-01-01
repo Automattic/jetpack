@@ -127,7 +127,7 @@ class Image_CDN_Test extends Image_CDN_Attachment_TestCase {
 	 * @author zinigor
 	 * @since 3.8.2
 	 * @param array $data an array of data returned by the filter.
-	 * @return String $query_string
+	 * @return string $query_string
 	 */
 	protected function helper_get_query( $data ) {
 		$fragments = explode( '?', $data[0], 2 );

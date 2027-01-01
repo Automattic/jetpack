@@ -163,8 +163,8 @@ final class Image_CDN {
 	 * Since this primarily only impacts post_content we do a little dance to add the filter early
 	 * to `the_content` and then remove it later on in the same hook.
 	 *
-	 * @param String $content the post content.
-	 * @return String the post content unchanged.
+	 * @param string $content the post content.
+	 * @return string the post content unchanged.
 	 */
 	public static function filter_content_add( $content ) {
 		add_filter( 'jetpack_photon_pre_image_url', array( __CLASS__, 'strip_image_dimensions_maybe' ) );
@@ -174,8 +174,8 @@ final class Image_CDN {
 	/**
 	 * Removing the content filter that was set previously.
 	 *
-	 * @param String $content the post content.
-	 * @return String the post content unchanged.
+	 * @param string $content the post content.
+	 * @return string the post content unchanged.
 	 */
 	public static function filter_content_remove( $content ) {
 		remove_filter( 'jetpack_photon_pre_image_url', array( __CLASS__, 'strip_image_dimensions_maybe' ) );
@@ -185,9 +185,9 @@ final class Image_CDN {
 	/**
 	 * Short circuits the Photon filter to enable Photon processing for any URL.
 	 *
-	 * @param String $photon_url a proposed Photon URL for the media file.
+	 * @param string $photon_url a proposed Photon URL for the media file.
 	 *
-	 * @return String an URL to be used for the media file.
+	 * @return string an URL to be used for the media file.
 	 */
 	public static function filter_photon_norezise_domain( $photon_url ) {
 		return $photon_url;

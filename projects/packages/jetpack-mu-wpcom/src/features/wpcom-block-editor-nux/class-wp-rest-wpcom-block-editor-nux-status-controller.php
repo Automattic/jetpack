@@ -44,7 +44,7 @@ class WP_REST_WPCOM_Block_Editor_NUX_Status_Controller extends \WP_REST_Controll
 	/**
 	 * Callback to determine whether the request can proceed.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function permission_callback() {
 		return is_user_logged_in();
@@ -54,7 +54,7 @@ class WP_REST_WPCOM_Block_Editor_NUX_Status_Controller extends \WP_REST_Controll
 	 * Should we show the wpcom welcome guide (i.e. welcome tour or nux modal)
 	 *
 	 * @param mixed $nux_status Can be "enabled", "dismissed", or undefined.
-	 * @return boolean
+	 * @return bool
 	 */
 	public function show_wpcom_welcome_guide( $nux_status ) {
 		return 'enabled' === $nux_status;

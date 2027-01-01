@@ -125,7 +125,7 @@ class Utils {
 	 *
 	 * @param Node $node    Current node we are parsing.
 	 * @param string         $comment Comment to match.
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function has_doc_comment( $node, $comment ) {
 		if ( $node->getDocComment() && false !== strpos( $node->getDocComment(), $comment ) ) {
@@ -141,7 +141,7 @@ class Utils {
 	 *
 	 * @param Node $node Current node we are parsing.
 	 * @param string         $name Function name to match.
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function has_function_call( $node, $name ) {
 		if ( empty( $node->getStmts() ) ) {

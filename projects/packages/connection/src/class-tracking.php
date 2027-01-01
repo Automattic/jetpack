@@ -33,7 +33,7 @@ class Tracking {
 	/**
 	 * Connection manager object.
 	 *
-	 * @var Object
+	 * @var object
 	 */
 	private $connection;
 
@@ -112,7 +112,7 @@ class Tracking {
 	/**
 	 * Register script necessary for tracking.
 	 *
-	 * @param boolean $enqueue Also enqueue? defaults to false.
+	 * @param bool $enqueue Also enqueue? defaults to false.
 	 */
 	public static function register_tracks_functions_scripts( $enqueue = false ) {
 
@@ -232,7 +232,7 @@ class Tracking {
 	 * @param \Automattic\Jetpack\Terms_Of_Service $terms_of_service A Terms_Of_Service object.
 	 * @param \Automattic\Jetpack\Status           $status A Status object.
 	 *
-	 * @return boolean True if tracking should be enabled, else false.
+	 * @return bool True if tracking should be enabled, else false.
 	 */
 	public function should_enable_tracking( $terms_of_service, $status ) {
 		if ( $status->is_offline_mode() ) {

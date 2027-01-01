@@ -20,7 +20,7 @@ class Google_Drive {
 	/**
 	 * Checks if the user has a valid connection to Google Drive
 	 *
-	 * @return boolean Whether the connection is valid.
+	 * @return bool Whether the connection is valid.
 	 */
 	public static function has_valid_connection() {
 		return External_Connections::get_connection_data( 'google-drive' )['is_connected'];

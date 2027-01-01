@@ -66,7 +66,7 @@ class Videopress extends Hybrid_Product {
 	/**
 	 * Search only requires site connection
 	 *
-	 * @var boolean
+	 * @var bool
 	 */
 	public static $requires_user_connection = true;
 
@@ -260,7 +260,7 @@ class Videopress extends Hybrid_Product {
 	 * Return product bundles list
 	 * that supports the product.
 	 *
-	 * @return boolean|array Products bundle list.
+	 * @return bool|array Products bundle list.
 	 */
 	public static function is_upgradable_by_bundle() {
 		return array( 'complete' );

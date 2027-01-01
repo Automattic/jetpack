@@ -151,9 +151,9 @@ class Options extends Module {
 	 *
 	 * @access public
 	 *
-	 * @param array   $config               Full sync configuration for this sync module.
-	 * @param int     $max_items_to_enqueue Maximum number of items to enqueue.
-	 * @param boolean $state                True if full sync has finished enqueueing this module, false otherwise.
+	 * @param array $config               Full sync configuration for this sync module.
+	 * @param int   $max_items_to_enqueue Maximum number of items to enqueue.
+	 * @param bool  $state                True if full sync has finished enqueueing this module, false otherwise.
 	 * @return array Number of actions enqueued, and next module state.
 	 */
 	public function enqueue_full_sync_actions( $config, $max_items_to_enqueue, $state ) { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
@@ -163,7 +163,7 @@ class Options extends Module {
 		 * @since 1.6.3
 		 * @since-jetpack 4.2.0
 		 *
-		 * @param boolean Whether to expand options (should always be true)
+		 * @param bool Whether to expand options (should always be true)
 		 */
 		do_action( 'jetpack_full_sync_options', true );
 
@@ -352,7 +352,7 @@ class Options extends Module {
 	 * @access public
 	 *
 	 * @param string $option Option name.
-	 * @return boolean Whether the option is whitelisted.
+	 * @return bool Whether the option is whitelisted.
 	 */
 	public function is_whitelisted_option( $option ) {
 		return in_array( $option, $this->options_whitelist, true ) || str_starts_with( $option, 'theme_mods_' );
@@ -364,7 +364,7 @@ class Options extends Module {
 	 * @access private
 	 *
 	 * @param string $option Option name.
-	 * @return boolean Whether the option is contentless.
+	 * @return bool Whether the option is contentless.
 	 */
 	private function is_contentless_option( $option ) {
 		return in_array( $option, $this->options_contentless, true );

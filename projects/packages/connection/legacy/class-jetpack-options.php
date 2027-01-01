@@ -617,7 +617,7 @@ class Jetpack_Options {
 	 * @since 1.1.2
 	 * @since-jetpack 5.4.0
 	 *
-	 * @param boolean $strip_unsafe_options If true, and by default, will strip out options necessary for the connection to WordPress.com.
+	 * @param bool $strip_unsafe_options If true, and by default, will strip out options necessary for the connection to WordPress.com.
 	 * @return array An array of all options managed via the Jetpack_Options class.
 	 */
 	public static function get_all_jetpack_options( $strip_unsafe_options = true ) {

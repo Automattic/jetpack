@@ -100,7 +100,7 @@ class Connections {
 	 *
 	 * @param array $connection The connection.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_shared( $connection ) {
 		return ! empty( $connection['shared'] );

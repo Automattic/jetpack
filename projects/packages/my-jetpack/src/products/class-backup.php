@@ -500,7 +500,7 @@ class Backup extends Hybrid_Product {
 	 * Determines whether the module/plugin/product needs the users attention.
 	 * Typically due to some sort of error where user troubleshooting is needed.
 	 *
-	 * @return boolean|array
+	 * @return bool|array
 	 */
 	public static function does_module_need_attention() {
 		$previous_backup_status = get_transient( self::BACKUP_STATUS_TRANSIENT_KEY );
@@ -571,7 +571,7 @@ class Backup extends Hybrid_Product {
 	 * Return product bundles list
 	 * that supports the product.
 	 *
-	 * @return boolean|array Products bundle list.
+	 * @return bool|array Products bundle list.
 	 */
 	public static function is_upgradable_by_bundle() {
 		return array( 'security', 'complete' );

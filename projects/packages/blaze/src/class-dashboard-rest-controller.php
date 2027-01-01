@@ -1200,7 +1200,7 @@ class Dashboard_REST_Controller {
 	/**
 	 * Redirect GET requests to WordAds DSP for the site.
 	 *
-	 * @param String          $path The Root API endpoint.
+	 * @param string          $path The Root API endpoint.
 	 * @param WP_REST_Request $req The request object.
 	 * @param array           $args Request arguments.
 	 * @return array|WP_Error
@@ -1370,7 +1370,7 @@ class Dashboard_REST_Controller {
 	/**
 	 * Redirect POST/PUT/PATCH requests to WordAds DSP for the site.
 	 *
-	 * @param String          $path The Root API endpoint.
+	 * @param string          $path The Root API endpoint.
 	 * @param WP_REST_Request $req The request object.
 	 * @param array           $args Request arguments.
 	 * @return array|WP_Error
@@ -1442,11 +1442,11 @@ class Dashboard_REST_Controller {
 	/**
 	 * Queries the WordPress.com REST API with a user token.
 	 *
-	 * @param String            $path The API endpoint relative path.
-	 * @param String            $version The API version.
+	 * @param string            $path The API endpoint relative path.
+	 * @param string            $version The API version.
 	 * @param array             $args Request arguments.
-	 * @param null|String|array $body Request body.
-	 * @param String            $base_api_path (optional) the API base path override, defaults to 'rest'.
+	 * @param null|string|array $body Request body.
+	 * @param string            $base_api_path (optional) the API base path override, defaults to 'rest'.
 	 * @param bool              $use_cache (optional) default to true.
 	 * @return array|string|WP_Error|\WP_REST_Response $response Data.
 	 */

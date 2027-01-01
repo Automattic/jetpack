@@ -37,8 +37,8 @@ class Utils {
 	/**
 	 * Filters the value of the api constant.
 	 *
-	 * @param String $constant_value The constant value.
-	 * @param String $constant_name The constant name.
+	 * @param string $constant_value The constant value.
+	 * @param string $constant_name The constant name.
 	 * @return mixed | null
 	 */
 	public static function jetpack_api_constant_filter( $constant_value, $constant_name ) {

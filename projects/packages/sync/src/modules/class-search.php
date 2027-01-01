@@ -1849,7 +1849,7 @@ class Search extends Module {
 	 *
 	 * @param string $type Either 'postmeta' or 'taxonomy'.
 	 * @param string $key The postmeta key or taxonomy name.
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_indexable( $type, $key ) {
 		switch ( $type ) {

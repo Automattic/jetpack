@@ -125,7 +125,7 @@ class Package_Version_Tracker {
 	/**
 	 * Whether Jetpack Sync is enabled.
 	 *
-	 * @return boolean true if Sync is present and enabled, false otherwise
+	 * @return bool true if Sync is present and enabled, false otherwise
 	 */
 	protected function is_sync_enabled() {
 		if ( class_exists( 'Automattic\Jetpack\Sync\Settings' ) && \Automattic\Jetpack\Sync\Settings::is_sync_enabled() ) {

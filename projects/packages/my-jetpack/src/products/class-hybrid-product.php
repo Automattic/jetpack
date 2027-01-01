@@ -40,7 +40,7 @@ abstract class Hybrid_Product extends Product {
 	/**
 	 * Checks whether the Product is active
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_plugin_active() {
 		return parent::is_plugin_active() || parent::is_jetpack_plugin_active();
@@ -49,7 +49,7 @@ abstract class Hybrid_Product extends Product {
 	/**
 	 * Checks whether the standalone plugin for this product is active
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_standalone_plugin_active() {
 		return parent::is_plugin_active();
@@ -58,7 +58,7 @@ abstract class Hybrid_Product extends Product {
 	/**
 	 * Checks whether the Product is active
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_active() {
 		return parent::is_active() && static::is_module_active();
@@ -69,7 +69,7 @@ abstract class Hybrid_Product extends Product {
 	 *
 	 * The standalone plugin being active is enough: off the Jetpack plugin, the module may not be available at all.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_activated() {
 		return static::is_standalone_plugin_active() || ( static::is_jetpack_plugin_active() && static::is_module_active() );
@@ -189,7 +189,7 @@ abstract class Hybrid_Product extends Product {
 	/**
 	 * Install and activate the standalone plugin in the case it's missing.
 	 *
-	 * @return boolean|WP_Error
+	 * @return bool|WP_Error
 	 */
 	public static function install_and_activate_standalone() {
 		$result = parent::install_and_activate_standalone();

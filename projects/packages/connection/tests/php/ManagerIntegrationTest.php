@@ -99,9 +99,9 @@ class ManagerIntegrationTest extends \WorDBless\BaseTestCase {
 	 *
 	 * @dataProvider is_connected_data_provider
 	 *
-	 * @param object|boolean $blog_token The blog token. False if the blog token does not exist.
-	 * @param int|boolean    $blog_id The blog id. False if the blog id does not exist.
-	 * @param boolean        $expected_output The expected output.
+	 * @param object|bool $blog_token The blog token. False if the blog token does not exist.
+	 * @param int|bool    $blog_id The blog id. False if the blog id does not exist.
+	 * @param bool        $expected_output The expected output.
 	 */
 	#[DataProvider( 'is_connected_data_provider' )]
 	public function test_is_connected( $blog_token, $blog_id, $expected_output ) {
@@ -124,9 +124,9 @@ class ManagerIntegrationTest extends \WorDBless\BaseTestCase {
 	 * Data provider for test_is_connected.
 	 *
 	 * Structure of the test data arrays:
-	 *     [0] => 'blog_token'      object|boolean The blog token or false if the blog token does not exist.
-	 *     [1] => 'blog_id'         int|boolean The blog id or false if the blog id does not exist.
-	 *     [2] => 'expected_output' boolean The expected output of the call to is_connected.
+	 *     [0] => 'blog_token'      object|bool The blog token or false if the blog token does not exist.
+	 *     [1] => 'blog_id'         int|bool The blog id or false if the blog id does not exist.
+	 *     [2] => 'expected_output' bool The expected output of the call to is_connected.
 	 */
 	public static function is_connected_data_provider() {
 
@@ -532,10 +532,10 @@ class ManagerIntegrationTest extends \WorDBless\BaseTestCase {
 	 *
 	 * @dataProvider data_provider_for_test_is_site_connection
 	 *
-	 * @param boolean $is_connected              If the blog is connected.
-	 * @param boolean $has_connected_user        If the blog has a connected user.
-	 * @param boolean $master_user_option_is_set If the master_user option is set.
-	 * @param boolean $expected                  The expected output.
+	 * @param bool $is_connected              If the blog is connected.
+	 * @param bool $has_connected_user        If the blog has a connected user.
+	 * @param bool $master_user_option_is_set If the master_user option is set.
+	 * @param bool $expected                  The expected output.
 	 */
 	#[DataProvider( 'data_provider_for_test_is_site_connection' )]
 	public function test_is_site_connection( $is_connected, $has_connected_user, $master_user_option_is_set, $expected ) {
@@ -579,10 +579,10 @@ class ManagerIntegrationTest extends \WorDBless\BaseTestCase {
 	 * Data provider for test_is_site_connection.
 	 *
 	 * Structure of the test data arrays:
-	 *     [0] => 'is_connected'              boolean If the blog is connected.
-	 *     [1] => 'has_connected_user'        boolean If the blog has a connected user.
-	 *     [2] => 'master_user_option_is_set' boolean If the master_user option is set.
-	 *     [3] => 'expected'                  boolean The expected output of the call to is_site_connection.
+	 *     [0] => 'is_connected'              bool If the blog is connected.
+	 *     [1] => 'has_connected_user'        bool If the blog has a connected user.
+	 *     [2] => 'master_user_option_is_set' bool If the master_user option is set.
+	 *     [3] => 'expected'                  bool The expected output of the call to is_site_connection.
 	 */
 	public static function data_provider_for_test_is_site_connection() {
 

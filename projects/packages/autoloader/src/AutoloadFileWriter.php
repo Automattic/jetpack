@@ -74,8 +74,8 @@ AUTOLOADER_COMMENT;
 	/**
 	 * Prepares an autoloader file to be written to the destination.
 	 *
-	 * @param String $filename a file to prepare.
-	 * @param String $suffix   Unique suffix used in the namespace.
+	 * @param string $filename a file to prepare.
+	 * @param string $suffix   Unique suffix used in the namespace.
 	 *
 	 * @return string
 	 */

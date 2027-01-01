@@ -519,7 +519,7 @@ class Jetpack_Subscriptions {
 	 *
 	 * @since 8.1
 	 *
-	 * @param String $input the input string to be validated.
+	 * @param string $input the input string to be validated.
 	 * @return string on|off
 	 */
 	public function social_notifications_subscribe_validate( $input ) {
@@ -936,7 +936,7 @@ class Jetpack_Subscriptions {
 		 *
 		 * @since 5.5.0
 		 *
-		 * @param NULL|WP_Error $result Result of form submission: NULL on success, WP_Error otherwise.
+		 * @param null|WP_Error $result Result of form submission: NULL on success, WP_Error otherwise.
 		 * @param array $post_ids An array of post IDs that the user subscribed to, 0 means blog subscription.
 		 */
 		do_action( 'jetpack_subscriptions_comment_form_submission', $result, $post_ids );

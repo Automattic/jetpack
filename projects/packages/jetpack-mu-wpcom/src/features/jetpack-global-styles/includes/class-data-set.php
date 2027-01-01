@@ -65,7 +65,7 @@ class Data_Set {
 	 * whose value should be taken literally.
 	 *
 	 * @param array $meta Data point description.
-	 * @return boolean
+	 * @return bool
 	 */
 	private function is_data_point_literal( $meta ) {
 		return array_key_exists( 'type', $meta ) && 'literal' === $meta['type'];
@@ -76,7 +76,7 @@ class Data_Set {
 	 * whose value should be taken from an option.
 	 *
 	 * @param array $meta Data point description.
-	 * @return boolean
+	 * @return bool
 	 */
 	private function is_data_point_option( $meta ) {
 		return array_key_exists( 'type', $meta ) &&
@@ -89,7 +89,7 @@ class Data_Set {
 	 * that can be updated.
 	 *
 	 * @param array $meta Data point description.
-	 * @return boolean
+	 * @return bool
 	 */
 	private function is_data_point_updatable( $meta ) {
 		return $this->is_data_point_option( $meta ) &&
@@ -102,7 +102,7 @@ class Data_Set {
 	 * whose value should be taken from theme support.
 	 *
 	 * @param array $meta Data point description.
-	 * @return boolean
+	 * @return bool
 	 */
 	private function is_data_point_theme( $meta ) {
 		return array_key_exists( 'name', $meta ) &&

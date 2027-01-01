@@ -31,7 +31,7 @@ class Secrets {
 	 * default implementation of the secret callable, can be overridden using the
 	 * jetpack_connection_secret_generator filter.
 	 *
-	 * @return String $secret value.
+	 * @return string $secret value.
 	 */
 	private function secret_callable_method() {
 		$secret = wp_generate_password( 32, false );
@@ -50,9 +50,9 @@ class Secrets {
 	/**
 	 * Generates two secret tokens and the end of life timestamp for them.
 	 *
-	 * @param String       $action       The action name.
-	 * @param Integer|bool $user_id The user identifier. Defaults to `false`.
-	 * @param Integer      $exp          Expiration time in seconds.
+	 * @param string   $action       The action name.
+	 * @param int|bool $user_id The user identifier. Defaults to `false`.
+	 * @param int      $exp          Expiration time in seconds.
 	 */
 	public function generate( $action, $user_id = false, $exp = 600 ) {
 		if ( false === $user_id ) {
@@ -90,8 +90,8 @@ class Secrets {
 	/**
 	 * Returns two secret tokens and the end of life timestamp for them.
 	 *
-	 * @param String  $action  The action name.
-	 * @param Integer $user_id The user identifier.
+	 * @param string $action  The action name.
+	 * @param int    $user_id The user identifier.
 	 * @return string|array an array of secrets or an error string.
 	 * @phan-return string|array{secret_1:string,secret_2:string,exp:int}
 	 */
@@ -117,8 +117,8 @@ class Secrets {
 	/**
 	 * Deletes secret tokens in case they, for example, have expired.
 	 *
-	 * @param String  $action  The action name.
-	 * @param Integer $user_id The user identifier.
+	 * @param string $action  The action name.
+	 * @param int    $user_id The user identifier.
 	 */
 	public function delete( $action, $user_id ) {
 		$secret_name = 'jetpack_' . $action . '_' . $user_id;

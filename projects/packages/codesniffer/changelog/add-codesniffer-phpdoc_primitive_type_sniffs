@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Enforce consistent primitive types via PHPDoc`MediaWiki.Commenting.FunctionComment` and `MediaWiki.Commenting.PropertyDocumentation`.

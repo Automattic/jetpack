@@ -300,9 +300,9 @@ class Admin_Color_Schemes {
 	 *
 	 * To prevent this, we disable CSS concatenation for color schemes.
 
-	 * @param boolean $do_concat  Whether to concat the CSS file.
-	 * @param string  $handle     The file handle.
-	 * @return boolean
+	 * @param bool   $do_concat  Whether to concat the CSS file.
+	 * @param string $handle     The file handle.
+	 * @return bool
 	 */
 	public function disable_css_concat_for_color_schemes( $do_concat, $handle ) {
 		if ( $handle === 'colors' ) {

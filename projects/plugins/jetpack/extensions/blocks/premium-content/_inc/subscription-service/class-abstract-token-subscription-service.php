@@ -395,7 +395,7 @@ abstract class Abstract_Token_Subscription_Service implements Subscription_Servi
 	/**
 	 * Returns true if the current authenticated user is subscribed to the current site.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function is_current_user_subscribed() {
 		return $this->get_token_property( 'blog_sub' ) === 'active';

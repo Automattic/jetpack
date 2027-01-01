@@ -2526,8 +2526,8 @@ class Contact_Form_Plugin {
 	 * Check if a submission matches the comment disallowed list.
 	 * Attached to `jetpack_contact_form_in_comment_disallowed_list`.
 	 *
-	 * @param boolean $in_disallowed_list Whether the feedback is in the disallowed list.
-	 * @param array   $form The form array.
+	 * @param bool  $in_disallowed_list Whether the feedback is in the disallowed list.
+	 * @param array $form The form array.
 	 * @return bool Returns true if the form submission matches the disallowed list and false if it doesn't.
 	 */
 	public function is_in_disallowed_list( $in_disallowed_list, $form = array() ) {
@@ -4165,7 +4165,7 @@ class Contact_Form_Plugin {
 	 * @param int   $post_id The id of the post.
 	 * @param array $fields  An array containing the names of all the fields of the csv.
 	 *
-	 * @return String The csv row
+	 * @return array The csv row
 	 *
 	 * @deprecated This is no longer needed, as of the CSV export rewrite.
 	 */

@@ -183,9 +183,9 @@ abstract class Module {
 	 *
 	 * @access public
 	 *
-	 * @param array   $config               Full sync configuration for this sync module.
-	 * @param int     $max_items_to_enqueue Maximum number of items to enqueue.
-	 * @param boolean $state                True if full sync has finished enqueueing this module, false otherwise.
+	 * @param array $config               Full sync configuration for this sync module.
+	 * @param int   $max_items_to_enqueue Maximum number of items to enqueue.
+	 * @param bool  $state                True if full sync has finished enqueueing this module, false otherwise.
 	 * @return array  Number of actions enqueued, and next module state.
 	 */
 	public function enqueue_full_sync_actions( $config, $max_items_to_enqueue, $state ) {
@@ -276,7 +276,7 @@ abstract class Module {
 	 * @param array  $sums_to_check Array of checksums.
 	 * @param string $name          Name of the checksum.
 	 * @param int    $new_sum       Checksum to compare against.
-	 * @return boolean Whether the checksum is valid.
+	 * @return bool Whether the checksum is valid.
 	 */
 	protected function still_valid_checksum( $sums_to_check, $name, $new_sum ) {
 		if ( isset( $sums_to_check[ $name ] ) && $sums_to_check[ $name ] === $new_sum ) {
@@ -291,12 +291,12 @@ abstract class Module {
 	 *
 	 * @access protected
 	 *
-	 * @param string  $action_name          Name of the action.
-	 * @param string  $table_name           Name of the database table.
-	 * @param string  $id_field             Name of the ID field in the database.
-	 * @param string  $where_sql            The SQL WHERE clause to filter to the desired items.
-	 * @param int     $max_items_to_enqueue Maximum number of items to enqueue in the same time.
-	 * @param boolean $state                Whether enqueueing has finished.
+	 * @param string $action_name          Name of the action.
+	 * @param string $table_name           Name of the database table.
+	 * @param string $id_field             Name of the ID field in the database.
+	 * @param string $where_sql            The SQL WHERE clause to filter to the desired items.
+	 * @param int    $max_items_to_enqueue Maximum number of items to enqueue in the same time.
+	 * @param bool   $state                Whether enqueueing has finished.
 	 * @return array Array, containing the number of chunks and TRUE, indicating enqueueing has finished.
 	 */
 	protected function enqueue_all_ids_as_action( $action_name, $table_name, $id_field, $where_sql, $max_items_to_enqueue, $state ) {

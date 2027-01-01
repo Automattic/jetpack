@@ -51,7 +51,7 @@ const ALLOWED_PLAYER_SETTINGS = array(
  * @param string $url1  - First url used in comparison.
  * @param string $url2  - Second url used in comparison.
  *
- * @return boolean
+ * @return bool
  */
 function is_same_resource( $url1, $url2 ) {
 	$url1_parsed = wp_parse_url( $url1 );

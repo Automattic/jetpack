@@ -138,7 +138,7 @@ class Jetpack_Monitor {
 	 *
 	 * @param bool $die_on_error Whether to issue a wp_die when an error occurs or return a WP_Error object.
 	 *
-	 * @return boolean|WP_Error
+	 * @return bool|WP_Error
 	 */
 	public static function user_receives_notifications( $die_on_error = true ) {
 		$result = Monitor::user_receives_notifications();

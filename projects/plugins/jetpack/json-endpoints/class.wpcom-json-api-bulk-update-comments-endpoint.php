@@ -126,7 +126,7 @@ class WPCOM_JSON_API_Bulk_Update_Comments_Endpoint extends WPCOM_JSON_API_Endpoi
 	 *
 	 * @param string $status - status of passed comment.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function validate_status_param( $status ) {
 		return in_array( $status, array( 'approved', 'unapproved', 'pending', 'spam', 'trash' ), true );
@@ -137,7 +137,7 @@ class WPCOM_JSON_API_Bulk_Update_Comments_Endpoint extends WPCOM_JSON_API_Endpoi
 	 *
 	 * @param string $empty_status - empty_status of comment.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function validate_empty_status_param( $empty_status ) {
 		return in_array( $empty_status, array( 'spam', 'trash' ), true );

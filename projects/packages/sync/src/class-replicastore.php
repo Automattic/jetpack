@@ -1221,7 +1221,7 @@ class Replicastore implements Replicastore_Interface {
 	 *
 	 * @access public
 	 *
-	 * @param boolean $perform_text_conversion If text fields should be latin1 converted.
+	 * @param bool $perform_text_conversion If text fields should be latin1 converted.
 	 *
 	 * @return array Checksums.
 	 */

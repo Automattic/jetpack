@@ -207,7 +207,7 @@ class Jetpack_Gutenberg {
 	 *
 	 * @since 8.3.0
 	 *
-	 * @return boolean True if the version of gutenberg required by the block or plugin is available.
+	 * @return bool True if the version of gutenberg required by the block or plugin is available.
 	 */
 	public static function is_gutenberg_version_available( $version_requirements, $slug ) {
 		global $wp_version;
@@ -282,7 +282,7 @@ class Jetpack_Gutenberg {
 	 * @param array $a An array.
 	 * @param array $b Another array.
 	 *
-	 * @return boolean True if $a and $b share at least one item
+	 * @return bool True if $a and $b share at least one item
 	 */
 	protected static function share_items( $a, $b ) {
 		return array_intersect( $a, $b ) !== array();
@@ -319,7 +319,7 @@ class Jetpack_Gutenberg {
 				 *
 				 * @since 7.7.0
 				 *
-				 * @param boolean
+				 * @param bool
 				 */
 				! apply_filters( 'jetpack_block_editor_enable_upgrade_nudge', false )
 				/** This filter is documented in _inc/lib/admin-pages/class.jetpack-react-page.php */
@@ -1476,7 +1476,7 @@ class Jetpack_Gutenberg {
 		* @since 6.9.0
 		* @deprecated 11.8.0 Use jetpack_blocks_variation filter instead.
 		*
-		* @param boolean
+		* @param bool
 		*/
 		$is_beta = apply_filters_deprecated(
 			'jetpack_load_beta_blocks',
@@ -1506,7 +1506,7 @@ class Jetpack_Gutenberg {
 		* @since 6.9.0
 		* @deprecated 11.8.0 Use jetpack_blocks_variation filter instead.
 		*
-		* @param boolean
+		* @param bool
 		*/
 		$is_experimental = apply_filters_deprecated(
 			'jetpack_load_experimental_blocks',

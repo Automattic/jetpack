@@ -256,7 +256,7 @@ function get_dont_email_post_to_subs_default( $value, $object_id, $meta_key, $si
 /**
  * Returns true when in a WP.com environment.
  *
- * @return boolean
+ * @return bool
  */
 function is_wpcom() {
 	return defined( 'IS_WPCOM' ) && IS_WPCOM;
@@ -518,7 +518,7 @@ function get_subscriber_count( $include_social_followers ) {
  * @param array  $attributes Array containing the block attributes.
  * @param string $key        Block attribute key.
  *
- * @return boolean
+ * @return bool
  */
 function has_attribute( $attributes, $key ) {
 	return isset( $attributes[ $key ] ) && $attributes[ $key ] !== 'undefined';
@@ -1805,7 +1805,7 @@ function get_submit_button_text( $data ) {
 /**
  * Returns true if there are no more tiers to upgrade to.
  *
- * @return boolean
+ * @return bool
  */
 function is_top_subscription() {
 	if ( ! Jetpack_Memberships::is_current_user_subscribed() ) {

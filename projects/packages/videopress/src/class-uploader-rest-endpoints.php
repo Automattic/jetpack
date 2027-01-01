@@ -80,7 +80,7 @@ class Uploader_Rest_Endpoints {
 	 * private/draft video attachment by id (IDOR).
 	 *
 	 * @param \WP_REST_Request $request The request object.
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function permissions_callback( $request ) {
 		if ( ! current_user_can( 'upload_files' ) ) {
@@ -96,8 +96,8 @@ class Uploader_Rest_Endpoints {
 	 * This remains available to existing callers, but must not be registered as
 	 * the REST argument validator because those run before route authorization.
 	 *
-	 * @param integer|string $value The attachment ID passed as an argument to the endpoint.
-	 * @return boolean|WP_Error
+	 * @param int|string $value The attachment ID passed as an argument to the endpoint.
+	 * @return bool|WP_Error
 	 */
 	public static function validate_attachment_id( $value ) {
 		return Uploader::is_valid_attachment_id( $value );

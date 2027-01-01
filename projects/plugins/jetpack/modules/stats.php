@@ -1442,7 +1442,7 @@ function filter_stats_array_add_jp_version( $kvs ) {
  * Convert stats array to object after sanity checking the array is valid.
  *
  * @param  array $stats_array The stats array.
- * @return WP_Error|Object|null
+ * @return WP_Error|object|null
  */
 function convert_stats_array_to_object( $stats_array ) {
 	_deprecated_function( __FUNCTION__, 'jetpack-13.2', 'Automattic\Jetpack\Stats\WPCOM_Stats->convert_stats_array_to_object' );

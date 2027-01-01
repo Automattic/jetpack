@@ -364,7 +364,7 @@ class WPCom_Markdown {
 	/**
 	 * Is Mardown conversion for posts enabled?
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function is_posting_enabled() {
 		return (bool) Jetpack_Options::get_option_and_ensure_autoload( self::POST_OPTION, '' );
@@ -373,7 +373,7 @@ class WPCom_Markdown {
 	/**
 	 * Is Markdown conversion for comments enabled?
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function is_commenting_enabled() {
 		return (bool) Jetpack_Options::get_option_and_ensure_autoload( self::COMMENT_OPTION, '' );
@@ -383,10 +383,10 @@ class WPCom_Markdown {
 	 * Check if a $post_id has Markdown enabled
 	 *
 	 * @param  int $post_id A post ID.
-	 * @return boolean
+	 * @return bool
 	 */
 	public function is_markdown( $post_id ) {
-		return get_metadata( 'post', $post_id, self::IS_MD_META, true );
+		return (bool) get_metadata( 'post', $post_id, self::IS_MD_META, true );
 	}
 
 	/**

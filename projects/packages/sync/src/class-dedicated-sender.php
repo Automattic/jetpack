@@ -72,7 +72,7 @@ class Dedicated_Sender {
 	 *
 	 * @access public
 	 *
-	 * @return boolean True if this is a 'jetpack/v4/sync/spawn-sync', false otherwise.
+	 * @return bool True if this is a 'jetpack/v4/sync/spawn-sync', false otherwise.
 	 */
 	public static function is_dedicated_sync_request() {
 		/**
@@ -118,7 +118,7 @@ class Dedicated_Sender {
 	 *
 	 * @param \Automattic\Jetpack\Sync\Queue $queue Queue object.
 	 *
-	 * @return boolean|WP_Error True if spawned, WP_Error otherwise.
+	 * @return bool|WP_Error True if spawned, WP_Error otherwise.
 	 */
 	public static function spawn_sync( $queue ) {
 		if ( ! Settings::is_dedicated_sync_enabled() ) {

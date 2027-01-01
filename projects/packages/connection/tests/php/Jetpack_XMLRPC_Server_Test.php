@@ -17,7 +17,7 @@ class Jetpack_XMLRPC_Server_Test extends BaseTestCase {
 	/**
 	 * The test user ID
 	 *
-	 * @var integer
+	 * @var int
 	 */
 	protected $xmlrpc_admin = 0;
 

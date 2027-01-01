@@ -326,8 +326,8 @@ class Tracking_Test extends TestCase {
 	/**
 	 * Tests the  Automattic\Jetpack\Tracking::should_enable_tracking() method.
 	 *
-	 * @param array   $inputs The test input values.
-	 * @param boolean $expected_output The expected output of Automattic\Jetpack\Tracking::should_enable_tracking().
+	 * @param array $inputs The test input values.
+	 * @param bool  $expected_output The expected output of Automattic\Jetpack\Tracking::should_enable_tracking().
 	 *
 	 * @dataProvider data_provider_test_should_enable_tracking
 	 */

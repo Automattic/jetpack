@@ -139,7 +139,7 @@ class Admin_Menu {
 	/**
 	 * Whether this class has been initialized
 	 *
-	 * @var boolean
+	 * @var bool
 	 */
 	private static $initialized = false;
 
@@ -216,7 +216,7 @@ class Admin_Menu {
 	 *
 	 * Separate from $initialized, which also builds the Jetpack menu.
 	 *
-	 * @var boolean
+	 * @var bool
 	 */
 	private static $top_level_initialized = false;
 

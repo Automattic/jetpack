@@ -34,7 +34,7 @@ abstract class Jetpack_Core_API_XMLRPC_Consumer_Endpoint {
 	 *
 	 * @since 4.3.0
 	 *
-	 * @return Boolean $is_public
+	 * @return bool $is_public
 	 */
 	protected function is_site_public() {
 		if ( $this->xmlrpc->query( 'jetpack.isSitePubliclyAccessible', home_url() ) ) {

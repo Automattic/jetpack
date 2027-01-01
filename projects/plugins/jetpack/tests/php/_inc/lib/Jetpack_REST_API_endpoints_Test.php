@@ -165,7 +165,7 @@ class Jetpack_REST_API_endpoints_Test extends WP_UnitTestCase {
 	 *
 	 * @since 4.4.0
 	 *
-	 * @param integer          $status
+	 * @param int              $status
 	 * @param WP_REST_Response $response
 	 */
 	protected function assertResponseStatus( $status, $response ) {

@@ -247,7 +247,7 @@ class Jetpack_WPCOM_Block_Editor {
 	 *
 	 * @param string $nonce Nonce that was used in the form to verify.
 	 * @param string $action Should give context to what is taking place and be the same when nonce was created.
-	 * @return boolean|WP_Error Whether the nonce is valid.
+	 * @return bool|WP_Error Whether the nonce is valid.
 	 */
 	public function verify_frame_nonce( $nonce, $action ) {
 		if ( empty( $nonce ) ) {
@@ -464,7 +464,7 @@ class Jetpack_WPCOM_Block_Editor {
 	/**
 	 * Determines if the current $post contains a justified paragraph block.
 	 *
-	 * @return boolean true if justified paragraph is found, false otherwise.
+	 * @return bool true if justified paragraph is found, false otherwise.
 	 */
 	public function has_justified_block() {
 		global $post;

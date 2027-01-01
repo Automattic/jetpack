@@ -171,9 +171,9 @@ class Simple_Payments {
 	/**
 	 * Add an inline script for setting up the PayPal checkout button.
 	 *
-	 * @param string  $id Product ID.
-	 * @param string  $dom_id ID of the DOM element with the purchase message.
-	 * @param boolean $is_multiple Whether multiple items of the same product can be purchased.
+	 * @param string $id Product ID.
+	 * @param string $dom_id ID of the DOM element with the purchase message.
+	 * @param bool   $is_multiple Whether multiple items of the same product can be purchased.
 	 */
 	public function setup_paypal_checkout_button( $id, $dom_id, $is_multiple ) {
 		wp_add_inline_script(
@@ -301,8 +301,8 @@ class Simple_Payments {
 	/**
 	 * Get the HTML output to use as PayPal purchase box.
 	 *
-	 * @param string  $dom_id ID of the DOM element with the purchase message.
-	 * @param boolean $is_multiple Whether multiple items of the same product can be purchased.
+	 * @param string $dom_id ID of the DOM element with the purchase message.
+	 * @param bool   $is_multiple Whether multiple items of the same product can be purchased.
 	 *
 	 * @return string
 	 */
@@ -777,7 +777,7 @@ class Simple_Payments {
 	 *
 	 * @param array $attrs Key-value array of attributes.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	private function validate_paypal_email( $attrs ) {
 		if ( empty( $attrs['email'] ) ) {

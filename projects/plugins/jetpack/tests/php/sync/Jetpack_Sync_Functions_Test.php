@@ -1408,7 +1408,7 @@ class Jetpack_Sync_Functions_Test extends Jetpack_Sync_TestBase {
 		/**
 		 * Stub is_wpe for testing function exists
 		 *
-		 * @return boolean
+		 * @return bool
 		 */
 		function is_wpe() { // phpcs:ignore Squiz.PHP.InnerFunctions.NotAllowed
 			return true;

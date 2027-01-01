@@ -395,9 +395,9 @@ class REST_Controller {
 	/**
 	 * Validate $module_active and $instant_search_enabled. Returns an WP_Error instance if invalid.
 	 *
-	 * @param boolean     $module_active - Module status.
-	 * @param boolean     $instant_search_enabled - Instant Search status.
-	 * @param boolean     $swap_classic_to_inline_search - New inline search status.
+	 * @param bool        $module_active - Module status.
+	 * @param bool        $instant_search_enabled - Instant Search status.
+	 * @param bool        $swap_classic_to_inline_search - New inline search status.
 	 * @param string|null $experience - Experience value.
 	 * @param bool|null   $reader_chat - Reader Chat status.
 	 * @param bool|null   $ai_answers_enabled - Whether Jetpack Search AI answers is enabled.

@@ -28,7 +28,7 @@ class Utils {
 	 *                 - env: (array|null) The environment variables or null to use the same environment as the current PHP process.
 	 *                 - input: (mixed|null) The input as stream resource, scalar or \Traversable, or null for no input.
 	 *                 - timeout: (float|null) The timeout in seconds or null to disable. Default 60.
-	 *                 - mustRun: (boolean) If set true, an exception will be thrown if the command fails. Default false.
+	 *                 - mustRun: (bool) If set true, an exception will be thrown if the command fails. Default false.
 	 * @return Process The process, which has already been run.
 	 */
 	public static function runCommand( array $command, OutputInterface $output, DebugFormatterHelper $formatter, array $options = array() ) {

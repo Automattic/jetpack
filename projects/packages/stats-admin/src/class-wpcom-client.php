@@ -26,11 +26,11 @@ class WPCOM_Client {
 	/**
 	 * Query the WordPress.com REST API using the blog token cached.
 	 *
-	 * @param String $path The API endpoint relative path.
-	 * @param String $version The API version.
+	 * @param string $path The API endpoint relative path.
+	 * @param string $version The API version.
 	 * @param array  $args Request arguments.
-	 * @param String $body Request body.
-	 * @param String $base_api_path (optional) the API base path override, defaults to 'rest'.
+	 * @param string $body Request body.
+	 * @param string $base_api_path (optional) the API base path override, defaults to 'rest'.
 	 * @param bool   $use_cache (optional) default to true.
 	 * @param string $cache_key (optional) default to null meaning the function auto generates cache key.
 	 * @return array|WP_Error $response Data.
@@ -64,11 +64,11 @@ class WPCOM_Client {
 	/**
 	 * Query the WordPress.com REST API using the blog token
 	 *
-	 * @param String $path The API endpoint relative path.
-	 * @param String $version The API version.
+	 * @param string $path The API endpoint relative path.
+	 * @param string $version The API version.
 	 * @param array  $args Request arguments.
-	 * @param String $body Request body.
-	 * @param String $base_api_path (optional) the API base path override, defaults to 'rest'.
+	 * @param string $body Request body.
+	 * @param string $base_api_path (optional) the API base path override, defaults to 'rest'.
 	 * @return array|WP_Error $response Data.
 	 */
 	public static function request_as_blog( $path, $version = '1.1', $args = array(), $body = null, $base_api_path = 'rest' ) {

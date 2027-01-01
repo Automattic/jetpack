@@ -28,7 +28,7 @@ class Story_Block_Test extends \WP_UnitTestCase {
 	 *
 	 * @access private
 	 *
-	 * @var boolean
+	 * @var bool
 	 */
 	private $was_registered = false;
 

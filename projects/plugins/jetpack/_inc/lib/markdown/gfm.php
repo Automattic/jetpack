@@ -23,14 +23,14 @@ class WPCom_GHF_Markdown_Parser extends MarkdownExtra_Parser {
 
 	/**
 	 * Use a [code] shortcode when encountering a fenced code block
-	 * @var boolean
+	 * @var bool
 	 */
 	public $use_code_shortcode = true;
 
 	/**
 	 * Preserve shortcodes, untouched by Markdown.
 	 * This requires use within a WordPress installation.
-	 * @var boolean
+	 * @var bool
 	 */
 	public $preserve_shortcodes = true;
 
@@ -42,14 +42,14 @@ class WPCom_GHF_Markdown_Parser extends MarkdownExtra_Parser {
 
 	/**
 	 * Preserve single-line <code> blocks.
-	 * @var boolean
+	 * @var bool
 	 */
 	public $preserve_inline_code_blocks = true;
 
 	/**
 	 * Strip paragraphs from the output. This is the right default for WordPress,
 	 * which generally wants to create its own paragraphs with `wpautop`
-	 * @var boolean
+	 * @var bool
 	 */
 	public $strip_paras = true;
 
@@ -72,7 +72,7 @@ class WPCom_GHF_Markdown_Parser extends MarkdownExtra_Parser {
 		 *
 		 * @since 4.4.0
 		 *
-		 * @param boolean $preserve_shortcodes Defaults to $this->preserve_shortcodes.
+		 * @param bool $preserve_shortcodes Defaults to $this->preserve_shortcodes.
 		 */
 		$this->preserve_shortcodes = apply_filters( 'jetpack_markdown_preserve_shortcodes', $this->preserve_shortcodes ) && function_exists( 'get_shortcode_regex' );
 		$this->preserve_latex      = function_exists( 'latex_markup' );

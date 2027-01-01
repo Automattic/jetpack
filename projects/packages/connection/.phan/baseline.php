@@ -9,10 +9,10 @@
  */
 return [
     // # Issue statistics:
-    // PhanTypeMismatchArgument : 55+ occurrences
+    // PhanTypeMismatchArgument : 50+ occurrences
     // PhanTypeMismatchReturn : 15+ occurrences
     // PhanTypeMismatchPropertyProbablyReal : 9 occurrences
-    // PhanTypeMismatchReturnProbablyReal : 8 occurrences
+    // PhanTypeMismatchReturnProbablyReal : 6 occurrences
     // PhanTypeArraySuspiciousNullable : 5 occurrences
     // PhanTypeMismatchArgumentProbablyReal : 4 occurrences
     // PhanTypeMismatchDefault : 4 occurrences
@@ -30,7 +30,6 @@ return [
         'legacy/class-jetpack-options.php' => ['PhanTypeMismatchArgumentNullable', 'PhanTypeMismatchArgumentProbablyReal'],
         'legacy/class-jetpack-tracks-client.php' => ['PhanNonClassMethodCall', 'PhanTypeMismatchArgument', 'PhanTypeMismatchPropertyProbablyReal'],
         'legacy/class-jetpack-xmlrpc-server.php' => ['PhanTypeMismatchDefault', 'PhanTypeMismatchReturn'],
-        'src/class-error-handler.php' => ['PhanTypeMismatchReturnProbablyReal'],
         'src/class-heartbeat.php' => ['PhanTypeMismatchPropertyDefault'],
         'src/class-manager.php' => ['PhanTypeMismatchArgument', 'PhanTypeMismatchDeclaredParamNullable', 'PhanTypeMismatchDefault', 'PhanTypeMismatchPropertyProbablyReal', 'PhanTypeMismatchReturn', 'PhanTypeMismatchReturnProbablyReal'],
         'src/class-partner.php' => ['PhanTypeMismatchPropertyProbablyReal'],

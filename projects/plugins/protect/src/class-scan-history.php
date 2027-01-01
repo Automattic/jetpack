@@ -58,7 +58,7 @@ class Scan_History {
 	/**
 	 * Checks if the current cached history is expired and should be renewed
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_cache_expired() {
 		$option_timestamp = get_option( static::OPTION_TIMESTAMP_NAME );
@@ -73,7 +73,7 @@ class Scan_History {
 	/**
 	 * Checks if we should consider the stored cache or bypass it
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function should_use_cache() {
 		return ! ( ( defined( 'JETPACK_PROTECT_DEV__BYPASS_CACHE' ) && JETPACK_PROTECT_DEV__BYPASS_CACHE ) );

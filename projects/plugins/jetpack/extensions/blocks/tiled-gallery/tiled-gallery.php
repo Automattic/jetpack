@@ -214,8 +214,8 @@ class Tiled_Gallery {
 	/**
 	 * Adds tabindex, role and aria-label markup for images that should be interactive (front-end only).
 	 *
-	 * @param integer $image_index Integer The current image index.
-	 * @param integer $number_images Integer The total number of images.
+	 * @param int $image_index Integer The current image index.
+	 * @param int $number_images Integer The total number of images.
 	 */
 	private static function interactive_markup( $image_index, $number_images ) {
 
@@ -247,7 +247,7 @@ class Tiled_Gallery {
 	 * attribute. The default (rectangular) will be omitted.
 	 *
 	 * @param array $attr Attributes key/value array.
-	 * @return boolean True if layout is squareish, otherwise false.
+	 * @return bool True if layout is squareish, otherwise false.
 	 */
 	private static function is_squareish_layout( $attr ) {
 		return isset( $attr['className'] )

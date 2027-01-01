@@ -327,7 +327,7 @@ class Jetpack_Sitemap_Builder { // phpcs:ignore Generic.Files.OneObjectStructure
 	 * @since 4.8.0
 	 *
 	 * @param string   $sitemap_type The type of the sitemap being generated.
-	 * @param callback $build_one    A callback which builds a single sitemap file.
+	 * @param callable $build_one    A callback which builds a single sitemap file.
 	 * @param array    $state        A sitemap state.
 	 */
 	private function build_next_sitemap_of_type( $sitemap_type, $build_one, $state ) {

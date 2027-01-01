@@ -43,7 +43,7 @@ class Publicize_Test extends WP_UnitTestCase {
 	 * Current test user id produced by factory method.
 	 *
 	 * @since 6.7.0
-	 * @var integer $user_id ID of current user.
+	 * @var int $user_id ID of current user.
 	 */
 	private $user_id;
 
@@ -53,7 +53,7 @@ class Publicize_Test extends WP_UnitTestCase {
 	 * Index in 'publicize_connections' test data of normal connection.
 	 *
 	 * @since 6.7.0
-	 * @var integer NORMAL_CONNECTION_INDEX index number of normal connection.
+	 * @var int NORMAL_CONNECTION_INDEX index number of normal connection.
 	 */
 	const NORMAL_CONNECTION_INDEX = 0;
 
@@ -61,7 +61,7 @@ class Publicize_Test extends WP_UnitTestCase {
 	 * Index in 'publicize_connections' test data of global connection.
 	 *
 	 * @since 6.7.0
-	 * @var integer GLOBAL_CONNECTION_INDEX index number of global connection.
+	 * @var int GLOBAL_CONNECTION_INDEX index number of global connection.
 	 */
 	const GLOBAL_CONNECTION_INDEX = 1;
 

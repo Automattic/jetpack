@@ -24,14 +24,14 @@ class Singular_Post_Provider extends Provider {
 	/**
 	 * Max number of posts to query.
 	 *
-	 * @var integer
+	 * @var int
 	 */
 	const MAX_URLS = 10;
 
 	/**
 	 * Minimum number of posts to have Critical CSS generated in order for the whole process to be successful.
 	 *
-	 * @var integer
+	 * @var int
 	 */
 	const MIN_SUCCESS_URLS = 5;
 

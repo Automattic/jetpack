@@ -36,7 +36,7 @@ class XMLRPC_Connector_Test extends TestCase {
 	/**
 	 * Timestamp of the signature
 	 *
-	 * @var integer
+	 * @var int
 	 */
 	public static $timestamp;
 

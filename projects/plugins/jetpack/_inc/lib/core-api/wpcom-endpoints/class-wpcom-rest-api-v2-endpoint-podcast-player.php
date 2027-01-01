@@ -91,7 +91,7 @@ class WPCOM_REST_API_V2_Endpoint_Podcast_Player extends WP_REST_Controller {
 	/**
 	 * Retrieves tracks quantity
 	 *
-	 * @return Integer number of tracks.
+	 * @return WP_REST_Response|WP_Error Response containing the number of tracks.
 	 * */
 	public function get_tracks_quantity() {
 		if ( ! class_exists( 'Jetpack_Podcast_Helper' ) ) {

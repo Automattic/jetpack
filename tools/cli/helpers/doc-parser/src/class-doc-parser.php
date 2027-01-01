@@ -78,9 +78,9 @@ class Doc_Parser {
 	/**
 	 * Generate a JSON file containing the PHPDoc markup, and save to filesystem.
 	 *
-	 * @param String $path a path to look for files in.
-	 * @param String $dest a path to place the result in.
-	 * @param String $output_file the name to use for the output file, optional.
+	 * @param string $path a path to look for files in.
+	 * @param string $dest a path to place the result in.
+	 * @param string $output_file the name to use for the output file, optional.
 	 */
 	public function generate( $path, $dest, $output_file = 'phpdoc.json' ) {
 
@@ -413,7 +413,7 @@ class Doc_Parser {
 	 * Pretty prints the name for the hook, taking an argument object as input.
 	 *
 	 * @param Node\Arg $argument the first argument to the apply_filter or do_action call.
-	 * @return false|String pretty printed argument name, or false in case this call has to be skipped.
+	 * @return false|string pretty printed argument name, or false in case this call has to be skipped.
 	 * @throws \UnexpectedValueException On an unexpected argument component.
 	 */
 	public function pretty_print_hook_name( Node\Arg $argument ): false|string {

@@ -119,7 +119,7 @@ class Full_Sync_Immediately extends Module {
 	 *
 	 * @access public
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function is_started() {
 		return (bool) $this->get_status()['started'];
@@ -183,7 +183,7 @@ class Full_Sync_Immediately extends Module {
 	 *
 	 * @access public
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function is_finished() {
 		return (bool) $this->get_status()['finished'];
@@ -228,7 +228,7 @@ class Full_Sync_Immediately extends Module {
 	 *
 	 * @access public
 	 *
-	 * @return boolean Full sync status.
+	 * @return bool Full sync status.
 	 */
 	public function set_status( $values ) {
 		return \Jetpack_Options::update_raw_option( self::STATUS_OPTION, $values );

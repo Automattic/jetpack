@@ -258,7 +258,7 @@ class Colors_Manager_Common {
 	/**
 	 * A helper function to pick an unspecified theme based on the current context.
 	 *
-	 * @param  ?boolean|string $theme A theme that, if false, the function will specify.
+	 * @param  ?bool|string $theme A theme that, if false, the function will specify.
 	 * @return string         The theme.
 	 */
 	protected static function pick_theme( $theme = false ) {
@@ -290,8 +290,8 @@ class Colors_Manager_Common {
 	/**
 	 * Does the theme have annotations? Will load them as well.
 	 *
-	 * @param  ?boolean|string $theme A theme or false.
-	 * @return boolean theme has annotations
+	 * @param  ?bool|string $theme A theme or false.
+	 * @return bool theme has annotations
 	 */
 	public static function has_annotations( $theme = false ) {
 		// if we're not gonna support it, avoid the filesys hit
@@ -315,7 +315,7 @@ class Colors_Manager_Common {
 	/**
 	 * Do we have colors to work with?
 	 *
-	 * @return boolean active state
+	 * @return bool active state
 	 */
 	public static function theme_has_set_colors() {
 		$opts = get_theme_mod( 'colors_manager', array( 'colors' => false ) );
@@ -332,8 +332,8 @@ class Colors_Manager_Common {
 	/**
 	 * Will the theme never support Custom Colors?
 	 *
-	 * @param  boolean|string $theme Optional theme slug. Uses current theme by default.
-	 * @return boolean
+	 * @param  bool|string $theme Optional theme slug. Uses current theme by default.
+	 * @return bool
 	 */
 	public static function will_never_support( $theme = false ) {
 		$theme = self::pick_theme( $theme );
@@ -779,7 +779,7 @@ class Colors_Manager_Common {
 	 *
 	 * @param string $a color A.
 	 * @param string $b color B.
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_same_color( $a, $b ) {
 		$a = trim( strtolower( $a ), ' #' );
@@ -791,7 +791,7 @@ class Colors_Manager_Common {
 	 * Are we on the default pallette?
 	 *
 	 * @param array $colors tested colors.
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_default_palette( $colors ) {
 		// a saved palette may have more colors than the default palette. So,
@@ -811,7 +811,7 @@ class Colors_Manager_Common {
 	 * Are we on the featured pallette?
 	 *
 	 * @param array $colors tested colors.
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_featured_palette( $colors ) {
 
@@ -1575,7 +1575,7 @@ class Colors_Manager_Common {
 	/**
 	 * Get extra CSS.
 	 *
-	 * @param boolean $only_callback no processing, just callback.
+	 * @param bool $only_callback no processing, just callback.
 	 */
 	public static function get_extra_css( $only_callback = false ) {
 		$css      = '';
@@ -1658,8 +1658,8 @@ class Colors_Manager_Common {
 	/**
 	 * Loads theme annotations, and filter them if loaded.
 	 *
-	 * @param  boolean $theme Which theme to check for annotations on. Defaults to current theme.
-	 * @return boolean Theme has annotations.
+	 * @param  bool $theme Which theme to check for annotations on. Defaults to current theme.
+	 * @return bool Theme has annotations.
 	 */
 	protected static function load_annotations( $theme = false ) {
 		$theme_name       = 'pub/' . self::pick_theme( $theme );

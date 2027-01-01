@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * [
  *   { # Availability Object. See schema for more detail.
- *     available:          (boolean) Whether the extension is available
+ *     available:          (bool) Whether the extension is available
  *     unavailable_reason: (string)  Reason for the extension not being available
  *   },
  *   ...
@@ -81,7 +81,7 @@ class WPCOM_REST_API_V2_Endpoint_Gutenberg_Available_Extensions extends WP_REST_
 	/**
 	 * Ensure the user has proper permissions
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function get_items_permission_check() {
 		return current_user_can( 'edit_posts' );

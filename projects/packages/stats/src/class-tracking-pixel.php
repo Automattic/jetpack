@@ -541,7 +541,7 @@ if ( document.readyState === "loading" ) {
 		 *
 		 * @since 6.2.0
 		 *
-		 * @param boolean $is_amp_request Is this request supposed to return valid AMP content?
+		 * @param bool $is_amp_request Is this request supposed to return valid AMP content?
 		 */
 		return apply_filters( 'jetpack_is_amp_request', $is_amp_request );
 	}

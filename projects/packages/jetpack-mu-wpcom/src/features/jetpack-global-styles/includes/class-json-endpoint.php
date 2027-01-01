@@ -58,7 +58,7 @@ class JSON_Endpoint extends \WP_REST_Controller {
 	/**
 	 * Callback to determine whether the request can proceed.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function permission_callback() {
 		return call_user_func( $this->permission_cb );
@@ -97,7 +97,7 @@ class JSON_Endpoint extends \WP_REST_Controller {
 	/**
 	 * Process the incoming request to get data.
 	 *
-	 * @return Array
+	 * @return array
 	 */
 	public function get_data() {
 		return $this->data_set->get_data();
@@ -107,7 +107,7 @@ class JSON_Endpoint extends \WP_REST_Controller {
 	 * Process the incoming request to update data.
 	 *
 	 * @param \WP_REST_Request $request Incoming request.
-	 * @return Boolean False if data hasn't changed or update failed, true otherwise.
+	 * @return bool False if data hasn't changed or update failed, true otherwise.
 	 */
 	public function update_data( \WP_REST_Request $request ) {
 		$incoming_data = $request->get_json_params();

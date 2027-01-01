@@ -447,7 +447,7 @@ function wpcom_launchpad_add_active_task_listeners() {
 /**
  * Determines whether or not design selected task is enabled
  *
- * @return boolean True if design selected task is enabled
+ * @return bool True if design selected task is enabled
  */
 function wpcom_can_update_design_selected_task() {
 	$site_intent = get_option( 'site_intent' );

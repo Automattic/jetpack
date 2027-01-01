@@ -544,7 +544,7 @@ CSS;
 	 * is not set, however this may not be true, as in the case of logout
 	 * where $_GET[loggedout] is instead set
 	 *
-	 * @return boolean
+	 * @return bool
 	 **/
 	private function wants_to_login() {
 		$wants_to_login = false;
@@ -1415,8 +1415,8 @@ CSS;
 	/**
 	 * Builds the "Login to WordPress.com" button that is displayed on the login page as well as user profile page.
 	 *
-	 * @param  array   $args       An array of arguments to add to the SSO URL.
-	 * @param  boolean $is_primary If the button have the `button-primary` class.
+	 * @param  array $args       An array of arguments to add to the SSO URL.
+	 * @param  bool  $is_primary If the button have the `button-primary` class.
 	 * @return string              Returns the HTML markup for the button.
 	 */
 	public function build_sso_button( $args = array(), $is_primary = false ) {
@@ -1457,8 +1457,8 @@ CSS;
 	/**
 	 * Retrieves a WordPress.com SSO URL with appropriate query parameters or dies.
 	 *
-	 * @param  boolean $reauth  If the user be forced to reauthenticate on WordPress.com.
-	 * @param  array   $args    Optional query parameters.
+	 * @param  bool  $reauth  If the user be forced to reauthenticate on WordPress.com.
+	 * @param  array $args    Optional query parameters.
 	 * @return string            The WordPress.com SSO URL.
 	 */
 	public function get_sso_url_or_die( $reauth = false, $args = array() ) {
@@ -1781,18 +1781,18 @@ CSS;
 	 * Determines if a local user is connected to WordPress.com
 	 *
 	 * @since jetpack-2.8
-	 * @param integer $user_id - Local user id.
-	 * @return boolean
+	 * @param int $user_id - Local user id.
+	 * @return bool
 	 **/
 	public function is_user_connected( $user_id ) {
-		return $this->get_user_data( $user_id );
+		return (bool) $this->get_user_data( $user_id );
 	}
 
 	/**
 	 * Retrieves a user's WordPress.com data
 	 *
 	 * @since jetpack-2.8
-	 * @param integer $user_id - Local user id.
+	 * @param int $user_id - Local user id.
 	 * @return mixed null or stdClass
 	 **/
 	public function get_user_data( $user_id ) {

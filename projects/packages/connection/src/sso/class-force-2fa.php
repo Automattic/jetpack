@@ -146,7 +146,7 @@ class Force_2FA {
 	/**
 	 * Specifically set the two step filter for Jetpack SSO.
 	 *
-	 * @param Object $user_data The user data from WordPress.com.
+	 * @param object $user_data The user data from WordPress.com.
 	 *
 	 * @return void
 	 */

@@ -11,8 +11,8 @@ class Version_Selector {
 	 * package versions ('9999999-dev' or versions that start with 'dev-') are favored
 	 * when the JETPACK_AUTOLOAD_DEV constant is set to true.
 	 *
-	 * @param String $selected_version The currently selected package version.
-	 * @param String $compare_version The package version that is being evaluated to
+	 * @param string $selected_version The currently selected package version.
+	 * @param string $compare_version The package version that is being evaluated to
 	 *                                determine if the version needs to be updated.
 	 *
 	 * @return bool Returns true if the selected package version should be updated,
@@ -47,7 +47,7 @@ class Version_Selector {
 	/**
 	 * Checks whether the given package version is a development version.
 	 *
-	 * @param String $version The package version.
+	 * @param string $version The package version.
 	 *
 	 * @return bool True if the version is a dev version, else false.
 	 */

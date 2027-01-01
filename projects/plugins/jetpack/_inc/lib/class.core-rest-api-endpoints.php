@@ -732,7 +732,7 @@ class Jetpack_Core_Json_Api_Endpoints {
 	/**
 	 * Delete the current purchase token.
 	 *
-	 * @return boolean|WP_Error Whether the token was deleted or WP_Error with error details.
+	 * @return bool|WP_Error Whether the token was deleted or WP_Error with error details.
 	 */
 	public static function delete_purchase_token() {
 		$blog_id = Jetpack_Options::get_option( 'id' );

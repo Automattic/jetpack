@@ -87,7 +87,7 @@ class Jetpack_XMLRPC_Methods {
 	/**
 	 * Disconnect this blog from the connected wordpress.com account
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function disconnect_blog() {
 
@@ -200,8 +200,8 @@ class Jetpack_XMLRPC_Methods {
 	/**
 	 * Runs Jetpack specific action in xmlrpc server events
 	 *
-	 * @param String  $action the action name, i.e., 'remote_authorize'.
-	 * @param String  $stage  the execution stage, can be 'begin', 'success', 'error', etc.
+	 * @param string  $action the action name, i.e., 'remote_authorize'.
+	 * @param string  $stage  the execution stage, can be 'begin', 'success', 'error', etc.
 	 * @param array   $parameters extra parameters from the event.
 	 * @param WP_User $user the acting user.
 	 * @return void

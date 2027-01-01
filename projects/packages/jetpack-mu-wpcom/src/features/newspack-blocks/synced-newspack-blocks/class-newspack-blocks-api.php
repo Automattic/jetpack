@@ -201,7 +201,7 @@ class Newspack_Blocks_API {
 	 * Pass whether there is a custom excerpt to the editor.
 	 *
 	 * @param array $object_info The object info.
-	 * @return boolean custom excerpt status.
+	 * @return bool custom excerpt status.
 	 */
 	public static function newspack_blocks_has_custom_excerpt( $object_info ) {
 		$post_has_custom_excerpt = has_excerpt( $object_info['id'] );
@@ -475,7 +475,7 @@ class Newspack_Blocks_API {
 	/**
 	 * Add title wildcard search to post lookup query.
 	 *
-	 * @param String   $where Where clause.
+	 * @param string   $where Where clause.
 	 * @param WP_Query $query The query.
 	 */
 	public static function add_post_title_wildcard_search( $where, $query ) {

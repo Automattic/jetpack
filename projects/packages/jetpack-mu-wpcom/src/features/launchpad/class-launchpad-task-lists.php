@@ -413,7 +413,7 @@ class Launchpad_Task_Lists {
 	 *
 	 * @param Task        $task_definition A task definition.
 	 * @param string|null $launchpad_context Optional. Screen in which launchpad is loading.
-	 * @return boolean True if task is visible, false if not.
+	 * @return bool True if task is visible, false if not.
 	 */
 	public function is_visible( $task_definition, $launchpad_context = null ) {
 		if ( empty( $task_definition ) ) {
@@ -588,7 +588,7 @@ class Launchpad_Task_Lists {
 	 * Checks if a string is a Stripe connection, valid admin URL, or absolute path.
 	 *
 	 * @param string $input The string to check.
-	 * @return boolean
+	 * @return bool
 	 */
 	private function is_valid_admin_url_or_absolute_path( $input ) {
 		// Allow Stripe connection URLs for `set_up_payments` task.
@@ -613,7 +613,7 @@ class Launchpad_Task_Lists {
 	 * Checks if a task is disabled
 	 *
 	 * @param Task $task Task definition.
-	 * @return boolean
+	 * @return bool
 	 */
 	public function is_task_disabled( $task ) {
 		return $this->load_value_from_callback( $task, 'is_disabled_callback', false );
@@ -623,7 +623,7 @@ class Launchpad_Task_Lists {
 	 * Checks if a task is complete, relying on task-defined callbacks if available
 	 *
 	 * @param Task $task Task definition.
-	 * @return boolean
+	 * @return bool
 	 */
 	public function is_task_complete( $task ) {
 		// First we calculate the value from our statuses option. This will get passed to the callback, if it exists.
@@ -651,7 +651,7 @@ class Launchpad_Task_Lists {
 	 * Checks if a task wight given ID is complete.
 	 *
 	 * @param string $task_id The task ID.
-	 * @return boolean
+	 * @return bool
 	 */
 	public function is_task_id_complete( $task_id ) {
 		$task = $this->get_task( $task_id );
@@ -774,7 +774,7 @@ class Launchpad_Task_Lists {
 	 * Checks if there are any active tasks.
 	 *
 	 * @param string|null $task_list_id Optional. Will default to `site_intent` option.
-	 * @return boolean True if there are active tasks, false if not.
+	 * @return bool True if there are active tasks, false if not.
 	 */
 	private function has_active_tasks( $task_list_id = null ) {
 		return ! empty( $this->get_active_tasks( $task_list_id ) );
@@ -925,7 +925,7 @@ class Launchpad_Task_Lists {
 	/**
 	 * Checks if Launchpad is enabled.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function is_fullscreen_launchpad_enabled() {
 		$launchpad_screen = get_option( 'launchpad_screen' );

@@ -37,7 +37,7 @@ class Core_Bg_Override {
 	 * Crude constructor. Sets up the actions for whether we're in a save override context
 	 * or the default display override context
 	 *
-	 * @param boolean $save_overrides Whether or not we're in "save override" context.
+	 * @param bool $save_overrides Whether or not we're in "save override" context.
 	 */
 	public function __construct( $save_overrides = false ) {
 		$this->mods = get_theme_mods();

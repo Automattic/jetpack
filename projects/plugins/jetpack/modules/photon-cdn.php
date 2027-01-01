@@ -168,8 +168,8 @@ class Jetpack_Photon_Static_Assets_CDN {
 	/**
 	 * Sets up CDN URLs for supported plugin assets.
 	 *
-	 * @param String $plugin_slug plugin slug string.
-	 * @param String $current_version plugin version string.
+	 * @param string $plugin_slug plugin slug string.
+	 * @param string $current_version plugin version string.
 	 * @return null|bool
 	 */
 	public static function cdnize_plugin_assets( $plugin_slug, $current_version ) {
@@ -311,8 +311,8 @@ class Jetpack_Photon_Static_Assets_CDN {
 	/**
 	 * Checks a path whether it is a JS or CSS file.
 	 *
-	 * @param String $path file path.
-	 * @return Boolean whether the file is a JS or CSS.
+	 * @param string $path file path.
+	 * @return bool whether the file is a JS or CSS.
 	 */
 	public static function is_js_or_css_file( $path ) {
 		return ( ! str_contains( $path, '?' ) ) && in_array( substr( $path, -3 ), array( 'css', '.js' ), true );
@@ -321,9 +321,9 @@ class Jetpack_Photon_Static_Assets_CDN {
 	/**
 	 * Checks whether the version string indicates a production version.
 	 *
-	 * @param String  $version the version string.
-	 * @param Boolean $include_beta_and_rc whether to count beta and RC versions as production.
-	 * @return Boolean
+	 * @param string $version the version string.
+	 * @param bool   $include_beta_and_rc whether to count beta and RC versions as production.
+	 * @return bool
 	 */
 	public static function is_public_version( $version, $include_beta_and_rc = false ) {
 		if ( preg_match( '/^\d+(\.\d+)+$/', $version ) ) {

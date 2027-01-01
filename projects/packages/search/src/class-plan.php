@@ -30,7 +30,7 @@ class Plan {
 	/**
 	 * Whether we have hooked the actions.
 	 *
-	 * @var boolean
+	 * @var bool
 	 */
 	protected static $update_plan_hook_initialized = false;
 

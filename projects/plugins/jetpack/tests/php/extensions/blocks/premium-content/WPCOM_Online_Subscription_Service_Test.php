@@ -29,14 +29,14 @@ class WPCOM_Online_Subscription_Service_Test extends WP_UnitTestCase {
 	/**
 	 * The logged-in user for the test, matched against Blog_Subscriber::$subscribers_by_email.
 	 *
-	 * @var integer
+	 * @var int
 	 */
 	private $user_id;
 
 	/**
 	 * The site being checked, matched against wpcom_subs_is_subscribed()'s blog_id arg.
 	 *
-	 * @var integer
+	 * @var int
 	 */
 	private $blog_id;
 
@@ -103,7 +103,7 @@ class WPCOM_Online_Subscription_Service_Test extends WP_UnitTestCase {
 	/**
 	 * Calls is_current_user_subscribed() on a fresh service instance.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	private function is_current_user_subscribed() {
 		return ( new WPCOM_Online_Subscription_Service() )->is_current_user_subscribed();

@@ -730,9 +730,9 @@ class Users extends Module {
 	 *
 	 * @access public
 	 *
-	 * @param array   $config               Full sync configuration for this sync module.
-	 * @param int     $max_items_to_enqueue Maximum number of items to enqueue.
-	 * @param boolean $state                True if full sync has finished enqueueing this module, false otherwise.
+	 * @param array $config               Full sync configuration for this sync module.
+	 * @param int   $max_items_to_enqueue Maximum number of items to enqueue.
+	 * @param bool  $state                True if full sync has finished enqueueing this module, false otherwise.
 	 * @return array Number of actions enqueued, and next module state.
 	 */
 	public function enqueue_full_sync_actions( $config, $max_items_to_enqueue, $state ) {
@@ -863,7 +863,7 @@ class Users extends Module {
 	 *
 	 * @todo Refactor the SQL query to call $wpdb->prepare() before execution.
 	 *
-	 * @return array|boolean IDs of users to initially sync, or false if tbe number of users exceed the maximum.
+	 * @return array|bool IDs of users to initially sync, or false if tbe number of users exceed the maximum.
 	 */
 	public function get_initial_sync_user_config() {
 		global $wpdb;
@@ -934,7 +934,7 @@ class Users extends Module {
 	 *
 	 * @access protected
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	protected function is_add_new_user_to_blog() {
 		return $this->is_function_in_backtrace( 'add_new_user_to_blog' );

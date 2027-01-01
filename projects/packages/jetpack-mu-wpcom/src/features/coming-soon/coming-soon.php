@@ -14,7 +14,7 @@ require_once __DIR__ . '/../../utils.php';
 /**
  * Determines whether the coming soon page should be shown.
  *
- * @return boolean
+ * @return bool
  */
 function should_show_coming_soon_page() {
 	if ( ! is_singular() && ! is_archive() && ! is_search() && ! is_front_page() && ! is_home() && ! is_404() ) {

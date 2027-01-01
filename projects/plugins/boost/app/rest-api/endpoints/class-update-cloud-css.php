@@ -16,12 +16,12 @@ use WP_REST_Server;
 
 /**
  * Handler for POST cloud-css/update. Expects the following body params:
- * - success: boolean - False if the whole Critical CSS job failed.
+ * - success: bool - False if the whole Critical CSS job failed.
  * - message: string containing an error message if success is false.
  * - providers: Object containing one result for each provider_key:
  *
  * Each provider key contains:
- * - success: boolean - False if this provider key failed.
+ * - success: bool - False if this provider key failed.
  * - data: Either a successful CSS block, or a CSS error.
  *
  * Each CSS block looks like:

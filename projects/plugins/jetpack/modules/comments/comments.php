@@ -343,7 +343,7 @@ HTML;
 		 *
 		 * @since  3.8.1
 		 *
-		 * @param boolean $return Should comments be enabled?
+		 * @param bool $return Should comments be enabled?
 		 */
 		if ( ! apply_filters( 'jetpack_comment_form_enabled_for_' . get_post_type(), true ) ) {
 			return;
@@ -860,7 +860,7 @@ HTML;
 	/**
 	 * Should show the subscription modal
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function should_show_subscription_modal() {
 

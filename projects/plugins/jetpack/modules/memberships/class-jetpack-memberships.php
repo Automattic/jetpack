@@ -131,7 +131,7 @@ class Jetpack_Memberships {
 	/**
 	 * Track recurring payments block registration.
 	 *
-	 * @var boolean True if block registration has been executed.
+	 * @var bool True if block registration has been executed.
 	 */
 	private static $has_registered_block = false;
 
@@ -524,7 +524,7 @@ class Jetpack_Memberships {
 	 *
 	 * @param WP_Block $block Recurring Payments block instance.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public function should_render_button_preview( $block ) {
 		$user_can_edit              = static::user_can_edit();
@@ -656,7 +656,7 @@ class Jetpack_Memberships {
 	 * Builds subscription URL for this membership using the current blog and
 	 * supplied plan IDs.
 	 *
-	 * @param integer $plan_id - Unique ID for the plan being subscribed to.
+	 * @param int $plan_id - Unique ID for the plan being subscribed to.
 	 * @return string
 	 */
 	public function get_subscription_url( $plan_id ) {
@@ -677,8 +677,8 @@ class Jetpack_Memberships {
 	/**
 	 * Renders a deprecated legacy version of the button HTML.
 	 *
-	 * @param array   $attrs - Array containing the Recurring Payment block attributes.
-	 * @param integer $plan_id - Unique plan ID the membership is for.
+	 * @param array $attrs - Array containing the Recurring Payment block attributes.
+	 * @param int   $plan_id - Unique plan ID the membership is for.
 	 *
 	 * @return string
 	 */
@@ -1381,7 +1381,7 @@ class Jetpack_Memberships {
 	/**
 	 * Returns if the current user is subscribed or not.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_current_user_subscribed() {
 		require_once JETPACK__PLUGIN_DIR . 'extensions/blocks/premium-content/_inc/subscription-service/include.php';

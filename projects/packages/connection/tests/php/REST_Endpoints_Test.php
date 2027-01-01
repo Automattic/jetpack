@@ -2221,8 +2221,8 @@ class REST_Endpoints_Test extends TestCase {
 	/**
 	 * Gets a mocked REST response from jetpack.register WPCOM endpoint
 	 *
-	 * @param boolean $allow_inplace_authorization the value of allow_inplace_authorization returned by the server.
-	 * @param string  $alternate_authorization_url the value of alternate_authorization_url returned by the server.
+	 * @param bool   $allow_inplace_authorization the value of allow_inplace_authorization returned by the server.
+	 * @param string $alternate_authorization_url the value of alternate_authorization_url returned by the server.
 	 * @return array
 	 */
 	private static function get_register_request_mock_response( $allow_inplace_authorization = false, $alternate_authorization_url = '' ) {

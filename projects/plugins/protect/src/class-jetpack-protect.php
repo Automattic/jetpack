@@ -508,11 +508,11 @@ class Jetpack_Protect {
 	/**
 	 * Check if the user has an available license that includes Jetpack Scan.
 	 *
-	 * @param boolean  $has_license  Whether a license was already found.
+	 * @param bool     $has_license  Whether a license was already found.
 	 * @param object[] $licenses     Unattached licenses belonging to the user.
 	 * @param string   $plugin_slug  Slug of the plugin that initiated the flow.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function jetpack_check_user_licenses( $has_license, $licenses, $plugin_slug ) {
 		if ( $plugin_slug !== JETPACK_PROTECT_SLUG || $has_license ) {
@@ -557,7 +557,7 @@ class Jetpack_Protect {
 	/**
 	 * Get WAF Upgrade Badge Timestamp
 	 *
-	 * @return integer The timestamp for the when the upgrade seen status was first set to true.
+	 * @return int The timestamp for the when the upgrade seen status was first set to true.
 	 */
 	public static function get_waf_upgrade_badge_timestamp() {
 		return (int) get_user_meta( get_current_user_id(), 'jetpack_protect_waf_upgrade_badge_timestamp', true );

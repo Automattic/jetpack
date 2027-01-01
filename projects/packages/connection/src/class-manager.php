@@ -73,7 +73,7 @@ class Manager {
 	/**
 	 * Verification data needs to be stored to properly verify everything.
 	 *
-	 * @var Object
+	 * @var object
 	 */
 	private $xmlrpc_verification = null;
 
@@ -2514,7 +2514,7 @@ class Manager {
 		 * @since-jetpack 7.7.0
 		 *
 		 * @param array $post_data request data.
-		 * @param Array $token_data token data.
+		 * @param array $token_data token data.
 		 */
 		$body = apply_filters(
 			'jetpack_register_request_body',
@@ -3233,8 +3233,8 @@ class Manager {
 	 *
 	 * @see Manager::disconnect_site()
 	 *
-	 * @param boolean $disconnect_wpcom Should disconnect_site_wpcom be called.
-	 * @param bool    $ignore_connected_plugins Delete the tokens even if there are other connected plugins.
+	 * @param bool $disconnect_wpcom Should disconnect_site_wpcom be called.
+	 * @param bool $ignore_connected_plugins Delete the tokens even if there are other connected plugins.
 	 * @return bool
 	 */
 	public function remove_connection( $disconnect_wpcom = true, $ignore_connected_plugins = false ) {
@@ -3874,8 +3874,8 @@ class Manager {
 	 * Disconnects from the Jetpack servers.
 	 * Forgets all connection details and tells the Jetpack servers to do the same.
 	 *
-	 * @param boolean $disconnect_wpcom Should disconnect_site_wpcom be called.
-	 * @param bool    $ignore_connected_plugins Delete the tokens even if there are other connected plugins.
+	 * @param bool $disconnect_wpcom Should disconnect_site_wpcom be called.
+	 * @param bool $ignore_connected_plugins Delete the tokens even if there are other connected plugins.
 	 */
 	public function disconnect_site( $disconnect_wpcom = true, $ignore_connected_plugins = true ) {
 		if ( ! $ignore_connected_plugins && null !== $this->plugin && ! $this->plugin->is_only() ) {

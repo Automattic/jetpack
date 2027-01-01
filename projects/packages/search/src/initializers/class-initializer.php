@@ -49,7 +49,7 @@ class Initializer {
 		 *
 		 * @since 0.11.2
 		 *
-		 * @param boolean $init_search_package Default value is true.
+		 * @param bool $init_search_package Default value is true.
 		 */
 		if ( ! apply_filters( 'jetpack_search_init_search_package', true ) ) {
 			/**
@@ -224,8 +224,8 @@ class Initializer {
 		 * Filter whether classic search should be enabled. By this stage, search module would be enabled already.
 		 *
 		 * @since 0.39.6
-		 * @param boolean initial value whether classic search is enabled.
-		 * @param boolean filtered result whether classic search is enabled.
+		 * @param bool initial value whether classic search is enabled.
+		 * @param bool filtered result whether classic search is enabled.
 		 */
 		if ( apply_filters( 'jetpack_search_classic_search_enabled', ! $is_instant_search_enabled ) ) {
 			// Enable the classic search experience.
@@ -251,7 +251,7 @@ class Initializer {
 		 *
 		 * @since 0.11.2
 		 *
-		 * @param boolean $init_instant_search Default value is true.
+		 * @param bool $init_instant_search Default value is true.
 		 */
 		if ( ! apply_filters( 'jetpack_search_init_instant_search', true ) ) {
 			return;
@@ -281,7 +281,7 @@ class Initializer {
 		 *
 		 * @since 0.11.2
 		 *
-		 * @param boolean $init_instant_search Default value is true.
+		 * @param bool $init_instant_search Default value is true.
 		 */
 		if ( ! apply_filters( 'jetpack_search_init_classic_search', true ) ) {
 			return;

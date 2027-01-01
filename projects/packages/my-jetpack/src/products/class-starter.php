@@ -122,7 +122,7 @@ class Starter extends Module_Product {
 	 * Activates the product by installing and activating its plugin
 	 *
 	 * @param bool|WP_Error $current_result Is the result of the top level activation actions. You probably won't do anything if it is an WP_Error.
-	 * @return boolean|\WP_Error
+	 * @return bool|\WP_Error
 	 */
 	public static function do_product_specific_activation( $current_result ) {
 
@@ -152,7 +152,7 @@ class Starter extends Module_Product {
 	 *
 	 * Jetpack Starter is a bundle and not a module. Activation takes place on WPCOM. So lets consider it active if jetpack is active and has the plan.
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function is_active() {
 		return static::is_jetpack_plugin_active() && static::has_required_plan();
@@ -161,7 +161,7 @@ class Starter extends Module_Product {
 	/**
 	 * Checks whether the current plan (or purchases) of the site already supports the product
 	 *
-	 * @return boolean
+	 * @return bool
 	 */
 	public static function has_required_plan() {
 		$purchases_data = Wpcom_Products::get_site_current_purchases();
@@ -194,7 +194,7 @@ class Starter extends Module_Product {
 	/**
 	 * Checks whether product is a bundle.
 	 *
-	 * @return boolean True
+	 * @return bool True
 	 */
 	public static function is_bundle_product() {
 		return true;
@@ -203,7 +203,7 @@ class Starter extends Module_Product {
 	/**
 	 * Return all the products it contains.
 	 *
-	 * @return Array Product slugs
+	 * @return array Product slugs
 	 */
 	public static function get_supported_products() {
 		return array( 'backup', 'anti-spam' );

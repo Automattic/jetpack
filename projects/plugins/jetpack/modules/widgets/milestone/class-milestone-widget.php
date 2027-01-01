@@ -25,7 +25,7 @@ class Milestone_Widget extends WP_Widget {
 	/**
 	 * Available time units sorted in descending order.
 	 *
-	 * @var Array
+	 * @var array
 	 */
 	protected $available_units = array(
 		'years',
@@ -471,9 +471,9 @@ class Milestone_Widget extends WP_Widget {
 	/**
 	 * Return the largest possible time unit that the difference will be displayed in.
 	 *
-	 * @param Integer $seconds the interval in seconds.
-	 * @param String  $maximum_unit the maximum unit that will be used. Optional.
-	 * @return String $calculated_unit
+	 * @param int    $seconds the interval in seconds.
+	 * @param string $maximum_unit the maximum unit that will be used. Optional.
+	 * @return string $calculated_unit
 	 */
 	protected function get_unit( $seconds, $maximum_unit = 'automatic' ) {
 		$unit = '';
