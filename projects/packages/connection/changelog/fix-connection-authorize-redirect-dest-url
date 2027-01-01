@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Authorize redirect: Ignore a destination URL that is not on the site or on a WordPress.com or Jetpack host, as the check before the redirect meant to.

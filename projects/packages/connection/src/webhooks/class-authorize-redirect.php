@@ -44,24 +44,12 @@ class Authorize_Redirect {
 	 */
 	public function handle() {
 
-		add_filter(
-			'allowed_redirect_hosts',
-			function ( $domains ) {
-				$domains[] = 'jetpack.com';
-				$domains[] = 'jetpack.wordpress.com';
-				$domains[] = 'wordpress.com';
-				// Calypso envs.
-				$domains[] = 'calypso.localhost';
-				$domains[] = 'wpcalypso.wordpress.com';
-				$domains[] = 'horizon.wordpress.com';
-				return array_unique( $domains );
-			}
-		);
+		add_filter( 'allowed_redirect_hosts', array( __CLASS__, 'add_allowed_redirect_hosts' ) );
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$dest_url = empty( $_GET['dest_url'] ) ? null : esc_url_raw( wp_unslash( $_GET['dest_url'] ) );
 
-		if ( ! $dest_url || ( 0 === stripos( $dest_url, 'https://jetpack.com/' ) && 0 === stripos( $dest_url, 'https://wordpress.com/' ) ) ) {
+		if ( ! $this->is_allowed_dest_url( $dest_url ) ) {
 			// The destination URL is missing or invalid, nothing to do here.
 			exit( 0 );
 		}
@@ -95,6 +83,36 @@ class Authorize_Redirect {
 
 		wp_safe_redirect( $this->build_authorize_url( add_query_arg( $redirect_args, admin_url( 'admin.php' ) ) ) );
 		exit( 0 );
+	}
+
+	/**
+	 * Add the WordPress.com and Jetpack hosts the handler may redirect to.
+	 *
+	 * @param string[] $domains The allowed redirect hosts.
+	 *
+	 * @return string[]
+	 */
+	public static function add_allowed_redirect_hosts( $domains ) {
+		$domains[] = 'jetpack.com';
+		$domains[] = 'jetpack.wordpress.com';
+		$domains[] = 'wordpress.com';
+		// Calypso envs.
+		$domains[] = 'calypso.localhost';
+		$domains[] = 'wpcalypso.wordpress.com';
+		$domains[] = 'horizon.wordpress.com';
+		return array_unique( $domains );
+	}
+
+	/**
+	 * Whether the destination URL is one the handler may redirect to: on the site itself or on one of
+	 * the hosts from add_allowed_redirect_hosts(), the same hosts wp_safe_redirect() allows below.
+	 *
+	 * @param string|null $dest_url The destination URL.
+	 *
+	 * @return bool
+	 */
+	private function is_allowed_dest_url( $dest_url ) {
+		return $dest_url && false !== wp_validate_redirect( $dest_url, false );
 	}
 
 	/**
