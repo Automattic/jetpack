@@ -155,6 +155,32 @@ export const ErrorRetryable: Story = {
 	...forceWooReportState( CUSTOMERS_REPORT_PATH, 'error-retryable' ),
 };
 
+export const ServedLocally: Story = {
+	render: renderRevenueByCustomerTypeWidget,
+	args: { withComparison: false },
+	tags: [ '!autodocs' ],
+	decorators: [ withWidgetCanvas ],
+	globals: { siteDataSource: 'local' },
+	play: Default.play,
+};
+
+export const ServedByWordPressCom: Story = {
+	render: renderRevenueByCustomerTypeWidget,
+	args: { withComparison: false },
+	tags: [ '!autodocs' ],
+	decorators: [ withWidgetCanvas ],
+	globals: { siteDataSource: 'wpcom' },
+	play: Default.play,
+};
+
+export const NeedsConnection: Story = {
+	render: renderRevenueByCustomerTypeWidget,
+	args: { withComparison: false },
+	tags: [ '!autodocs' ],
+	decorators: [ withWidgetCanvas ],
+	...forceWooReportState( CUSTOMERS_REPORT_PATH, 'needs-connection' ),
+};
+
 export const WidgetDashboardWithWidget: DashboardStory = {
 	tags: [ 'widget-dashboard' ],
 	render: args => <RevenueByCustomerTypeDashboardStory { ...args } />,

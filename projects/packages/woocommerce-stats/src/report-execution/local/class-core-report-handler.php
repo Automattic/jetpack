@@ -14,9 +14,8 @@ use WP_REST_Request;
 use WP_REST_Response;
 
 /**
- * Runs a core report route in-process as the current user, so core's own capability check applies,
- * and maps its totals and intervals, or the rows it lists, into `summary` and `data` rows. A subclass
- * names the route, the controller, the shape, the field map and any params a field needs.
+ * Runs a core report route in-process as the current user, so core's capability check applies, and maps
+ * its intervals, totals or rows into `summary` and `data`, from the route and fields a subclass names.
  *
  * @internal
  *
@@ -87,7 +86,7 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 	protected $field_params = array();
 
 	/**
-	 * `intervals` for a stats route's totals and intervals, or `rows` for a route that lists rows, such as products.
+	 * `intervals` for a stats route's totals and intervals, `totals` for its totals alone, or `rows` for a route that lists rows, such as products.
 	 *
 	 * @var string
 	 */
@@ -106,7 +105,7 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 	public function get_capability() {
 		return array(
 			'fields' => array_keys( $this->fields ),
-			'params' => array( 'from', 'to', $this->get_size_param(), 'date_type' ),
+			'params' => array_values( array_filter( array( 'from', 'to', $this->get_size_param(), 'date_type' ) ) ),
 		);
 	}
 
@@ -117,7 +116,7 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 	 */
 	public function supports( Report_Request $request ) {
 		$query = self::to_core_query( $request, $this->get_size_param() );
-		if ( is_wp_error( $query ) || 'rows' === $this->shape ) {
+		if ( is_wp_error( $query ) || 'intervals' !== $this->shape ) {
 			return is_wp_error( $query ) ? $query : true;
 		}
 
@@ -169,6 +168,9 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 		}
 		if ( 'rows' === $this->shape ) {
 			return $this->run_rows( $request, $query );
+		}
+		if ( 'totals' === $this->shape ) {
+			return $this->run_totals( $request, $query );
 		}
 
 		$summary = array();
@@ -271,12 +273,55 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 	}
 
 	/**
-	 * The param that sizes the answer: the interval of a stats route, or the most rows a list returns.
+	 * The totals of each run the requested fields need, merged into the summary, without rows.
 	 *
-	 * @return string `interval` or `limit`.
+	 * @param Report_Request $request The request.
+	 * @param array          $query   Query params, without the page.
+	 * @return array|WP_Error
+	 */
+	private function run_totals( Report_Request $request, array $query ) {
+		// The totals span the whole range whatever the buckets, so one yearly bucket keeps core's interval query small.
+		$query = array(
+			'interval' => 'year',
+			'per_page' => 1,
+			'page'     => 1,
+		) + $query;
+
+		$summary = array();
+		foreach ( $this->get_runs( $request->get_requested_fields() ) as $run ) {
+			$response = $this->core_request( $run['params'] + $query );
+			if ( is_wp_error( $response ) ) {
+				return $response;
+			}
+
+			$summary += self::map_fields( (array) ( self::to_array( $response->get_data() )['totals'] ?? array() ), $run['fields'] );
+		}
+
+		return array(
+			'data'    => array(
+				'summary' => $summary + array(
+					'date_start' => $query['after'],
+					'date_end'   => $query['before'],
+				),
+				'data'    => array(),
+			),
+			'status'  => 200,
+			'headers' => array(),
+		);
+	}
+
+	/**
+	 * The param that sizes the answer: the interval of a stats route, the most rows a list returns, or none for totals.
+	 *
+	 * @return string|null `interval`, `limit` or null.
 	 */
 	private function get_size_param() {
-		return 'rows' === $this->shape ? 'limit' : 'interval';
+		$params = array(
+			'intervals' => 'interval',
+			'rows'      => 'limit',
+		);
+
+		return $params[ $this->shape ] ?? null;
 	}
 
 	/**
@@ -343,12 +388,12 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 	 * The request's range, size and date type as core's params, the bounds as instants in the store's zone.
 	 *
 	 * @param Report_Request $request The request.
-	 * @param string         $size    `interval`, or `limit` for a list.
-	 * @return array|WP_Error `after`, `before`, the size and `date_type`, or a 400.
+	 * @param string|null    $size    `interval`, `limit` for a list, or null for totals.
+	 * @return array|WP_Error `after`, `before`, any size and `date_type`, or a 400.
 	 */
 	protected static function to_core_query( Report_Request $request, $size ) {
 		$params = $request->params;
-		foreach ( array( 'from', 'to', $size ) as $name ) {
+		foreach ( array_filter( array( 'from', 'to', $size ) ) as $name ) {
 			if ( ! isset( $params[ $name ] ) ) {
 				return new WP_Error(
 					'missing_parameter',
@@ -361,12 +406,18 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 
 		$date_type = $params['date_type'] ?? null;
 		$values    = array(
-			'from'      => self::to_bound( $params['from'], '00:00:00' ),
-			'to'        => self::to_bound( $params['to'], '23:59:59' ),
-			$size       => 'limit' === $size ? self::to_limit( $params['limit'] ) : ( in_array( $params['interval'], self::INTERVALS, true ) ? $params['interval'] : null ),
-			'date_type' => null === $date_type ? self::get_store_date_type() : ( is_string( $date_type ) ? self::DATE_TYPES[ $date_type ] ?? null : null ),
+			'from' => self::to_bound( $params['from'], '00:00:00' ),
+			'to'   => self::to_bound( $params['to'], '23:59:59' ),
 		);
-		$invalid   = array_search( null, $values, true );
+		if ( null !== $size ) {
+			$values[ $size ] = 'limit' === $size ? self::to_limit( $params['limit'] ) : ( in_array( $params['interval'], self::INTERVALS, true ) ? $params['interval'] : null );
+		}
+		$values['date_type'] = null === $date_type ? self::get_store_date_type() : ( is_string( $date_type ) ? self::DATE_TYPES[ $date_type ] ?? null : null );
+		$invalid             = array_search( null, $values, true );
+		// A range that ends before it starts reads as no orders; WordPress.com refuses it too.
+		if ( false === $invalid && $values['from'] > $values['to'] ) {
+			$invalid = 'to';
+		}
 		if ( false !== $invalid ) {
 			return new WP_Error(
 				'invalid_parameter',
@@ -376,12 +427,13 @@ abstract class Core_Report_Handler implements Report_Handler, Report_Capability,
 			);
 		}
 
-		return array(
-			'after'     => $values['from'],
-			'before'    => $values['to'],
-			$size       => $values[ $size ],
-			'date_type' => $values['date_type'],
+		$bounds = array(
+			'after'  => $values['from'],
+			'before' => $values['to'],
 		);
+		unset( $values['from'], $values['to'] );
+
+		return $bounds + $values;
 	}
 
 	/**

@@ -159,6 +159,40 @@ export const ErrorRetryable: Story = {
 	...forceWooReportState( CUSTOMERS_REPORT_PATH, 'error-retryable' ),
 };
 
+/** A free site reads local data first, and the bookings filter sends this split on to WordPress.com. */
+export const FreeSite: Story = {
+	render: renderBookingsRevenueByCustomerTypeWidget,
+	args: { withComparison: false },
+	tags: [ '!autodocs' ],
+	decorators: [ withWidgetCanvas ],
+	globals: { sitePlan: 'free' },
+	play: Default.play,
+};
+
+/** The store's own data can't apply the bookings filter, so a site set to local has no split to show. */
+export const StoreSetToLocal: Story = {
+	render: renderBookingsRevenueByCustomerTypeWidget,
+	args: { withComparison: false },
+	tags: [ '!autodocs' ],
+	decorators: [ withWidgetCanvas ],
+	globals: { siteDataSource: 'local' },
+	play: async ( { canvasElement } ) => {
+		const canvas = withinWidgetCanvas( canvasElement );
+
+		await expect(
+			await canvas.findByText( 'This data isn’t available for your store.' )
+		).toBeVisible();
+	},
+};
+
+export const NeedsConnection: Story = {
+	render: renderBookingsRevenueByCustomerTypeWidget,
+	args: { withComparison: false },
+	tags: [ '!autodocs' ],
+	decorators: [ withWidgetCanvas ],
+	...forceWooReportState( CUSTOMERS_REPORT_PATH, 'needs-connection' ),
+};
+
 export const WidgetDashboardWithWidget: DashboardStory = {
 	tags: [ 'widget-dashboard' ],
 	render: args => <BookingsRevenueByCustomerTypeDashboardStory { ...args } />,
