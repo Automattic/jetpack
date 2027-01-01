@@ -135,7 +135,8 @@ body.jetpack_page_jetpack-newsletter {
 	padding-inline-start: calc(16px + var(--wpds-dimension-gap-sm));
 }
 
+// Below this width the button wraps under the field instead of squeezing it.
 .newsletter-reply-to__email-input {
 	flex: 1;
-	min-inline-size: 0;
+	min-inline-size: min(100%, 16em);
 }

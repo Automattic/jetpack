@@ -363,6 +363,26 @@ describe( 'EmailReplyToSettingsSection', () => {
 		expect( sendReplyToConfirmation ).toHaveBeenCalledTimes( 1 );
 		expect( sendReplyToConfirmation ).toHaveBeenCalledWith( 'new@example.com' );
 		await act( () => ( sendReplyToConfirmation as jest.Mock ).mock.results[ 0 ].value );
+		// The notice doesn't change on a resend, so the snackbar is the only sign it worked.
+		expect( mockCreateNotice ).toHaveBeenCalledWith(
+			'success',
+			'Confirmation email sent to new@example.com.',
+			expect.objectContaining( { type: 'snackbar' } )
+		);
+	} );
+
+	// Without this, Enter in the field does nothing and keyboard users must tab to the button.
+	it( 'sends the confirmation when Enter is pressed in the field', async () => {
+		await mountSection( 'comment' );
+		( sendReplyToConfirmation as jest.Mock ).mockResolvedValue( makeStatus() );
+		fireEvent.click( screen.getByRole( 'radio', { name: CUSTOM_LABEL } ) );
+		const input = screen.getByRole( 'textbox', { name: 'Reply-to email address' } );
+		fireEvent.change( input, { target: { value: 'hello@example.com' } } );
+
+		fireEvent.keyDown( input, { key: 'Enter' } );
+
+		expect( sendReplyToConfirmation ).toHaveBeenCalledWith( 'hello@example.com' );
+		await act( () => ( sendReplyToConfirmation as jest.Mock ).mock.results[ 0 ].value );
 	} );
 
 	it( 'keeps a saved custom address visible with the flag off and no status', async () => {
@@ -446,7 +466,8 @@ describe( 'EmailReplyToSettingsSection', () => {
 			'custom',
 			makeStatus( {
 				reply_to: 'custom',
-				email: 'hello@gmail.com',
+				// The "+tag" must not end up in the suggested mailbox name.
+				email: 'hello+news@gmail.com',
 				nudge: 'mailbox',
 				nudge_domain: 'example.com',
 			} )
@@ -479,6 +500,10 @@ describe( 'EmailReplyToSettingsSection', () => {
 		fireEvent.click( screen.getByRole( 'button', { name: SEND_LABEL } ) );
 
 		await expect( screen.findByText( message ) ).resolves.toBeInTheDocument();
+		// Tied to the field, so a screen reader reads the error with it.
+		expect(
+			screen.getByRole( 'textbox', { name: 'Reply-to email address' } )
+		).toHaveAccessibleDescription( message );
 	} );
 
 	it.each( [
