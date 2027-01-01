@@ -165,6 +165,36 @@ class Jetpack_Mastodon_Modal {
 		.sd-mastodon-modal__submit button:hover {
 			background-color: #6364ff;
 		}
+
+		@media screen and (max-width: 459px) {
+
+			.sd-mastodon-modal {
+				margin: 0;
+			}
+
+			.sd-mastodon-modal__inner {
+				inline-size: 100%;
+			}
+
+			.sd-mastodon-modal__logo {
+				margin-block-start: 32px;
+			}
+
+			.sd-mastodon-modal__inner form {
+				margin-inline: auto;
+				padding-inline: 16px;
+			}
+
+			.sd-mastodon-modal__inner label {
+				font-size: inherit;
+			}
+
+			.sd-mastodon-modal__inner input,
+			.sd-mastodon-modal__submit button {
+				margin-inline: 0;
+				min-block-size: 44px;
+			}
+		}
 	</style>
 </head>
 <body class="sd-mastodon-modal">
