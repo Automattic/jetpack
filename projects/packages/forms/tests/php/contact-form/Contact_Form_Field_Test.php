@@ -317,6 +317,7 @@ class Contact_Form_Field_Test extends BaseTestCase {
 				'type'                   => 'consent',
 				'id'                     => 'test_consent',
 				'consenttype'            => 'implicit',
+				'required'               => '1',
 				'implicitconsentmessage' => 'By submitting this form, you agree to our terms.',
 			)
 		);
@@ -334,28 +335,78 @@ class Contact_Form_Field_Test extends BaseTestCase {
 		$context = json_decode( (string) $processor->get_attribute( 'data-wp-context' ), true );
 		$this->assertIsArray( $context );
 		$this->assertSame( 'Yes', $context['fieldValue'] );
+		$this->assertTrue( $processor->next_tag( 'INPUT' ) );
+		$this->assertNull( $processor->get_attribute( 'required' ) );
+		$this->assertNull( $processor->get_attribute( 'aria-required' ) );
+		$this->assertStringNotContainsString( 'grunion-label-required', $html );
 	}
 
 	/**
-	 * Test consent field renders as checkbox when consent type is explicit.
+	 * Explicit consent exposes the required state independently of the visible indicator.
+	 *
+	 * @dataProvider explicit_consent_provider
+	 *
+	 * @param bool        $required   Whether the checkbox must be checked.
+	 * @param array       $attributes Indicator settings.
+	 * @param string|null $indicator  Expected indicator text, or null when hidden.
 	 */
-	public function test_render_consent_field_explicit_type() {
-		$field = $this->get_new_field_instance(
-			array(
+	#[DataProvider( 'explicit_consent_provider' )]
+	public function test_render_consent_field_explicit_type( $required, $attributes, $indicator ) {
+		$message = 'I agree to the terms and conditions.';
+		$field   = $this->get_new_field_instance(
+			$attributes + array(
 				'type'                   => 'consent',
 				'id'                     => 'test_consent',
 				'consenttype'            => 'explicit',
-				'explicitconsentmessage' => 'I agree to the terms and conditions.',
+				'required'               => $required ? '1' : '',
+				'explicitconsentmessage' => $message,
 			)
 		);
 
 		$html = $field->render();
+		$doc  = new \DOMDocument();
+		$doc->loadHTML( '<?xml encoding="UTF-8">' . $html, LIBXML_NOERROR );
+		$xpath     = new \DOMXPath( $doc );
+		$has_class = "contains(concat(' ', normalize-space(@class), ' '), ' %s ')";
+		$label     = $xpath->query( sprintf( "//label[$has_class]", 'consent-explicit' ) )->item( 0 );
+		$this->assertInstanceOf( \DOMElement::class, $label );
+		$this->assertStringStartsWith( $message, $xpath->evaluate( 'normalize-space(.)', $label ) );
 
-		// Should contain a checkbox input field
-		$this->assertStringContainsString( 'type=\'checkbox\'', $html );
-		$this->assertStringContainsString( 'value=\'Yes\'', $html );
-		$this->assertStringContainsString( 'consent-explicit', $html );
-		$this->assertStringContainsString( 'I agree to the terms and conditions.', $html );
+		$checkbox = $xpath->query( './/input[@type="checkbox"]', $label )->item( 0 );
+		$this->assertInstanceOf( \DOMElement::class, $checkbox );
+		$this->assertSame( 'Yes', $checkbox->getAttribute( 'value' ) );
+		$this->assertSame( $required, $checkbox->hasAttribute( 'required' ) );
+		if ( $required ) {
+			$this->assertSame( 'true', $checkbox->getAttribute( 'aria-required' ) );
+		} else {
+			$this->assertFalse( $checkbox->hasAttribute( 'aria-required' ) );
+		}
+
+		if ( null === $indicator ) {
+			$this->assertStringNotContainsString( 'grunion-label-required', $html );
+			return;
+		}
+
+		$markers = $xpath->query( sprintf( ".//span[$has_class]", 'grunion-label-required' ), $label );
+		$this->assertCount( 1, $markers );
+		$marker = $markers->item( 0 );
+		$this->assertInstanceOf( \DOMElement::class, $marker );
+		$this->assertSame( $indicator, $xpath->evaluate( 'normalize-space(.)', $marker ) );
+		$this->assertSame( 'true', $marker->getAttribute( 'aria-hidden' ) );
+	}
+
+	/**
+	 * Required states and indicator settings for explicit consent.
+	 *
+	 * @return array
+	 */
+	public static function explicit_consent_provider() {
+		return array(
+			'optional'         => array( false, array(), null ),
+			'required'         => array( true, array(), '(required)' ),
+			'custom indicator' => array( true, array( 'requiredtext' => 'Must accept' ), 'Must accept' ),
+			'hidden indicator' => array( true, array( 'requiredindicator' => '' ), null ),
+		);
 	}
 
 	/**

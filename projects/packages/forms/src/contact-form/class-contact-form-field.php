@@ -2047,12 +2047,16 @@ class Contact_Form_Field extends Contact_Form_Shortcode {
 	/**
 	 * Return the HTML for the consent field.
 	 *
-	 * @param string $id field id.
-	 * @param string $class html classes (can be set by the admin).
+	 * @param string $id                  Field ID.
+	 * @param string $class               Field classes.
+	 * @param bool   $required            Whether the checkbox is required.
+	 * @param string $required_field_text Required label text.
+	 * @param bool   $required_indicator  Whether to display the required indicator.
+	 * @return string HTML
 	 */
-	private function render_consent_field( $id, $class ) {
+	private function render_consent_field( $id, $class, $required, $required_field_text, $required_indicator ) {
 		$consent_type                  = 'explicit' === $this->get_attribute( 'consenttype' ) ? 'explicit' : 'implicit';
-		$consent_message               = 'explicit' === $consent_type ? $this->get_attribute( 'explicitconsentmessage' ) : $this->get_attribute( 'implicitconsentmessage' );
+		$consent_message               = wp_kses_post( 'explicit' === $consent_type ? $this->get_attribute( 'explicitconsentmessage' ) : $this->get_attribute( 'implicitconsentmessage' ) );
 		$label_class                   = 'grunion-field-label consent consent-' . esc_attr( $consent_type );
 		$label_class                  .= $this->option_classes ? ' ' . $this->option_classes : '';
 		$label_class                  .= $this->is_error() ? ' form-error' : '';
@@ -2063,9 +2067,14 @@ class Contact_Form_Field extends Contact_Form_Shortcode {
 		if ( 'implicit' === $consent_type ) {
 			$field .= "\t\t<input type='hidden' name='" . esc_attr( $id ) . "' value='" . esc_attr__( 'Yes', 'jetpack-forms' ) . "' /> \n";
 		} else {
-			$field .= "\t\t<input type='checkbox' data-wp-on--change='actions.onFieldChange' name='" . esc_attr( $id ) . "' value='" . esc_attr__( 'Yes', 'jetpack-forms' ) . "' " . $class . "/> \n";
+			$field .= "\t\t<input type='checkbox' data-wp-on--change='actions.onFieldChange' name='" . esc_attr( $id ) . "' value='" . esc_attr__( 'Yes', 'jetpack-forms' ) . "' " . $class . ( $required ? "required aria-required='true'" : '' ) . "/> \n";
+
+			if ( $required && $required_indicator ) {
+				// Keep the indicator inline with the message when the flex label wraps.
+				$consent_message = '<span>' . $consent_message . '<span class="grunion-label-required" aria-hidden="true">' . $required_field_text . '</span></span>';
+			}
 		}
-		$field .= "\t\t" . wp_kses_post( $consent_message );
+		$field .= "\t\t" . $consent_message;
 		$field .= "</label>\n";
 		$field .= "<div class='clear-form'></div>\n";
 		return $field . $this->get_error_div( $id, 'checkbox' );
@@ -3558,7 +3567,7 @@ class Contact_Form_Field extends Contact_Form_Shortcode {
 				$field .= $this->render_date_field( $id, $label, $value, $field_class, $required, $required_field_text, $field_placeholder, $required_indicator );
 				break;
 			case 'consent':
-				$field .= $this->render_consent_field( $id, $field_class );
+				$field .= $this->render_consent_field( $id, $field_class, $required, $required_field_text, $required_indicator );
 				break;
 			case 'number':
 				$field .= $this->render_number_field( $id, $label, $value, $field_class, $required, $required_field_text, $field_placeholder, $extra_attrs, $required_indicator );
