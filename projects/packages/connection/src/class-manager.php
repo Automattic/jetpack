@@ -514,8 +514,11 @@ class Manager {
 	 */
 	private function internal_verify_xml_rpc_signature() {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-		// It's not for us.
-		if ( ! isset( $_GET['token'] ) || empty( $_GET['signature'] ) ) {
+		// It's not for us or is malformed.
+		if (
+			! isset( $_GET['token'] ) || ! is_string( $_GET['token'] )
+			|| empty( $_GET['signature'] ) || ! is_string( $_GET['signature'] )
+		) {
 			return false;
 		}
 
