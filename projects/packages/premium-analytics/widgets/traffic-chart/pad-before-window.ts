@@ -2,10 +2,31 @@
  * External dependencies
  */
 import { resolveBucketStamp } from '@jetpack-premium-analytics/datetime';
-import { addDays, addHours, addMonths, addWeeks, addYears, format } from 'date-fns';
+import {
+	addDays,
+	addHours,
+	addMonths,
+	addWeeks,
+	addYears,
+	format,
+	startOfMonth,
+	startOfQuarter,
+	startOfWeek,
+	startOfYear,
+} from 'date-fns';
 import type { StatsPeriod } from '@jetpack-premium-analytics/data';
 
 type BucketedReport = { data?: Array< { date_start: string } > };
+
+// The first bucket is clipped to the window's first day, so the steps back start from its calendar start.
+const CALENDAR_START: Record< StatsPeriod, ( date: Date ) => Date > = {
+	hour: date => date,
+	day: date => date,
+	week: date => startOfWeek( date, { weekStartsOn: 1 } ),
+	month: startOfMonth,
+	quarter: startOfQuarter,
+	year: startOfYear,
+};
 
 const STEP: Record< StatsPeriod, ( date: Date, amount: number ) => Date > = {
 	hour: addHours,
@@ -35,10 +56,11 @@ export function padBeforeWindow< TReport extends BucketedReport >(
 	zone: string
 ): TReport | undefined {
 	const first = report?.data?.[ 0 ];
-	let bucket: Date | undefined = resolveBucketStamp( first?.date_start, zone );
-	if ( ! report || ! bucket ) {
+	const stamp = resolveBucketStamp( first?.date_start, zone );
+	if ( ! report || ! stamp ) {
 		return report;
 	}
+	let bucket: Date = CALENDAR_START[ period ]( stamp );
 
 	const empty = Object.fromEntries( fields.map( field => [ field, null ] ) );
 	const padding = [];

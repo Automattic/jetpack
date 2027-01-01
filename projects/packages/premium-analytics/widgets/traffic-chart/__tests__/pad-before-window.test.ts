@@ -30,4 +30,36 @@ describe( 'padBeforeWindow', () => {
 			);
 		}
 	);
+
+	it.each( [
+		[
+			'week',
+			'2026-07-02 00:00:00',
+			[
+				'2026-05-18',
+				'2026-05-25',
+				'2026-06-01',
+				'2026-06-08',
+				'2026-06-15',
+				'2026-06-22',
+				'2026-07-02',
+			],
+		],
+		[ 'month', '2026-07-03 00:00:00', [ '2026-05-01', '2026-06-01', '2026-07-03' ] ],
+	] as const )(
+		'steps back by whole %ss from a first bucket clipped to the window',
+		( period, firstStart, days ) => {
+			const report = { data: [ { date_start: firstStart, views: 5 } ] };
+
+			const padded = padBeforeWindow(
+				report,
+				new TZDate( '2026-05-20T00:00:00', 'UTC' ),
+				period,
+				[ 'views' ],
+				'UTC'
+			);
+
+			expect( padded?.data?.map( row => row.date_start.slice( 0, 10 ) ) ).toEqual( days );
+		}
+	);
 } );
