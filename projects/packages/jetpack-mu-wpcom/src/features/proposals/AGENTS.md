@@ -29,7 +29,12 @@ While the flag is off, `get()` and `get_by_uuid()` return null, the `current_use
 
 ## What a proposal can change
 
-This release has one handler, `post_fields`. A proposal can change up to 20 existing published posts or pages. For each post it can change the title, content, excerpt, slug, featured image, categories, tags and the meta keys in `Post_Fields_Handler::META_ALLOWLIST`, which includes Jetpack's SEO keys.
+This release has one handler, `post_fields`. A proposal can change up to 20 existing published posts or pages. For each post it can change:
+- the title, content, excerpt, slug and featured image
+- the terms of any taxonomy of the post type with an editing UI in the REST API, except post formats. Each taxonomy needs its `assign_terms` capability. `categories` and `tags` are shorthand for `terms.category` and `terms.post_tag`
+- the meta keys in `Post_Fields_Handler::meta_fields()`: Jetpack's SEO and sharing keys and the page template. `jetpack_proposals_post_meta` adds text or flag keys, which need `edit_post_meta`; it cannot add `_thumbnail_id` or the feature's own keys
+
+If a taxonomy or meta key a proposal uses is no longer allowed, the proposal goes stale and its items stay readable.
 
 Other types (templates, navigation, global styles, settings) are each a new class implementing `Proposal_Handler`, registered through the `jetpack_proposals_handlers` filter. A type that creates content will need a way to refer to it from other items; none exists yet.
 
@@ -44,7 +49,7 @@ Other types (templates, navigation, global styles, settings) are each a new clas
 | `discard( $id )` | |
 | `apply( $id, $hash, $context )` | The hash must be the version the person approved. `$context` takes `client` and `agent` names, which are recorded |
 | `reject( $id, $hash, $note, $context )` | Records the person's note for the agent |
-| `current_user_can_manage()`, `current_user_can_review()` | Manage: the author, or `edit_others_posts`. `update()` and `discard()` enforce it. Review: every handler agrees, for `post_fields` `edit_post` on every post. `apply()` and `reject()` enforce it |
+| `current_user_can_manage()`, `current_user_can_review()` | Manage: the author, or `edit_others_posts`. `update()` and `discard()` enforce it. Review: every handler agrees, for `post_fields` `edit_post` on every post, plus `assign_terms` for each taxonomy and `edit_post_meta` for each filter-added meta key it changes. A taxonomy or key no longer allowed is skipped there, because its conflict stops preview and apply. `apply()` and `reject()` enforce it |
 | `to_response( $proposal, $warnings )` | The shape agents see, including `hash`, `preview_url`, `items` (each with its `target`, `preview_url` and a description of the change), `conflicts`, `applied` and `apply_stopped` |
 
 Error codes all start `proposal_`. PHP and REST callers branch on them, so keep them stable. MCP clients receive only the message, so each message says what happened, whether anything changed, and what to do next.
@@ -70,8 +75,8 @@ Proposals are a review workflow, not a containment boundary. The agent acts with
 
 ## Safeguards
 
-- **Validation on read.** Each handler checks every stored item's shape and allowlists, and a failure empties the proposal, so it cannot be previewed or applied (`proposal_invalid`). For `post_fields`, text meta must already be sanitized. Titles, content and excerpts are filtered with kses when proposed, even for users with `unfiltered_html`, so the preview, which filters them again before rendering, shows everything apply will write; apply filters them again as the person applying. Apply checks a proposed page template still exists. A status set outside the feature, such as trash, reads as `discarded`.
-- **Conflicts.** Apply checks every item against its `base` first. If any changed, nothing is written and the proposal becomes stale. A successful apply marks stale any other pending proposal that shares a target and can no longer apply. For `post_fields`, any write to a post's title, content, excerpt or slug changes its modified time, so other pending proposals for that post go stale. A meta-only or term-only apply leaves other proposals for the same post pending.
+- **Validation on read.** Each handler checks every stored item's shape and allowlists, and a failure empties the proposal, so it cannot be previewed or applied (`proposal_invalid`). For `post_fields`, text meta must already be sanitized. Whether a taxonomy or meta key is still allowed is checked as a conflict instead, so a configuration change makes a proposal stale rather than empty. Titles, content and excerpts are filtered with kses when proposed, even for users with `unfiltered_html`, so the preview, which filters them again before rendering, shows everything apply will write; apply filters them again as the person applying. Apply checks a proposed page template still exists. A status set outside the feature, such as trash, reads as `discarded`.
+- **Conflicts.** Apply checks every item against its `base` first. If any changed, nothing is written and the proposal becomes stale. A successful apply marks stale any other pending proposal that shares a target and can no longer apply. For `post_fields`, any write to a post's title, content, excerpt or slug changes its modified time, so other pending proposals for that post go stale. A meta-only or term-only apply leaves other proposals for the same post pending. A proposed term that was deleted is a conflict too, because core would skip it and still remove the live terms.
 - **Preview requests.**
   - A preview covers only the URL carrying the `jetpack_proposal` parameter. Links from it lead to the live site, and nothing is remembered between requests. Each item has its own `preview_url`.
   - Previews need a logged-in user who can review every item, and they bypass page caches.
