@@ -54,7 +54,11 @@ export function TabContent( { name, beforeContent }: TabContentProps ) {
 
 	return (
 		<>
-			<div className={ styles[ 'my-jetpack-tab-panel-inner' ] }>
+			<div
+				className={ clsx( styles[ 'my-jetpack-tab-panel-inner' ], {
+					[ styles.overview ]: name === 'overview',
+				} ) }
+			>
 				<div className={ clsx( styles[ 'tab-content-wrapper' ] ) }>
 					{ ! noticesBelowWelcome && beforeContent }
 					<ContentComponent beforeContent={ noticesBelowWelcome ? beforeContent : undefined } />

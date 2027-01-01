@@ -17,7 +17,7 @@ export function OverviewFooter() {
 		<div className={ styles.footer }>
 			{ /* Needed to show different background colour */ }
 			<div className={ styles[ 'footer-inner' ] }>
-				<Container horizontalSpacing={ 0 } className={ styles[ 'footer-container' ] }>
+				<Container fluid horizontalSpacing={ 0 }>
 					<Col sm={ 4 } md={ 4 } lg={ 6 }>
 						<PlansSection />
 					</Col>
