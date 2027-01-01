@@ -3250,7 +3250,7 @@ class Contact_Form extends Contact_Form_Shortcode {
 		 * @param array $all_values Contact form fields
 		 */
 		$to            = (array) apply_filters( 'contact_form_to', $to, $all_values );
-		$reply_to_addr = $to[0]; // get just the address part before the name part is added
+		$reply_to_addr = (string) reset( $to ); // get just the address part before the name part is added
 
 		foreach ( $to as $to_key => $to_value ) {
 			$to[ $to_key ] = Contact_Form_Plugin::strip_tags( $to_value );
