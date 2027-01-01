@@ -118,6 +118,23 @@ class Action_Bar_Test extends BaseTestCase {
 	}
 
 	/**
+	 * A reader who gets this site's emails again is told the others are still off.
+	 */
+	public function test_resumed_reader_is_told_other_emails_are_still_off() {
+		$_GET['blogsub'] = 'resumed';
+
+		Action_Bar::enqueue_scripts();
+		$data = wp_scripts()->get_data( 'wpcom-actionbar-placeholder', 'data' );
+
+		unset( $_GET['blogsub'] );
+		wp_deregister_script( 'wpcom-actionbar-placeholder' );
+		remove_action( 'wp_footer', array( Action_Bar::class, 'footer' ) );
+
+		$this->assertStringContainsString( 'Emails from your other subscriptions are still off.', $data );
+		$this->assertStringContainsString( '"statusSubscribed":"1"', $data );
+	}
+
+	/**
 	 * The answer is cached, and publishing or unpublishing a post clears it.
 	 */
 	public function test_published_post_count_is_cached_until_a_post_changes_status() {

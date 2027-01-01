@@ -184,6 +184,7 @@ class Jetpack_Subscriptions_Widget_Test extends WP_UnitTestCase {
 			'no blogsub: form, no notice'        => array( null, true, false ),
 			'confirmed: no form, no notice'      => array( 'confirmed', false, false ),
 			'confirming: inline notice, no form' => array( 'confirming', false, true ),
+			'resumed: inline notice, no form'    => array( 'resumed', false, true ),
 		);
 	}
 }
