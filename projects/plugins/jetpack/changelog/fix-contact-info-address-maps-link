@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Contact Info: Encode the whole address in the Address block's Google Maps link, so addresses containing characters such as # link to the full address.

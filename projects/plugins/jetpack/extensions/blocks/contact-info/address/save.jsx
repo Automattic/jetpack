@@ -2,13 +2,21 @@ import { useBlockProps } from '@wordpress/block-editor';
 import { Fragment } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
-const hasAddress = ( { address, addressLine2, addressLine3, city, region, postal, country } ) => {
+export const hasAddress = ( {
+	address,
+	addressLine2,
+	addressLine3,
+	city,
+	region,
+	postal,
+	country,
+} ) => {
 	return [ address, addressLine2, addressLine3, city, region, postal, country ].some(
 		value => value !== ''
 	);
 };
 
-const Address = ( {
+export const Address = ( {
 	attributes: { address, addressLine2, addressLine3, city, region, postal, country },
 } ) => (
 	<Fragment>
@@ -43,18 +51,13 @@ const Address = ( {
 export const googleMapsUrl = ( {
 	attributes: { address, addressLine2, addressLine3, city, region, postal, country },
 } ) => {
-	const addressUrl = address ? `${ address },` : '';
-	const addressLine2Url = addressLine2 ? `${ addressLine2 },` : '';
-	const addressLine3Url = addressLine3 ? `${ addressLine3 },` : '';
-	const cityUrl = city ? `+${ city },` : '';
-	let regionUrl = region ? `+${ region },` : '';
-	regionUrl = postal ? `${ regionUrl }+${ postal }` : regionUrl;
-	const countryUrl = country ? `+${ country }` : '';
+	const regionAndPostal = [ region, postal ].filter( Boolean ).join( ' ' );
+	const query = [ address, addressLine2, addressLine3, city, regionAndPostal, country ]
+		.filter( Boolean )
+		.join( ', ' );
 
-	return `https://www.google.com/maps/search/${ addressUrl }${ addressLine2Url }${ addressLine3Url }${ cityUrl }${ regionUrl }${ countryUrl }`.replace(
-		' ',
-		'+'
-	);
+	// Encode the whole address, so characters such as `#` or `?` in a field stay part of the search.
+	return `https://www.google.com/maps/search/${ encodeURIComponent( query ) }`;
 };
 
 const save = props => {

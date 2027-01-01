@@ -1,42 +1,9 @@
 import { __, _x } from '@wordpress/i18n';
 import { Circle, Path, SVG } from '@wordpress/primitives';
+import attributes from './attributes';
+import deprecated from './deprecated';
 import edit from './edit';
 import save from './save';
-
-const attributes = {
-	address: {
-		type: 'string',
-		default: '',
-	},
-	addressLine2: {
-		type: 'string',
-		default: '',
-	},
-	addressLine3: {
-		type: 'string',
-		default: '',
-	},
-	city: {
-		type: 'string',
-		default: '',
-	},
-	region: {
-		type: 'string',
-		default: '',
-	},
-	postal: {
-		type: 'string',
-		default: '',
-	},
-	country: {
-		type: 'string',
-		default: '',
-	},
-	linkToGoogleMaps: {
-		type: 'boolean',
-		default: false,
-	},
-};
 
 export const name = 'address';
 
@@ -60,4 +27,5 @@ export const settings = {
 	parent: [ 'jetpack/contact-info' ],
 	edit,
 	save,
+	deprecated,
 };
