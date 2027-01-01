@@ -2809,7 +2809,7 @@ class Contact_Form extends Contact_Form_Shortcode {
 			$type = $attributes['type'] ?? null;
 
 			if ( $type === 'checkbox-multiple' || $type === 'radio' ) {
-				preg_match_all( '/' . get_shortcode_regex() . '/s', $content, $matches );
+				preg_match_all( '/' . get_shortcode_regex( array( 'contact-field-option' ) ) . '/s', $content, $matches );
 
 				if ( ! empty( $matches[0] ) ) {
 					$options = array();
