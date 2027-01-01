@@ -1,6 +1,7 @@
 import PreLaunchModal from '@automattic/site-launch-modals/pre-launch-modal';
 import { addQueryArgs } from '@wordpress/url';
 import { useState } from 'react';
+import { launchSite } from './launch-site';
 import { wpcomTrackEvent } from './tracks';
 import type { CSSProperties } from 'react';
 
@@ -27,15 +28,16 @@ interface Props {
  * A wrapper around the shared pre-launch modal used by the site-launch entry
  * points (Reading settings, the admin-bar button). Every value the modal needs
  * is already localized on the page, so — unlike Calypso — this wrapper fetches
- * nothing. On confirm it hands off to the same `/setup/launch-site` URL the
- * entry point would have redirected to.
+ * nothing. On confirm it launches the site from here and opens the Dashboard's
+ * launch celebration. The launch flow asks every visitor from wp-admin to confirm
+ * again, so it is only the fallback for a launch request that fails.
  *
  * @param  props            - Component props.
  * @param  props.siteName   - The site title shown in the modal.
  * @param  props.siteDomain - The site's primary (custom) domain.
  * @param  props.homeUrl    - The site's front-end URL, used for the preview.
  * @param  props.planName   - The paid plan's display name.
- * @param  props.launchUrl  - Where confirming launch redirects to.
+ * @param  props.launchUrl  - The launch flow, used if launching from here fails.
  * @param  props.onClose    - Called when the modal is dismissed.
  * @return {import('react').JSX.Element} The pre-launch modal.
  */
@@ -61,11 +63,16 @@ export default function PreLaunchSiteModal( {
 			onLaunch={ () => {
 				setIsLaunching( true );
 				wpcomTrackEvent( 'wpcom_launch_site_pre_launch_modal_confirm' );
-				// Defer navigation one tick so the queued Tracks beacon can flush
-				// before the page unloads.
-				setTimeout( () => {
-					window.location.href = launchUrl;
-				}, 0 );
+				launchSite( siteDomain ).then(
+					() => {
+						window.location.assign(
+							new URL( '/wp-admin/?celebrate-launch=true', window.location.origin ).href
+						);
+					},
+					() => {
+						window.location.href = launchUrl;
+					}
+				);
 			} }
 			preview={
 				<div

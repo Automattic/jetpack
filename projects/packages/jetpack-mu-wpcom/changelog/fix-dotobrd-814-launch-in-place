@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Launch site: Launch paid sites with a custom domain from wp-admin once the pre-launch modal is confirmed, instead of asking again in the launch flow.
