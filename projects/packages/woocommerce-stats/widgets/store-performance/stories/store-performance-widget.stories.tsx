@@ -14,6 +14,7 @@ import {
 	withinWidgetCanvas,
 	withMockedSite,
 	withRealToday,
+	withStoryLocation,
 	withWidgetCanvas,
 	WOO_REPORT_PATHS,
 	type WidgetDashboardWithWidgetControls,
@@ -238,6 +239,8 @@ export const WidgetDashboardWithWidget: DashboardStory = {
 
 export const AppDashboard: StoryObj< Record< never, never > > = {
 	tags: [ 'widget-dashboard', '!autodocs' ],
+	// The window the date controls pick stays in the Storybook URL.
+	decorators: [ withStoryLocation ],
 	render: () => (
 		<AppDashboardWithWidgetStory
 			widgetType={ storyWidgetType }

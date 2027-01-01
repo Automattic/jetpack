@@ -13,7 +13,11 @@ import {
 	RouterProvider,
 } from '@tanstack/react-router';
 import { useHostLinkSearch } from '@jetpack-premium-analytics/widgets-toolkit';
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
+/**
+ * Internal dependencies
+ */
+import { storyLocation } from './with-story-location';
 import type { Decorator } from '@storybook/react';
 import type { ReactNode } from 'react';
 
@@ -29,24 +33,26 @@ function StoryRoute() {
 	return useContext( storyChildren );
 }
 
-const rootRoute = createRootRoute( { component: StoryRoute } );
-const dashboardRoute = createRoute( {
-	getParentRoute: () => rootRoute,
-	path: '/',
-} );
-const reportRoute = createRoute( {
-	getParentRoute: () => rootRoute,
-	path: '/reports/$report',
-} );
-const singleReportRoute = createRoute( {
-	getParentRoute: () => rootRoute,
-	path: '/report/$kind/$id',
-} );
-const storyRouter = createRouter( {
-	routeTree: rootRoute.addChildren( [ dashboardRoute, reportRoute, singleReportRoute ] ),
-	history: createMemoryHistory( { initialEntries: [ '/' ] } ),
-	// TanStack's options type requires strictNullChecks, which this package does not enable.
-} as never );
+/**
+ * A router over the dashboard, report and single-report routes, in memory.
+ *
+ * @param initialHref - Where it starts.
+ * @return The router.
+ */
+function createStoryRouter( initialHref = '/' ) {
+	const rootRoute = createRootRoute( { component: StoryRoute } );
+	const routes = [ '/', '/reports/$report', '/report/$kind/$id' ].map( path =>
+		createRoute( { getParentRoute: () => rootRoute, path } )
+	);
+
+	return createRouter( {
+		routeTree: rootRoute.addChildren( routes ),
+		history: createMemoryHistory( { initialEntries: [ initialHref ] } ),
+		// TanStack's options type requires strictNullChecks, which this package does not enable.
+	} as never );
+}
+
+const sharedRouter = createStoryRouter();
 
 // The matcher judges action hrefs against the admin page, which the Storybook iframe is not.
 const STORY_DOCUMENT_URL = `https://example.com/wp-admin/admin.php?page=${ DASHBOARD_PAGE_SLUG }`;
@@ -58,10 +64,26 @@ const STORY_DOCUMENT_URL = `https://example.com/wp-admin/admin.php?page=${ DASHB
  * that targets one of them.
  */
 export function StoryRouterProvider( { children }: { children: ReactNode } ) {
+	const location = useContext( storyLocation );
+	// A story that keeps its location gets a router of its own, started there.
+	const [ router ] = useState( () =>
+		location ? createStoryRouter( location.initialHref ) : sharedRouter
+	);
+	const onNavigate = location?.onNavigate;
+
+	useEffect( () => {
+		if ( ! onNavigate ) {
+			return undefined;
+		}
+
+		// The history, not the router's `onResolved`: that one waits for React to settle the page.
+		return router.history.subscribe( ( { location: { href } } ) => onNavigate( href ) );
+	}, [ router, onNavigate ] );
+
 	return (
 		<storyChildren.Provider value={ children }>
 			<DashboardWidgetHostProvider base={ STORY_DOCUMENT_URL } useLinkSearch={ useHostLinkSearch }>
-				<RouterProvider router={ storyRouter } />
+				<RouterProvider router={ router } />
 			</DashboardWidgetHostProvider>
 		</storyChildren.Provider>
 	);
