@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+GIF block: Only set a bottom margin, so the theme's margins for wide, full, left and right alignments are no longer overridden.
