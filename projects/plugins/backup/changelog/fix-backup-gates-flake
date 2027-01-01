@@ -1,0 +1,3 @@
+Significance: patch
+Type: changed
+Comment: E2E: Isolate Backup gate tests from leftover users and cached capabilities. No product change.

@@ -20,6 +20,25 @@ async function getInterceptCount( page: Page, testUtils: TestUtils ): Promise< n
 	return ( await getFakeRequests( testUtils ) )[ 'GET rewind/capabilities' ]?.count ?? 0;
 }
 
+/**
+ * Delete the secondary admin if an earlier run left it behind.
+ *
+ * @param testUtils - e2e-commons test utilities.
+ */
+async function deleteSecondaryAdmin( testUtils: TestUtils ): Promise< void > {
+	const id = (
+		await testUtils.executeWpCommand( [
+			'user',
+			'list',
+			`--login=${ SECONDARY_ADMIN }`,
+			'--field=ID',
+		] )
+	).trim();
+	if ( /^\d+$/.test( id ) ) {
+		await testUtils.executeWpCommand( [ 'user', 'delete', id, '--yes' ] );
+	}
+}
+
 test.describe( 'Jetpack Backup modernized dashboard gates', () => {
 	test.beforeEach( async ( { testUtils } ) => {
 		await testUtils.executeWpCommand( [ 'plugin', 'activate', 'jetpack-backup' ] );
@@ -60,6 +79,7 @@ test.describe( 'Jetpack Backup modernized dashboard gates', () => {
 		await testUtils.connect();
 
 		const password = `${ SECONDARY_ADMIN }-password`;
+		await deleteSecondaryAdmin( testUtils );
 		await testUtils.executeWpCommand( [
 			'user',
 			'create',
@@ -87,7 +107,7 @@ test.describe( 'Jetpack Backup modernized dashboard gates', () => {
 			expect( await getInterceptCount( page, testUtils ) ).toBe( 0 );
 		} finally {
 			await context.close();
-			await testUtils.executeWpCommand( [ 'user', 'delete', SECONDARY_ADMIN, '--yes' ] );
+			await deleteSecondaryAdmin( testUtils );
 		}
 	} );
 

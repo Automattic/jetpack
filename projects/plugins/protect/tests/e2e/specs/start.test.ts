@@ -1,4 +1,4 @@
-import { expect, test } from '@automattic/_jetpack-e2e-commons/fixtures/base-test';
+import { expect, test as base } from '@automattic/_jetpack-e2e-commons/fixtures/base-test';
 import { connect } from '../flows/connection';
 import type { Locator, Page } from '@playwright/test';
 
@@ -52,11 +52,42 @@ async function reloadSettings( page: Page ) {
 	await expect( page.getByRole( 'switch', { name: 'Enable firewall' } ) ).toBeEnabled();
 }
 
+const test = base.extend< { protectSite: void } >( {
+	protectSite: [
+		async ( { testUtils }, use ) => {
+			const option = 'jetpack_sync_settings_full_sync_sender_enabled';
+			const [ previous ] = JSON.parse(
+				await testUtils.executeWpCommand( [
+					'option',
+					'list',
+					`--search=${ option }`,
+					'--format=json',
+				] )
+			);
+			try {
+				await testUtils.disconnect();
+				await testUtils.executeWpCommand( 'plugin activate jetpack-protect' );
+				await testUtils.executeWpCommand( 'plugin deactivate e2e-waf-data-interceptor' );
+				// Sending the initial full sync can hold the dashboard reload past the connection timeout.
+				await testUtils.executeWpCommand( [ 'option', 'update', option, '0' ] );
+				await use();
+			} finally {
+				await testUtils.executeWpCommand(
+					previous
+						? [ 'option', 'update', option, previous.option_value ]
+						: [ 'option', 'delete', option ]
+				);
+			}
+		},
+		{ auto: true },
+	],
+} );
+
 test.describe( 'Jetpack Protect Plugin', () => {
 	test.beforeEach( async ( { page, admin, testUtils } ) => {
-		await testUtils.disconnect();
-		await testUtils.executeWpCommand( 'plugin activate jetpack-protect' );
-		await testUtils.executeWpCommand( 'plugin deactivate e2e-waf-data-interceptor' );
+		// The test saves a fixed address, so a list left over from an earlier run on this site would have nothing new to save.
+		await testUtils.executeWpCommand( [ 'option', 'update', 'jetpack_waf_ip_allow_list', '' ] );
+		await testUtils.executeWpCommand( [ 'option', 'update', 'jetpack_waf_ip_block_list', '' ] );
 
 		/**
 		 * Connect the site via the initial setup page's "start for free" option.
@@ -73,12 +104,11 @@ test.describe( 'Jetpack Protect Plugin', () => {
 		);
 	} );
 
-	test( 'Jetpack Protect dashboard settings', async ( { page, admin }, testInfo ) => {
+	test( 'Jetpack Protect dashboard settings', async ( { page, admin } ) => {
 		// Cards are `<section aria-label>`, and both cards have an "Always allowed IP addresses" field.
 		const firewallCard = page.getByRole( 'region', { name: 'Firewall', exact: true } );
 		const loginCard = page.getByRole( 'region', { name: 'Login protection', exact: true } );
-		// A different address per retry, so a retry still has an unsaved change to save.
-		const ip = `192.0.2.${ 10 + testInfo.retry }`;
+		const ip = '192.0.2.10';
 
 		await test.step( 'The connected site gets the shared dashboard', async () => {
 			// Connecting happens in the setup app; the shared dashboard takes over on the next load.

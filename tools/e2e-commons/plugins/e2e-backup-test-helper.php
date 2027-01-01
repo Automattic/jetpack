@@ -46,6 +46,21 @@ const E2E_BACKUP_FILE_CONTENT = 'Hello from the Jetpack Backup e2e fake.';
 
 add_filter( 'pre_http_request', 'e2e_jetpack_backup_intercept', 3, 3 );
 
+foreach ( array( E2E_BACKUP_CAPABILITIES_OPTION, E2E_BACKUP_CAPABILITIES_STATUS_OPTION ) as $e2e_backup_option ) {
+	add_action( "add_option_{$e2e_backup_option}", 'e2e_jetpack_backup_forget_capabilities' );
+	add_action( "update_option_{$e2e_backup_option}", 'e2e_jetpack_backup_forget_capabilities' );
+}
+unset( $e2e_backup_option );
+
+/**
+ * Drop the dashboard's cached capabilities whenever the faked answer changes.
+ *
+ * A request still in flight from an earlier test can land between two setup steps and cache an answer the spec has since changed.
+ */
+function e2e_jetpack_backup_forget_capabilities() {
+	delete_transient( 'jetpack_backup_capabilities' );
+}
+
 /**
  * Answer the WordPress.com requests this helper fakes, and the file download its signed URL names.
  *
