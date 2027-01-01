@@ -21,25 +21,30 @@ jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 		metrics,
 		chartType,
 		tickResolution,
+		cutoffDate,
+		cutoffLabel,
 		empty,
 	}: {
 		metrics: {
 			key: string;
 			label: string;
 			value: number;
-			current: { date: Date; endDate?: Date; value: number }[];
+			current: { date: Date; endDate?: Date; value: number | null }[];
 			countLabel?: ( count: number ) => string;
 			unavailable?: string;
 			seriesUnavailable?: string;
 		}[];
 		chartType?: string;
 		tickResolution?: string;
+		cutoffDate?: Date;
+		cutoffLabel?: ReactNode;
 		empty?: ReactNode;
 	} ) => (
 		<div
 			data-testid="metric-tabs-chart"
 			data-chart-type={ String( chartType ) }
 			data-tick-resolution={ tickResolution }
+			data-cutoff={ String( !! cutoffDate && !! cutoffLabel ) }
 			data-metrics={ JSON.stringify(
 				metrics.map( metric => ( {
 					label: metric.label,
@@ -143,6 +148,28 @@ describe( 'AuthorPerformanceWidget', () => {
 		expect( requestedPath ).toContain( 'start_date=2026-07-01' );
 		expect( requestedPath ).toContain( 'date=2026-07-03' );
 		expect( requestedPath ).not.toContain( 'days=' );
+	} );
+
+	it( 'asks from the history window and leaves the earlier days as gaps behind a cutoff', async () => {
+		window.JetpackScriptData = {
+			premium_analytics: { plan_gates: { history_window: { earliest_date: '2026-07-02' } } },
+		} as unknown as typeof window.JetpackScriptData;
+		mockApiFetch.mockResolvedValue( { ...AUTHOR_DAYS, data: AUTHOR_DAYS.data.slice( 1 ) } );
+
+		try {
+			render( <AuthorPerformanceWidget attributes={ { reportParams: WINDOW_PARAMS } } /> );
+
+			const chart = await screen.findByTestId( 'metric-tabs-chart' );
+			const [ views ] = chartedMetrics( chart );
+			expect( views.dates ).toEqual( [ '2026-07-01', '2026-07-02', '2026-07-03' ] );
+			expect( views.values ).toEqual( [ null, 0, 5 ] );
+			expect( chart ).toHaveAttribute( 'data-cutoff', 'true' );
+			expect( decodeURIComponent( mockApiFetch.mock.calls[ 0 ][ 0 ].path as string ) ).toContain(
+				'start_date=2026-07-02'
+			);
+		} finally {
+			delete ( window as { JetpackScriptData?: unknown } ).JetpackScriptData;
+		}
 	} );
 
 	// Buckets are keyed at the calendar Monday or the 1st, so the first one starts

@@ -12,7 +12,7 @@ import {
 	parseSiteDateTime,
 	type RangeBucket,
 } from '@jetpack-premium-analytics/datetime';
-import { toDayRange } from '@jetpack-premium-analytics/widgets-toolkit';
+import { splitRangeAtHistoryWindow, toDayRange } from '@jetpack-premium-analytics/widgets-toolkit';
 import { useMemo } from '@wordpress/element';
 
 /**
@@ -22,7 +22,8 @@ import { useMemo } from '@wordpress/element';
 export type PostViewsPoint = {
 	date: Date;
 	endDate?: Date;
-	value: number;
+	/** Null before the plan's history window. */
+	value: number | null;
 };
 
 /**
@@ -31,6 +32,8 @@ export type PostViewsPoint = {
  */
 export interface PostViewsState {
 	current: PostViewsPoint[];
+	/** The first day the plan covers, when the range starts before it. */
+	historyStart?: Date;
 	postType?: string;
 	isLoading: boolean;
 	isFetching: boolean;
@@ -84,16 +87,25 @@ export default function usePostViews(
 		fields: [ 'data', 'like_count', 'post' ],
 	} );
 
-	const current = useMemo( () => {
-		const days = data?.data ?? [];
+	const split = useMemo( () => {
 		const range = toDayRange( reportParams.from, reportParams.to );
-		const buckets = range ? getRangeBuckets( range, period ) : [];
+		return range && splitRangeAtHistoryWindow( range, period );
+	}, [ reportParams.from, reportParams.to, period ] );
 
-		return bucketDays( days, buckets );
-	}, [ data, period, reportParams.from, reportParams.to ] );
+	// The endpoint returns every day, so the days before the window are dropped here rather than in the request.
+	const current = useMemo( () => {
+		if ( ! split ) {
+			return [];
+		}
+		return [
+			...split.gaps,
+			...bucketDays( data?.data ?? [], getRangeBuckets( split.covered, period ) ),
+		];
+	}, [ data, period, split ] );
 
 	return {
 		current,
+		historyStart: split?.historyStart,
 		postType: data?.post?.post_type,
 		isLoading,
 		isFetching,
