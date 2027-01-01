@@ -527,6 +527,24 @@ jobs:
       - name: Check for changes to exclude lists
         run: tools/js-tools/check-excludelist-diff.js
 
+  ### Checks that REST routes open to everyone are listed with a reason.
+  # Local equivalent: `tools/check-public-rest-routes.php`
+  public_rest_routes:
+    name: Public REST routes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5  # 2026-12-24: The check itself takes a second.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup tools
+        uses: $/.github/actions/tool-setup
+        with:
+          node: false
+
+      - run: composer install --working-dir=tools/php-test-env
+      - name: Check public REST routes
+        run: tools/check-public-rest-routes.php
+
   ### Checks that changelogger change files are being created.
   # Local equivalent: Probably `tools/check-changelogger-use.php origin/trunk HEAD`
   changelogger_used:
