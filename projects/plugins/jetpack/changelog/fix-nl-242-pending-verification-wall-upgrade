@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Subscriptions: Allow pending-verification subscribers to upgrade on paid posts while keeping the email confirmation reminder.
