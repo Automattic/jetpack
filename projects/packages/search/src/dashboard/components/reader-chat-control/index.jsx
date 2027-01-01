@@ -3,32 +3,21 @@ import { useSelect } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
 import { Badge } from '@wordpress/ui';
 import { useCallback } from 'react';
+import AiFeaturesNote from 'components/ai-features-note';
 import { STORE_ID } from 'store';
-
-const READER_CHAT_DESCRIPTION = __(
-	'Let visitors ask your site questions and get answers from your content.',
-	'jetpack-search-pkg'
-);
 
 /**
  * Reader Chat opt-in control. Reads and writes the reader_chat option
  * through the Search dashboard settings store.
  *
  * @param {object}   props               - Component properties.
- * @param {boolean}  props.isAvailable   - Whether Reader Chat can be shown for this site.
  * @param {boolean}  props.isEnabled     - Whether Reader Chat is enabled.
  * @param {boolean}  props.isSaving      - Whether settings are being saved.
  * @param {string}   props.guidelinesUrl - Guidelines admin URL, when available.
  * @param {Function} props.updateOptions - Function to update settings.
  * @return {import('react').Component} Reader Chat settings component.
  */
-export default function ReaderChatControl( {
-	isAvailable,
-	isEnabled,
-	isSaving,
-	guidelinesUrl,
-	updateOptions,
-} ) {
+export default function ReaderChatControl( { isEnabled, isSaving, guidelinesUrl, updateOptions } ) {
 	const supportsPaidSearch = useSelect( select => {
 		const store = select( STORE_ID );
 		return store.supportsSearch() && ! store.isFreePlan();
@@ -39,11 +28,6 @@ export default function ReaderChatControl( {
 		},
 		[ updateOptions ]
 	);
-
-	// Hide the control when this site should not expose Reader Chat settings.
-	if ( ! isAvailable ) {
-		return null;
-	}
 
 	return (
 		<div className="jp-form-search-settings-group__toggle is-reader-chat jp-search-dashboard-wrap">
@@ -66,9 +50,7 @@ export default function ReaderChatControl( {
 			</div>
 			<div className="jp-search-dashboard-row">
 				<div className="jp-form-search-settings-group__toggle-description lg-col-span-12 md-col-span-8 sm-col-span-4">
-					<p className="jp-form-search-settings-group__toggle-explanation">
-						{ READER_CHAT_DESCRIPTION }
-					</p>
+					<AiFeaturesNote feature="site-chat" />
 					{ ! supportsPaidSearch && (
 						<p>
 							{ __( 'Site Chat requires a paid Jetpack Search plan.', 'jetpack-search-pkg' ) }{ ' ' }
@@ -80,7 +62,7 @@ export default function ReaderChatControl( {
 					{ isEnabled && guidelinesUrl && (
 						<p className="jp-form-search-settings-group__toggle-explanation">
 							<ExternalLink href={ guidelinesUrl }>
-								{ __( 'Set guidelines', 'jetpack-search-pkg' ) }
+								{ __( 'Set Site Chat guidelines', 'jetpack-search-pkg' ) }
 							</ExternalLink>
 						</p>
 					) }

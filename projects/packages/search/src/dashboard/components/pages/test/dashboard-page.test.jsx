@@ -1,4 +1,3 @@
-const mockModuleControl = jest.fn();
 const mockReaderChatControl = jest.fn();
 const mockSearchSuggestionsControl = jest.fn();
 const mockWooCommerceProductSearchControl = jest.fn();
@@ -33,10 +32,10 @@ jest.mock( 'components/global-notices', () => () => <div data-testid="notices-li
 jest.mock( 'components/loading', () => () => <div data-testid="loading" /> );
 jest.mock( 'components/mocked-search', () => () => <div data-testid="mocked-search" /> );
 jest.mock( 'components/ai-answers-tab', () => () => <div data-testid="ai-answers-tab" /> );
-jest.mock( 'components/module-control', () => props => {
-	mockModuleControl( props );
-	return <div data-testid="module-control" />;
-} );
+jest.mock( 'components/ai-features-note', () => ( { feature } ) => (
+	<div data-testid={ `ai-features-note-${ feature }` } />
+) );
+jest.mock( 'components/module-control', () => () => <div data-testid="module-control" /> );
 jest.mock( 'components/experience-selector', () => () => (
 	<div data-testid="experience-selector" />
 ) );
@@ -125,7 +124,6 @@ const createSelectMethods = () => ( {
 
 describe( 'DashboardPage', () => {
 	beforeEach( () => {
-		mockModuleControl.mockClear();
 		mockReaderChatControl.mockClear();
 		mockSearchSuggestionsControl.mockClear();
 		mockWooCommerceProductSearchControl.mockClear();
@@ -138,51 +136,37 @@ describe( 'DashboardPage', () => {
 		};
 	} );
 
-	test.each( [ true, false ] )(
-		'over-limit Site Chat saving lock when enabled is %s',
-		isEnabled => {
-			mockSelectMethods.isSearchBlocksEnabled.mockReturnValue( true );
-			mockSelectMethods.isOverLimit.mockReturnValue( true );
+	test.each( [
+		[ false, true, true, false ],
+		[ false, true, false, true ],
+		[ true, false, true, true ],
+	] )(
+		'Site Chat isSaving when saving is %s, over limit is %s and enabled is %s',
+		( isUpdating, isOverLimit, isEnabled, expectedSaving ) => {
+			mockSelectMethods.isUpdatingJetpackSettings.mockReturnValue( isUpdating );
+			mockSelectMethods.isOverLimit.mockReturnValue( isOverLimit );
 			mockSelectMethods.isReaderChatEnabled.mockReturnValue( isEnabled );
 			render( <DashboardPage /> );
-			fireEvent.click( screen.getByRole( 'tab', { name: /settings/i } ) );
+			fireEvent.click( screen.getByRole( 'tab', { name: /^ai$/i } ) );
 			expect( mockReaderChatControl ).toHaveBeenCalledWith(
-				expect.objectContaining( { isSaving: ! isEnabled } )
+				expect.objectContaining( { isSaving: expectedSaving } )
 			);
 		}
 	);
 
-	test( 'passes Reader Chat settings to the Search settings control', () => {
+	test( 'renders AI Answers, Site Chat, then only the shared note on the AI tab', () => {
 		render( <DashboardPage /> );
+		fireEvent.click( screen.getByRole( 'tab', { name: /^ai$/i } ) );
 
-		// The settings control lives in the Settings tab, which isn't visible until selected.
-		fireEvent.click( screen.getByRole( 'tab', { name: /settings/i } ) );
-
-		expect( screen.getByTestId( 'module-control' ) ).toBeInTheDocument();
-		expect( mockModuleControl ).toHaveBeenCalledWith(
-			expect.objectContaining( {
-				isReaderChatAvailable: true,
-				isReaderChatEnabled: true,
-				readerChatGuidelinesUrl:
-					'https://example.com/wp-admin/options-general.php?page=guidelines-wp-admin',
-				updateOptions: mockDispatchMethods.updateJetpackSettings,
-			} )
-		);
-		expect( mockSelectMethods.getReaderChatGuidelinesUrl ).toHaveBeenCalled();
-	} );
-
-	test( 'renders ReaderChatControl alongside ExperienceSelector when search blocks is enabled', () => {
-		jest.spyOn( mockSelectMethods, 'isSearchBlocksEnabled' ).mockImplementation( () => true );
-
-		render( <DashboardPage /> );
-		fireEvent.click( screen.getByRole( 'tab', { name: /settings/i } ) );
-
-		expect( screen.getByTestId( 'experience-selector' ) ).toBeInTheDocument();
-		expect( screen.getByTestId( 'reader-chat-control' ) ).toBeInTheDocument();
-		expect( screen.queryByTestId( 'module-control' ) ).not.toBeInTheDocument();
+		expect(
+			screen.getAllByTestId( /^(ai-features-note-.+|ai-answers-tab|reader-chat-control)$/ )
+		).toEqual( [
+			screen.getByTestId( 'ai-answers-tab' ),
+			screen.getByTestId( 'reader-chat-control' ),
+			screen.getByTestId( 'ai-features-note-both-billing' ),
+		] );
 		expect( mockReaderChatControl ).toHaveBeenCalledWith(
 			expect.objectContaining( {
-				isAvailable: true,
 				isEnabled: true,
 				isSaving: false,
 				guidelinesUrl: 'https://example.com/wp-admin/options-general.php?page=guidelines-wp-admin',
@@ -191,7 +175,7 @@ describe( 'DashboardPage', () => {
 		);
 	} );
 
-	test( 'renders SearchSuggestionsControl below Reader Chat when search blocks is enabled', () => {
+	test( 'renders SearchSuggestionsControl below ExperienceSelector, without Site Chat, when search blocks is enabled', () => {
 		jest.spyOn( mockSelectMethods, 'isSearchBlocksEnabled' ).mockImplementation( () => true );
 
 		render( <DashboardPage /> );
@@ -202,7 +186,6 @@ describe( 'DashboardPage', () => {
 		);
 		expect( blocks ).toEqual( [
 			screen.getByTestId( 'experience-selector' ),
-			screen.getByTestId( 'reader-chat-control' ),
 			screen.getByTestId( 'search-suggestions-control' ),
 		] );
 		expect( mockSearchSuggestionsControl ).toHaveBeenCalledWith(
@@ -384,36 +367,32 @@ describe( 'DashboardPage', () => {
 		);
 	} );
 
-	test( 'does not render Reader Chat card in the experience selector path when unavailable', () => {
-		jest.spyOn( mockSelectMethods, 'isSearchBlocksEnabled' ).mockImplementation( () => true );
-		jest.spyOn( mockSelectMethods, 'isReaderChatAvailable' ).mockImplementation( () => false );
+	test.each( [
+		[ 'isReaderChatAvailable', false, [ 'ai-features-note-ai-answers-billing' ] ],
+		[ 'supportsSearch', false, [ 'ai-features-note-ai-answers-billing' ] ],
+		[ 'isResolving', true, [] ],
+	] )(
+		'hides Site Chat on the AI tab when %s returns %s, with notes %j',
+		( selector, value, notes ) => {
+			mockSelectMethods[ selector ].mockReturnValue( value );
 
-		render( <DashboardPage /> );
-		fireEvent.click( screen.getByRole( 'tab', { name: /settings/i } ) );
+			render( <DashboardPage /> );
+			fireEvent.click( screen.getByRole( 'tab', { name: /^ai$/i } ) );
 
-		expect( screen.getByTestId( 'experience-selector' ) ).toBeInTheDocument();
-		expect( screen.queryByTestId( 'reader-chat-control' ) ).not.toBeInTheDocument();
-		expect( mockReaderChatControl ).not.toHaveBeenCalled();
-	} );
-
-	test( 'does not render Reader Chat card in the experience selector path when Search is not supported', () => {
-		jest.spyOn( mockSelectMethods, 'isSearchBlocksEnabled' ).mockImplementation( () => true );
-		jest.spyOn( mockSelectMethods, 'supportsSearch' ).mockImplementation( () => false );
-
-		render( <DashboardPage /> );
-		fireEvent.click( screen.getByRole( 'tab', { name: /settings/i } ) );
-
-		expect( screen.getByTestId( 'experience-selector' ) ).toBeInTheDocument();
-		expect( screen.queryByTestId( 'reader-chat-control' ) ).not.toBeInTheDocument();
-		expect( mockReaderChatControl ).not.toHaveBeenCalled();
-	} );
+			expect( screen.getByTestId( 'ai-answers-tab' ) ).toBeInTheDocument();
+			expect(
+				screen.queryAllByTestId( /^ai-features-note-/ ).map( note => note.dataset.testid )
+			).toEqual( notes );
+			expect( mockReaderChatControl ).not.toHaveBeenCalled();
+		}
+	);
 
 	test( 'hydrates active tab from the URL hash', () => {
-		window.history.replaceState( {}, '', `${ DEFAULT_TEST_URL }#/ai-answers` );
+		window.history.replaceState( {}, '', `${ DEFAULT_TEST_URL }#/ai` );
 
 		render( <DashboardPage /> );
 
-		expect( screen.getByRole( 'tab', { name: /ai answers/i } ) ).toHaveAttribute(
+		expect( screen.getByRole( 'tab', { name: /^ai$/i } ) ).toHaveAttribute(
 			'aria-selected',
 			'true'
 		);
@@ -437,52 +416,47 @@ describe( 'DashboardPage', () => {
 		expect( window.location.hash ).toBe( '#/overview' );
 	} );
 
-	test( 'resolves the legacy plan-usage slug in the hash to the Overview tab', () => {
-		window.history.replaceState( {}, '', `${ DEFAULT_TEST_URL }#/plan-usage` );
+	test.each( [
+		[ 'plan-usage', /overview/i, 'overview' ],
+		[ 'ai-answers', /^ai$/i, 'ai' ],
+	] )( 'resolves the legacy %s slug in the hash to its current tab', ( legacy, tabName, slug ) => {
+		window.history.replaceState( {}, '', `${ DEFAULT_TEST_URL }#/${ legacy }` );
 
 		render( <DashboardPage /> );
 
-		expect( screen.getByRole( 'tab', { name: /overview/i } ) ).toHaveAttribute(
+		expect( screen.getByRole( 'tab', { name: tabName } ) ).toHaveAttribute(
 			'aria-selected',
 			'true'
 		);
-		// Normalized to the canonical Overview hash.
-		expect( window.location.hash ).toBe( '#/overview' );
+		expect( window.location.hash ).toBe( `#/${ slug }` );
 	} );
 
-	test( 'normalizes legacy ?tab= query strings to the equivalent hash on mount', () => {
-		window.history.replaceState( {}, '', `${ DEFAULT_TEST_URL }&tab=ai-answers` );
+	test.each( [
+		[ 'ai-answers', /^ai$/i, 'ai' ],
+		[ 'plan-usage', /overview/i, 'overview' ],
+	] )(
+		'normalizes legacy ?tab=%s to the renamed tab hash on mount',
+		( legacyTab, tabName, slug ) => {
+			window.history.replaceState( {}, '', `${ DEFAULT_TEST_URL }&tab=${ legacyTab }` );
 
-		render( <DashboardPage /> );
+			render( <DashboardPage /> );
 
-		expect( screen.getByRole( 'tab', { name: /ai answers/i } ) ).toHaveAttribute(
-			'aria-selected',
-			'true'
-		);
-		expect( window.location.hash ).toBe( '#/ai-answers' );
-		expect( window.location.search ).not.toContain( 'tab=' );
-	} );
-
-	test( 'normalizes legacy ?tab=plan-usage to the new Overview hash on mount', () => {
-		window.history.replaceState( {}, '', `${ DEFAULT_TEST_URL }&tab=plan-usage` );
-
-		render( <DashboardPage /> );
-
-		expect( screen.getByRole( 'tab', { name: /overview/i } ) ).toHaveAttribute(
-			'aria-selected',
-			'true'
-		);
-		expect( window.location.hash ).toBe( '#/overview' );
-		expect( window.location.search ).not.toContain( 'tab=' );
-	} );
+			expect( screen.getByRole( 'tab', { name: tabName } ) ).toHaveAttribute(
+				'aria-selected',
+				'true'
+			);
+			expect( window.location.hash ).toBe( `#/${ slug }` );
+			expect( window.location.search ).not.toContain( 'tab=' );
+		}
+	);
 
 	test( 'updates the URL hash when tabs are changed', async () => {
 		const user = userEvent.setup();
 
 		render( <DashboardPage /> );
-		await user.click( screen.getByRole( 'tab', { name: /ai answers/i } ) );
+		await user.click( screen.getByRole( 'tab', { name: /^ai$/i } ) );
 
-		await waitFor( () => expect( window.location.hash ).toBe( '#/ai-answers' ) );
+		await waitFor( () => expect( window.location.hash ).toBe( '#/ai' ) );
 	} );
 
 	test.each( [

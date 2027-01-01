@@ -48,6 +48,7 @@ jest.mock( '@wordpress/ui', () => ( {
 		Description: ( { children } ) => <div>{ children }</div>,
 	},
 	Stack: ( { children, className } ) => <div className={ className }>{ children }</div>,
+	Text: ( { children } ) => <p>{ children }</p>,
 } ) );
 
 jest.mock( 'hooks/use-product-checkout-workflow', () => () => ( {
@@ -83,6 +84,7 @@ const mockUpdateJetpackSettings = jest.fn();
  * @param {boolean} root0.isAiAnswersEnabled     - Whether AI Answers is enabled.
  * @param {boolean} root0.isAiMasterEnabled      - Whether the site-wide Jetpack AI switch is on.
  * @param {boolean} root0.isAiAnswersSaved       - The saved AI Answers choice, ignoring gates.
+ * @param {boolean} root0.isUpdatingSettings     - Whether a settings save is in flight.
  */
 function setupStore( {
 	supportsInstantSearch = true,
@@ -91,6 +93,7 @@ function setupStore( {
 	isAiAnswersEnabled = false,
 	isAiMasterEnabled = true,
 	isAiAnswersSaved = false,
+	isUpdatingSettings = false,
 } = {} ) {
 	useDispatch.mockReturnValue( {
 		updateJetpackSettings: mockUpdateJetpackSettings,
@@ -103,6 +106,7 @@ function setupStore( {
 			isAiAnswersEnabled: () => isAiAnswersEnabled,
 			isAiMasterEnabled: () => isAiMasterEnabled,
 			isAiAnswersSaved: () => isAiAnswersSaved,
+			isUpdatingJetpackSettings: () => isUpdatingSettings,
 			getBlogId: () => 1,
 			getSiteAdminUrl: () => 'http://example.com/wp-admin/',
 		} ) )
@@ -183,6 +187,13 @@ describe( 'AiAnswersTab', () => {
 		// The back end reports ai_answers_enabled as the gated value, so it is
 		// false whenever the master is off — the saved choice comes separately.
 		setupStore( { isAiMasterEnabled: false, isAiAnswersEnabled: false, isAiAnswersSaved: true } );
+		render( <AiAnswersTab /> );
+		const toggle = await screen.findByRole( 'checkbox' );
+		expect( toggle ).toBeDisabled();
+	} );
+
+	it( 'toggle is disabled while a settings save is in flight', async () => {
+		setupStore( { isAiAnswersEnabled: true, isUpdatingSettings: true } );
 		render( <AiAnswersTab /> );
 		const toggle = await screen.findByRole( 'checkbox' );
 		expect( toggle ).toBeDisabled();

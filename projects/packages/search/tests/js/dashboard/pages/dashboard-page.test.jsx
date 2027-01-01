@@ -111,10 +111,10 @@ const settings = {
 };
 
 describe( '<DashboardPage> branch', () => {
-	test( 'renders Overview and AI Answers tabs', () => {
+	test( 'renders Overview and AI tabs', () => {
 		renderWith( { searchBlocksEnabled: false, jetpackSettings: settings } );
 		expect( screen.getByRole( 'tab', { name: /overview/i } ) ).toBeInTheDocument();
-		expect( screen.getByRole( 'tab', { name: /ai answers/i } ) ).toBeInTheDocument();
+		expect( screen.getByRole( 'tab', { name: /^ai$/i } ) ).toBeInTheDocument();
 	} );
 
 	test( 'renders ExperienceSelector when searchBlocksEnabled is true', () => {

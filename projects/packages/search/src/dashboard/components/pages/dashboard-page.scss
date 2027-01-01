@@ -107,13 +107,6 @@
 	border: var(--wpds-border-width-xs) solid var(--wpds-color-stroke-surface-neutral);
 	border-radius: var(--wpds-border-radius-lg);
 
-	// These controls are shared with the legacy ModuleControl, which gives
-	// them a 4em top margin to separate them from the toggles above. Reset
-	// that legacy spacing inside cards so the cards own the layout gap.
-	.jp-form-search-settings-group__toggle.is-reader-chat {
-		margin-top: 0;
-	}
-
 	// `.jp-search-dashboard-row` carries responsive horizontal margins
 	// (16/18/24px) plus a `calc(100% - …)` width that together inset its
 	// content from the dashboard edges. Inside the card we already have

@@ -4,6 +4,7 @@ import { TextareaControl, ToggleControl } from '@wordpress/components';
 import { useSelect } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
 import { Button, Notice, Stack } from '@wordpress/ui';
+import AiFeaturesNote from 'components/ai-features-note';
 import useAiAnswersSettings, { DEFAULT_PERSONALITY } from 'hooks/use-ai-answers-settings';
 import useProductCheckoutWorkflow from 'hooks/use-product-checkout-workflow';
 import useSearchSettings from 'hooks/use-search-settings';
@@ -23,6 +24,10 @@ export default function AiAnswersTab() {
 	const isFreePlan = useSelect( select => select( STORE_ID ).isFreePlan(), [] );
 	const blogID = useSelect( select => select( STORE_ID ).getBlogId(), [] );
 	const siteAdminUrl = useSelect( select => select( STORE_ID ).getSiteAdminUrl(), [] );
+	const isUpdatingSettings = useSelect(
+		select => select( STORE_ID ).isUpdatingJetpackSettings(),
+		[]
+	);
 
 	const {
 		isAiAnswersEnabled,
@@ -72,7 +77,7 @@ export default function AiAnswersTab() {
 				<div className="jp-search-ai-answers-tab__upsell">
 					<div className="jp-search-dashboard-wrap">
 						<div className="jp-search-dashboard-row">
-							<div className="jp-search-ai-answers-tab__upsell-inner lg-col-span-8 md-col-span-6 sm-col-span-4">
+							<div className="jp-search-ai-answers-tab__upsell-inner lg-col-span-12 md-col-span-8 sm-col-span-4">
 								<h2 className="jp-search-ai-answers-tab__upsell-heading">
 									{ __( 'Upgrade to use AI Answers', 'jetpack-search-pkg' ) }
 								</h2>
@@ -108,7 +113,7 @@ export default function AiAnswersTab() {
 						<Stack
 							direction="column"
 							gap="lg"
-							className="jp-search-ai-answers-tab__settings-inner lg-col-span-8 md-col-span-6 sm-col-span-4"
+							className="jp-search-ai-answers-tab__settings-inner jp-search-settings-card lg-col-span-12 md-col-span-8 sm-col-span-4"
 						>
 							{ isLoading && <p>{ __( 'Loading…', 'jetpack-search-pkg' ) }</p> }
 							{ supportsInstantSearch && ! isAiMasterEnabled && (
@@ -142,14 +147,15 @@ export default function AiAnswersTab() {
 								checked={ isToggleChecked }
 								onChange={ setAiAnswersEnabled }
 								className="jp-search-dashboard-toggle lg-col-span-12 md-col-span-8 sm-col-span-4"
-								disabled={ isToggleDisabled }
+								disabled={ isToggleDisabled || isUpdatingSettings }
 							/>
+							<AiFeaturesNote feature="ai-answers" />
 
 							{ ! isLoading && ! isUnavailable && (
 								<>
 									{ error && <p className="jp-search-ai-answers-tab__error">{ error }</p> }
 									<TextareaControl
-										label={ __( 'Personality', 'jetpack-search-pkg' ) }
+										label={ __( 'AI Answers personality', 'jetpack-search-pkg' ) }
 										value={ content }
 										onChange={ setContent }
 										placeholder={ DEFAULT_PERSONALITY }
