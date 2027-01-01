@@ -458,7 +458,7 @@ function do_create_prerelease_PR {
 	fi
 	git push
 
-	sed "s/%RELEASED_PLUGIN%/$RELEASED_PLUGIN/g" .github/files/BACKPORT_RELEASE_CHANGES.md | gh pr create --title "Backport $RELEASED_PLUGIN changes" --body-file - --label "[Status] Needs Review" --label "[Type] Janitorial" --head "$(git rev-parse --abbrev-ref HEAD)"
+	sed "s/%RELEASED_PLUGIN%/$RELEASED_PLUGIN/g" .github/files/BACKPORT_RELEASE_CHANGES.md | gh pr create --title "Backport $RELEASED_PLUGIN changes" --body-file - --label "[Status] Needs Review" --label "[Type] Janitorial" --assignee @me --head "$(git rev-parse --abbrev-ref HEAD)"
 }
 
 # Rebuild prerelease from trunk with the release branch's patches and changelogs, then open a PR.
@@ -552,7 +552,7 @@ function do_create_backport_PR {
 	confirm_push prerelease origin/trunk..HEAD
 	git push -u --force-with-lease origin prerelease
 	RELEASED_PLUGIN="$(basename "$PLUGIN") $VERSION"
-	sed "s/%RELEASED_PLUGIN%/$RELEASED_PLUGIN/g" .github/files/BACKPORT_RELEASE_CHANGES.md | gh pr create --title "Backport $RELEASED_PLUGIN changes" --body-file - --label "[Status] Needs Review" --label "[Type] Janitorial" --head prerelease
+	sed "s/%RELEASED_PLUGIN%/$RELEASED_PLUGIN/g" .github/files/BACKPORT_RELEASE_CHANGES.md | gh pr create --title "Backport $RELEASED_PLUGIN changes" --body-file - --label "[Status] Needs Review" --label "[Type] Janitorial" --assignee @me --head prerelease
 }
 
 function do_final_instructions {

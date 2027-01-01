@@ -217,6 +217,7 @@ class Defaults {
 		'jetpack_subscriptions_from_name',
 		'jetpack_subscriptions_mailing_address',
 		'jetpack_subscriptions_copyright',
+		'show_share_invite',
 		'jetpack_verbum_subscription_modal',
 		'jetpack_email_design_enabled',
 		'jetpack_blocks_disabled',

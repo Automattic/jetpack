@@ -32,10 +32,9 @@
 	"devDependencies": {
 		"@automattic/jetpack-webpack-config": "workspace:*",
 		"@automattic/remove-asset-webpack-plugin": "workspace:*",
-		"@babel/core": "7.29.16",
+		"@babel/core": "7.29.21",
 		"@wordpress/browserslist-config": "7.2.0",
 		"autoprefixer": "10.4.20",
-		"glob": "15.0.20",
 		"postcss": "8.5.23",
 		"postcss-loader": "8.2.0",
 		"sass-embedded": "1.97.3",

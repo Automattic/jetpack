@@ -99,7 +99,7 @@ export interface NewsletterScriptData {
 	formRulesEnabled?: boolean;
 	/** Whether the plan lets the site put its own address and copyright name in the email footer. */
 	customEmailFooterSupported?: boolean;
-	/** Whether to show the "Show who shared a post" toggle: WordPress.com Simple, with the feature flag on. */
+	/** Whether to show the "Show who shared a post" toggle: WordPress.com sites with the feature flag on. */
 	shareInviteEnabled?: boolean;
 	isSubscriptionSiteEditSupported: boolean;
 	setupPaymentPlansUrl: string;

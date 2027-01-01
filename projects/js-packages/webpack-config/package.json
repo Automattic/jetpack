@@ -29,12 +29,12 @@
 		"@automattic/i18n-check-webpack-plugin": "workspace:*",
 		"@automattic/i18n-loader-webpack-plugin": "workspace:*",
 		"@automattic/webpack-rtl-plugin": "6.0.0",
-		"@babel/compat-data": "7.29.7",
-		"@babel/helper-compilation-targets": "7.29.13",
-		"@babel/plugin-transform-runtime": "7.29.7",
-		"@babel/preset-env": "7.29.14",
-		"@babel/preset-react": "7.29.7",
-		"@babel/preset-typescript": "7.29.16",
+		"@babel/compat-data": "7.29.17",
+		"@babel/helper-compilation-targets": "7.29.17",
+		"@babel/plugin-transform-runtime": "7.29.20",
+		"@babel/preset-env": "7.29.20",
+		"@babel/preset-react": "7.29.17",
+		"@babel/preset-typescript": "7.29.17",
 		"@cerner/duplicate-package-checker-webpack-plugin": "2.3.0",
 		"@pmmmwh/react-refresh-webpack-plugin": "0.6.3",
 		"@wordpress/browserslist-config": "7.2.0",
@@ -52,8 +52,8 @@
 		"thread-loader": "4.0.4"
 	},
 	"devDependencies": {
-		"@babel/core": "7.29.16",
-		"@babel/runtime": "7.29.16",
+		"@babel/core": "7.29.21",
+		"@babel/runtime": "7.29.20",
 		"@typescript/native-preview": "7.0.0-dev.20260707.2",
 		"webpack": "5.114.1",
 		"webpack-cli": "7.2.1",
@@ -61,7 +61,7 @@
 	},
 	"peerDependencies": {
 		"@babel/core": "^7.0.0",
-		"@babel/runtime": "7.29.16",
+		"@babel/runtime": "7.29.20",
 		"webpack": "^5.104.1",
 		"webpack-dev-server": "^6.0.0"
 	},

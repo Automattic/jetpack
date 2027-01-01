@@ -1,0 +1,4 @@
+Significance: patch
+Type: other
+
+API: Fix v1 post lookup when the requested fields omit the type.

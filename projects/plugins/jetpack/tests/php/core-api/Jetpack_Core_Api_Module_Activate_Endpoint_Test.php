@@ -631,4 +631,10 @@ class Jetpack_Core_Api_Module_Activate_Endpoint_Test extends Jetpack_REST_TestCa
 			'Atomic unset option turned off'     => array( true, false, 0 ),
 		);
 	}
+
+	public function test_show_share_invite_defaults_on_in_settings_api() {
+		delete_option( 'show_share_invite' );
+
+		$this->assertTrue( ( new Jetpack_Core_API_Data() )->get_all_options()->get_data()['show_share_invite'] );
+	}
 }

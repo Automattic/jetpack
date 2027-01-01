@@ -1,10 +1,10 @@
+const fs = require( 'fs' );
 const path = require( 'path' );
 const jetpackWebpackConfig = require( '@automattic/jetpack-webpack-config/webpack' );
 const {
 	defaultRequestToExternal,
 	defaultRequestToHandle,
 } = require( '@wordpress/dependency-extraction-webpack-plugin/lib/util' );
-const { glob } = require( 'glob' );
 
 // Module-only packages, loaded through the import map rather than as classic script globals.
 // defaultRequestToExternal() would map them to a `wp.*` global that core never defines.
@@ -190,13 +190,13 @@ class ConnectorsCardAssetPlugin {
 
 const ssoEntries = {};
 // Add all js files in the src/sso directory.
-for ( const file of glob.sync( './src/sso/*.js' ) ) {
+for ( const file of fs.globSync( './src/sso/*.js' ) ) {
 	const name = path.basename( file, path.extname( file ) );
 	ssoEntries[ name ] ??= [];
 	ssoEntries[ name ].push( path.resolve( file ) );
 }
 // Add all css files as well.
-for ( const file of glob.sync( './src/sso/*.css' ) ) {
+for ( const file of fs.globSync( './src/sso/*.css' ) ) {
 	const name = path.basename( file, path.extname( file ) );
 	ssoEntries[ name ] ??= [];
 	ssoEntries[ name ].push( path.resolve( file ) );

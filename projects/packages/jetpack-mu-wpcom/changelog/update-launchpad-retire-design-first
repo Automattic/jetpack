@@ -1,0 +1,4 @@
+Significance: patch
+Type: removed
+
+Launchpad: Remove the retired design-first, assembler-first and link-in-bio checklists, and clear those intents from the sites still on them.

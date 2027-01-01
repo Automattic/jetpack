@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Style the subscribe prompt email field to match the comment form on light and dark themes.

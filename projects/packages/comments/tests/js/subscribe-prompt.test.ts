@@ -58,7 +58,12 @@ describe( 'pickWay', () => {
 } );
 
 const back = 'https://example.com/post/?unapproved=3&jetpack_comments_subscribe=1&blogid=7';
-const trip = { address: `${ back }&blogsub=pending`, hash: '#comment-3', prompt: simple };
+const trip = {
+	address: `${ back }&blogsub=pending`,
+	hash: '#comment-3',
+	prompt: simple,
+	marker: '#comment-3',
+};
 
 describe( 'tripResult', () => {
 	it.each( [
@@ -72,8 +77,10 @@ describe( 'tripResult', () => {
 		[ 'no flag', { ...trip, address: 'https://example.com/post/?blogsub=pending' }, null ],
 		[ 'a hash that is not a comment', { ...trip, hash: '#respond' }, null ],
 		[ 'no form', { ...trip, prompt: config }, null ],
-	] )( '%s', ( _, { address, hash, prompt }, expected ) => {
-		expect( tripResult( address, hash, prompt ) ).toEqual( expected );
+		[ 'no marker', { ...trip, marker: null }, null ],
+		[ 'a marker for another comment', { ...trip, marker: '#comment-4' }, null ],
+	] )( '%s', ( _, { address, hash, prompt, marker }, expected ) => {
+		expect( tripResult( address, hash, prompt, marker ) ).toEqual( expected );
 	} );
 } );
 

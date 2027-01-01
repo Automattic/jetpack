@@ -418,16 +418,18 @@ class Settings_Test extends BaseTestCase {
 	}
 
 	/**
-	 * Test that the "Show who shared a post" toggle shows only on Simple sites with the flag on.
+	 * Test that the "Show who shared a post" toggle shows only on WordPress.com sites with the flag on.
 	 *
-	 * @param bool $simple   Whether the site is on WordPress.com Simple.
-	 * @param bool $force_on Whether to force the flag on by filter.
-	 * @param bool $expected Whether the toggle shows.
+	 * @param string[] $constants Constants that identify the host.
+	 * @param bool     $force_on  Whether to force the flag on by filter.
+	 * @param bool     $expected  Whether the toggle shows.
 	 * @dataProvider provide_share_invite_visibility
 	 */
 	#[DataProvider( 'provide_share_invite_visibility' )]
-	public function test_add_script_data_exposes_share_invite_toggle( $simple, $force_on, $expected ) {
-		\Automattic\Jetpack\Constants::set_constant( 'IS_WPCOM', $simple );
+	public function test_add_script_data_exposes_share_invite_toggle( $constants, $force_on, $expected ) {
+		foreach ( $constants as $constant ) {
+			\Automattic\Jetpack\Constants::set_constant( $constant, true );
+		}
 		Settings::register_feature_flags();
 		if ( $force_on ) {
 			add_filter( 'jetpack_feature_flag_enabled_' . Settings::SHARE_INVITE_FEATURE_FLAG, '__return_true' );
@@ -444,10 +446,15 @@ class Settings_Test extends BaseTestCase {
 	 * @return array[]
 	 */
 	public static function provide_share_invite_visibility() {
+		$simple = array( 'IS_WPCOM' );
+		$atomic = array( 'ATOMIC_SITE_ID', 'ATOMIC_CLIENT_ID', 'WPCOMSH__PLUGIN_FILE' );
+
 		return array(
-			'Simple, flag on'     => array( true, true, true ),
-			'Simple, flag off'    => array( true, false, false ),
-			'not Simple, flag on' => array( false, true, false ),
+			'Simple, flag on'      => array( $simple, true, true ),
+			'Simple, flag off'     => array( $simple, false, false ),
+			'Atomic, flag on'      => array( $atomic, true, true ),
+			'Atomic, flag off'     => array( $atomic, false, false ),
+			'self-hosted, flag on' => array( array(), true, false ),
 		);
 	}
 

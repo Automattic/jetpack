@@ -2,7 +2,6 @@
 
 import fs from 'fs';
 import chalk from 'chalk';
-import { glob } from 'glob';
 import * as YAML from 'yaml';
 
 const isCI = !! process.env.CI;
@@ -22,7 +21,7 @@ process.argv.slice( 2 ).forEach( arg => {
 	if ( arg === '-v' ) {
 		verbose = true;
 	} else {
-		files.push( ...glob.sync( arg ) );
+		files.push( ...fs.globSync( arg ) );
 	}
 } );
 

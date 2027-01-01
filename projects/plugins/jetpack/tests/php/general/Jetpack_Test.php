@@ -683,6 +683,19 @@ EXPECTED;
 		wp_delete_user( $editor_id );
 	}
 
+	public function test_get_assumed_site_creation_date_no_admins() {
+		foreach ( get_users( array( 'role' => 'administrator' ) ) as $admin ) {
+			$admin->set_role( 'editor' );
+		}
+
+		$jetpack = new MockJetpack();
+		// No posts and no admins should return null.
+		$this->assertNull( $jetpack::connection()->get_assumed_site_creation_date() );
+
+		self::factory()->post->create( array( 'post_date' => '1991-01-01 00:00:00' ) );
+		$this->assertSame( '1991-01-01 00:00:00', $jetpack::connection()->get_assumed_site_creation_date() );
+	}
+
 	/**
 	 * @author ebinnion
 	 * @dataProvider get_file_url_for_environment_data_provider

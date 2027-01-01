@@ -91,7 +91,7 @@ If you're an a11n you can find the key in the secret store and set it in the `CO
 To bypass the offline mode you will need your site to have a publicly accessible url that will proxy all requests to your locally running WordPress installation.
 We use `localtunnel` library to expose `localhost:8889` via a public url.
 
-You can pass `TUNNEL_URL` environment variable to override the tunnel url. This is useful when running e2e tests locally and have already established a custom tunnel to `localhost:8889` manually.
+A suite that fakes the connection, so that WordPress.com never needs to reach the site, can skip the tunnel: set `NO_TUNNEL=1` when running the tests and they target `http://localhost:8889` directly.
 
 ```shell
 ## Decrypt default config file

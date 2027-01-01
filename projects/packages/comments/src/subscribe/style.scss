@@ -52,6 +52,25 @@
 		}
 	}
 
+	// Pinned: themes style inputs with wrappers and weights we can't match.
+	form.jetpack-comments-subscribe__form input[type="email"] {
+		box-sizing: border-box;
+		inline-size: 100%;
+		border: 2px solid currentColor !important;
+		background: transparent !important;
+		color: inherit !important;
+
+		&::placeholder {
+			color: currentColor;
+			opacity: 0.62;
+		}
+
+		&:focus-visible {
+			outline: 2px solid currentColor;
+			outline-offset: 2px;
+		}
+	}
+
 	input.is-busy {
 		@include busy.busy-bands;
 		cursor: progress;

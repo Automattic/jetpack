@@ -4,7 +4,6 @@
 import fs from 'fs';
 import path from 'path';
 import jetpackWebpackConfig from '@automattic/jetpack-webpack-config/webpack';
-import { glob } from 'glob';
 
 const __dirname = import.meta.dirname;
 
@@ -19,7 +18,7 @@ if ( ! fs.existsSync( moduleSrcDir ) ) {
 	moduleWebpackConfig = {};
 } else {
 	// Find all JS and TS files in the modules directory
-	const moduleFiles = glob.sync( path.join( moduleSrcDir, '**/*.{js,ts}' ) );
+	const moduleFiles = fs.globSync( path.join( moduleSrcDir, '**/*.{js,ts}' ) );
 
 	// Create entry points
 	const entry = moduleFiles.reduce( ( acc, filepath ) => {

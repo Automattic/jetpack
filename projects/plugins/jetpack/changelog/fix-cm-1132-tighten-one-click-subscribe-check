@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Subscriptions: Tighten the check on the one-click subscribe in the comment prompt.

@@ -7,7 +7,6 @@ import { createTokenAuth } from '@octokit/auth-token';
 import { Octokit } from '@octokit/rest';
 import chalk from 'chalk';
 import enquirer from 'enquirer';
-import { glob } from 'glob';
 
 /**
  * List secrets.
@@ -52,8 +51,8 @@ async function main() {
 		}
 	} else {
 		const cwd = fileURLToPath( new URL( '../..', import.meta.url ) );
-		repos = glob
-			.sync( 'projects/*/*/composer.json', { cwd } )
+		repos = fs
+			.globSync( 'projects/*/*/composer.json', { cwd } )
 			.flatMap( file => {
 				const data = JSON.parse( fs.readFileSync( path.resolve( cwd, file ), 'utf8' ) );
 				if ( data.extra && data.extra[ 'mirror-repo' ] ) {

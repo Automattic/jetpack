@@ -112,6 +112,10 @@ const FocusOnMount = ( { offset }: { offset: () => number } ) => {
 			if ( at < 0 ) {
 				selectBlock( last, -1 );
 			} else {
+				// WebKit won't follow a selection into a contenteditable, so the block is focused,
+				// and `true` does that without moving the caret to an edge.
+				// @ts-expect-error useFocusFirstElement handles `true`, which InitialPosition omits.
+				selectBlock( last, true );
 				selectionChange( last, 'content', at, at );
 			}
 		}

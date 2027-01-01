@@ -59,30 +59,6 @@ function wpcom_launchpad_get_task_list_definitions() {
 			),
 			'is_enabled_callback' => 'wpcom_launchpad_get_fullscreen_enabled',
 		),
-		'link-in-bio'             => array(
-			'get_title'           => function () {
-				return __( 'Next steps for your site', 'jetpack-mu-wpcom' );
-			},
-			'task_ids'            => array(
-				'design_selected',
-				'plan_selected',
-				'links_added',
-				'link_in_bio_launched',
-			),
-			'is_enabled_callback' => 'wpcom_launchpad_get_fullscreen_enabled',
-		),
-		'link-in-bio-tld'         => array(
-			'get_title'           => function () {
-				return __( 'Next steps for your site', 'jetpack-mu-wpcom' );
-			},
-			'task_ids'            => array(
-				'design_selected',
-				'plan_selected',
-				'links_added',
-				'link_in_bio_launched',
-			),
-			'is_enabled_callback' => 'wpcom_launchpad_get_fullscreen_enabled',
-		),
 		'newsletter'              => array(
 			'get_title'           => function () {
 				return __( 'Next steps for your site', 'jetpack-mu-wpcom' );
@@ -148,19 +124,6 @@ function wpcom_launchpad_get_task_list_definitions() {
 				'complete_profile',
 				'first_post_published',
 				'site_launched',
-			),
-			'is_enabled_callback' => 'wpcom_launchpad_get_fullscreen_enabled',
-		),
-		'design-first'            => array(
-			'get_title'           => function () {
-				return __( 'Next steps for your site', 'jetpack-mu-wpcom' );
-			},
-			'task_ids'            => array(
-				'setup_blog',
-				'domain_upsell',
-				'plan_completed',
-				'first_post_published',
-				'blog_launched',
 			),
 			'is_enabled_callback' => 'wpcom_launchpad_get_fullscreen_enabled',
 		),
@@ -253,22 +216,6 @@ function wpcom_launchpad_get_task_list_definitions() {
 				'add_subscribe_block',
 				'share_site',
 			),
-		),
-		'assembler-first'         => array(
-			'get_title'           => function () {
-				return __( 'Next steps for your site', 'jetpack-mu-wpcom' );
-			},
-			'task_ids'            => array(
-				'verify_domain_email',
-				'plan_completed',
-				'setup_free',
-				'design_selected',
-				'site_theme_selected',
-				'domain_upsell',
-				'first_post_published',
-				'site_launched',
-			),
-			'is_enabled_callback' => 'wpcom_launchpad_get_fullscreen_enabled',
 		),
 		'ai-assembler'            => array(
 			'get_title'           => function () {
@@ -421,7 +368,14 @@ add_action( 'init', 'wpcom_register_default_launchpad_checklists', 11 );
  * @return string[] Retired site intents.
  */
 function wpcom_launchpad_get_retired_site_intents() {
-	return array( 'start-writing', 'readymade-template' );
+	return array(
+		'start-writing',
+		'readymade-template',
+		'design-first',
+		'assembler-first',
+		'link-in-bio',
+		'link-in-bio-tld',
+	);
 }
 
 /**
