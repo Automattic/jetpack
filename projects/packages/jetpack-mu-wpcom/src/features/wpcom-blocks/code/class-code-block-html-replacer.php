@@ -190,6 +190,9 @@ class Code_Block_HTML_Replacer extends WP_HTML_Processor {
 			return null;
 		}
 
+		// Encode the shortcode opener the same way Core's Code block saves it.
+		$html = str_replace( '[', '&#091;', $html );
+
 		return array( $code_string, $html );
 	}
 }

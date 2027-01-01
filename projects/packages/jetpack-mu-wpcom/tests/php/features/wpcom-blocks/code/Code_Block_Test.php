@@ -60,4 +60,40 @@ class Code_Block_Test extends \WorDBless\BaseTestCase {
 		);
 		$this->assertStringContainsString( 'show-line-numbers wrap-lines', $html );
 	}
+
+	/**
+	 * Shortcode examples in a code block must render as text, not run.
+	 */
+	public function test_render_block_preserves_shortcode_text() {
+		$example = '[jetpack_code_test value="&amp;"]';
+		add_shortcode(
+			'jetpack_code_test',
+			static function () {
+				return 'shortcode executed';
+			}
+		);
+
+		try {
+			$this->assertSame( 'shortcode executed', do_shortcode( $example ) );
+			$html = Code_Block::render_block(
+				array(
+					'tokenizedLines' => array(
+						array( array( 'W2pldHBhY2tfY29kZV90ZXN0IHZhbHVlPSImYW1wOyJd' ) ),
+					),
+					'language'       => '',
+					'showCopyButton' => true,
+				),
+				'<pre class="wp-block-code"><code>[jetpack_code_test value="&amp;amp;"]</code></pre>'
+			);
+			$html = do_shortcode( $html );
+			$this->assertStringNotContainsString( 'shortcode executed', $html );
+			$this->assertStringContainsString( $example, html_entity_decode( wp_strip_all_tags( $html ), ENT_QUOTES, 'UTF-8' ) );
+
+			$tags = new WP_HTML_Tag_Processor( $html );
+			$this->assertTrue( $tags->next_tag( 'button' ) );
+			$this->assertSame( $example, $tags->get_attribute( 'data-copy-text' ) );
+		} finally {
+			remove_shortcode( 'jetpack_code_test' );
+		}
+	}
 }
