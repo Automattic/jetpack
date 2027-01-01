@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Markdown block: Give each block its own footnote ids, so footnote links go to the right note when a post has several Markdown blocks.
