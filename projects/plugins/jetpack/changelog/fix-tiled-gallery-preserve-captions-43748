@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Tiled Gallery: preserve image captions across block transforms to and from Slideshow, Gallery, and Image blocks.
