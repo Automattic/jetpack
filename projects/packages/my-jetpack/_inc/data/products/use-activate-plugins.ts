@@ -1,5 +1,6 @@
+import { store as modulesStore } from '@automattic/jetpack-shared-stores';
 import { useQueryClient } from '@tanstack/react-query';
-import { useDispatch } from '@wordpress/data';
+import { useDispatch, useRegistry } from '@wordpress/data';
 import { __, sprintf } from '@wordpress/i18n';
 import { store as noticesStore } from '@wordpress/notices';
 import useAnalytics from '../../hooks/use-analytics';
@@ -8,6 +9,7 @@ import {
 	QUERY_ACTIVATE_PRODUCT_KEY,
 	QUERY_PRODUCT_BY_OWNERSHIP_KEY,
 } from '../constants';
+import { queueActivationRequest } from '../queue-activation-request';
 import useSimpleMutation from '../use-simple-mutation';
 import { getMyJetpackWindowInitialState } from '../utils/get-my-jetpack-window-state';
 import { setPluginsActiveInPageState } from '../utils/page-state-products';
@@ -46,6 +48,7 @@ const useActivatePlugins = ( productSlugs: string | string[] ) => {
 	const { recordEvent } = useAnalytics();
 	const { createSuccessNotice } = useDispatch( noticesStore );
 	const queryClient = useQueryClient();
+	const registry = useRegistry();
 
 	const {
 		mutate: activate,
@@ -85,6 +88,12 @@ const useActivatePlugins = ( productSlugs: string | string[] ) => {
 						{ type: 'snackbar' }
 					);
 				} );
+				// Activation can switch a module on, so a module list already read is out of date.
+				queueActivationRequest( () =>
+					registry.select( modulesStore ).hasFinishedResolution( 'getJetpackModules' )
+						? registry.dispatch( modulesStore ).fetchModules()
+						: Promise.resolve( true )
+				).catch( () => undefined );
 			},
 		},
 		errorMessage: sprintf(

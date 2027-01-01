@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Format the suggested requests limit and image generation cost with locale-aware number separators.

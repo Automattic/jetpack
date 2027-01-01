@@ -1,4 +1,4 @@
-import { createGoodreadsEmbedLink } from '../utils';
+import { createGoodreadsEmbedLink, getGoodreadsShelfLink } from '../utils';
 
 describe( 'GoodreadsUtils', () => {
 	const attributes = {
@@ -57,4 +57,12 @@ describe( 'GoodreadsUtils', () => {
 
 		expect( link ).toContain( '/grid_widget/1176283.Sci-Fi%20/%20Fantasy?' );
 	} );
+} );
+
+test.each( [ 'custom_widget', 'grid_widget' ] )( 'links to the same shelf as the %s', widget => {
+	expect(
+		getGoodreadsShelfLink(
+			`https://www.goodreads.com/review/${ widget }/1176283.My%20Bookshelf?num_books=5&shelf=currently-reading&widget_id=42`
+		)
+	).toBe( 'https://www.goodreads.com/review/list/1176283?shelf=currently-reading' );
 } );

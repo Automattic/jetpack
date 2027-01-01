@@ -6,6 +6,7 @@ import { CardRow, ProtectCard } from '../../components/card';
 import SettingToggle from '../../components/settings/setting-toggle';
 import { recordEvent } from '../../data/tracks';
 import { editScan, refreshScan } from './store';
+import ScanUpgradeCard from './upgrade-card';
 import type { ScanContext } from './types';
 import type { ProtectSettingsData } from '../../data/use-protect-settings';
 
@@ -54,6 +55,10 @@ export default function ScanSettingsCard( { state: scan, settings }: ScanContext
 		return null;
 	}
 
+	if ( scan.upgradeOnly ) {
+		return <ScanUpgradeCard url={ scan.url } />;
+	}
+
 	let description: string;
 	let link = '';
 	if ( ! scan.hasPlan ) {
@@ -61,7 +66,10 @@ export default function ScanSettingsCard( { state: scan, settings }: ScanContext
 			'Jetpack checks WordPress, your plugins and themes against a database of known vulnerabilities.',
 			'jetpack-protect-pkg'
 		);
-		link = __( 'Get Scan for daily malware scanning and one-click fixes', 'jetpack-protect-pkg' );
+		// An empty URL means the site can't buy a plan.
+		link = scan.url
+			? __( 'Get Scan for daily malware scanning and one-click fixes', 'jetpack-protect-pkg' )
+			: '';
 	} else if ( scan.needsCredentials === false ) {
 		description = __( 'Scan checks your site for malware every day.', 'jetpack-protect-pkg' );
 	} else if ( scan.hasCredentials === false ) {

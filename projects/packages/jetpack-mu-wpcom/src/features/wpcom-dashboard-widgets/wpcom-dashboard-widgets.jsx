@@ -45,7 +45,6 @@ if ( url.searchParams.has( 'celebrate-launch' ) ) {
 	root.render(
 		<CelebrateLaunchModal
 			{ ...data }
-			hasCustomDomain={ data.hasMappedCustomDomain }
 			onRequestClose={ () => {
 				root.unmount();
 				rootElement.remove();

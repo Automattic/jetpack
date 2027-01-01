@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.9.1 - 2026-12-28
+### Changed
+- Internal updates.
+
 ## 0.9.0 - 2026-12-07
 ### Added
 - Add the promo types and the call-to-action component a promo's render module draws its card with, as the Upgrade to Parse.ly card on the Traffic tab does. [#55375]

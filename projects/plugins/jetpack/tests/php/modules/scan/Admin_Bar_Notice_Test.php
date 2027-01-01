@@ -22,8 +22,9 @@ class Admin_Bar_Notice_Test extends WP_UnitTestCase {
 		parent::set_up();
 		require_once ABSPATH . WPINC . '/class-wp-admin-bar.php';
 		unset( $GLOBALS['wp_actions']['jetpack_protect_dashboard_initialized'] );
-		// jetpack-mu-wpcom turns notifications off on Atomic, which the wpcomsh test run simulates.
+		// The wpcomsh tests simulate Atomic, where the host disables notifications and can hide Scan counts.
 		remove_all_filters( 'jetpack_protect_threat_notifications_enabled' );
+		remove_all_filters( 'jetpack_protect_dashboard_scan_upgrade_only' );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 	}
 

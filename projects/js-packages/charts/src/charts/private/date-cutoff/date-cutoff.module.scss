@@ -1,0 +1,12 @@
+// Pointer events pass through, so a tooltip still opens over the shade.
+.date-cutoff__shade {
+	fill: var(--a8c-charts-color-surface-secondary, #f4f4f4);
+	pointer-events: none;
+}
+
+.date-cutoff__line {
+	stroke: var(--a8c-charts-color-label-secondary, #707070);
+	stroke-dasharray: 4 4;
+	stroke-width: 1;
+	pointer-events: none;
+}

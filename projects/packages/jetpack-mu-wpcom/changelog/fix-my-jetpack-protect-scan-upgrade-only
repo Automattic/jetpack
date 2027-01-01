@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Scan: Show the Scan upgrade only on plans that include the daily scan.

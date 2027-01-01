@@ -267,6 +267,31 @@ class Newsletter_Abilities_Test extends WP_UnitTestCase {
 		$this->assertSame( 'jetpack_newsletter_invalid_reply_to', $result->get_error_code() );
 	}
 
+	public function test_update_settings_rejects_custom_reply_to_without_confirmed_address() {
+		update_option( 'jetpack_subscriptions_reply_to', 'author' );
+
+		$result = Newsletter_Abilities::update_settings( array( 'reply_to' => 'custom' ) );
+
+		$this->assertInstanceOf( \WP_Error::class, $result );
+		$this->assertSame( 'jetpack_newsletter_invalid_reply_to', $result->get_error_code() );
+		$this->assertSame( 'author', get_option( 'jetpack_subscriptions_reply_to' ) );
+	}
+
+	public function test_update_settings_allows_custom_reply_to_once_confirmed() {
+		update_option( 'jetpack_subscriptions_reply_to_email', 'replies@example.com' );
+
+		$result = Newsletter_Abilities::update_settings( array( 'reply_to' => 'custom' ) );
+
+		$this->assertSame( 'custom', $result['settings']['reply_to'] );
+		$this->assertSame( 'replies@example.com', $result['settings']['reply_to_email'] );
+	}
+
+	public function test_update_settings_cannot_write_reply_to_email() {
+		Newsletter_Abilities::update_settings( array( 'reply_to_email' => 'attacker@example.com' ) );
+
+		$this->assertFalse( get_option( 'jetpack_subscriptions_reply_to_email' ) );
+	}
+
 	public function test_update_settings_rejects_non_boolean_for_boolean_field() {
 		$result = Newsletter_Abilities::update_settings( array( 'subscribe_post_end_enabled' => 'yes' ) );
 		$this->assertInstanceOf( \WP_Error::class, $result );
@@ -336,10 +361,6 @@ class Newsletter_Abilities_Test extends WP_UnitTestCase {
 	public function test_per_ability_allow_list_filter_blocks_individual_slugs() {
 		// Verify the shared `jetpack_wp_abilities_should_register` filter can
 		// gate this class's slugs the same way it gates any other Registrar.
-		if ( ! function_exists( 'wp_register_ability' ) || ! function_exists( 'wp_get_abilities' ) ) {
-			$this->markTestSkipped( 'Abilities API not available.' );
-		}
-
 		add_filter(
 			'jetpack_wp_abilities_should_register',
 			static function ( $enabled, $type, $slug ) {

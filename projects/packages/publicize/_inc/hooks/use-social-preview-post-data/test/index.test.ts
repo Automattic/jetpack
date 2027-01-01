@@ -112,11 +112,22 @@ describe( 'useSocialPreviewPostData', () => {
 		expect( result.current.url ).toBe( 'https://example.com/link-preview' );
 	} );
 
-	it( 'should return excerpt from post attributes', () => {
-		const { result } = renderHook( () => useSocialPreviewPostData() );
+	it.each( [
+		[ 'Test excerpt', 'Test excerpt', true ],
+		[ '', 'Test content', false ],
+	] )(
+		'uses excerpt %p, falling back to the content, and flags whether it is manual',
+		( postExcerpt, expectedExcerpt, expectedIsManual ) => {
+			mockGetEditedPostAttribute.mockImplementation(
+				( attr: string ) => ( { excerpt: postExcerpt, content: 'Test content' } )[ attr ]
+			);
 
-		expect( result.current.excerpt ).toBe( 'Test excerpt' );
-	} );
+			const { result } = renderHook( () => useSocialPreviewPostData() );
+
+			expect( result.current.excerpt ).toBe( expectedExcerpt );
+			expect( result.current.isManualExcerpt ).toBe( expectedIsManual );
+		}
+	);
 
 	it( 'does not infer preview hyperlinks from the whole post', () => {
 		mockGetEditedPostContent.mockReturnValue(

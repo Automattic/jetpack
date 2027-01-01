@@ -293,6 +293,21 @@ describe( 'Settings exposure and group interactions', () => {
 		} );
 	} );
 
+	it( 'lets the page open and close the Page loading card', () => {
+		const onChange = jest.fn();
+		const view = render(
+			<Settings pageLoadingOpen={ false } onPageLoadingOpenChange={ onChange } />
+		);
+		const header = screen.getByRole( 'button', { name: 'Page loading' } );
+		expect( header.getAttribute( 'aria-expanded' ) ).toBe( 'false' );
+
+		fireEvent.click( header );
+		expect( onChange ).toHaveBeenCalledWith( true );
+
+		view.rerender( <Settings pageLoadingOpen onPageLoadingOpenChange={ onChange } /> );
+		expect( header.getAttribute( 'aria-expanded' ) ).toBe( 'true' );
+	} );
+
 	it( 'records intentional group changes only, using stable slugs', () => {
 		render( <Settings /> );
 		expect( recordBoostEvent ).not.toHaveBeenCalled();

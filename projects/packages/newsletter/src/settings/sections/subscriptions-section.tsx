@@ -3,7 +3,7 @@
  */
 import analytics from '@automattic/jetpack-analytics';
 import CheckboxCard, { CheckboxCardGrid } from '@automattic/jetpack-components/checkbox-card';
-import { getAdminUrl, getSiteType, isSimpleSite, isWoASite } from '@automattic/jetpack-script-data';
+import { getAdminUrl, getSiteType, isSimpleSite } from '@automattic/jetpack-script-data';
 import { ToggleControl } from '@wordpress/components';
 import { useCallback, useEffect, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
@@ -64,7 +64,6 @@ const ACTION_BAR_SUPPORT_URL = 'https://wordpress.com/support/action-bar/';
 
 /**
  * Whether the post-comment subscription modal setting applies to this site.
- * Only Simple and WoA read `jetpack_verbum_subscription_modal`; self-hosted sites do not.
  *
  * @param {NewsletterSettings} data - Current newsletter settings payload.
  * @return {boolean} True when the post-comment modal toggle should be shown.
@@ -73,7 +72,7 @@ export function shouldShowCommentModalSetting( data: NewsletterSettings ): boole
 	if ( isSimpleSite() ) {
 		return data.enable_verbum_commenting !== false;
 	}
-	return isWoASite() && Boolean( data.comments );
+	return Boolean( data.comments );
 }
 
 interface SubscriptionsSectionProps {
@@ -298,6 +297,10 @@ export function SubscriptionsSection( {
 		( next: boolean ) => onChange( { wpcom_hide_action_bar: ! next } ),
 		[ onChange ]
 	);
+	const handleShareInviteToggle = useCallback(
+		( next: boolean ) => onChange( { show_share_invite: next } ),
+		[ onChange ]
+	);
 
 	// Editor link for the navigation block templates. Both Navigation toggles
 	// open the same `index` template — the Subscribe block and the Subscriber
@@ -478,6 +481,24 @@ export function SubscriptionsSection( {
 									) }
 								</Stack>
 							</Stack>
+
+							{ newsletterScriptData?.shareInviteEnabled && (
+								<Stack gap="sm" direction="column">
+									<Text variant="heading-sm" render={ <h3 /> }>
+										{ __( 'Sharing', 'jetpack-newsletter' ) }
+									</Text>
+									<ToggleControl
+										__nextHasNoMarginBottom
+										checked={ data.show_share_invite !== false }
+										onChange={ handleShareInviteToggle }
+										label={ __( 'Show who shared a post', 'jetpack-newsletter' ) }
+										help={ __(
+											'When someone shares a post from your blog, invite visitors to subscribe to the person who shared it.',
+											'jetpack-newsletter'
+										) }
+									/>
+								</Stack>
+							) }
 
 							{ isSimpleSite() && (
 								<Stack gap="sm" direction="column">

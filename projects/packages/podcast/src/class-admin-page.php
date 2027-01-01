@@ -328,7 +328,7 @@ class Admin_Page {
 	 * @return array{id:int, name:string}|null Null when no category is set.
 	 */
 	public static function get_selected_category() {
-		$category_id = (int) get_option( 'podcasting_category_id', 0 );
+		$category_id = Settings::resolve_category_id();
 		if ( $category_id <= 0 ) {
 			return null;
 		}

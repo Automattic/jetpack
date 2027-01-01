@@ -1,0 +1,10 @@
+// A line icon at the empty state's weak gray all but disappears, so the lock
+// takes the gray the empty state's solid illustrations read at.
+.root {
+	height: 100%;
+	width: 100%;
+
+	svg {
+		color: var(--wpds-color-stroke-surface-neutral-strong);
+	}
+}

@@ -170,6 +170,8 @@ abstract class WPCOM_JSON_API_Post_Endpoint extends WPCOM_JSON_API_Endpoint {
 		// See WPCOM_JSON_API::filter_fields().
 		if ( 'display' === $context && ! empty( $this->api->query['fields'] ) && is_string( $this->api->query['fields'] ) ) {
 			$fields = array_fill_keys( array_map( 'trim', explode( ',', $this->api->query['fields'] ) ), true );
+			// Always include the type because callers need it to validate access.
+			$fields['type'] = true;
 		}
 
 		foreach ( array_keys( $this->post_object_format ) as $key ) {

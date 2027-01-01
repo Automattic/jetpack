@@ -2,10 +2,10 @@
  * This takes care of minifying CSS and JS.
  */
 
+import fs from 'fs';
 import path from 'path';
 import jetpackWebpackConfig from '@automattic/jetpack-webpack-config/webpack';
 import RemoveAssetWebpackPlugin from '@automattic/remove-asset-webpack-plugin';
-import { glob } from 'glob';
 
 const __dirname = import.meta.dirname;
 
@@ -129,14 +129,14 @@ const RenamerPlugin = {
 export default [
 	{
 		...sharedWebpackConfig,
-		entry: glob.sync( path.join( scriptSrcDir, '*.{js,ts,tsx}' ) ).reduce( ( acc, filepath ) => {
+		entry: fs.globSync( path.join( scriptSrcDir, '*.{js,ts,tsx}' ) ).reduce( ( acc, filepath ) => {
 			acc[ 'js/' + path.parse( filepath ).name ] = filepath;
 			return acc;
 		}, {} ),
 	},
 	{
 		...sharedWebpackConfig,
-		entry: glob.sync( path.join( styleSrcDir, '*.{css,scss}' ) ).reduce( ( acc, filepath ) => {
+		entry: fs.globSync( path.join( styleSrcDir, '*.{css,scss}' ) ).reduce( ( acc, filepath ) => {
 			acc[ 'css/' + path.parse( filepath ).name ] = filepath;
 			return acc;
 		}, {} ),

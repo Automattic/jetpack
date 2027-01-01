@@ -1,6 +1,6 @@
 {
 	"name": "@automattic/i18n-check-webpack-plugin",
-	"version": "1.1.54",
+	"version": "1.1.55",
 	"description": "A Webpack plugin to check that WordPress i18n hasn't been mangled by Webpack optimizations.",
 	"keywords": [
 		"webpack",
@@ -36,7 +36,7 @@
 	},
 	"devDependencies": {
 		"@automattic/jetpack-webpack-config": "workspace:*",
-		"@babel/core": "7.29.16",
+		"@babel/core": "7.29.21",
 		"jest": "30.5.2",
 		"webpack": "5.114.1",
 		"webpack-cli": "7.2.1"

@@ -106,12 +106,13 @@ function mockEndpoints( state: Record< string, boolean | undefined > = {}, views
 /**
  * Renders the notices and settles their requests.
  *
+ * @param withoutFreeSiteUpgrade - Whether the page holds the upgrade notice back.
  * @return The render result.
  */
-async function renderNotices() {
+async function renderNotices( withoutFreeSiteUpgrade = false ) {
 	const view = render(
 		<RegistryProvider value={ notices.registry }>
-			<DashboardNotices />
+			<DashboardNotices withoutFreeSiteUpgrade={ withoutFreeSiteUpgrade } />
 		</RegistryProvider>
 	);
 	await act( () => jest.runAllTimersAsync() );
@@ -245,6 +246,18 @@ describe( 'FreeSiteUpgradeNotice', () => {
 
 		expect( container ).toHaveTextContent( 'Unlock more Stats with a paid plan' );
 		expect( container ).not.toHaveTextContent( 'You are nearing your monthly limit' );
+	} );
+
+	it( 'gives way to a banner on the page that already offers the upgrade, without the plan limit notice taking its place', async () => {
+		mockEndpoints( {}, 9500 );
+
+		const { container } = await renderNotices( true );
+
+		expect( container ).not.toHaveTextContent( 'Unlock more Stats with a paid plan' );
+		expect( container ).not.toHaveTextContent( 'You are nearing your monthly limit' );
+		expect( mockApiFetch ).not.toHaveBeenCalledWith(
+			expect.objectContaining( { method: 'POST' } )
+		);
 	} );
 
 	it( 'gives way to the thank-you notice when a checkout returns', async () => {

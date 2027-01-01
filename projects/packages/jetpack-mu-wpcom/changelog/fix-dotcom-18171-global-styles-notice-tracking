@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Global Styles: Record one impression each time the editor's premium styles notice is shown, and record its clicks as editor clicks with the right editor.

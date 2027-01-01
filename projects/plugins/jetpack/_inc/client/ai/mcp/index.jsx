@@ -4,6 +4,7 @@
  * enable/disable toggle and navigation to the Read and Write sub-views.
  */
 
+import { formatNumber } from '@automattic/number-formatters';
 import {
 	Icon,
 	ToggleControl,
@@ -52,8 +53,12 @@ function computeBadge( tools, defaultEnabled ) {
 		return { text: __( 'Disabled', 'jetpack' ) };
 	}
 	return {
-		/* translators: %1$d: enabled count, %2$d: total count */
-		text: sprintf( __( '%1$d of %2$d enabled', 'jetpack' ), enabledCount, tools.length ),
+		text: sprintf(
+			/* translators: %1$s: formatted enabled count, %2$s: formatted total count */
+			__( '%1$s of %2$s enabled', 'jetpack' ),
+			formatNumber( enabledCount ),
+			formatNumber( tools.length )
+		),
 		intent: 'info',
 	};
 }

@@ -99,6 +99,15 @@ class UtilsTest extends BaseTestCase {
 	}
 
 	/**
+	 * The URL mentions the title only when it is hidden, so existing embeds keep their URLs.
+	 */
+	public function test_get_video_press_url_hides_the_title_when_asked_to() {
+		$this->assertStringNotContainsString( 'title=', Utils::get_video_press_url( '123abc' ) );
+		$this->assertStringNotContainsString( 'title=', Utils::get_video_press_url( '123abc', array( 'showTitle' => true ) ) );
+		$this->assertStringContainsString( 'title=0', Utils::get_video_press_url( '123abc', array( 'showTitle' => false ) ) );
+	}
+
+	/**
 	 * Test the get_video_press_url method with custom attributes.
 	 */
 	public function test_get_video_press_url_with_provided_attributes() {

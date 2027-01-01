@@ -20,7 +20,7 @@ class Agents_Manager {
 	 *
 	 * @var string
 	 */
-	const PACKAGE_VERSION = '0.13.1';
+	const PACKAGE_VERSION = '0.14.0';
 
 	/**
 	 * Class instance.
@@ -191,6 +191,7 @@ class Agents_Manager {
 			'sectionName'     => apply_filters( 'agents_manager_section_name', $variant ),
 			'currentUser'     => $this->get_current_user_data(),
 			'site'            => $this->get_current_site(),
+			'hasGuidelines'   => self::has_guidelines_page(),
 		);
 
 		if ( null !== $script_version ) {
@@ -217,6 +218,19 @@ class Agents_Manager {
 			) . ';',
 			'before'
 		);
+	}
+
+	/**
+	 * Whether Settings → Guidelines exists for the current user.
+	 *
+	 * Checks Gutenberg's hook, not the menu, because network and user admin screens never build
+	 * the site's menu.
+	 *
+	 * @return bool
+	 */
+	private static function has_guidelines_page() {
+		return current_user_can( 'manage_options' )
+			&& false !== has_action( 'admin_menu', 'gutenberg_register_guidelines_settings_submenu' );
 	}
 
 	/**
@@ -331,7 +345,7 @@ class Agents_Manager {
 	 *
 	 * @return bool
 	 */
-	private static function passes_admin_checks() {
+	public static function passes_admin_checks() {
 		// Don't load in customizer preview iframe.
 		if ( is_customize_preview() ) {
 			return false;
@@ -598,7 +612,7 @@ class Agents_Manager {
 	 *
 	 * @return bool True if the current screen is the block editor.
 	 */
-	private static function is_block_editor() {
+	public static function is_block_editor() {
 		if ( ! function_exists( 'get_current_screen' ) ) {
 			return false;
 		}

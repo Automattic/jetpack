@@ -199,6 +199,8 @@ const projects = [
 		project: 'Premium Analytics',
 		path: 'projects/plugins/premium-analytics/tests/e2e',
 		testArgs: [ 'specs' ],
+		// Its helper plugin fakes the connection, so WordPress.com never needs to reach the site.
+		noTunnel: true,
 		targets: [ 'plugins/premium-analytics', 'packages/ads' ],
 		buildGroup: 'jetpack-premium-analytics',
 	},

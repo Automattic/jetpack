@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Connection: Return a 403 error instead of a 500 from REST API endpoints when the site has no WordPress.com site ID.

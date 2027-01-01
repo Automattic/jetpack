@@ -122,10 +122,10 @@
 		"@automattic/babel-plugin-replace-textdomain": "workspace:*",
 		"@automattic/jetpack-webpack-config": "workspace:*",
 		"@automattic/jetpack-wp-build-polyfills": "workspace:*",
-		"@babel/core": "7.29.16",
-		"@babel/plugin-transform-react-jsx": "7.29.7",
-		"@babel/preset-react": "7.29.7",
-		"@babel/runtime": "7.29.16",
+		"@babel/core": "7.29.21",
+		"@babel/plugin-transform-react-jsx": "7.29.17",
+		"@babel/preset-react": "7.29.17",
+		"@babel/runtime": "7.29.20",
 		"@lezer/generator": "1.8.1",
 		"@playwright/test": "1.65.0",
 		"@tsconfig/strictest": "2.0.5",
@@ -158,6 +158,7 @@
 		"handlePrefix": "jetpack-mu-wpcom",
 		"pages": [
 			"site-setup",
+			"wpcom-agent-teaser-ai-editor",
 			"wpcom-backup",
 			"wpcom-my-jetpack",
 			"wpcom-scan"

@@ -2,6 +2,7 @@
  * One category's skills on a row that pages sideways.
  */
 
+import { formatNumber } from '@automattic/number-formatters';
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 import { __, isRTL } from '@wordpress/i18n';
 import { chevronLeft, chevronRight } from '@wordpress/icons';
@@ -32,7 +33,7 @@ export function CategoryHeading( { title, count } ) {
 	return (
 		<Text render={ <h3 /> } variant="heading-lg" className="jetpack-ai-discover__row-title">
 			{ title }
-			<span className="jetpack-ai-discover__row-count">{ count }</span>
+			<span className="jetpack-ai-discover__row-count">{ formatNumber( count ) }</span>
 		</Text>
 	);
 }

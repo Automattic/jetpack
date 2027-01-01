@@ -99,7 +99,7 @@ abstract class WPCOM_Hosting_Feature_Page extends WPCOM_WP_Build_Page {
 	 * @param string $name Name of a `WPCOM_Features` constant.
 	 * @return bool
 	 */
-	private static function site_has_feature( $name ) {
+	protected static function site_has_feature( $name ) {
 		$constant = '\WPCOM_Features::' . $name;
 
 		if ( '' === $name || ! function_exists( 'wpcom_site_has_feature' ) || ! defined( $constant ) ) {

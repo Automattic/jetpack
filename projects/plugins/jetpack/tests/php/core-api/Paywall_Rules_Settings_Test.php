@@ -5,6 +5,7 @@
  * @package automattic/jetpack
  */
 
+use Automattic\Jetpack\Status\Cache as Status_Cache;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 require_once dirname( __DIR__ ) . '/lib/Jetpack_REST_TestCase.php';
@@ -41,6 +42,27 @@ class Paywall_Rules_Settings_Test extends Jetpack_REST_TestCase {
 	public function tear_down() {
 		$this->reset_paywall_plan();
 		parent::tear_down();
+	}
+
+	public function test_card_offers_only_monthly_tiers_and_preserves_them_after_downgrade() {
+		$monthly = $this->create_plan();
+		$this->create_plan( '1 year' );
+		$script = array( 'newsletter' => array( 'setupPaymentPlansUrl' => 'plans' ) );
+		Status_Cache::set( 'is_woa_site', true );
+		try {
+			$data = apply_filters( 'jetpack_admin_js_script_data', $script )['newsletter']['paywallRules'];
+			$this->assertTrue( $data['canEdit'] );
+			$this->assertSame( array( $monthly ), array_column( $data['tiers'], 'id' ) );
+
+			$this->set_eligible( false );
+			$data['canEdit'] = false;
+			$this->assertSame( $data, apply_filters( 'jetpack_admin_js_script_data', $script )['newsletter']['paywallRules'] );
+
+			wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+			$this->assertArrayNotHasKey( 'paywallRules', apply_filters( 'jetpack_admin_js_script_data', $script )['newsletter'] );
+		} finally {
+			Status_Cache::clear();
+		}
 	}
 
 	public static function apis() {

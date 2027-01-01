@@ -256,6 +256,59 @@ describe( 'Subscribe pop-up', () => {
 		] );
 	} );
 
+	describe( 'with the comment subscribe prompt', () => {
+		const PROMPT_COOKIE = 'jetpack_comments_subscribe_prompt';
+
+		afterEach( () => {
+			document.cookie = `${ PROMPT_COOKIE }=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
+			window.location.hash = '';
+		} );
+
+		it.each( [
+			[ '123', '#comment-123', false ],
+			[ '123', '#comment-456', true ],
+			[ 'subscribed', '#comment-123', true ],
+		] )( 'with cookie %p and hash %p, the modal opens: %p', ( cookie, hash, opens ) => {
+			document.cookie = `${ PROMPT_COOKIE }=${ cookie }; path=/`;
+			window.location.hash = hash;
+
+			loadModalScript();
+
+			expect( { open: isOpen(), stored: window.localStorage.getItem( STORAGE_KEY ) } ).toEqual( {
+				open: opens,
+				stored: null,
+			} );
+		} );
+	} );
+
+	describe( 'with a page-view hold', () => {
+		beforeEach( () => {
+			document.documentElement.dataset.subscribePopupHold = '';
+		} );
+
+		afterEach( () => {
+			delete document.documentElement.dataset.subscribePopupHold;
+		} );
+
+		it( 'stays closed and records nothing when its triggers fire', () => {
+			jest.spyOn( window, 'requestAnimationFrame' ).mockImplementation( callback => callback() );
+			loadModalScript( { delay: 5 }, { tracks: { blog_id: 1, platform: 'simple' } } );
+			jest.advanceTimersByTime( 5000 );
+			window.dispatchEvent( new Event( 'scroll' ) );
+
+			expect( isOpen() ).toBe( false );
+			expect( window._tkq ).toEqual( [] );
+		} );
+
+		it( 'opens as usual when the hold is removed before the delay ends', () => {
+			loadModalScript( { delay: 5 } );
+			delete document.documentElement.dataset.subscribePopupHold;
+			jest.advanceTimersByTime( 5000 );
+
+			expect( isOpen() ).toBe( true );
+		} );
+	} );
+
 	it( 'stays closed without throwing on a page cached before the helper and its data existed', () => {
 		delete window.JetpackSubscribeFormRules;
 		delete window.JetpackSubscribeModal;

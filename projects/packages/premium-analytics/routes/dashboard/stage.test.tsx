@@ -50,6 +50,7 @@ const JULY_2026 = {
 };
 let mockAppliedRange: Partial< typeof JULY_2026 > = { from: undefined, to: undefined };
 let mockMountedSectionSlugs: string[] | null = null;
+let mockHistoryNoticeHoldsUpgrade = false;
 let mockSyncState: { data?: SyncStatus; error: Error | null; isComplete: boolean };
 let mockIsSyncFinished: boolean;
 let mockSyncOptions: { enabled?: boolean; autoStart?: boolean } | undefined;
@@ -113,8 +114,9 @@ jest.mock( '@jetpack-premium-analytics/externals', () => {
 
 	const JetpackFooter = () => <footer>Jetpack footer</footer>;
 	const Icon = () => null;
+	const Spinner = () => null;
 
-	return { Icon, JetpackFooter, Stack, VisuallyHidden };
+	return { Icon, JetpackFooter, Spinner, Stack, VisuallyHidden };
 } );
 
 jest.mock( '@jetpack-premium-analytics/routing', () => ( {
@@ -170,8 +172,15 @@ jest.mock( '@jetpack-premium-analytics/ui', () => ( {
 		( mockMountedSectionSlugs ?? [ mockActiveSectionSlug ] ).includes( value ) ? (
 			<div>{ children }</div>
 		) : null,
+	SectionTabs: ( { children, tabs }: { children: ReactNode; tabs: { id: string }[] } ) => (
+		<div data-testid="section-tabs" data-order={ tabs.map( tab => tab.id ).join( ' ' ) }>
+			{ children }
+		</div>
+	),
 	StatsBreadcrumbs: () => null,
 } ) );
+
+const mockTrackEvent = jest.fn();
 
 const mockTrackCustomize = {
 	start: jest.fn(),
@@ -194,6 +203,7 @@ jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 		<div data-testid="promo-card">{ promo.slug }</div>
 	),
 	useTrackCustomize: () => mockTrackCustomize,
+	useTrackEvent: () => mockTrackEvent,
 	useTrackView: ( ...args: unknown[] ) => mockUseTrackView( ...args ),
 	joinLayoutTypes: jest.requireActual(
 		'../../packages/widgets-toolkit/src/hooks/use-widget-tracking'
@@ -202,12 +212,16 @@ jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 		'../../packages/widgets-toolkit/src/hooks/use-widget-tracking'
 	).TrackingPageProvider,
 	canSendFeedback: () => mockCanSendFeedback,
+	getHistoryLockStart: () => undefined,
+	useStatsUpgradeLinkProps: () => undefined,
 	StatsOptionsMenu: ( {
 		isSiteConnected,
+		isCustomizing,
 		onCustomize,
 		tabs,
 	}: {
 		isSiteConnected?: boolean;
+		isCustomizing?: boolean;
 		onCustomize?: () => void;
 		tabs?: typeof mockMenuTabs;
 	} ) => {
@@ -215,7 +229,7 @@ jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 		mockMenuConnected = isSiteConnected;
 
 		return (
-			<div data-testid="stats-options-menu">
+			<div data-testid="stats-options-menu" data-customizing={ isCustomizing }>
 				{ onCustomize && (
 					<button type="button" onClick={ onCustomize }>
 						Customize
@@ -243,11 +257,6 @@ jest.mock( '@wordpress/admin-ui', () => ( {
 			{ children }
 		</div>
 	),
-} ) );
-
-jest.mock( '@wordpress/components', () => ( {
-	...jest.requireActual( '@wordpress/components' ),
-	Spinner: () => null,
 } ) );
 
 jest.mock( '@wordpress/core-data', () => ( { store: {} } ) );
@@ -411,20 +420,6 @@ jest.mock( '@wordpress/widget-dashboard', () => {
 } );
 
 jest.mock( './components', () => ( {
-	DashboardSections: ( {
-		children,
-		sections,
-	}: {
-		children: ReactNode;
-		sections: { slug: string }[];
-	} ) => (
-		<div
-			data-testid="dashboard-sections"
-			data-order={ sections.map( section => section.slug ).join( ' ' ) }
-		>
-			{ children }
-		</div>
-	),
 	// A marker, not the real banner, which owns its own preference. Covered
 	// here: which section the stage offers it on, and when.
 	FeedbackBanner: ( { enabled }: { enabled: boolean } ) =>
@@ -434,7 +429,11 @@ jest.mock( './components', () => ( {
 	),
 	OnboardingTour: () => <div data-testid="onboarding-tour" />,
 	onboardingTourSteps: jest.fn( () => [] ),
-	DashboardNotices: () => <div data-testid="dashboard-notices" />,
+	DashboardNotices: ( { withoutFreeSiteUpgrade }: { withoutFreeSiteUpgrade?: boolean } ) => (
+		<div data-testid="dashboard-notices">
+			{ withoutFreeSiteUpgrade && 'without free-site upgrade' }
+		</div>
+	),
 	ConnectSection: () => <div data-testid="connect-section" />,
 	// A marker, not the real notice, which reads a query cache these tests do not
 	// stand up. Covered here: where the stage puts it.
@@ -461,6 +460,16 @@ jest.mock( './components', () => ( {
 				Try again
 			</button>
 		</div>
+	),
+} ) );
+
+// A stand-in, since the real banner reads the plan's history window. Covered here: where the stage puts it and what View last 30 days does.
+jest.mock( './components/history-window-notice', () => ( {
+	historyWindowNoticeHoldsUpgrade: () => mockHistoryNoticeHoldsUpgrade,
+	HistoryWindowNotice: ( { onViewRecent }: { onViewRecent: () => void } ) => (
+		<button type="button" onClick={ onViewRecent }>
+			View last 30 days
+		</button>
 	),
 } ) );
 
@@ -1089,7 +1098,7 @@ describe( 'Dashboard options menu', () => {
 		render( <Dashboard /> );
 		act( () => mockMenuTabs?.onPreview?.( [ 'insights', 'traffic' ] ) );
 
-		expect( screen.getByTestId( 'dashboard-sections' ) ).toHaveAttribute(
+		expect( screen.getByTestId( 'section-tabs' ) ).toHaveAttribute(
 			'data-order',
 			'insights traffic'
 		);
@@ -1097,7 +1106,7 @@ describe( 'Dashboard options menu', () => {
 
 		act( () => mockMenuTabs?.onPreview?.() );
 
-		expect( screen.getByTestId( 'dashboard-sections' ) ).toHaveAttribute(
+		expect( screen.getByTestId( 'section-tabs' ) ).toHaveAttribute(
 			'data-order',
 			'traffic insights'
 		);
@@ -1283,6 +1292,7 @@ describe( 'Dashboard header date control', () => {
 	beforeEach( () => {
 		jest.clearAllMocks();
 		useActiveSectionMock.mockReturnValue( [ 'insights', jest.fn(), true ] );
+		mockActiveSectionSlug = 'insights';
 		useSectionDateFilterMock.mockReturnValue( DATE_FILTER_RANGE );
 	} );
 
@@ -1325,6 +1335,42 @@ describe( 'Dashboard header date control', () => {
 			'last-30-days'
 		);
 	} );
+
+	it( 'applies, tracks and remembers View last 30 days from the Traffic banner', async () => {
+		const trackedOnChange = jest.fn();
+		const trackedOnApply = jest.fn();
+		mockUseTrackedDateRangeApply.mockReturnValue( { trackedOnChange, trackedOnApply } );
+		useActiveSectionMock.mockReturnValue( [ 'traffic', jest.fn(), true ] );
+		mockActiveSectionSlug = 'traffic';
+		mockSection( { slug: 'traffic', label: 'Traffic', date_filter: DATE_FILTER_RANGE } );
+
+		render( <Dashboard /> );
+		await userEvent.click( screen.getByRole( 'button', { name: 'View last 30 days' } ) );
+
+		expect( trackedOnChange ).toHaveBeenCalledWith( expect.anything(), 'last-30-days' );
+		expect( trackedOnApply ).toHaveBeenCalledTimes( 1 );
+		expect( select( preferencesStore ).get( DASHBOARD_PREFERENCES_SCOPE, 'datePreset' ) ).toBe(
+			'last-30-days'
+		);
+	} );
+
+	it.each( [
+		{ section: 'traffic', heldBack: true },
+		{ section: 'insights', heldBack: false },
+	] )(
+		'holds the free-site upgrade back on $section while the history banner holds the upgrade: $heldBack',
+		( { section, heldBack } ) => {
+			mockHistoryNoticeHoldsUpgrade = true;
+			useActiveSectionMock.mockReturnValue( [ section, jest.fn(), true ] );
+			mockActiveSectionSlug = section;
+			mockSection( { slug: section, date_filter: DATE_FILTER_RANGE } );
+
+			render( <Dashboard /> );
+
+			expect( !! screen.queryByText( 'without free-site upgrade' ) ).toBe( heldBack );
+			mockHistoryNoticeHoldsUpgrade = false;
+		}
+	);
 
 	it( 'tracks a step from the header as an applied range, leaving the remembered preset alone', () => {
 		const trackedOnChange = jest.fn();
@@ -1623,10 +1669,13 @@ describe( 'Dashboard customizing', () => {
 
 		expect( within( menu ).queryByRole( 'button', { name: 'Customize' } ) ).not.toBeInTheDocument();
 		expect( screen.getByRole( 'button', { name: 'Done' } ) ).toBeInTheDocument();
+		// The menu leaves Turn off AI tab out while customizing.
+		expect( menu ).toHaveAttribute( 'data-customizing', 'true' );
 
 		await userEvent.click( screen.getByRole( 'button', { name: 'Done' } ) );
 
 		expect( within( menu ).getByRole( 'button', { name: 'Customize' } ) ).toBeInTheDocument();
+		expect( menu ).toHaveAttribute( 'data-customizing', 'false' );
 	} );
 
 	it( "offers Reset to default beside the dashboard's own actions while customizing", async () => {

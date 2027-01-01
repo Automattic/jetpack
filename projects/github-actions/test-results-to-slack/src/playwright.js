@@ -1,6 +1,5 @@
 import fs from 'fs';
 import { getInput } from '@actions/core';
-import { glob } from 'glob';
 import { debug } from './debug.js';
 import { escapeMrkdwn } from './escape-mrkdwn.js';
 
@@ -133,7 +132,7 @@ function getPlaywrightReportsPaths() {
 	const paths = [];
 
 	if ( playwrightReportPath ) {
-		paths.push( ...glob.sync( playwrightReportPath ).sort() );
+		paths.push( ...fs.globSync( playwrightReportPath ).sort() );
 	} else {
 		debug( 'No Playwright report path defined.' );
 	}
@@ -159,7 +158,7 @@ export function getAttachmentPath( outputPath, attachmentPath ) {
 		const globPath = attachmentPath.replace( outputPath, resultsPath );
 		debug( `Converting attachment path: ${ attachmentPath }` );
 
-		const resolvedPaths = glob.sync( globPath ).sort();
+		const resolvedPaths = fs.globSync( globPath ).sort();
 
 		if ( resolvedPaths.length > 0 ) {
 			attachmentPath = resolvedPaths[ 0 ];

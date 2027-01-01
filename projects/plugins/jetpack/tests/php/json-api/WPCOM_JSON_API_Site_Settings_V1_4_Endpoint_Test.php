@@ -744,6 +744,7 @@ class WPCOM_JSON_API_Site_Settings_V1_4_Endpoint_Test extends WP_UnitTestCase {
 					'jetpack_subscribe_modal_rules'        => '(array) Subscribe modal rules',
 					'jetpack_subscribe_floating_button_rules' => '(array) Floating subscribe button rules',
 					'subscription_options'                 => '(array) Array of options used in subscription email templates and the Subscribe block: \'invitation\', \'welcome\', \'comment_follow\' and \'subscribe_modal_heading\' strings.',
+					'show_share_invite'                    => '(bool) Whether to invite visitors to subscribe to the person who shared a post',
 					'mcp_abilities'                        => '(array) List of MCP Abilities',
 				),
 
@@ -793,6 +794,7 @@ class WPCOM_JSON_API_Site_Settings_V1_4_Endpoint_Test extends WP_UnitTestCase {
 			'woocommerce_store_postcode'       => array( 'woocommerce_store_postcode', '' ),
 			'woocommerce_onboarding_profile'   => array( 'woocommerce_onboarding_profile', array() ),
 			'verification_services_codes'      => array( 'verification_services_codes', null ),
+			'show_share_invite'                => array( 'show_share_invite', true ),
 			'supports_free_tier_customization' => array( 'supports_free_tier_customization', true ),
 			// With no free tier description set, the rendered value is an empty string.
 			'free_tier_description_rendered'   => array( 'free_tier_description_rendered', '' ),
@@ -891,6 +893,7 @@ class WPCOM_JSON_API_Site_Settings_V1_4_Endpoint_Test extends WP_UnitTestCase {
 			'show_on_front'                             => array( 'show_on_front', 'page', 'page' ),
 			'jetpack_subscriptions_mailing_address'     => array( 'jetpack_subscriptions_mailing_address', "<b>1 Main St</b>\nSpringfield", "1 Main St\nSpringfield" ),
 			'jetpack_subscriptions_hide_branding'       => array( 'jetpack_subscriptions_hide_branding', 'true', true ),
+			'show_share_invite first saved as off'      => array( 'show_share_invite', false, false ),
 			'jetpack_subscribe_modal_rules'             => array(
 				'jetpack_subscribe_modal_rules',
 				array(

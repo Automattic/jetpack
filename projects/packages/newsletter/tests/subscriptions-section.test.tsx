@@ -172,7 +172,6 @@ jest.mock( '@automattic/jetpack-script-data', () => ( {
 	getSiteType: jest.fn( () => 'jetpack' ),
 	getAdminUrl: jest.fn( ( p: string ) => `https://example.com/wp-admin/${ p }` ),
 	isSimpleSite: jest.fn( () => false ),
-	isWoASite: jest.fn( () => false ),
 } ) );
 
 jest.mock( '../src/settings/script-data', () => ( {
@@ -197,7 +196,7 @@ jest.mock( '../src/settings/sections/term-rules-field', () => ( {
 } ) );
 
 import analytics from '@automattic/jetpack-analytics';
-import { isSimpleSite, isWoASite } from '@automattic/jetpack-script-data';
+import { isSimpleSite } from '@automattic/jetpack-script-data';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { getNewsletterScriptData } from '../src/settings/script-data';
 import { SubscriptionsSection } from '../src/settings/sections/subscriptions-section';
@@ -364,6 +363,31 @@ describe( 'SubscriptionsSection — Preview and edit', () => {
 	} );
 } );
 
+describe( 'SubscriptionsSection — share invite toggle', () => {
+	const LABEL = 'Show who shared a post';
+
+	it( 'is hidden unless the server enables it', () => {
+		renderSection();
+		expect( screen.queryByRole( 'checkbox', { name: LABEL } ) ).not.toBeInTheDocument();
+	} );
+
+	it.each( [
+		[ undefined, true ],
+		[ true, true ],
+		[ false, false ],
+	] )(
+		'with a stored value of %p, is checked: %p, and stages the opposite',
+		( stored, checked ) => {
+			( getNewsletterScriptData as jest.Mock ).mockReturnValueOnce( { shareInviteEnabled: true } );
+			const onChange = jest.fn();
+			renderSection( { data: buildData( { show_share_invite: stored } ), onChange } );
+
+			fireEvent.click( screen.getByRole( 'checkbox', { name: LABEL, checked } ) );
+			expect( onChange ).toHaveBeenCalledWith( { show_share_invite: ! checked } );
+		}
+	);
+} );
+
 describe( 'SubscriptionsSection — Action Bar toggle', () => {
 	const LABEL = /Show the Action Bar on the front end of the site/;
 
@@ -421,57 +445,43 @@ describe( 'SubscriptionsSection — Post-comment subscribe modal toggle', () => 
 	beforeEach( () => {
 		jest.clearAllMocks();
 		( isSimpleSite as jest.Mock ).mockReturnValue( false );
-		( isWoASite as jest.Mock ).mockReturnValue( false );
 	} );
 
 	it.each( [
 		{
-			name: 'is hidden on self-hosted Jetpack sites even when Comments is active',
+			name: 'is hidden on Jetpack sites when the Comments module is inactive',
 			simple: false,
-			woa: false,
-			data: { comments: true, jetpack_verbum_subscription_modal: true },
-		},
-		{
-			name: 'is hidden on Atomic (WoA) sites when the Comments module is inactive',
-			simple: false,
-			woa: true,
 			data: { comments: false, jetpack_verbum_subscription_modal: true },
 		},
 		{
 			name: 'is hidden on WordPress.com Simple when Verbum commenting is disabled',
 			simple: true,
-			woa: false,
 			data: { enable_verbum_commenting: false, jetpack_verbum_subscription_modal: true },
 		},
-	] )( '$name', ( { simple, woa, data } ) => {
+	] )( '$name', ( { simple, data } ) => {
 		( isSimpleSite as jest.Mock ).mockReturnValue( simple );
-		( isWoASite as jest.Mock ).mockReturnValue( woa );
 		renderSection( { data: buildData( data ) } );
 		expect( screen.queryByRole( 'checkbox', { name: LABEL } ) ).not.toBeInTheDocument();
 	} );
 
 	it.each( [
 		{
-			name: 'renders checked on Atomic (WoA) when Comments is active and the option is on',
+			name: 'renders checked on Jetpack sites when Comments is active and the option is on',
 			simple: false,
-			woa: true,
 			data: { comments: true, jetpack_verbum_subscription_modal: true },
 		},
 		{
 			name: 'renders checked on WordPress.com Simple when Verbum commenting is enabled',
 			simple: true,
-			woa: false,
 			data: { enable_verbum_commenting: true, jetpack_verbum_subscription_modal: true },
 		},
-	] )( '$name', ( { simple, woa, data } ) => {
+	] )( '$name', ( { simple, data } ) => {
 		( isSimpleSite as jest.Mock ).mockReturnValue( simple );
-		( isWoASite as jest.Mock ).mockReturnValue( woa );
 		renderSection( { data: buildData( data ) } );
 		expect( screen.getByRole( 'checkbox', { name: LABEL } ) ).toBeChecked();
 	} );
 
-	it( 'renders unchecked on Atomic (WoA) when Comments is active and the option is off', () => {
-		( isWoASite as jest.Mock ).mockReturnValue( true );
+	it( 'renders unchecked on Jetpack sites when Comments is active and the option is off', () => {
 		renderSection( {
 			data: buildData( { comments: true, jetpack_verbum_subscription_modal: false } ),
 		} );
@@ -482,7 +492,6 @@ describe( 'SubscriptionsSection — Post-comment subscribe modal toggle', () => 
 		[ 'off', true, false ],
 		[ 'on', false, true ],
 	] )( 'stages the updated value when toggled %s', ( _, initial, next ) => {
-		( isWoASite as jest.Mock ).mockReturnValue( true );
 		const onChange = jest.fn();
 		renderSection( {
 			data: buildData( { comments: true, jetpack_verbum_subscription_modal: initial } ),

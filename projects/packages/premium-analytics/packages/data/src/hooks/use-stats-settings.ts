@@ -1,17 +1,25 @@
 import { store as coreStore, useEntityRecord } from '@wordpress/core-data';
 import { useDispatch, useRegistry } from '@wordpress/data';
 import { useCallback, useMemo, useRef } from 'react';
+import { AI_TAB_OPTION } from '../api/ai-tab-setting';
 
-export type StatsSettings = {
+type StatsOptions = {
 	admin_bar: boolean;
 	roles: string[];
 	count_roles: string[];
 };
 
-type SiteSettings = {
-	stats_options?: StatsSettings;
+export type StatsSettings = StatsOptions & {
+	ai_tab: boolean;
 };
 
+// The AI tab setting is an option of its own, beside `stats_options`.
+type SiteSettings = {
+	stats_options?: StatsOptions;
+	[ AI_TAB_OPTION ]?: boolean;
+};
+
+// The site offers `ai_tab` only where it gets the AI tab, so it is never assumed.
 const ALL_SETTINGS: readonly ( keyof StatsSettings )[] = [ 'admin_bar', 'roles', 'count_roles' ];
 
 /**
@@ -26,6 +34,9 @@ function toSettings(
 	offered: readonly ( keyof StatsSettings )[]
 ): Partial< StatsSettings > | undefined {
 	const settings: Partial< StatsSettings > = { ...site?.stats_options };
+	if ( site?.[ AI_TAB_OPTION ] !== undefined ) {
+		settings.ai_tab = site[ AI_TAB_OPTION ];
+	}
 	return offered.every( key => settings[ key ] !== undefined ) ? settings : undefined;
 }
 
@@ -37,7 +48,13 @@ function toSettings(
  * @return The site settings holding `values`.
  */
 function toSite( values: Partial< StatsSettings >, site: SiteSettings | undefined ): SiteSettings {
-	return { stats_options: { ...site?.stats_options, ...values } as StatsSettings };
+	const { ai_tab: aiTab, ...options } = values;
+	return {
+		...( Object.keys( options ).length > 0 && {
+			stats_options: { ...site?.stats_options, ...options } as StatsOptions,
+		} ),
+		...( 'ai_tab' in values && { [ AI_TAB_OPTION ]: aiTab } ),
+	};
 }
 
 /**

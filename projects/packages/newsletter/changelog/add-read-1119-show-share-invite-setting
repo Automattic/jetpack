@@ -1,0 +1,4 @@
+Significance: patch
+Type: added
+
+Settings: Add a "Show who shared a post" toggle for WordPress.com Simple sites, behind a feature flag that is off by default.

@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Bar and line charts: Add a `cutoffDate` prop that shades the plot before a date and draws a line at it.

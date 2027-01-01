@@ -10,7 +10,7 @@ import { MenuGroup, MenuItem, PanelBody, ToolbarDropdownMenu } from '@wordpress/
 import { useInstanceId } from '@wordpress/compose';
 import { useSelect } from '@wordpress/data';
 import { store as editorStore } from '@wordpress/editor';
-import { useEffect, useRef } from '@wordpress/element';
+import { useEffect } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { arrowDown, Icon, people, check, external } from '@wordpress/icons';
 import { VisuallyHidden } from '@wordpress/ui';
@@ -18,6 +18,7 @@ import ConnectBanner from '../../shared/components/connect-banner';
 import { accessOptions } from '../../shared/memberships/constants';
 import { useAccessLevel } from '../../shared/memberships/edit';
 import { NewsletterAccessRadioButtons, useSetAccess } from '../../shared/memberships/settings';
+import { usePaywallAccess } from '../../shared/memberships/use-paywall-access';
 import {
 	getAskAdminForPaidText,
 	getPaidAccessState,
@@ -31,19 +32,17 @@ function PaywallEdit( { clientId } ) {
 	const accessLevel = useAccessLevel( postType );
 	const isUserConnected = useIsUserConnected();
 	const setAccess = useSetAccess();
+	const { enabled, blocked, message } = usePaywallAccess();
 	const { getBlock } = useSelect( blockEditorStore );
 
-	// useSetAccess returns a new function every render; the ref keeps the cleanup on unmount only.
-	const setAccessRef = useRef( setAccess );
-	setAccessRef.current = setAccess;
 	useEffect( () => {
 		// Reset access level to "everybody" when the paywall block is removed.
 		return () => {
-			if ( ! getBlock( clientId ) ) {
-				setAccessRef.current( accessOptions.everybody.key );
+			if ( ! enabled && ! getBlock( clientId ) ) {
+				setAccess( accessOptions.everybody.key );
 			}
 		};
-	}, [ clientId, getBlock ] );
+	}, [ clientId, getBlock, enabled, setAccess ] );
 
 	const { stripeConnectUrl, hasTierPlans, isLoading } = useSelect( select => {
 		const { getNewsletterTierProducts, getConnectUrl, isApiStateLoading } = select(
@@ -67,10 +66,10 @@ function PaywallEdit( { clientId } ) {
 
 	useEffect( () => {
 		// Change the access level from "everybody" to "subscribers" if the user adds a paywall block to a post.
-		if ( accessLevel === accessOptions.everybody.key ) {
+		if ( ! enabled && accessLevel === accessOptions.everybody.key ) {
 			setAccess( accessOptions.subscribers.key );
 		}
-	}, [ accessLevel, setAccess ] );
+	}, [ accessLevel, setAccess, enabled ] );
 
 	if ( ! isUserConnected ) {
 		return (
@@ -106,7 +105,7 @@ function PaywallEdit( { clientId } ) {
 		}
 	};
 
-	const text = getText( accessLevel );
+	const text = message || getText( accessLevel );
 
 	let _accessLevel = accessLevel ?? accessOptions.subscribers.key;
 	if ( _accessLevel === accessOptions.everybody.key ) {
@@ -125,7 +124,7 @@ function PaywallEdit( { clientId } ) {
 				<ToolbarDropdownMenu
 					className="product-management-control-toolbar__dropdown-button"
 					icon={ people }
-					text={ getLabel( accessLevel ) }
+					text={ message ? __( 'Audience', 'jetpack' ) : getLabel( accessLevel ) }
 				>
 					{ ( { onClose: closeDropdown } ) => (
 						<>
@@ -135,6 +134,7 @@ function PaywallEdit( { clientId } ) {
 										setAccess( accessOptions.subscribers.key );
 										closeDropdown();
 									} }
+									disabled={ blocked }
 									isSelected={ accessLevel === accessOptions.subscribers.key }
 									icon={ accessLevel === accessOptions.subscribers.key && check }
 									iconPosition="right"
@@ -146,7 +146,7 @@ function PaywallEdit( { clientId } ) {
 										setAccess( accessOptions.paid_subscribers.key );
 										closeDropdown();
 									} }
-									disabled={ showPaidAsDisabled }
+									disabled={ blocked || showPaidAsDisabled }
 									aria-describedby={ showSetupPrompt ? paidSetupId : undefined }
 									isSelected={ accessLevel === accessOptions.paid_subscribers.key }
 									icon={ accessLevel === accessOptions.paid_subscribers.key && check }

@@ -940,6 +940,25 @@ describe( 'withMockedSite', () => {
 			],
 			[ 'a site set to local', { siteDataSource: 'local' }, AUTO_VISITORS, null, 'source' ],
 			[
+				'the payment status, which only WordPress.com reports',
+				{ siteDataSource: 'local' },
+				addQueryArgs( `${ AUTO_ORDERS }&report_fields=paid_net_sales,unpaid_net_sales`, {
+					filters: PAYMENT_STATUS_FILTERS,
+				} ),
+				null,
+				'source',
+			],
+			[
+				'a site set to local',
+				{ siteDataSource: 'local' },
+				addQueryArgs( `${ productsPath( COMPARISON_WINDOW ) }&provider=auto`, {
+					report_fields: 'product_id,product_name,product_net_revenue',
+					filters: [ PHYSICAL_PRODUCTS_FILTER ],
+				} ),
+				'local',
+				null,
+			],
+			[
 				'a request without a provider',
 				{ siteDataSource: 'local' },
 				ordersPath( COMPARISON_WINDOW ) + LOCAL_FIELDS,

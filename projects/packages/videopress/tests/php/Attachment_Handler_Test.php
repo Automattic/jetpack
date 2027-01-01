@@ -7,6 +7,7 @@
 
 namespace Automattic\Jetpack\VideoPress;
 
+use Automattic\Jetpack\Constants;
 use PHPUnit\Framework\Attributes\DataProvider;
 use WorDBless\BaseTestCase;
 
@@ -136,6 +137,62 @@ class Attachment_Handler_Test extends BaseTestCase {
 		$error = Attachment_Handler::explain_rest_delete_failure( new \WP_Error( 'rest_cannot_delete', 'The post cannot be deleted.' ) );
 		$this->assertSame( 'videopress_delete_failed', $error->get_error_code() );
 		$this->assertSame( 'rest_cannot_delete', Attachment_Handler::explain_rest_delete_failure( new \WP_Error( 'rest_cannot_delete' ) )->get_error_code() );
+	}
+
+	/**
+	 * Test that a refused delete only removes the site's copy when the video belongs to another site.
+	 *
+	 * @dataProvider provide_refused_deletes
+	 *
+	 * @param int        $delete_code Status code of the delete request.
+	 * @param int        $info_code   Status code of the video info request.
+	 * @param array      $info        Body of the video info response.
+	 * @param false|null $expected    What the filter should return.
+	 */
+	#[DataProvider( 'provide_refused_deletes' )]
+	public function test_refused_wpcom_delete( $delete_code, $info_code, $info, $expected ) {
+		Constants::set_constant( 'JETPACK__WPCOM_JSON_API_BASE', 'https://public-api.wordpress.com' );
+		\Jetpack_Options::update_option( 'id', 1234 );
+		\Jetpack_Options::update_option( 'blog_token', 'blog.token' );
+		$id = wp_insert_attachment(
+			array(
+				'post_title'     => 'Video',
+				'post_mime_type' => 'video/videopress',
+			)
+		);
+		update_post_meta( $id, 'videopress_guid', 'abcd1234' );
+
+		$respond = function ( $preempt, $args, $url ) use ( $delete_code, $info_code, $info ) {
+			$is_delete = str_contains( $url, '/delete' );
+			return array(
+				'response' => array( 'code' => $is_delete ? $delete_code : $info_code ),
+				'headers'  => array(),
+				'body'     => wp_json_encode( $is_delete ? array( 'error' => 'Unauthorized' ) : $info, JSON_UNESCAPED_SLASHES ),
+			);
+		};
+		add_filter( 'pre_http_request', $respond, 10, 3 );
+		$result = Attachment_Handler::delete_video_wpcom( null, get_post( $id ) );
+		remove_filter( 'pre_http_request', $respond, 10 );
+		\Jetpack_Options::delete_option( array( 'id', 'blog_token' ) );
+		Constants::clear_constants();
+
+		$this->assertSame( $expected, $result );
+	}
+
+	/**
+	 * Data provider for test_refused_wpcom_delete.
+	 *
+	 * @return array
+	 */
+	public static function provide_refused_deletes() {
+		return array(
+			'401, video of another site' => array( 401, 200, array( 'blog_id' => 5678 ), null ),
+			'403, video of another site' => array( 403, 200, array( 'blog_id' => 5678 ), null ),
+			'401, video of this site'    => array( 401, 200, array( 'blog_id' => 1234 ), false ),
+			'401, owner unknown'         => array( 401, 403, array( 'error' => 'unauthorized' ), false ),
+			'401, no owner in the info'  => array( 401, 200, array(), false ),
+			'500, video of another site' => array( 500, 200, array( 'blog_id' => 5678 ), false ),
+		);
 	}
 
 	/**

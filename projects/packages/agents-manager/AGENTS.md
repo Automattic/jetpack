@@ -24,6 +24,7 @@ These filters control behavior and are used by other plugins (like Big Sky) to i
 | `agents_manager_agent_providers` | Register extension provider module URLs | `[]` |
 | `agents_manager_enabled_in_block_editor` | Enable in the block editor | `false` |
 | `agents_manager_should_load` | Request the Agents Manager shell for another integration | `false` |
+| `agents_manager_should_pre_render_sidebar` | Pre-render the open, docked sidebar for the active variant (passed as the second argument); a consumer whose variant mounts no app returns `false` | `true` |
 | `jetpack_ai_sidebar_agents_manager_data` | Add host-specific data to `agentsManagerData` | `current inline data` |
 
 ## Pitfalls

@@ -7,6 +7,7 @@ import {
 	PLAN_TYPE_TIERED,
 	PLAN_TYPE_UNLIMITED,
 } from '@automattic/jetpack-shared-extension-utils';
+import { formatNumber } from '@automattic/number-formatters';
 import { BaseControl } from '@wordpress/components';
 import { createInterpolateElement } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
@@ -84,9 +85,9 @@ function UsageControl( {
 	if ( nextResetDate && planType === PLAN_TYPE_TIERED ) {
 		daysUntilResetMessage = createInterpolateElement(
 			sprintf(
-				// translators: %1$d: number of days until the next usage count reset, %2$s: date of next reset
-				__( 'Requests will reset to <strong>%1$d</strong> on %2$s.', 'jetpack' ),
-				requestsLimit,
+				// translators: %1$s: formatted number of requests available after the reset, %2$s: date of next reset
+				__( 'Requests will reset to <strong>%1$s</strong> on %2$s.', 'jetpack' ),
+				formatNumber( requestsLimit ),
 				nextResetDate
 			),
 			{
@@ -102,7 +103,9 @@ function UsageControl( {
 			{ planType === PLAN_TYPE_UNLIMITED && <p>{ __( 'Unlimited requests.', 'jetpack' ) }</p> }
 			{ ( planType === PLAN_TYPE_FREE || planType === PLAN_TYPE_TIERED ) && (
 				<>
-					<p className="jetpack-ai-usage-panel__available-requests">{ availableRequests }</p>
+					<p className="jetpack-ai-usage-panel__available-requests">
+						{ formatNumber( availableRequests ) }
+					</p>
 					<UsageBar usage={ usage } />
 				</>
 			) }

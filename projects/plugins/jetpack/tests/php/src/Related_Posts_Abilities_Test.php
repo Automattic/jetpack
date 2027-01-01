@@ -53,19 +53,15 @@ class Related_Posts_Abilities_Test extends WP_UnitTestCase {
 	 * prior tests, so each test starts with a clean Abilities API surface.
 	 */
 	private function reset_registry_state() {
-		if ( function_exists( 'wp_unregister_ability' ) && function_exists( 'wp_get_abilities' ) ) {
-			$registered_slugs = array_keys( wp_get_abilities() );
-			foreach ( array_keys( Related_Posts_Abilities::get_abilities() ) as $slug ) {
-				if ( in_array( $slug, $registered_slugs, true ) ) {
-					wp_unregister_ability( $slug );
-				}
+		$registered_slugs = array_keys( wp_get_abilities() );
+		foreach ( array_keys( Related_Posts_Abilities::get_abilities() ) as $slug ) {
+			if ( in_array( $slug, $registered_slugs, true ) ) {
+				wp_unregister_ability( $slug );
 			}
 		}
-		if ( function_exists( 'wp_unregister_ability_category' ) && function_exists( 'wp_get_ability_categories' ) ) {
-			$category_slug = Related_Posts_Abilities::get_category_slug();
-			if ( array_key_exists( $category_slug, wp_get_ability_categories() ) ) {
-				wp_unregister_ability_category( $category_slug );
-			}
+		$category_slug = Related_Posts_Abilities::get_category_slug();
+		if ( array_key_exists( $category_slug, wp_get_ability_categories() ) ) {
+			wp_unregister_ability_category( $category_slug );
 		}
 		remove_action( 'wp_abilities_api_categories_init', array( Related_Posts_Abilities::class, 'register_category' ) );
 		remove_action( 'wp_abilities_api_init', array( Related_Posts_Abilities::class, 'register_abilities' ) );
@@ -182,10 +178,6 @@ class Related_Posts_Abilities_Test extends WP_UnitTestCase {
 	}
 
 	public function test_register_abilities_registers_every_slug() {
-		if ( ! function_exists( 'wp_get_abilities' ) ) {
-			$this->markTestSkipped( 'Abilities API not available.' );
-		}
-
 		$this->trigger_registration();
 
 		foreach ( array_keys( Related_Posts_Abilities::get_abilities() ) as $slug ) {
@@ -194,10 +186,6 @@ class Related_Posts_Abilities_Test extends WP_UnitTestCase {
 	}
 
 	public function test_per_ability_allow_list_filter_is_respected() {
-		if ( ! function_exists( 'wp_get_abilities' ) ) {
-			$this->markTestSkipped( 'Abilities API not available.' );
-		}
-
 		add_filter(
 			'jetpack_wp_abilities_should_register',
 			static function ( $enabled, $type, $slug ) {
@@ -220,10 +208,6 @@ class Related_Posts_Abilities_Test extends WP_UnitTestCase {
 	}
 
 	public function test_register_abilities_injects_category_on_specs_that_omit_it() {
-		if ( ! function_exists( 'wp_get_abilities' ) ) {
-			$this->markTestSkipped( 'Abilities API not available.' );
-		}
-
 		$this->trigger_registration();
 
 		foreach ( array_keys( Related_Posts_Abilities::get_abilities() ) as $slug ) {
@@ -389,10 +373,6 @@ class Related_Posts_Abilities_Test extends WP_UnitTestCase {
 	}
 
 	public function test_get_related_posts_schema_rejects_per_page_above_cap() {
-		if ( ! function_exists( 'wp_get_ability' ) ) {
-			$this->markTestSkipped( 'Abilities API not available.' );
-		}
-
 		$this->trigger_registration();
 		wp_set_current_user( self::$admin_id );
 		$source_id = self::factory()->post->create( array( 'post_status' => 'publish' ) );
@@ -412,10 +392,6 @@ class Related_Posts_Abilities_Test extends WP_UnitTestCase {
 	}
 
 	public function test_get_related_posts_schema_rejects_per_page_zero() {
-		if ( ! function_exists( 'wp_get_ability' ) ) {
-			$this->markTestSkipped( 'Abilities API not available.' );
-		}
-
 		$this->trigger_registration();
 		wp_set_current_user( self::$admin_id );
 		$source_id = self::factory()->post->create( array( 'post_status' => 'publish' ) );

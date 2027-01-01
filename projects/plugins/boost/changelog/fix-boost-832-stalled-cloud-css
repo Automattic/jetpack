@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Cloud CSS: Retry generation when it stalls for about an hour, instead of leaving it pending.

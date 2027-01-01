@@ -10,7 +10,7 @@
 		"env:reset": "e2e-env reset --activate-plugins e2e-premium-analytics-helper",
 		"env:up": "e2e-env start --activate-plugins e2e-premium-analytics-helper",
 		"pretest:run": "pnpm run clean",
-		"test:run": "playwright install chromium && NODE_CONFIG_DIR='./config' NODE_PATH=\"$PWD/node_modules\" playwright test",
+		"test:run": "playwright install chromium && NO_TUNNEL=\"${NO_TUNNEL-1}\" NODE_CONFIG_DIR='./config' NODE_PATH=\"$PWD/node_modules\" playwright test",
 		"tunnel:down": "tunnel down",
 		"tunnel:reset": "tunnel reset",
 		"tunnel:up": "tunnel up",

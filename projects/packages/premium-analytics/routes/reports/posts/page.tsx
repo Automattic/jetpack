@@ -168,6 +168,7 @@ function PostsReport(): JSX.Element {
 	const csvAction =
 		activeTab === 'posts-pages' ? (
 			<ExporterCsvAction
+				locksBeforeHistoryWindow
 				exporter={ postsPagesCsvExporter }
 				items={ records.posts.rows }
 				status={ records.posts }
@@ -175,6 +176,7 @@ function PostsReport(): JSX.Element {
 			/>
 		) : (
 			<ExporterCsvAction
+				locksBeforeHistoryWindow
 				exporter={ archivesCsvExporter }
 				items={ records.archives.items }
 				status={ records.archives }
@@ -251,6 +253,7 @@ function PostsReport(): JSX.Element {
 			}
 		>
 			<ReportPageLayout
+				locksBeforeHistoryWindow
 				title={ getTabLabel( activeTab ) }
 				tabs={ <ReportPageTabs tabs={ tabs } value={ activeTab } onChange={ setActiveTab } /> }
 				dateFilters={ dateFilters }

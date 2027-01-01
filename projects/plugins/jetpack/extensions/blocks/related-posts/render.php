@@ -36,15 +36,14 @@ function render_block_implementation( $attributes, $content, $block ) {
 		return '';
 	}
 
-	// If the Related Posts option is turned off, don't render the block.
-	$options = \Jetpack_Options::get_option( 'relatedposts', array() );
-	if ( empty( $options['enabled'] ) || ! $options['enabled'] ) {
-		return '';
-	}
-
 	if ( ! class_exists( 'Jetpack_RelatedPosts' ) ) {
 		require_once JETPACK__PLUGIN_DIR . 'modules/related-posts/jetpack-related-posts.php';
 	}
 
-	return \Jetpack_RelatedPosts::init()->render_block( $attributes, $content, $block );
+	$related_posts = \Jetpack_RelatedPosts::init();
+	if ( ! $related_posts->get_option( 'enabled' ) ) {
+		return '';
+	}
+
+	return $related_posts->render_block( $attributes, $content, $block );
 }

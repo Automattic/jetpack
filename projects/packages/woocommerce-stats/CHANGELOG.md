@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.1] - 2026-12-28
+### Changed
+- Payment status: Show the widget as unavailable on a store that reports only from its own data, since only WordPress.com reports paid and unpaid sales, and show the connect message instead of an error on a store not connected to WordPress.com. [#56375]
+
 ## [0.10.0] - 2026-12-21
 ### Changed
 - Items sold widget: Read from the site's report source. The store's own data leaves out refunded items, while WordPress.com counts them. [#56310]
@@ -160,6 +164,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Initial version.
 
+[0.10.1]: https://github.com/Automattic/jetpack-woocommerce-stats/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/Automattic/jetpack-woocommerce-stats/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/Automattic/jetpack-woocommerce-stats/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/Automattic/jetpack-woocommerce-stats/compare/v0.7.1...v0.8.0

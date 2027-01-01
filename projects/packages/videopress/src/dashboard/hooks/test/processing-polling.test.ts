@@ -22,7 +22,7 @@ it( 'polls only the edit job, then refreshes metadata and counts once at complet
 				jetpack_videopress: { guid: 'AbCd1234' },
 				media_details: { videopress: { finished: complete } },
 			};
-			if ( path === '/wp/v2/media/42' ) {
+			if ( path?.startsWith( '/wp/v2/media/42?' ) ) {
 				return video;
 			}
 			return {

@@ -64,10 +64,8 @@ class Boost_Abilities_Test extends BaseTestCase {
 
 		// The Abilities API registry is global state shared across tests in the same process.
 		// Deregister anything we put in so test order doesn't matter.
-		if ( function_exists( 'wp_unregister_ability' ) ) {
-			foreach ( array_keys( Boost_Abilities::get_abilities() ) as $slug ) {
-				wp_unregister_ability( $slug );
-			}
+		foreach ( array_keys( Boost_Abilities::get_abilities() ) as $slug ) {
+			wp_unregister_ability( $slug );
 		}
 
 		wp_set_current_user( 0 );

@@ -98,7 +98,7 @@ export function NewsletterCategoriesSection( {
 			id: 'wpcom_newsletter_categories',
 			label: __( 'Newsletter categories', 'jetpack-newsletter' ),
 			description: __(
-				'Search to add existing categories, or create a new one.',
+				'Search for a category or create a new one. Current subscribers are signed up for any you add.',
 				'jetpack-newsletter'
 			),
 			type: 'array' as const,
@@ -183,7 +183,7 @@ export function NewsletterCategoriesSection( {
 					<Text variant="body-md" render={ <p /> }>
 						{ createInterpolateElement(
 							__(
-								"Newsletter categories let you select the content that's emailed to subscribers. When enabled, only posts in the selected categories will be sent as newsletters. By default, subscribers can choose from your selected categories, or you can pre-select categories using the <link>subscribe block</link>. When you add a new category, your existing subscribers will be automatically subscribed to it.",
+								'Subscribers can choose which categories to get by email, and you can pre-select some in the <link>Subscribe block</link>. Subscribers with no selection get posts from every category on your site.',
 								'jetpack-newsletter'
 							),
 							{

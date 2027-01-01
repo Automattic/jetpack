@@ -1,7 +1,7 @@
+const fs = require( 'fs' );
 const path = require( 'path' );
 const jetpackWebpackConfig = require( '@automattic/jetpack-webpack-config/webpack' );
 const RemoveAssetWebpackPlugin = require( '@automattic/remove-asset-webpack-plugin' );
-const { glob } = require( 'glob' );
 
 const sharedWebpackConfig = {
 	mode: jetpackWebpackConfig.mode,
@@ -73,16 +73,16 @@ const sharedWebpackConfig = {
 
 const masterbarCssEntriesForAdminColorSchemes = {};
 // prettier-ignore
-for ( const file of glob
-	.sync( 'src/admin-color-schemes/colors/**/*.scss' )
+for ( const file of fs
+	.globSync( 'src/admin-color-schemes/colors/**/*.scss' )
 	.filter( n => ! path.basename( n ).startsWith( '_' ) )
 ) {
 	masterbarCssEntriesForAdminColorSchemes[ file.substring( 4, file.length - 5 ) ] = './' + file;
 }
 
 const masterBarJsFiles = {};
-for ( const file of glob
-	.sync( 'src/**/*.js' )
+for ( const file of fs
+	.globSync( 'src/**/*.js' )
 	.filter( name => ! name.endsWith( '.min.js' ) && name.indexOf( '/test/' ) < 0 ) ) {
 	masterBarJsFiles[ file.substring( 4, file.length - 3 ) ] = './' + file;
 }

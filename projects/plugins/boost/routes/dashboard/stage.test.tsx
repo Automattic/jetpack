@@ -108,6 +108,7 @@ const subpages = [
 ];
 
 const getSettingsMount = () => document.getElementById( 'jb-settings-tab-mount' );
+const getTopNoticeMount = () => document.getElementById( 'jb-top-notice-mount' );
 const getSubpageMount = () => document.getElementById( 'jb-subpage-mount' );
 
 beforeEach( () => {
@@ -171,6 +172,9 @@ describe( 'Boost dashboard stage', () => {
 			expect( screen.getByText( 'Performance Overview' ).compareDocumentPosition( section ) ).toBe(
 				Node.DOCUMENT_POSITION_FOLLOWING
 			);
+			expect(
+				getTopNoticeMount()?.compareDocumentPosition( screen.getByText( 'Performance Overview' ) )
+			).toBe( Node.DOCUMENT_POSITION_FOLLOWING );
 			expect( getSubpageMount()?.hidden ).toBe( true );
 			const target = mockScrollIntoView.mock.contexts.at( -1 );
 			expect( target ).toBe(

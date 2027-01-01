@@ -1,0 +1,79 @@
+@use "../shared/busy";
+
+.jetpack-comments-subscribe {
+	box-sizing: border-box;
+	inline-size: calc(100% - 2em);
+	max-inline-size: 30rem;
+	// Pinned: it centres the modal, and themes set `.comment-respond > *` margins.
+	margin: auto !important;
+	padding: 0;
+	border: 2px solid currentColor;
+	background: var(--jetpack-comments-background, Canvas);
+	color: var(--jetpack-comments-color, CanvasText);
+
+	&::backdrop {
+		background: rgb(0 0 0 / 50%);
+	}
+
+	// Pinned, so a click on the dialog itself can only be on its backdrop.
+	.jetpack-comments-subscribe__form {
+		margin: 0;
+		padding: 1.5em;
+	}
+
+	// Kept in place while empty, so a screen reader announces the result.
+	.jetpack-comments-subscribe__status:empty {
+		margin: 0;
+	}
+
+	.form-submit {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 1em;
+	}
+
+	// Plain text, past a theme's button fill. Twenty Twenty-One's
+	// `.has-background button:not(:hover):not(…)` rules weigh (0,4,1).
+	form.jetpack-comments-subscribe__form .form-submit button.jetpack-comments-subscribe__decline {
+		margin: 0;
+		padding: 0;
+		border: 0;
+		border-radius: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-decoration: underline;
+		cursor: pointer;
+
+		&:focus-visible {
+			outline: 2px solid currentColor;
+			outline-offset: 2px;
+		}
+	}
+
+	// Pinned: themes style inputs with wrappers and weights we can't match.
+	form.jetpack-comments-subscribe__form input[type="email"] {
+		box-sizing: border-box;
+		inline-size: 100%;
+		border: 2px solid currentColor !important;
+		background: transparent !important;
+		color: inherit !important;
+
+		&::placeholder {
+			color: currentColor;
+			opacity: 0.62;
+		}
+
+		&:focus-visible {
+			outline: 2px solid currentColor;
+			outline-offset: 2px;
+		}
+	}
+
+	input.is-busy {
+		@include busy.busy-bands;
+		cursor: progress;
+		pointer-events: none;
+	}
+}

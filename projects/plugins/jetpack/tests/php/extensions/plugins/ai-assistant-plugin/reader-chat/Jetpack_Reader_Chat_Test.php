@@ -880,6 +880,26 @@ class Jetpack_Reader_Chat_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Test that a cacheable logged-out page carries no Automattician signal.
+	 */
+	public function test_config_has_no_is_a11n_when_logged_out() {
+		$config = $this->get_enqueued_config();
+
+		$this->assertArrayNotHasKey( 'isA11n', $config );
+	}
+
+	/**
+	 * Test that a logged-in viewer gets a boolean Automattician signal.
+	 */
+	public function test_config_has_is_a11n_when_logged_in() {
+		wp_set_current_user( self::factory()->user->create() );
+
+		$config = $this->get_enqueued_config();
+
+		$this->assertFalse( $config['isA11n'] ?? null );
+	}
+
+	/**
 	 * Test that only the supported display override reaches the config.
 	 */
 	public function test_config_display_contains_filtered_heading() {

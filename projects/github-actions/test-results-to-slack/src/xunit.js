@@ -1,6 +1,5 @@
 import fs from 'fs';
 import { getInput } from '@actions/core';
-import { glob } from 'glob';
 import { parseStringPromise } from 'xml2js';
 import { debug } from './debug.js';
 import { escapeMrkdwn } from './escape-mrkdwn.js';
@@ -126,7 +125,7 @@ function getXunitReportPaths() {
 	const paths = [];
 
 	if ( xunitReportPath ) {
-		paths.push( ...glob.sync( xunitReportPath ).sort() );
+		paths.push( ...fs.globSync( xunitReportPath ).sort() );
 	} else {
 		debug( 'No xUnit report path defined.' );
 	}

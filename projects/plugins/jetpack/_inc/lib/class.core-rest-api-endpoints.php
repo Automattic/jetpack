@@ -15,6 +15,7 @@ use Automattic\Jetpack\Jetpack_CRM_Data;
 use Automattic\Jetpack\Plugins_Installer;
 use Automattic\Jetpack\Protect\Sections\Firewall as Protect_Firewall;
 use Automattic\Jetpack\Stats\Options as Stats_Options;
+use Automattic\Jetpack\Status\Host;
 use Automattic\Jetpack\Status\Visitor;
 use Automattic\Jetpack\Waf\Brute_Force_Protection\Brute_Force_Protection_Shared_Functions;
 use Automattic\Jetpack\Waf\Waf_Compatibility;
@@ -2133,7 +2134,7 @@ class Jetpack_Core_Json_Api_Endpoints {
 			'jetpack_verbum_subscription_modal'         => array(
 				'description'       => esc_html__( 'Show subscription pop-up after commenting on a post', 'jetpack' ),
 				'type'              => 'boolean',
-				'default'           => 1,
+				'default'           => ( new Host() )->is_wpcom_platform() ? 1 : 0,
 				'validate_callback' => __CLASS__ . '::validate_boolean',
 				'jp_group'          => 'subscriptions',
 			),
@@ -2295,6 +2296,13 @@ class Jetpack_Core_Json_Api_Endpoints {
 				'description'       => esc_html__( 'Add Subscribe block to the navigation.', 'jetpack' ),
 				'type'              => 'boolean',
 				'default'           => 0,
+				'validate_callback' => __CLASS__ . '::validate_boolean',
+				'jp_group'          => 'subscriptions',
+			),
+			'show_share_invite'                         => array(
+				'description'       => esc_html__( 'Invite visitors to subscribe to the person who shared a post.', 'jetpack' ),
+				'type'              => 'boolean',
+				'default'           => 1,
 				'validate_callback' => __CLASS__ . '::validate_boolean',
 				'jp_group'          => 'subscriptions',
 			),
@@ -2509,7 +2517,7 @@ class Jetpack_Core_Json_Api_Endpoints {
 
 			// Stats.
 			'admin_bar'                                 => array(
-				'description'       => esc_html__( 'Include a small chart in your admin bar with a 48-hour traffic snapshot.', 'jetpack' ),
+				'description'       => esc_html__( 'Include a small chart in your admin bar with your daily views for the last 7 days.', 'jetpack' ),
 				'type'              => 'boolean',
 				'default'           => 1,
 				'validate_callback' => __CLASS__ . '::validate_boolean',
@@ -3062,6 +3070,12 @@ class Jetpack_Core_Json_Api_Endpoints {
 	 */
 	public static function validate_subscriptions_reply_to( $value, $request, $param ) {
 		require_once JETPACK__PLUGIN_DIR . 'modules/subscriptions/class-settings.php';
+		if ( 'custom' === $value && ! Automattic\Jetpack\Modules\Subscriptions\Settings::is_valid_reply_to( $value ) ) {
+			return new WP_Error(
+				'reply_to_email_not_confirmed',
+				esc_html__( 'Confirm a reply-to email address before sending replies to it.', 'jetpack' )
+			);
+		}
 		if ( ! empty( $value ) && ! Automattic\Jetpack\Modules\Subscriptions\Settings::is_valid_reply_to( $value ) ) {
 			return new WP_Error(
 				'invalid_param',

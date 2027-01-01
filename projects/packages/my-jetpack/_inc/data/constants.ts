@@ -3,6 +3,8 @@ const REST_API_NAMESPACE = 'my-jetpack/v1';
 const ODYSSEY_STATS_API_NAMESPACE = 'jetpack/v4/stats-app';
 
 export const REST_API_SITE_PURCHASES_ENDPOINT = `${ REST_API_NAMESPACE }/site/purchases`;
+// Registered by the Jetpack plugin, so only requested where that plugin is active.
+export const REST_API_AI_USAGE_ENDPOINT = '/wpcom/v2/jetpack-ai/ai-assistant-feature';
 export const REST_API_LATEST_BACKUP_ENDPOINT = `${ REST_API_NAMESPACE }/site/backup/latest`;
 export const REST_API_SITE_PRODUCTS_ENDPOINT = `${ REST_API_NAMESPACE }/site/products`;
 export const REST_API_SITE_PRODUCTS_OWNERSHIP_ENDPOINT = `${ REST_API_NAMESPACE }/site/products-ownership`;
@@ -40,6 +42,7 @@ export const QUERY_LATEST_BACKUP_KEY = 'latest backup';
 export const QUERY_STATS_COUNTS_KEY = 'stats counts';
 export const QUERY_DISMISS_WELCOME_BANNER_KEY = 'dismiss welcome banner';
 export const QUERY_PURCHASES_KEY = 'purchases';
+export const QUERY_AI_USAGE_KEY = 'ai usage';
 export const QUERY_EVALUATE_KEY = 'evaluate site recommendations';
 export const QUERY_SAVE_EVALUATION_KEY = 'save site evaluation result';
 export const QUERY_REMOVE_EVALUATION_KEY = 'remove site evaluation result';

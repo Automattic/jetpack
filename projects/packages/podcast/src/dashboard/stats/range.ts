@@ -91,10 +91,10 @@ export function getDefaultSelection(): PodcastStatsSelection {
  * @return      Selection.
  */
 export function selectionFromDates( start: Date, end: Date ): PodcastStatsSelection {
-	const fromYmd = ymdFromLocalDate( start );
-	const toYmd = ymdFromLocalDate( end );
+	const fromYmd = toUtcDateString( start );
+	const toYmd = toUtcDateString( end );
 	const range: PodcastStatsRange = { from: fromYmd, to: toYmd };
-	const today = ymdFromLocalDate( new Date() );
+	const today = toUtcDateString( new Date() );
 	if ( toYmd === today ) {
 		const inclusiveDays =
 			Math.round(
@@ -118,19 +118,12 @@ export function selectionFromDates( start: Date, end: Date ): PodcastStatsSelect
 }
 
 /**
- * Parse a `YYYY-MM-DD` string into a local-midnight Date.
+ * Parse a `YYYY-MM-DD` string into a UTC-midnight Date.
  *
  * @param ymd - YYYY-MM-DD.
  * @return    Date.
  */
-export function localDateFromYmd( ymd: string ): Date {
+export function utcDateFromYmd( ymd: string ): Date {
 	const [ year, month, day ] = ymd.split( '-' ).map( Number );
-	return new Date( year, ( month ?? 1 ) - 1, day ?? 1 );
+	return new Date( Date.UTC( year, ( month ?? 1 ) - 1, day ?? 1 ) );
 }
-
-const ymdFromLocalDate = ( date: Date ) => {
-	const year = date.getFullYear();
-	const month = String( date.getMonth() + 1 ).padStart( 2, '0' );
-	const day = String( date.getDate() ).padStart( 2, '0' );
-	return `${ year }-${ month }-${ day }`;
-};

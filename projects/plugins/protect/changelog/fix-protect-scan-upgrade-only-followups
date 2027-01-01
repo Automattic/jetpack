@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Scan: Hide the Scan upgrade on WordPress.com sites that cannot buy a plan, such as staging sites.

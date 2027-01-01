@@ -164,3 +164,24 @@ function wpcomsh_remove_elementor_dev_notice( $notices ) {
 }
 
 add_filter( 'elementor/core/admin/notices', 'wpcomsh_remove_elementor_dev_notice' );
+
+/**
+ * Keep the PHP Settings › Sharing screen on Jetpack 16.5.1 and 16.5.2, whose React screen renders blank.
+ *
+ * TODO: Remove once the fleet is past 16.5.x; the fix shipped in Jetpack 16.6-a.1 (#56236).
+ *
+ * @param bool $use_app Whether to load the React Sharing screen.
+ * @return bool
+ */
+function wpcomsh_hotfix_jetpack_blank_sharing_screen( $use_app ) {
+	if (
+		defined( 'JETPACK__VERSION' )
+		&& version_compare( JETPACK__VERSION, '16.5.1-beta', '>=' )
+		&& version_compare( JETPACK__VERSION, '16.6-a.1', '<' )
+	) {
+		return false;
+	}
+
+	return $use_app;
+}
+add_filter( 'rsm_jetpack_ui_modernization_sharing_likes', 'wpcomsh_hotfix_jetpack_blank_sharing_screen' );

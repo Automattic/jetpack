@@ -1,4 +1,0 @@
-Significance: patch
-Type: fixed
-
-Record the page view before the product card loads, so each load counts towards the right view.

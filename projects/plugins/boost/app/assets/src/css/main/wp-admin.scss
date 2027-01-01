@@ -67,7 +67,7 @@ p {
 
 // Undo the bare `p` rule above, which otherwise overrides design-system
 // text such as notices.
-:where(.jb-modern-settings, .jb-modern-settings-popovers) p {
+:where(.jb-modern-settings, .jb-modern-settings-popovers, #jb-top-notice-mount) p {
 	font-size: inherit;
 	color: inherit;
 }

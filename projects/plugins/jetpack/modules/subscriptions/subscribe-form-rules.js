@@ -62,6 +62,28 @@
 		return document.cookie.split( ';' ).some( cookie => cookie.trim().startsWith( name + '=' ) );
 	}
 
+	/**
+	 * Whether the comment subscribe prompt opens on this load, for the comment the cookie names.
+	 *
+	 * @return {boolean} Whether it opens.
+	 */
+	function commentPromptOpens() {
+		const prefix = 'jetpack_comments_subscribe_prompt=';
+		const cookie = document.cookie.split( ';' ).find( c => c.trim().startsWith( prefix ) );
+		const id = cookie ? cookie.trim().slice( prefix.length ) : '';
+		return /^\d+$/.test( id ) && window.location.hash === `#comment-${ id }`;
+	}
+
+	/**
+	 * Whether another prompt, such as a share invitation, holds the pop-ups for this page view.
+	 * The page sets `data-subscribe-popup-hold` on <html>, and removes it if that prompt does not open.
+	 *
+	 * @return {boolean} Whether they are held.
+	 */
+	function isHeld() {
+		return document.documentElement.hasAttribute( 'data-subscribe-popup-hold' );
+	}
+
 	class SubscribeFormRules {
 		/**
 		 * @param {object}      data        - Data the form's PHP class printed.
@@ -80,11 +102,14 @@
 		}
 
 		/**
-		 * Whether the form was shown recently enough to stay hidden.
+		 * Whether the form was shown recently enough, or the comment prompt opens, to stay hidden.
 		 *
 		 * @return {boolean} Whether it should stay hidden.
 		 */
 		isWaiting() {
+			if ( commentPromptOpens() ) {
+				return true;
+			}
 			const wait = this.rules.dismiss_wait;
 			const shown = 'session' === wait ? undefined : readStorage( this.storageKey );
 			if ( shown === undefined ) {
@@ -108,7 +133,7 @@
 		/**
 		 * Call `open` once, when the delay ends or the reader scrolls far enough, whichever comes first.
 		 * A null `delay` or `scroll` switches that trigger off.
-		 * When `open` returns false the form could not open, and the scroll trigger stays armed.
+		 * When `open` returns false or the page holds the pop-ups, the scroll trigger stays armed.
 		 *
 		 * @param {Function} open   - Receives `delay` or `scroll`.
 		 * @param {Element}  target - Element the scroll depth is measured on.
@@ -136,7 +161,7 @@
 				window.removeEventListener( 'scroll', onScroll );
 			};
 			const fire = trigger => {
-				if ( ! fired && false !== open( trigger ) ) {
+				if ( ! fired && ! isHeld() && false !== open( trigger ) ) {
 					fired = true;
 					cancel();
 				}

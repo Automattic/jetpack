@@ -1,4 +1,3 @@
-import analytics from '@automattic/jetpack-analytics';
 import {
 	loadBundleI18nCatalog,
 	loadI18nManifest,
@@ -260,7 +259,7 @@ describe( 'createWidgetModuleResolver', () => {
 	} );
 
 	it( 'names the widget type, variant included, to the events its render records', async () => {
-		const recordEvent = jest.spyOn( analytics.tracks, 'recordEvent' ).mockImplementation();
+		const record = jest.fn();
 		const Probe = () => {
 			const trackWidgetEvent = useTrackWidgetEvent();
 			useEffect( () => trackWidgetEvent( 'probe' ), [ trackWidgetEvent ] );
@@ -279,7 +278,7 @@ describe( 'createWidgetModuleResolver', () => {
 			importModule
 		)( variant.renderModule );
 		render(
-			<TrackingPageProvider surface="dashboard">
+			<TrackingPageProvider surface="dashboard" record={ record }>
 				<Render attributes={ {} } />
 			</TrackingPageProvider>
 		);
@@ -289,12 +288,11 @@ describe( 'createWidgetModuleResolver', () => {
 			'jetpack-premium-analytics-pkg',
 			'build/widgets/a/render.js'
 		);
-		expect( recordEvent ).toHaveBeenCalledWith( 'probe', {
+		expect( record ).toHaveBeenCalledWith( 'probe', {
 			widget_type: 'jpa/a--post',
 			surface: 'dashboard',
 		} );
 		expect( locked.renderModule ).toBe( `${ LOCKED_RENDER_MODULE_PREFIX }jpa/b` );
-		recordEvent.mockRestore();
 	} );
 
 	it( "treats a module no record claims as one of the package's own", async () => {

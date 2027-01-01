@@ -28,10 +28,5 @@ export const TooltipTheme = ( { children }: { children: ReactNode } ) => {
 		[ scopeElement ]
 	);
 
-	// Core's `wp-theme` in WordPress 7.0 exports only `privateApis`.
-	if ( ! ThemeProvider ) {
-		return <>{ children }</>;
-	}
-
 	return <ThemeProvider color={ color }>{ children }</ThemeProvider>;
 };

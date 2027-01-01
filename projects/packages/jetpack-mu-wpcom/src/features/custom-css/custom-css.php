@@ -735,21 +735,16 @@ if ( ! class_exists( 'Jetpack_Custom_CSS_Enhancements' ) ) {
 
 			// Overwrite or Tweak the Core Control.
 			$core_custom_css = $wp_customize->get_control( 'custom_css' );
-			if ( $core_custom_css ) {
-				if ( $core_custom_css instanceof WP_Customize_Code_Editor_Control ) {
-					// In WP 4.9, we let the Core CodeMirror control keep running the show, but hook into it to tweak stuff.
-					$types        = array(
-						'default' => 'text/css',
-						'less'    => 'text/x-less',
-						'sass'    => 'text/x-scss',
-					);
-					$preprocessor = $wp_customize->get_setting( 'jetpack_custom_css[preprocessor]' )->value();
-					if ( isset( $types[ $preprocessor ] ) ) {
-						$core_custom_css->code_type = $types[ $preprocessor ];
-					}
-				} else {
-					// Core < 4.9 Fallback
-					$core_custom_css->type = 'jetpackCss';
+			if ( $core_custom_css instanceof WP_Customize_Code_Editor_Control ) {
+				// Let the Core CodeMirror control keep running the show, but hook into it to tweak stuff.
+				$types        = array(
+					'default' => 'text/css',
+					'less'    => 'text/x-less',
+					'sass'    => 'text/x-scss',
+				);
+				$preprocessor = $wp_customize->get_setting( 'jetpack_custom_css[preprocessor]' )->value();
+				if ( isset( $types[ $preprocessor ] ) ) {
+					$core_custom_css->code_type = $types[ $preprocessor ];
 				}
 			}
 

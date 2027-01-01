@@ -393,6 +393,24 @@ class Wpcom_Marketplace_Tab_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * A card names only the plugins the site lacks, but core needs them all once the product is installed.
+	 */
+	public function test_a_card_needs_only_the_plugins_the_site_lacks() {
+		$card    = array(
+			'slug'             => 'sensei-pro',
+			'requires_plugins' => array( 'woocommerce', 'sensei-lms' ),
+		);
+		$updates = array( 'woocommerce/woocommerce.php' => (object) array( 'slug' => 'woocommerce' ) );
+
+		set_site_transient( 'update_plugins', (object) array( 'response' => $updates ) );
+		$this->assertSame( array( 'sensei-lms' ), wpcom_marketplace_for_core( $card )['requires_plugins'] );
+
+		$updates['sensei-pro/sensei-pro.php'] = (object) array( 'slug' => 'sensei-pro' );
+		set_site_transient( 'update_plugins', (object) array( 'response' => $updates ) );
+		$this->assertSame( $card['requires_plugins'], wpcom_marketplace_for_core( $card )['requires_plugins'] );
+	}
+
+	/**
 	 * Core's list table shows an unreadable catalog as its own error, with a Try Again button.
 	 */
 	public function test_plugins_api_reports_an_empty_catalog() {
@@ -1055,7 +1073,7 @@ class Wpcom_Marketplace_Tab_Test extends \WorDBless\BaseTestCase {
 
 		$wp_list_table = $previous;
 
-		$this->assertMatchesRegularExpression( '#^<form id="plugin-filter" method="post"><div id="the-list">cards</div></form>$#s', $html );
+		$this->assertMatchesRegularExpression( '#^<form id="plugin-filter" method="post"><div class="wpcom-marketplace-list"><div id="the-list">cards</div></div></form>$#s', $html );
 	}
 
 	/**

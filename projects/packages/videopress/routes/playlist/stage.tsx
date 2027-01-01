@@ -1,4 +1,5 @@
 import AdminPage from '@automattic/jetpack-components/admin-page';
+import { formatNumber } from '@automattic/number-formatters';
 import { Breadcrumbs } from '@wordpress/admin-ui';
 import { useDispatch } from '@wordpress/data';
 import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
@@ -161,14 +162,14 @@ const Editor = ( { playlist }: { playlist: PlaylistItem } ) => {
 			if ( skipped > 0 ) {
 				createInfoNotice(
 					sprintf(
-						/* translators: %d: number of videos skipped. */
+						/* translators: %s: number of videos skipped. */
 						_n(
-							'%d video is already in this playlist and was skipped.',
-							'%d videos are already in this playlist and were skipped.',
+							'%s video is already in this playlist and was skipped.',
+							'%s videos are already in this playlist and were skipped.',
 							skipped,
 							'jetpack-videopress-pkg'
 						),
-						skipped
+						formatNumber( skipped )
 					),
 					{ type: 'snackbar' }
 				);

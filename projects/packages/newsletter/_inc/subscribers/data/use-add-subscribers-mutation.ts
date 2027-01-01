@@ -22,7 +22,8 @@ export function useAddSubscribersMutation() {
 	const { createSuccessNotice, createErrorNotice } = useDispatch( noticesStore );
 
 	return useMutation< AddSubscribersResponse, Error, AddSubscribersPayload >( {
-		mutationFn: ( { emails, categories } ) => addSubscribers( emails, categories ),
+		mutationFn: ( { emails, categories, sendWelcomeEmail } ) =>
+			addSubscribers( emails, categories, sendWelcomeEmail ),
 		onSuccess: ( _response, { emails } ) => {
 			queryClient.invalidateQueries( { queryKey: [ 'subscribers' ] } );
 

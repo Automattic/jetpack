@@ -16,6 +16,7 @@ import FreeTierNotice, {
 	FREE_TIER_AT_LIMIT_MESSAGE,
 } from '../../src/dashboard/components/free-tier-notice';
 import { VIDEOPRESS_NOT_ON_PLAN_MESSAGE } from '../../src/dashboard/components/free-tier-notice/constants';
+import InterruptedUploads from '../../src/dashboard/components/interrupted-uploads';
 import { buildLibraryActions } from '../../src/dashboard/components/library/actions';
 import { libraryFields } from '../../src/dashboard/components/library/fields';
 import { UploadActionsProvider } from '../../src/dashboard/components/library/upload-actions-context';
@@ -581,6 +582,12 @@ const StageInner = () => {
 						videoCount={ videoCountKnown ? videoCount : undefined }
 					/>
 				</div>
+			) }
+			{ ! isBlocked && (
+				<InterruptedUploads
+					activeFiles={ uploadQueue.map( upload => upload.file ) }
+					onResume={ file => handleFilesSelected( [ file ] ) }
+				/>
 			) }
 			<UploadActionsProvider
 				value={ { promoteLocal, cancelUpload, retryUpload, openVideoDetails } }

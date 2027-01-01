@@ -71,9 +71,6 @@ class Jetpack_Subscribe_Modal_Test extends WP_UnitTestCase {
 	}
 
 	public function test_modal_uses_the_page_background_gradient() {
-		if ( version_compare( get_bloginfo( 'version' ), '7.1-alpha', '<' ) ) {
-			$this->markTestSkipped( 'styles.background.gradient needs WordPress 7.1.' );
-		}
 		$this->replace_theme_json( self::BLOCK_THEME_STYLES );
 		$this->set_user_styles( array( 'styles' => array( 'background' => array( 'gradient' => 'linear-gradient(135deg,#000,#333)' ) ) ) );
 

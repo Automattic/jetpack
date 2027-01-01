@@ -332,4 +332,100 @@ class Cloud_CSS_Test extends BaseTestCase {
 		do_action( Cloud_CSS_Followup::SCHEDULER_HOOK );
 		$this->assertFalse( wp_next_scheduled( Cloud_CSS_Followup::SCHEDULER_HOOK ) );
 	}
+
+	/**
+	 * @dataProvider followup_cases
+	 */
+	#[DataProvider( 'followup_cases' )]
+	public function test_the_followup_retries_stalled_requests_only( $status, $provider_statuses, $age, $cloud_status, $retries, $checks_again ) {
+		$providers = array();
+		foreach ( $provider_statuses as $index => $provider_status ) {
+			$providers[] = array(
+				'key'           => 'provider_' . $index,
+				'label'         => 'Provider',
+				'urls'          => array( 'https://example.com/' . $index ),
+				'success_ratio' => 0.5,
+				'status'        => $provider_status,
+			);
+		}
+		jetpack_boost_ds_set(
+			'critical_css_state',
+			array(
+				'providers' => $providers,
+				'status'    => $status,
+				'created'   => microtime( true ) - DAY_IN_SECONDS,
+				'updated'   => microtime( true ) - $age,
+			)
+		);
+		$this->cloud_status = $cloud_status;
+
+		do_action( Cloud_CSS_Followup::SCHEDULER_HOOK );
+
+		$this->assertSame(
+			$retries ? array( array_column( $providers, 'urls', 'key' ) ) : array(),
+			array_column( $this->requests, 'providers' )
+		);
+		$this->assertSame( $checks_again, (bool) wp_next_scheduled( Cloud_CSS_Followup::SCHEDULER_HOOK ) );
+	}
+
+	public function test_a_running_job_is_checked_an_hour_after_its_last_update() {
+		$updated = time() - 10 * MINUTE_IN_SECONDS;
+		$this->save_pending_state( $updated );
+
+		do_action( Cloud_CSS_Followup::SCHEDULER_HOOK );
+
+		$this->assertSame( $updated + HOUR_IN_SECONDS, wp_next_scheduled( Cloud_CSS_Followup::SCHEDULER_HOOK ) );
+	}
+
+	public function test_the_next_check_survives_a_crash_during_the_retry() {
+		$this->save_pending_state( time() - HOUR_IN_SECONDS );
+		$sent = false;
+		/** @return never */
+		$crash = static function () use ( &$sent ) {
+			$sent = true;
+			throw new \RuntimeException( 'PHP stopped' );
+		};
+		add_filter( 'pre_http_request', $crash, 5 );
+
+		try {
+			do_action( Cloud_CSS_Followup::SCHEDULER_HOOK );
+		} catch ( \RuntimeException $e ) {
+			unset( $e );
+		} finally {
+			remove_filter( 'pre_http_request', $crash, 5 );
+		}
+
+		$this->assertTrue( $sent );
+		$this->assertNotFalse( wp_next_scheduled( Cloud_CSS_Followup::SCHEDULER_HOOK ) );
+	}
+
+	/**
+	 * @param int $updated When the state was last updated.
+	 */
+	private function save_pending_state( $updated ) {
+		( new Critical_CSS_State() )->prepare_request()->set_pending_providers( $this->cloud_css->get_all_providers() )->save();
+		$state            = jetpack_boost_ds_get( 'critical_css_state' );
+		$state['updated'] = (float) $updated;
+		jetpack_boost_ds_set( 'critical_css_state', $state );
+	}
+
+	/**
+	 * State and provider statuses, seconds since the last update, the cloud's answer, whether the follow-up retries, and whether it runs again.
+	 *
+	 * @return array[]
+	 */
+	public static function followup_cases() {
+		return array(
+			'nothing arrived for an hour'       => array( 'pending', array( 'pending', 'pending' ), HOUR_IN_SECONDS, 200, true, true ),
+			'stalled halfway'                   => array( 'pending', array( 'success', 'pending' ), HOUR_IN_SECONDS, 200, true, true ),
+			'a retry stalled after a refusal'   => array( 'error', array( 'pending', 'pending' ), HOUR_IN_SECONDS, 200, true, true ),
+			'progressing after a refusal'       => array( 'error', array( 'success', 'pending' ), MINUTE_IN_SECONDS, 200, false, true ),
+			'no update for just under an hour'  => array( 'pending', array( 'success', 'pending' ), 59 * MINUTE_IN_SECONDS, 200, false, true ),
+			'stalled, and the retry is refused' => array( 'pending', array( 'pending' ), HOUR_IN_SECONDS, 500, true, true ),
+			'still progressing'                 => array( 'pending', array( 'success', 'pending' ), MINUTE_IN_SECONDS, 200, false, true ),
+			'progressing after a failed page'   => array( 'pending', array( 'error', 'pending' ), MINUTE_IN_SECONDS, 200, false, true ),
+			'finished with a failed page'       => array( 'generated', array( 'success', 'error' ), MINUTE_IN_SECONDS, 200, true, false ),
+			'finished'                          => array( 'generated', array( 'success' ), HOUR_IN_SECONDS, 200, false, false ),
+		);
+	}
 }

@@ -1,3 +1,4 @@
+import { getAdminUrl } from '@automattic/jetpack-script-data';
 import { formatNumberCompact } from '@automattic/number-formatters';
 import { store as blockEditorStore } from '@wordpress/block-editor';
 import {
@@ -8,23 +9,25 @@ import {
 	Spinner,
 	ToggleControl,
 } from '@wordpress/components';
-import { useInstanceId } from '@wordpress/compose';
+import { useEvent, useInstanceId } from '@wordpress/compose';
 import { useEntityId, useEntityProp, store as coreDataStore } from '@wordpress/core-data';
 import { useDispatch, useSelect } from '@wordpress/data';
 import { PostVisibilityCheck, store as editorStore } from '@wordpress/editor';
-import { __ } from '@wordpress/i18n';
-import { Link, Notice } from '@wordpress/ui';
+import { __, sprintf } from '@wordpress/i18n';
+import { Button, Link, Notice } from '@wordpress/ui';
 import clsx from 'clsx';
 import paywallBlockMetadata from '../../blocks/paywall/block.json';
 import { store as membershipProductsStore } from '../../store/membership-products';
 import './settings.scss';
 import {
 	accessOptions,
+	MANUAL_ACCESS,
 	META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS,
 	META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS,
 	META_NAME_FOR_POST_TIER_ID_SETTINGS,
 } from './constants';
 import { getAccessDescription } from './newsletter-copy';
+import { usePaywallAccess } from './use-paywall-access';
 import {
 	getAskAdminForPaidText,
 	getPaidAccessState,
@@ -34,7 +37,6 @@ import {
 } from './utils';
 import type { ReactElement } from 'react';
 
-// The setter writes the whole meta object back, so unlisted keys ride along as unknown.
 type PostMeta = Record< string, unknown > & {
 	[ META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS ]?: string;
 	[ META_NAME_FOR_POST_TIER_ID_SETTINGS ]?: number | string | null;
@@ -69,33 +71,29 @@ export function getReachForAccessLevelKey( {
 	}
 }
 
-export function useSetAccess(): ( value: string ) => void {
+export function useSetAccess(): ( value: string, tier?: number ) => void {
 	const postType = useSelect( select => select( editorStore ).getCurrentPostType(), [] );
-	const [ metas, setPostMeta ] = useEntityProp< PostMeta >( 'postType', postType, 'meta' );
-	return value => {
-		// We are removing the tier ID meta
-		delete metas[ META_NAME_FOR_POST_TIER_ID_SETTINGS ];
+	const [ , setPostMeta ] = useEntityProp< PostMeta >( 'postType', postType, 'meta' );
+	const { rule, blocked } = usePaywallAccess();
+	return useEvent( ( value: string, tier = 0 ) => {
+		if ( blocked ) {
+			return;
+		}
+		if ( value === 'rule' ) {
+			setPostMeta( { [ MANUAL_ACCESS ]: false } );
+			return;
+		}
 		setPostMeta( {
-			...metas,
 			[ META_NAME_FOR_POST_LEVEL_ACCESS_SETTINGS ]: value,
+			[ META_NAME_FOR_POST_TIER_ID_SETTINGS ]: tier,
+			...( rule && { [ MANUAL_ACCESS ]: true } ),
 		} );
-	};
+	} );
 }
 
-/**
- * Returns a setter for the post's newsletter tier. `null` clears it, sending to all paid subscribers.
- *
- * @return {Function} Tier setter.
- */
-export function useSetTier(): ( value: number | string | null ) => void {
-	const postType = useSelect( select => select( editorStore ).getCurrentPostType(), [] );
-	const [ metas, setPostMeta ] = useEntityProp< PostMeta >( 'postType', postType, 'meta' );
-	return value => {
-		setPostMeta( {
-			...metas,
-			[ META_NAME_FOR_POST_TIER_ID_SETTINGS ]: value,
-		} );
-	};
+export function useSetTier(): ( value: number ) => void {
+	const setAccess = useSetAccess();
+	return value => setAccess( accessOptions.paid_subscribers.key, value );
 }
 
 interface NewsletterTierProduct {
@@ -188,7 +186,7 @@ function TierSelector() {
 				hideLabelFromVision={ true }
 				selected={ tierId ? String( tierId ) : ALL_TIERS_VALUE }
 				options={ options }
-				onChange={ value => setTier( value === ALL_TIERS_VALUE ? null : Number( value ) ) }
+				onChange={ value => setTier( value === ALL_TIERS_VALUE ? 0 : Number( value ) ) }
 			/>
 		</div>
 	);
@@ -375,8 +373,78 @@ export function NewsletterAccessRadioButtons( {
 		},
 	];
 
+	const { rule, inherited, canManage, blocked, message, previewMessage, choice, error, retry } =
+		usePaywallAccess();
+	const tierName = useSelect(
+		select =>
+			rule?.tier_id
+				? select( membershipProductsStore )
+						.getNewsletterTierProducts()
+						?.find( ( product: NewsletterTierProduct ) => Number( product.id ) === rule.tier_id )
+						?.title
+				: null,
+		[ rule?.tier_id ]
+	);
+	if ( blocked ) {
+		return (
+			<Notice.Root intent={ error ? 'warning' : 'info' }>
+				{ ! message && <Notice.Title>{ accessOptions[ accessLevel ]?.label }</Notice.Title> }
+				<Notice.Description>{ previewMessage }</Notice.Description>
+				{ error && <Button onClick={ retry }>{ __( 'Retry', 'jetpack' ) }</Button> }
+			</Notice.Root>
+		);
+	}
+	if ( rule ) {
+		let audience = accessOptions[ rule.access ]?.label;
+		if ( rule.conflict ) {
+			audience = __( 'Only people who can edit this post', 'jetpack' );
+		} else if ( rule.tier_id ) {
+			audience = sprintf(
+				/* translators: %s: newsletter tier name. */
+				__( 'Paid subscribers (‘%s’ tier)', 'jetpack' ),
+				tierName || __( 'Unavailable tier', 'jetpack' )
+			);
+		}
+		options.unshift( {
+			value: 'rule',
+			/* translators: %s: audience determined by the rule. */
+			label: sprintf( __( 'Use the rule: %s', 'jetpack' ), audience ),
+		} );
+	}
+
+	// A ternary between __() calls lets the minifier combine their translation keys.
+	const ruleTitles = {
+		inherited: __( 'Locked by a rule', 'jetpack' ),
+		manual: __( 'Set by hand', 'jetpack' ),
+	};
+
 	return (
 		<div className="jetpack-newsletter-access-radio-buttons">
+			{ rule && (
+				<Notice.Root intent={ message ? 'warning' : 'info' } icon={ null }>
+					<Notice.Title>{ ruleTitles[ inherited ? 'inherited' : 'manual' ] }</Notice.Title>
+					<Notice.Description>
+						{ inherited
+							? message || rule.name
+							: sprintf(
+									/* translators: %s: audience chosen by the author. */
+									__( 'You picked “%s” for this post, so its rule doesn’t apply.', 'jetpack' ),
+									accessOptions[ choice ]?.label
+								) }{ ' ' }
+						{ canManage && ! rule.conflict && (
+							<Link
+								openInNewTab
+								href={ getAdminUrl(
+									'admin.php?page=jetpack-newsletter&p=' +
+										encodeURIComponent( '/?tab=settings#paywall-rule-' + rule.id )
+								) }
+							>
+								{ __( 'View rule', 'jetpack' ) }
+							</Link>
+						) }
+					</Notice.Description>
+				</Notice.Root>
+			) }
 			{ showPaywallNotice && (
 				<Notice.Root intent="info" icon={ null } id={ paywallNoticeId }>
 					<Notice.Title>{ __( 'Paywall active', 'jetpack' ) }</Notice.Title>
@@ -400,7 +468,7 @@ export function NewsletterAccessRadioButtons( {
 							groupName={ groupName }
 							value={ option.value }
 							label={ option.label }
-							checked={ ! option.disabled && accessLevel === option.value }
+							checked={ ! option.disabled && ( inherited ? 'rule' : accessLevel ) === option.value }
 							disabled={ !! option.disabled }
 							describedBy={ option.describedBy }
 							onChange={ setAccess }
@@ -418,9 +486,10 @@ export function NewsletterAccessRadioButtons( {
 						{ getAskAdminForPaidText() }
 					</p>
 				) ) }
-			{ isPaidSelected && isPaidAvailable && <TierSelector></TierSelector> }
+			{ ! inherited && isPaidSelected && isPaidAvailable && <TierSelector /> }
 			<p className="jetpack-newsletter-access-radio-buttons__description">
-				{ getAccessDescription( accessLevel, !! postHasPaywallBlock ) }
+				{ ! message &&
+					getAccessDescription( accessLevel, !! postHasPaywallBlock, inherited ? tierName : null ) }
 			</p>
 		</div>
 	);
@@ -440,6 +509,7 @@ export function NewsletterAccessDocumentSettings( { accessLevel }: { accessLevel
 		};
 	} );
 
+	const { message } = usePaywallAccess();
 	const postVisibility = useSelect( select => select( editorStore ).getEditedPostVisibility() );
 
 	if ( isLoading ) {
@@ -453,7 +523,8 @@ export function NewsletterAccessDocumentSettings( { accessLevel }: { accessLevel
 	const _accessLevel = accessLevel ?? accessOptions.everybody.key;
 	const accessLabel = accessOptions[ _accessLevel ]?.label;
 
-	const showMisconfigurationWarning = getShowMisconfigurationWarning( postVisibility, accessLevel );
+	const showMisconfigurationWarning =
+		! message && getShowMisconfigurationWarning( postVisibility, accessLevel );
 
 	return (
 		<PostVisibilityCheck
@@ -471,7 +542,7 @@ export function NewsletterAccessDocumentSettings( { accessLevel }: { accessLevel
 						) }
 
 						{ /* Display the uneditable access level when the user doesn't have edit privileges*/ }
-						{ ! canEdit && <span>{ accessLabel }</span> }
+						{ ! canEdit && <span>{ message || accessLabel }</span> }
 					</FlexBlock>
 				</Flex>
 			) }
@@ -486,16 +557,22 @@ export function NewsletterAccessDocumentSettings( { accessLevel }: { accessLevel
  */
 export function useSetSendEmail(): ( sendEmail: boolean ) => void {
 	const postType = useSelect( select => select( editorStore ).getCurrentPostType(), [] );
-	const { saveEditedEntityRecord } = useDispatch( coreDataStore );
-	const [ postMeta, setPostMeta ] = useEntityProp< PostMeta >( 'postType', postType, 'meta' );
+	const { saveEditedEntityRecord, saveEntityRecord } = useDispatch( coreDataStore );
+	const [ meta, setPostMeta, saved ] = useEntityProp< PostMeta, PostMeta >(
+		'postType',
+		postType,
+		'meta'
+	);
 	const postId = useEntityId( 'postType', postType );
 
 	return sendEmail => {
-		setPostMeta( {
-			...postMeta,
-			// Meta value is negated, "don't send", but callers pass the truthy "send".
-			[ META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS ]: ! sendEmail,
-		} );
+		const change = { [ META_NAME_FOR_POST_DONT_EMAIL_TO_SUBS ]: ! sendEmail };
+		// Editing meta merges every saved key into the request, including stale access settings.
+		if ( saved && MANUAL_ACCESS in saved && meta === saved ) {
+			saveEntityRecord( 'postType', postType, { id: postId, meta: change } );
+			return;
+		}
+		setPostMeta( change );
 		saveEditedEntityRecord( 'postType', postType, postId );
 	};
 }

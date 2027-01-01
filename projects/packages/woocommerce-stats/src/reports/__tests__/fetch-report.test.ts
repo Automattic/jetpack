@@ -282,14 +282,15 @@ describe( 'fetchReportWithMeta', () => {
 
 describe( 'getReportRefusal', () => {
 	it.each( [
-		[ 'needs_connection', 'needs-connection' ],
-		[ 'unsupported_fields', 'unsupported' ],
-		[ 'unsupported_parameter', 'unsupported' ],
-		[ 'unsupported_provider', 'unsupported' ],
-		[ 'local_unavailable', null ],
-		[ 'unknown_field', null ],
-		[ 'contract_violation', null ],
-	] )( '%s: %s', ( code, expected ) => {
-		expect( getReportRefusal( { code, data: { status: 422 } } ) ).toBe( expected );
+		[ 'needs_connection', undefined, 'needs-connection' ],
+		[ 'no_connection', 'connection', 'needs-connection' ],
+		[ 'unsupported_fields', undefined, 'unsupported' ],
+		[ 'unsupported_parameter', undefined, 'unsupported' ],
+		[ 'unsupported_provider', undefined, 'unsupported' ],
+		[ 'local_unavailable', undefined, null ],
+		[ 'unknown_field', undefined, null ],
+		[ 'contract_violation', undefined, null ],
+	] )( '%s, refusal %s: %s', ( code, refusal, expected ) => {
+		expect( getReportRefusal( { code, data: { status: 422, refusal } } ) ).toBe( expected );
 	} );
 } );

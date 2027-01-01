@@ -11,7 +11,7 @@ Instructions:
    - If no changelog exists, follow the instructions in `.agents/skills/jetpack-changelog.md` first to create one
    - If changes are only to .claude/, docs, or non-project files, skip changelog check
 3. Push the branch to the right remote (see "Choosing the remote" below)
-4. Prepare the PR content using the sections from .github/PULL_REQUEST_TEMPLATE.md:
+4. Read `.github/PULL_REQUEST_TEMPLATE.md` every time (don't rely on memory), then prepare the PR content using all of its sections:
    - Title: Clear summary of changes
    - First line (the template's `Fixes #` line) references the issue, so Linear or GitHub can track it:
      - `Fixes JETPACK-1234` when merging this PR completes the Linear issue, or `Fixes #1234` for a GitHub issue. Merging closes it.

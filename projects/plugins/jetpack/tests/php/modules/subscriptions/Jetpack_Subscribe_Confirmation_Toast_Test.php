@@ -131,6 +131,13 @@ class Jetpack_Subscribe_Confirmation_Toast_Test extends WP_UnitTestCase {
 				),
 				false,
 			),
+			'comment prompt return'   => array(
+				array(
+					'blogsub'                    => 'confirmed',
+					'jetpack_comments_subscribe' => '1',
+				),
+				false,
+			),
 			'wp-admin screen'         => array( array( 'blogsub' => 'confirmed' ), true ),
 		);
 	}

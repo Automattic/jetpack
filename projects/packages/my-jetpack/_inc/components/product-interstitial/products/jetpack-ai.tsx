@@ -72,7 +72,7 @@ export function getJetpackAiConfig(): ProductConfig {
 				},
 			},
 			{
-				name: __( 'Superior spelling and grammar correction', 'jetpack-my-jetpack' ),
+				name: __( 'Translation into many languages', 'jetpack-my-jetpack' ),
 				free: { included: true, label: INCLUDED },
 				paid: { included: true, label: INCLUDED },
 				bundle: {

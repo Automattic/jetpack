@@ -694,7 +694,7 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 	public static function data_plain_reports() {
 		return array(
 			'a described report'    => array( 'orders/by-date', 'orders.by_date@1' ),
-			'an undescribed one'    => array( 'products', 'products@0' ),
+			'an undescribed one'    => array( 'taxes/breakdown', 'taxes.breakdown@0' ),
 			'with a trailing slash' => array( 'coupons/', 'coupons@0' ),
 		);
 	}
@@ -723,7 +723,7 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 			'an unknown field'         => array( 'orders/by-date', 'orders_no,orders_count', 'unknown_field' ),
 			'no field at all'          => array( 'orders/by-date', ' , ', 'unknown_field' ),
 			'fields of another report' => array( 'sessions/by-device', 'orders_no', 'unknown_field' ),
-			'an undescribed report'    => array( 'products', 'orders_no', 'fields_not_described' ),
+			'an undescribed report'    => array( 'coupons', 'orders_no', 'fields_not_described' ),
 		);
 	}
 
@@ -775,6 +775,36 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 			'named fields present'    => array( array( 'report_fields' => 'orders_no' ), 200 ),
 			'no fields named'         => array( array(), 200 ),
 			'only wpcom fields named' => array( array( 'fields' => 'total_sales' ), 200 ),
+		);
+	}
+
+	/**
+	 * @dataProvider data_row_fields
+	 *
+	 * @param string $route  Route requested.
+	 * @param string $fields The `report_fields` param.
+	 * @param string $body   WordPress.com's answer.
+	 * @param int    $status Expected status.
+	 */
+	#[DataProvider( 'data_row_fields' )]
+	public function test_finds_a_named_field_on_each_row_only_of_a_list( $route, $fields, $body, $status ) {
+		$this->upstream = $this->upstream_response( 200, $body );
+
+		$response = $this->get_report( $route, array( 'report_fields' => $fields ) );
+
+		$this->assertSame( $status, $response->get_status() );
+	}
+
+	/**
+	 * @return array<string, array{0: string, 1: string, 2: string, 3: int}>
+	 */
+	public static function data_row_fields() {
+		return array(
+			'on every product'          => array( 'products', 'product_name', '{"summary":{},"data":[{"product_name":"Mug"},{"product_name":"Cup"}]}', 200 ),
+			'missing from one product'  => array( 'products', 'product_name', '{"summary":{},"data":[{"product_name":"Mug"},{}]}', 502 ),
+			'no products'               => array( 'products', 'product_name', '{"summary":{},"data":[]}', 200 ),
+			'a total in the summary'    => array( 'products', 'total_revenue', '{"summary":{"total_revenue":"9"},"data":[{}]}', 200 ),
+			'on every interval instead' => array( 'orders/by-date', 'orders_no', '{"summary":{},"data":[{"orders_no":"1"}]}', 502 ),
 		);
 	}
 

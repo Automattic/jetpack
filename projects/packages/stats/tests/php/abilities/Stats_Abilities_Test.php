@@ -137,17 +137,13 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	 * Remove our category + abilities from the registry so tests don't bleed.
 	 */
 	private function deregister_category_and_abilities(): void {
-		if ( function_exists( 'wp_has_ability' ) && function_exists( 'wp_unregister_ability' ) ) {
-			foreach ( array_keys( Stats_Abilities::get_abilities() ) as $slug ) {
-				if ( wp_has_ability( $slug ) ) {
-					wp_unregister_ability( $slug );
-				}
+		foreach ( array_keys( Stats_Abilities::get_abilities() ) as $slug ) {
+			if ( wp_has_ability( $slug ) ) {
+				wp_unregister_ability( $slug );
 			}
 		}
-		if ( function_exists( 'wp_has_ability_category' ) && function_exists( 'wp_unregister_ability_category' ) ) {
-			if ( wp_has_ability_category( Stats_Abilities::CATEGORY_SLUG ) ) {
-				wp_unregister_ability_category( Stats_Abilities::CATEGORY_SLUG );
-			}
+		if ( wp_has_ability_category( Stats_Abilities::CATEGORY_SLUG ) ) {
+			wp_unregister_ability_category( Stats_Abilities::CATEGORY_SLUG );
 		}
 	}
 
@@ -327,10 +323,6 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	}
 
 	public function test_register_abilities_registers_every_slug_with_auto_injected_category(): void {
-		if ( ! function_exists( 'wp_get_abilities' ) ) {
-			$this->markTestSkipped( 'Abilities API not available.' );
-		}
-
 		$this->with_simulated_action(
 			'wp_abilities_api_categories_init',
 			static function () {
@@ -350,10 +342,6 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	}
 
 	public function test_per_ability_allow_list_filter_is_respected(): void {
-		if ( ! function_exists( 'wp_get_ability' ) ) {
-			$this->markTestSkipped( 'Abilities API not available.' );
-		}
-
 		add_filter(
 			'jetpack_wp_abilities_should_register',
 			static function ( $enabled, $type, $slug ) {

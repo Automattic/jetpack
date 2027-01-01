@@ -58,9 +58,10 @@ export function getDotComCredentials(): Credentials {
 }
 
 /**
- * There are two ways to set the target site url:
- * 1. Write it in 'temp.tunnels' file
- * 2. Configure a test site in local config and use a TEST_SITE env variable with the config property name. This overrides any value written in file
+ * There are three ways to set the target site url:
+ * 1. Run `tunnel:up`, which writes it to the 'localtunnel-url' file, or 'cloudflared-url' with USE_CLOUDFLARE_TUNNEL, in 'dirs.temp'
+ * 2. Set NO_TUNNEL to use the local Docker site at localhost:8889. This overrides any value written in file
+ * 3. Configure a test site in local config and use a TEST_SITE env variable with the config property name. This overrides both of the above
  * If none of the above is valid we throw an error
  *
  * @return {string} URL.
@@ -73,6 +74,8 @@ export function resolveSiteUrl(): string {
 			`testSites.${ TEST_SITE }`
 		);
 		url = typeof siteConfig.get === 'function' ? siteConfig.get( 'url' ) : siteConfig.url;
+	} else if ( process.env.NO_TUNNEL ) {
+		url = 'http://localhost:8889';
 	} else if ( process.env.USE_CLOUDFLARE_TUNNEL ) {
 		logger.debug( 'USE_CLOUDFLARE_TUNNEL is set, checking cloudflared tunnel file' );
 

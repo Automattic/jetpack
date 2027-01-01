@@ -8,6 +8,7 @@
 use Automattic\Jetpack\Constants;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\CoversFunction;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -29,10 +30,12 @@ require_once \Automattic\Jetpack\Jetpack_Mu_Wpcom::PKG_DIR . 'src/features/ai-la
  * ExPlat\assign_current_user(), and other features change behaviour once those exist.
  *
  * @covers \AI_Launchpad_Difm_Offer
+ * @covers ::wpcom_is_english_user
  * @runTestsInSeparateProcesses
  * @preserveGlobalState disabled
  */
 #[CoversClass( AI_Launchpad_Difm_Offer::class )]
+#[CoversFunction( 'wpcom_is_english_user' )]
 #[RunTestsInSeparateProcesses]
 #[PreserveGlobalState( false )]
 class AI_Launchpad_Difm_Offer_Test extends \WorDBless\BaseTestCase {

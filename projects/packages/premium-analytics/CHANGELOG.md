@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.23.2] - 2026-12-28
+### Changed
+- Record widget click events through the page hosting the widget, and show the WordPress Design System spinner while the dashboard tabs load. [#56494]
+- Remove the widget footer height override now that the widget dashboard keeps one footer height itself. [#56445]
+- Settings: Describe the admin bar chart as daily views for the last 7 days. [#56499]
+- Widgets: Say from which day the plan includes the data when WordPress.com refuses an earlier one, and stop offering a retry when it can't load the data. [#56437]
+
+### Fixed
+- AI tab: Center the Requests by source totals when a short tile has no room for the chart, instead of leaving empty space under them. [#56447]
+- Widgets toolkit: Give funnel widgets a loading skeleton shaped like the funnel, so the body keeps its shape when the data arrives. [#56543]
+
 ## [0.23.1] - 2026-12-21
 ### Changed
 - AI tab: Split Bot activity into AI and Other sections, each with its total and its groups sorted by requests, and rename Other known bots to Identified bots. [#56291]
@@ -981,6 +992,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - VideoPress: Add a video detail page with plays leaderboard, video highlights, and embed locations. [#50311] [#50536]
 - WordAds: Add widgets for ads served, average CPM and revenue over time, all-time earnings highlights, and earnings, sponsored content and adjustments history. [#50314] [#50490]
 
+[0.23.2]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.23.1...0.23.2
 [0.23.1]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.23.0...0.23.1
 [0.23.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.22.0...0.23.0
 [0.22.0]: https://github.com/Automattic/jetpack-premium-analytics/compare/0.21.1...0.22.0

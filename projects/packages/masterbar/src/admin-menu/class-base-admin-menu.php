@@ -102,73 +102,6 @@ abstract class Base_Admin_Menu {
 	}
 
 	/**
-	 * Updates the menu data of the given menu slug.
-	 *
-	 * @param string  $slug Slug of the menu to update.
-	 * @param ?string $url New menu URL. Defaults to null.
-	 * @param ?string $title New menu title. Defaults to null.
-	 * @param ?string $cap New menu capability. Defaults to null.
-	 * @param ?string $icon New menu icon. Defaults to null.
-	 * @param ?int    $position New menu position. Defaults to null.
-	 * @return bool Whether the menu has been updated.
-	 */
-	public function update_menu( $slug, $url = null, $title = null, $cap = null, $icon = null, $position = null ) {
-		global $menu, $submenu;
-
-		$menu_item     = null;
-		$menu_position = 0;
-
-		foreach ( $menu as $i => $item ) {
-			if ( $slug === $item[2] ) {
-				$menu_item     = $item;
-				$menu_position = $i;
-				break;
-			}
-		}
-
-		if ( ! $menu_item ) {
-			return false;
-		}
-
-		if ( $title ) {
-			$menu_item[0] = $title;
-			$menu_item[3] = esc_attr( $title );
-		}
-
-		if ( $cap ) {
-			$menu_item[1] = $cap;
-		}
-
-		// Change parent slug only if there are no submenus (the slug of the 1st submenu will be used if there are submenus).
-		if ( $url ) {
-			$this->hide_submenu_page( $slug, $slug );
-
-			if ( ! isset( $submenu[ $slug ] ) || ! $this->has_visible_items( $submenu[ $slug ] ) ) {
-				$menu_item[2] = $url;
-			}
-		}
-
-		if ( $icon ) {
-			$menu_item[4] = 'menu-top';
-			$menu_item[6] = $icon;
-		}
-
-		unset( $menu[ $menu_position ] );
-		if ( $position ) {
-			$menu_position = $position;
-		}
-		$this->set_menu_item( $menu_item, $menu_position );
-
-		// Only add submenu when there are other submenu items.
-		if ( $url && isset( $submenu[ $slug ] ) && $this->has_visible_items( $submenu[ $slug ] ) ) {
-			// @phan-suppress-next-line PhanTypeMismatchArgumentProbablyReal @phan-suppress-current-line UnusedPluginSuppression -- @todo Suppression needed for WP 7.1, remove when we drop support for that version.
-			add_submenu_page( $slug, $menu_item[3], $menu_item[0], $menu_item[1], $url, null, 0 );
-		}
-
-		return true;
-	}
-
-	/**
 	 * Updates the submenus of the given menu slug.
 	 *
 	 * It hides the menu by adding the `hide-if-js` css class and duplicates the submenu with the new slug.
@@ -328,21 +261,6 @@ abstract class Base_Admin_Menu {
 
 		// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 		$submenu [ $parent_slug ][ $index ][4] = $css_classes;
-	}
-
-	/**
-	 * Check if the menu has submenu items visible
-	 *
-	 * @param array $submenu_items The submenu items.
-	 * @return bool
-	 */
-	public function has_visible_items( $submenu_items ) {
-		$visible_items = array_filter(
-			$submenu_items,
-			array( $this, 'is_item_visible' )
-		);
-
-		return array() !== $visible_items;
 	}
 
 	/**

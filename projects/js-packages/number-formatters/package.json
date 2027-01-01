@@ -1,6 +1,6 @@
 {
 	"name": "@automattic/number-formatters",
-	"version": "1.5.0",
+	"version": "1.5.1",
 	"description": "Number formatting utilities",
 	"homepage": "https://github.com/Automattic/jetpack/tree/HEAD/projects/js-packages/number-formatters/#readme",
 	"bugs": {
@@ -36,7 +36,7 @@
 		"debug": "^4.4.0"
 	},
 	"devDependencies": {
-		"@babel/core": "7.29.16",
+		"@babel/core": "7.29.21",
 		"@jest/globals": "30.5.2",
 		"@types/jest": "30.0.0",
 		"@typescript/native-preview": "7.0.0-dev.20260707.2",

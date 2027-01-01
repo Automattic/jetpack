@@ -10,6 +10,7 @@ const field = {
 	elements: [ { value: 'editor', label: 'Editor' } ],
 	getValue: ( { item }: { item: Item } ) => item.count_roles,
 	setValue: ( { value }: { value: string[] } ) => ( { count_roles: value } ),
+	isDisabled: () => false,
 };
 
 describe( 'ChipSelectEdit', () => {

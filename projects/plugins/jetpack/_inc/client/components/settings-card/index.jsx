@@ -44,7 +44,7 @@ import {
 	shouldInitializeBlaze,
 } from 'state/initial-state';
 import { getModuleOverride, getModule } from 'state/modules';
-import { siteHasFeature, isFetchingSiteData } from 'state/site';
+import { hasWordAds, isFetchingSiteData, siteHasFeature } from 'state/site';
 
 export const SettingsCard = inprops => {
 	const props = {
@@ -626,7 +626,7 @@ export default connect( state => {
 		hasScan: siteHasFeature( state, 'scan' ),
 		hasSimplePayments: siteHasFeature( state, 'simple-payments' ),
 		hasVideoPress: siteHasFeature( state, 'videopress' ),
-		hasWordAds: siteHasFeature( state, 'wordads' ),
+		hasWordAds: hasWordAds( state ),
 		isUnavailableInOfflineMode: module_name => isUnavailableInOfflineMode( state, module_name ),
 		blazeAvailable: shouldInitializeBlaze( state ),
 	};

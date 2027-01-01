@@ -11,6 +11,7 @@
  * @property string $WPCOM_PURCHASES
  * @property string $WPCOM_MARKETPLACE
  * @property string $WPCOM_MARKETPLACE_SOFTWARE
+ * @property string $WPCOM_HAS_STAGING_SITE
  */
 final class Atomic_Persistent_Data {
 

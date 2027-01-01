@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.9.1] - 2026-12-28
+### Changed
+- Align the dashboard cards with the SEO overview. [#56490]
+
 ## [0.9.0] - 2026-12-21
 ### Added
 - Add abilities that let AI agents check and change the firewall settings, including the IP allow and block lists. [#56258]
@@ -190,6 +194,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Initial version. [#53298]
 - Protect dashboard: Add a Scan history tab for sites with Jetpack Scan, show threat actions on row hover, and offer to delete unused plugins and themes that have threats. [#53196]
 
+[0.9.1]: https://github.com/Automattic/jetpack-protect/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/Automattic/jetpack-protect/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/Automattic/jetpack-protect/compare/v0.7.6...v0.8.0
 [0.7.6]: https://github.com/Automattic/jetpack-protect/compare/v0.7.5...v0.7.6

@@ -10,6 +10,7 @@ import { Button, Card, Fieldset, Stack, Text } from '@wordpress/ui';
 /**
  * Internal dependencies
  */
+import { WELCOME_EMAIL_SECTION_ID } from '../anchors';
 import type { NewsletterSettings } from '../types';
 import type { JSX } from 'react';
 
@@ -102,7 +103,7 @@ export function WelcomeEmailSection( {
 	);
 
 	return (
-		<Card.Root>
+		<Card.Root id={ WELCOME_EMAIL_SECTION_ID }>
 			<Card.Header>
 				<Card.Title>{ __( 'Welcome email message', 'jetpack-newsletter' ) }</Card.Title>
 			</Card.Header>

@@ -6,6 +6,7 @@
 
 jest.mock( '@automattic/jetpack-script-data', () => ( {
 	getSiteType: jest.fn( () => 'jetpack' ),
+	getSiteData: () => ( {} ),
 } ) );
 
 jest.mock( '@automattic/jetpack-analytics', () => ( {
@@ -33,6 +34,7 @@ jest.mock( '../src/settings/sections', () => ( {
 	EmailDefaultsSection: () => <div data-testid="email-defaults-section" />,
 	EmailReplyToSettingsSection: () => <div data-testid="email-reply-to-settings-section" />,
 	EmailSenderSettingsSection: () => <div data-testid="email-sender-settings-section" />,
+	EmailTrackingSection: () => <div data-testid="email-tracking-section" />,
 	LegacySubscriptionsSection: () => <div data-testid="legacy-subscriptions-section" />,
 	NewsletterCategoriesSection: () => <div data-testid="newsletter-categories-section" />,
 	NewsletterSection: () => <div data-testid="newsletter-section" />,
@@ -48,6 +50,7 @@ import {
 	NewsletterSettingsBody,
 	__resetNewsletterSettingsCacheForTests,
 } from '../src/settings/newsletter-settings';
+import { getNewsletterScriptData } from '../src/settings/script-data';
 
 const defaultSettings = {
 	subscriptions: true,
@@ -81,6 +84,40 @@ describe( 'NewsletterSettingsBody loading cache', () => {
 		await waitFor( () => {
 			expect( screen.getByTestId( 'newsletter-section' ) ).toBeInTheDocument();
 		} );
+	} );
+
+	it( 'focuses the linked rule once the rules load on a cached settings tab', async () => {
+		const view = render( <NewsletterSettingsBody /> );
+		await expect( screen.findByTestId( 'newsletter-section' ) ).resolves.toBeInTheDocument();
+		view.unmount();
+
+		getNewsletterScriptData.mockReturnValueOnce( { paywallRules: { canEdit: true, tiers: [] } } );
+		fetchSettings.mockResolvedValueOnce( {
+			...defaultSettings,
+			jetpack_paywall_rules: {
+				rules: [
+					{ id: 'news', name: 'News', access: 'subscribers' },
+					{ id: 'travel', name: 'Trips', access: 'subscribers' },
+				],
+				conflicts: [],
+			},
+		} );
+		const url = window.location.href;
+		const { scrollIntoView, scrollBy } = HTMLElement.prototype;
+		try {
+			window.history.replaceState(
+				null,
+				'',
+				'/wp-admin/admin.php?page=jetpack-newsletter&p=%2F%3Ftab%3Dsettings%23paywall-rule-travel'
+			);
+			Object.assign( HTMLElement.prototype, { scrollIntoView: jest.fn(), scrollBy: jest.fn() } );
+			render( <NewsletterSettingsBody /> );
+			await expect( screen.findByRole( 'heading', { name: 'Trips' } ) ).resolves.toHaveFocus();
+			expect( HTMLElement.prototype.scrollIntoView ).toHaveBeenCalledWith( { block: 'center' } );
+		} finally {
+			window.history.replaceState( null, '', url );
+			Object.assign( HTMLElement.prototype, { scrollIntoView, scrollBy } );
+		}
 	} );
 
 	it( 'does not flash the spinner on a later mount once settings are cached', async () => {

@@ -15,6 +15,7 @@ import { useMemo } from 'react';
 /**
  * Internal dependencies
  */
+import { getReportAvailability } from '../../src/components/report-availability';
 import { PAYMENT_STATUS_FILTERS, useReportOrders } from '../../src/reports';
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
 
@@ -28,14 +29,28 @@ type PaymentStatusRenderAttributes = PaymentStatusAttributes &
 	Partial< ReportParamsFieldAttributes >;
 
 const CURRENCY_FORMAT: DataFormat = { type: 'currency', options: { useMultipliers: true } };
+// Its own request, not ORDERS_CHART_REQUEST: the status filter changes what the report counts.
+const PAYMENT_STATUS_REQUEST = {
+	provider: 'auto',
+	reportFields: [ 'paid_net_sales', 'unpaid_net_sales' ],
+} as const;
 
 /**
  * Paid against unpaid order revenue, read under the widget root for its report params.
  *
- * @return {JSX.Element} The breakdown.
+ * @return {JSX.Element} The breakdown, or the loading, error, empty or unavailable state of its report.
  */
 function PaymentStatus() {
 	const { reportParams } = useWidgetRootContext();
+	const report = useReportOrders(
+		{
+			...reportParams,
+			// An unpaid order has no payment date, so only the creation date places it in the period.
+			date_type: 'created',
+			filters: PAYMENT_STATUS_FILTERS,
+		},
+		PAYMENT_STATUS_REQUEST
+	);
 	const {
 		primary,
 		comparison,
@@ -46,32 +61,32 @@ function PaymentStatus() {
 		isError,
 		error,
 		refetch,
-	} = useReportOrders( {
-		...reportParams,
-		// An unpaid order has no payment date, so only the creation date places it in the period.
-		date_type: 'created',
-		filters: PAYMENT_STATUS_FILTERS,
-	} );
+	} = report;
+	const { isRefused, unavailable } = getReportAvailability(
+		report,
+		PAYMENT_STATUS_REQUEST.reportFields
+	);
+	const isUnavailable = !! unavailable;
 	const summary = primary.data?.summary;
 	const previous = comparison.data?.summary;
 
 	const segments = useMemo< DonutSegmentInput[] >(
 		() =>
-			summary
+			summary && ! isUnavailable
 				? [
 						{
 							label: __( 'Paid', 'jetpack-woocommerce-stats-pkg' ),
-							value: summary.paid_net_sales,
+							value: summary.paid_net_sales ?? 0,
 							previousValue: previous?.paid_net_sales,
 						},
 						{
 							label: __( 'Unpaid', 'jetpack-woocommerce-stats-pkg' ),
-							value: summary.unpaid_net_sales,
+							value: summary.unpaid_net_sales ?? 0,
 							previousValue: previous?.unpaid_net_sales,
 						},
 					]
 				: [],
-		[ summary, previous ]
+		[ summary, previous, isUnavailable ]
 	);
 
 	return (
@@ -81,7 +96,7 @@ function PaymentStatus() {
 				isLoading,
 				isFetching,
 				// The queries keep the previous range's data on screen, so an error only shows without it.
-				isError: isError && ! hasData,
+				isError: isError && ! hasData && ! isRefused,
 				hasComparison,
 				refetch,
 			} }
@@ -92,6 +107,7 @@ function PaymentStatus() {
 				),
 				onRetry: refetch,
 			} ) }
+			empty={ unavailable }
 			format={ CURRENCY_FORMAT }
 		/>
 	);

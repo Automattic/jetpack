@@ -11,6 +11,7 @@ use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Plans;
 use Automattic\Jetpack\PremiumAnalytics\REST\Api_Proxy_Controller;
+use Automattic\Jetpack\Stats\Plan_Window;
 use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Status\Host;
 
@@ -542,6 +543,29 @@ function get_stats_upgrade_url( $feature, $tier, $from = 'jetpack-premium-analyt
 }
 
 /**
+ * The first day of Stats this site's plan covers, for a plan that keeps less than full history.
+ *
+ * @since $$next-version$$
+ *
+ * @param string $tier One of the STATS_TIER_* values.
+ * @return array{earliest_date:string}|null Null for full history.
+ */
+function get_stats_history_window( $tier ) {
+	// The first release limits new self-hosted connections only; WordPress.com plans keep their own date gates.
+	if ( STATS_TIER_JETPACK_FREE !== $tier || ! method_exists( Plan_Window::class, 'get_days' ) ) {
+		return null;
+	}
+
+	$days = Plan_Window::get_days();
+	if ( null === $days ) {
+		return null;
+	}
+
+	// The same day the Stats abilities refuse before. A Jetpack site upgrades on the dashboard's own page, so no URL rides along.
+	return array( 'earliest_date' => gmdate( 'Y-m-d', strtotime( current_time( 'Y-m-d' ) . ' -' . ( $days - 1 ) . ' days' ) ) );
+}
+
+/**
  * The gates the client applies: each locked feature's copy and upgrade URL, the feature of each widget type it locks, and each locked section's prompt.
  *
  * @since 0.13.0
@@ -631,6 +655,7 @@ function inject_stats_plan_gates_script_data( array $data ): array {
 		'locked_features'     => (object) $gates['locked_features'],
 		'locked_widget_types' => (object) $gates['locked_widget_types'],
 		'locked_sections'     => (object) $gates['locked_sections'],
+		'history_window'      => get_stats_history_window( $gates['tier'] ),
 		// The banner sells the commercial features, so `utm` picks the plan that unlocks them.
 		'free_site_upgrade'   => offers_free_site_upgrade( $gates['tier'] )
 			? array(

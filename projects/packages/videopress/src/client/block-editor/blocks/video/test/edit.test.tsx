@@ -40,12 +40,14 @@ jest.mock( '../../../hooks/use-preview', () => ( {
 } ) );
 const mockSetAttributesToSync = jest.fn();
 const mockForceInitialState = jest.fn();
+let mockSharing = {};
 jest.mock( '../../../hooks/use-sync-media', () => ( {
 	useSyncMedia: () => ( {
 		videoData: {},
 		setAttributesToSync: mockSetAttributesToSync,
 		chaptersDescription: 'Loaded',
 		forceInitialState: mockForceInitialState,
+		...mockSharing,
 	} ),
 } ) );
 jest.mock( '../components/banner/connect-banner', () => () => null );
@@ -81,6 +83,8 @@ afterEach( () => {
 	mockForceInitialState.mockClear();
 	delete window.videoPressEditorState;
 	mockPreviewHtml = '<iframe />';
+	mockSharing = {};
+	mockInvalidateResolution.mockClear();
 	jest.useRealTimers();
 } );
 
@@ -140,6 +144,43 @@ it( 'restarts the preview attempts on Try again and returns to the uploader on C
 	await user.click( screen.getByRole( 'button', { name: 'Choose another video' } ) );
 	expect( screen.getByText( 'Video uploader' ) ).toBeInTheDocument();
 	expect( setAttributes ).toHaveBeenCalledWith( expect.objectContaining( { guid: undefined } ) );
+} );
+
+describe( 'a video without a preview', () => {
+	const renderAndWait = async () => {
+		jest.useFakeTimers();
+		mockPreviewHtml = null;
+		render(
+			<VideoPressEdit
+				attributes={ { guid: 'clip123', posterData: {} } }
+				setAttributes={ jest.fn() }
+				isSelected
+				clientId="video-block"
+			/>
+		);
+		await act( async () => jest.advanceTimersByTime( 2000 ) );
+	};
+
+	it( 'says sharing is off when another site’s video has it off, and stops asking', async () => {
+		mockSharing = { videoData: { display_embed: false }, videoBelongToSite: false };
+		await renderAndWait();
+
+		expect( screen.getByText( 'Sharing is turned off for this video' ) ).toBeInTheDocument();
+		expect( mockInvalidateResolution ).not.toHaveBeenCalled();
+	} );
+
+	it.each( [
+		[ 'the video is from this site', { display_embed: false }, true ],
+		[ 'the owner is not known', { display_embed: false }, null ],
+		[ 'sharing is on', { display_embed: true }, false ],
+		[ 'its details have not arrived', {}, false ],
+	] )( 'keeps asking when %s', async ( _, videoData, videoBelongToSite ) => {
+		mockSharing = { videoData, videoBelongToSite };
+		await renderAndWait();
+
+		expect( screen.getByText( 'Generating preview…' ) ).toBeInTheDocument();
+		expect( mockInvalidateResolution ).toHaveBeenCalled();
+	} );
 } );
 
 it.each( [ 'Details', 'Privacy and rating' ] )(

@@ -50,7 +50,7 @@ class Initializer {
 	 *
 	 * @var string
 	 */
-	const PACKAGE_VERSION = '6.24.0';
+	const PACKAGE_VERSION = '6.25.0';
 
 	/**
 	 * Feature flag that swaps the single-screen onboarding takeover for the setup wizard.
@@ -1501,13 +1501,12 @@ class Initializer {
 	 *
 	 * @since 6.10.0
 	 *
-	 * @return array{connectorsUrl: string|null} The state.
+	 * @return array{connectorsUrl: string} The state.
 	 */
 	public static function get_header_state() {
 		return array(
-			// The same probe the connection package uses: the core screen ships with WordPress 7.0.
 			// `connector` names the connection package's card, which opens its details for it.
-			'connectorsUrl' => file_exists( ABSPATH . 'wp-admin/options-connectors.php' ) ? admin_url( 'options-connectors.php?connector=wordpress_com' ) : null,
+			'connectorsUrl' => admin_url( 'options-connectors.php?connector=wordpress_com' ),
 		);
 	}
 
@@ -1560,7 +1559,7 @@ class Initializer {
 			: array();
 
 		$data['myJetpack']['siteEditor'] = array(
-			'isBlockTheme'            => function_exists( 'wp_is_block_theme' ) && wp_is_block_theme(),
+			'isBlockTheme'            => wp_is_block_theme(),
 			'isSharingBlockAvailable' => isset( $block_availability['sharing-buttons'] )
 				&& $block_availability['sharing-buttons']['available'],
 			'isLikeBlockAvailable'    => isset( $block_availability['like'] )
@@ -1773,6 +1772,11 @@ class Initializer {
 		// Only administrators can open the pages this points at, so spare everyone else the lookup.
 		if ( current_user_can( 'manage_options' ) ) {
 			$data['myJetpack']['aiManageUrl'] = esc_url_raw( Products\Jetpack_Ai::get_manage_url() );
+		}
+
+		// Only for an unconnected user, whose product pages may not register; the list is stale once a feature is switched on.
+		if ( self::is_my_jetpack_admin_request() && REST_Main_Features::permissions_callback() && ! ( new Connection_Manager() )->is_user_connected() ) {
+			$data['myJetpack']['availableAdminPages'] = self::get_registered_admin_page_slugs();
 		}
 
 		if (
@@ -2042,6 +2046,13 @@ class Initializer {
 			// caches its report and wants a `force_refresh` hint the dashboard does not.
 			'premiumAnalyticsEnabled'  => Products\Stats::is_premium_analytics_enabled(),
 			'showAiModuleToggle'       => Products\Jetpack_Ai::is_feature_ui_enabled(),
+			// Core's verdict on WP_AI_SUPPORT; WordPress versions without it have no way to turn AI off.
+			'hostAllowsAi'             => ! function_exists( 'wp_supports_ai' ) || wp_supports_ai(),
+			// The switch too: a later `jetpack_ai_enabled` callback can answer yes while it is off.
+			'aiHeldOff'                => Products\Jetpack_Ai::is_held_off() || ! Products\Jetpack_Ai::is_module_active(),
+			// Custom code holding AI off, as the Jetpack plugin reports it; an absent or older plugin cannot say.
+			// @phan-suppress-next-line PhanUndeclaredClassMethod, PhanUndeclaredClassReference -- Supplied by the optional Jetpack plugin.
+			'aiForcedOff'              => method_exists( '\\Jetpack_AI_Settings', 'get_master_forced_off_route' ) && '' !== \Jetpack_AI_Settings::get_master_forced_off_route(),
 			'headerControls'           => self::is_header_controls_enabled(),
 			'accountConnect'           => Feature_Flags::is_enabled( self::ACCOUNT_CONNECT_FLAG ),
 			'overviewV1'               => self::is_overview_v1_enabled(),

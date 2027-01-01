@@ -79,7 +79,8 @@ const ConnectionSection = () => {
 			apiRoot={ apiRoot }
 			apiNonce={ apiNonce }
 			registrationNonce={ registrationNonce }
-			from="jetpack-starter-plugin"
+			// A string, not CONNECTION_FROM: `jetpack generate` rewrites this name per plugin, and the rewritten key wouldn't exist.
+			from="jetpack_starter_plugin_dashboard"
 			redirectUri="admin.php?page=jetpack-starter-plugin"
 		>
 			<h3>{ __( 'Connection screen title', 'jetpack-starter-plugin' ) }</h3>

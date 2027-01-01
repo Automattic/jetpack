@@ -8,7 +8,13 @@ import { BlockIcon, MediaPlaceholder } from '@wordpress/block-editor';
 import { Spinner, withNotices, Button } from '@wordpress/components';
 import { useDispatch, useSelect } from '@wordpress/data';
 import { store as editorStore } from '@wordpress/editor';
-import { useCallback, useState, useEffect, createInterpolateElement } from '@wordpress/element';
+import {
+	useCallback,
+	useRef,
+	useState,
+	useEffect,
+	createInterpolateElement,
+} from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { store as noticesStore } from '@wordpress/notices';
 /**
@@ -186,8 +192,16 @@ const VideoPressUploader = ( {
 		uploadHandler( file );
 	};
 
+	const libraryUploadController = useRef( null );
+
 	const startUploadFromLibrary = attachmentId => {
-		uploadFromLibrary( attachmentId, 'block_editor' )
+		libraryUploadController.current?.abort();
+		libraryUploadController.current = new AbortController();
+
+		uploadFromLibrary( attachmentId, 'block_editor', {
+			onProgress: setUploadingProgress,
+			signal: libraryUploadController.current.signal,
+		} )
 			.then( result => {
 				setUploadedVideoData( result );
 			} )
@@ -207,7 +221,9 @@ const VideoPressUploader = ( {
 	};
 
 	const cancelUploadingReplaceFile = function () {
-		resumeHandler.abort();
+		// There is no resume handler when the video comes from the Media Library.
+		resumeHandler?.abort();
+		libraryUploadController.current?.abort();
 		onReplaceCancel();
 	};
 
@@ -284,8 +300,8 @@ const VideoPressUploader = ( {
 
 					if ( 'new' === result.status || 'resume' === result.status ) {
 						setFile( media );
-						// We set it to 100% since the first step (uploading from computer) is already made.
-						setUploadingProgress( result.file_size, result.file_size );
+						// The server still has to send the file to VideoPress, chunk by chunk.
+						setUploadingProgress( result.bytes_uploaded || 0, result.file_size );
 						setIsUploadingInProgress( true );
 						startUploadFromLibrary( media.id );
 					} else if ( 'uploaded' === result.status ) {

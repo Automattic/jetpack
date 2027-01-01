@@ -631,10 +631,6 @@ class WPCOM_REST_API_V2_Endpoint_AI_Feature_Settings_Test extends Jetpack_REST_T
 	 * are refused.
 	 */
 	public function test_post_refused_when_host_disallows_ai() {
-		if ( ! function_exists( 'wp_supports_ai' ) ) {
-			$this->markTestSkipped( 'wp_supports_ai() is not available in this WordPress version.' );
-		}
-
 		wp_set_current_user( self::$admin_id );
 		add_filter( 'wp_supports_ai', '__return_false' );
 

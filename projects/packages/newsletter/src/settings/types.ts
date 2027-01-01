@@ -5,9 +5,34 @@
 import type { SubscribeFormRules } from './sections/placement-rules';
 
 /**
+ * Where replies to newsletter emails go. `custom` needs an address WordPress.com has confirmed.
+ */
+export type ReplyToOption = 'comment' | 'author' | 'no-reply' | 'custom';
+
+/**
+ * State of the custom reply-to address, from `/wpcom/v2/newsletter/reply-to`.
+ */
+export interface ReplyToStatus {
+	reply_to: ReplyToOption;
+	/** The address WordPress.com confirmed, or an empty string. */
+	email: string;
+	/** The address the site stores, which can differ from `email` if WordPress.com's write-back failed. */
+	site_email?: string;
+	pending: null | {
+		email: string;
+		expires_at: string;
+		resend_available_at: string | null;
+	};
+	nudge: null | 'domain' | 'mailbox';
+	/** The registered domain a `mailbox` nudge refers to. */
+	nudge_domain?: string | null;
+}
+
+/**
  * Type definitions for newsletter settings data from the API
  */
 export interface NewsletterSettings {
+	jetpack_paywall_rules?: PaywallState;
 	subscriptions: boolean;
 	comments?: boolean;
 	enable_verbum_commenting?: boolean;
@@ -27,10 +52,11 @@ export interface NewsletterSettings {
 	jetpack_subscriptions_subscribe_navigation_enabled: boolean;
 	wpcom_featured_image_in_email: boolean;
 	wpcom_subscription_emails_use_excerpt: string;
+	wpcom_subscription_emails_only_track_if_allowed: boolean;
 	jetpack_gravatar_in_email: boolean;
 	jetpack_author_in_email: boolean;
 	jetpack_post_date_in_email: boolean;
-	jetpack_subscriptions_reply_to: 'comment' | 'author' | 'no-reply';
+	jetpack_subscriptions_reply_to: ReplyToOption;
 	jetpack_subscriptions_from_name: string;
 	jetpack_subscriptions_mailing_address?: string;
 	jetpack_subscriptions_copyright?: string;
@@ -47,6 +73,8 @@ export interface NewsletterSettings {
 	newsletter_has_active_plan: boolean;
 	/** WordPress.com Simple only — mirrors the `wpcom_hide_action_bar` blog option. */
 	wpcom_hide_action_bar?: boolean;
+	/** Missing when the settings endpoint is too old to know it, which means on. */
+	show_share_invite?: boolean;
 	[ key: string ]: unknown;
 }
 
@@ -56,6 +84,7 @@ export interface NewsletterSettings {
  * user.current_user.display_name are provided by Script_Data defaults.
  */
 export interface NewsletterScriptData {
+	paywallRules?: Omit< PaywallOptions, 'hasActivePlan' >;
 	isBlockTheme: boolean;
 	themeStylesheet: string;
 	email: string;
@@ -64,12 +93,17 @@ export interface NewsletterScriptData {
 	subscriberManagementUrl: string;
 	subscriberManagementEnabled: boolean;
 	overviewEnabled: boolean;
+	customReplyToEnabled?: boolean;
+	/** The site's stored confirmed reply-to address, used until the status loads. */
+	replyToEmail?: string;
 	/** The `newsletter-form-rules` feature flag, which shows the "Edit rules" links. */
 	formRulesEnabled?: boolean;
 	/** Whether the plan lets the site put its own address and copyright name in the email footer. */
 	customEmailFooterSupported?: boolean;
 	/** Whether the plan lets the site remove WordPress.com and Jetpack branding. */
 	hideBrandingSupported?: boolean;
+	/** Whether to show the "Show who shared a post" toggle: WordPress.com sites with the feature flag on. */
+	shareInviteEnabled?: boolean;
 	isSubscriptionSiteEditSupported: boolean;
 	setupPaymentPlansUrl: string;
 	/** Null when this site has no email design screen to link to. */
@@ -92,3 +126,24 @@ export interface WordPressCategory {
 	id: string;
 	name: string;
 }
+
+export type PaywallOptions = {
+	hasActivePlan: boolean;
+	canEdit: boolean;
+	tiers: { id: number; name: string }[];
+};
+export type PaywallFilter = { mode: 'include' | 'exclude'; terms: number[] } | null;
+export type PaywallRule = {
+	id: string;
+	name: string;
+	post_type: 'post';
+	categories: PaywallFilter;
+	tags: PaywallFilter;
+	access: 'subscribers' | 'paid_subscribers';
+	tier_id: number;
+};
+export type PaywallState = {
+	revision: string;
+	rules: PaywallRule[];
+	conflicts: [ number, number ][];
+};

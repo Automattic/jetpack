@@ -286,8 +286,41 @@ describe( 'VideoPressUploader — media library selection', () => {
 		expect( mockApiFetch ).toHaveBeenCalledWith(
 			expect.objectContaining( { path: 'videopress/v1/upload/10', method: 'GET' } )
 		);
-		expect( mockUploadFromLibrary ).toHaveBeenCalledWith( 10, 'block_editor' );
+		expect( mockUploadFromLibrary ).toHaveBeenCalledWith( 10, 'block_editor', {
+			onProgress: expect.any( Function ),
+			signal: expect.any( AbortSignal ),
+		} );
 		expect( mockPromoteOnSimple ).not.toHaveBeenCalled();
+	} );
+
+	it( 'shows how much of a library video has reached VideoPress', async () => {
+		mockApiFetch.mockResolvedValue( { status: 'resume', bytes_uploaded: 25, file_size: 100 } );
+		mockUploadFromLibrary.mockReturnValue( new Promise( () => {} ) );
+
+		renderUploader();
+		await act( async () => {
+			lastProps( mockMediaPlaceholder ).onSelect( libraryAttachment );
+		} );
+		expect( lastProps( mockUploadProgress ).progress ).toBe( 25 );
+
+		const { onProgress } = mockUploadFromLibrary.mock.calls[ 0 ][ 2 ];
+		act( () => onProgress( 60, 100 ) );
+		expect( lastProps( mockUploadProgress ).progress ).toBe( 60 );
+	} );
+
+	it( 'stops a library upload when replacing the video is cancelled', async () => {
+		mockApiFetch.mockResolvedValue( { status: 'new', bytes_uploaded: 0, file_size: 100 } );
+		mockUploadFromLibrary.mockReturnValue( new Promise( () => {} ) );
+		const onReplaceCancel = jest.fn();
+
+		renderUploader( { isReplacing: true, onReplaceCancel } );
+		await act( async () => {
+			lastProps( mockMediaPlaceholder ).onSelect( libraryAttachment );
+		} );
+		act( () => lastProps( mockUploadProgress ).onReplaceCancel() );
+
+		expect( mockUploadFromLibrary.mock.calls[ 0 ][ 2 ].signal.aborted ).toBe( true );
+		expect( onReplaceCancel ).toHaveBeenCalled();
 	} );
 
 	it( 'shows the promote failure and Retry re-runs the promote instead of crashing', async () => {

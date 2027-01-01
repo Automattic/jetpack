@@ -2,6 +2,74 @@
 
 ### This is a list detailing changes for all Jetpack releases.
 
+## 16.6-a.3 - 2026-12-28
+### Enhancements
+- Admin: Give the SEO and Protect overview cards the same width on wide screens. [#56490]
+- Connection: Explain in Site Health when WordPress.com gets an unexpected response from the site, instead of offering a reconnect that cannot fix it. [#56389]
+- Connection: Warn before the connection owner is demoted on the Users screens, with the option to transfer the connection first, and hand the connection to another connected administrator when the owner is deleted. [#56373]
+- External Media: Allow selecting up to 50 Google Photos, Pexels, or Openverse items at once, and show a notice when the limit is reached. [#54900]
+- Jetpack AI: Add the Jetpack connection menu, with the site's AI request usage, to the page header. [#56399]
+- Jetpack AI: Show paid plans their request usage and reset date on the Overview. [#56399]
+- Jetpack AI: Update the look of the available requests bar on the Overview. [#56617]
+- My Jetpack: Offer free Jetpack Search next to the upgrade on WordPress.com plans without Search. [#56483]
+- Newsletter: Add a "Send a welcome email" option when adding or importing subscribers, off by default on private, Coming Soon, and staging sites. [#56486]
+- Newsletter: Add an Email tracking setting to send newsletter emails without open and click tracking. [#56303]
+- Newsletter: Add paywall rules for posts by category or tag. [#56525]
+- Newsletter: Clarify the Reply-to settings and link to the support guide. [#55849]
+- Newsletter: Show the suggestion to add a domain or mailbox on its own line under a confirmed reply-to address. [#56630]
+- Newsletter: Show which paywall rule applies to a post and let authors choose a different audience or return to the rule. [#56527]
+- Newsletter: Warn before deleting a category or tag used by a paywall rule. [#56570]
+- Premium Analytics: Show the Payment status widget as unavailable on a store that reports only from its own data, since only WordPress.com reports paid and unpaid sales, and show the connect message instead of an error on a store not connected to WordPress.com. [#56375]
+- Sharing: Let AI agents add or remove the Sharing Buttons and Like blocks on block themes, even with the Sharing and Likes modules off. [#56444]
+- Social: On WordPress.com Atomic sites, send upgrade prompts to the WordPress.com plans that include Social's paid features. [#56052]
+- VideoPress: Add an ability that lets AI agents delete a video, and let them find the posts that embed it first. [#56442]
+
+### Bug fixes
+- Activity Log: Hide "Restore backup" on WordPress.com plans without self-serve backups. [#56574]
+- Dashboards: Stop pages from flashing and zooming in when opened from another admin page. [#56537]
+- Goodreads: Accept user IDs and bookshelf links, improve lookup errors, and show a fallback link when books cannot load. [#56323]
+- Instagram widget: Cache the token status check so front-end page renders no longer make a request to WordPress.com each time. [#55771]
+- Jetpack AI: Hide the request usage on the Overview while Jetpack AI is turned off. [#56589]
+- Jetpack AI: Stop showing the free plan upgrade prompt in the editor's "Improve with AI" panel when a paid plan reaches its fair usage limit. [#56399]
+- Media: Keep the original image when a restored image is edited again, so it can always be restored. [#56472]
+- Monetize: Warn in the Stripe disconnect dialog that paid posts stay locked and explain how to unlock them. [#56510]
+- My Jetpack: Leave out the Open link on Blaze Ads where the site cannot use Blaze, such as before launch. [#56581]
+- My Jetpack: Link the Protect card to the Protect page on sites without a Scan plan. [#56534]
+- My Jetpack: Offer Connect instead of a broken Open link when a feature's page needs the current admin's WordPress.com account. [#56576]
+- My Jetpack: Offer the Backup upgrade on WordPress.com Personal and Premium sites instead of showing Backup as included and active. [#56536]
+- My Jetpack: On WordPress.com sites, show Social as included only on plans with its paid features, Business and up. [#55998]
+- My Jetpack: Stop listing spelling and grammar correction as a Jetpack AI feature, since it is off by default. [#56585]
+- My Jetpack: Stop showing a link on the Jetpack AI page that can't work while the site isn't connected. [#56376]
+- My Jetpack: Update the Features tab right after a product is activated on the Overview, without a reload. [#56589]
+- Newsletter: Clarify the manual-review message in the Add Subscribers window. [#56563]
+- Newsletter: Fix the newsletter categories description, which said posts outside the selected categories are not emailed. [#56578]
+- Newsletter: Keep other edits when a setting fails to save, and save quick changes in order. [#56561]
+- Newsletter: Show the "Newsletter is off" screen instead of a blank page when Newsletter is turned off. [#56562]
+- Newsletter: Show the site's categories as soon as you click the Categories field in Add subscribers. [#56529]
+- Newsletter: Support jumping directly to the Welcome email message section in Newsletter settings. [#56613]
+- Podcast: Show podcasts set up before the new dashboard as already configured instead of prompting to set them up again. [#56619]
+- Podcast: Use UTC dates for all stats date-picker presets and calendar bounds so Today works in every time zone. [#56620]
+- Podcast Episode block: Stop lazy loading square cover art that shows near the top of the page. [#56564]
+- Podcast Player: Load each podcast feed once per page, so pages with many players on one feed no longer run out of memory. [#56398]
+- Premium Analytics: Show a funnel-shaped loading state in the store conversion rate widgets, so they no longer change shape when the data arrives. [#56543]
+- Premium Analytics: Stop offering a retry in Traffic widgets when a retry can't load the data. [#56437]
+- Related Posts: Fix the block failing to display when Related Posts is enabled by default. [#56526]
+- REST API: Prevent a fatal error when a request passes an array for a parameter that expects one of a fixed set of values. [#55871]
+- Sharing: Fix galleries disappearing from themes that use get_post_gallery() when Sharing is enabled. [#54807]
+- Sitemaps: Prevent redirect loops and missing sitemap files when the homepage URL has a different path. [#56497]
+- Slideshow: Show slideshows in posts loaded by infinite scroll or the Load More button. [#56476]
+- Social: Keep paragraph breaks from a manual post excerpt in social previews. [#56334]
+- Subscribe block: Left-align the "Subscribed" button by default and keep it centered in the automatic end-of-post placement. [#56302]
+- Subscriptions: Fix a fatal error when saving posts, or viewing subscriber-only ones, on sites that remove the Paywall block. [#56614]
+- Tiled Gallery: Use the editor's theme color for the selected image outline. [#54824]
+- VideoPress: Upload subtitle files dropped anywhere on the caption manager, instead of opening them in the browser. [#56506]
+- WordAds: Show ad settings instead of an upgrade offer when the site already has access through Jetpack Creator or a bundle. [#56498]
+
+### Other changes <!-- Non-user-facing changes go here. This section will not be copied to readme.txt. -->
+- Newsletter: Accept a confirmed custom reply-to address in settings and Abilities. [#55824]
+- Site Chat: Mark logged-in Automattician traffic in Tracks events so internal testing can be filtered out of product reporting. [#56559]
+- Stats: Describe the admin bar chart setting as daily views for the last 7 days. [#56499]
+
 ## 16.6-a.1 - 2026-12-21
 ### Enhancements
 - Blaze: Load the Blaze Ads dashboard from Jetpack itself instead of WordPress.com. [#55566]
@@ -66,6 +134,12 @@
 ### Other changes <!-- Non-user-facing changes go here. This section will not be copied to readme.txt. -->
 - Comments API: Include WordPress.com user ID and login for synced Jetpack comments when author_wpcom_data is requested on WordPress.com. [#56275]
 - Update package dependencies. [#56457] [#56459]
+
+## 16.5.3 - 2026-12-22
+### Bug fixes
+- Plans: Prevent a fatal error when WordPress.com sends a plan without a list of active features. [#56493]
+- Sharing: Fix the Sharing settings screen showing a blank page. [#56236]
+- Sync: Stop the plugin and theme file editors from emptying a file when WordPress reverts a rejected edit. [#56386]
 
 ## 16.5.2 - 2026-12-21
 ### Bug fixes

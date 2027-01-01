@@ -93,6 +93,7 @@ export {
 	type InfoTipProps,
 	InternalLink,
 	useStatsUpgradeLinkProps,
+	getHistoryLockStart,
 	PostTitleLink,
 	POST_URL_SEARCH_PARAM,
 	type PostTitleLinkProps,

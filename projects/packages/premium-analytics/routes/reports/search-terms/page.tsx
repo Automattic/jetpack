@@ -73,6 +73,7 @@ export default function SearchTermsReportPage(): JSX.Element {
 			actions={
 				<>
 					<ExporterCsvAction
+						locksBeforeHistoryWindow
 						exporter={ searchTermsCsvExporter }
 						items={ records.table.rows }
 						status={ records.table }
@@ -82,7 +83,12 @@ export default function SearchTermsReportPage(): JSX.Element {
 				</>
 			}
 		>
-			<ReportPageLayout title={ getLabel() } dateFilters={ dateFilters } withAllTime>
+			<ReportPageLayout
+				locksBeforeHistoryWindow
+				title={ getLabel() }
+				dateFilters={ dateFilters }
+				withAllTime
+			>
 				<ReportErrorState
 					status={ records }
 					retryDescription={ __(

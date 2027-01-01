@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Protect: Hide Scan results on sites where the Protect page offers only a Scan upgrade.

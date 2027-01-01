@@ -60,6 +60,10 @@ type ManualEditorProps = {
 	onLanguageChange: ( tag: string, displayName: string ) => void;
 	/** Called when the editor gains or loses unsaved track edits. */
 	onDirtyChange: ( isDirty: boolean ) => void;
+	/** Called on every cue edit, undo or redo. */
+	onCueEdit: () => void;
+	/** Reports whether the preview player's token warning is showing. */
+	onPreviewNoticeChange: ( isShowing: boolean ) => void;
 	onTextImportOpenChange: ( isOpen: boolean ) => void;
 	onTextImportValueChange: ( value: string ) => void;
 	/** Import the pasted text; returns whether cues were created. */
@@ -78,6 +82,8 @@ type ManualEditorProps = {
  * @param props.excludedLanguages       - Languages left out of the language picker.
  * @param props.onLanguageChange        - Called with the selected language tag and display name.
  * @param props.onDirtyChange           - Called when the editor gains or loses unsaved track edits.
+ * @param props.onCueEdit               - Called on every cue edit, undo or redo.
+ * @param props.onPreviewNoticeChange   - Reports whether the preview's token warning is showing.
  * @param props.onTextImportOpenChange  - Toggle the paste-text panel.
  * @param props.onTextImportValueChange - Called with the pasted text.
  * @param props.onImportText            - Import the pasted text.
@@ -91,6 +97,8 @@ export default function ManualEditor( {
 	excludedLanguages,
 	onLanguageChange,
 	onDirtyChange,
+	onCueEdit,
+	onPreviewNoticeChange,
 	onTextImportOpenChange,
 	onTextImportValueChange,
 	onImportText,
@@ -158,8 +166,9 @@ export default function ManualEditor( {
 		( blocks: CaptionCueBlock[] ) => {
 			pushUndoSnapshot( cueBlocksRef.current );
 			setCueBlocks( blocks );
+			onCueEdit();
 		},
-		[ cueBlocksRef, pushUndoSnapshot ]
+		[ cueBlocksRef, onCueEdit, pushUndoSnapshot ]
 	);
 
 	const handleCueBlocksChange = useCallback(
@@ -176,7 +185,8 @@ export default function ManualEditor( {
 		redoStackRef.current.push( cueBlocksRef.current );
 		lastEditTimeRef.current = 0;
 		setCueBlocks( previousBlocks );
-	}, [ cueBlocksRef ] );
+		onCueEdit();
+	}, [ cueBlocksRef, onCueEdit ] );
 
 	const redo = useCallback( () => {
 		const nextBlocks = redoStackRef.current.pop();
@@ -187,7 +197,8 @@ export default function ManualEditor( {
 		undoStackRef.current.push( cueBlocksRef.current );
 		lastEditTimeRef.current = 0;
 		setCueBlocks( nextBlocks );
-	}, [ cueBlocksRef ] );
+		onCueEdit();
+	}, [ cueBlocksRef, onCueEdit ] );
 
 	// Whether the editor holds any complete cues, for the import actions.
 	/*
@@ -448,7 +459,12 @@ export default function ManualEditor( {
 			</div>
 
 			{ ! isCompact && (
-				<CaptionPreviewPlayer ref={ playerRef } { ...preview } cueRanges={ cueRanges } />
+				<CaptionPreviewPlayer
+					ref={ playerRef }
+					{ ...preview }
+					cueRanges={ cueRanges }
+					onNoticeChange={ onPreviewNoticeChange }
+				/>
 			) }
 		</div>
 	);

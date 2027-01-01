@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.1.19] - 2026-12-28
+### Changed
+- Internal updates.
+
 ## [5.1.18] - 2026-12-21
 ### Changed
 - Update package dependencies. [#56457]
@@ -1282,6 +1286,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Update Jetpack to use new JITM package
 
+[5.1.19]: https://github.com/Automattic/jetpack-jitm/compare/v5.1.18...v5.1.19
 [5.1.18]: https://github.com/Automattic/jetpack-jitm/compare/v5.1.17...v5.1.18
 [5.1.17]: https://github.com/Automattic/jetpack-jitm/compare/v5.1.16...v5.1.17
 [5.1.16]: https://github.com/Automattic/jetpack-jitm/compare/v5.1.15...v5.1.16

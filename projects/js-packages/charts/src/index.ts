@@ -79,6 +79,7 @@ export type {
 	ComparisonItemLabel,
 	SeriesVisibilityProps,
 	SeriesEmphasisProps,
+	DateCutoffProps,
 	BaseChartProps,
 	GoogleDataTableColumn,
 	GoogleDataTableRow,

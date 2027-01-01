@@ -222,6 +222,26 @@ class Podcast_Episode_Block_Test extends BaseTestCase {
 		$this->assertStringEndsWith( '/show-cover-768x768.jpg', $tags->get_attribute( 'poster' ) );
 	}
 
+	public function test_square_cover_in_post_content_leaves_lazy_loading_to_wordpress() {
+		$attachment_id = $this->create_cover_attachment( 'square-cover' );
+		update_option( 'podcasting_image', wp_get_attachment_url( $attachment_id ) );
+		update_option( 'podcasting_image_id', $attachment_id );
+
+		$result = '';
+		$render = function ( $content ) use ( &$result ) {
+			$result = $this->render( array() );
+			return $content;
+		};
+		add_filter( 'the_content', $render );
+		apply_filters( 'the_content', '' );
+		remove_filter( 'the_content', $render );
+
+		$tags = new \WP_HTML_Tag_Processor( $result );
+		$this->assertTrue( $tags->next_tag( 'IMG' ) );
+		// WordPress sets `loading` later, from where the image sits in the post.
+		$this->assertNull( $tags->get_attribute( 'loading' ) );
+	}
+
 	public function test_wide_cover_asks_for_a_source_tall_enough_to_fill_the_square() {
 		$attachment_id = $this->create_cover_attachment( 'wide-cover', 4000, 500 );
 		update_option( 'podcasting_image', wp_get_attachment_url( $attachment_id ) );

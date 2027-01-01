@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Widgets: Show a lock with an Upgrade link in Traffic list widgets when the range starts before the plan's history window.

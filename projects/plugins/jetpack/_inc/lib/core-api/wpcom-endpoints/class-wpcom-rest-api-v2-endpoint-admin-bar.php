@@ -106,15 +106,13 @@ class WPCOM_REST_API_V2_Endpoint_Admin_Bar extends WP_REST_Controller {
 
 		// Core only adds the command palette node when its assets are enqueued,
 		// which normally happens on admin_enqueue_scripts.
-		if ( function_exists( 'wp_enqueue_command_palette_assets' ) ) {
-			// Core expects $submenu to be an array whenever $menu is set, which isn't the case
-			// in a REST request after a plugin adds a menu page outside admin_menu.
-			global $submenu;
-			if ( ! is_array( $submenu ) ) {
-				$submenu = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
-			}
-			wp_enqueue_command_palette_assets();
+		// Core expects $submenu to be an array whenever $menu is set, which isn't the case
+		// in a REST request after a plugin adds a menu page outside admin_menu.
+		global $submenu;
+		if ( ! is_array( $submenu ) ) {
+			$submenu = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 		}
+		wp_enqueue_command_palette_assets();
 
 		$nodes          = $this->get_nodes();
 		$filtered_nodes = $this->filter_nodes( $nodes, self::ALLOWED_TOP_LEVEL_NODES );
@@ -166,12 +164,15 @@ class WPCOM_REST_API_V2_Endpoint_Admin_Bar extends WP_REST_Controller {
 			}
 
 			$current = $node;
-			while ( ! empty( $current->parent ) && isset( $nodes[ $current->parent ] ) ) {
+			// Plugins can register nodes whose parents form a cycle, so avoid an infinite loop by tracking previous parents.
+			$visited = array();
+			while ( ! empty( $current->parent ) && isset( $nodes[ $current->parent ] ) && ! isset( $visited[ $current->parent ] ) ) {
 				if ( in_array( $current->parent, $allowed_ids, true ) ) {
 					$allowed[ $id ] = $node;
 					break;
 				}
-				$current = $nodes[ $current->parent ];
+				$visited[ $current->parent ] = true;
+				$current                     = $nodes[ $current->parent ];
 			}
 		}
 

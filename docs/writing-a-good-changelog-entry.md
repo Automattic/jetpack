@@ -28,15 +28,15 @@ The rest of the changelog entry is a sentence fragment (beginning with a bare in
 
 Some good examples:
 
-* Contact Form Block: display fallback link when the block is rendered in non-WordPress contexts, such as subscription emails.
-* Edit Post API: restore post comments when untrashing a post, such as via the mobile apps.
-* Instagram Embeds: add support for embed parameters supported by Instagram.
-* Payments Block: move unreadable notice to the sidebar.
-* Search: improve URL formatting for the expanded search layout.
-* Sitemaps: ensure that the Home URL is slashed on subdirectory websites.
-* WhatsApp Button: fix Guyana country code metadata.
-* General: ensure Jetpack's full compatibility with the upcoming WordPress 5.6 release.
-* General: update Jetpack's minimum required WordPress version to 5.5, in anticipation of the upcoming WordPress 5.6 release.
+* Contact Form Block: Display fallback link when the block is rendered in non-WordPress contexts, such as subscription emails.
+* Edit Post API: Restore post comments when untrashing a post, such as via the mobile apps.
+* Instagram Embeds: Add support for embed parameters supported by Instagram.
+* Payments Block: Move unreadable notice to the sidebar.
+* Search: Improve URL formatting for the expanded search layout.
+* Sitemaps: Ensure that the Home URL is slashed on subdirectory websites.
+* WhatsApp Button: Fix Guyana country code metadata.
+* General: Ensure Jetpack's full compatibility with the upcoming WordPress 5.6 release.
+* General: Update Jetpack's minimum required WordPress version to 5.5, in anticipation of the upcoming WordPress 5.6 release.
 
 You can find more examples by looking at [prior Jetpack releases](https://github.com/Automattic/jetpack-production/releases).
 
