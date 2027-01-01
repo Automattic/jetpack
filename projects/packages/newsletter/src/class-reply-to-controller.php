@@ -16,6 +16,10 @@ use WP_REST_Controller;
 use WP_REST_Request;
 use WP_REST_Server;
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 0 );
+}
+
 /**
  * Proxies the custom reply-to confirmation flow to WordPress.com, and receives the confirmed address back.
  */

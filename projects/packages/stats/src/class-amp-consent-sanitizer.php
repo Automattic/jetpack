@@ -7,6 +7,10 @@
 
 namespace Automattic\Jetpack\Stats;
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 0 );
+}
+
 /**
  * Removes the Stats AMP pixel from pages that have no `amp-consent` to hold it.
  *

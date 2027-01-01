@@ -9,6 +9,10 @@ namespace Automattic\Jetpack\WooCommerceStats\Report_Execution;
 
 use Automattic\Jetpack\WooCommerceStats\Api_Proxy_Controller;
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 0 );
+}
+
 /**
  * One handler for every report WordPress.com serves, through the proxy controller's transport.
  *

@@ -10,6 +10,10 @@
 
 namespace Automattic\Jetpack\PremiumAnalytics;
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 0 );
+}
+
 const SDK_MODULE_ID = '@automattic/jetpack-premium-analytics-sdk';
 
 /**

@@ -13,6 +13,10 @@ use Jetpack_Options;
 use WP_Error;
 use WP_Post;
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 0 );
+}
+
 /**
  * Extend the base class with Jetpack-specific functionality.
  */

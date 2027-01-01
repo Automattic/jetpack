@@ -24,6 +24,10 @@
 
 namespace Automattic\Jetpack\PremiumAnalytics;
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 0 );
+}
+
 require_once __DIR__ . '/class-widget-type.php';
 require_once __DIR__ . '/class-widget-type-registry.php';
 

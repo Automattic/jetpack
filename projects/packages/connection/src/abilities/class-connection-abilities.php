@@ -16,6 +16,10 @@ use Automattic\Jetpack\Connection\Package_Version;
 use Automattic\Jetpack\WP_Abilities\Registrar;
 use Jetpack_Options;
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 0 );
+}
+
 /**
  * Registers Jetpack Connection abilities with the WordPress Abilities API.
  *

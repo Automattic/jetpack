@@ -14,6 +14,10 @@ use WP_REST_Controller;
 use WP_REST_Response;
 use WP_REST_Server;
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 0 );
+}
+
 /**
  * Forwards podcast distribution `wp.apiFetch` calls from the dashboard SPA to
  * the wpcom-side podcast-distribution endpoints. Same rationale as

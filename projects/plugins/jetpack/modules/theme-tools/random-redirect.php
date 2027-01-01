@@ -11,6 +11,10 @@
  * @package automattic/jetpack
  */
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 0 );
+}
+
 // phpcs:disable WordPress.Security.NonceVerification -- No changes to the site here, it just redirects.
 
 /*

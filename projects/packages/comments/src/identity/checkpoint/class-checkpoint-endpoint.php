@@ -14,6 +14,10 @@ use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 0 );
+}
+
 /**
  * A fresh signed popup URL, whether an email has an account, and a way to log out.
  *

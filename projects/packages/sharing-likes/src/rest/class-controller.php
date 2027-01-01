@@ -13,6 +13,10 @@ use Automattic\Jetpack\Sharing_Likes\Settings\Environment;
 use WP_Error;
 use WP_REST_Controller;
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 0 );
+}
+
 /**
  * Namespace and authorization for the routes behind Settings > Sharing.
  */

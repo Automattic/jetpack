@@ -10,6 +10,10 @@ namespace Automattic\Jetpack\Masterbar;
 use Automattic\Jetpack\Status;
 use Automattic\Jetpack\Status\Host;
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 0 );
+}
+
 /**
  * The WP_Customize_Control core class is loaded only on customize_register.
  *

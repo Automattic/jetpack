@@ -14,6 +14,10 @@ use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 0 );
+}
+
 /**
  * The embed block in a comment: a URL from a provider core trusts, previewed through an open route and
  * drawn from the same cached lookup, as a player or a card, never with the provider's script. Discovery is off at

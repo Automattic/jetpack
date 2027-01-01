@@ -10,6 +10,10 @@ namespace Automattic\Jetpack\WooCommerceStats\Report_Execution;
 use Automattic\Jetpack\Connection\Manager;
 use WP_Error;
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit( 0 );
+}
+
 /**
  * The `wpcom` provider: every WordPress.com handler needs the Jetpack connection.
  *

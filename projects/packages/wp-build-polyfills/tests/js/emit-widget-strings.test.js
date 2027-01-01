@@ -140,6 +140,7 @@ describe( 'formatWidgetStringsPhp', () => {
 			{ msgid: "It's \\ here", context: 'widget title', domain: 'pkg' },
 		] );
 		assert.ok( php.startsWith( '<?php\n' ) );
+		assert.ok( php.includes( "if ( ! defined( 'ABSPATH' ) ) {\n\texit( 0 );\n}\n" ) );
 		assert.ok( php.includes( "_x( 'It\\'s \\\\ here', 'widget title', 'pkg' );" ) );
 	} );
 } );
