@@ -24,6 +24,8 @@ import {
 	canContinue,
 	clampStep,
 	featuresDescription,
+	featuresOn,
+	isWanted,
 	openingStep,
 	SITE_TYPE_OTHER,
 	siteTypeAnswer,
@@ -219,7 +221,7 @@ export function Wizard( { exitUrl, featuresUrl, dashboardUrl }: WizardProps ) {
 		return () => window.removeEventListener( 'pageshow', onPageShow );
 	}, [ resumeRun ] );
 
-	// Missing entries mean "leave it as the site has it", or as shown for a held-back module. Written only when a switch moves.
+	// Written only when a switch moves.
 	const [ wantedModules, setWantedModules ] = useState< Record< string, boolean > >(
 		saved?.wanted ?? {}
 	);
@@ -291,7 +293,7 @@ export function Wizard( { exitUrl, featuresUrl, dashboardUrl }: WizardProps ) {
 	const handleChoice = useCallback(
 		( value: string ) => {
 			setChoices( current => ( { ...current, [ step ]: value } ) );
-			track( WIZARD_EVENTS.siteTypeSelect, { site_type: value } );
+			track( WIZARD_EVENTS.siteTypeSelect, { site_purpose: value } );
 		},
 		[ step, track ]
 	);
@@ -329,7 +331,7 @@ export function Wizard( { exitUrl, featuresUrl, dashboardUrl }: WizardProps ) {
 			// Reported before the navigation, not after: the page is about to go.
 			track(
 				outcome === 'skipped' ? WIZARD_EVENTS.skip : WIZARD_EVENTS.complete,
-				outcome === 'skipped' ? {} : { site_type: siteType ?? 'none' }
+				outcome === 'skipped' ? {} : { site_purpose: siteType ?? 'none' }
 			);
 
 			// Nothing settles before the site is connected, so leaving then is only leaving.
@@ -386,13 +388,17 @@ export function Wizard( { exitUrl, featuresUrl, dashboardUrl }: WizardProps ) {
 					new Promise( resolve => setTimeout( resolve, FORGET_HELD_WAIT_MS ) ),
 				] );
 				setModuleResults( results );
-				// Counts, not a list, because a property holding a list cannot be grouped on.
 				const { on, off, failed } = tallyResults( results );
 				track( WIZARD_EVENTS.applyResult, {
+					site_purpose: siteType ?? 'none',
+					features_on: featuresOn( results ),
 					offered: results.length,
 					switched_on: on,
 					switched_off: off,
 					failed,
+					preselected: modules.filter(
+						module => module.preselected && ! module.activated && isWanted( wantedModules, module )
+					).length,
 				} );
 			} )
 			/*
@@ -401,7 +407,7 @@ export function Wizard( { exitUrl, featuresUrl, dashboardUrl }: WizardProps ) {
 			 */
 			.catch( () => setModuleResults( [] ) )
 			.finally( handleNext );
-	}, [ apply, modules, wantedModules, handleNext, track ] );
+	}, [ apply, modules, wantedModules, handleNext, track, siteType ] );
 
 	// The rail's rows are aria-disabled rather than disabled, so they stay focusable
 	// and keep announcing themselves. That makes swallowing the click our job.
@@ -467,7 +473,11 @@ export function Wizard( { exitUrl, featuresUrl, dashboardUrl }: WizardProps ) {
 			<FeaturesStep
 				titleId={ titleId }
 				title={ meta.title }
-				description={ featuresDescription( siteType, meta.description ) }
+				description={ featuresDescription(
+					siteType,
+					meta.description,
+					modules.some( module => module.preselected )
+				) }
 				modules={ modules }
 				isLoading={ modulesLoading }
 				wanted={ wantedModules }

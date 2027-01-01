@@ -43,7 +43,8 @@ const NO_MODULES: Record< string, MyJetpackModule > = {};
 /*
  * The order they are read in, by what the site is for. Every site is still
  * offered all of them: the answer changes what is at the top of the list, not what
- * is in it. featuresDescriptions() in lib.ts names the top two, so move both.
+ * is in it. The top two are also what a site the wizard just connected starts with,
+ * and featuresDescriptions() in lib.ts names them, so move both.
  */
 const SETUP_MODULE_ORDER: Record< string, readonly SetupModuleSlug[] > = {
 	blog: [ 'stats', 'subscriptions', 'publicize', 'seo-tools', 'ai', 'contact-form', 'monitor' ],
@@ -102,8 +103,10 @@ export type SetupModule = {
 	name: string;
 	description: string;
 	icon: ReactElement;
-	// Whether the site runs it now, which is also where its switch starts.
+	// Whether the site runs it now.
 	activated: boolean;
+	// One of its site type's top two, undecided on a site the wizard just connected: its switch starts on.
+	preselected: boolean;
 	// The host forces it on or off, so its switch is shown but cannot move.
 	locked: boolean;
 };
@@ -159,7 +162,15 @@ export function useSetupModules(
 	);
 
 	return useMemo( () => {
-		const seoPlugin = getMyJetpackWindowInitialState( 'onboardingWizard' )?.seoPlugin;
+		const { seoPlugin, heldModules = [] } = getMyJetpackWindowInitialState( 'onboardingWizard' );
+		// Only registering the site holds back Stats or Forms, so without them it was already connected.
+		// A module no longer held was decided elsewhere; Monitor is not a default, so not normally held.
+		const picks =
+			heldModules.includes( 'stats' ) || heldModules.includes( 'contact-form' )
+				? SETUP_MODULE_ORDER[ siteType ?? '' ]
+						?.slice( 0, 2 )
+						.filter( slug => slug === 'monitor' || heldModules.includes( slug ) )
+				: undefined;
 		const showAi = isAiModuleToggleShown();
 		// A host hides a feature by its module slug or by the card that switches it.
 		const hidden = new Set( getHiddenFeatures() );
@@ -185,6 +196,7 @@ export function useSetupModules(
 				description: modules[ slug ].description,
 				icon: SETUP_MODULE_ICONS[ slug ],
 				activated: Boolean( modules[ slug ].activated ),
+				preselected: Boolean( picks?.includes( slug ) ) && ! modules[ slug ].override,
 				locked: Boolean( modules[ slug ].override ),
 			} ) ),
 		};
@@ -274,7 +286,7 @@ export function useApplySetupModules() {
 					return typeof activated === 'boolean' ? activated : module.activated;
 				};
 
-				// An untouched held-back module keeps the state the user saw; any other keeps the site's.
+				// An untouched held-back or preselected module gets the state the user saw; any other keeps the site's.
 				const held = new Set(
 					getMyJetpackWindowInitialState( 'onboardingWizard' )?.heldModules ?? []
 				);
@@ -284,7 +296,9 @@ export function useApplySetupModules() {
 				for ( const module of modules ) {
 					const now = current( module );
 					const want =
-						module.slug in wanted || held.has( module.slug ) ? isWanted( wanted, module ) : now;
+						module.slug in wanted || module.preselected || held.has( module.slug )
+							? isWanted( wanted, module )
+							: now;
 					// A module already in the wanted state is not asked to change, and must
 					// not be counted as though it had: the finish screen reports what this
 					// run did, and a run that sent no request did nothing.

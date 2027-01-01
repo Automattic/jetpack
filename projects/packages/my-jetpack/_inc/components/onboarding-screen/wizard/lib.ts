@@ -222,8 +222,8 @@ export function wizardSteps(): WizardStepMeta[] {
 			title: __( 'What we recommend', 'jetpack-my-jetpack' ),
 			// Replaced by featuresDescription() once the site type is known; this is
 			// what someone who skipped the question or typed their own answer reads.
-			// After the wizard's own connection only SEO starts on, so the line is about
-			// switching on.
+			// Nothing is preselected for them, so after the wizard's own connection only SEO
+			// starts on and the line is about switching on.
 			description: __(
 				'Switch on what you want. Anything already running stays on.',
 				'jetpack-my-jetpack'
@@ -339,27 +339,44 @@ export function tallyResults( results: SetupModuleResult[] ) {
 }
 
 /**
+ * The modules that are on after a run, counting a failed switch as left where it was.
+ *
+ * @param results - What became of each module.
+ * @return Their slugs, sorted so the same set always reads the same, or 'none'.
+ */
+export function featuresOn( results: SetupModuleResult[] ): string {
+	return (
+		results
+			.filter( result => result.ok === result.wanted )
+			.map( result => result.slug )
+			.sort()
+			.join( ',' ) || 'none'
+	);
+}
+
+/**
  * Whether a module is switched on, given what the user has moved.
  *
- * An untouched row keeps what the site has, and one the host forces cannot move.
- * One function, so the switch and the request cannot disagree.
+ * An untouched row is on if preselected and otherwise keeps what the site has; one the
+ * host forces cannot move. One function, so the switch and the request cannot disagree.
  *
- * @param wanted           - What the user has moved, by slug.
- * @param module           - The module in question.
- * @param module.slug      - Its slug.
- * @param module.activated - Whether the site runs it now.
- * @param module.locked    - Whether the host forces its state.
+ * @param wanted             - What the user has moved, by slug.
+ * @param module             - The module in question.
+ * @param module.slug        - Its slug.
+ * @param module.activated   - Whether the site runs it now.
+ * @param module.preselected - Whether the wizard starts it on.
+ * @param module.locked      - Whether the host forces its state.
  * @return Whether it should end up on.
  */
 export function isWanted(
 	wanted: Record< string, boolean >,
-	module: { slug: string; activated: boolean; locked?: boolean }
+	module: { slug: string; activated: boolean; preselected?: boolean; locked?: boolean }
 ): boolean {
 	if ( module.locked ) {
 		return module.activated;
 	}
 
-	return wanted[ module.slug ] ?? module.activated;
+	return wanted[ module.slug ] ?? ( module.preselected || module.activated );
 }
 
 /**
@@ -408,12 +425,26 @@ function featuresDescriptions(): Record< string, string > {
 /**
  * The line under the feature heading, given what the site is for.
  *
- * @param siteType - The answer to the site-type question, if there was one.
- * @param fallback - The step's own line, for a site type with nothing to say.
+ * @param siteType       - The answer to the site-type question, if there was one.
+ * @param fallback       - The step's own line, for a site type with nothing to say.
+ * @param hasPreselected - Whether any switch starts on because the wizard suggests it.
  * @return The line to render.
  */
-export function featuresDescription( siteType: string | undefined, fallback: string ): string {
-	return ( siteType && featuresDescriptions()[ siteType ] ) || fallback;
+export function featuresDescription(
+	siteType: string | undefined,
+	fallback: string,
+	hasPreselected: boolean
+): string {
+	const line = ( siteType && featuresDescriptions()[ siteType ] ) || fallback;
+
+	if ( ! hasPreselected ) {
+		return line;
+	}
+
+	return `${ line } ${ __(
+		"The features we'd start with are switched on below. Change anything you like.",
+		'jetpack-my-jetpack'
+	) }`;
 }
 
 /**
