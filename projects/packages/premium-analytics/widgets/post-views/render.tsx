@@ -126,7 +126,7 @@ export default function PostViews( { attributes = {} }: PostViewsWidgetProps ) {
 	const chartType = attributes?.chartType === 'line' ? 'line' : 'bar';
 
 	return (
-		<WidgetRoot attributes={ attributes }>
+		<WidgetRoot attributes={ attributes } dropsComparisonBeforeHistoryWindow>
 			<PostViewsInner chartType={ chartType } />
 		</WidgetRoot>
 	);

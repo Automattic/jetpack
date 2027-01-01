@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Dashboard: Hide a comparison older than the plan's history window, and say why in the Traffic banner.

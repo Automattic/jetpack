@@ -209,7 +209,7 @@ export default function PostDetailHighlights( {
 	attributes = {},
 }: PostDetailHighlightsWidgetProps ) {
 	return (
-		<WidgetRoot attributes={ attributes }>
+		<WidgetRoot attributes={ attributes } dropsComparisonBeforeHistoryWindow>
 			<PostDetailHighlightsInner />
 		</WidgetRoot>
 	);

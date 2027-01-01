@@ -178,7 +178,12 @@ export default function TrafficChart( { attributes = {}, setError }: TrafficChar
 	}, [ savedChartType ] );
 
 	return (
-		<WidgetRoot attributes={ attributes } setError={ setError } options={ { from: '/' } }>
+		<WidgetRoot
+			attributes={ attributes }
+			setError={ setError }
+			options={ { from: '/' } }
+			dropsComparisonBeforeHistoryWindow
+		>
 			<TrafficChartInner
 				chartType={ attributes.chartType ?? defaultChartType() }
 				interval={ attributes.chartInterval }
