@@ -38,8 +38,10 @@ export interface PersonSettings {
 	identifier?: string;
 }
 
-// Site-identity placeholders for the person fields WordPress has a source for.
-export type PersonDefaults = Pick< PersonSettings, 'name' | 'description' >;
+// Placeholders for the person fields WordPress has a source for; `identifier` is what a blank field publishes.
+export type PersonDefaults = Pick< PersonSettings, 'name' | 'description' > & {
+	identifier: string;
+};
 
 export interface LocalBusinessAddress {
 	streetAddress: string;

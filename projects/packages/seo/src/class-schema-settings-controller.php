@@ -7,8 +7,9 @@
  * container. GET returns the editing payload; the write method sanitizes,
  * persists, and returns the new payload. Gated on `manage_options`.
  *
- * Also serves the signed-in user's author profile on `jetpack/v4/seo/author-profile`.
- * Simple's loader registers only the controllers it names, so that route lives here.
+ * Also serves the signed-in user's author profile on `jetpack/v4/seo/author-profile` and
+ * their Gravatar profile on `jetpack/v4/seo/gravatar-profile`. Simple's loader registers
+ * only the controllers it names, so those routes live here.
  *
  * @package automattic/jetpack-seo-package
  */
@@ -19,7 +20,7 @@ use WP_REST_Request;
 use WP_REST_Server;
 
 /**
- * Registers and serves the Schema settings and author profile REST routes.
+ * Registers and serves the Schema settings, author profile and Gravatar profile REST routes.
  */
 class Schema_Settings_Controller {
 
@@ -43,6 +44,13 @@ class Schema_Settings_Controller {
 	 * @var string
 	 */
 	const AUTHOR_PROFILE_BASE = '/seo/author-profile';
+
+	/**
+	 * Gravatar profile route, relative to the namespace.
+	 *
+	 * @var string
+	 */
+	const GRAVATAR_PROFILE_BASE = '/seo/gravatar-profile';
 
 	/**
 	 * Register the GET (read) and write (sanitize + persist) routes.
@@ -91,6 +99,16 @@ class Schema_Settings_Controller {
 						),
 					),
 				),
+			)
+		);
+
+		register_rest_route(
+			self::REST_NAMESPACE,
+			self::GRAVATAR_PROFILE_BASE,
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => array( __CLASS__, 'get_gravatar_profile' ),
+				'permission_callback' => array( __CLASS__, 'permissions_check' ),
 			)
 		);
 	}
@@ -182,6 +200,17 @@ class Schema_Settings_Controller {
 	 */
 	public static function get_author_profile() {
 		return rest_ensure_response( Author_Schema_Node::get_profile( get_current_user_id() ) );
+	}
+
+	/**
+	 * GET: the signed-in user's public Gravatar profile, which the Person settings offer as an identifier.
+	 * Kept out of the settings payload so only the Person settings, when shown, contact Gravatar.
+	 *
+	 * @return \WP_REST_Response
+	 */
+	public static function get_gravatar_profile() {
+		$url = Initializer::is_seo_tools_active() && Seo_Tools::is_enabled() ? Gravatar_Identifier::url() : '';
+		return rest_ensure_response( array( 'url' => $url ) );
 	}
 
 	/**

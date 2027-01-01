@@ -32,7 +32,11 @@ const makeForm = ( overrides: Partial< SchemaSettingsForm > = {} ): SchemaSettin
 	localBusiness: EMPTY_LOCAL_BUSINESS,
 	localBusinessDefaults: EMPTY_LOCAL_BUSINESS_DEFAULTS,
 	person: { name: '', description: '', sameAs: [], image: null },
-	personDefaults: { name: 'Acme Co', description: 'We make things' },
+	personDefaults: {
+		name: 'Acme Co',
+		description: 'We make things',
+		identifier: 'https://example.com/#person',
+	},
 	isSaving: false,
 	isOrganizationDirty: false,
 	isLocalBusinessDirty: false,
@@ -46,6 +50,10 @@ const makeForm = ( overrides: Partial< SchemaSettingsForm > = {} ): SchemaSettin
 	savePerson,
 	...overrides,
 } );
+
+let mockGravatar = '';
+const useGravatarProfile = jest.fn( ( enabled: boolean ) => ( enabled ? mockGravatar : '' ) );
+jest.unstable_mockModule( '../../../data/use-gravatar-profile', () => ( { useGravatarProfile } ) );
 
 jest.unstable_mockModule( '../../../data/use-schema-settings', () => ( {
 	useSchemaSettings: () => mockForm,
@@ -362,6 +370,44 @@ describe( 'SchemaCard', () => {
 		expect(
 			screen.queryByRole( 'group', { name: 'Organization details' } )
 		).not.toBeInTheDocument();
+	} );
+
+	it.each( [
+		[ 'https://gravatar.com/janedemo', [ 'gravatar.com/janedemo', 'example.com/#person' ] ],
+		[ '', [ 'example.com/#person' ] ],
+	] )(
+		'offers the Gravatar profile (%p) and the site address as fill-in buttons',
+		( gravatar, labels ) => {
+			mockGravatar = gravatar;
+			mockForm = makeForm( {
+				siteRepresents: 'person',
+				person: { name: '', description: '', sameAs: [], image: null, identifier: 'typed' },
+			} );
+			renderCard();
+			expandCard();
+
+			const buttons = within( screen.getByRole( 'group', { name: 'Fill in with' } ) ).getAllByRole(
+				'button'
+			);
+			expect( buttons.map( button => button.textContent ) ).toEqual( labels );
+			// eslint-disable-next-line testing-library/prefer-user-event -- single click; see note above.
+			fireEvent.click( buttons[ 0 ] );
+			expect( setPersonField ).toHaveBeenLastCalledWith( {
+				identifier: gravatar || 'https://example.com/#person',
+			} );
+		}
+	);
+
+	it.each( [
+		[ 'editable', false, true ],
+		[ 'paused', true, false ],
+	] )( 'looks up the Gravatar profile only once the card is open (%s)', ( _, disabled, asks ) => {
+		mockForm = makeForm( { siteRepresents: 'person' } );
+		render( <SchemaCard initialSettings={ bootstrap } disabled={ disabled } /> );
+		expect( useGravatarProfile ).not.toHaveBeenCalledWith( true );
+
+		expandCard();
+		expect( useGravatarProfile ).toHaveBeenLastCalledWith( asks );
 	} );
 
 	it( 'edits and saves Person fields through the hook', () => {
