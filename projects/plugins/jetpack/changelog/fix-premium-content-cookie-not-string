@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Paid content: Ignore a subscriber token cookie that is not a string instead of ending the request in a fatal error.
