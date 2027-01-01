@@ -12,9 +12,6 @@
 	const root = document.documentElement;
 	const releasePopup = () => delete root.dataset.subscribePopupHold;
 
-	const giveUpAfter = ms =>
-		new Promise( ( resolve, reject ) => setTimeout( () => reject( new Error( 'timeout' ) ), ms ) );
-
 	const loadScript = src =>
 		new Promise( ( resolve, reject ) => {
 			const script = document.createElement( 'script' );
@@ -31,7 +28,7 @@
 			`https://public-api.wordpress.com/rest/v1.1/share-invite/${ encodeURIComponent(
 				code
 			) }?${ query }`,
-			{ credentials: 'omit' }
+			{ credentials: 'omit', signal: AbortSignal.timeout( 10000 ) }
 		);
 		return response.json();
 	};
@@ -53,7 +50,7 @@
 		}
 
 		root.dataset.subscribePopupHold = 'share-invite';
-		const invitation = await Promise.race( [ lookUp( code ), giveUpAfter( 10000 ) ] );
+		const invitation = await lookUp( code );
 		if ( ! invitation.eligible ) {
 			releasePopup();
 			return;

@@ -426,7 +426,6 @@ class Jetpack_Mu_Wpcom {
 		require_once __DIR__ . '/features/proposals/proposals.php';
 		require_once __DIR__ . '/features/repost-notifications/repost-notifications.php';
 		require_once __DIR__ . '/features/repost-notifications/delayed-repost-pingbacks.php';
-		// Atomic only: on Simple, WordPress.com's own code does this.
 		if ( Constants::is_true( 'IS_ATOMIC' ) ) {
 			require_once __DIR__ . '/features/share-invite/share-invite.php';
 		}

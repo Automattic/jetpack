@@ -9,15 +9,11 @@
 use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 
 /**
- * The flag that also shows the owner's "Show who shared a post" toggle. The jetpack-newsletter package registers it.
- */
-const WPCOM_SHARE_INVITE_FLAG = 'newsletter-share-invite';
-
-/**
  * Removes share codes from the request, and prints the loader on posts and pages.
  */
 function wpcom_share_invite_setup(): void {
-	if ( ! Feature_Flags::is_enabled( WPCOM_SHARE_INVITE_FLAG ) ) {
+	// The jetpack-newsletter package registers this flag, which also shows the owner's "Show who shared a post" toggle.
+	if ( ! Feature_Flags::is_enabled( 'newsletter-share-invite' ) ) {
 		return;
 	}
 

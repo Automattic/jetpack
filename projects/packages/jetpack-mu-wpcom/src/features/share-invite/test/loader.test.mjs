@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { describe, it } from 'node:test';
+import { after, describe, it } from 'node:test';
 import { setTimeout as wait } from 'node:timers/promises';
-import { JSDOM, VirtualConsole } from 'jsdom';
+import { JSDOM } from 'jsdom';
 
 const SIGNATURE = 'AAAAAAAAAAAAAAAAAAAAAA';
 const CODE = `some.user.12345.42.${ SIGNATURE }`;
@@ -19,14 +19,14 @@ const source = readFileSync( new URL( '../loader.js', import.meta.url ), 'utf8' 
  * @param {Function} options.lookUp - Answers the lookup.
  * @param {string}   options.head   - Markup for the page's head.
  * @param {boolean}  options.seen   - Whether this browser already showed the invitation.
- * @return {Promise<object>} The window, and the addresses looked up and loaded.
+ * @return {Promise<object>} The window, and what the loader did in it.
  */
 async function open( search, { lookUp = () => ( {} ), head = '', seen = false } = {} ) {
 	const { window } = new JSDOM( `<!doctype html><head>${ head }</head><body></body>`, {
 		url: `https://example.com/post/${ search }#comments`,
 		runScripts: 'outside-only',
-		virtualConsole: new VirtualConsole(),
 	} );
+	after( () => window.close() );
 	const lookups = [];
 	const scripts = [];
 	window.fetch = async url => {
