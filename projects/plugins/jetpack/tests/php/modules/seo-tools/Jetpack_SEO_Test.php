@@ -13,6 +13,7 @@ require_once JETPACK__PLUGIN_DIR . 'modules/seo-tools/class-jetpack-seo-posts.ph
 require_once JETPACK__PLUGIN_DIR . 'modules/seo-tools/class-jetpack-seo-titles.php';
 require_once JETPACK__PLUGIN_DIR . 'modules/seo-tools/class-jetpack-seo-utils.php';
 require_once JETPACK__PLUGIN_DIR . 'modules/seo-tools/class-jetpack-seo.php';
+require_once __DIR__ . '/woocommerce-stubs.php';
 
 /**
  * Tests Jetpack's SEO output and post metadata registration.
@@ -26,6 +27,13 @@ class Jetpack_SEO_Test extends WP_UnitTestCase {
 	 * @var Jetpack_SEO
 	 */
 	private $seo;
+
+	/**
+	 * Whether the current test registered the product post type and category.
+	 *
+	 * @var bool
+	 */
+	private $registered_product = false;
 
 	/**
 	 * Set up the test instance.
@@ -44,6 +52,12 @@ class Jetpack_SEO_Test extends WP_UnitTestCase {
 		delete_option( 'page_for_posts' );
 		delete_option( Jetpack_SEO_Utils::FRONT_PAGE_META_OPTION );
 		delete_option( Jetpack_SEO_Titles::TITLE_FORMATS_OPTION );
+		delete_option( 'woocommerce_shop_page_id' );
+		if ( $this->registered_product ) {
+			unregister_taxonomy( 'product_cat' );
+			unregister_post_type( 'product' );
+			$this->registered_product = false;
+		}
 		parent::tear_down();
 	}
 
@@ -331,6 +345,195 @@ class Jetpack_SEO_Test extends WP_UnitTestCase {
 		update_option( Jetpack_SEO_Utils::FRONT_PAGE_META_OPTION, 'Front page description.' );
 
 		$this->go_to( get_permalink( $posts_page_id ) );
+	}
+
+	/**
+	 * The shop's title comes from the Shop page's own SEO title, then the Archives title format.
+	 *
+	 * @dataProvider provide_shop_page_titles
+	 *
+	 * @param array  $page_args       Post fields for the Shop page.
+	 * @param string $seo_title       SEO title saved on the Shop page.
+	 * @param bool   $archives_format Whether an Archives title format is set.
+	 * @param array  $query_args      Query arguments added to the shop's URL.
+	 * @param string $expected_title  Expected document title.
+	 * @param string $expected_og     Expected og:title, or empty for none.
+	 */
+	#[DataProvider( 'provide_shop_page_titles' )]
+	public function test_shop_page_title( $page_args, $seo_title, $archives_format, $query_args, $expected_title, $expected_og ) {
+		if ( $archives_format ) {
+			update_option(
+				Jetpack_SEO_Titles::TITLE_FORMATS_OPTION,
+				array(
+					'archives' => array(
+						array(
+							'type'  => 'token',
+							'value' => 'archive_title',
+						),
+						array(
+							'type'  => 'string',
+							'value' => ' | Archives format',
+						),
+					),
+				)
+			);
+		}
+
+		$this->go_to_shop( $page_args, array( Jetpack_SEO_Posts::HTML_TITLE_META_KEY => $seo_title ), $query_args );
+
+		$this->assertSame( $expected_title, Jetpack_SEO_Titles::get_custom_title( 'Default Title' ) );
+		$this->assertSame( $expected_og, $this->seo->set_custom_og_tags( array() )['og:title'] ?? '' );
+	}
+
+	/**
+	 * Data provider for test_shop_page_title.
+	 *
+	 * @return array
+	 */
+	public static function provide_shop_page_titles() {
+		return array(
+			'SEO title wins over Archives format' => array( array(), 'Shop SEO Title', true, array(), 'Shop SEO Title', 'Shop SEO Title' ),
+			'Archives format when no SEO title'   => array( array(), '', true, array(), 'Products | Archives format', 'Products | Archives format' ),
+			'neither set'                         => array( array(), '', false, array(), 'Default Title', '' ),
+			'private page'                        => array( array( 'post_status' => 'private' ), 'Shop SEO Title', false, array(), 'Default Title', '' ),
+			'product search'                      => array( array(), 'Shop SEO Title', false, array( 's' => 'Hoodie' ), 'Default Title', '' ),
+			'filtered by category'                => array( array(), 'Shop SEO Title', false, array( 'product_cat' => 'hoodies' ), 'Default Title', '' ),
+		);
+	}
+
+	/**
+	 * The shop shows the Shop page's own SEO description, or the homepage's when it has none to show.
+	 *
+	 * @dataProvider provide_shop_page_descriptions
+	 *
+	 * @param array  $page_args       Post fields for the Shop page.
+	 * @param string $seo_description SEO description saved on the Shop page.
+	 * @param array  $query_args      Query arguments added to the shop's URL.
+	 * @param string $expected        The Shop page's description in its tags, or empty for none.
+	 */
+	#[DataProvider( 'provide_shop_page_descriptions' )]
+	public function test_shop_page_description( $page_args, $seo_description, $query_args, $expected ) {
+		$this->go_to_shop( $page_args, array( Jetpack_SEO_Posts::DESCRIPTION_META_KEY => $seo_description ), $query_args );
+
+		ob_start();
+		$this->seo->meta_tags();
+		$output = ob_get_clean();
+		$tags   = $this->seo->set_custom_og_tags( array() );
+
+		$this->assertStringContainsString( '<meta name="description" content="' . ( $expected ? $expected : 'Front page description.' ) . '" />', $output );
+		$this->assertSame( $expected, $tags['og:description'] ?? '' );
+	}
+
+	/**
+	 * Data provider for test_shop_page_description.
+	 *
+	 * @return array
+	 */
+	public static function provide_shop_page_descriptions() {
+		return array(
+			'SEO description'    => array( array(), 'Shop SEO description.', array(), 'Shop SEO description.' ),
+			'none set'           => array( array(), '', array(), '' ),
+			'password-protected' => array( array( 'post_password' => 'secret' ), 'Shop SEO description.', array(), '' ),
+			'private page'       => array( array( 'post_status' => 'private' ), 'Shop SEO description.', array(), '' ),
+			'product search'     => array( array(), 'Shop SEO description.', array( 's' => 'Hoodie' ), '' ),
+		);
+	}
+
+	/**
+	 * The shop filtered by a product category describes that category, not the Shop page.
+	 */
+	public function test_shop_filtered_by_category_keeps_term_description() {
+		$this->go_to_shop( array(), array( Jetpack_SEO_Posts::DESCRIPTION_META_KEY => 'Shop SEO description.' ), array( 'product_cat' => 'hoodies' ) );
+		$this->assertTrue( is_shop() && is_tax( 'product_cat' ) );
+
+		ob_start();
+		$this->seo->meta_tags();
+		$output = ob_get_clean();
+
+		$this->assertStringContainsString( '<meta name="description" content="All our hoodies." />', $output );
+		$this->assertArrayNotHasKey( 'og:description', $this->seo->set_custom_og_tags( array() ) );
+	}
+
+	/**
+	 * When the Shop page is the static homepage, the site-wide homepage description still wins.
+	 */
+	public function test_shop_as_homepage_keeps_site_wide_description() {
+		$shop_page_id = $this->go_to_shop( array(), array( Jetpack_SEO_Posts::DESCRIPTION_META_KEY => 'Shop SEO description.' ) );
+		update_option( 'show_on_front', 'page' );
+		update_option( 'page_on_front', $shop_page_id );
+		$this->go_to( home_url( '/' ) );
+
+		// Copy WooCommerce's rewrite of the homepage query; the queried object is cached first, as is_front_page() needs it.
+		global $wp_query;
+		get_queried_object();
+		$wp_query->is_singular          = false;
+		$wp_query->is_archive           = true;
+		$wp_query->is_post_type_archive = true;
+		$wp_query->set( 'post_type', 'product' );
+		$this->assertTrue( is_front_page() && is_shop() );
+
+		ob_start();
+		$this->seo->meta_tags();
+		$output = ob_get_clean();
+
+		$this->assertStringContainsString( '<meta name="description" content="Front page description." />', $output );
+	}
+
+	/**
+	 * Creates a WooCommerce Shop page and a product, and views the shop's product archive.
+	 *
+	 * @param array $page_args  Post fields for the Shop page.
+	 * @param array $meta       Post meta saved on the Shop page.
+	 * @param array $query_args Query arguments added to the shop's URL.
+	 * @return int The Shop page's ID.
+	 */
+	private function go_to_shop( $page_args, $meta, $query_args = array() ) {
+		if ( ! post_type_exists( 'product' ) ) {
+			register_post_type(
+				'product',
+				array(
+					'public'      => true,
+					'has_archive' => true,
+					'label'       => 'Products',
+				)
+			);
+			register_taxonomy( 'product_cat', 'product' );
+			$this->registered_product = true;
+		}
+
+		$product_id = self::factory()->post->create(
+			array(
+				'post_type'  => 'product',
+				'post_title' => 'Hoodie',
+			)
+		);
+		update_post_meta( $product_id, Jetpack_SEO_Posts::HTML_TITLE_META_KEY, 'Hoodie SEO Title' );
+		$term_id = self::factory()->term->create(
+			array(
+				'taxonomy'    => 'product_cat',
+				'name'        => 'Hoodies',
+				'slug'        => 'hoodies',
+				'description' => 'All our hoodies.',
+			)
+		);
+		wp_set_object_terms( $product_id, $term_id, 'product_cat' );
+
+		$shop_page_id = self::factory()->post->create(
+			$page_args + array(
+				'post_type'  => 'page',
+				'post_title' => 'Shop',
+			)
+		);
+		foreach ( $meta as $key => $value ) {
+			update_post_meta( $shop_page_id, $key, $value );
+		}
+
+		update_option( 'woocommerce_shop_page_id', $shop_page_id );
+		update_option( Jetpack_SEO_Utils::FRONT_PAGE_META_OPTION, 'Front page description.' );
+
+		$this->go_to( add_query_arg( $query_args, get_post_type_archive_link( 'product' ) ) );
+
+		return $shop_page_id;
 	}
 
 	/**
