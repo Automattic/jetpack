@@ -1,0 +1,4 @@
+Significance: patch
+Type: other
+
+Handle site creation detection when there are no posts or admins.
