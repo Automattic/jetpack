@@ -257,6 +257,9 @@ class Contact_Form extends Contact_Form_Shortcode {
 	 * @return string Rendered form HTML.
 	 */
 	public static function render_synced_form( $ref_id ) {
+		// On a multilingual site, render the form's translation in the current language.
+		$ref_id = self::get_translated_form_id( $ref_id );
+
 		// Circular reference prevention.
 		if ( self::has_seen( $ref_id ) ) {
 			return '';
@@ -292,6 +295,28 @@ class Contact_Form extends Contact_Form_Shortcode {
 		$form_content = self::render_synced_form_content( $ref_id, $synced_form );
 
 		return $notice . $form_content;
+	}
+
+	/**
+	 * Get the ID of a synced form's translation in the current language.
+	 *
+	 * Multilingual plugins that support the `wpml_object_id` filter, like WPML and Polylang,
+	 * return the translated jetpack_form post. Without one, or when the form has no published
+	 * translation, the original form is used.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param int $ref_id The jetpack_form post ID.
+	 * @return int The ID of the form to render.
+	 */
+	private static function get_translated_form_id( $ref_id ) {
+		$translated_id = absint( apply_filters( 'wpml_object_id', $ref_id, self::POST_TYPE, true ) );
+
+		if ( ! $translated_id || $translated_id === $ref_id || 'publish' !== get_post_status( $translated_id ) ) {
+			return $ref_id;
+		}
+
+		return $translated_id;
 	}
 
 	/**

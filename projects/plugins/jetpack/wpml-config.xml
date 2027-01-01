@@ -7,6 +7,9 @@
 		</key>
 		<key name="highlander_comment_form_prompt" />
 	</admin-texts>
+	<custom-types>
+		<custom-type translate="1">jetpack_form</custom-type>
+	</custom-types>
 	<gutenberg-blocks>
 		<gutenberg-block type="jetpack/field-name" translate="1">
 			<key name="label">
@@ -41,6 +44,11 @@
 		</gutenberg-block>
 		<gutenberg-block type="jetpack/field-consent" translate="1">
 			<key name="implicitConsentMessage"></key>
+		</gutenberg-block>
+		<gutenberg-block type="jetpack/contact-form" translate="1">
+			<key name="customThankyouHeading" />
+			<key name="customThankyouMessage" />
+			<key name="subject" />
 		</gutenberg-block>
 	</gutenberg-blocks>
 </wpml-config>

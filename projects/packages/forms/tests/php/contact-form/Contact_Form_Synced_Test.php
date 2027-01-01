@@ -710,4 +710,129 @@ class Contact_Form_Synced_Test extends BaseTestCase {
 		// Should render successfully since there's no circular reference
 		$this->assertStringContainsString( 'email', $output, 'Non-circular nested forms should render the leaf form content' );
 	}
+
+	/**
+	 * Create a published jetpack_form post with a single text field.
+	 *
+	 * @param string $label  The field label.
+	 * @param string $status The post status.
+	 * @return int The form post ID.
+	 */
+	private function create_form_with_label( $label, $status = 'publish' ) {
+		kses_remove_filters();
+		$form_id = wp_insert_post(
+			array(
+				'post_type'    => 'jetpack_form',
+				'post_status'  => $status,
+				'post_title'   => $label,
+				'post_content' => sprintf(
+					'<!-- wp:jetpack/contact-form --><!-- wp:jetpack/field-text {"label":"%s"} /--><!-- /wp:jetpack/contact-form -->',
+					$label
+				),
+			)
+		);
+		kses_init_filters();
+
+		return $form_id;
+	}
+
+	/**
+	 * Render a synced form block by ref.
+	 *
+	 * @param int $ref_id The jetpack_form post ID.
+	 * @return string The rendered form.
+	 */
+	private function render_ref( $ref_id ) {
+		$block = new WP_Block(
+			array(
+				'blockName' => 'jetpack/contact-form',
+				'attrs'     => array( 'ref' => $ref_id ),
+			)
+		);
+
+		return Contact_Form_Block::gutenblock_render_form( $block->attributes, '' );
+	}
+
+	/**
+	 * Map one form ID to another through the `wpml_object_id` filter, the way a multilingual plugin does.
+	 *
+	 * @param int $original_id   The referenced form ID.
+	 * @param int $translated_id The ID the filter should return for it.
+	 * @return callable The filter callback, so the test can remove it.
+	 */
+	private function add_translation_filter( $original_id, $translated_id ) {
+		$callback = function ( $element_id, $element_type ) use ( $original_id, $translated_id ) {
+			if ( 'jetpack_form' === $element_type && (int) $element_id === $original_id ) {
+				return $translated_id;
+			}
+			return $element_id;
+		};
+		add_filter( 'wpml_object_id', $callback, 10, 2 );
+
+		return $callback;
+	}
+
+	/**
+	 * Test that a synced form renders its translation when a multilingual plugin provides one.
+	 */
+	public function test_render_synced_form_renders_translated_form() {
+		$original_id   = $this->create_form_with_label( 'Original Label ABC' );
+		$translated_id = $this->create_form_with_label( 'Translated Label XYZ' );
+		$callback      = $this->add_translation_filter( $original_id, $translated_id );
+
+		$output = $this->render_ref( $original_id );
+		remove_filter( 'wpml_object_id', $callback, 10 );
+
+		$this->assertStringContainsString( 'Translated Label XYZ', $output, 'The translated form should be rendered' );
+		$this->assertStringNotContainsString( 'Original Label ABC', $output, 'The original form should not be rendered' );
+	}
+
+	/**
+	 * Test that the shortcode ref attribute also renders the translated form.
+	 */
+	public function test_shortcode_ref_renders_translated_form() {
+		$original_id   = $this->create_form_with_label( 'Original Shortcode Label ABC' );
+		$translated_id = $this->create_form_with_label( 'Translated Shortcode Label XYZ' );
+		$callback      = $this->add_translation_filter( $original_id, $translated_id );
+
+		$output = apply_shortcodes( sprintf( '[contact-form ref="%d"]', $original_id ) );
+		remove_filter( 'wpml_object_id', $callback, 10 );
+
+		$this->assertStringContainsString( 'Translated Shortcode Label XYZ', $output, 'The translated form should be rendered' );
+	}
+
+	/**
+	 * Test that the original form renders when its translation is not published.
+	 */
+	public function test_render_synced_form_falls_back_when_translation_is_not_published() {
+		$original_id   = $this->create_form_with_label( 'Original Label ABC' );
+		$translated_id = $this->create_form_with_label( 'Draft Translation XYZ', 'draft' );
+		$callback      = $this->add_translation_filter( $original_id, $translated_id );
+
+		$output = $this->render_ref( $original_id );
+		remove_filter( 'wpml_object_id', $callback, 10 );
+
+		$this->assertStringContainsString( 'Original Label ABC', $output, 'The original form should be rendered' );
+		$this->assertStringNotContainsString( 'Draft Translation XYZ', $output, 'The draft translation should not be rendered' );
+	}
+
+	/**
+	 * Test that the original form renders when the filter returns an invalid ID.
+	 */
+	public function test_render_synced_form_falls_back_when_translation_is_invalid() {
+		$original_id = $this->create_form_with_label( 'Original Label ABC' );
+
+		add_filter( 'wpml_object_id', '__return_zero' );
+		$output = $this->render_ref( $original_id );
+		remove_filter( 'wpml_object_id', '__return_zero' );
+
+		$this->assertStringContainsString( 'Original Label ABC', $output, 'The original form should be rendered when the filter returns 0' );
+
+		Contact_Form::reset_seen_refs();
+		$callback = $this->add_translation_filter( $original_id, 99999 );
+		$output   = $this->render_ref( $original_id );
+		remove_filter( 'wpml_object_id', $callback, 10 );
+
+		$this->assertStringContainsString( 'Original Label ABC', $output, 'The original form should be rendered when the translation does not exist' );
+	}
 }
