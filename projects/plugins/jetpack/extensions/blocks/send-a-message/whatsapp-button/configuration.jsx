@@ -21,6 +21,10 @@ const WHATSAPP_GREEN = '#25D366';
 const WHATSAPP_DARK = '#465B64';
 const WHATSAPP_LIGHT = '#F4F4F4';
 
+// Countries whose numbers keep the leading 0 after the country code (Côte d'Ivoire, Benin,
+// Republic of the Congo, and Italy and San Marino landlines), so the warning does not apply.
+const COUNTRIES_KEEPING_LEADING_ZERO = [ '225CI', '229BJ', '242CG', '39IT', '378SM' ];
+
 export default function WhatsAppButtonConfiguration( { attributes, setAttributes, context } ) {
 	const { countryCode, phoneNumber, firstMessage, openInNewTab, backgroundColor } = attributes;
 
@@ -38,6 +42,14 @@ export default function WhatsAppButtonConfiguration( { attributes, setAttributes
 
 		return phoneNumberRegEx.test( countryCode.replace( /\D/g, '' ) + newPhoneNumber );
 	};
+
+	// A national number typed with its trunk prefix (such as 07700 900123) makes a wrong chat link,
+	// because the link is the country code followed by the digits as typed.
+	const hasLeadingZero =
+		! COUNTRIES_KEEPING_LEADING_ZERO.includes( countryCode ) &&
+		String( phoneNumber ?? '' )
+			.replace( /\D/g, '' )
+			.startsWith( '0' );
 
 	const setBackgroundColor = color => {
 		setAttributes( { backgroundColor: color } );
@@ -114,6 +126,14 @@ export default function WhatsAppButtonConfiguration( { attributes, setAttributes
 				{ ! isValidPhoneNumber && (
 					<HelpMessage isError className="jetpack-whatsapp-error">
 						{ __( 'Please enter a valid phone number.', 'jetpack' ) }
+					</HelpMessage>
+				) }
+				{ isValidPhoneNumber && hasLeadingZero && (
+					<HelpMessage className="jetpack-whatsapp-leading-zero">
+						{ __(
+							'Remove the leading 0 from the number. The country code is already added in front of it.',
+							'jetpack'
+						) }
 					</HelpMessage>
 				) }
 			</BaseControl>

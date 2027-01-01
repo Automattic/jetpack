@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+WhatsApp Button: Warn in the editor when the phone number starts with 0, which makes a wrong chat link.
