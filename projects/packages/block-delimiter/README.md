@@ -2,6 +2,32 @@
 
 Efficiently work with block structure
 
+> [!WARNING]
+> This package is deprecated. Use [`WP_Block_Processor`](https://developer.wordpress.org/reference/classes/wp_block_processor/), available in WordPress 6.9 and later.
+
+## Migrating to WP_Block_Processor
+
+```php
+$processor = new WP_Block_Processor( $post_content );
+
+while ( $processor->next_delimiter() ) {
+    if ( $processor->opens_block( 'image' ) ) {
+        $attributes = $processor->allocate_and_return_parsed_attributes();
+    }
+}
+```
+
+Most `Block_Scanner` methods have the same name in `WP_Block_Processor`. These need changes:
+
+| Deprecated | Replacement |
+| --- | --- |
+| `Block_Scanner::create( $html )` | `new WP_Block_Processor( $html )` |
+| `Block_Scanner::get_block_type()` | `get_block_type()`, which can return `null` |
+| `Block_Scanner::remove_blocks()` | None. Filter the result of `parse_blocks()` instead. |
+| `Block_Delimiter::scan_delimiters( $html )` | `new WP_Block_Processor( $html )` and a `next_delimiter()` loop |
+| The `$where` key from `scan_delimiters()` | `get_span()` |
+| `Block_Delimiter::allocate_and_return_block_type()` | `get_block_type()` |
+
 ## How to install block-delimiter
 
 To use this package in your WordPress plugin, you can require both this package and the [Jetpack Autoloader](https://packagist.org/packages/automattic/jetpack-autoloader) in your project's `composer.json` file.
