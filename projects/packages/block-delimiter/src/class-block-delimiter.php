@@ -20,6 +20,8 @@ use Exception;
  *  - follow a streaming, re-entrant design for pausing and aborting
  *
  * For usage, jump straight to {@see static::next_delimiter}.
+ *
+ * @deprecated $$next-version$$ Use WP_Block_Processor, available in WordPress 6.9 and later.
  */
 class Block_Delimiter {
 	/**
