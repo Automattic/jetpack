@@ -928,7 +928,7 @@ class Contact_Form_Plugin {
 						$option_data        = array(
 							'label'  => $option_label,
 							'letter' => $option_letter,
-							'image'  => $option['innerBlocks'][0],
+							'image'  => $option['innerBlocks'][0] ?? null,
 						);
 
 						if ( isset( $option_attrs['class'] ) ) {
@@ -2537,12 +2537,12 @@ class Contact_Form_Plugin {
 
 		if (
 			wp_check_comment_disallowed_list(
-				$form['comment_author'],
-				$form['comment_author_email'],
-				$form['comment_author_url'],
-				$form['comment_content'],
-				$form['user_ip'],
-				$form['user_agent']
+				$form['comment_author'] ?? '',
+				$form['comment_author_email'] ?? '',
+				$form['comment_author_url'] ?? '',
+				$form['comment_content'] ?? '',
+				$form['user_ip'] ?? '',
+				$form['user_agent'] ?? ''
 			)
 		) {
 			$this->spam_verdict_source = 'disallowed_list';
