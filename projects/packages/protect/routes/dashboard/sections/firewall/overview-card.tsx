@@ -33,6 +33,7 @@ import HostFirewallCard from './host-firewall-card';
 import shieldFlame from './icon';
 import { IpListDialog } from './ip-list-dialog';
 import NothingToBlockNotice from './nothing-to-block-notice';
+import { getPressableFirewallMessage } from './pressable-message';
 import { AUTOMATIC_RULES, IP_BLOCK_LIST, enabledKey } from './settings-keys';
 import TestDetails from './test-details';
 import UpgradeGap from './upgrade-gap';
@@ -413,7 +414,13 @@ export default function FirewallOverviewCard( { state, settings, openTab }: Fire
 	}
 
 	if ( ! firewall.available ) {
-		return <UnavailableCard icon={ shieldFlame } title={ title } />;
+		return (
+			<UnavailableCard
+				icon={ shieldFlame }
+				title={ title }
+				message={ firewall.isPressable ? getPressableFirewallMessage() : undefined }
+			/>
+		);
 	}
 
 	const settingsLink = (

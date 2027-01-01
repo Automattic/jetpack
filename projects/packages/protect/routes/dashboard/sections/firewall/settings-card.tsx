@@ -8,6 +8,7 @@ import SettingToggle from '../../components/settings/setting-toggle';
 import FirewallToggle from './firewall-toggle';
 import HostFirewallCard from './host-firewall-card';
 import shieldFlame from './icon';
+import { getPressableFirewallMessage } from './pressable-message';
 import { AUTOMATIC_RULES, IP_ALLOW_LIST, IP_BLOCK_LIST, enabledKey } from './settings-keys';
 import type { FirewallContext } from './types';
 
@@ -125,7 +126,12 @@ export default function FirewallSettingsCard( { state, settings: data }: Firewal
 			<ProtectCard icon={ shieldFlame } title={ __( 'Firewall', 'jetpack-protect-pkg' ) }>
 				<CardRow>
 					<Text variant="body-md">
-						{ __( 'The firewall isn’t available on your site’s hosting.', 'jetpack-protect-pkg' ) }
+						{ state?.isPressable
+							? getPressableFirewallMessage()
+							: __(
+									'The firewall isn’t available on your site’s hosting.',
+									'jetpack-protect-pkg'
+								) }
 					</Text>
 				</CardRow>
 			</ProtectCard>

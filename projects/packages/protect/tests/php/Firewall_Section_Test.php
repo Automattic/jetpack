@@ -13,6 +13,8 @@ use Automattic\Jetpack\Waf\Waf_Rules_Manager;
 use Automattic\Jetpack\Waf\Waf_Runner;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use WorDBless\BaseTestCase;
 
 /**
@@ -20,6 +22,22 @@ use WorDBless\BaseTestCase;
  */
 #[CoversClass( Firewall::class )]
 class Firewall_Section_Test extends BaseTestCase {
+
+	/**
+	 * Runs on its own because a defined constant can't be removed.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_state_recognizes_pressable() {
+		$this->assertFalse( ( new Firewall() )->get_state()['isPressable'] );
+
+		define( 'IS_PRESSABLE', true );
+
+		$this->assertTrue( ( new Firewall() )->get_state()['isPressable'] );
+	}
 
 	/**
 	 * Offering a proxy's address for the allow list would exempt every visitor behind it.

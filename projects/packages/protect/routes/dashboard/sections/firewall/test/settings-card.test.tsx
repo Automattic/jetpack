@@ -8,12 +8,12 @@ const WAF_PATH = '/jetpack/v4/waf';
 
 const BOOTSTRAP_PATH = '/var/www/wp-content/jetpack-waf/bootstrap.php';
 
-const setup = ( settings: Record< string, boolean >, waf: WafConfig = {} ) => {
+const setup = ( settings: Record< string, boolean >, waf: WafConfig = {}, state = {} ) => {
 	const save = jest.fn().mockResolvedValue( true );
 	render(
 		<FirewallSettingsCard
 			{ ...( {
-				state: { hasScan: true },
+				state: { hasScan: true, ...state },
 				settings: { settings: { waf: true, ...settings }, waf, save, isSaving: () => false },
 			} as unknown as FirewallContext ) }
 		/>
@@ -82,27 +82,40 @@ describe( 'FirewallSettingsCard', () => {
 	} );
 
 	it.each( [
-		[ true, /Your host provides a firewall/ ],
-		[ false, /isn’t available on your site’s hosting/ ],
-	] )(
-		'offers no settings where Jetpack’s firewall can’t run (host firewall: %s)',
-		( providedByHost, message ) => {
-			render(
-				<FirewallSettingsCard
-					{ ...( {
-						state: { providedByHost },
-						settings: {
-							settings: {},
-							waf: { waf_supported: false },
-							save: jest.fn(),
-							isSaving: () => false,
-						},
-					} as unknown as FirewallContext ) }
-				/>
-			);
+		[
+			'host firewall',
+			{ providedByHost: true, isPressable: true },
+			/Your host provides a firewall/,
+		],
+		[
+			'Pressable',
+			{ providedByHost: false, isPressable: true },
+			/^Jetpack’s firewall is off because your hosting provider/,
+		],
+		[ 'other hosts', { providedByHost: false }, /isn’t available on your site’s hosting/ ],
+	] )( 'offers no settings where Jetpack’s firewall can’t run (%s)', ( _name, state, message ) => {
+		render(
+			<FirewallSettingsCard
+				{ ...( {
+					state,
+					settings: {
+						settings: {},
+						waf: { waf_supported: false },
+						save: jest.fn(),
+						isSaving: () => false,
+					},
+				} as unknown as FirewallContext ) }
+			/>
+		);
 
-			expect( screen.getByText( message ) ).toBeInTheDocument();
-			expect( screen.queryByRole( 'switch' ) ).not.toBeInTheDocument();
-		}
-	);
+		expect( screen.getByText( message ) ).toBeInTheDocument();
+		expect( screen.queryByRole( 'switch' ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'keeps the settings on Pressable where the firewall can run', () => {
+		setup( {}, { waf_supported: true }, { isPressable: true } );
+
+		expect( screen.getAllByRole( 'checkbox' ) ).not.toHaveLength( 0 );
+		expect( screen.queryByText( /hosting provider already includes/ ) ).not.toBeInTheDocument();
+	} );
 } );

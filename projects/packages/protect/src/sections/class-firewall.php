@@ -70,6 +70,7 @@ class Firewall implements Dashboard_Section {
 				'ipRules'        => self::get_ip_rules(),
 				'rulesUpdatedAt' => self::get_rules_updated_at(),
 				'providedByHost' => method_exists( Waf_Runner::class, 'is_provided_by_host' ) && Waf_Runner::is_provided_by_host(),
+				'isPressable'    => defined( 'IS_PRESSABLE' ),
 			)
 		);
 	}
