@@ -1,4 +1,4 @@
-import { act, render, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRegistry, RegistryProvider } from '@wordpress/data';
 import { useCallback, useState } from '@wordpress/element';
@@ -18,7 +18,9 @@ jest.mock( '@wordpress/block-editor', () => {
 		store: { name: 'core/block-editor' },
 		useBlockProps: props => props,
 		// Amount passes RichText a ref, which React 18 only accepts on a forwardRef component.
-		RichText: forwardRef( ( { value }, ref ) => createElement( 'span', { ref }, value ) ),
+		RichText: forwardRef( ( { value = '', onChange }, ref ) =>
+			createElement( 'input', { ref, value, onChange: event => onChange( event.target.value ) } )
+		),
 	};
 } );
 jest.mock( '../../../shared/use-is-user-connected', () => () => true );
@@ -110,6 +112,27 @@ describe( 'Donations Edit', () => {
 		jest.clearAllMocks();
 		events = [];
 		fetchStatus.mockResolvedValue( status );
+	} );
+
+	test( 'keeps the donate button text independent across donation frequencies', async () => {
+		const user = userEvent.setup();
+		const { oneTimeDonation, monthlyDonation } = donationsFormAttributes;
+		renderBlock( {
+			...donationsFormAttributes,
+			oneTimeDonation: { ...oneTimeDonation, buttonText: 'Donate' },
+			monthlyDonation: { ...monthlyDonation, buttonText: 'Donate monthly' },
+		} );
+
+		await user.type( screen.getByDisplayValue( 'Donate' ), ' once' );
+		await user.click( screen.getByRole( 'button', { name: 'Monthly' } ) );
+		await user.type( screen.getByDisplayValue( 'Donate monthly' ), ' now' );
+
+		// A label nobody edited stays unset, so it keeps its translated default.
+		expect( blockAttributes.annualDonation ).not.toHaveProperty( 'buttonText' );
+		await user.click( screen.getByRole( 'button', { name: 'One-Time' } ) );
+		expect( screen.getByDisplayValue( 'Donate once' ) ).toBeInTheDocument();
+		await user.click( screen.getByRole( 'button', { name: 'Monthly' } ) );
+		expect( screen.getByDisplayValue( 'Donate monthly now' ) ).toBeInTheDocument();
 	} );
 
 	test.each( [
