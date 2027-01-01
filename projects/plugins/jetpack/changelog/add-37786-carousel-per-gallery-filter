@@ -1,0 +1,4 @@
+Significance: patch
+Type: enhancement
+
+Carousel: Let sites turn Carousel off for individual gallery blocks with the `jp_carousel_add_data_to_container` filter.

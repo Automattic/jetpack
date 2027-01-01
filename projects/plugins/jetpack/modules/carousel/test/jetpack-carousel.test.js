@@ -44,7 +44,7 @@ describe( 'Carousel', () => {
 		window.jetpackCarouselStrings = {
 			display_exif: '1',
 			display_comments: '0',
-			single_image_gallery: '0',
+			single_image_gallery: '1',
 			meta_data: [ 'camera' ],
 			camera: 'Camera',
 			download_original:
@@ -148,6 +148,21 @@ describe( 'Carousel', () => {
 
 		expect( exif ).toHaveTextContent( /^CameraCam & Lens$/ );
 		expect( scriptableParts( exif ) ).toEqual( [] );
+	} );
+
+	it( 'leaves linked images alone in a gallery block that has Carousel off', () => {
+		const image =
+			'<figure class="wp-block-image"><a href="https://example.com/?attachment_id=5">' +
+			'<img src="https://example.com/a.jpg" data-attachment-id="5" data-orig-file="https://example.com/a.jpg" data-permalink="https://example.com/?attachment_id=5">' +
+			'</a></figure>';
+		document.getElementById( 'content' ).innerHTML =
+			`<div id="single">${ image }</div>` +
+			`<figure id="skipped" class="wp-block-gallery has-nested-images">${ image }</figure>`;
+
+		document.body.dispatchEvent( new Event( 'is.post-load' ) );
+
+		expect( document.querySelector( '#single a' ) ).toHaveClass( 'single-image-gallery' );
+		expect( document.querySelector( '#skipped a' ) ).not.toHaveClass( 'single-image-gallery' );
 	} );
 
 	it( 'ignores a non-numeric width in the download link', () => {

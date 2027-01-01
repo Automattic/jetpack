@@ -399,10 +399,12 @@ class Jetpack_Carousel {
 		 * @module carousel
 		 *
 		 * @since 1.6.0
+		 * @since $$next-version$$ Added the `$block` parameter.
 		 *
-		 * @param array $extra_data Array of data about the site and the post.
+		 * @param array $extra_data Array of data about the site and the post. Return an empty array to turn Carousel off for the gallery.
+		 * @param array $block      The parsed gallery block, or an empty array for galleries that are not blocks.
 		 */
-		$extra_data = apply_filters( 'jp_carousel_add_data_to_container', $extra_data );
+		$extra_data = apply_filters( 'jp_carousel_add_data_to_container', $extra_data, $block );
 		$extra_data = (array) $extra_data;
 
 		if ( empty( $extra_data ) ) {
@@ -1073,10 +1075,12 @@ class Jetpack_Carousel {
 		 * @module carousel
 		 *
 		 * @since 1.6.0
+		 * @since $$next-version$$ Added the `$block` parameter.
 		 *
-		 * @param array $extra_data Array of data about the site and the post.
+		 * @param array $extra_data Array of data about the site and the post. Return an empty array to turn Carousel off for the gallery.
+		 * @param array $block      The parsed gallery block, or an empty array for galleries that are not blocks.
 		 */
-		$extra_data = apply_filters( 'jp_carousel_add_data_to_container', $extra_data );
+		$extra_data = apply_filters( 'jp_carousel_add_data_to_container', $extra_data, array() );
 		foreach ( (array) $extra_data as $data_key => $data_values ) {
 			$html = str_replace( '<div ', '<div ' . esc_attr( $data_key ) . "='" . esc_attr( wp_json_encode( $data_values, JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) ) . "' ", $html );
 			$html = str_replace( '<ul class="wp-block-gallery', '<ul ' . esc_attr( $data_key ) . "='" . esc_attr( wp_json_encode( $data_values, JSON_HEX_AMP | JSON_UNESCAPED_SLASHES ) ) . "' class=\"wp-block-gallery", $html );

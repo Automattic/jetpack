@@ -230,6 +230,56 @@ class Jetpack_Carousel_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A filter callback can turn Carousel off for one gallery block and leave the others on the page alone.
+	 */
+	public function test_container_filter_can_skip_a_single_gallery_block() {
+		$skip_logo_galleries = static function ( $extra_data, $block ) {
+			$class_name = $block['attrs']['className'] ?? '';
+			return str_contains( $class_name, 'is-style-client-logos' ) ? array() : $extra_data;
+		};
+		add_filter( 'jp_carousel_add_data_to_container', $skip_logo_galleries, 10, 2 );
+
+		$html    = '<figure class="wp-block-gallery has-nested-images"></figure>';
+		$default = $this->instance->filter_gallery_block_render(
+			$html,
+			array(
+				'blockName' => 'core/gallery',
+				'attrs'     => array(),
+			)
+		);
+		$logos   = $this->instance->filter_gallery_block_render(
+			$html,
+			array(
+				'blockName' => 'core/gallery',
+				'attrs'     => array( 'className' => 'is-style-client-logos' ),
+			)
+		);
+
+		$this->assertStringContainsString( 'data-carousel-extra=', $default );
+		$this->assertSame( $html, $logos );
+	}
+
+	/**
+	 * Gallery shortcodes have no block, so the filter gets an empty array for them.
+	 */
+	public function test_container_filter_gets_an_empty_block_for_gallery_shortcodes() {
+		$blocks = array();
+		add_filter(
+			'jp_carousel_add_data_to_container',
+			static function ( $extra_data, $block ) use ( &$blocks ) {
+				$blocks[] = $block;
+				return $extra_data;
+			},
+			10,
+			2
+		);
+
+		$this->instance->add_data_to_container( '<div id="gallery-1" class="gallery"></div>' );
+
+		$this->assertSame( array( array() ), $blocks );
+	}
+
+	/**
 	 * When the EXIF display option is enabled (the default), add_data_to_images()
 	 * should include the data-image-meta attribute.
 	 */
