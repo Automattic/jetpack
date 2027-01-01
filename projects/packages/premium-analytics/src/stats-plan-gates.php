@@ -601,6 +601,8 @@ function get_stats_plan_gates() {
 		foreach ( get_available_widget_types() as $name => $widget_type ) {
 			if ( isset( $widget_type->plan_feature ) && isset( $locked_features[ $widget_type->plan_feature ] ) ) {
 				$locked_widget_types[ $name ] = $widget_type->plan_feature;
+			} elseif ( isset( $locked_features['full-history'] ) && in_array( $name, FULL_HISTORY_WIDGET_TYPES, true ) ) {
+				$locked_widget_types[ $name ] = 'full-history';
 			}
 		}
 	}

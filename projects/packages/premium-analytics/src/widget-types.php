@@ -510,6 +510,14 @@ const WIDGET_TYPE_PLAN_FEATURES = array(
 );
 
 /**
+ * Widget types that always show the full history, whatever the range: they lock with `full-history` on top of their own plan feature.
+ */
+const FULL_HISTORY_WIDGET_TYPES = array(
+	'jpa/views-over-years',
+	'jpa/views-over-years--author',
+);
+
+/**
  * Registers the package's own widget types from its build manifest.
  *
  * The package's registrant on the registration action, safe to call directly: a widget type
