@@ -1,0 +1,4 @@
+Significance: patch
+Type: added
+
+Atomic: Invite visitors who open a post through a shared link to subscribe to the person who shared it, behind a feature flag that is off by default.
