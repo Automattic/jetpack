@@ -115,6 +115,7 @@ class Stats_Plan_Gates_Test extends BaseTestCase {
 			array( 'name' => 'jpa/locations' ),
 			array( 'name' => 'jpa/referrers' ),
 			array( 'name' => 'jpa/post-all-time-traffic' ),
+			array( 'name' => 'jpa/views-over-years' ),
 			array( 'name' => 'jpa/open-to-all' ),
 		);
 		add_action( Widget_Type_Registry::REGISTER_ACTION, array( $this, 'register_plugin_widget_type' ), 20 );
@@ -506,18 +507,20 @@ class Stats_Plan_Gates_Test extends BaseTestCase {
 			'free locks the whole widget'      => array(
 				STATS_TIER_FREE,
 				array(
-					'jpa/devices'               => 'devices',
-					'jpa/locations'             => 'countries',
-					'jpa/post-all-time-traffic' => 'full-history',
-					'jpa/referrers'             => 'referrers',
-					'plugin/top-videos'         => 'videos',
+					'jpa/devices'                  => 'devices',
+					'jpa/locations'                => 'countries',
+					'jpa/post-all-time-traffic'    => 'full-history',
+					'jpa/referrers'                => 'referrers',
+					'jpa/views-over-years'         => 'insights',
+					'jpa/views-over-years--author' => 'insights',
+					'plugin/top-videos'            => 'videos',
 				),
 			),
 		);
 	}
 
 	/**
-	 * A Jetpack free site locks a post's all-time traffic only while its plan keeps a history window.
+	 * A Jetpack free site locks the all-time tables only while its plan keeps a history window.
 	 *
 	 * @dataProvider provide_history_windows
 	 *
@@ -526,7 +529,7 @@ class Stats_Plan_Gates_Test extends BaseTestCase {
 	 * @param bool     $limited  Whether the site gets a window.
 	 */
 	#[DataProvider( 'provide_history_windows' )]
-	public function test_a_history_window_locks_a_posts_all_time_traffic( $tier, $features, $limited ) {
+	public function test_a_history_window_locks_the_all_time_tables( $tier, $features, $limited ) {
 		add_filter( STATS_PLAN_TIER_FILTER, static fn() => $tier );
 		update_option( 'jetpack_active_plan', array( 'features' => array( 'active' => $features ) ) );
 		set_transient( 'jetpack_active_plan_fresh', 1 );
@@ -534,7 +537,9 @@ class Stats_Plan_Gates_Test extends BaseTestCase {
 		$gates = get_stats_plan_gates();
 		delete_transient( 'jetpack_active_plan_fresh' );
 
-		$this->assertSame( $limited, isset( $gates['locked_widget_types']['jpa/post-all-time-traffic'] ) );
+		foreach ( array( 'jpa/post-all-time-traffic', 'jpa/views-over-years', 'jpa/views-over-years--author' ) as $name ) {
+			$this->assertSame( $limited, isset( $gates['locked_widget_types'][ $name ] ), $name );
+		}
 		if ( $limited ) {
 			$this->assertSame( 'See more than the last 30 days of your stats.', $gates['locked_features']['full-history']['description'] );
 		}
