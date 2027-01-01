@@ -2,6 +2,7 @@
  * External dependencies
  */
 import { getStatsHistoryWindow, startsBeforePolicy } from '@jetpack-premium-analytics/data';
+import { Link } from '@jetpack-premium-analytics/externals';
 import { parseSiteDateTime } from '@jetpack-premium-analytics/datetime';
 import { formatDate } from '@jetpack-premium-analytics/formatters';
 import { __, sprintf } from '@wordpress/i18n';
@@ -63,5 +64,40 @@ export function HistoryLock( { earliestDate }: HistoryLockProps ) {
 				}
 			/>
 		</div>
+	);
+}
+
+/**
+ * The copy and upgrade link a time-series chart draws in its shade before the history window.
+ *
+ * @param root0              - Component props.
+ * @param root0.earliestDate - The first day the site's plan covers.
+ * @return The label.
+ */
+export function HistoryCutoffLabel( { earliestDate }: HistoryLockProps ) {
+	const trackEvent = useTrackEvent();
+	const upgradeLink = useStatsUpgradeLinkProps( 'jetpack-premium-analytics-history-cutoff' );
+
+	return (
+		<>
+			{ sprintf(
+				/* translators: %s: a date, such as "November 11, 2026". */
+				__( 'Your plan includes data from %s.', 'jetpack-premium-analytics-pkg' ),
+				formatDate( earliestDate )
+			) }{ ' ' }
+			{ upgradeLink && (
+				<Link
+					{ ...upgradeLink }
+					onClick={ () =>
+						trackEvent( 'jetpack_premium_analytics_plan_upgrade_click', {
+							feature: 'history',
+							source: 'chart_cutoff',
+						} )
+					}
+				>
+					{ __( 'Upgrade', 'jetpack-premium-analytics-pkg' ) }
+				</Link>
+			) }
+		</>
 	);
 }

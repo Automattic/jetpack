@@ -16,6 +16,7 @@ import {
 	useOpenChartBucket,
 	useWidgetRootContext,
 	type ReportParamsFieldAttributes,
+	HistoryCutoffLabel,
 } from '@jetpack-premium-analytics/widgets-toolkit';
 import { __ } from '@wordpress/i18n';
 import { useEffect, useMemo } from 'react';
@@ -145,6 +146,7 @@ function TrafficChartInner( { chartType, interval }: TrafficChartInnerProps ) {
 					groupLabel={ groupLabel }
 					tickResolution={ period }
 					cutoffDate={ cutoffDate }
+					cutoffLabel={ cutoffDate && <HistoryCutoffLabel earliestDate={ cutoffDate } /> }
 					onDatumClick={ openBucket }
 					previousPeriodShown={ previousPeriodShown }
 					onPreviousPeriodShownChange={ setPreviousPeriodShown }

@@ -1,1 +1,1 @@
-export { getHistoryLockStart, HistoryLock } from './history-lock';
+export { getHistoryLockStart, HistoryCutoffLabel, HistoryLock } from './history-lock';

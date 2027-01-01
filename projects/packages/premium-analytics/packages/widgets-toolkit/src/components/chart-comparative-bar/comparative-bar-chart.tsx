@@ -41,7 +41,7 @@ import type { ComparativeBarChartSeries } from './types';
 import type { DataFormat } from '../../types';
 import type { ComparativeDatePointDate, TooltipExtraSeries } from '../chart-comparative-line/types';
 import type { DatedTooltipModel, TooltipStyle } from '../chart-tooltip';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 
 type BarChartProps = ComponentProps< typeof BarChart >;
 type RenderTooltipParams = Parameters< NonNullable< BarChartProps[ 'renderTooltip' ] > >[ 0 ];
@@ -84,6 +84,9 @@ export type ComparativeBarChartProps = {
 
 	/** Shade the plot before this date and draw a line at it. Forwarded to `BarChart`. */
 	cutoffDate?: Date;
+
+	/** Drawn in the shaded area before `cutoffDate`. Forwarded to `BarChart`. */
+	cutoffLabel?: ReactNode;
 
 	/** Draw the legend under the chart; false when the widget names the series itself. Defaults to true. */
 	showLegend?: boolean;
@@ -205,6 +208,7 @@ export function ComparativeBarChart( {
 	tickResolution,
 	compactWhenShort = false,
 	cutoffDate,
+	cutoffLabel,
 	showLegend = true,
 	maxWidth = Infinity,
 	defaultHiddenSeries,
@@ -536,6 +540,7 @@ export function ComparativeBarChart( {
 				maxWidth={ maxWidth }
 				compactWhenShort={ compactWhenShort }
 				cutoffDate={ cutoffDate }
+				cutoffLabel={ cutoffLabel }
 				resizeDebounceTime={ RESIZE_DEBOUNCE_MS }
 				showLegend={ false }
 				withTooltips={ hasTooltipRows }

@@ -171,6 +171,7 @@ export function ComparativeLineChart( {
 	maxWidth = Infinity,
 	compactWhenShort = false,
 	cutoffDate,
+	cutoffLabel,
 	defaultHiddenSeries,
 	legendInteractive = false,
 	comparisonLabel,
@@ -314,6 +315,7 @@ export function ComparativeLineChart( {
 				maxWidth={ maxWidth }
 				compactWhenShort={ compactWhenShort }
 				cutoffDate={ cutoffDate }
+				cutoffLabel={ cutoffLabel }
 				resizeDebounceTime={ RESIZE_DEBOUNCE_MS }
 				withLegendGlyph={ false }
 				showLegend={ false }

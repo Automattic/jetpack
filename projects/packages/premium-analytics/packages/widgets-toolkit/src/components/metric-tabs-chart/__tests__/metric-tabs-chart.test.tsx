@@ -276,9 +276,10 @@ describe( 'MetricTabsChart', () => {
 		[ 'dropdown', 'line', mockLineSpy, [ METRIC, VISITORS ] ],
 		[ 'dropdown', 'bar', mockBarSpy, [ METRIC, VISITORS ] ],
 	] as const )(
-		'passes chartTitle and cutoffDate to the %s %s chart',
+		'passes chartTitle and the cutoff to the %s %s chart',
 		( layout, type, spy, metrics ) => {
 			const cutoffDate = new Date( 2026, 5, 1 );
+			const cutoffLabel = 'Your plan includes data from June 1, 2026.';
 			if ( layout === 'dropdown' ) {
 				setMockChartWidth( 100 );
 			}
@@ -290,13 +291,14 @@ describe( 'MetricTabsChart', () => {
 					chartType={ type }
 					chartTitle="Traffic summary"
 					cutoffDate={ cutoffDate }
+					cutoffLabel={ cutoffLabel }
 				/>
 			);
 
 			expect( screen.queryByRole( 'tablist' ) !== null ).toBe( layout === 'tabbed' );
 			expect( screen.queryByRole( 'combobox' ) !== null ).toBe( layout === 'dropdown' );
 			expect( spy ).toHaveBeenLastCalledWith(
-				expect.objectContaining( { chartTitle: 'Traffic summary', cutoffDate } )
+				expect.objectContaining( { chartTitle: 'Traffic summary', cutoffDate, cutoffLabel } )
 			);
 		}
 	);
