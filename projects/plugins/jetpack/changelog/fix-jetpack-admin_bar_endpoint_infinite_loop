@@ -1,0 +1,4 @@
+Significance: patch
+Type: other
+
+Admin Bar: Prevent infinite loop when node parents form a circle.
