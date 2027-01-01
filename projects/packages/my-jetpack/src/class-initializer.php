@@ -234,6 +234,7 @@ class Initializer {
 		// links even where My Jetpack is off, and `myJetpackInitialState` only exists on its own page.
 		add_filter( 'jetpack_admin_js_script_data', array( __CLASS__, 'add_admin_script_data' ) );
 		add_action( 'admin_head', array( __CLASS__, 'print_modules_fallback' ) );
+		Wpcom_Products::register_purchases_cache_invalidation();
 
 		if ( ! self::should_initialize() || did_action( 'my_jetpack_init' ) ) {
 			return;
