@@ -112,7 +112,10 @@ describe( 'FormatPicker', () => {
 		// eslint-disable-next-line testing-library/prefer-explicit-assert
 		await screen.findByText( defaultFormat.name );
 
-		expect( screen.getByText( defaultFormat.name ).innerHTML ).toMatch( /[A-Za-z0-9 ]+/ );
+		expect( screen.getAllByRole( 'menuitemradio' ) ).toHaveLength( AD_FORMATS.length );
+		expect( screen.getByRole( 'menuitemradio', { checked: true } ) ).toHaveTextContent(
+			defaultFormat.name
+		);
 	} );
 
 	test( 'applies correct class to toolbar button', () => {
