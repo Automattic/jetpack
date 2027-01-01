@@ -76,7 +76,10 @@ class Proposals {
 		 */
 		return apply_filters(
 			'jetpack_proposals_handlers',
-			array( Post_Fields_Handler::TYPE => new Post_Fields_Handler() )
+			array(
+				Post_Fields_Handler::TYPE   => new Post_Fields_Handler(),
+				Site_Settings_Handler::TYPE => new Site_Settings_Handler(),
+			)
 		);
 	}
 
