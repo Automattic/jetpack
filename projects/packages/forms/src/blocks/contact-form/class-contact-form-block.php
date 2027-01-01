@@ -40,6 +40,13 @@ class Contact_Form_Block {
 	const STEP_BLOCK_CLASS = 'wp-block-jetpack-form-step';
 
 	/**
+	 * Handle of the Form block's editor stylesheet.
+	 *
+	 * @var string
+	 */
+	const EDITOR_STYLE_HANDLE = 'jp-forms-blocks-editor';
+
+	/**
 	 * Register the Contact Form block.
 	 * We are core block dependent only on whether the jetpack contact form plugin
 	 * is active or not. This is allowing us to make it more discoverable
@@ -59,7 +66,7 @@ class Contact_Form_Block {
 			return;
 		}
 
-		Blocks::jetpack_register_block(
+		$block_type = Blocks::jetpack_register_block(
 			'jetpack/contact-form',
 			array(
 				'render_email_callback' => array( __CLASS__, 'render_email' ),
@@ -121,6 +128,12 @@ class Contact_Form_Block {
 			// Admins only see the "Activate Forms" placeholder, so skip the full Forms editor.
 			add_action( 'enqueue_block_editor_assets', array( __CLASS__, 'load_inactive_editor_script' ), 9 );
 			return;
+		}
+
+		if ( $block_type instanceof \WP_Block_Type ) {
+			// An editor style of the block also loads in the iframed editor canvas, wherever its assets are built.
+			$block_type->editor_style_handles[] = self::EDITOR_STYLE_HANDLE;
+			add_action( 'enqueue_block_assets', array( __CLASS__, 'register_editor_style' ), 1 );
 		}
 
 		add_filter( 'block_editor_rest_api_preload_paths', array( __CLASS__, 'preload_endpoints' ) );
@@ -1162,9 +1175,11 @@ class Contact_Form_Block {
 				'in_footer'    => true,
 				'textdomain'   => 'jetpack-forms',
 				'enqueue'      => true,
-				'css_path'     => '../../../dist/blocks/editor.css',
+				'css_path'     => '',
 			)
 		);
+		self::register_editor_style();
+		wp_enqueue_style( self::EDITOR_STYLE_HANDLE );
 
 		// Create a Contact_Form instance to get the default values
 		$form_responses_url      = Forms_Dashboard::get_forms_admin_url();
@@ -1192,6 +1207,30 @@ class Contact_Form_Block {
 		);
 
 		wp_add_inline_script( $handle, 'window.jpFormsBlocks = ' . wp_json_encode( $data, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP ) . ';', 'before' );
+	}
+
+	/**
+	 * Registers the Form block's editor stylesheet.
+	 *
+	 * @since $$next-version$$
+	 *
+	 * @param string|null $dir Directory of the built editor assets. Defaults to the package's `dist/blocks`.
+	 */
+	public static function register_editor_style( $dir = null ) {
+		$dir ??= dirname( __DIR__, 3 ) . '/dist/blocks';
+		if ( wp_style_is( self::EDITOR_STYLE_HANDLE, 'registered' ) || ! file_exists( "$dir/editor.asset.php" ) ) {
+			return;
+		}
+
+		$asset = require "$dir/editor.asset.php"; // phpcs:ignore WordPressVIPMinimum.Files.IncludingFile.NotAbsolutePath
+		$file  = is_rtl() && file_exists( "$dir/editor.rtl.css" ) ? 'editor.rtl.css' : 'editor.css';
+		$url   = Assets::normalize_path( plugins_url( "../../../dist/blocks/$file", __FILE__ ) );
+		wp_register_style(
+			self::EDITOR_STYLE_HANDLE,
+			add_query_arg( 'minify', 'false', $url ),
+			array(), // No dependencies: as an editor style, they would load in the canvas too.
+			$asset['version']
+		);
 	}
 
 	/**
@@ -1265,10 +1304,11 @@ class Contact_Form_Block {
 			'../../../dist/blocks/ai-form-plugin.js',
 			__FILE__,
 			array(
-				'dependencies' => array( 'jp-forms-blocks' ),
-				'in_footer'    => true,
-				'textdomain'   => 'jetpack-forms',
-				'enqueue'      => true,
+				'dependencies'     => array( 'jp-forms-blocks' ),
+				'css_dependencies' => array( self::EDITOR_STYLE_HANDLE ),
+				'in_footer'        => true,
+				'textdomain'       => 'jetpack-forms',
+				'enqueue'          => true,
 			)
 		);
 	}
