@@ -8,6 +8,7 @@ import {
 	getScoreGain,
 	getScoreTier,
 	getScoreTierLabel,
+	getScoreTierTone,
 } from './lib/score-utils';
 import type { ScoreTier } from './lib/score-utils';
 import type { ReactNode } from 'react';
@@ -86,7 +87,7 @@ export default function ScoreCard( {
 						aria-label={ label }
 					>
 						<Meter.Track>
-							<Meter.Indicator className={ `jetpack-boost-overview__progress--${ tier }` } />
+							<Meter.Indicator tone={ getScoreTierTone( tier ) } data-testid="score-meter-fill" />
 						</Meter.Track>
 					</Meter.Root>
 					{ gain !== null && (

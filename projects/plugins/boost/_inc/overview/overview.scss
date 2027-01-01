@@ -6,10 +6,10 @@
 
 .jp-admin-page__page,
 .jetpack-boost-overview {
-	--jetpack-boost-score-good: var(--wpds-color-foreground-content-success-weak);
-	// Marks only: under 3:1 on white, so medium tier text keeps warning-weak.
-	--jetpack-boost-score-medium: var(--jp-orange-20);
-	--jetpack-boost-score-poor: var(--wpds-color-foreground-content-error-weak);
+	// Meter's tone tokens, so chart bars and dots match the score meters.
+	--jetpack-boost-score-good: var(--wpds-color-background-indicator-success);
+	--jetpack-boost-score-medium: var(--wpds-color-background-indicator-warning);
+	--jetpack-boost-score-poor: var(--wpds-color-background-indicator-error);
 }
 
 .jetpack-boost-overview {
@@ -219,10 +219,6 @@
 	}
 }
 
-.jetpack-boost-overview__progress--good {
-	background-color: var(--jetpack-boost-score-good);
-}
-
 .jetpack-boost-overview__tier--good {
 	color: var(--wpds-color-foreground-content-success-weak);
 }
@@ -233,16 +229,8 @@
 	white-space: nowrap;
 }
 
-.jetpack-boost-overview__progress--medium {
-	background-color: var(--jetpack-boost-score-medium);
-}
-
 .jetpack-boost-overview__tier--medium {
 	color: var(--wpds-color-foreground-content-warning-weak);
-}
-
-.jetpack-boost-overview__progress--poor {
-	background-color: var(--jetpack-boost-score-poor);
 }
 
 .jetpack-boost-overview__tier--poor {

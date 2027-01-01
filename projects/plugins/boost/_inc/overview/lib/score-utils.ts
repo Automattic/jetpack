@@ -81,3 +81,12 @@ export function getScoreTierColor( tier: ScoreTier ): string {
 	};
 	return colors[ tier ];
 }
+
+export function getScoreTierTone( tier: ScoreTier ): 'success' | 'warning' | 'error' {
+	const tones = {
+		good: 'success',
+		medium: 'warning',
+		poor: 'error',
+	} as const;
+	return tones[ tier ];
+}

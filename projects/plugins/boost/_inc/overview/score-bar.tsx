@@ -10,6 +10,7 @@ import {
 	getScoreGain,
 	getScoreTier,
 	getScoreTierLabel,
+	getScoreTierTone,
 } from './lib/score-utils';
 import { getProgressMessage } from './lib/progress-message';
 import { useEstimatedPercent } from './lib/use-estimated-percent';
@@ -95,7 +96,7 @@ export default function ScoreBar( {
 									}
 								>
 									<Meter.Track>
-										<Meter.Indicator className={ `jetpack-boost-overview__progress--${ tier }` } />
+										<Meter.Indicator tone={ getScoreTierTone( tier ) } />
 									</Meter.Track>
 								</Meter.Root>
 								<span
