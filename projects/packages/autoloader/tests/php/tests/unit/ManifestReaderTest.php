@@ -8,7 +8,11 @@
 // We live in the namespace of the test autoloader to avoid many use statements.
 namespace Automattic\Jetpack\Autoloader\jpCurrent;
 
+use Automattic\Jetpack\Autoloader\ManifestGenerator;
 use Classmap_Test_Class;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\TestCase;
 use Test_Plugin_Factory;
 
@@ -132,5 +136,155 @@ class ManifestReaderTest extends TestCase {
 		$this->assertArrayHasKey( Classmap_Test_Class::class, $input_array );
 		$this->assertEquals( Test_Plugin_Factory::VERSION_CURRENT, $input_array[ Classmap_Test_Class::class ]['version'] );
 		$this->assertEquals( TEST_PLUGIN_DIR . '/includes/class-classmap-test-class.php', $input_array[ Classmap_Test_Class::class ]['path'] );
+	}
+
+	/**
+	 * Tests that merging gives the same map, in the same order, as registering every entry one by one.
+	 *
+	 * @param array $manifests Manifest contents per plugin: path-code entries, or a raw PHP return value.
+	 *
+	 * @dataProvider merge_provider
+	 */
+	#[DataProvider( 'merge_provider' )]
+	public function test_merge_matches_entry_by_entry_merge( $manifests ) {
+		$this->assert_merge_matches_entry_by_entry_merge( $manifests );
+	}
+
+	/**
+	 * Tests the dev-version merge with JETPACK_AUTOLOAD_DEV, which makes dev versions win.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	#[RunInSeparateProcess]
+	#[PreserveGlobalState( false )]
+	public function test_dev_version_merge_with_dev_constant() {
+		define( 'JETPACK_AUTOLOAD_DEV', true );
+		$this->assert_merge_matches_entry_by_entry_merge( self::merge_provider()['dev version against release'][0] );
+	}
+
+	/**
+	 * Data provider for the merge tests.
+	 *
+	 * @return array
+	 */
+	public static function merge_provider() {
+		$entry = function ( $version, $path_code ) {
+			return array(
+				'version' => $version,
+				'path'    => $path_code,
+			);
+		};
+
+		return array(
+			'disjoint'                    => array(
+				array(
+					array(
+						'A' => $entry( '1.0.0.0', 'dirname(__DIR__) . \'/a/A.php\'' ),
+						'B' => $entry( '1.0.0.0', 'dirname(__DIR__) . \'/a/B.php\'' ),
+					),
+					array( 'C' => $entry( '1.0.0.0', 'dirname(__DIR__) . \'/b/C.php\'' ) ),
+				),
+			),
+			'newer read second'           => array(
+				array(
+					array(
+						'A' => $entry( '1.0.0.0', 'dirname(__DIR__) . \'/a/A.php\'' ),
+						'B' => $entry( '1.0.0.0', 'dirname(__DIR__) . \'/a/B.php\'' ),
+					),
+					array(
+						'C' => $entry( '1.0.0.0', 'dirname(__DIR__) . \'/b/C.php\'' ),
+						'A' => $entry( '2.0.0.0', 'dirname(__DIR__) . \'/b/A.php\'' ),
+					),
+				),
+			),
+			'newer read first'            => array(
+				array(
+					array( 'A' => $entry( '2.0.0.0', 'dirname(__DIR__) . \'/a/A.php\'' ) ),
+					array(
+						'B' => $entry( '1.0.0.0', 'dirname(__DIR__) . \'/b/B.php\'' ),
+						'A' => $entry( '1.0.0.0', 'dirname(__DIR__) . \'/b/A.php\'' ),
+					),
+				),
+			),
+			'tie keeps first read'        => array(
+				array(
+					array( 'A' => $entry( '1.0.0.0', 'dirname(__DIR__) . \'/a/A.php\'' ) ),
+					array( 'A' => $entry( '1.0.0.0', 'dirname(__DIR__) . \'/b/A.php\'' ) ),
+				),
+			),
+			'dev version against release' => array(
+				array(
+					array( 'A' => $entry( '1.0.0.0', 'dirname(__DIR__) . \'/a/A.php\'' ) ),
+					array( 'A' => $entry( 'dev-trunk', 'dirname(__DIR__) . \'/b/A.php\'' ) ),
+					array( 'A' => $entry( '9999999-dev', 'dirname(__DIR__) . \'/c/A.php\'' ) ),
+					array( 'A' => $entry( '2.0.0.0', 'dirname(__DIR__) . \'/d/A.php\'' ) ),
+				),
+			),
+			'old-format path codes'       => array(
+				array(
+					array( 'A' => $entry( '1.0.0.0', '$vendorDir . \'/a/A.php\'' ) ),
+					array(
+						'A' => $entry( '2.0.0.0', 'dirname(__DIR__) . \'/b/A.php\'' ),
+						'B' => $entry( '1.0.0.0', '$baseDir . \'/b/B.php\'' ),
+					),
+				),
+			),
+			'empty first manifest'        => array(
+				array(
+					'array()',
+					array( 'A' => $entry( '1.0.0.0', 'dirname(__DIR__) . \'/b/A.php\'' ) ),
+					array( 'A' => $entry( '2.0.0.0', 'dirname(__DIR__) . \'/c/A.php\'' ) ),
+				),
+			),
+			'manifest not an array'       => array(
+				array(
+					array( 'A' => $entry( '1.0.0.0', 'dirname(__DIR__) . \'/a/A.php\'' ) ),
+					'1',
+					array( 'A' => $entry( '2.0.0.0', 'dirname(__DIR__) . \'/c/A.php\'' ) ),
+				),
+			),
+		);
+	}
+
+	/**
+	 * Writes each manifest into its own plugin folder, then compares the reader with a per-entry reference merge.
+	 *
+	 * @param array $manifests Manifest contents per plugin: path-code entries, or a raw PHP return value.
+	 */
+	private function assert_merge_matches_entry_by_entry_merge( $manifests ) {
+		$manifest_path = 'vendor/composer/jetpack_autoload_classmap.php';
+		$plugin_dirs   = array();
+		foreach ( $manifests as $index => $content ) {
+			$plugin_dir = TEST_TEMP_DIR . '/manifest-reader/' . md5( serialize( $manifests ) ) . '/' . $index;
+			if ( ! is_dir( $plugin_dir . '/vendor/composer' ) ) {
+				mkdir( $plugin_dir . '/vendor/composer', 0777, true );
+			}
+			$code = is_array( $content )
+				? ManifestGenerator::buildManifest( 'classmap', 'jetpack_autoload_classmap.php', $content )
+				: "<?php\nreturn $content;\n";
+			file_put_contents( $plugin_dir . '/' . $manifest_path, $code );
+			$plugin_dirs[] = $plugin_dir;
+		}
+
+		$expected = array();
+		$selector = new Version_Selector();
+		foreach ( $plugin_dirs as $plugin_dir ) {
+			$manifest = require $plugin_dir . '/' . $manifest_path;
+			foreach ( is_array( $manifest ) ? $manifest : array() as $key => $data ) {
+				if ( $selector->is_version_update_required( $expected[ $key ]['version'] ?? null, $data['version'] ) ) {
+					$expected[ $key ] = array(
+						'version' => $data['version'],
+						'path'    => $data['path'],
+					);
+				}
+			}
+		}
+
+		$actual = array();
+		$this->reader->read_manifests( $plugin_dirs, $manifest_path, $actual );
+
+		$this->assertNotEmpty( $expected );
+		$this->assertSame( $expected, $actual );
 	}
 }

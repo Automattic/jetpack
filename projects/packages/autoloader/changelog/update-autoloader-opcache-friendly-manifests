@@ -1,0 +1,4 @@
+Significance: minor
+Type: changed
+
+Reduce the time and memory spent loading class maps when opcache is enabled: manifests are now written so opcache can share them, and are merged without copying every entry.
