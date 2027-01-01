@@ -127,3 +127,29 @@ describe( 'LabelEdit inset label classes', () => {
 		expect( className ).toBe( 'jetpack-field-label' );
 	} );
 } );
+
+describe( 'LabelEdit required text', () => {
+	test( 'keeps its accessible name after the text is edited', () => {
+		setParentField( 'jetpack/field-name', 'jetpack/input' );
+
+		const wrapper = LabelEdit( {
+			clientId: LABEL_CLIENT_ID,
+			name: 'jetpack/label',
+			attributes: {
+				label: 'Name',
+				placeholder: '',
+				requiredText: '*',
+				requiredIndicator: true,
+			},
+			setAttributes: jest.fn(),
+			context: {
+				'jetpack/form-class-name': 'is-style-default',
+				'jetpack/field-required': true,
+				'jetpack/field-share-attributes': false,
+			},
+		} );
+		const requiredInput = wrapper.props.children.props.children[ 1 ];
+
+		expect( requiredInput.props[ 'aria-label' ] ).toBe( 'Required text' );
+	} );
+} );
