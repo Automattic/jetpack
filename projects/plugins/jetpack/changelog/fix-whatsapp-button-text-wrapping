@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+WhatsApp Button block: Wrap long labels so they stay within the content area.
