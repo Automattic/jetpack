@@ -11,6 +11,7 @@ use Automattic\Jetpack\Admin_UI\Admin_Menu;
 use Automattic\Jetpack\Admin_UI\Admin_Shell;
 use Automattic\Jetpack\Assets;
 use Automattic\Jetpack\Connection\Manager as Connection_Manager;
+use Automattic\Jetpack\Current_Plan;
 use Automattic\Jetpack\Feature_Flags\Feature_Flags;
 use Automattic\Jetpack\Modules;
 use Automattic\Jetpack\Redirect;
@@ -525,6 +526,7 @@ class Settings {
 			'customReplyToEnabled'            => Feature_Flags::is_enabled( self::CUSTOM_REPLY_TO_FEATURE_FLAG ),
 			'replyToEmail'                    => $this->get_reply_to_email(),
 			'formRulesEnabled'                => Feature_Flags::is_enabled( self::FORM_RULES_FEATURE_FLAG ),
+			'customEmailFooterSupported'      => Current_Plan::supports( 'custom-newsletter-email-footer' ),
 			'shareInviteEnabled'              => $is_wpcom && Feature_Flags::is_enabled( self::SHARE_INVITE_FEATURE_FLAG ),
 			'isSubscriptionSiteEditSupported' => $is_block_theme,
 			'setupPaymentPlansUrl'            => $setup_payment_plan_url,

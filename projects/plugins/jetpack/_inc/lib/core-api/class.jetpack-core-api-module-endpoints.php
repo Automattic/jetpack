@@ -1087,9 +1087,16 @@ class Jetpack_Core_API_Data extends Jetpack_Core_API_XMLRPC_Consumer_Endpoint {
 						$updated = (string) get_option( $option ) !== (string) $sub_value ? update_option( $option, $sub_value ) : true;
 					break;
 				case 'jetpack_subscriptions_from_name':
+				case 'jetpack_subscriptions_copyright':
 					// If option value was the same, consider it done.
 					$sub_value = sanitize_text_field( $value );
 					$updated   = (string) get_option( $option ) !== (string) $sub_value ? update_option( $option, $sub_value ) : true;
+					break;
+
+				case 'jetpack_subscriptions_mailing_address':
+					// If option value was the same, consider it done.
+					$sub_value = sanitize_textarea_field( $value );
+					$updated   = (string) get_option( $option ) !== $sub_value ? update_option( $option, $sub_value ) : true;
 					break;
 
 				case 'jetpack_subscribe_overlay_rules':
