@@ -538,6 +538,12 @@ class Jetpack_Carousel {
 			 * @param array $localize_strings Array of strings passed to the Jetpack js file.
 			 */
 			$localize_strings = apply_filters( 'jp_carousel_localize_strings', $localize_strings );
+
+			// Checked after the filter, which can change whether add_carousel_skeleton() outputs the login link.
+			if ( empty( $localize_strings['display_comments'] ) || ! empty( $localize_strings['is_logged_in'] ) || empty( $localize_strings['comment_registration'] ) ) {
+				unset( $localize_strings['login_url'] );
+			}
+
 			wp_localize_script( 'jetpack-carousel', 'jetpackCarouselStrings', $localize_strings );
 			wp_enqueue_style(
 				'jetpack-swiper-library',

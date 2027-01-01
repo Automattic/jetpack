@@ -388,6 +388,56 @@ class Jetpack_Carousel_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The login URL reaches the page only when the login link that uses it does.
+	 *
+	 * @dataProvider provide_login_url_cases
+	 *
+	 * @param int  $display_comments      Value of the carousel_display_comments option.
+	 * @param int  $comment_registration  Value of the comment_registration option.
+	 * @param bool $logged_in             Whether the visitor is logged in.
+	 * @param bool $filter_shows_comments Whether a filter turns the comments area on.
+	 * @param bool $expected              Whether the login link and URL are expected.
+	 */
+	#[DataProvider( 'provide_login_url_cases' )]
+	public function test_login_url_is_only_included_with_the_login_link( $display_comments, $comment_registration, $logged_in, $filter_shows_comments, $expected ) {
+		update_option( 'carousel_display_comments', $display_comments );
+		update_option( 'comment_registration', $comment_registration );
+		wp_set_current_user( $logged_in ? self::factory()->user->create() : 0 );
+		if ( $filter_shows_comments ) {
+			add_filter(
+				'jp_carousel_localize_strings',
+				static function ( $strings ) {
+					$strings['display_comments'] = 1;
+					return $strings;
+				}
+			);
+		}
+
+		$strings = $this->get_localized_carousel_strings();
+		ob_start();
+		$this->instance->add_carousel_skeleton();
+		$skeleton = ob_get_clean();
+
+		$this->assertSame( $expected, str_contains( $skeleton, 'jp-carousel-comment-login' ) );
+		$this->assertSame( $expected, str_contains( $strings, '"login_url"' ) );
+	}
+
+	/**
+	 * Data provider for test_login_url_is_only_included_with_the_login_link.
+	 *
+	 * @return array[]
+	 */
+	public static function provide_login_url_cases() {
+		return array(
+			'logged out, login required'          => array( 1, 1, false, false, true ),
+			'logged out, anyone can comment'      => array( 1, 0, false, false, false ),
+			'logged in, login required'           => array( 1, 1, true, false, false ),
+			'comments area off'                   => array( 0, 1, false, false, false ),
+			'comments area turned on by a filter' => array( 0, 1, false, true, true ),
+		);
+	}
+
+	/**
 	 * The skeleton's loading element is only rendered when the comments area is turned on.
 	 */
 	public function test_add_carousel_skeleton_renders_loading_comments_only_when_comments_enabled() {
