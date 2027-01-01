@@ -95,7 +95,7 @@ export interface NewsletterScriptData {
 	replyToEmail?: string;
 	/** The `newsletter-form-rules` feature flag, which shows the "Edit rules" links. */
 	formRulesEnabled?: boolean;
-	/** Whether to show the "Show who shared a post" toggle: WordPress.com Simple, with the feature flag on. */
+	/** Whether to show the "Show who shared a post" toggle: WordPress.com sites with the feature flag on. */
 	shareInviteEnabled?: boolean;
 	isSubscriptionSiteEditSupported: boolean;
 	setupPaymentPlansUrl: string;

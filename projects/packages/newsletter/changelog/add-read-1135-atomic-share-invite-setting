@@ -1,0 +1,4 @@
+Significance: patch
+Type: changed
+
+Settings: Support the "Show who shared a post" toggle on WordPress.com Atomic sites, behind a feature flag that is off by default.

@@ -128,7 +128,7 @@ class Settings {
 			self::SHARE_INVITE_FEATURE_FLAG,
 			array(
 				'default'     => false,
-				'description' => 'Let WordPress.com Simple site owners turn off the invitation to subscribe to whoever shared a post.',
+				'description' => 'Let WordPress.com site owners turn off the invitation to subscribe to whoever shared a post.',
 				'owner'       => 'jetpack-newsletter',
 			)
 		);
@@ -233,11 +233,12 @@ class Settings {
 		// Priority 20 runs after add_script_data(), which replaces the whole `newsletter` key on the Newsletter page.
 		add_filter( 'jetpack_admin_js_script_data', array( __CLASS__, 'add_subscribers_url_script_data' ), 20 );
 
-		if ( self::is_share_invite_supported() ) {
+		$host = new Host();
+
+		// Simple only: elsewhere Jetpack's settings endpoint saves 0, which this registration would turn into false.
+		if ( $host->is_wpcom_simple() ) {
 			add_action( 'rest_api_init', array( __CLASS__, 'register_share_invite_setting' ) );
 		}
-
-		$host = new Host();
 
 		// On wpcom Simple, the Jetpack menu is created at priority 999999 by wpcom-admin-menu.php,
 		// which will call add_wp_admin_submenu() directly. Skip adding the menu here to avoid
@@ -253,12 +254,12 @@ class Settings {
 	}
 
 	/**
-	 * Whether the share invitation can show on this kind of site. Only WordPress.com Simple for now.
+	 * Whether the share invitation can show on this kind of site: WordPress.com only, Simple or Atomic.
 	 *
 	 * @return bool
 	 */
 	private static function is_share_invite_supported() {
-		return ( new Host() )->is_wpcom_simple();
+		return ( new Host() )->is_wpcom_platform();
 	}
 
 	/**
