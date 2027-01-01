@@ -99,8 +99,9 @@ if ( ! function_exists( 'jetpack_rating_meta_get_symbols' ) ) {
 
 		// Output fallback symbols for low fidelity contexts, like AMP,
 		// where CSS is not loaded so the high-fidelity symbols won't be rendered.
+		// Count only complete stars. The accompanying text includes the exact rating.
 		$symbols_lofi = '';
-		for ( $i = 0; $i < $attributes['rating']; $i++ ) {
+		for ( $i = 1; $i <= $attributes['rating']; $i++ ) {
 			$symbols_lofi .= jetpack_rating_meta_get_symbol_low_fidelity();
 		}
 

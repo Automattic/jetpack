@@ -50,7 +50,9 @@ class Rating_Star_Test extends \WP_UnitTestCase {
 	 */
 	public static function provide_ratings() {
 		return array(
-			'half rating'            => array( array( 'rating' => 3.5 ), 5, 4, 'Rating: 3.5 out of 5.' ),
+			'whole rating'           => array( array( 'rating' => 3 ), 5, 3, 'Rating: 3 out of 5.' ),
+			'half rating'            => array( array( 'rating' => 3.5 ), 5, 3, 'Rating: 3.5 out of 5.' ),
+			'half star only'         => array( array( 'rating' => 0.5 ), 5, 0, 'Rating: 0.5 out of 5.' ),
 			'huge maximum'           => array( array( 'maxRating' => 100000000 ), 10, 1, 'Rating: 1 out of 10.' ),
 			'huge rating'            => array( array( 'rating' => 100000000 ), 5, 5, 'Rating: 5 out of 5.' ),
 			'negative values'        => array(
@@ -68,7 +70,7 @@ class Rating_Star_Test extends \WP_UnitTestCase {
 					'maxRating' => '1e9',
 				),
 				10,
-				3,
+				2,
 				'Rating: 2.5 out of 10.',
 			),
 			'float beyond int range' => array( array( 'maxRating' => 1e20 ), 10, 1, 'Rating: 1 out of 10.' ),
