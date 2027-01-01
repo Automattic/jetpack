@@ -4124,6 +4124,10 @@ class Manager {
 	public function jetpack_get_options( $args ) {
 		global $wp_xmlrpc_server;
 
+		if ( ! is_array( $args ) || ! isset( $args[1] ) || ! isset( $args[2] ) ) {
+			return new IXR_Error( 400, __( 'Insufficient arguments passed to this XML-RPC method.', 'jetpack-connection' ) );
+		}
+
 		$wp_xmlrpc_server->escape( $args );
 
 		$username = $args[1];
