@@ -278,6 +278,9 @@ function get_locked_stats_features( $tier ) {
 			if ( ! has_jetpack_stats_advanced_modules() ) {
 				$locked = array_merge( $locked, STATS_ADVANCED_FEATURES );
 			}
+			if ( get_stats_history_window( $tier ) ) {
+				$locked[] = 'full-history';
+			}
 			return $locked;
 		case STATS_TIER_PAID:
 			return STATS_COMMERCIAL_FEATURES;
@@ -286,7 +289,7 @@ function get_locked_stats_features( $tier ) {
 		case STATS_TIER_FREE:
 			return array_merge(
 				STATS_COMMERCIAL_FEATURES,
-				array( 'top-posts', 'referrers', 'countries', 'clicks', 'file-downloads', 'insights', 'tags', 'csv', 'intervals', 'long-date-presets', 'recent-7-days' )
+				array( 'top-posts', 'referrers', 'countries', 'clicks', 'file-downloads', 'insights', 'tags', 'csv', 'intervals', 'long-date-presets', 'recent-7-days', 'full-history' )
 			);
 		default:
 			return array();
@@ -399,9 +402,10 @@ function get_personal_plan_price() {
  * @since 0.13.0
  *
  * @param string $feature Feature key.
+ * @param string $tier    Optional. One of the STATS_TIER_* values, for copy that names the plan's window.
  * @return array{description:string, support_url:string} The copy, generic for a feature without its own.
  */
-function get_stats_feature_copy( $feature ) {
+function get_stats_feature_copy( $feature, $tier = '' ) {
 	$traffic_support = 'https://jetpack.com/support/jetpack-stats/traffic-dashboard/';
 
 	switch ( $feature ) {
@@ -468,6 +472,13 @@ function get_stats_feature_copy( $feature ) {
 		case 'recent-7-days':
 			return array(
 				'description' => __( 'See more than the last 7 days of your stats.', 'jetpack-premium-analytics-pkg' ),
+				'support_url' => '',
+			);
+		case 'full-history':
+			return array(
+				'description' => STATS_TIER_FREE === $tier
+					? __( 'See more than the last 7 days of your stats.', 'jetpack-premium-analytics-pkg' )
+					: __( 'See more than the last 30 days of your stats.', 'jetpack-premium-analytics-pkg' ),
 				'support_url' => '',
 			);
 		case 'long-date-presets':
@@ -578,7 +589,7 @@ function get_stats_plan_gates() {
 
 	$locked_features = array();
 	foreach ( $features as $feature ) {
-		$copy                        = get_stats_feature_copy( $feature );
+		$copy                        = get_stats_feature_copy( $feature, $tier );
 		$copy['support_url']         = localize_stats_support_url( $copy['support_url'] );
 		$locked_features[ $feature ] = $copy + array( 'upgrade_url' => get_stats_upgrade_url( $feature, $tier, 'jetpack-premium-analytics-locked-feature' ) );
 	}

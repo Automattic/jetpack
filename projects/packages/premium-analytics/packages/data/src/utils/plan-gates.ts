@@ -23,7 +23,8 @@ export type StatsFeatureKey =
 	| 'csv'
 	| 'intervals'
 	| 'long-date-presets'
-	| 'recent-7-days';
+	| 'recent-7-days'
+	| 'full-history';
 
 /**
  * A locked feature as the server publishes it: `description` wraps in `<link>` the words `support_url` explains,
