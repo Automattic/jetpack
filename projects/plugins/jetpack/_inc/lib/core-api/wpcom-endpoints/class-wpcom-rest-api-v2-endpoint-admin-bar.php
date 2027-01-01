@@ -164,12 +164,15 @@ class WPCOM_REST_API_V2_Endpoint_Admin_Bar extends WP_REST_Controller {
 			}
 
 			$current = $node;
-			while ( ! empty( $current->parent ) && isset( $nodes[ $current->parent ] ) ) {
+			// Plugins can register nodes whose parents form a cycle, so avoid an infinite loop by tracking previous parents.
+			$visited = array();
+			while ( ! empty( $current->parent ) && isset( $nodes[ $current->parent ] ) && ! isset( $visited[ $current->parent ] ) ) {
 				if ( in_array( $current->parent, $allowed_ids, true ) ) {
 					$allowed[ $id ] = $node;
 					break;
 				}
-				$current = $nodes[ $current->parent ];
+				$visited[ $current->parent ] = true;
+				$current                     = $nodes[ $current->parent ];
 			}
 		}
 
