@@ -215,21 +215,18 @@ function jetpack_mark_if_post_answers_blogging_prompt( $post_id, $post, $update,
 		return;
 	}
 
-	$scanner = \Automattic\Block_Scanner::create( $post->post_content );
-	if ( ! $scanner ) {
-		return;
-	}
+	$processor = new WP_Block_Processor( $post->post_content );
 
 	$prompt_id          = null;
 	$total_blocks       = 0;
 	$found_prompt_block = false;
 
-	while ( $scanner->next_delimiter() ) {
-		if ( $scanner->opens_block() ) {
+	while ( $processor->next_delimiter() ) {
+		if ( $processor->opens_block() ) {
 			++$total_blocks;
 
-			if ( ! $found_prompt_block && $scanner->is_block_type( 'jetpack/blogging-prompt' ) ) {
-				$attributes = $scanner->allocate_and_return_parsed_attributes();
+			if ( ! $found_prompt_block && $processor->is_block_type( 'jetpack/blogging-prompt' ) ) {
+				$attributes = $processor->allocate_and_return_parsed_attributes();
 				if ( $attributes && isset( $attributes['promptId'] ) ) {
 					$prompt_id = absint( $attributes['promptId'] );
 				}

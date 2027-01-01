@@ -7,9 +7,9 @@
 
 namespace Automattic\Jetpack\Post_Media;
 
-use Automattic\Block_Scanner;
 use Automattic\Jetpack\Image_CDN\Image_CDN_Core;
 use Automattic\Jetpack\SEO\Content_Gate;
+use WP_Block_Processor;
 
 /**
  * Useful for finding an image to display alongside/in representation of a specific post.
@@ -455,6 +455,7 @@ class Images {
 	 * @since jetpack-6.9.0
 	 * @since jetpack-14.8 Updated to use Block_Delimiter for improved performance.
 	 * @since jetpack-14.9 Updated to use Block_Scanner for improved performance.
+	 * @since $$next-version$$ Updated to use WP_Block_Processor.
 	 *
 	 * @param mixed $html_or_id The HTML string to parse for images, or a post id.
 	 * @param int   $width      Minimum Image width.
@@ -469,13 +470,10 @@ class Images {
 			return $images;
 		}
 
-		$scanner = Block_Scanner::create( $html_info['html'] );
-		if ( ! $scanner ) {
-			return $images;
-		}
+		$processor = new WP_Block_Processor( $html_info['html'] );
 
 		/*
-		 * Use Block_Scanner to parse our post content HTML,
+		 * Use WP_Block_Processor to parse our post content HTML,
 		 * and find all the block delimiters for supported blocks,
 		 * whether they're parent or nested blocks.
 		 */
@@ -488,20 +486,20 @@ class Images {
 			'jetpack/story',
 		);
 
-		while ( $scanner->next_delimiter() ) {
-			$type = $scanner->get_delimiter_type();
+		while ( $processor->next_delimiter() ) {
+			$type = $processor->get_delimiter_type();
 			// Only process opening delimiters for supported block types.
-			if ( Block_Scanner::OPENER !== $type ) {
+			if ( WP_Block_Processor::OPENER !== $type ) {
 				continue;
 			}
 
-			$block_type         = $scanner->get_block_type();
+			$block_type         = (string) $processor->get_block_type();
 			$is_supported_block = in_array( $block_type, $supported_blocks, true );
 			if ( ! $is_supported_block ) {
 				continue;
 			}
 
-			$attributes   = $scanner->allocate_and_return_parsed_attributes() ?? array();
+			$attributes   = $processor->allocate_and_return_parsed_attributes() ?? array();
 			$block_images = self::get_images_from_block_attributes( $block_type, $attributes, $html_info, $width, $height );
 
 			if ( ! empty( $block_images ) ) {
