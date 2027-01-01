@@ -68,6 +68,16 @@ class Proposals_Preview {
 
 		self::$proposal = $proposal;
 		self::start_preview();
+
+		/**
+		 * Fires when a person opens the preview of a proposal they can review.
+		 *
+		 * @since $$next-version$$
+		 *
+		 * @param array $proposal The proposal.
+		 * @param bool  $rendered Whether the proposed changes are shown. They are not for a closed or outdated proposal.
+		 */
+		do_action( 'jetpack_proposals_previewed', $proposal, (bool) self::$handlers );
 		add_action( 'wp_body_open', array( __CLASS__, 'render_bar' ), 1 );
 		add_action( 'wp_footer', array( __CLASS__, 'render_bar_fallback' ), 999 );
 	}
