@@ -175,6 +175,9 @@ jobs:
       PROJECT_NAME: '${{ matrix.project }} WP ${{ matrix.wpVersion }}'
       # Set by e2e-matrix.js, for the admin shell suite only.
       ADMIN_SHELL_BROWSERS: ${{ matrix.browsers }}
+      # Skips the tunnel, and the tests target localhost.
+      # Not `tunnel == false`: an entry without the key would match that too.
+      NO_TUNNEL: ${{ case( matrix.noTunnel == true, '1', '' ) }}
     strategy:
       fail-fast: false
       matrix:
@@ -205,7 +208,7 @@ jobs:
           pnpm-save-cache: false
 
       - name: Install cloudflared
-        if: env.USE_CLOUDFLARE_TUNNEL
+        if: env.USE_CLOUDFLARE_TUNNEL && ! env.NO_TUNNEL
         run: |
           curl -L --output cloudflared.deb https://github.com/cloudflare/cloudflared/releases/download/2026.11.2/cloudflared-linux-amd64.deb
           echo "420c785222100e1e6bf9f692aca24ce0971d7918f642c52cf8ad8b6af5b41d2d  cloudflared.deb" | sha256sum -c
@@ -258,8 +261,6 @@ jobs:
           PROJECT_NAME: ${{ matrix.project }} WP ${{ matrix.wpVersion }}
           HOST_CWD: ${{ github.workspace }}
           WP_VERSION: ${{ matrix.wpVersion }}
-          # Not `tunnel == false`: an entry without the key would match that too.
-          NO_TUNNEL: ${{ case( matrix.noTunnel == true, '1', '' ) }}
         run: |
           echo "::group::Decrypt config"
           pnpm run config:decrypt
@@ -285,8 +286,6 @@ jobs:
         env:
           JSON_ARGS: ${{ toJSON(matrix.testArgs) }}
           TEST_SCRIPT: ${{ matrix.testScript || 'test:run' }}
-          # Same as in the set-up step: without a tunnel, the tests target localhost.
-          NO_TUNNEL: ${{ case( matrix.noTunnel == true, '1', '' ) }}
           # Set by e2e-matrix.js on pull requests that don't change the admin shell or a dashboard it switches to.
           ADMIN_SHELL_SMOKE: ${{ case( matrix.smoke == true, '1', '' ) }}
         run: |

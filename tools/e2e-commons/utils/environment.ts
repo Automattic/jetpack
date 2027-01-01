@@ -59,7 +59,7 @@ export function getDotComCredentials(): Credentials {
 
 /**
  * There are three ways to set the target site url:
- * 1. Write it in 'temp.tunnels' file
+ * 1. Run `tunnel:up`, which writes it to the 'localtunnel-url' file, or 'cloudflared-url' with USE_CLOUDFLARE_TUNNEL, in 'dirs.temp'
  * 2. Set NO_TUNNEL to use the local Docker site at localhost:8889. This overrides any value written in file
  * 3. Configure a test site in local config and use a TEST_SITE env variable with the config property name. This overrides both of the above
  * If none of the above is valid we throw an error
