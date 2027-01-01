@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Latest Instagram Posts Block: Return a 403 error instead of a 500 when the Instagram connection is no longer available.
