@@ -1,0 +1,21 @@
+[
+	{
+		"clientId": "_clientId_0",
+		"name": "jetpack/contact-info",
+		"isValid": true,
+		"attributes": {},
+		"innerBlocks": [
+			{
+				"clientId": "_clientId_0",
+				"name": "jetpack/phone",
+				"isValid": true,
+				"attributes": {
+					"phone": "+1 (555) 010-0100 ext. 22"
+				},
+				"innerBlocks": [],
+				"originalContent": "<div class=\"wp-block-jetpack-phone\"><a href=\"tel:+1555010010022\">+1 (555) 010-0100 ext. 22</a></div>"
+			}
+		],
+		"originalContent": "<div class=\"wp-block-jetpack-contact-info\"></div>"
+	}
+]
