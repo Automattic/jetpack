@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Settings REST route: Report whether Jetpack's SEO output is paused, and which SEO plugin manages it instead.

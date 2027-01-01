@@ -1035,6 +1035,8 @@ class Dashboard_Data {
 			// Settings tab replays that composition to preview it.
 			'title_separator'            => self::get_default_title_separator(),
 			'title_formats_editable'     => $title_formats_editable,
+			// The dashboard reads this from its script data; REST clients have only this route to learn why SEO is off.
+			'output'                     => self::get_output_data(),
 			'default_share_image'        => Share_Image::image( (int) get_option( Share_Image::OPTION, 0 ) ),
 			'share_image_preview'        => self::get_site_fallback_image(),
 			'front_page_description'     => (string) $front_page_desc,
