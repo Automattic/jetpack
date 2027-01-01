@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Critical CSS: Keep automatic generation off when you turn it off after upgrading.
