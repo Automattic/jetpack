@@ -72,7 +72,8 @@ class Password_Strength_Meter {
 	 */
 	public function validate_password_ajax(): void {
 		// phpcs:disable WordPress.Security.NonceVerification
-		if ( ! isset( $_POST['password'] ) ) {
+		// An array (password[]=x) would reach the string-typed get_validation_state() and throw a TypeError.
+		if ( ! isset( $_POST['password'] ) || ! is_string( $_POST['password'] ) ) {
 			$this->send_json_error( __( 'No password provided.', 'jetpack-account-protection' ) );
 			return;
 		}

@@ -556,6 +556,10 @@ class Brute_Force_Protection {
 		if ( isset( $_COOKIE['jpp_math_pass'] ) ) {
 
 			$transient = $this->get_transient( 'jpp_math_pass_' . sanitize_key( $_COOKIE['jpp_math_pass'] ) );
+			// Without a persistent object cache the stored count reads back from the database as a numeric string.
+			if ( is_string( $transient ) && ctype_digit( $transient ) ) {
+				$transient = (int) $transient;
+			}
 			if ( is_int( $transient ) ) {
 				--$transient;
 			}
