@@ -1408,7 +1408,7 @@ class Jetpack_Core_Json_Api_Endpoints {
 	 *
 	 * @return string|WP_Error A raw URL if the connection URL could be built; error message otherwise.
 	 */
-	public static function build_connect_url( $request = array() ) {
+	public static function build_connect_url( $request ) {
 		$from     = $request['from'] ?? false;
 		$redirect = $request['redirect'] ?? false;
 

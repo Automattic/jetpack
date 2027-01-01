@@ -23,8 +23,6 @@ class Term_Relationships extends Module {
 	 * Max terms to return in one single query
 	 *
 	 * @access public
-	 *
-	 * @const int
 	 */
 	const QUERY_LIMIT = 1000;
 
@@ -32,8 +30,6 @@ class Term_Relationships extends Module {
 	 * Max value for a signed INT in MySQL - https://dev.mysql.com/doc/refman/8.0/en/integer-types.html
 	 *
 	 * @access public
-	 *
-	 * @const int
 	 */
 	const MAX_INT = 2147483647;
 

@@ -69,7 +69,7 @@ class Launchpad_Task_Lists {
 	 *
 	 * @return bool True if successfully registered, false if not.
 	 */
-	public function register_task_list( $task_list = array() ) {
+	public function register_task_list( $task_list ) {
 		if ( self::validate_task_list( $task_list ) !== null ) {
 			return false;
 		}
@@ -90,7 +90,7 @@ class Launchpad_Task_Lists {
 	 *
 	 * @return bool True if successful, false if not.
 	 */
-	public function register_task( $task = array() ) {
+	public function register_task( $task ) {
 		if ( ! static::validate_task( $task ) ) {
 			return false;
 		}
