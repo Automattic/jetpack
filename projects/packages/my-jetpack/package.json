@@ -89,7 +89,7 @@
 	"devDependencies": {
 		"@automattic/jetpack-webpack-config": "workspace:*",
 		"@automattic/jetpack-wp-build-polyfills": "workspace:*",
-		"@babel/core": "7.29.16",
+		"@babel/core": "7.29.21",
 		"@storybook/addon-docs": "10.6.3",
 		"@storybook/react": "10.6.3",
 		"@testing-library/dom": "10.4.2",

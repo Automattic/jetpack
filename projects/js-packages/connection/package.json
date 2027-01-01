@@ -57,7 +57,7 @@
 	},
 	"devDependencies": {
 		"@automattic/jetpack-base-styles": "workspace:*",
-		"@babel/core": "7.29.16",
+		"@babel/core": "7.29.21",
 		"@jest/globals": "30.5.2",
 		"@testing-library/dom": "10.4.2",
 		"@testing-library/react": "16.3.3",

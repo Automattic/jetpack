@@ -56,7 +56,7 @@
 	},
 	"dependencies": {
 		"@automattic/babel-plugin-replace-textdomain": "workspace:*",
-		"@babel/core": "7.29.16",
+		"@babel/core": "7.29.21",
 		"@wordpress/views": "~3.2.0"
 	}
 }
