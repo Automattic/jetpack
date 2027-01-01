@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Business Hours block: avoid mutating day hours in place when adding a new interval so Undo works and default block attributes are not modified.

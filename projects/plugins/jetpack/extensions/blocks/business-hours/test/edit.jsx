@@ -140,7 +140,8 @@ describe( 'Business Hours', () => {
 			name: day,
 			hours: [],
 		} ) );
-		propsSelectedSingleDay.attributes.days[ 0 ].hours = [ { opening: '09:00', closing: '17:00' } ];
+		const initialHours = [ { opening: '09:00', closing: '17:00' } ];
+		propsSelectedSingleDay.attributes.days[ 0 ].hours = initialHours;
 
 		const { rerender } = render( <BusinessHours { ...propsSelectedSingleDay } /> );
 
@@ -153,6 +154,7 @@ describe( 'Business Hours', () => {
 			{ opening: '09:00', closing: '17:00' },
 			{ opening: '', closing: '' },
 		];
+		expect( initialHours ).toEqual( [ { opening: '09:00', closing: '17:00' } ] );
 		expect( setAttributes.mock.calls[ 0 ][ 0 ].days[ 0 ] ).toEqual( {
 			hours: newHours,
 			name: 'Sun',
