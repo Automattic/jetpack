@@ -16,6 +16,8 @@ return make_phan_config(
 		'+stubs'             => array( 'wpcom' ),
 		'exclude_file_regex' => array(
 			'build/',
+			// A test stand-in for the wp_html_to_markdown() of the html-to-md library.
+			'tests/php/socialspec/fixtures/',
 		),
 		'exclude_file_list'  => array(
 			// Testing mock that overrides the wpcom stubs.
