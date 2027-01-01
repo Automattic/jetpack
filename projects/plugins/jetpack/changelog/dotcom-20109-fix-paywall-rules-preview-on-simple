@@ -1,0 +1,5 @@
+Significance: patch
+Type: bugfix
+Comment: Newsletter: Register the paywall rules routes before the feature flag is known, so rule previews load in the editor on WordPress.com. The feature has not been released.
+
+

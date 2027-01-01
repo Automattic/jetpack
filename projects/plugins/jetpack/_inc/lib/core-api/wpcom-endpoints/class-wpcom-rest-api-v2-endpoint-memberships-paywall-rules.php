@@ -32,9 +32,6 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules extends WP_REST_Contr
 	 */
 	public function register_routes() {
 		require_once JETPACK__PLUGIN_DIR . 'modules/memberships/class-jetpack-memberships-paywall-rules-settings.php';
-		if ( ! Jetpack_Memberships_Paywall_Rules::is_enabled() ) {
-			return;
-		}
 
 		register_rest_route(
 			$this->namespace,
@@ -44,11 +41,13 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules extends WP_REST_Contr
 					'methods'             => WP_REST_Server::READABLE,
 					'callback'            => array( $this, 'get_rules' ),
 					'permission_callback' => array( $this, 'can_manage' ),
+					'show_in_index'       => false,
 				),
 				array(
 					'methods'             => 'PUT',
 					'callback'            => array( $this, 'update_rules' ),
 					'permission_callback' => array( $this, 'can_manage' ),
+					'show_in_index'       => false,
 					'args'                => array(
 						'revision' => array(
 							'type'        => 'string',
@@ -90,7 +89,7 @@ class WPCOM_REST_API_V2_Endpoint_Memberships_Paywall_Rules extends WP_REST_Contr
 	 * @return bool
 	 */
 	public function can_manage() {
-		return current_user_can( 'manage_options' );
+		return Jetpack_Memberships_Paywall_Rules::is_enabled() && current_user_can( 'manage_options' );
 	}
 
 	/**
