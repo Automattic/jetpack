@@ -3022,7 +3022,7 @@ class Manager {
 	 * @since 1.7.0
 	 * @since-jetpack 7.2.0
 	 *
-	 * @return string Assumed site creation date and time.
+	 * @return string|null Assumed site creation date and time, or null if there are no administrators or posts.
 	 */
 	public function get_assumed_site_creation_date() {
 		$cached_date = get_transient( 'jetpack_assumed_site_creation_date' );
@@ -3044,7 +3044,7 @@ class Manager {
 				'number'  => 1,
 			)
 		);
-		$earliest_registration_date = $earliest_registered_users[0]->user_registered;
+		$earliest_registration_date = $earliest_registered_users[0]->user_registered ?? null;
 
 		$earliest_posts = get_posts(
 			array(
@@ -3060,10 +3060,11 @@ class Manager {
 		if ( $earliest_posts ) {
 			$earliest_post_date = $earliest_posts[0]->post_date;
 		} else {
-			$earliest_post_date = PHP_INT_MAX;
+			$earliest_post_date = $earliest_registration_date;
 		}
 
-		$assumed_date = min( $earliest_registration_date, $earliest_post_date );
+		// Likewise, if there are no administrators, we'll count only on the post date.
+		$assumed_date = min( $earliest_registration_date ?? $earliest_post_date, $earliest_post_date );
 		set_transient( 'jetpack_assumed_site_creation_date', $assumed_date );
 
 		return $assumed_date;
