@@ -371,6 +371,9 @@ interface MetricTabsChartProps {
 	 */
 	cutoffDate?: Date;
 
+	/** Drawn in the shaded area before `cutoffDate`. */
+	cutoffLabel?: ReactNode;
+
 	/**
 	 * A click on the plot, or Enter on the keyboard-selected point, carrying the
 	 * bucket under it. Omit to leave the chart non-interactive.
@@ -469,6 +472,7 @@ type MetricChartProps = Pick<
 	| 'chartTitle'
 	| 'tickResolution'
 	| 'cutoffDate'
+	| 'cutoffLabel'
 	| 'onDatumClick'
 	| 'empty'
 	| 'previousPeriodShown'
@@ -500,6 +504,7 @@ function MetricChart( {
 	chartTitle,
 	tickResolution,
 	cutoffDate,
+	cutoffLabel,
 	onDatumClick,
 	baseline,
 	comparisonLabel,
@@ -702,6 +707,7 @@ function MetricChart( {
 			comparisonLabel={ comparisonLabel }
 			tickResolution={ tickResolution }
 			cutoffDate={ cutoffDate }
+			cutoffLabel={ cutoffLabel }
 			tooltipExtras={ tooltipExtras }
 			previousPeriodShown={ previousPeriodShown }
 			onPreviousPeriodShownChange={ onPreviousPeriodShownChange }
@@ -722,6 +728,7 @@ function MetricChart( {
 			comparisonLabel={ comparisonLabel }
 			tickResolution={ tickResolution }
 			cutoffDate={ cutoffDate }
+			cutoffLabel={ cutoffLabel }
 			tooltipExtras={ tooltipExtras }
 			baseline={ baseline }
 			compactWhenShort
@@ -852,6 +859,7 @@ export function MetricTabsChart( {
 	chartTitle,
 	tickResolution,
 	cutoffDate,
+	cutoffLabel,
 	onDatumClick,
 	tooltipMetrics = 'active',
 	baseline,
@@ -973,6 +981,7 @@ export function MetricTabsChart( {
 						chartTitle={ chartTitle }
 						tickResolution={ tickResolution }
 						cutoffDate={ cutoffDate }
+						cutoffLabel={ cutoffLabel }
 						onDatumClick={ onDatumClick }
 						comparisonLabel={ comparisonLabel }
 						empty={ empty }
@@ -1060,6 +1069,7 @@ export function MetricTabsChart( {
 							chartTitle={ chartTitle }
 							tickResolution={ tickResolution }
 							cutoffDate={ cutoffDate }
+							cutoffLabel={ cutoffLabel }
 							onDatumClick={ onDatumClick }
 							comparisonLabel={ comparisonLabel }
 							empty={ empty }
@@ -1131,6 +1141,7 @@ export function MetricTabsChart( {
 						chartTitle={ chartTitle }
 						tickResolution={ tickResolution }
 						cutoffDate={ cutoffDate }
+						cutoffLabel={ cutoffLabel }
 						onDatumClick={ onDatumClick }
 						comparisonLabel={ comparisonLabel }
 						empty={ empty }

@@ -445,6 +445,11 @@ CutoffDate.args = {
 	...Default.args,
 	data: thirtyDayWindow,
 	cutoffDate: new Date( 2026, 10, 20 ),
+	cutoffLabel: (
+		<>
+			Your plan includes data from November 20. <a href="#upgrade">Upgrade</a>
+		</>
+	),
 };
 CutoffDate.argTypes = {
 	seriesCount: { table: { disable: true } },
@@ -453,7 +458,7 @@ CutoffDate.parameters = {
 	docs: {
 		description: {
 			story:
-				'`cutoffDate` shades the plot before a date and draws a line at it, for a range that reaches back past the data a site keeps.',
+				'`cutoffDate` shades the plot before a date and draws a line at it, for a range that reaches back past the data a site keeps. `cutoffLabel` goes in the middle of the shade.',
 		},
 	},
 };

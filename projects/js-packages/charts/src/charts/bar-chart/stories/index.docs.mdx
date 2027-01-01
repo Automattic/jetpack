@@ -407,7 +407,7 @@ Set a point's `value` to `null` when its bucket has no reading, such as the days
 
 ### Cutoff Date
 
-Set `cutoffDate` when the range reaches back past the data a site keeps, such as a plan that holds the last 30 days. The plot is shaded before the date and a dashed line marks it. The line falls inside the bucket the date cuts, as far along it as the date is, and on a bucket's first day it sits in the gap before the bar. A date on or before the first bucket draws nothing, a date after the last bucket shades the whole plot with no line, and a horizontal bar chart ignores it. The shade and the line pass pointer events through, so tooltips still open over them.
+Set `cutoffDate` when the range reaches back past the data a site keeps, such as a plan that holds the last 30 days. The plot is shaded before the date and a dashed line marks it. The line falls inside the bucket the date cuts, as far along it as the date is, and on a bucket's first day it sits in the gap before the bar. A date on or before the first bucket draws nothing, a date after the last bucket shades the whole plot with no line, and a horizontal bar chart ignores it. The shade and the line pass pointer events through, so tooltips still open over them. `cutoffLabel` goes in the middle of the shaded area, such as a line of copy with an upgrade link; its links and buttons take pointer events, and it is left out when the shade is narrower than 120px.
 
 <Canvas of={ BarChartStories.CutoffDate } />
 

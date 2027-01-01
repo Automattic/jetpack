@@ -141,6 +141,7 @@ const BarChartInternal: FC< BarChartProps > = props => {
 		defaultHiddenSeries,
 		emphasizedSeries,
 		cutoffDate,
+		cutoffLabel,
 		animation,
 		children,
 		gap = 'md',
@@ -920,6 +921,7 @@ const BarChartInternal: FC< BarChartProps > = props => {
 											yAccessor={ chartOptions.accessors.yAccessor }
 										/>
 										{ cutoff && <DateCutoff date={ cutoff } layer="line" /> }
+										{ cutoff && <DateCutoff date={ cutoff } layer="label" label={ cutoffLabel } /> }
 										{ /* Do not reorder: for one key the last showTooltip wins, so this must run after the primary series. */ }
 										{ ( withTooltips || onPointerDown || onPointerUp ) && (
 											<BandTooltip

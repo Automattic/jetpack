@@ -94,6 +94,7 @@ export {
 	InternalLink,
 	useStatsUpgradeLinkProps,
 	getHistoryLockStart,
+	HistoryCutoffLabel,
 	PostTitleLink,
 	POST_URL_SEARCH_PARAM,
 	type PostTitleLinkProps,

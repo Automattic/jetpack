@@ -781,6 +781,12 @@ export interface DateCutoffProps {
 	 * the bucket the date cuts, as far along it as the date is. Horizontal bar charts ignore it.
 	 */
 	cutoffDate?: Date;
+
+	/**
+	 * Drawn in the middle of the shaded area, such as a line of copy with an upgrade link. Its links
+	 * and buttons take pointer events; the rest passes them through. Left out when the shade is too narrow.
+	 */
+	cutoffLabel?: ReactNode;
 }
 
 export interface SeriesEmphasisProps {

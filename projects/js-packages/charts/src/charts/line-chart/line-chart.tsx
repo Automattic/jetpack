@@ -276,6 +276,7 @@ const LineChartInternal = forwardRef< ChartInstanceRef, LineChartProps >(
 			gap = 'md',
 			compactWhenShort = false,
 			cutoffDate,
+			cutoffLabel,
 		},
 		ref
 	) => {
@@ -837,6 +838,9 @@ const LineChartInternal = forwardRef< ChartInstanceRef, LineChartProps >(
 											</ZoomClip>
 
 											{ cutoff && <DateCutoff date={ cutoff } layer="line" /> }
+											{ cutoff && (
+												<DateCutoff date={ cutoff } layer="label" label={ cutoffLabel } />
+											) }
 
 											{ withTooltips && (
 												<XYChartTooltip
