@@ -1,6 +1,6 @@
 import { BlockControls, InspectorControls, RichText, useBlockProps } from '@wordpress/block-editor';
 import { useDispatch } from '@wordpress/data';
-import { useEffect, useCallback } from '@wordpress/element';
+import { useEffect, useCallback, useRef } from '@wordpress/element';
 import clsx from 'clsx';
 import { countryCodes } from '../shared/countrycodes.js';
 import WhatsAppButtonConfiguration from './configuration';
@@ -11,9 +11,14 @@ export default function WhatsAppButtonEdit( { attributes, setAttributes, classNa
 	const blockProps = useBlockProps( {
 		className: clsx( className, colorClass && `is-color-${ colorClass }` ),
 	} );
-	const { selectBlock } = useDispatch( 'core/block-editor' );
+	const { selectBlock, __unstableMarkNextChangeAsNotPersistent } =
+		useDispatch( 'core/block-editor' );
+	const hasSetDefaultCountryCode = useRef( false );
 
 	const getCountryCode = useCallback( async () => {
+		// The default country code is not a user edit, so keep it out of the undo history.
+		// Otherwise Undo clears it, the effect below sets it again, and the block can never be undone.
+		__unstableMarkNextChangeAsNotPersistent?.();
 		setAttributes( { countryCode: '1' } );
 
 		const geoFetch = await fetch( 'https://public-api.wordpress.com/geo/' )
@@ -33,14 +38,16 @@ export default function WhatsAppButtonEdit( { attributes, setAttributes, classNa
 
 			countryCodes.forEach( item => {
 				if ( item.code === geo.country_short ) {
+					__unstableMarkNextChangeAsNotPersistent?.();
 					setAttributes( { countryCode: item.value } );
 				}
 			} );
 		}
-	}, [ setAttributes ] );
+	}, [ setAttributes, __unstableMarkNextChangeAsNotPersistent ] );
 
 	useEffect( () => {
-		if ( undefined === countryCode ) {
+		if ( undefined === countryCode && ! hasSetDefaultCountryCode.current ) {
+			hasSetDefaultCountryCode.current = true;
 			getCountryCode();
 			selectBlock( clientId );
 		}
