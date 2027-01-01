@@ -49,7 +49,7 @@ class Contact_Form_Shortcode {
 	 *
 	 * @var array
 	 */
-	public $fields;
+	public $fields = array();
 
 	/**
 	 * The HTML of the parsed inner "child" shortcodes".  Null for selfclosing shortcodes.
