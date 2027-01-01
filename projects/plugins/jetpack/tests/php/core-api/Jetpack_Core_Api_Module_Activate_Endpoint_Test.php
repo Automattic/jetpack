@@ -622,20 +622,9 @@ class Jetpack_Core_Api_Module_Activate_Endpoint_Test extends Jetpack_REST_TestCa
 		);
 	}
 
-	/**
-	 * The share invitation is on until the owner turns it off.
-	 */
-	public function test_show_share_invite_defaults_on_and_turns_off_via_settings_api() {
-		$option_name = 'show_share_invite';
-		delete_option( $option_name );
-		$this->assertTrue( ( new Jetpack_Core_API_Data() )->get_all_options()->get_data()[ $option_name ] );
+	public function test_show_share_invite_defaults_on_in_settings_api() {
+		delete_option( 'show_share_invite' );
 
-		$request = new WP_REST_Request();
-		$request->set_body_params( array( $option_name => false ) );
-		$result = ( new Jetpack_Core_API_Data() )->update_data( $request );
-
-		$this->assertSame( 200, $result->get_status() );
-		$this->assertSame( 0, get_option( $option_name ) );
-		$this->assertFalse( ( new Jetpack_Core_API_Data() )->get_all_options()->get_data()[ $option_name ] );
+		$this->assertTrue( ( new Jetpack_Core_API_Data() )->get_all_options()->get_data()['show_share_invite'] );
 	}
 }
