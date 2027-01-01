@@ -1628,6 +1628,22 @@ $rail-row-min-height: 40px;
 	justify-content: center;
 }
 
+.finish-upsell {
+	inline-size: 100%;
+	border-block-start: var(--wpds-border-width-xs) solid var(--wpds-color-stroke-surface-neutral);
+	padding-block-start: var(--wpds-dimension-padding-xl);
+	text-align: start;
+}
+
+.finish-upsell__description {
+	color: var(--wpds-color-foreground-content-neutral-weak);
+}
+
+// Room to tap: the words alone are 20px tall.
+.finish-upsell__link {
+	padding-block: var(--wpds-dimension-padding-sm);
+}
+
 @keyframes finish-mark-scale {
 
 	from {

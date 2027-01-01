@@ -125,6 +125,7 @@ const openUpgradeScreen = async ( start: string, links: string[], referrer: stri
 
 const allowedReferrer = 'http://localhost/wp-admin/';
 const foreignReferrer = 'https://example.com/';
+const onboardingReferrer = 'http://localhost/wp-admin/admin.php?page=my-jetpack&step=onboarding';
 
 describe( 'useGoBack', () => {
 	// Going back pops the upgrade screen (no added entry); falling back to Features pushes one.
@@ -156,39 +157,72 @@ describe( 'useGoBack', () => {
 			'/features',
 			1,
 		],
+		[ 'onboarding', '/outside', [ 'Upgrade (hash link)' ], onboardingReferrer, '/features', 1 ],
+		[
+			'a tab after onboarding, without the Navigation API',
+			'/overview',
+			[ 'Upgrade' ],
+			onboardingReferrer,
+			'/overview',
+			1,
+			false,
+		],
 	] )(
 		'goes back correctly from %s',
-		async ( _from, start, links, referrer, expected, addedHistoryEntries ) => {
-			const { user, backLink } = await openUpgradeScreen( start, links, referrer );
-			const historyLength = window.history.length;
+		async (
+			_from,
+			start,
+			links,
+			referrer,
+			expected,
+			addedHistoryEntries,
+			hasNavigationApi = true
+		) => {
+			const value = hasNavigationApi ? fakeNavigation : undefined;
+			Object.defineProperty( window, 'navigation', { value, configurable: true } );
+			try {
+				const { user, backLink } = await openUpgradeScreen( start, links, referrer );
+				const historyLength = window.history.length;
 
+				await user.click( backLink );
+
+				await waitFor( () =>
+					expect( screen.getByTestId( 'location' ) ).toHaveTextContent( expected )
+				);
+				expect( window.history ).toHaveLength( historyLength + addedHistoryEntries );
+			} finally {
+				Object.defineProperty( window, 'navigation', {
+					value: fakeNavigation,
+					configurable: true,
+				} );
+			}
+		}
+	);
+
+	it.each( [
+		[ 'the fallback', 'an unknown page', '', '/features' ],
+		[ 'that tab', 'onboarding', onboardingReferrer, '/overview' ],
+	] )(
+		'goes to %s when the tab is ahead in history, from %s',
+		async ( _to, _from, referrer, expected ) => {
+			window.history.pushState( null, '', '#/outside' );
+			const { user } = await openUpgradeScreen( '/add-videopress', [], referrer );
+			await user.click( screen.getByRole( 'link', { name: 'Overview' } ) );
+			await waitFor( () =>
+				expect( screen.getByTestId( 'location' ) ).toHaveTextContent( '/overview' )
+			);
+
+			window.history.back();
+			const backLink = await screen.findByRole( 'link', { name: 'My Jetpack' } );
+			const historyLength = window.history.length;
 			await user.click( backLink );
 
 			await waitFor( () =>
 				expect( screen.getByTestId( 'location' ) ).toHaveTextContent( expected )
 			);
-			expect( window.history ).toHaveLength( historyLength + addedHistoryEntries );
+			expect( window.history ).toHaveLength( historyLength );
 		}
 	);
-
-	it( 'goes to the fallback when the tab is ahead in history', async () => {
-		window.history.pushState( null, '', '#/outside' );
-		const { user } = await openUpgradeScreen( '/add-videopress', [], '' );
-		await user.click( screen.getByRole( 'link', { name: 'Overview' } ) );
-		await waitFor( () =>
-			expect( screen.getByTestId( 'location' ) ).toHaveTextContent( '/overview' )
-		);
-
-		window.history.back();
-		const backLink = await screen.findByRole( 'link', { name: 'My Jetpack' } );
-		const historyLength = window.history.length;
-		await user.click( backLink );
-
-		await waitFor( () =>
-			expect( screen.getByTestId( 'location' ) ).toHaveTextContent( '/features' )
-		);
-		expect( window.history ).toHaveLength( historyLength );
-	} );
 
 	it( 'goes to the fallback when a new entry has replaced the tab', async () => {
 		window.history.pushState( null, '', '#/outside' );
