@@ -304,6 +304,21 @@ class WPCOM_JSON_API_Get_Post_v1_1_Endpoint_Test extends WP_UnitTestCase { // ph
 	}
 
 	/**
+	 * The v1 endpoint returns the post when `fields` omits `type`.
+	 *
+	 * @group json-api
+	 */
+	#[Group( 'json-api' )]
+	public function test_v1_fields_without_type_returns_the_post() {
+		$post_id                      = $this->create_post();
+		WPCOM_JSON_API::init()->query = array( 'fields' => 'ID,title' );
+
+		$response = $this->find_endpoint( 'WPCOM_JSON_API_Get_Post_Endpoint', '1' )->callback( '', self::$blog_id, $post_id );
+
+		$this->assertIsArray( $response );
+	}
+
+	/**
 	 * An array `fields` (from `fields[]=ID`) is ignored instead of causing a fatal error.
 	 *
 	 * @dataProvider provide_get_post_endpoints
