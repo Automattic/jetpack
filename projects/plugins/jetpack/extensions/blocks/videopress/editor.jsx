@@ -299,6 +299,13 @@ const addVideoPressSupport = ( settings, name ) => {
 			},
 		};
 
+		// Core's HTML-sourced attributes, which the comment-only definitions above would otherwise drop.
+		const htmlSourcedCoreAttributes = Object.fromEntries(
+			Object.entries( settings.attributes ?? {} ).filter(
+				( [ , definition ] ) => definition?.source
+			)
+		);
+
 		const oldVideoEmbedRegex = /https?:\/\/v\.wordpress\.com\/([a-zA-Z\d]{8})(.+)?/i;
 
 		return {
@@ -375,6 +382,14 @@ const addVideoPressSupport = ( settings, name ) => {
 
 			deprecated: [
 				...( deprecated || [] ),
+				// Native <video> markup reads these attributes from the HTML; tried only when the current parse is invalid.
+				{
+					attributes: { ...attributesDefinition, ...htmlSourcedCoreAttributes },
+					isEligible: attrs => ! attrs.guid,
+					save,
+					supports,
+					isDeprecation: true,
+				},
 				deprecatedV4,
 				deprecatedV3,
 				{
