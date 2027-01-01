@@ -94,37 +94,10 @@ if [[ -e /var/www/html/wp-cli.yml ]] && grep -q '^require: /usr/local/bin/psysh$
 	fi
 fi
 
+# Only the primary instance fetches the test suite at start: e2e instances (jetpack_e2e, jetpack_t1, …)
+# never run PHPUnit. Other dev instances get it on demand from `jetpack docker phpunit`.
 if [ "$COMPOSE_PROJECT_NAME" == "jetpack_dev" ] ; then
-	# If we don't have the wordpress test helpers, download them
-	if [[ ! -d /tmp/wordpress-develop/tests/phpunit/data || ! -d /tmp/wordpress-develop/tests/phpunit/includes ]]; then
-		CUR_WP_VERSION=$(wp core version);
-		# Get latest WordPress unit-test helper files
-		svn co \
-			"https://develop.svn.wordpress.org/tags/$CUR_WP_VERSION/tests/phpunit/data" \
-			/tmp/wordpress-develop/tests/phpunit/data \
-			--trust-server-cert \
-			--non-interactive
-		svn co \
-			"https://develop.svn.wordpress.org/tags/$CUR_WP_VERSION/tests/phpunit/includes" \
-			/tmp/wordpress-develop/tests/phpunit/includes \
-			--trust-server-cert \
-			--non-interactive
-	fi
-
-	# Create a wp-tests-config.php if there's none currently
-	if [ ! -f /tmp/wordpress-develop/wp-tests-config.php ]; then
-		cp /var/lib/jetpack-config/wp-tests-config.php /tmp/wordpress-develop/wp-tests-config.php
-	fi
-
-	# Symlink jetpack into wordpress-develop for WP >= 5.6-beta1
-	WP_TESTS_JP_DIR="/tmp/wordpress-develop/tests/phpunit/data/plugins/jetpack"
-	if [ ! -L $WP_TESTS_JP_DIR ] || [ ! -e $WP_TESTS_JP_DIR ]; then
-		mkdir -p "$(dirname "$WP_TESTS_JP_DIR")" || true
-		ln -s /var/www/html/wp-content/plugins/jetpack $WP_TESTS_JP_DIR || {
-			echo "Warning: Failed to create symlink for test environment. This is non-fatal."
-			echo "Jetpack plugin PHPUnit tests will not run until this is resolved."
-		}
-	fi
+	/usr/local/bin/setup-wp-tests
 fi
 
 PLUGINS_TO_NOT_SYMLINK=('wpcloud-sso')
