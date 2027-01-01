@@ -1,6 +1,6 @@
 <?php
 /**
- * Stand-in for the Jetpack plugin's module API, which wpcomsh does not bundle.
+ * Stand-in for the Jetpack plugin's API, which wpcomsh does not bundle.
  *
  * @package wpcomsh
  */
@@ -25,6 +25,20 @@ class Jetpack_Stand_In {
 	public static $can_activate = true;
 
 	/**
+	 * Whether Jetpack reports a ready connection.
+	 *
+	 * @var bool
+	 */
+	public static $connection_ready = true;
+
+	/**
+	 * The module, exit, and redirect arguments of each activation.
+	 *
+	 * @var array[]
+	 */
+	public static $activate_calls = array();
+
+	/**
 	 * Define `Jetpack`, which cannot be unloaded, so call this from a test that runs in its own process.
 	 *
 	 * @return bool False when the real Jetpack class is already loaded.
@@ -36,7 +50,7 @@ class Jetpack_Stand_In {
 		if ( ! defined( 'JETPACK__VERSION' ) ) {
 			define( 'JETPACK__VERSION', '15.0' );
 		}
-		eval( 'class Jetpack { public static function is_module_active( $module ) { return in_array( $module, apply_filters( "jetpack_active_modules", Jetpack_Stand_In::$saved ), true ); } public static function activate_module( $module ) { if ( Jetpack_Stand_In::$can_activate ) { Jetpack_Stand_In::$saved[] = $module; } return Jetpack_Stand_In::$can_activate; } }' ); // phpcs:ignore Squiz.PHP.Eval.Discouraged,MediaWiki.Usage.ForbiddenFunctions.eval
+		eval( 'class Jetpack { public static function is_connection_ready() { return Jetpack_Stand_In::$connection_ready; } public static function is_module_active( $module ) { return in_array( $module, apply_filters( "jetpack_active_modules", Jetpack_Stand_In::$saved ), true ); } public static function activate_module( $module, $exit = true, $redirect = true ) { Jetpack_Stand_In::$activate_calls[] = array( $module, $exit, $redirect ); if ( Jetpack_Stand_In::$can_activate ) { Jetpack_Stand_In::$saved[] = $module; } return Jetpack_Stand_In::$can_activate; } }' ); // phpcs:ignore Squiz.PHP.Eval.Discouraged,MediaWiki.Usage.ForbiddenFunctions.eval
 		return true;
 	}
 }
