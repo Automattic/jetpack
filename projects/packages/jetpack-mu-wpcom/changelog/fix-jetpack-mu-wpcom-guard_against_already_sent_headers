@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Do not try to set cookies if headers are already sent.
