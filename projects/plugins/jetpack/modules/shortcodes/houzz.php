@@ -24,6 +24,10 @@ wp_oembed_add_provider( '#https?://(.+?\.)?houzz\.(com|co\.uk|com\.au|de|fr|ru|j
  * @param array $atts Shortcode attributes.
  */
 function jetpack_houzz_shortcode( $atts ) {
+	if ( empty( $atts[0] ) ) {
+		return '<!-- Missing Houzz URL -->';
+	}
+
 	$url  = substr( $atts[0], 1 );
 	$args = array();
 	if ( isset( $atts['w'] ) && is_numeric( $atts['w'] ) ) {

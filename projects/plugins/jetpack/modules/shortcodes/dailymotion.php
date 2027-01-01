@@ -277,9 +277,13 @@ add_shortcode( 'dailymotion', 'dailymotion_shortcode' );
  * @param array $atts Shortcode attributes.
  */
 function dailymotion_channel_shortcode( $atts ) {
+	if ( empty( $atts['user'] ) ) {
+		return '<!--Dailymotion error: bad or missing user-->';
+	}
+
 	$username = $atts['user'];
 
-	switch ( $atts['type'] ) {
+	switch ( $atts['type'] ?? '' ) {
 		case 'grid':
 			$channel_iframe = '<iframe sandbox="allow-popups allow-scripts allow-same-origin allow-presentation" width="300px" height="264px" scrolling="no" style="border:0;" src="' . esc_url( '//www.dailymotion.com/badge/user/' . $username . '?type=grid' ) . '"></iframe>';
 			break;

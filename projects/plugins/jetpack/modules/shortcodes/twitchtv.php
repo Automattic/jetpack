@@ -43,7 +43,9 @@ function wpcom_twitchtv_shortcode( $atts ) {
 		return '<!-- Invalid twitchtv URL -->';
 	}
 
-	preg_match( '|^https?://www.twitch.tv/([^/?]+)(/v/(\d+))?|i', $attr['url'], $match );
+	if ( ! preg_match( '|^https?://www.twitch.tv/([^/?]+)(/v/(\d+))?|i', $attr['url'], $match ) ) {
+		return '<!-- Invalid twitchtv URL -->';
+	}
 
 	$url_args = array(
 		'autoplay' => ( false !== $attr['autoplay'] && 'false' !== $attr['autoplay'] ) ? 'true' : 'false',

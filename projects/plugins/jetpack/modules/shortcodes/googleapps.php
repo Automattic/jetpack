@@ -67,12 +67,12 @@ function googleapps_embed_to_shortcode( $content ) {
 	// These patterns are also converted to their encoded forms below. They can't go past another iframe.
 	$content_end       = '(?:(?!<iframe|</iframe>).)*+';
 	$regexp            = '#<iframe((?:\s+\w+="[^"]*")*?)\s*src="https?://(docs|drive|spreadsheets\d*|calendar|www)*+\.google\.com/(?!maps)([-\w\./]++)\??+([^"]++)?+"((?:\s++\w++="[^"]*+")++|\s*+)>' . $content_end . '</iframe>#i';
-	$regexp_ent        = str_replace( '&amp;#0*58;', '&amp;#0*58;|&#0*58;', htmlspecialchars( $regexp, ENT_NOQUOTES ) );
+	$regexp_ent        = str_replace( '&amp;#0*58;', '&amp;#0*58;|&#0*58;', htmlspecialchars( $regexp, ENT_NOQUOTES, 'UTF-8' ) );
 	$regexp_squot      = str_replace( '"', "'", $regexp );
 	$regexp_ent_squot  = str_replace( '"', "'", $regexp_ent );
 	$noquot_url        = 'src=https://(?:docs|drive)\.google\.com/[-\.\w/]*?viewer\?';
 	$regexp_noquot     = '#<iframe((?:(?!<iframe|' . $noquot_url . ').)*+)src=https://(docs|drive)\.google\.com/[-\.\w/]*?(viewer)\?((?:(?!<iframe|>).)*+)>(' . $content_end . ')</iframe>#';
-	$regexp_ent_noquot = str_replace( '&amp;#0*58;', '&amp;#0*58;|&#0*58;', htmlspecialchars( $regexp_noquot, ENT_NOQUOTES ) );
+	$regexp_ent_noquot = str_replace( '&amp;#0*58;', '&amp;#0*58;|&#0*58;', htmlspecialchars( $regexp_noquot, ENT_NOQUOTES, 'UTF-8' ) );
 
 	foreach ( compact( 'regexp', 'regexp_ent', 'regexp_squot', 'regexp_ent_squot', 'regexp_noquot', 'regexp_ent_noquot' ) as $reg => $regexp ) {
 		if ( ! preg_match_all( $regexp, $content, $matches, PREG_SET_ORDER ) ) {
@@ -82,7 +82,7 @@ function googleapps_embed_to_shortcode( $content ) {
 		foreach ( $matches as $match ) {
 			$params = $match[1] . $match[5];
 			if ( in_array( $reg, array( 'regexp_ent', 'regexp_ent_squot' ), true ) ) {
-				$params = html_entity_decode( $params, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 );
+				$params = html_entity_decode( $params, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401, 'UTF-8' );
 			}
 
 			$params = wp_kses_hair( $params, array( 'http' ) );
