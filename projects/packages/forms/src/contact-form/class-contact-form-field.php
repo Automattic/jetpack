@@ -482,7 +482,7 @@ class Contact_Form_Field extends Contact_Form_Shortcode {
 				break;
 			case 'checkbox-multiple':
 				// Check that there is at least one option selected
-				if ( empty( $field_value ) ) {
+				if ( ! is_array( $field_value ) || empty( $field_value ) ) {
 					/* translators: %s is the name of a form field */
 					$this->add_error( sprintf( __( '%s requires at least one selection.', 'jetpack-forms' ), $field_label ) );
 				} else {
@@ -583,7 +583,7 @@ class Contact_Form_Field extends Contact_Form_Shortcode {
 				break;
 			case 'image-select':
 				// Check that there is at least one option selected
-				if ( empty( $field_value ) ) {
+				if ( empty( $field_value ) || is_array( $field_value ) !== (bool) $this->get_attribute( 'ismultiple' ) ) {
 					/* translators: %s is the name of a form field */
 					$this->add_error( sprintf( __( '%s requires at least one selection.', 'jetpack-forms' ), $field_label ) );
 				} else {
