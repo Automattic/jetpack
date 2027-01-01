@@ -4,6 +4,27 @@
 	pointer-events: none;
 }
 
+.date-cutoff__label {
+	pointer-events: none;
+}
+
+.date-cutoff__label-content {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	block-size: 100%;
+	padding-inline: 8px;
+	color: var(--a8c-charts-color-label-secondary, #707070);
+	font-size: 12px;
+	text-align: center;
+
+	a,
+	button {
+		pointer-events: auto;
+	}
+}
+
 .date-cutoff__line {
 	stroke: var(--a8c-charts-color-label-secondary, #707070);
 	stroke-dasharray: 4 4;

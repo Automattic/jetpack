@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { BarChartUnresponsive } from '../../../bar-chart/bar-chart';
 import { LineChartUnresponsive } from '../../../line-chart/line-chart';
 import type { SeriesData } from '../../../../types';
+import type { JSX } from 'react';
 
 jest.mock( '../../../../hooks/use-element-size', () => ( {
 	useElementSize: () => [ jest.fn(), 500, 300 ],
@@ -18,7 +19,12 @@ const data: SeriesData[] = [
 	},
 ];
 const cutoffDate = new Date( '2026-11-21T00:00:00Z' );
-const charts = ( date: Date ) => [
+const LABEL = (
+	<>
+		Your plan includes data from November 21. <a href="#upgrade">Upgrade</a>
+	</>
+);
+const charts = ( date: Date, cutoffLabel?: JSX.Element ) => [
 	[
 		'a bar chart',
 		<BarChartUnresponsive
@@ -27,6 +33,7 @@ const charts = ( date: Date ) => [
 			height={ 300 }
 			data={ data }
 			cutoffDate={ date }
+			cutoffLabel={ cutoffLabel }
 		/>,
 	],
 	[
@@ -38,6 +45,7 @@ const charts = ( date: Date ) => [
 			data={ data }
 			withGradientFill={ false }
 			cutoffDate={ date }
+			cutoffLabel={ cutoffLabel }
 		/>,
 	],
 ];
@@ -66,6 +74,29 @@ describe( 'cutoffDate', () => {
 
 			expect( screen.getByTestId( 'date-cutoff-shade' ) ).toBeInTheDocument();
 			expect( screen.queryByTestId( 'date-cutoff-line' ) ).not.toBeInTheDocument();
+		}
+	);
+
+	it.each( charts( cutoffDate, LABEL ) )(
+		'draws the label in the shaded area on %s',
+		( _, chart ) => {
+			render( chart );
+
+			expect( screen.getByTestId( 'date-cutoff-label' ).childNodes ).toHaveLength( 1 );
+			expect( screen.getByTestId( 'date-cutoff-label' ) ).toHaveTextContent(
+				'Your plan includes data from November 21. Upgrade'
+			);
+			expect( screen.getByRole( 'link', { name: 'Upgrade' } ) ).toBeInTheDocument();
+		}
+	);
+
+	it.each( charts( new Date( '2026-09-05T00:00:00Z' ), LABEL ) )(
+		'leaves the label out of a shade too narrow for it on %s',
+		( _, chart ) => {
+			render( chart );
+
+			expect( screen.getByTestId( 'date-cutoff-shade' ) ).toBeInTheDocument();
+			expect( screen.queryByTestId( 'date-cutoff-label' ) ).not.toBeInTheDocument();
 		}
 	);
 

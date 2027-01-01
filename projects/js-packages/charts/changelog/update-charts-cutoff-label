@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Bar and line charts: Add a `cutoffLabel` prop that draws copy, such as an upgrade link, in the area `cutoffDate` shades.
