@@ -179,6 +179,30 @@ class WPCOM_REST_API_V2_Endpoint_Block_Editor_Assets_Test extends Jetpack_REST_T
 	}
 
 	/**
+	 * Test that exactly-allowed plugin handles are included.
+	 */
+	public function test_get_items_returns_exactly_allowed_plugin_assets() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+
+		add_action( 'enqueue_block_editor_assets', array( $this, 'mock_exactly_allowed_plugin_assets' ) );
+
+		$request  = new WP_REST_Request( Requests::GET, '/wpcom/v2/editor-assets' );
+		$response = $this->server->dispatch( $request );
+		$data     = $response->get_data();
+
+		$this->assertStringContainsString( 'media-video-jwt-bridge', $data['scripts'] );
+
+		remove_action( 'enqueue_block_editor_assets', array( $this, 'mock_exactly_allowed_plugin_assets' ) );
+	}
+
+	/**
+	 * Enqueue a plugin asset whose handle is allowed by exact match.
+	 */
+	public function mock_exactly_allowed_plugin_assets() {
+		wp_enqueue_script( 'media-video-jwt-bridge', 'http://example.org/videopress-token-bridge.js', array(), '1.0', false );
+	}
+
+	/**
 	 * Test that disallowed plugin assets are filtered out.
 	 */
 	public function test_disallowed_plugin_assets_are_filtered() {

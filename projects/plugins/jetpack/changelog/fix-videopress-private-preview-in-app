@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+VideoPress: Fix private videos not playing in the editor in the Jetpack and WordPress mobile apps.
