@@ -2,6 +2,7 @@
 
 namespace Automattic\Jetpack_Boost\Lib\Minify;
 
+use Automattic\Jetpack_Boost\Lib\Critical_CSS\Generator;
 use WP_Styles;
 
 // Disable complaints about enqueuing stylesheets, as this class alters the way enqueuing them works.
@@ -195,6 +196,11 @@ class Concatenate_CSS extends WP_Styles {
 						}
 					}
 					continue;
+				} elseif ( Generator::is_generating_critical_css() ) {
+					// Each page has its own bundle, so Critical CSS can only order stylesheets across pages when they are separate.
+					foreach ( array_keys( $css ) as $handle ) {
+						$this->do_item( $handle, $group );
+					}
 				} elseif ( count( $css ) > 0 ) {
 					// Split the CSS into groups of max files, we are also chunking the handles to match the CSS groups and depending on order to be maintained.
 					$css_groups = array_chunk( $css, jetpack_boost_minify_concat_max_files(), true );

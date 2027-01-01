@@ -65,6 +65,9 @@ describe( 'Stylesheet order', () => {
 	const base = '.top{font-size:16px}';
 	const theme = '.top{font-size:24px}';
 	const override = '.top{font-size:32px}';
+	const layeredReset = '@layer reset{.top{color:red}}';
+	const layeredTheme = '@layer theme{.top{color:#00f}}';
+	const layeredOverride = '@layer override{.top{color:green}}';
 
 	let browserInterface;
 
@@ -83,13 +86,15 @@ describe( 'Stylesheet order', () => {
 	/**
 	 * Run the generator with links and fetch responses supplied by the test.
 	 *
-	 * @param {object} includes    - Stylesheet paths in link order, keyed by page URL.
+	 * @param {object} includes    - Stylesheet paths, or links with a media query, keyed by page URL.
 	 * @param {object} stylesheets - Delayed fetch responses keyed by stylesheet path.
 	 * @return {Promise<Array>} Generated CSS and warnings.
 	 */
 	function generate( includes, stylesheets ) {
 		browserInterface.getCssIncludes = async page =>
-			Object.fromEntries( includes[ page ].map( url => [ url, { media: '' } ] ) );
+			includes[ page ].map( link =>
+				typeof link === 'string' ? { url: link, media: '' } : link
+			);
 		jest.spyOn( browserInterface, 'fetch' ).mockImplementation( async url => {
 			const { css, delay, status = 200 } = stylesheets[ new URL( url ).pathname ];
 			await new Promise( resolve => setTimeout( resolve, delay ) );
@@ -120,7 +125,7 @@ describe( 'Stylesheet order', () => {
 
 	it( 'Keeps the order of successful stylesheets when one between them fails to load', async () => {
 		const result = generate(
-			{ [ firstPage ]: [ '/base.css', '/missing.css', '/theme.css' ] },
+			{ [ firstPage ]: [ '/base.css', '/missing.css', '/theme.css', '/missing.css' ] },
 			{
 				'/base.css': { css: base, delay: 100 },
 				'/missing.css': { status: 404, delay: 50 },
@@ -135,23 +140,32 @@ describe( 'Stylesheet order', () => {
 		] );
 	} );
 
-	it( 'Keeps a shared stylesheet in its first position across pages', async () => {
-		const shared = theme + '.shared{margin:0}';
+	it.each( [
+		[ 'puts a stylesheet new to a later page where that page links it', [ 'ac', 'abc' ], 'abc' ],
+		[ 'puts a stylesheet new to a later page first if that page does', [ 'b', 'ab' ], 'ab' ],
+		[ 'follows a later page that relates two unrelated stylesheets', [ 'ac', 'bc', 'ba' ], 'bac' ],
+		[ 'falls back to first-seen order where pages disagree', [ 'ab', 'ba' ], 'ab' ],
+		[ 'keeps agreed positions around a disagreement', [ 'ab', 'ba', 'ca' ], 'cab' ],
+		[ 'lets agreed pages decide a disputed pair', [ 'ab', 'ba', 'bc', 'ca' ], 'bca' ],
+		[ 'survives pages that only disagree as a cycle', [ 'ab', 'bc', 'ca' ], 'abc' ],
+	] )( 'Merging page orders %s', async ( _case, pages, expected ) => {
+		const cssFor = name => `.top{order:${ name.charCodeAt( 0 ) }}`;
+		const names = [ ...expected ];
 		const result = generate(
-			{
-				[ firstPage ]: [ '/base.css', '/shared.css' ],
-				[ secondPage ]: [ '/override.css', '/shared.css' ],
-			},
-			{
-				'/base.css': { css: base, delay: 100 },
-				'/shared.css': { css: shared, delay: 10 },
-				'/override.css': { css: override, delay: 10 },
-			}
+			Object.fromEntries(
+				pages.map( ( page, i ) => [
+					`${ origin }/${ i }`,
+					[ ...page ].map( name => `/${ name }.css` ),
+				] )
+			),
+			Object.fromEntries(
+				names.map( name => [ `/${ name }.css`, { css: cssFor( name ), delay: 10 } ] )
+			)
 		);
 
 		await jest.runAllTimersAsync();
-		await expect( result ).resolves.toEqual( [ base + shared + override, [] ] );
-		expect( browserInterface.fetch ).toHaveBeenCalledTimes( 3 );
+		await expect( result ).resolves.toEqual( [ names.map( cssFor ).join( '' ), [] ] );
+		expect( browserInterface.fetch ).toHaveBeenCalledTimes( names.length );
 	} );
 
 	it.each( [
@@ -175,6 +189,111 @@ describe( 'Stylesheet order', () => {
 			await expect( result ).resolves.toEqual( [ blue + red, [] ] );
 		}
 	);
+
+	it.each( [
+		[
+			'keeps the layer order set by its first copy',
+			{ [ firstPage ]: [ '/reset.css', '/theme.css', '/reset-copy.css' ] },
+			'@layer reset;@layer theme;' + layeredTheme + layeredReset,
+		],
+		[
+			'lines up with the copies on other pages',
+			{
+				[ firstPage ]: [ '/base.css', '/plain.css', '/override.css' ],
+				[ secondPage ]: [ '/base-copy.css', '/plain-copy.css' ],
+			},
+			base + theme + override,
+		],
+		[
+			'is kept at each link when the URL is the same',
+			{ [ firstPage ]: [ '/base.css', '/plain.css', '/base.css' ] },
+			theme + base,
+		],
+		[
+			'keeps the media query of each link when the URL is the same',
+			{
+				[ firstPage ]: [ { url: '/base.css', media: 'screen' }, '/plain.css', '/base.css' ],
+			},
+			'@media screen{' + base + '}' + theme + base,
+		],
+		[
+			'keeps the first page right when only a later page repeats it',
+			{
+				[ firstPage ]: [ '/base.css', '/plain.css' ],
+				[ secondPage ]: [ '/base.css', '/plain.css', '/base.css' ],
+			},
+			base + theme,
+		],
+		[
+			'keeps the first page right when later pages do not repeat it',
+			{
+				[ firstPage ]: [ '/base.css', '/plain.css', '/base.css' ],
+				[ secondPage ]: [ '/base.css', '/plain.css' ],
+			},
+			theme + base,
+		],
+		[
+			'keeps the media query each page links it with',
+			{
+				[ firstPage ]: [ { url: '/base.css', media: 'screen' }, '/plain.css' ],
+				[ secondPage ]: [ '/base.css', '/plain.css' ],
+			},
+			'@media screen{' + base + '}' + base + theme,
+		],
+	] )( 'A repeated stylesheet %s', async ( _case, includes, expected ) => {
+		const result = generate( includes, {
+			'/reset.css': { css: layeredReset, delay: 10 },
+			'/reset-copy.css': { css: layeredReset, delay: 10 },
+			'/theme.css': { css: layeredTheme, delay: 10 },
+			'/base.css': { css: base, delay: 10 },
+			'/base-copy.css': { css: base, delay: 10 },
+			'/plain.css': { css: theme, delay: 10 },
+			'/plain-copy.css': { css: theme, delay: 10 },
+			'/override.css': { css: override, delay: 10 },
+		} );
+
+		await jest.runAllTimersAsync();
+		await expect( result ).resolves.toEqual( [ expected, [] ] );
+	} );
+
+	it( 'Registers a layer new to a later page where that page links it', async () => {
+		const result = generate(
+			{
+				[ firstPage ]: [ '/reset.css', '/override.css' ],
+				[ secondPage ]: [ '/reset.css', '/theme.css', '/override.css' ],
+			},
+			{
+				'/reset.css': { css: layeredReset, delay: 10 },
+				'/theme.css': { css: layeredTheme, delay: 10 },
+				'/override.css': { css: layeredOverride, delay: 10 },
+			}
+		);
+
+		await jest.runAllTimersAsync();
+		await expect( result ).resolves.toEqual( [
+			'@layer reset;' +
+				layeredReset +
+				'@layer theme;' +
+				layeredTheme +
+				'@layer override;' +
+				layeredOverride,
+			[],
+		] );
+	} );
+
+	it( 'Reads every stylesheet link from a page, including repeated ones', () => {
+		const link = ( href, media = '', rel = 'stylesheet' ) => ( { href, media, rel } );
+		const links = [ link( '/a.css' ), link( '/i.png', '', 'icon' ), link( '/b.css' ) ];
+		const innerWindow = {
+			document: { getElementsByTagName: () => [ ...links, link( '/a.css', 'print' ) ] },
+		};
+
+		expect( BrowserInterface.innerGetCssIncludes( { innerWindow } ) ).toEqual( [
+			{ url: '/a.css', media: null },
+			{ url: '/b.css', media: null },
+			{ url: '/a.css', media: 'print' },
+		] );
+	} );
 } );
 
 describe( 'Generate Critical CSS', () => {
@@ -244,11 +363,12 @@ describe( 'Generate Critical CSS', () => {
 					suffix;
 				class CombinedInterface extends MockedFetchInterface {
 					async getCssIncludes( url ) {
-						return {
-							[ '/combined.css' + new URL( url ).search ]: {
+						return [
+							{
+								url: '/combined.css' + new URL( url ).search,
 								media: _name === 'escaped import' ? '' : 'all',
 							},
-						};
+						];
 					}
 					async getInternalStyles() {
 						return '';
