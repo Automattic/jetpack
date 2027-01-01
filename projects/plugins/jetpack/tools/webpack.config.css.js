@@ -6,10 +6,10 @@
  * and we can load it using `Assets::register_module()` instead of the ad hoc manner it's done currently.
  */
 
+const fs = require( 'fs' );
 const path = require( 'path' );
 const jetpackWebpackConfig = require( '@automattic/jetpack-webpack-config/webpack' );
 const RemoveAssetWebpackPlugin = require( '@automattic/remove-asset-webpack-plugin' );
-const { glob } = require( 'glob' );
 
 const webpack = jetpackWebpackConfig.webpack;
 const sharedWebpackConfig = {
@@ -165,8 +165,8 @@ for ( const name of [
 
 // General scss to compile.
 // prettier-ignore
-for ( const file of glob
-	.sync( 'scss/*.scss' )
+for ( const file of fs
+	.globSync( 'scss/*.scss' )
 	.filter( n => ! path.basename( n ).startsWith( '_' ) )
 ) {
 	weirdRtlNominEntries[ 'css/' + file.substring( 5, file.length - 5 ) ] = './' + file;

@@ -1,7 +1,7 @@
+const fs = require( 'fs' );
 const path = require( 'path' );
 const jetpackWebpackConfig = require( '@automattic/jetpack-webpack-config/webpack' );
 const RemoveAssetWebpackPlugin = require( '@automattic/remove-asset-webpack-plugin' );
-const { glob } = require( 'glob' );
 const StaticSiteGeneratorPlugin = require( './static-site-generator-webpack-plugin' );
 
 const sharedWebpackConfig = {
@@ -93,8 +93,8 @@ const supportedModules = [
 ];
 
 const moduleSources = [
-	...glob.sync( '_inc/*.{js,jsx}' ),
-	...supportedModules.map( dir => glob.sync( `modules/${ dir }/**/*.{js,jsx}` ) ).flat(),
+	...fs.globSync( '_inc/*.{js,jsx}' ),
+	...supportedModules.map( dir => fs.globSync( `modules/${ dir }/**/*.{js,jsx}` ) ).flat(),
 ]
 	.filter( name => ! name.endsWith( '.min.js' ) && name.indexOf( '/test/' ) < 0 )
 	// For historical reasons, this is handled separately.

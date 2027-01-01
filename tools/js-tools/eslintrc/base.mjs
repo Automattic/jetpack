@@ -30,7 +30,6 @@ import eslintPluginPrettier from 'eslint-plugin-prettier';
 import eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended';
 import eslintPluginStorybook from 'eslint-plugin-storybook';
 import eslintPluginYouDontNeedLodashUnderscore from 'eslint-plugin-you-dont-need-lodash-underscore';
-import { glob } from 'glob';
 import globals from 'globals';
 import typescriptEslint from 'typescript-eslint';
 import loadIgnorePatterns from '../load-ignore-patterns.js';
@@ -109,8 +108,8 @@ export function makeBaseConfig( configurl, opts = {} ) {
 
 		// Set `import/no-extraneous-dependencies` option `packageDir` for wp-build dirs with package.json files
 		extraCfgs.push(
-			...glob
-				.sync(
+			...fs
+				.globSync(
 					path.join(
 						rootdir,
 						'projects',
@@ -149,8 +148,8 @@ export function makeBaseConfig( configurl, opts = {} ) {
 
 	const envConditionNames = [ 'jetpack:src' ];
 
-	const jsPackageJsons = glob
-		.sync( path.join( rootdir, 'projects/js-packages/*/package.json' ) )
+	const jsPackageJsons = fs
+		.globSync( path.join( rootdir, 'projects/js-packages/*/package.json' ) )
 		.map( p => path.relative( basedir, p ) )
 		.filter( p => ! p.startsWith( '../' ) );
 	const nonPrivateJsPackageJsons = jsPackageJsons.filter( p => {

@@ -50,9 +50,6 @@ importers:
       compare-versions:
         specifier: 6.1.1
         version: 6.1.1
-      glob:
-        specifier: 15.0.20
-        version: 15.0.20
       graphql:
         specifier: 16.12.0
         version: 16.12.0
@@ -130,9 +127,6 @@ importers:
       '@slack/web-api':
         specifier: 7.15.1
         version: 7.15.1(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
-      glob:
-        specifier: 15.0.20
-        version: 15.0.20
       minimatch:
         specifier: 11.0.31
         version: 11.0.31
@@ -2483,9 +2477,6 @@ importers:
       autoprefixer:
         specifier: 10.4.20
         version: 10.4.20(postcss@8.5.23)
-      glob:
-        specifier: 15.0.20
-        version: 15.0.20
       postcss:
         specifier: 8.5.23
         version: 8.5.23
@@ -2662,9 +2653,6 @@ importers:
       c8:
         specifier: ^11.0.0
         version: 11.0.0
-      glob:
-        specifier: 15.0.20
-        version: 15.0.20
       jest:
         specifier: 30.5.2
         version: 30.5.2(@types/node@24.19.4)(supports-color@10.2.2)
@@ -3165,9 +3153,6 @@ importers:
       concurrently:
         specifier: 10.0.5
         version: 10.0.5
-      glob:
-        specifier: 15.0.20
-        version: 15.0.20
       jest:
         specifier: 30.5.2
         version: 30.5.2(@types/node@24.19.4)(supports-color@10.2.2)
@@ -3600,9 +3585,6 @@ importers:
       autoprefixer:
         specifier: 10.4.20
         version: 10.4.20(postcss@8.5.23)
-      glob:
-        specifier: 15.0.20
-        version: 15.0.20
       postcss:
         specifier: 8.5.23
         version: 8.5.23
@@ -6822,9 +6804,6 @@ importers:
       eval:
         specifier: 0.1.8
         version: 0.1.8
-      glob:
-        specifier: 15.0.20
-        version: 15.0.20
       jest:
         specifier: 30.5.2
         version: 30.5.2(@types/node@24.19.4)(supports-color@10.2.2)
@@ -7368,9 +7347,6 @@ importers:
       execa:
         specifier: 7.0.0
         version: 7.0.0
-      glob:
-        specifier: 15.0.20
-        version: 15.0.20
       ignore:
         specifier: 7.0.0
         version: 7.0.0
@@ -7614,9 +7590,6 @@ importers:
       eslint-plugin-you-dont-need-lodash-underscore:
         specifier: 6.14.0
         version: 6.14.0
-      glob:
-        specifier: 15.0.20
-        version: 15.0.20
       globals:
         specifier: 16.5.0
         version: 16.5.0

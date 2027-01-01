@@ -5,7 +5,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import util from 'node:util';
 import makeDebug from 'debug';
-import { glob } from 'glob';
 import { defineConfig, javascriptFiles } from './base.mjs';
 import makeReactConfig from './react.mjs';
 
@@ -28,10 +27,12 @@ async function fileExists( file ) {
 	);
 }
 
-for ( const dir of ( await glob( 'projects/*/*/composer.json', { cwd } ) )
+for ( const dir of ( await Array.fromAsync( fs.glob( 'projects/*/*/composer.json', { cwd } ) ) )
 	.map( path.dirname )
 	.sort() ) {
-	const eslintconfigs = await glob( 'eslint.config.?([cm])[jt]s', { cwd: path.join( cwd, dir ) } );
+	const eslintconfigs = await Array.fromAsync(
+		fs.glob( 'eslint.config.?([cm])[jt]s', { cwd: path.join( cwd, dir ) } )
+	);
 	if ( eslintconfigs.length > 0 ) {
 		debug( `Skipping ${ dir }, has ${ eslintconfigs[ 0 ] }` );
 		continue;
@@ -63,9 +64,11 @@ for ( const dir of ( await glob( 'projects/*/*/composer.json', { cwd } ) )
 
 	// Set `import/no-extraneous-dependencies` option `packageDir` for wp-build dirs with package.json files
 	for ( const subdir of (
-		await glob( '{packages,routes,widgets}/*/package.json', {
-			cwd: path.join( cwd, dir ),
-		} )
+		await Array.fromAsync(
+			fs.glob( '{packages,routes,widgets}/*/package.json', {
+				cwd: path.join( cwd, dir ),
+			} )
+		)
 	)
 		.map( f => path.join( dir, path.dirname( f ) ) )
 		.sort() ) {

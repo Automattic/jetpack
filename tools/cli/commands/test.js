@@ -5,7 +5,6 @@ import url from 'url';
 import chalk from 'chalk';
 import enquirer from 'enquirer';
 import { execa } from 'execa';
-import { glob } from 'glob';
 import Listr from 'listr';
 import UpdateRenderer from 'listr-update-renderer';
 import VerboseRenderer from 'listr-verbose-renderer';
@@ -428,8 +427,8 @@ export async function runTests( argv, opts ) {
 
 				coverageFiles =
 					argv.coverageGroup === 'php'
-						? await glob( '**/*.cov', { cwd: coverageDir } )
-						: await glob( '**/*.json', { cwd: coverageDir, absolute: true } );
+						? await Array.fromAsync( fs.glob( '**/*.cov', { cwd: coverageDir } ) )
+						: await Array.fromAsync( fs.glob( path.join( coverageDir, '**/*.json' ) ) );
 
 				return coverageFiles.length === 0 ? 'No coverage data generated' : false;
 			},

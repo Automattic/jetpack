@@ -1,5 +1,4 @@
 import fs from 'fs/promises';
-import { glob } from 'glob';
 
 /**
  * Collect project dependencies.
@@ -14,13 +13,13 @@ export async function getDependencies( root, extra = null, noDev = false ) {
 
 	// Collect all project slugs.
 	ret.set( 'monorepo', new Set() );
-	for ( const file of await glob( 'projects/*/*/composer.json', { cwd: root } ) ) {
+	for await ( const file of fs.glob( 'projects/*/*/composer.json', { cwd: root } ) ) {
 		ret.set( file.substring( 9, file.length - 14 ), new Set() );
 	}
 
 	// Collect package name→slug mappings.
 	const packageMap = new Map();
-	for ( const file of await glob( 'projects/packages/*/composer.json', {
+	for await ( const file of fs.glob( 'projects/packages/*/composer.json', {
 		cwd: root,
 	} ) ) {
 		const slug = file.substring( 9, file.length - 14 );
@@ -37,7 +36,7 @@ export async function getDependencies( root, extra = null, noDev = false ) {
 
 	// Collect js-package name→slug mappings.
 	const jsPackageMap = new Map();
-	for ( const file of await glob( 'projects/js-packages/*/package.json', {
+	for await ( const file of fs.glob( 'projects/js-packages/*/package.json', {
 		cwd: root,
 	} ) ) {
 		const slug = file.substring( 9, file.length - 13 );
