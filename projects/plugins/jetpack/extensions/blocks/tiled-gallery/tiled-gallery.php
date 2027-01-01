@@ -169,8 +169,13 @@ class Tiled_Gallery {
 					if ( ! empty( $srcset_parts ) ) {
 						$srcset = 'srcset="' . esc_attr( implode( ',', $srcset_parts ) ) . '"';
 
+						// Core only lazy loads images that have width and height attributes.
+						$dimensions = $is_squareish_layout
+							? image_hwstring( min( $orig_width, $orig_height ), min( $orig_width, $orig_height ) )
+							: image_hwstring( $orig_width, $orig_height );
+
 						$find[]    = $image_html;
-						$replace[] = str_replace( '<img', $img_element . $srcset, $image_html );
+						$replace[] = str_replace( '<img', $img_element . $dimensions . $srcset, $image_html );
 					}
 				}
 			}

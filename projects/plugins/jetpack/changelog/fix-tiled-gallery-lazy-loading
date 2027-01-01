@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Tiled Gallery: Lazy load images so galleries further down the page no longer slow down loading.
