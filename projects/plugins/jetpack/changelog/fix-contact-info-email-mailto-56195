@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Contact Info: strip trailing punctuation from mailto href in Email block.

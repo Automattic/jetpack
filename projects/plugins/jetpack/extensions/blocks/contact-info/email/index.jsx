@@ -1,5 +1,6 @@
 import { __, _x } from '@wordpress/i18n';
 import { Path, SVG } from '@wordpress/primitives';
+import deprecatedV1 from './deprecated/v1';
 import edit from './edit';
 import save from './save';
 
@@ -33,5 +34,6 @@ export const settings = {
 	attributes,
 	edit,
 	save,
+	deprecated: [ deprecatedV1 ],
 	parent: [ 'jetpack/contact-info' ],
 };

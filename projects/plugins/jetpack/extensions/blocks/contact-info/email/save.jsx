@@ -15,7 +15,7 @@ const renderEmail = inputText => {
 			) : (
 				// Email with punctionation.
 				<Fragment key={ i }>
-					<a href={ `mailto:${ email }` } key={ i }>
+					<a href={ `mailto:${ emailToValidate }` } key={ i }>
 						{ emailToValidate }
 					</a>
 					<Fragment>{ email.slice( -( email.length - emailToValidate.length ) ) }</Fragment>
