@@ -87,6 +87,42 @@ describe( 'ImageCompareEdit', () => {
 		expect( screen.getByText( 'Image after' ) ).toBeInTheDocument();
 	} );
 
+	test( 'displays the block icon, title and instructions without selected images', () => {
+		const attributes = { ...defaultAttributes, ...emptyImages };
+		const { container } = render( <ImageCompareEdit { ...{ ...defaultProps, attributes } } /> );
+
+		/* eslint-disable testing-library/no-container, testing-library/no-node-access */
+		const label = container.querySelector( '.components-placeholder__label' );
+		expect( label ).toHaveTextContent( 'Image Compare' );
+		expect( label.querySelector( 'svg' ) ).toBeInTheDocument();
+		expect( container.querySelector( '.components-placeholder__instructions' ) ).toHaveTextContent(
+			'Upload or select two images to compare. Works best with images of the same size.'
+		);
+		/* eslint-enable testing-library/no-container, testing-library/no-node-access */
+	} );
+
+	test( 'keeps the title and instructions while only one image is selected', () => {
+		const attributes = { ...defaultAttributes, imageAfter: {} };
+		const { container } = render( <ImageCompareEdit { ...{ ...defaultProps, attributes } } /> );
+
+		// eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
+		expect( container.querySelector( '.components-placeholder__label' ) ).toHaveTextContent(
+			'Image Compare'
+		);
+		expect( screen.getByRole( 'img', { name: 'Test image one' } ) ).toBeInTheDocument();
+		expect( screen.getByText( 'Image after' ) ).toBeInTheDocument();
+	} );
+
+	test( 'hides the block icon, title and instructions when both images are selected', () => {
+		const { container } = render( <ImageCompareEdit { ...defaultProps } /> );
+
+		// The speak region for the instructions is outside the container, so the container is checked.
+		expect( container ).not.toHaveTextContent( 'Image Compare' );
+		expect( container ).not.toHaveTextContent( 'Upload or select two images to compare.' );
+		// eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
+		expect( container.querySelector( '.components-placeholder__label svg' ) ).toBeNull();
+	} );
+
 	test( 'displays caption component when selected and images present', () => {
 		const attributes = { ...defaultAttributes, caption: undefined };
 		render( <ImageCompareEdit { ...{ ...defaultProps, attributes } } /> );
