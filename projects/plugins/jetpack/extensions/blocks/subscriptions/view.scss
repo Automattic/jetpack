@@ -74,12 +74,6 @@
 			min-width: auto !important;
 		}
 
-		input[type="email"]::placeholder,
-		input[type="email"]:disabled {
-			color: currentColor;
-			opacity: 0.5;
-		}
-
 		.wp-block-jetpack-subscriptions__button,
 		button {
 			border-style: solid;
@@ -154,4 +148,19 @@
 		margin-left: 0 !important;
 		margin-top: 0 !important;
 	}
+}
+
+:where(.wp-block-jetpack-subscriptions form input[type="email"]) {
+	background-color: field;
+	color: fieldtext;
+}
+
+:where(.wp-block-jetpack-subscriptions form input[type="email"])::placeholder {
+	color: currentColor;
+	opacity: 0.7;
+}
+
+:where(.wp-block-jetpack-subscriptions form input[type="email"]:disabled) {
+	opacity: 1;
+	-webkit-text-fill-color: currentColor;
 }
