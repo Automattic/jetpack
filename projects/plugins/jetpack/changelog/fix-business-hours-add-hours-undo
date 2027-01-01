@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Business Hours: Fix Undo not removing an added time slot, and new blocks starting with an extra empty slot.
