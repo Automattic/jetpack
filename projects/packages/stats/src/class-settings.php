@@ -26,7 +26,6 @@ class Settings {
 	 * Get the current values of some `stats_options` keys.
 	 *
 	 * @param string[] $keys The keys to read.
-	 * @return array
 	 */
 	public static function get( array $keys ): array {
 		$options  = Options::get_options();

@@ -448,8 +448,6 @@ class Jetpack_Redux_State_Helper {
 	 * Get a representative image for the site.
 	 *
 	 * @since 15.0
-	 *
-	 * @return string
 	 */
 	public static function get_site_image(): string {
 		// Get the dynamic image generated for the Open Graph Meta tags.

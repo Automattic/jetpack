@@ -76,7 +76,6 @@ class Post_Access {
 	 * @since 0.27.0
 	 *
 	 * @param int $post_id The post ID from the request.
-	 * @return bool
 	 */
 	public static function can_view_post_stats( $post_id ): bool {
 		$post_id = (int) $post_id;
@@ -94,7 +93,6 @@ class Post_Access {
 	 *
 	 * @param string $path  The stats path after the site, such as `stats/post/12` or `stats/utm/utm_source`.
 	 * @param array  $query The query params sent with it.
-	 * @return bool
 	 */
 	public static function can_view_request_stats( string $path, array $query = array() ): bool {
 		if ( preg_match( '#^/*stats/+(?:post|video|[^/]+/+emails)/+(\d+)#i', $path, $matches ) && ! self::can_view_post_stats( (int) $matches[1] ) ) {
@@ -245,7 +243,6 @@ class Post_Access {
 	 * Whether a value is a list of rows rather than one row.
 	 *
 	 * @param mixed $value The value.
-	 * @return bool
 	 */
 	private static function is_row_list( $value ): bool {
 		if ( ! is_array( $value ) || array_values( $value ) !== $value ) {

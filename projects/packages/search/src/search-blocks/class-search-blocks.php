@@ -260,8 +260,6 @@ class Search_Blocks {
 	 * off. Drives both the Classic/Instant init suppression in
 	 * `Initializer::init_search_blocks()` and the `posts_pre_query` short-circuit
 	 * registered in `init()`.
-	 *
-	 * @return bool
 	 */
 	public static function owns_search_results(): bool {
 		return Module_Control::EXPERIENCE_EMBEDDED === ( new Module_Control() )->get_experience()
@@ -274,8 +272,6 @@ class Search_Blocks {
 	 * crawler/QA param plus the `jetpack_instant_search_disable_tracking`
 	 * operator filter. Gates both the `_tkq` pushes (seeded into
 	 * `state.disableTracking`) and whether the Tracks consumer script loads.
-	 *
-	 * @return bool
 	 */
 	public static function is_tracking_disabled(): bool {
 		return ( class_exists( Helper::class ) && Helper::is_tracking_disabled() )
@@ -316,8 +312,6 @@ class Search_Blocks {
 	 * `Module_Control::EXPERIENCE_OVERLAY_BLOCKS` in the dashboard. When both
 	 * hold, the legacy `SearchApp` is bypassed via
 	 * `jetpack_search_init_instant_search` in `Initializer::init_search_blocks()`.
-	 *
-	 * @return bool
 	 */
 	public static function is_block_template_overlay_enabled(): bool {
 		if ( ! static::is_block_template_overlay_filter_on() ) {
@@ -333,8 +327,6 @@ class Search_Blocks {
 	 * user to have opted into the new overlay. Use for one-time setup that
 	 * should run *before* opt-in (e.g. registering the editable template CPT
 	 * so admins can preview the editor while preact Overlay is still active).
-	 *
-	 * @return bool
 	 */
 	public static function is_block_template_overlay_filter_on(): bool {
 		/**
@@ -349,8 +341,6 @@ class Search_Blocks {
 
 	/**
 	 * Memoized `Plan::is_free_plan()`. See `$is_free_plan_cache`.
-	 *
-	 * @return bool
 	 */
 	public static function is_free_plan(): bool {
 		if ( null === self::$is_free_plan_cache ) {
@@ -378,8 +368,6 @@ class Search_Blocks {
 	 * No `apply_filters()` wrapper by design — a filter that any plugin could
 	 * flip would defeat a paid-feature gate. Tests bypass via
 	 * `set_supports_paid_search_for_testing()`.
-	 *
-	 * @return bool
 	 */
 	public static function supports_paid_search(): bool {
 		if ( null === self::$supports_paid_search_cache ) {
@@ -416,8 +404,6 @@ class Search_Blocks {
 	 * its main class during `plugins_loaded`, so an earlier call returns false
 	 * on a WC site. Existing callers all fire later (`enqueue_block_editor_assets`,
 	 * `template_redirect`, `wp_enqueue_scripts`, block render).
-	 *
-	 * @return bool
 	 */
 	public static function woocommerce_blocks_enabled(): bool {
 		if ( null === self::$woocommerce_blocks_enabled_cache ) {
@@ -451,7 +437,6 @@ class Search_Blocks {
 	 *
 	 * @param string|null $version WooCommerce version to test; defaults to the
 	 *   live `WC_VERSION` constant. Override is for tests pinning a version.
-	 * @return bool
 	 */
 	public static function woocommerce_version_supported( ?string $version = null ): bool {
 		// `constant()` keeps static analysis happy — WC isn't a dependency here.
@@ -484,8 +469,6 @@ class Search_Blocks {
 	/**
 	 * The `jetpack_search_override_woocommerce_search_template` opt-in
 	 * (default off), set from the Search dashboard.
-	 *
-	 * @return bool
 	 */
 	public static function woocommerce_search_template_override_enabled(): bool {
 		return (bool) get_option( 'jetpack_search_override_woocommerce_search_template', false );
@@ -501,8 +484,6 @@ class Search_Blocks {
 	 * surface (see AGENTS.md § WooCommerce gating) discoverable from outside
 	 * the class; the in-class callers are `route_classic_theme_search_template()`
 	 * and `route_woocommerce_product_search_template()`.
-	 *
-	 * @return bool
 	 */
 	public static function is_woocommerce_product_search(): bool {
 		return self::woocommerce_blocks_enabled()
@@ -534,7 +515,6 @@ class Search_Blocks {
 	 *
 	 * @param string $block_name Full block name (`jetpack-search/filter-wc-rating`)
 	 *                           or bare directory basename (`filter-wc-rating`).
-	 * @return bool
 	 */
 	public static function is_woocommerce_only_block( string $block_name ): bool {
 		$candidate = false === strpos( $block_name, '/' )
@@ -636,8 +616,6 @@ class Search_Blocks {
 	 * Uses direct property access on `$wp_query` rather than the `is_search()`
 	 * global function, because the function calls `_doing_it_wrong()` when
 	 * invoked before the query has finished running (e.g. during block render).
-	 *
-	 * @return string
 	 */
 	public static function get_search_param_name(): string {
 		global $wp_query;
@@ -1095,8 +1073,6 @@ class Search_Blocks {
 	 * overlay opens client-side from any search box, so this only flips on the
 	 * server-rendered product-search request (deep link or product-archive
 	 * search), not on a live form intercept from a non-product page.
-	 *
-	 * @return bool
 	 */
 	protected static function should_use_product_overlay(): bool {
 		return static::woocommerce_search_template_override_enabled()
@@ -1272,8 +1248,6 @@ class Search_Blocks {
 	 * `--wp--preset--color--*` chain as fallback — see AGENTS.md § Theme
 	 * tokens) onto two custom props so in-card surfaces share one source.
 	 * Hairlines use `color-mix(--jp-search-overlay-ink, --jp-search-overlay-surface)`.
-	 *
-	 * @return string
 	 */
 	protected static function block_template_overlay_inline_css(): string {
 		return <<<'CSS'
@@ -1550,8 +1524,6 @@ CSS;
 	 * (which keeps overlay-only chrome) because the rules target the
 	 * templates' outer columns + results-header, none of which any single
 	 * block owns.
-	 *
-	 * @return string
 	 */
 	protected static function search_layout_inline_css(): string {
 		return <<<'CSS'
@@ -1716,7 +1688,6 @@ CSS;
 	 * bundled template. Empty input passes through.
 	 *
 	 * @param string $raw Raw template-file contents.
-	 * @return string
 	 */
 	protected static function substitute_template_placeholders( string $raw ): string {
 		if ( '' === $raw ) {
@@ -1875,8 +1846,6 @@ CSS;
 	 * Picked by preference so the more-specific "Jetpack Search" label wins
 	 * when both the standalone plugin and the Jetpack monolith are active:
 	 * `jetpack-search` → `jetpack` → `jetpack-search` fallback.
-	 *
-	 * @return string
 	 */
 	protected static function get_parent_plugin_slug(): string {
 		$active    = Helper::get_active_plugins();
@@ -2010,7 +1979,6 @@ CSS;
 	 * payloads.
 	 *
 	 * @param string $content Block markup, possibly empty.
-	 * @return string
 	 */
 	protected static function strip_top_level_template_parts( string $content ): string {
 		if ( '' === $content ) {
@@ -2072,8 +2040,6 @@ HTML;
 	/**
 	 * Whether the theme resolves block templates. Overridable seam over
 	 * `wp_is_block_theme()` for tests.
-	 *
-	 * @return bool
 	 */
 	protected static function block_templates_active(): bool {
 		if ( null !== self::$block_templates_active_for_testing ) {
@@ -2174,7 +2140,6 @@ HTML;
 	 *
 	 * @param \WP_Post $post        Post to scan.
 	 * @param string[] $block_names Block names to scan for.
-	 * @return bool
 	 */
 	protected static function post_content_has_filter_block( \WP_Post $post, array $block_names ): bool {
 		foreach ( $block_names as $block_name ) {
@@ -2218,7 +2183,6 @@ HTML;
 	 *
 	 * @param array $blocks  Parsed block tree from parse_blocks().
 	 * @param array $configs Accumulator map keyed by filterKey.
-	 * @return void
 	 */
 	protected static function walk_blocks_for_filter_configs( array $blocks, array &$configs ): void {
 		$helpers = static::filter_block_helpers();
@@ -2425,8 +2389,6 @@ HTML;
 	 * because FSE pre-resolves block attributes before `wp_enqueue_scripts`
 	 * fires, so a state-read would silently return false on the very pages
 	 * this is meant to flag. Mirrors the `isLoading` seed exactly.
-	 *
-	 * @return bool
 	 */
 	public static function is_initial_loading(): bool {
 		if ( null !== self::$is_initial_loading_cache ) {
@@ -2637,8 +2599,6 @@ HTML;
 	 * Parse the search query from the URL using whichever key
 	 * `get_search_param_name()` returns (`s` on search routes, `q` elsewhere).
 	 * Public so render templates can seed their input from the same source.
-	 *
-	 * @return string
 	 */
 	public static function parse_url_search_query(): string {
 		$key = self::get_search_param_name();
@@ -2655,8 +2615,6 @@ HTML;
 	 * Distinguishes `?s=` (blank search) from a URL that omits the key —
 	 * `parse_url_search_query()` collapses both to `''`. Array-shaped
 	 * `?s[]=foo` reads as "not present" to stay in lockstep.
-	 *
-	 * @return bool
 	 */
 	public static function has_search_param(): bool {
 		$key = self::get_search_param_name();
@@ -2669,8 +2627,6 @@ HTML;
 	 * values track `Results_Sort::get_all_option_keys()` — on non-Woo sites
 	 * a `?orderby=price_asc` deep link collapses to `relevance` (mirrors
 	 * `store/url-state.js`).
-	 *
-	 * @return string
 	 */
 	protected static function parse_url_sort(): string {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only URL state.
@@ -2722,7 +2678,6 @@ HTML;
 	 * Coerce a single price-range URL value into a finite, non-negative float.
 	 *
 	 * @param mixed $raw Raw value pulled from $_GET.
-	 * @return float|null
 	 */
 	private static function parse_price_bound( $raw ): ?float {
 		if ( null === $raw || '' === $raw || ! is_scalar( $raw ) ) {

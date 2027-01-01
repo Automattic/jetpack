@@ -89,8 +89,6 @@ class Firewall_Abilities extends Registrar {
 
 	/**
 	 * Returns the category slug this registrar owns.
-	 *
-	 * @return string
 	 */
 	public static function get_category_slug(): string {
 		return Protect_Abilities::get_category_slug();
@@ -98,8 +96,6 @@ class Firewall_Abilities extends Registrar {
 
 	/**
 	 * Returns the category definition, shared with Protect_Abilities.
-	 *
-	 * @return array
 	 */
 	public static function get_category_definition(): array {
 		return Protect_Abilities::get_category_definition();

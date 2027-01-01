@@ -53,8 +53,6 @@ class BlazeTest extends WP_UnitTestCase {
 
 	/**
 	 * Admin interface, activation outcome, and saved module combinations.
-	 *
-	 * @return array
 	 */
 	public static function provide_sites(): array {
 		return array(

@@ -69,8 +69,6 @@ class View_Token_Request {
 
 	/**
 	 * WordPress.com sites only: Simple and Atomic.
-	 *
-	 * @return bool
 	 */
 	public static function should_load(): bool {
 		return Constants::is_true( 'IS_WPCOM' ) || Constants::is_true( 'IS_ATOMIC' );
@@ -199,8 +197,6 @@ class View_Token_Request {
 
 	/**
 	 * WordPress.com blog ID: on Atomic, WordPress sees its own single-site ID instead.
-	 *
-	 * @return int
 	 */
 	private static function site_id(): int {
 		if ( Constants::is_true( 'IS_WPCOM' ) ) {
@@ -215,8 +211,6 @@ class View_Token_Request {
 
 	/**
 	 * Browsers send Sec-Fetch-Dest: iframe for a document loading in a frame.
-	 *
-	 * @return bool
 	 */
 	private static function is_framed_request(): bool {
 		return isset( $_SERVER['HTTP_SEC_FETCH_DEST'] ) && 'iframe' === $_SERVER['HTTP_SEC_FETCH_DEST'];
@@ -225,8 +219,6 @@ class View_Token_Request {
 	/**
 	 * A frame moving between the site's own pages. The cookie counts only here: CHIPS partitions it by top-level
 	 * site alone, so another app's frame under the same host would otherwise get it too.
-	 *
-	 * @return bool
 	 */
 	private static function is_in_frame_navigation(): bool {
 		return self::is_framed_request() && isset( $_SERVER['HTTP_SEC_FETCH_SITE'] ) && 'same-origin' === $_SERVER['HTTP_SEC_FETCH_SITE'];
@@ -255,8 +247,6 @@ class View_Token_Request {
 
 	/**
 	 * Whether a framed page without a token is getting the Coming Soon page.
-	 *
-	 * @return bool
 	 */
 	public static function is_locked_in_frame(): bool {
 		return self::$locked_in_frame;
@@ -264,8 +254,6 @@ class View_Token_Request {
 
 	/**
 	 * Whether the request has a valid token.
-	 *
-	 * @return bool
 	 */
 	public static function is_valid(): bool {
 		return is_array( self::$result );
@@ -273,8 +261,6 @@ class View_Token_Request {
 
 	/**
 	 * Whether the request carries a token, valid or not.
-	 *
-	 * @return bool
 	 */
 	public static function has_token(): bool {
 		return null !== self::$raw;
@@ -282,8 +268,6 @@ class View_Token_Request {
 
 	/**
 	 * Claims of a valid token.
-	 *
-	 * @return array
 	 */
 	public static function claims(): array {
 		return self::is_valid() ? self::$result : array();
@@ -291,8 +275,6 @@ class View_Token_Request {
 
 	/**
 	 * Why the token was refused, or '' when it wasn't.
-	 *
-	 * @return string
 	 */
 	public static function error_code(): string {
 		return is_wp_error( self::$result ) ? (string) self::$result->get_error_code() : '';
@@ -323,8 +305,6 @@ class View_Token_Request {
 
 	/**
 	 * A front-end page on one of the site's own hosts.
-	 *
-	 * @return bool
 	 */
 	private static function is_front_end_request(): bool {
 		foreach ( array( 'DOING_CRON', 'XMLRPC_REQUEST', 'REST_REQUEST', 'WP_CLI' ) as $constant ) {
@@ -342,8 +322,6 @@ class View_Token_Request {
 
 	/**
 	 * The request URI.
-	 *
-	 * @return string
 	 */
 	private static function request_uri(): string {
 		return isset( $_SERVER['REQUEST_URI'] ) && is_string( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '/'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
@@ -354,7 +332,6 @@ class View_Token_Request {
 	 * does. Not wp_parse_url(), which reads "//wp-admin/..." as a host.
 	 *
 	 * @param string $path URL path.
-	 * @return string
 	 */
 	private static function normalize_path( string $path ): string {
 		return (string) preg_replace( '#/{2,}#', '/', rawurldecode( $path ) );
@@ -364,7 +341,6 @@ class View_Token_Request {
 	 * Paths tokens never open or carry onto: admin, REST, and any PHP file but the root index.php, such as a plugin's.
 	 *
 	 * @param string $path Normalized URL path.
-	 * @return bool
 	 */
 	public static function is_excluded_path( string $path ): bool {
 		$path = (string) preg_replace( '#^/index\.php(?=/|$)#i', '', $path );
@@ -432,7 +408,6 @@ class View_Token_Request {
 	 * Whether a host is one of this site's own (home or siteurl). Atomic sites only serve their primary domain.
 	 *
 	 * @param string $host Host, maybe with a port.
-	 * @return bool
 	 */
 	private static function own_host( string $host ): bool {
 		// Browsers leave out the default port, so any other port must be the one home or siteurl names.
@@ -453,8 +428,6 @@ class View_Token_Request {
 
 	/**
 	 * Scheme and host the page is served on, or '' when that isn't one of the site's own hosts.
-	 *
-	 * @return string
 	 */
 	private static function frame_origin(): string {
 		$host = isset( $_SERVER['HTTP_HOST'] ) && is_string( $_SERVER['HTTP_HOST'] ) ? strtolower( (string) wp_unslash( $_SERVER['HTTP_HOST'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
@@ -492,7 +465,6 @@ class View_Token_Request {
 	 * including wp-admin and login, is left as it is.
 	 *
 	 * @param string $url URL.
-	 * @return string
 	 */
 	public static function carry( string $url ): string {
 		$origin = self::frame_origin();
@@ -583,7 +555,6 @@ class View_Token_Request {
 	 * Whether a filtered frame ancestor is a source expression the CSP can take as is.
 	 *
 	 * @param mixed $source Source expression.
-	 * @return bool
 	 */
 	private static function is_ancestor_source( $source ): bool {
 		return is_string( $source ) && (bool) preg_match( "#^('self'|https://(\\*\\.[a-z0-9-]+\\.[a-z0-9.-]+|[a-z0-9.-]+)|http://(localhost|127\\.0\\.0\\.1):(\\*|[0-9]+))$#iD", $source );
@@ -697,8 +668,6 @@ class View_Token_Request {
 	/**
 	 * The Set-Cookie line the token calls for, or '': a valid one from the URL is kept for in-frame steps until it
 	 * expires, and a refused one from the cookie is cleared.
-	 *
-	 * @return string
 	 */
 	public static function response_cookie(): string {
 		if ( self::is_valid() && 'url' === self::$carrier ) {
@@ -734,7 +703,6 @@ class View_Token_Request {
 	 *
 	 * @param string $value   Token, or '' to clear.
 	 * @param int    $max_age Seconds.
-	 * @return string
 	 */
 	public static function cookie_header( string $value, int $max_age ): string {
 		return 'Set-Cookie: ' . self::COOKIE . '=' . $value . '; Max-Age=' . $max_age . '; Path=/; HttpOnly; Secure; SameSite=None; Partitioned';

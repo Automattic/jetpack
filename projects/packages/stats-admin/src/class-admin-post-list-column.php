@@ -250,8 +250,6 @@ class Admin_Post_List_Column {
 
 	/**
 	 * Get a list of post views for each post id from the global $wp_query.
-	 *
-	 * @return array
 	 */
 	public function get_post_page_views_for_current_list(): array {
 		global $wp_query;
@@ -329,8 +327,6 @@ class Admin_Post_List_Column {
 	 * Get the NumberFormatter instance.
 	 *
 	 * @param string $locale The current locale.
-	 *
-	 * @return NumberFormatter
 	 */
 	protected function get_formatter( string $locale ): \NumberFormatter {
 		if ( isset( $this->formatter[ $locale ] ) ) {

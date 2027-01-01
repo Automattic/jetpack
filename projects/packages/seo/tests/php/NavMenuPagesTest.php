@@ -22,8 +22,6 @@ class NavMenuPagesTest extends SeoTestCase {
 
 	/**
 	 * Undo the block theme stand-ins.
-	 *
-	 * @return void
 	 */
 	protected function tearDown(): void {
 		remove_all_filters( 'pre_get_block_templates' );

@@ -354,8 +354,6 @@ class Jetpack_AI_Sidebar_Test extends WP_UnitTestCase {
 	 * gate tests (set_up connects an owner; this helper sets a supported editor
 	 * screen) — so it reflects is_jetpack_ai_sidebar_preview_enabled() without
 	 * reflection.
-	 *
-	 * @return bool
 	 */
 	private function gate_open(): bool {
 		$this->set_block_editor_screen();

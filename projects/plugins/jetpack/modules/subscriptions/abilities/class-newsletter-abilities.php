@@ -235,7 +235,6 @@ class Newsletter_Abilities extends Registrar {
 	 * Execute: return the current newsletter settings.
 	 *
 	 * @param array|null $input Unused — input schema accepts no parameters.
-	 * @return array
 	 */
 	public static function get_settings( $input = null ): array {
 		unset( $input );
@@ -484,7 +483,6 @@ class Newsletter_Abilities extends Registrar {
 	 *
 	 * @param string $field  Public field name; appears in the error code and message.
 	 * @param string $reason Translated explanation of the expected value.
-	 * @return \WP_Error
 	 */
 	private static function invalid_field( string $field, string $reason ): \WP_Error {
 		return new \WP_Error(

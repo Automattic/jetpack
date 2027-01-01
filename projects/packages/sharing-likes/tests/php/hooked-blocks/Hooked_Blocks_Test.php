@@ -160,8 +160,6 @@ class Hooked_Blocks_Test extends BaseTestCase {
 
 	/**
 	 * The hooked Sharing Buttons block placed after the content of the single template.
-	 *
-	 * @return array
 	 */
 	private function placed_sharing_buttons(): array {
 		Template_Placements::update( Template_Placements::FEATURE_LIKES, array() );

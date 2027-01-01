@@ -56,8 +56,6 @@ class WebsiteSchemaNodeTest extends TestCase {
 
 	/**
 	 * Remove the filters added by the tests so they don't leak across the process.
-	 *
-	 * @return void
 	 */
 	protected function tearDown(): void {
 		foreach (

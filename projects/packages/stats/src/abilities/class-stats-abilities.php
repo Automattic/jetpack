@@ -1533,8 +1533,6 @@ class Stats_Abilities extends Registrar {
 	 * The Stats package's `Main::map_meta_caps` maps `view_stats` to the
 	 * user's `read` capability when their role is listed in
 	 * `stats_options['roles']`. Honored on self-hosted sites.
-	 *
-	 * @return bool
 	 */
 	public static function can_view_stats(): bool {
 		return current_user_can( 'view_stats' );
@@ -1542,8 +1540,6 @@ class Stats_Abilities extends Registrar {
 
 	/**
 	 * Ads permission: manage_options or activate_wordads, as on the Stats dashboard's Ads page.
-	 *
-	 * @return bool
 	 */
 	public static function can_view_ads(): bool {
 		return current_user_can( 'manage_options' ) || current_user_can( 'activate_wordads' ); // phpcs:ignore WordPress.WP.Capabilities.Unknown -- WordPress.com grants it to the site's ad managers.
@@ -1554,8 +1550,6 @@ class Stats_Abilities extends Registrar {
 	 *
 	 * The `stats_options` WP option includes the very roles that gate `view_stats`,
 	 * so users who can only view stats must not read or change it.
-	 *
-	 * @return bool
 	 */
 	public static function can_manage_settings(): bool {
 		return current_user_can( 'manage_options' );
@@ -3079,8 +3073,6 @@ class Stats_Abilities extends Registrar {
 
 	/**
 	 * Return a WPCOM_Stats instance. Filterable for tests.
-	 *
-	 * @return WPCOM_Stats
 	 */
 	protected static function get_wpcom_stats(): WPCOM_Stats {
 		/**
@@ -3225,7 +3217,6 @@ class Stats_Abilities extends Registrar {
 	 * its label names them all; only a single-term row has one URL to link to.
 	 *
 	 * @param array $raw Raw WPCOM response: `{ tags: [ { tags: [ { type, name, link } ], views } ] }`.
-	 * @return array
 	 */
 	private static function tag_rows( array $raw ): array {
 		$rows = array();
@@ -3258,7 +3249,6 @@ class Stats_Abilities extends Registrar {
 	 * @param array    $tuples `[ name, count ]` rows.
 	 * @param callable $label  Maps a row's name to its label, or null to drop it.
 	 * @param int      $max    Rows cap.
-	 * @return array
 	 */
 	private static function email_rows( array $tuples, callable $label, int $max ): array {
 		$values = array();
@@ -3291,7 +3281,6 @@ class Stats_Abilities extends Registrar {
 	 *
 	 * @param array $day_data     Period block holding the `views` rows.
 	 * @param array $country_info Map of country code => `{ country_full }`.
-	 * @return array
 	 */
 	private static function country_rows( array $day_data, array $country_info ): array {
 		$unknown = __( 'Unknown', 'jetpack-stats-pkg' );
@@ -3322,7 +3311,6 @@ class Stats_Abilities extends Registrar {
 	 * Project a `stats/location-views/{region,city}` period block into label/value rows.
 	 *
 	 * @param array $day_data Period block holding the `views` rows of `{ location, views, country_code }`.
-	 * @return array
 	 */
 	private static function location_rows( array $day_data ): array {
 		$rows = array();
@@ -3342,7 +3330,6 @@ class Stats_Abilities extends Registrar {
 	 * A UTM combination is keyed by the JSON list of its values, which reads as `google / cpc`.
 	 *
 	 * @param mixed $map Map of value => count, or anything else for none.
-	 * @return array
 	 */
 	private static function value_map_rows( $map ): array {
 		if ( ! is_array( $map ) ) {
@@ -3406,7 +3393,6 @@ class Stats_Abilities extends Registrar {
 	 * Return the first posts item that is a post or page, skipping the home page / archives row.
 	 *
 	 * @param array $items Items from rank_and_cap().
-	 * @return array|null
 	 */
 	private static function first_post( array $items ): ?array {
 		foreach ( $items as $item ) {
@@ -3500,7 +3486,6 @@ class Stats_Abilities extends Registrar {
 	 * The label, value and href of one row; a row without a `value` key (a term in a tags item) gets none.
 	 *
 	 * @param array $row Row of `{ label, value?, href? }`.
-	 * @return array
 	 */
 	private static function item( array $row ): array {
 		// WordPress.com sends titles and names HTML-encoded.
@@ -3524,7 +3509,6 @@ class Stats_Abilities extends Registrar {
 	 * WordPress.com lists the periods newest first.
 	 *
 	 * @param array $raw Raw response: `{ fields: [ period, subscribers, subscribers_change ], data: [ [ … ] ] }`.
-	 * @return array
 	 */
 	private static function subscriber_series( array $raw ): array {
 		$fields = array_flip( is_array( $raw['fields'] ?? null ) ? $raw['fields'] : array() );
@@ -3650,7 +3634,6 @@ class Stats_Abilities extends Registrar {
 	 * `fields` header. We normalize to `[{ date, views }]`.
 	 *
 	 * @param array $raw Raw WPCOM response.
-	 * @return array
 	 */
 	private static function extract_post_views_series( array $raw ): array {
 		if ( ! isset( $raw['data'] ) || ! is_array( $raw['data'] ) ) {
@@ -3757,8 +3740,6 @@ class Stats_Abilities extends Registrar {
 
 	/**
 	 * Input schema for `compare`.
-	 *
-	 * @return array
 	 */
 	private static function compare_schema(): array {
 		return array(
@@ -3843,7 +3824,6 @@ class Stats_Abilities extends Registrar {
 	 *
 	 * @param \DateTimeImmutable $day    Day.
 	 * @param int                $months Months to step back.
-	 * @return \DateTimeImmutable
 	 */
 	private static function months_earlier( \DateTimeImmutable $day, int $months ): \DateTimeImmutable {
 		$first = $day->modify( 'first day of this month' )->modify( "-{$months} months" );
@@ -3883,7 +3863,6 @@ class Stats_Abilities extends Registrar {
 	 * @param array  $windows From overview_compare_windows().
 	 * @param array  $raw     Daily `stats/visits` response covering every window.
 	 * @param bool   $failed  Whether that read failed.
-	 * @return array
 	 */
 	private static function overview_comparison( string $preset, array $windows, array $raw, bool $failed ): array {
 		$rows = $failed ? array() : self::normalize_visits_series( $raw, array( 'views', 'visitors' ) );
@@ -3924,7 +3903,6 @@ class Stats_Abilities extends Registrar {
 	 *
 	 * @param string $from YYYY-MM-DD.
 	 * @param string $to   YYYY-MM-DD.
-	 * @return int
 	 */
 	private static function days_between( string $from, string $to ): int {
 		$utc = new \DateTimeZone( 'UTC' );
@@ -3963,7 +3941,6 @@ class Stats_Abilities extends Registrar {
 	 * @param \DateTimeImmutable $first First day of the earlier period.
 	 * @param \DateTimeImmutable $last  First day of the later period.
 	 * @param string             $period One of self::SERIES_PERIODS.
-	 * @return int
 	 */
 	private static function periods_between( \DateTimeImmutable $first, \DateTimeImmutable $last, string $period ): int {
 		$months = 12 * ( (int) $last->format( 'Y' ) - (int) $first->format( 'Y' ) ) + (int) $last->format( 'n' ) - (int) $first->format( 'n' );
@@ -3986,7 +3963,6 @@ class Stats_Abilities extends Registrar {
 	 * @param \DateTimeImmutable $first  First day of a period.
 	 * @param string             $period One of self::SERIES_PERIODS.
 	 * @param int                $num    Periods to move forward.
-	 * @return \DateTimeImmutable
 	 */
 	private static function add_periods( \DateTimeImmutable $first, string $period, int $num ): \DateTimeImmutable {
 		// PHP has no quarter unit.
@@ -3998,7 +3974,6 @@ class Stats_Abilities extends Registrar {
 	 *
 	 * @param array $raw    Raw WPCOM response.
 	 * @param array $fields Requested metric fields.
-	 * @return array
 	 */
 	private static function normalize_visits_series( array $raw, array $fields ): array {
 		if ( ! isset( $raw['data'] ) || ! is_array( $raw['data'] ) ) {
@@ -4035,7 +4010,6 @@ class Stats_Abilities extends Registrar {
 	 * Weeks come labelled with their Monday as `2026W10W19`; every other period already is a YYYY-MM-DD date.
 	 *
 	 * @param string $label Period label from WordPress.com.
-	 * @return string
 	 */
 	private static function period_start_date( string $label ): string {
 		return (string) preg_replace( '/^(\d{4})W(\d{2})W(\d{2})$/', '$1-$2-$3', $label );
@@ -4147,7 +4121,6 @@ class Stats_Abilities extends Registrar {
 	 * @param int   $min     Minimum.
 	 * @param int   $max     Maximum.
 	 * @param int   $default Default on bad input.
-	 * @return int
 	 */
 	private static function clamp_int( $raw, int $min, int $max, int $default ): int {
 		if ( ! is_numeric( $raw ) ) {
@@ -4169,7 +4142,6 @@ class Stats_Abilities extends Registrar {
 	 * A negative count is never a real one, so treat it as unknown too.
 	 *
 	 * @param mixed $raw Raw value.
-	 * @return int|null
 	 */
 	private static function count_or_null( $raw ): ?int {
 		return is_numeric( $raw ) && (int) $raw >= 0 ? (int) $raw : null;
@@ -4182,7 +4154,6 @@ class Stats_Abilities extends Registrar {
 	 *
 	 * @param array  $rows  Rows of `{ <field>: int|null }`.
 	 * @param string $field Field to total.
-	 * @return int|null
 	 */
 	private static function sum_or_null( array $rows, string $field ): ?int {
 		$values = array_column( $rows, $field );
@@ -4210,7 +4181,6 @@ class Stats_Abilities extends Registrar {
 	 * Output schema for a visits `series`: one row per period, carrying every name in `fields`.
 	 *
 	 * @param bool $nullable Whether the series is null when WordPress.com could not be read.
-	 * @return array
 	 */
 	private static function visits_series_schema( bool $nullable = false ): array {
 		return array(
@@ -4227,8 +4197,6 @@ class Stats_Abilities extends Registrar {
 
 	/**
 	 * Output schema for `errors`: the names of the WordPress.com sub-calls that failed.
-	 *
-	 * @return array
 	 */
 	private static function errors_schema(): array {
 		return array(
@@ -4357,8 +4325,6 @@ class Stats_Abilities extends Registrar {
 
 	/**
 	 * Output schema for `definitions`.
-	 *
-	 * @return array
 	 */
 	private static function definitions_schema(): array {
 		return array(
@@ -4371,7 +4337,6 @@ class Stats_Abilities extends Registrar {
 	 * Input schema for `period`.
 	 *
 	 * @param array $periods The periods the ability accepts.
-	 * @return array
 	 */
 	private static function period_schema( array $periods = self::PERIODS ): array {
 		return array(
@@ -4384,8 +4349,6 @@ class Stats_Abilities extends Registrar {
 
 	/**
 	 * Input schema for `date`.
-	 *
-	 * @return array
 	 */
 	private static function date_schema(): array {
 		return array(
@@ -4397,8 +4360,6 @@ class Stats_Abilities extends Registrar {
 
 	/**
 	 * The `meta` of a read-only ability, public over MCP.
-	 *
-	 * @return array
 	 */
 	private static function reader_meta(): array {
 		return array(
@@ -4418,8 +4379,6 @@ class Stats_Abilities extends Registrar {
 
 	/**
 	 * Output schema for `site`.
-	 *
-	 * @return array
 	 */
 	private static function site_schema(): array {
 		return array(
@@ -4436,7 +4395,6 @@ class Stats_Abilities extends Registrar {
 	 *
 	 * @param array  $arr Array.
 	 * @param string $key Key.
-	 * @return int
 	 */
 	private static function as_int( array $arr, string $key ): int {
 		return isset( $arr[ $key ] ) ? (int) $arr[ $key ] : 0;

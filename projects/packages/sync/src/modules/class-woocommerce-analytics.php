@@ -82,8 +82,6 @@ class WooCommerce_Analytics extends Module {
 
 	/**
 	 * Whether the active WooCommerce is one consumers may register this module on.
-	 *
-	 * @return bool
 	 */
 	public static function is_woocommerce_supported(): bool {
 		return defined( 'WC_VERSION' ) && version_compare( WC_VERSION, self::MIN_WOOCOMMERCE_VERSION, '>=' );

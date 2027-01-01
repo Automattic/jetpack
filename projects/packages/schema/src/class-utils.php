@@ -8,8 +8,6 @@ class Utils {
 
 	/**
 	 * Is the current environment a development environment?
-	 *
-	 * @return bool
 	 */
 	public static function is_debug(): bool {
 		return (

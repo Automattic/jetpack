@@ -176,9 +176,6 @@ class Podcast_Gate_Test extends BaseTestCase {
 		$this->assertTrue( Podcast_Gate::has_product_access() );
 	}
 
-	/**
-	 * @return array
-	 */
 	public static function qualifying_self_hosted_purchases(): array {
 		return array(
 			'Growth'       => array( 'jetpack_growth_yearly' ),

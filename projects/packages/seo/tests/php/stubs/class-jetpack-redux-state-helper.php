@@ -21,8 +21,6 @@ if ( ! class_exists( 'Jetpack_Redux_State_Helper' ) ) {
 
 		/**
 		 * Return the configured representative image.
-		 *
-		 * @return string
 		 */
 		public static function get_site_image(): string {
 			return self::$site_image;

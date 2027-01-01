@@ -34,8 +34,6 @@ class Conditional_Logic_Initial_Render_Test extends BaseTestCase {
 
 	/**
 	 * Conditional logic showing the dependent field when trigger is "Other".
-	 *
-	 * @return array
 	 */
 	private function logic(): array {
 		return array(
@@ -59,8 +57,6 @@ class Conditional_Logic_Initial_Render_Test extends BaseTestCase {
 
 	/**
 	 * Build a two-field form and return the rendered body.
-	 *
-	 * @return string
 	 */
 	private function render_body(): string {
 		$form = new Contact_Form( array( 'id' => 'cl-render' ) );
@@ -103,7 +99,6 @@ class Conditional_Logic_Initial_Render_Test extends BaseTestCase {
 	 *
 	 * @param string $body     Rendered form body.
 	 * @param string $field_id Field id.
-	 * @return string
 	 */
 	private function wrapper_for( string $body, string $field_id ): string {
 		$processor = new \WP_HTML_Tag_Processor( $body );

@@ -36,7 +36,6 @@ class Block_Schemas_Test extends \WorDBless\BaseTestCase {
 	 * The compact form of a client-supplied schema, which stands in for an unregistered block.
 	 *
 	 * @param array $schema Schema in the shape the editor sends.
-	 * @return array
 	 */
 	private static function compact( array $schema ): array {
 		return Block_Schemas::compact_schemas_for( array( $schema['name'] ), array( $schema ) )[ $schema['name'] ];
@@ -47,7 +46,6 @@ class Block_Schemas_Test extends \WorDBless\BaseTestCase {
 	 *
 	 * @param string $name Block name.
 	 * @param array  $args Block type arguments.
-	 * @return array
 	 */
 	private function compact_registered( string $name, array $args = array() ): array {
 		if ( ! WP_Block_Type_Registry::get_instance()->is_registered( $name ) ) {
@@ -62,7 +60,6 @@ class Block_Schemas_Test extends \WorDBless\BaseTestCase {
 	 * A client schema as the editor sends it, with fields the compact form drops.
 	 *
 	 * @param array $overrides Keys to replace.
-	 * @return array
 	 */
 	private static function verbose_schema( array $overrides = array() ): array {
 		return array_merge(
@@ -136,8 +133,6 @@ class Block_Schemas_Test extends \WorDBless\BaseTestCase {
 
 	/**
 	 * Schema fields and what their compact form should hold.
-	 *
-	 * @return array
 	 */
 	public static function optional_fields(): array {
 		return array(
@@ -165,8 +160,6 @@ class Block_Schemas_Test extends \WorDBless\BaseTestCase {
 
 	/**
 	 * Attributes and how they read.
-	 *
-	 * @return array
 	 */
 	public static function attributes(): array {
 		return array(
@@ -240,8 +233,6 @@ class Block_Schemas_Test extends \WorDBless\BaseTestCase {
 
 	/**
 	 * Block supports and the style groups they give.
-	 *
-	 * @return array
 	 */
 	public static function style_supports(): array {
 		$supports = array(
@@ -343,8 +334,6 @@ class Block_Schemas_Test extends \WorDBless\BaseTestCase {
 
 	/**
 	 * Blocks whose own schema misleads, and the facts their note has to keep.
-	 *
-	 * @return array
 	 */
 	public static function corrected_blocks(): array {
 		return array(

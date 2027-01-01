@@ -61,7 +61,6 @@ class Filter_Wc_Rating {
 	 * Filter key — constant. Method form mirrors `Filter_Checkbox::derive_filter_key()`.
 	 *
 	 * @param array $attributes Unused; interface parity.
-	 * @return string
 	 */
 	public static function derive_filter_key( array $attributes = array() ): string { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
 		return self::FILTER_KEY;
@@ -69,8 +68,6 @@ class Filter_Wc_Rating {
 
 	/**
 	 * Default group label.
-	 *
-	 * @return string
 	 */
 	public static function default_label(): string {
 		return __( 'Rating', 'jetpack-search-pkg' );

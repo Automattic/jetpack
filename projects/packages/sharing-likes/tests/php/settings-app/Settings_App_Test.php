@@ -338,8 +338,6 @@ class Settings_App_Test extends BaseTestCase {
 
 	/**
 	 * Values saved to `default_comment_status`.
-	 *
-	 * @return array
 	 */
 	public static function provide_default_comment_status(): array {
 		return array(

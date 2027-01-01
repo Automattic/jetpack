@@ -281,7 +281,6 @@ class Waf_Runtime {
 	 * Check if the IP is allowed for recovery.
 	 *
 	 * @param string $ip IP address.
-	 * @return bool
 	 */
 	public function is_ip_allowed_for_recovery( string $ip ): bool {
 		$allow_hash = get_transient( 'jetpack_waf_recovery_' . $ip );

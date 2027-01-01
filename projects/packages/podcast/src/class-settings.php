@@ -269,8 +269,6 @@ class Settings {
 	 *
 	 * Sanitized on read because Sync writes on shadow blogs never hit the
 	 * registered `sanitize_callback`.
-	 *
-	 * @return int
 	 */
 	public static function feed_limit(): int {
 		return self::sanitize_feed_limit( get_option( 'podcasting_feed_limit', 0 ) );
@@ -286,7 +284,6 @@ class Settings {
 	 * is not consulted in that case.
 	 *
 	 * @since 2.4.0
-	 * @return int
 	 */
 	public static function resolve_category_id(): int {
 		$category_id = (int) get_option( 'podcasting_category_id', 0 );
@@ -482,8 +479,6 @@ class Settings {
 	/**
 	 * Stored show type, sanitized on read because Sync writes on shadow blogs
 	 * never hit the registered `sanitize_callback`.
-	 *
-	 * @return string
 	 */
 	public static function show_type(): string {
 		return self::sanitize_show_type( get_option( 'podcasting_show_type', 'episodic' ) );
@@ -567,7 +562,6 @@ class Settings {
 	 *
 	 * @param string $url          Candidate redirect URL.
 	 * @param string $current_feed Canonical podcast feed URL.
-	 * @return bool
 	 */
 	private static function points_to_current_feed( string $url, string $current_feed ): bool {
 		$candidate = self::normalize_url_for_comparison( $url );
@@ -606,7 +600,6 @@ class Settings {
 	 *
 	 * @since 2.4.0
 	 * @param mixed $value Raw input.
-	 * @return string
 	 */
 	public static function sanitize_redirect_url( $value ): string {
 		if ( is_string( $value ) && '' === trim( $value ) ) {
@@ -620,7 +613,6 @@ class Settings {
 	 * Stored feed redirect URL, validated on read (Sync writes skip sanitizers).
 	 *
 	 * @since 2.4.0
-	 * @return string
 	 */
 	public static function redirect_url(): string {
 		return self::validate_redirect_url( get_option( 'podcasting_redirect_url', '' ) );
@@ -632,7 +624,6 @@ class Settings {
 	 * @since 2.4.0
 	 * @param string $url_a First URL.
 	 * @param string $url_b Second URL.
-	 * @return bool
 	 */
 	public static function urls_match( string $url_a, string $url_b ): bool {
 		$norm_a = self::normalize_url_for_comparison( $url_a );
@@ -669,7 +660,6 @@ class Settings {
 	 * Normalize a hostname (or full URL) to lowercase with `www.` and trailing dots removed.
 	 *
 	 * @param string $host Hostname or URL.
-	 * @return string
 	 */
 	private static function normalize_host( string $host ): string {
 		$host = trim( $host );
@@ -700,8 +690,6 @@ class Settings {
 
 	/**
 	 * Most episodes the podcast feed will carry.
-	 *
-	 * @return int
 	 */
 	public static function feed_limit_max(): int {
 		/**

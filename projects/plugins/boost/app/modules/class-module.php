@@ -171,8 +171,6 @@ class Module {
 	 * for them regardless of the persisted option, so writes via update() are
 	 * silently overridden. Callers writing module state should bail before the
 	 * write rather than letting on-disk state diverge from runtime state.
-	 *
-	 * @return bool
 	 */
 	public function is_always_on(): bool {
 		return is_subclass_of( $this->feature, 'Automattic\Jetpack_Boost\Contracts\Is_Always_On' );

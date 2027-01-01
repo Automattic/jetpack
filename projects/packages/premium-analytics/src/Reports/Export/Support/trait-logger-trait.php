@@ -31,8 +31,6 @@ trait Logger_Trait {
 	 * Set the logger object.
 	 *
 	 * @param Logger_Interface $logger The logger object.
-	 *
-	 * @return void
 	 */
 	public function set_logger( Logger_Interface $logger ): void {
 		$this->logger = $logger;
@@ -40,8 +38,6 @@ trait Logger_Trait {
 
 	/**
 	 * Get the logger object.
-	 *
-	 * @return Logger_Interface|null
 	 */
 	public function get_logger(): ?Logger_Interface {
 		return $this->logger;

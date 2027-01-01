@@ -225,8 +225,6 @@ class Enablement_Setting_Test extends BaseTestCase {
 
 	/**
 	 * A reader's preferences as seeded for these tests: onboarding done, one unrelated key.
-	 *
-	 * @return array
 	 */
 	private function seen_onboarding_preferences(): array {
 		return array(

@@ -126,8 +126,6 @@ class My_Jetpack_Abilities extends Registrar {
 
 	/**
 	 * Whether WordPress.com answered both plan lookups with data products can use.
-	 *
-	 * @return bool
 	 */
 	private static function can_read_plans_from_wpcom(): bool {
 		if ( ! is_array( Wpcom_Products::get_site_current_purchases() ) ) {
@@ -139,8 +137,6 @@ class My_Jetpack_Abilities extends Registrar {
 
 	/**
 	 * Same checks as the My Jetpack page: off where a host turns it off, and narrowed to plugin managers offline.
-	 *
-	 * @return bool
 	 */
 	public static function can_view_products(): bool {
 		return Initializer::should_initialize() && Initializer::current_user_can_access_page();

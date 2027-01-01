@@ -2414,8 +2414,6 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 
 	/**
 	 * A comment-follower count that failed, or whose "All Posts" row is beyond the first page, is not a confirmed 0.
-	 *
-	 * @return array
 	 */
 	public static function provide_unknown_comment_followers(): array {
 		return array(
@@ -2466,8 +2464,6 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 
 	/**
 	 * The top-content types that read a report other than a `days` list, and the items each reports.
-	 *
-	 * @return array
 	 */
 	public static function provide_report_types(): array {
 		return array(
@@ -3144,8 +3140,6 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 
 	/**
 	 * Timeline windows.
-	 *
-	 * @return array
 	 */
 	public static function provide_email_timelines(): array {
 		$today = wp_date( 'Y-m-d' );
@@ -3796,7 +3790,6 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 	 * @param string $list_key Per-day list key (e.g. `postviews`, `groups`, `clicks`).
 	 * @param array  $rows     Row dictionaries.
 	 * @param string $date     Day key (defaults to the canonical fixture date).
-	 * @return array
 	 */
 	private static function days_fixture( string $list_key, array $rows, string $date = '2026-04-23' ): array {
 		return array(
@@ -3824,8 +3817,6 @@ class Stats_Abilities_Test extends StatsBaseTestCase {
 
 	/**
 	 * WPCOM responses behind a healthy get-site-overview, keyed by WPCOM_Stats method.
-	 *
-	 * @return array
 	 */
 	private static function overview_responses(): array {
 		return array(

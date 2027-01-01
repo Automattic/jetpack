@@ -58,8 +58,6 @@ class BruteForceProtectionMathFallbackTest extends WorDBless\BaseTestCase {
 
 	/**
 	 * Where the username arrives: the original login POST, or a math page answered wrongly.
-	 *
-	 * @return array
 	 */
 	public static function username_source_data_provider(): array {
 		return array(
@@ -100,8 +98,6 @@ class BruteForceProtectionMathFallbackTest extends WorDBless\BaseTestCase {
 
 	/**
 	 * Login errors and carried usernames, with the expected prompt.
-	 *
-	 * @return array
 	 */
 	public static function login_errors_data_provider(): array {
 		return array(

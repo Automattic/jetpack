@@ -1,0 +1,5 @@
+Significance: patch
+Type: other
+Comment: Remove @return tags that only repeat the native return type. No change to functionality.
+
+

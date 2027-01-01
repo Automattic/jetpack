@@ -141,7 +141,6 @@ class Report_Csv_Generator {
 	 * Write the UTF-8 BOM.
 	 *
 	 * @param resource $handle File handle.
-	 * @return void
 	 * @throws \RuntimeException When the BOM cannot be written fully.
 	 */
 	private function write_bom( $handle ): void {
@@ -158,7 +157,6 @@ class Report_Csv_Generator {
 	 *
 	 * @param resource $handle File handle.
 	 * @param array    $row    CSV row.
-	 * @return void
 	 * @throws \RuntimeException When the row cannot be written.
 	 */
 	private function write_csv_row( $handle, array $row ): void {
@@ -214,7 +212,6 @@ class Report_Csv_Generator {
 	 * Write index.html + .htaccess guards into the export directory (best-effort, idempotent).
 	 *
 	 * @param string $export_dir The export directory path.
-	 * @return void
 	 */
 	private function protect_export_dir( string $export_dir ): void {
 		$index = trailingslashit( $export_dir ) . 'index.html';

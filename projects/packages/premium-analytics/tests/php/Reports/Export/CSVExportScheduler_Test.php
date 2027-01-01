@@ -122,7 +122,6 @@ class CSVExportScheduler_Test extends TestCase {
 	 * @param mixed       $fetch_result The value the fake fetcher returns (array or WP_Error).
 	 * @param Fake_Email  $email        The recording email double.
 	 * @param ?Spy_Logger $logger      Optional logger to inject.
-	 * @return Csv_Export_Scheduler
 	 */
 	private function scheduler_with_fake_fetcher(
 		$fetch_result,

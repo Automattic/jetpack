@@ -429,7 +429,6 @@ class VideoPress_Abilities extends Registrar {
 	 * Build an ability's meta. Every write here can lose or expose something for good.
 	 *
 	 * @param bool $is_readonly Whether it only reads.
-	 * @return array
 	 */
 	private static function meta( bool $is_readonly ): array {
 		return array(
@@ -449,8 +448,6 @@ class VideoPress_Abilities extends Registrar {
 
 	/**
 	 * Permission: manage_options, as on the VideoPress settings, site and stats routes.
-	 *
-	 * @return bool
 	 */
 	public static function can_manage_settings(): bool {
 		return current_user_can( 'manage_options' );
@@ -458,8 +455,6 @@ class VideoPress_Abilities extends Registrar {
 
 	/**
 	 * Permission: users with the media library. The writes also check edit_post or delete_post on the video.
-	 *
-	 * @return bool
 	 */
 	public static function can_manage_videos(): bool {
 		return current_user_can( 'upload_files' );
@@ -891,8 +886,6 @@ class VideoPress_Abilities extends Registrar {
 
 	/**
 	 * Read the site's video settings under the abilities' names.
-	 *
-	 * @return array
 	 */
 	private static function read_settings(): array {
 		$saved    = Data::get_videopress_settings();
@@ -1032,7 +1025,6 @@ class VideoPress_Abilities extends Registrar {
 	 * Describe a video from its media endpoint item.
 	 *
 	 * @param array $item Media endpoint item.
-	 * @return array
 	 */
 	private static function prepare_video( array $item ): array {
 		$video   = (array) ( $item['jetpack_videopress'] ?? array() );
@@ -1090,7 +1082,6 @@ class VideoPress_Abilities extends Registrar {
 	 * The response's own as_error() needs a message, which the poster route nests under `data`.
 	 *
 	 * @param \WP_REST_Response $response Failed response.
-	 * @return WP_Error
 	 */
 	private static function to_error( \WP_REST_Response $response ): WP_Error {
 		$data    = (array) $response->get_data();
@@ -1106,8 +1097,6 @@ class VideoPress_Abilities extends Registrar {
 
 	/**
 	 * The error for a user who has no WordPress.com connection.
-	 *
-	 * @return WP_Error
 	 */
 	private static function not_connected_error(): WP_Error {
 		return new WP_Error(

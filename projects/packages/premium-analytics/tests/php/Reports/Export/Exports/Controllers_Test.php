@@ -182,8 +182,6 @@ class Controllers_Test extends TestCase {
 
 	/**
 	 * Rows for the average exports: orders, the average the API sent, and the expected cell.
-	 *
-	 * @return array
 	 */
 	public static function average_rows(): array {
 		return array(

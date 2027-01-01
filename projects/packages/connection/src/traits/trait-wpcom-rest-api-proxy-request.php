@@ -179,7 +179,6 @@ trait WPCOM_REST_API_Proxy_Request {
 	 * Any other key can turn into a different key if code on the way to WordPress.com decodes the query again, as `add_query_arg()` does.
 	 *
 	 * @param array $params Query params.
-	 * @return array
 	 */
 	private static function drop_unsafe_query_keys( array $params ): array {
 		$safe = array();

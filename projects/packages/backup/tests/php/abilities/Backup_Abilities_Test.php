@@ -1296,7 +1296,6 @@ class Backup_Abilities_Test extends BaseTestCase {
 	 * `sites-rewind-scheduled-backup.php`.
 	 *
 	 * @param array $overrides Fields to replace.
-	 * @return array
 	 */
 	private function recorded_schedule_payload( array $overrides = array() ): array {
 		return array_merge(
@@ -1317,7 +1316,6 @@ class Backup_Abilities_Test extends BaseTestCase {
 	 * `size_in_bytes`, and there is no storage limit here at all.
 	 *
 	 * @param array $overrides Fields to replace.
-	 * @return array
 	 */
 	private function recorded_size_payload( array $overrides = array() ): array {
 		return array_merge(
@@ -1345,7 +1343,6 @@ class Backup_Abilities_Test extends BaseTestCase {
 	 *
 	 * @param bool $with_policy False to model the `{ "policies": null }` body a
 	 *                          plan with no policy answers with.
-	 * @return array
 	 */
 	private function recorded_policies_payload( bool $with_policy = true ): array {
 		return array(

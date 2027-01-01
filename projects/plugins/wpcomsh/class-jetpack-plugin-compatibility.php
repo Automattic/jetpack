@@ -224,8 +224,6 @@ class Jetpack_Plugin_Compatibility {
 
 	/**
 	 * Find the incompatible plugins on the site.
-	 *
-	 * @return array
 	 */
 	public function find_incompatible_plugins(): array {
 		// We don't apply the standard Core 'all_plugins' filter, so we are truly looking at all standard plugins.

@@ -45,7 +45,6 @@ class Filter_Checkbox {
 	 * (author supplies the label).
 	 *
 	 * @param array $attributes Block attributes.
-	 * @return string
 	 */
 	public static function default_label( array $attributes ): string {
 		$filter_type = (string) ( $attributes['filterType'] ?? '' );

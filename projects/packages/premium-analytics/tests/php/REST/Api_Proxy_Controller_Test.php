@@ -1629,8 +1629,6 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 	 * @param bool   $is_write      Whether the request was a write.
 	 * @param bool   $bust_on_write Whether the prefix opted into cache-busting.
 	 * @param int    $status        The WPCOM response status.
-	 *
-	 * @return void
 	 */
 	private function invoke_bust( string $endpoint, string $version, bool $is_write, bool $bust_on_write, int $status ): void {
 		$accessor = function ( string $e, string $v, bool $w, bool $b, int $s ) {
@@ -1656,8 +1654,6 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 	 *
 	 * @param string $endpoint The endpoint.
 	 * @param string $version  The WPCOM API version.
-	 *
-	 * @return string
 	 */
 	private function read_cache_key( string $endpoint, string $version ): string {
 		$accessor = function ( string $e, string $v ) {
@@ -2011,8 +2007,6 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 	 * @param string $version WPCOM API version.
 	 * @param string $base    WPCOM API base.
 	 * @param array  $params  Forwarded query params.
-	 *
-	 * @return string
 	 */
 	private function cache_key_for_path( string $path, string $version, string $base, array $params ): string {
 		$accessor = function ( ...$args ) {
@@ -2028,8 +2022,6 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 	 *
 	 * @param string $endpoint The analytics sub-path (without the `analytics/` prefix).
 	 * @param array  $params   Forwarded query params.
-	 *
-	 * @return WP_REST_Request
 	 */
 	private function build_request( string $endpoint, array $params = array() ): WP_REST_Request {
 		return $this->build_data_request( 'GET', 'analytics/' . $endpoint, $params, '2' );
@@ -2042,8 +2034,6 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 	 * @param string      $endpoint The data endpoint to proxy.
 	 * @param array       $params   Forwarded query params.
 	 * @param string|null $version  WPCOM API version param, if any.
-	 *
-	 * @return WP_REST_Request
 	 */
 	private function build_data_request( string $method, string $endpoint, array $params = array(), ?string $version = null ): WP_REST_Request {
 		$version ??= '2';
@@ -2062,8 +2052,6 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 
 	/**
 	 * The registered route key of the agnostic data proxy.
-	 *
-	 * @return string
 	 */
 	private function data_route_key(): string {
 		// Identify the route by its stable structural markers (the proxy/v<version>/ shape and the
@@ -2081,8 +2069,6 @@ class Api_Proxy_Controller_Test extends BaseTestCase {
 	 * Compute the controller's transient cache key for an analytics request (v2 / wpcom).
 	 *
 	 * @param WP_REST_Request $request Request object.
-	 *
-	 * @return string
 	 */
 	private function cache_key( WP_REST_Request $request ): string {
 		$accessor = function ( WP_REST_Request $req ) {

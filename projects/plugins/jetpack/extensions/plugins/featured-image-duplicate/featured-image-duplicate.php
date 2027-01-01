@@ -149,7 +149,6 @@ function get_template_hierarchy_for_post( WP_Post $post ): array {
  *
  * @param array $blocks Parsed blocks.
  * @param int   $depth  Recursion depth.
- * @return bool
  */
 function blocks_contain_featured_image( array $blocks, $depth = 0 ): bool {
 	if ( $depth > 5 ) {
@@ -185,7 +184,6 @@ function blocks_contain_featured_image( array $blocks, $depth = 0 ): bool {
  * Tell the editor whether hiding works for the post being edited.
  *
  * @param array $flags Editor feature flags.
- * @return array
  */
 function add_editor_feature_flag( $flags ): array {
 	$flags['featured-image-hide-supported'] = is_hide_supported( get_post() );
@@ -211,7 +209,6 @@ add_action( 'template_redirect', __NAMESPACE__ . '\maybe_filter_thumbnail_id' );
  * Whether we're on this post's own page and the writer chose to hide its featured image there.
  *
  * @param int $post_id Post ID.
- * @return bool
  */
 function should_hide_for_post( $post_id ): bool {
 	return is_singular( POST_TYPES )
@@ -248,7 +245,6 @@ function filter_thumbnail_id( $value, $object_id, $meta_key ) {
  * @param string   $block_content Rendered block.
  * @param array    $block         Parsed block.
  * @param WP_Block $instance      Block instance.
- * @return string
  */
 function hide_featured_image_block( $block_content, $block, $instance ): string {
 	$context = $instance->context; // Set from the template and parent blocks.

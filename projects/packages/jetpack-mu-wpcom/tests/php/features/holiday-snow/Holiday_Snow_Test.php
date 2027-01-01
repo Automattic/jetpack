@@ -59,8 +59,6 @@ class Holiday_Snow_Test extends \WorDBless\BaseTestCase {
 
 	/**
 	 * Get the private get_hemisphere_setting method using reflection.
-	 *
-	 * @return ReflectionMethod
 	 */
 	private function get_hemisphere_setting_method(): ReflectionMethod {
 		$method = $this->reflection_class->getMethod( 'get_hemisphere_setting' );
@@ -73,8 +71,6 @@ class Holiday_Snow_Test extends \WorDBless\BaseTestCase {
 
 	/**
 	 * Data provider for test_get_hemisphere_setting.
-	 *
-	 * @return \Iterator
 	 */
 	public static function provide_hemisphere_setting_scenarios(): \Iterator {
 		// Northern hemisphere timezones.
@@ -205,8 +201,6 @@ class Holiday_Snow_Test extends \WorDBless\BaseTestCase {
 
 	/**
 	 * Data provider for test_holiday_snow_markup.
-	 *
-	 * @return \Iterator
 	 */
 	public static function provide_holiday_snow_markup_scenarios(): \Iterator {
 		// Test with config initialized and valid speed values.
@@ -331,8 +325,6 @@ class Holiday_Snow_Test extends \WorDBless\BaseTestCase {
 
 	/**
 	 * Data provider for test_is_snow_season_boolean_values.
-	 *
-	 * @return \Iterator
 	 */
 	public static function get_is_snow_season_boolean_scenarios(): \Iterator {
 		// Filter override scenarios.

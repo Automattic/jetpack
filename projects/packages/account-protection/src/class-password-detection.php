@@ -319,8 +319,6 @@ class Password_Detection {
 	 *
 	 * @param \WP_User $user The user.
 	 * @param string   $token The token.
-	 *
-	 * @return void
 	 */
 	public function render_content( \WP_User $user, string $token ): void {
 		$error_transient_key   = Config::PREFIX . "_error_{$user->ID}";
@@ -439,8 +437,6 @@ class Password_Detection {
 	 *
 	 * @param \WP_User $user     The user object.
 	 * @param string   $password The password.
-	 *
-	 * @return bool
 	 */
 	private function user_requires_protection( \WP_User $user, string $password ): bool {
 		$can_publish         = user_can( $user, 'publish_posts' ) || user_can( $user, 'edit_published_posts' );
@@ -476,8 +472,6 @@ class Password_Detection {
 
 	/**
 	 * Whether this is a multisite network. Dependency decoupling.
-	 *
-	 * @return bool
 	 */
 	protected function is_multisite(): bool {
 		return is_multisite();
@@ -487,8 +481,6 @@ class Password_Detection {
 	 * Whether the user can publish on any other site of the network they belong to.
 	 *
 	 * @param \WP_User $user The user object.
-	 *
-	 * @return bool
 	 */
 	protected function user_can_publish_on_another_site( \WP_User $user ): bool {
 		$current_site_id = get_current_blog_id();
@@ -690,8 +682,6 @@ class Password_Detection {
 	 * Remember in this browser, for a short time, that the user entered a correct code.
 	 *
 	 * @param int $user_id The user ID.
-	 *
-	 * @return void
 	 */
 	private function remember_verified_login( int $user_id ): void {
 		$token   = wp_generate_password( 32, false, false );
@@ -712,8 +702,6 @@ class Password_Detection {
 	 * Whether this browser entered a correct code for the user, and that hasn't expired or been used for a login.
 	 *
 	 * @param int $user_id The user ID.
-	 *
-	 * @return bool
 	 */
 	private function has_verified_login( int $user_id ): bool {
 		$token = isset( $_COOKIE[ Config::PASSWORD_DETECTION_VERIFIED_LOGIN_COOKIE ] ) ? sanitize_text_field( wp_unslash( $_COOKIE[ Config::PASSWORD_DETECTION_VERIFIED_LOGIN_COOKIE ] ) ) : '';
@@ -735,8 +723,6 @@ class Password_Detection {
 	 *
 	 * @param string        $user_login The user's login name.
 	 * @param \WP_User|null $user       The user.
-	 *
-	 * @return void
 	 */
 	public function complete_verified_login( $user_login, $user = null ): void { // phpcs:ignore VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable
 		if ( ! $user instanceof \WP_User || ! isset( $this->verified_logins[ $user->ID ] ) ) {
@@ -778,8 +764,6 @@ class Password_Detection {
 	 * Get the login page to return to after a correct code, keeping where the original login was going.
 	 *
 	 * @param array $transient_data The code's data.
-	 *
-	 * @return string
 	 */
 	private function get_verified_login_url( array $transient_data ): string {
 		$url = add_query_arg( 'account-protection', 'verified', wp_login_url( $transient_data['redirect_to'] ?? '' ) );
@@ -792,8 +776,6 @@ class Password_Detection {
 
 	/**
 	 * Get what the current login request asked for, to carry it through the code step.
-	 *
-	 * @return array
 	 */
 	private function get_login_request_data(): array {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- The login form has no nonce, and wp-login.php checks the redirect again.
@@ -811,8 +793,6 @@ class Password_Detection {
 	 *
 	 * @param string $value   The value.
 	 * @param int    $expires When it expires, as a Unix timestamp.
-	 *
-	 * @return void
 	 */
 	protected function set_verified_login_cookie( string $value, int $expires ): void {
 		if ( headers_sent() ) {
@@ -901,8 +881,6 @@ class Password_Detection {
 	 * Release the lock for checking a user's submitted code. Dependency decoupling.
 	 *
 	 * @param int $user_id The user ID.
-	 *
-	 * @return void
 	 */
 	protected function release_attempt_lock( int $user_id ): void {
 		global $wpdb;
@@ -953,8 +931,6 @@ class Password_Detection {
 
 	/**
 	 * Get the table holding the lock, which on multisite is the main site's so the network shares it.
-	 *
-	 * @return string
 	 */
 	private function get_attempt_lock_table(): string {
 		global $wpdb;
@@ -968,8 +944,6 @@ class Password_Detection {
 	 * @param int   $user_id    The user ID.
 	 * @param array $success    An array of the success code and message.
 	 * @param int   $expiration The expiration time in seconds.
-	 *
-	 * @return void
 	 */
 	public function set_transient_success( int $user_id, array $success, int $expiration = 60 ): void {
 		set_transient( Config::PREFIX . "_success_{$user_id}", $success, $expiration );
@@ -981,8 +955,6 @@ class Password_Detection {
 	 * @param int   $user_id    The user ID.
 	 * @param array $error      An array of the error code and message.
 	 * @param int   $expiration The expiration time in seconds.
-	 *
-	 * @return void
 	 */
 	public function set_transient_error( int $user_id, array $error, int $expiration = 60 ): void {
 		set_transient( Config::PREFIX . "_error_{$user_id}", $error, $expiration );
@@ -990,8 +962,6 @@ class Password_Detection {
 
 	/**
 	 * Enqueue the password detection page styles.
-	 *
-	 * @return void
 	 */
 	public function enqueue_styles(): void {
 		global $pagenow;

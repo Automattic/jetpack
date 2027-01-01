@@ -29,8 +29,6 @@ class SQLImporterTest extends WP_UnitTestCase {
 
 	/**
 	 * Clear values for each test
-	 *
-	 * @return void
 	 */
 	public function tearDown(): void {
 		if ( $this->tmp_sql_path !== null && file_exists( $this->tmp_sql_path ) ) {

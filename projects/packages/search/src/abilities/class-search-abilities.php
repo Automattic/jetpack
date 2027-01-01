@@ -99,8 +99,6 @@ class Search_Abilities extends Registrar {
 
 	/**
 	 * Is the site connected, with a plan that includes Search? The same check Initializer::init() makes before starting Search.
-	 *
-	 * @return bool
 	 */
 	private static function search_is_available(): bool {
 		return ( new Connection_Manager( Package::SLUG ) )->is_connected() && ( new Plan() )->supports_search();
@@ -223,8 +221,6 @@ class Search_Abilities extends Registrar {
 
 	/**
 	 * Permission: manage_options, as on the Search dashboard's REST routes.
-	 *
-	 * @return bool
 	 */
 	public static function can_manage_search(): bool {
 		return current_user_can( 'manage_options' );
@@ -337,7 +333,6 @@ class Search_Abilities extends Registrar {
 	 *
 	 * @param REST_Controller $controller Search REST controller.
 	 * @param bool            $saved      Report AI answers as saved, not as shown, which also needs Jetpack AI and a paid plan.
-	 * @return array
 	 */
 	private static function read_values( REST_Controller $controller, bool $saved = false ): array {
 		$settings = $controller->get_settings()->get_data();
@@ -356,7 +351,6 @@ class Search_Abilities extends Registrar {
 	 *
 	 * @param array $values Dashboard settings.
 	 * @param Plan  $plan   Search plan.
-	 * @return array
 	 */
 	private static function with_availability( array $values, Plan $plan ): array {
 		$values['available_experiences'] = self::available_experiences( $plan );
@@ -366,8 +360,6 @@ class Search_Abilities extends Registrar {
 
 	/**
 	 * Can the site turn AI answers on? The handler's own checks: a paid Search plan, with Jetpack AI on.
-	 *
-	 * @return bool
 	 */
 	private static function ai_answers_available(): bool {
 		return Search_Blocks::supports_paid_search() && AI_Answers::is_master_enabled();

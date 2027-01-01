@@ -45,8 +45,6 @@ class Backup_Abilities extends Registrar {
 
 	/**
 	 * Return the ability category slug.
-	 *
-	 * @return string
 	 */
 	public static function get_category_slug(): string {
 		return 'site';
@@ -57,8 +55,6 @@ class Backup_Abilities extends Registrar {
 	 * already registered upstream (WordPress core / wpcom), so we don't
 	 * re-declare it. Kept so the contract holds if a consumer ever asks for
 	 * the definition we *would* use.
-	 *
-	 * @return array
 	 */
 	public static function get_category_definition(): array {
 		return array(
@@ -112,8 +108,6 @@ class Backup_Abilities extends Registrar {
 	 * The `jetpack_backup_abilities_should_load` filter lets consumers and
 	 * tests override the answer without round-tripping through the My
 	 * Jetpack product class.
-	 *
-	 * @return bool
 	 */
 	private static function backup_is_loaded(): bool {
 		// An older My Jetpack can only answer by asking WordPress.com, so leave the abilities out there.
@@ -425,7 +419,6 @@ class Backup_Abilities extends Registrar {
 	 *                     the Abilities API may pass the raw caller-supplied value
 	 *                     (string/null/array) before our `additionalProperties:false`
 	 *                     schema runs — a strict array type would fatal on garbage input.
-	 * @return array
 	 */
 	public static function execute_get_backup_overview( $input = null ): array {
 		unset( $input );
@@ -544,7 +537,6 @@ class Backup_Abilities extends Registrar {
 	 * Execute callback for `jetpack-backup/list-restores`.
 	 *
 	 * @param mixed $input See input_schema on the ability.
-	 * @return array
 	 */
 	public static function execute_list_restores( $input = null ): array {
 		$restores = self::unwrap_response( Jetpack_Backup::get_recent_restores() );
@@ -613,7 +605,6 @@ class Backup_Abilities extends Registrar {
 	 * top level, so check both before giving up.
 	 *
 	 * @param mixed $envelope Raw decoded response body.
-	 * @return array|null
 	 */
 	private static function extract_rewindable_items( $envelope ): ?array {
 		if ( ! is_array( $envelope ) && ! is_object( $envelope ) ) {
@@ -639,7 +630,6 @@ class Backup_Abilities extends Registrar {
 	 * don't look like backups (no `rewind_id`).
 	 *
 	 * @param mixed $raw One element from `current.orderedItems`.
-	 * @return array|null
 	 */
 	private static function summarize_backup_event( $raw ): ?array {
 		if ( ! is_array( $raw ) && ! is_object( $raw ) ) {
@@ -676,7 +666,6 @@ class Backup_Abilities extends Registrar {
 	 *
 	 * @param string|null $status_raw Activity event status (e.g. "success", "warning", "error").
 	 * @param string      $name       Activity name, e.g. "rewind__backup_complete_full".
-	 * @return string|null
 	 */
 	private static function map_event_status( ?string $status_raw, string $name ): ?string {
 		if ( 'success' === $status_raw || false !== strpos( $name, 'backup_complete' ) ) {
@@ -690,7 +679,6 @@ class Backup_Abilities extends Registrar {
 	 *
 	 * @param string|null $status_raw Activity event status.
 	 * @param string      $name       Activity name.
-	 * @return bool|null
 	 */
 	private static function event_has_warnings( ?string $status_raw, string $name ): ?bool {
 		if ( 'warning' === $status_raw ) {
@@ -712,7 +700,6 @@ class Backup_Abilities extends Registrar {
 	 * accepted — the fractional part is truncated.
 	 *
 	 * @param mixed $value Source value (string, int, float, or anything else).
-	 * @return int|null
 	 */
 	private static function parse_timestamp( $value ): ?int {
 		if ( is_int( $value ) ) {
@@ -785,7 +772,6 @@ class Backup_Abilities extends Registrar {
 	 *
 	 * @param array $items Summarized items.
 	 * @param array $input Sanitized input.
-	 * @return array
 	 */
 	private static function apply_id_or_pagination( array $items, array $input ): array {
 		if ( isset( $input['id'] ) && is_string( $input['id'] ) && '' !== $input['id'] ) {
@@ -809,7 +795,6 @@ class Backup_Abilities extends Registrar {
 	 * doesn't need at a glance.
 	 *
 	 * @param mixed $raw One element from the upstream backups list.
-	 * @return array|null
 	 */
 	private static function summarize_last_backup( $raw ): ?array {
 		if ( ! is_array( $raw ) && ! is_object( $raw ) ) {
@@ -829,7 +814,6 @@ class Backup_Abilities extends Registrar {
 	 * note on `$backup_item_schema` in `get_abilities()`.
 	 *
 	 * @param mixed $raw Upstream backup item.
-	 * @return array
 	 */
 	private static function summarize_backup( $raw ): array {
 		$raw       = (array) $raw;
@@ -851,7 +835,6 @@ class Backup_Abilities extends Registrar {
 	 * `summarize_backup()`.
 	 *
 	 * @param mixed $raw Upstream restore item.
-	 * @return array
 	 */
 	private static function summarize_restore( $raw ): array {
 		$raw       = (array) $raw;
@@ -873,7 +856,6 @@ class Backup_Abilities extends Registrar {
 	 * body, so a payload without it carries no usable hour.
 	 *
 	 * @param mixed $raw Upstream schedule payload.
-	 * @return array|null
 	 */
 	private static function summarize_schedule( $raw ): ?array {
 		if ( ! is_array( $raw ) && ! is_object( $raw ) ) {
@@ -900,7 +882,6 @@ class Backup_Abilities extends Registrar {
 	 *
 	 * @param mixed $size_raw     Upstream `/site/backup/size` payload.
 	 * @param mixed $policies_raw Upstream `/site/backup/policies` payload.
-	 * @return array|null
 	 */
 	private static function summarize_storage( $size_raw, $policies_raw ): ?array {
 		$size     = ( is_array( $size_raw ) || is_object( $size_raw ) ) ? (array) $size_raw : null;

@@ -26,7 +26,6 @@ function configure_assets_url() {
  * @since 0.14.0
  *
  * @param array $data The script data passed by the assets package.
- * @return array
  */
 function inject_assets_url_script_data( array $data ): array {
 	if ( ! Analytics::renders_dashboard() ) {

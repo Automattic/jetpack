@@ -4,8 +4,6 @@
  * Load minify library code.
  *
  * @since 4.0.0
- *
- * @return void
  */
 function jetpack_boost_minify_load_library(): void {
 	require_once JETPACK_BOOST_DIR_PATH . '/app/lib/minify/class-utils.php';

@@ -143,7 +143,6 @@ class Id_Based_Merge_Strategy extends Abstract_Merge_Strategy {
 	 * @param array                           $original_item The original item to copy from.
 	 * @param string                          $prefix        The prefix for comparison fields.
 	 * @param Csv_Report_Controller_Interface $controller    Controller specifying which fields to preserve.
-	 * @return void
 	 */
 	private function copy_matching_and_identifying_fields( array &$merged_item, array $original_item, string $prefix, Csv_Report_Controller_Interface $controller ): void {
 		$fields_to_copy     = array( $this->matching_field );

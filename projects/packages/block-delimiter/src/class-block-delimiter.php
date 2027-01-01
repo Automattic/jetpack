@@ -608,8 +608,6 @@ class Block_Delimiter {
 	 *
 	 *     $delimiter->allocate_and_detach_from_source_text();
 	 *     // `$really_long_html_document` is no longer referenced, and its memory may be freed or used for something else.
-	 *
-	 * @return void
 	 */
 	public function allocate_and_detach_from_source_text(): void {
 		$this->source_text = substr( $this->source_text, $this->delimiter_at, $this->delimiter_length );
@@ -643,8 +641,6 @@ class Block_Delimiter {
 	 * This should be avoided except in cases of handling errors with
 	 * block closers containing the void flag. For normative use,
 	 * {@see self::get_delimiter_type}.
-	 *
-	 * @return bool
 	 */
 	public function has_void_flag(): bool {
 		return $this->has_void_flag;

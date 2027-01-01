@@ -48,8 +48,6 @@ function pcg_force_bypass_key() {
 
 /**
  * Admin-post handler — sets the bypass transient and redirects back.
- *
- * @return never
  */
 function pcg_force_handle_set_bypass(): never {
 	if (

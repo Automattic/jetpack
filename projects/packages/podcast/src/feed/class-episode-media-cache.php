@@ -182,7 +182,6 @@ class Episode_Media_Cache {
 	 *
 	 * @param string $url URL to normalize.
 	 * @param array  $dir `wp_get_upload_dir()` result.
-	 * @return string
 	 */
 	private static function attached_file_path( string $url, array $dir ): string {
 		$path      = $url;

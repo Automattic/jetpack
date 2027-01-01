@@ -28,8 +28,6 @@ class Blog_Privacy_Test extends \WorDBless\BaseTestCase {
 
 	/**
 	 * Data provider for ->test_robots_txt().
-	 *
-	 * @return \Iterator
 	 */
 	public static function provide_robots_txt(): \Iterator {
 		$ai_blocks = <<<'AI_BLOCKS'

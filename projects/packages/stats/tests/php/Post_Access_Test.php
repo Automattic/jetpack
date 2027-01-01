@@ -73,8 +73,6 @@ class Post_Access_Test extends StatsBaseTestCase {
 
 	/**
 	 * Data provider for test_can_view_post_stats.
-	 *
-	 * @return array
 	 */
 	public static function provide_posts(): array {
 		return array(
@@ -134,8 +132,6 @@ class Post_Access_Test extends StatsBaseTestCase {
 
 	/**
 	 * Data provider for test_can_view_request_stats.
-	 *
-	 * @return array
 	 */
 	public static function provide_requests(): array {
 		return array(
@@ -173,8 +169,6 @@ class Post_Access_Test extends StatsBaseTestCase {
 
 	/**
 	 * Data provider for test_remove_hidden_posts_drops_page_urls_the_user_may_not_open.
-	 *
-	 * @return array
 	 */
 	public static function provide_page_url_readers(): array {
 		return array(

@@ -223,7 +223,6 @@ class Open_State_Store {
 	 * Build the per-user transient key.
 	 *
 	 * @param int $user_id User ID.
-	 * @return string
 	 */
 	private static function cache_key( int $user_id ): string {
 		return self::TRANSIENT_PREFIX . $user_id;

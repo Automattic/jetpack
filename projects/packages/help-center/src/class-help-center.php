@@ -244,8 +244,6 @@ class Help_Center {
 
 	/**
 	 * Returns the singleton instance, or null if init() hasn't run or short-circuited.
-	 *
-	 * @return self|null
 	 */
 	public static function get_instance(): ?self {
 		return self::$instance;

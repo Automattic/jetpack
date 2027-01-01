@@ -495,8 +495,6 @@ class Jetpack_Form_Endpoint_Test extends TestCase {
 
 	/**
 	 * Create a WP_Query instance targeting the jetpack_form post type, for use in filter_by_responses tests.
-	 *
-	 * @return \WP_Query
 	 */
 	private function get_jetpack_form_query(): \WP_Query {
 		$query = new \WP_Query();

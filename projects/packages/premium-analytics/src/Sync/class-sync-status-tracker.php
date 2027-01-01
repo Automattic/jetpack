@@ -100,7 +100,6 @@ class Sync_Status_Tracker {
 	 * jetpack_full_sync_end and flip the milestone if it hasn't already fired.
 	 *
 	 * @param array $actions Processed sync actions.
-	 * @return void
 	 */
 	public static function on_sync_processed_actions( array $actions ): void {
 		// Bail before the per-batch full-sync lookup ($module->get_status() bypasses
@@ -140,7 +139,6 @@ class Sync_Status_Tracker {
 	 *
 	 * @param array $full_status Result of Full_Sync_Immediately::get_status().
 	 * @param array $actions     Processed sync actions.
-	 * @return void
 	 */
 	public static function maybe_set_milestone( array $full_status, array $actions ): void {
 		if ( self::milestone_reached() ) {
@@ -173,8 +171,6 @@ class Sync_Status_Tracker {
 	 * Set the milestone from a stored full-sync status whose analytics module already finished.
 	 *
 	 * Covers a full sync that ended before this listener ran (an older Jetpack, or before Premium Analytics was enabled).
-	 *
-	 * @return void
 	 */
 	private static function maybe_backfill_milestone(): void {
 		if ( self::milestone_reached() ) {
@@ -211,7 +207,6 @@ class Sync_Status_Tracker {
 	 * Persist the milestone and fire the one-time action.
 	 *
 	 * @param array $full_status Final full-sync status, with a positive `finished` timestamp.
-	 * @return void
 	 */
 	private static function set_milestone( array $full_status ): void {
 		// Record the finishing sync's modules first, so a milestone set after the update never reads as a legacy one.
@@ -237,7 +232,6 @@ class Sync_Status_Tracker {
 	 * @since 0.14.0
 	 *
 	 * @param array|mixed $config Sync configuration of the full sync that began.
-	 * @return void
 	 */
 	public static function on_full_sync_start( $config ): void {
 		$config   = (array) $config;
@@ -263,7 +257,6 @@ class Sync_Status_Tracker {
 	 * @since 0.14.0
 	 *
 	 * @param string $module_name Sync module name.
-	 * @return bool
 	 */
 	public static function has_module_full_sync_started( string $module_name ): bool {
 		if ( self::is_legacy_start() ) {
@@ -292,8 +285,6 @@ class Sync_Status_Tracker {
 
 	/**
 	 * The stored full-sync status, read past the option cache.
-	 *
-	 * @return array
 	 */
 	private static function get_full_sync_status(): array {
 		$module = Modules::get_module( 'full-sync' );
@@ -307,8 +298,6 @@ class Sync_Status_Tracker {
 
 	/**
 	 * Whether the milestone predates the start records, so it stands in for them.
-	 *
-	 * @return bool
 	 */
 	private static function is_legacy_start(): bool {
 		return false === get_option( self::ANALYTICS_SYNC_STARTED_OPTION ) && self::milestone_reached();
@@ -318,7 +307,6 @@ class Sync_Status_Tracker {
 	 * Whether a full-sync configuration covers an analytics module.
 	 *
 	 * @param array|mixed $config Full-sync configuration, keyed by module name.
-	 * @return bool
 	 */
 	private static function includes_analytics_module( $config ): bool {
 		$config = (array) $config;
@@ -335,7 +323,6 @@ class Sync_Status_Tracker {
 	 * page load without an extra HTTP roundtrip.
 	 *
 	 * @param array $data The script data passed by the assets package.
-	 * @return array
 	 */
 	public static function inject_script_data( array $data ): array {
 		$data['premium_analytics'] = array(
@@ -347,8 +334,6 @@ class Sync_Status_Tracker {
 
 	/**
 	 * The milestone timestamp (0 if not yet reached).
-	 *
-	 * @return int
 	 */
 	private static function milestone(): int {
 		return (int) get_option( self::INITIAL_ANALYTICS_SYNC_OPTION, 0 );
@@ -356,8 +341,6 @@ class Sync_Status_Tracker {
 
 	/**
 	 * Whether the milestone has fired.
-	 *
-	 * @return bool
 	 */
 	private static function milestone_reached(): bool {
 		return self::milestone() > 0;
@@ -367,8 +350,6 @@ class Sync_Status_Tracker {
 	 * Whether the first analytics full sync has finished.
 	 *
 	 * @since 0.14.0
-	 *
-	 * @return bool
 	 */
 	public static function has_initial_sync_finished(): bool {
 		return self::milestone_reached();
@@ -378,7 +359,6 @@ class Sync_Status_Tracker {
 	 * Find the jetpack_full_sync_end action in a processed-actions list.
 	 *
 	 * @param array $actions Actions list.
-	 * @return array|null
 	 */
 	private static function find_full_sync_end_action( array $actions ): ?array {
 		foreach ( $actions as $action ) {

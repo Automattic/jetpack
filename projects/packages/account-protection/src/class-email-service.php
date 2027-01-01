@@ -145,8 +145,6 @@ class Email_Service {
 	 * Get the name of the transient counting the codes emailed to a user across the network.
 	 *
 	 * @param int $user_id The user ID.
-	 *
-	 * @return string
 	 */
 	public static function get_user_email_count_key( int $user_id ): string {
 		return Config::PREFIX . "_email_requests_user_{$user_id}";
@@ -156,8 +154,6 @@ class Email_Service {
 	 * Whether the user has been emailed as many codes as the limit allows, counted across the network.
 	 *
 	 * @param int $user_id The user ID.
-	 *
-	 * @return bool
 	 */
 	public function user_email_limit_reached( int $user_id ): bool {
 		return (int) get_site_transient( self::get_user_email_count_key( $user_id ) ) >= Config::PASSWORD_DETECTION_EMAIL_REQUEST_LIMIT;
@@ -167,8 +163,6 @@ class Email_Service {
 	 * Count a code emailed to a user.
 	 *
 	 * @param int $user_id The user ID.
-	 *
-	 * @return void
 	 */
 	public function count_user_email( int $user_id ): void {
 		$key = self::get_user_email_count_key( $user_id );
