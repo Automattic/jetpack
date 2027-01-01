@@ -90,29 +90,30 @@ export const route = {
 		const section = resolveSingleReportSection( page, currentSearch.section );
 		const needsSectionSeed = !! currentSearch.section && section?.slug !== currentSearch.section;
 
-		const limited = dateWindowRedirect(
-			currentSearch,
-			getSurfaceDatePolicy( { page } ).datePolicy,
-			{
-				seed: () => {
-					const reportParams = seedDetailDateParams( currentSearch, id, page.scope_param );
-					for ( const param of SCOPE_PARAMS ) {
-						delete reportParams[ param ];
-					}
+		const { datePolicy } = getSurfaceDatePolicy( { page } );
 
-					return {
-						...reportParams,
-						...pickReportOriginParams( currentSearch ),
-						...pickDashboardOriginParams( currentSearch ),
-						...( section ? { section: section.slug } : {} ),
-						[ page.scope_param ]: id,
-					};
-				},
-				needsSeed: needsScopeSeed || needsSectionSeed || needsOriginSeed || hasForeignScope,
-				// An arrival opens on a window the reader picked elsewhere, not here, so it gets no notice.
-				requested: needsScopeSeed ? undefined : currentSearch,
-			}
-		);
+		const limited = dateWindowRedirect( currentSearch, datePolicy, {
+			seed: () => {
+				const reportParams = seedDetailDateParams( currentSearch, id, {
+					scopeParam: page.scope_param,
+					offersComparison: !! page.with_date_comparison && datePolicy.offersComparison,
+				} );
+				for ( const param of SCOPE_PARAMS ) {
+					delete reportParams[ param ];
+				}
+
+				return {
+					...reportParams,
+					...pickReportOriginParams( currentSearch ),
+					...pickDashboardOriginParams( currentSearch ),
+					...( section ? { section: section.slug } : {} ),
+					[ page.scope_param ]: id,
+				};
+			},
+			needsSeed: needsScopeSeed || needsSectionSeed || needsOriginSeed || hasForeignScope,
+			// An arrival opens on a window the reader picked elsewhere, not here, so it gets no notice.
+			requested: needsScopeSeed ? undefined : currentSearch,
+		} );
 		if ( limited ) {
 			throw redirect( {
 				to: '/report/$kind/$id',

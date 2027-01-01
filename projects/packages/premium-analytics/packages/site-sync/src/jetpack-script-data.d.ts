@@ -32,6 +32,8 @@ declare module '@automattic/jetpack-script-data' {
 				id_pattern: string;
 				icon: string | null;
 				controls: Array< Record< string, unknown > > | null;
+				// Whether the date control offers a comparison. Absent from servers that predate it.
+				with_date_comparison?: boolean;
 				reports_page: string | null;
 				preferences_scope: string;
 				// The report data policy the page declares, resolved, and the copy beside what it locks; null for none.

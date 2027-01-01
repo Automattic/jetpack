@@ -1,7 +1,7 @@
 /**
  * External dependencies
  */
-import { STATS_CHART_BUCKET_PERIODS, toPostId } from '@jetpack-premium-analytics/data';
+import { chartInterval, toPostId, useScopeLockedIntervals } from '@jetpack-premium-analytics/data';
 import { reportingTimeZone } from '@jetpack-premium-analytics/datetime';
 import {
 	HEADLINE_COUNT_FORMAT,
@@ -10,7 +10,7 @@ import {
 	MetricTabsChartSkeleton,
 	WidgetRoot,
 	WidgetState,
-	defaultPeriodForInterval,
+	buildMetricTab,
 	getPostTypeCopy,
 	metricTabsToCsv,
 	useReportActions,
@@ -23,56 +23,82 @@ import { __, _n } from '@wordpress/i18n';
 /**
  * Internal dependencies
  */
+import { dailyIntervalExtension } from '../daily-interval-extension';
+import { usePreviousPeriodShown } from '../use-previous-period-shown';
 import styles from './style.module.css';
 import usePostViews from './use-post-views';
+import { POST_VIEWS_PERIODS, resolveChartType } from './widget';
 
-import type { PostViewsAttributes, PostViewsChartType } from './widget';
+import type { PostViewsAttributes, PostViewsChartType, PostViewsPeriod } from './widget';
 import type { WidgetRenderProps } from '@wordpress/widget-primitives';
 
 type PostViewsRenderAttributes = PostViewsAttributes & Partial< ReportParamsFieldAttributes >;
 type PostViewsWidgetProps = WidgetRenderProps< PostViewsRenderAttributes >;
 
 type PostViewsInnerProps = {
-	/** How the views series is drawn. `MetricTabsChart` owns the default. */
-	chartType?: PostViewsChartType;
+	/** How the views series is drawn. */
+	chartType: PostViewsChartType;
+
+	/** The saved bucket size, if any. */
+	interval?: PostViewsPeriod;
 };
 
 /**
  * Without a post scope (e.g. the widget added outside a post detail page) the
  * query never enables and the empty state shows.
  */
-function PostViewsInner( { chartType }: PostViewsInnerProps ) {
+function PostViewsInner( { chartType, interval }: PostViewsInnerProps ) {
 	const { reportParams } = useWidgetRootContext();
+	const lockedIntervals = useScopeLockedIntervals();
+	const [ previousPeriodShown, setPreviousPeriodShown ] =
+		usePreviousPeriodShown( 'postViewsPreviousPeriod' );
 	const postId = toPostId( reportParams.post_id );
-	const period = defaultPeriodForInterval( reportParams.interval, STATS_CHART_BUCKET_PERIODS );
+	const period: PostViewsPeriod = chartInterval(
+		{ ...reportParams, interval },
+		POST_VIEWS_PERIODS,
+		lockedIntervals,
+		dailyIntervalExtension( reportParams, chartType )
+	);
 
-	const { current, postType, isLoading, isFetching, isError, isPlaceholderData, refetch } =
-		usePostViews( postId, reportParams, period );
+	const {
+		primary,
+		comparison,
+		periodStarts,
+		postType,
+		isLoading,
+		isFetching,
+		isError,
+		isPlaceholderData,
+		refetch,
+	} = usePostViews( postId, reportParams, period );
 
-	// The post detail page has no comparison control, so there is no previous
-	// series, and the headline is just the sum of the window's buckets.
 	const metricTabs = useMemo< MetricTab[] >(
 		() => [
-			{
-				key: 'views',
+			buildMetricTab( {
+				primary,
+				comparison,
+				hasComparison: !! comparison,
+				field: 'views',
 				label: __( 'Views', 'jetpack-premium-analytics-pkg' ),
 				countLabel: count =>
 					/* translators: %s: number of views. */
 					_n( '%s View', '%s Views', count, 'jetpack-premium-analytics-pkg' ),
-				value: current.reduce( ( sum, point ) => sum + point.value, 0 ),
-				current,
-			},
+				zone: reportingTimeZone(),
+				periodStarts,
+			} ),
 		],
-		[ current ]
+		[ primary, comparison, periodStarts ]
 	);
+	// Export only when the current period has views; a previous period's views don't count.
+	const hasViews = primary.summary.views > 0;
 	const csv = useMemo(
 		() =>
-			metricTabsToCsv( current.some( point => point.value > 0 ) ? metricTabs : [], {
+			metricTabsToCsv( hasViews ? metricTabs : [], {
 				zone: reportingTimeZone(),
 				withTime: false,
 				dateLabel: __( 'Date', 'jetpack-premium-analytics-pkg' ),
 			} ),
-		[ current, metricTabs ]
+		[ hasViews, metricTabs ]
 	);
 	useReportActions( {
 		csv: {
@@ -113,6 +139,8 @@ function PostViewsInner( { chartType }: PostViewsInnerProps ) {
 					chartType={ chartType }
 					tickResolution={ period }
 					chartTitle={ getPostTypeCopy( postType ).views }
+					previousPeriodShown={ previousPeriodShown }
+					onPreviousPeriodShownChange={ setPreviousPeriodShown }
 					empty={ <ChartEmptyState /> }
 					hideSingleMetricLabel
 				/>
@@ -122,12 +150,12 @@ function PostViewsInner( { chartType }: PostViewsInnerProps ) {
 }
 
 export default function PostViews( { attributes = {} }: PostViewsWidgetProps ) {
-	// Coerce unknown persisted values to the default.
-	const chartType = attributes?.chartType === 'line' ? 'line' : 'bar';
-
 	return (
 		<WidgetRoot attributes={ attributes }>
-			<PostViewsInner chartType={ chartType } />
+			<PostViewsInner
+				chartType={ resolveChartType( attributes.chartType ) }
+				interval={ attributes.chartInterval }
+			/>
 		</WidgetRoot>
 	);
 }

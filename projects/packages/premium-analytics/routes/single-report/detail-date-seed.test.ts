@@ -47,6 +47,44 @@ describe( 'seedDetailDateParams', () => {
 	} );
 
 	it.each( [
+		[ 'on', { comp: '1', compare_preset: 'previous-year' }, '1' ],
+		[ 'off', {}, undefined ],
+	] )(
+		'keeps the comparison of a link %s when the page offers one',
+		( _, comparison: Record< string, string >, comp ) => {
+			const seeded = seedDetailDateParams(
+				{
+					preset: 'last-7-days',
+					...comparison,
+					...( comparison.comp && {
+						compare_from: '2025-06-09T00:00:00',
+						compare_to: '2025-06-15T23:59:59',
+					} ),
+				},
+				'42',
+				{ offersComparison: true }
+			);
+
+			expect( seeded.comp ).toBe( comp );
+			expect( seeded.compare_preset ).toBe( comparison.compare_preset );
+		}
+	);
+
+	it( 'carries the default comparison on all time when the page offers one, for the range picked next', () => {
+		const seeded = seedDetailDateParams( {}, '42', { offersComparison: true } );
+
+		expect( seeded ).toMatchObject( {
+			preset: 'all-time',
+			comp: '1',
+			compare_preset: 'previous-period',
+		} );
+	} );
+
+	it( 'carries no comparison on all time when the page offers none', () => {
+		expect( seedDetailDateParams( {}, '42' ).comp ).toBeUndefined();
+	} );
+
+	it.each( [
 		[ 'no window', { ds: 'traffic' } ],
 		[ 'an unknown preset', { preset: 'bogus' } ],
 		[

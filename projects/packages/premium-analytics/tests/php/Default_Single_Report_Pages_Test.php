@@ -145,6 +145,19 @@ class Default_Single_Report_Pages_Test extends BaseTestCase {
 		);
 	}
 
+	public function test_only_the_post_and_page_reports_offer_a_date_comparison() {
+		$this->login_as( 'administrator' );
+
+		$this->assertSame(
+			array(
+				'analytics/author' => false,
+				'analytics/post'   => true,
+				'analytics/page'   => true,
+			),
+			array_column( get_available_single_report_page_records(), 'with_date_comparison', 'id' )
+		);
+	}
+
 	public function test_every_detail_page_type_a_layout_places_is_declared() {
 		$this->login_as( 'administrator' );
 		add_filter( 'jetpack_feature_flag_enabled_' . AI_Traffic::FLAG, '__return_true' );

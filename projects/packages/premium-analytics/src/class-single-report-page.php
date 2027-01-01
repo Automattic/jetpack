@@ -49,6 +49,14 @@ class Single_Report_Page extends Report_Page {
 	public $reports_page = null;
 
 	/**
+	 * Whether the page's date control offers a comparison with an earlier period.
+	 *
+	 * @since $$next-version$$
+	 * @var bool
+	 */
+	public $with_date_comparison = false;
+
+	/**
 	 * The preferences scope of a page that declares none.
 	 *
 	 * @return string
@@ -110,22 +118,23 @@ class Single_Report_Page extends Report_Page {
 	 */
 	public function to_array() {
 		return array(
-			'id'                => $this->id,
-			'entity'            => $this->entity,
-			'path'              => $this->path,
-			'label'             => $this->label,
-			'dashboard_section' => $this->dashboard_section,
-			'feature'           => $this->feature,
-			'scope_param'       => $this->scope_param,
-			'id_pattern'        => $this->id_pattern,
-			'icon'              => $this->icon,
-			'controls'          => $this->controls,
-			'reports_page'      => $this->reports_page,
-			'preferences_scope' => $this->preferences_scope,
-			'data_policy'       => $this->get_data_policy(),
-			'policy_message'    => $this->get_policy_message(),
-			'default_layout'    => empty( $this->sections ) ? $this->get_default_layout() : array(),
-			'sections'          => $this->get_sections(),
+			'id'                   => $this->id,
+			'entity'               => $this->entity,
+			'path'                 => $this->path,
+			'label'                => $this->label,
+			'dashboard_section'    => $this->dashboard_section,
+			'feature'              => $this->feature,
+			'scope_param'          => $this->scope_param,
+			'id_pattern'           => $this->id_pattern,
+			'icon'                 => $this->icon,
+			'controls'             => $this->controls,
+			'with_date_comparison' => $this->with_date_comparison,
+			'reports_page'         => $this->reports_page,
+			'preferences_scope'    => $this->preferences_scope,
+			'data_policy'          => $this->get_data_policy(),
+			'policy_message'       => $this->get_policy_message(),
+			'default_layout'       => empty( $this->sections ) ? $this->get_default_layout() : array(),
+			'sections'             => $this->get_sections(),
 		);
 	}
 
@@ -141,6 +150,10 @@ class Single_Report_Page extends Report_Page {
 
 		if ( array_key_exists( 'entity', $args ) ) {
 			$this->entity = self::normalize_entity( $args['entity'] );
+		}
+
+		if ( isset( $args['with_date_comparison'] ) ) {
+			$this->with_date_comparison = (bool) $args['with_date_comparison'];
 		}
 	}
 

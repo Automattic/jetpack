@@ -14,7 +14,7 @@ import {
 	type ChartIntervalFieldAttributes,
 } from '@jetpack-premium-analytics/fields';
 import type { ChartDisplayChartType, CountLabel } from '@jetpack-premium-analytics/widgets-toolkit';
-import { trafficIntervalExtension } from './interval-extension';
+import { dailyIntervalExtension } from '../daily-interval-extension';
 import { readStatsV1ChartType, saveStatsV1ChartType } from './stats-v1-chart-type';
 
 /**
@@ -108,7 +108,7 @@ export type TrafficChartAttributes = ChartIntervalFieldAttributes< TrafficChartG
 
 const chartIntervalAttribute = {
 	...chartIntervalAttributeField< TrafficChartAttributes >( ( range, item ) =>
-		trafficIntervalExtension( range, item.chartType ?? defaultChartType() )
+		dailyIntervalExtension( range, item.chartType ?? defaultChartType() )
 	),
 	elements: chartIntervalElements( TRAFFIC_PERIODS ),
 };

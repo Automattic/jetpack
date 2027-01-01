@@ -8,12 +8,9 @@ import {
 	type IntervalRange,
 } from '@jetpack-premium-analytics/data';
 import { __ } from '@wordpress/i18n';
-/**
- * Internal dependencies
- */
-import type { TrafficChartType } from './widget';
+import type { ChartDisplayChartType } from '@jetpack-premium-analytics/widgets-toolkit';
 
-/** The longest range, in days, whose every day this chart can draw; a leap year included. */
+/** The longest range, in days, whose every day a line chart can draw; a leap year included. */
 const DAILY_RANGE_MAX_DAYS = 366;
 
 /**
@@ -24,9 +21,9 @@ const DAILY_RANGE_MAX_DAYS = 366;
  * @param chartType - How the chart is drawn.
  * @return What the chart changes about its range's buckets.
  */
-export function trafficIntervalExtension(
+export function dailyIntervalExtension(
 	range: IntervalRange,
-	chartType: TrafficChartType
+	chartType: ChartDisplayChartType
 ): IntervalExtension {
 	const from = range.from ?? '';
 	const to = range.to ?? '';

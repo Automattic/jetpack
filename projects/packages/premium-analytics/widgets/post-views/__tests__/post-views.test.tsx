@@ -32,7 +32,9 @@ jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 			key: string;
 			label: string;
 			value: number;
+			previousValue?: number | null;
 			current: { date: Date; endDate?: Date; value: number }[];
+			previous?: { value: number | null }[];
 			countLabel?: ( count: number ) => string;
 			dataFormat?: { type: string };
 		}[];
@@ -54,6 +56,8 @@ jest.mock( '@jetpack-premium-analytics/widgets-toolkit', () => ( {
 					label: metric.label,
 					countLabels: [ metric.countLabel?.( 1 ), metric.countLabel?.( 2 ) ],
 					value: metric.value,
+					previousValue: metric.previousValue,
+					previousValues: metric.previous?.map( point => point.value ),
 					format: metric.dataFormat?.type,
 					values: metric.current.map( point => point.value ),
 					firstDate: metric.current[ 0 ]?.date.toISOString(),
@@ -82,6 +86,8 @@ type ChartedMetric = {
 	label: string;
 	countLabels: ( string | null )[];
 	value: number;
+	previousValue?: number | null;
+	previousValues?: ( number | null )[];
 	format?: string;
 	values: number[];
 	firstDate?: string;
@@ -115,13 +121,11 @@ const WINDOW_PARAMS = {
 	post_id: 779,
 };
 
-// 28 days, the shortest window allowing a weekly interval: `WidgetRoot` coerces
-// an interval the range disallows away before the widget ever sees it.
+// 28 days, the shortest window that allows a weekly bucket.
 const WEEKLY_WINDOW_PARAMS = {
 	...DEFAULT_PARAMS,
 	from: '2026-06-22T00:00:00.000+08:00',
 	to: '2026-07-19T23:59:59.999+08:00',
-	interval: 'week',
 	post_id: 779,
 };
 
@@ -185,10 +189,14 @@ describe( 'PostViewsWidget', () => {
 		}
 	} );
 
-	it( 'buckets views into ISO weeks when the page interval is weekly', async () => {
+	it( 'buckets views into ISO weeks when the chartInterval attribute says so', async () => {
 		mockApiFetch.mockResolvedValue( STATS_POST_RESPONSE );
 
-		render( <PostViewsWidget attributes={ { reportParams: WEEKLY_WINDOW_PARAMS } } /> );
+		render(
+			<PostViewsWidget
+				attributes={ { reportParams: WEEKLY_WINDOW_PARAMS, chartInterval: 'week' } }
+			/>
+		);
 
 		// 2026-06-22 → 2026-07-19 spans four ISO weeks: Mon 6/22 (9 views),
 		// Mon 6/29 (5 + 7), Mon 7/6 and Mon 7/13 (zero).
@@ -206,9 +214,9 @@ describe( 'PostViewsWidget', () => {
 						...DEFAULT_PARAMS,
 						from: '2026-06-20T00:00:00.000+00:00',
 						to: '2026-10-10T23:59:59.999+00:00',
-						interval: 'month',
 						post_id: 779,
 					},
+					chartInterval: 'month',
 				} }
 			/>
 		);
@@ -253,7 +261,7 @@ describe( 'PostViewsWidget', () => {
 		expect( chart ).toHaveAttribute( 'data-chart-type', 'line' );
 	} );
 
-	it( 'ignores comparison report params: one request, single series', async () => {
+	it( 'charts the compared period from the same request', async () => {
 		mockApiFetch.mockResolvedValue( STATS_POST_RESPONSE );
 
 		render(
@@ -261,8 +269,6 @@ describe( 'PostViewsWidget', () => {
 				attributes={ {
 					reportParams: {
 						...WINDOW_PARAMS,
-						// Comparison params pass through the post detail URL untouched, so
-						// a widget receiving them must still render no comparison.
 						comp: '1',
 						compare_from: '2026-06-24T00:00:00.000+08:00',
 						compare_to: '2026-06-30T23:59:59.999+08:00',
@@ -272,10 +278,10 @@ describe( 'PostViewsWidget', () => {
 		);
 
 		const chart = await screen.findByTestId( 'metric-tabs-chart' );
-		const metrics = chartedMetrics( chart );
-		expect( metrics ).toHaveLength( 1 );
-		expect( metrics[ 0 ].label ).toBe( 'Views' );
-		expect( metrics[ 0 ].values ).toEqual( [ 0, 5, 0, 7, 0, 0, 0 ] );
+		const [ views ] = chartedMetrics( chart );
+		expect( views.values ).toEqual( [ 0, 5, 0, 7, 0, 0, 0 ] );
+		expect( views.previousValue ).toBe( 9 );
+		expect( views.previousValues ).toEqual( [ 0, 9, 0, 0, 0, 0, 0 ] );
 		expect( mockApiFetch ).toHaveBeenCalledTimes( 1 );
 	} );
 
