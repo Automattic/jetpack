@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Extra Sidebar Widgets: Link to the Site Editor instead of an empty Customizer when a block theme has no widget areas.
