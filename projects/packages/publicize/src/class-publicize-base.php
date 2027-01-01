@@ -1740,6 +1740,7 @@ abstract class Publicize_Base {
 	 *     @type string $url Image source URL.
 	 *     @type int    $width Image width in pixels.
 	 *     @type int    $height Image height in pixels.
+	 *     @type string $alt_text Image alt text, empty if the image has none.
 	 * }
 	 */
 	public function get_attached_media_image( $post_id ) {
@@ -1762,9 +1763,10 @@ abstract class Publicize_Base {
 		}
 
 		return array(
-			'url'    => $image[0],
-			'width'  => $image[1],
-			'height' => $image[2],
+			'url'      => $image[0],
+			'width'    => $image[1],
+			'height'   => $image[2],
+			'alt_text' => (string) get_post_meta( $media_id, '_wp_attachment_image_alt', true ),
 		);
 	}
 
@@ -1778,6 +1780,8 @@ abstract class Publicize_Base {
 	 *     @type string $url Image source URL.
 	 *     @type int    $width Image width in pixels.
 	 *     @type int    $height Image height in pixels.
+	 *     @type string $alt_text Optional. Alt text for the image. Absent when the image is a crop
+	 *                            of the featured image, whose existing alt text still applies.
 	 * }
 	 */
 	public function get_social_opengraph_image( $post_id ) {
@@ -1785,9 +1789,10 @@ abstract class Publicize_Base {
 
 		if ( ! empty( $generated_image_url ) ) {
 			return array(
-				'url'    => $generated_image_url,
-				'width'  => 1200,
-				'height' => 630,
+				'url'      => $generated_image_url,
+				'width'    => 1200,
+				'height'   => 630,
+				'alt_text' => '',
 			);
 		}
 
@@ -1934,6 +1939,18 @@ abstract class Publicize_Base {
 		// Some active plugins disable Jetpack's Twitter Cards, so we need
 		// to check if the class was instantiated before adding the cards.
 		$needs_twitter_cards = class_exists( \Automattic\Jetpack\Post_Media\Twitter_Cards::class );
+
+		// The alt text already in $tags describes the image being replaced.
+		if ( isset( $opengraph_image['alt_text'] ) ) {
+			unset( $tags['og:image:alt'], $tags['twitter:image:alt'] );
+
+			if ( '' !== $opengraph_image['alt_text'] ) {
+				$tags['og:image:alt'] = $opengraph_image['alt_text'];
+				if ( $needs_twitter_cards ) {
+					$tags['twitter:image:alt'] = mb_substr( $opengraph_image['alt_text'], 0, 420 );
+				}
+			}
+		}
 
 		return array_merge(
 			$tags,

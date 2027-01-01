@@ -9,13 +9,16 @@ namespace Automattic\Jetpack\Publicize;
 
 use Automattic\Jetpack\Current_Plan;
 use PHPUnit\Framework\Attributes\CoversMethod;
+use PHPUnit\Framework\Attributes\DataProvider;
 use WorDBless\BaseTestCase;
 use function Automattic\Jetpack\Publicize\Social_Image_Generator\get_image_url;
 
 /**
  * @covers \Automattic\Jetpack\Publicize\Publicize_Base::get_social_opengraph_image
+ * @covers \Automattic\Jetpack\Publicize\Publicize_Base::add_jetpack_social_og_images
  */
 #[CoversMethod( Publicize_Base::class, 'get_social_opengraph_image' )]
+#[CoversMethod( Publicize_Base::class, 'add_jetpack_social_og_images' )]
 class Get_Social_Opengraph_Image_Test extends BaseTestCase {
 
 	/**
@@ -55,6 +58,10 @@ class Get_Social_Opengraph_Image_Test extends BaseTestCase {
 
 		$this->attachment_urls          = array();
 		$this->attachment_image_sources = array();
+
+		remove_post_type_support( 'post', 'publicize' );
+		$GLOBALS['wp_query'] = new \WP_Query();
+		unset( $GLOBALS['post'] );
 
 		self::reset_active_plan_cache();
 
@@ -175,6 +182,75 @@ class Get_Social_Opengraph_Image_Test extends BaseTestCase {
 		$this->assertSame( get_image_url( $post_id ), $image['url'] );
 		$this->assertSame( 1200, $image['width'] );
 		$this->assertSame( 630, $image['height'] );
+	}
+
+	/**
+	 * Test that the alt text tags describe the image Social puts in the preview.
+	 *
+	 * @dataProvider provide_social_image_alt_cases
+	 *
+	 * @param string      $source       Social image source: attached, generated or focal.
+	 * @param string      $image_alt    Alt text of the Social image's attachment.
+	 * @param bool        $had_alt      Whether the replaced image had alt text.
+	 * @param string|null $expected_og  Expected og:image:alt, or null when omitted.
+	 * @param string|null $expected_tw  Expected twitter:image:alt, or null when omitted.
+	 */
+	#[DataProvider( 'provide_social_image_alt_cases' )]
+	public function test_add_jetpack_social_og_images_sets_alt_for_social_image( $source, $image_alt, $had_alt, $expected_og, $expected_tw ) {
+		$post_id     = $this->create_post();
+		$featured_id = $this->create_image_attachment( 3000, 1050, 'featured-alt.jpg' );
+		update_post_meta( $featured_id, '_wp_attachment_image_alt', 'Featured alt' );
+		update_post_meta( $post_id, '_thumbnail_id', $featured_id );
+
+		if ( 'focal' === $source ) {
+			$this->set_focal_point( $featured_id, 0.75, 0.5 );
+		} else {
+			$media_id = $this->create_image_attachment( 3000, 1050, 'media-alt.jpg' );
+			update_post_meta( $media_id, '_wp_attachment_image_alt', $image_alt );
+			$options = array( 'attached_media' => array( array( 'id' => $media_id ) ) );
+			if ( 'generated' === $source ) {
+				$options['image_generator_settings'] = array(
+					'enabled' => true,
+					'token'   => 'test-token',
+				);
+			}
+			update_post_meta( $post_id, Publicize_Base::POST_JETPACK_SOCIAL_OPTIONS, $options );
+		}
+
+		add_post_type_support( 'post', 'publicize' );
+		$GLOBALS['wp_query']              = new \WP_Query();
+		$GLOBALS['wp_query']->is_singular = true;
+		$GLOBALS['post']                  = get_post( $post_id );
+
+		$tags = array( 'og:image' => 'https://example.com/uploads/previous.jpg' );
+		if ( $had_alt ) {
+			$tags['og:image:alt']      = 'Featured alt';
+			$tags['twitter:image:alt'] = 'Featured alt';
+		}
+
+		$tags = ( new Publicize() )->add_jetpack_social_og_images( $tags );
+
+		$this->assertNotSame( 'https://example.com/uploads/previous.jpg', $tags['og:image'] );
+		$this->assertSame( $expected_og, $tags['og:image:alt'] ?? null );
+		$this->assertSame( $expected_tw, $tags['twitter:image:alt'] ?? null );
+	}
+
+	/**
+	 * Data provider for test_add_jetpack_social_og_images_sets_alt_for_social_image.
+	 *
+	 * @return array
+	 */
+	public static function provide_social_image_alt_cases() {
+		$long_alt = str_repeat( 'a', 500 );
+
+		return array(
+			'media alt replaces previous alt'   => array( 'attached', 'Media alt', true, 'Media alt', 'Media alt' ),
+			'media without alt drops stale alt' => array( 'attached', '', true, null, null ),
+			'media alt with no previous alt'    => array( 'attached', 'Media alt', false, 'Media alt', 'Media alt' ),
+			'long media alt is cut for Twitter' => array( 'attached', $long_alt, true, $long_alt, str_repeat( 'a', 420 ) ),
+			'generated image drops stale alt'   => array( 'generated', 'Media alt', true, null, null ),
+			'focal crop keeps featured alt'     => array( 'focal', '', true, 'Featured alt', 'Featured alt' ),
+		);
 	}
 
 	/**
