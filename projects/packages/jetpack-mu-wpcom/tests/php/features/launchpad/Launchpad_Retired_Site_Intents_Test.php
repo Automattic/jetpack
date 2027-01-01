@@ -104,12 +104,11 @@ class Launchpad_Retired_Site_Intents_Test extends \WorDBless\BaseTestCase {
 	 */
 	public static function provide_live_site_intents() {
 		return array(
-			'design-first' => array( 'design-first' ),
-			'write'        => array( 'write' ),
-			'build'        => array( 'build' ),
-			'sell'         => array( 'sell' ),
-			'newsletter'   => array( 'newsletter' ),
-			'videopress'   => array( 'videopress' ),
+			'write'      => array( 'write' ),
+			'build'      => array( 'build' ),
+			'sell'       => array( 'sell' ),
+			'newsletter' => array( 'newsletter' ),
+			'videopress' => array( 'videopress' ),
 		);
 	}
 
@@ -178,7 +177,7 @@ class Launchpad_Retired_Site_Intents_Test extends \WorDBless\BaseTestCase {
 	 */
 	public function test_cleanup_reads_the_options_of_the_switched_to_blog() {
 		$this->serve_from_rest_api_host();
-		update_option( 'site_intent', 'design-first' );
+		update_option( 'site_intent', 'write' );
 		update_option( 'launchpad_screen', 'full' );
 
 		wpcom_launchpad_clear_retired_site_intents_on_correct_action();
@@ -204,11 +203,11 @@ class Launchpad_Retired_Site_Intents_Test extends \WorDBless\BaseTestCase {
 		wpcom_launchpad_clear_retired_site_intents_on_correct_action();
 
 		// Stand in for switching to a blog that is on a live flow.
-		update_option( 'site_intent', 'design-first' );
+		update_option( 'site_intent', 'write' );
 
 		do_action( 'rest_api_switched_to_blog' );
 
-		$this->assertSame( 'design-first', get_option( 'site_intent' ), 'the switched-to blog must survive' );
+		$this->assertSame( 'write', get_option( 'site_intent' ), 'the switched-to blog must survive' );
 		$this->assertSame( 'full', get_option( 'launchpad_screen' ), 'the switched-to blog must survive' );
 	}
 
@@ -225,7 +224,7 @@ class Launchpad_Retired_Site_Intents_Test extends \WorDBless\BaseTestCase {
 			'wpcom_launchpad_config',
 			array(
 				'active_checklist_slug' => 'start-writing',
-				'navigator_checklists'  => array( 'start-writing', 'design-first' ),
+				'navigator_checklists'  => array( 'start-writing', 'write' ),
 			)
 		);
 
@@ -239,10 +238,10 @@ class Launchpad_Retired_Site_Intents_Test extends \WorDBless\BaseTestCase {
 		wpcom_register_default_launchpad_checklists();
 		update_option(
 			'wpcom_launchpad_config',
-			array( 'active_checklist_slug' => 'design-first' )
+			array( 'active_checklist_slug' => 'write' )
 		);
 
-		$this->assertSame( 'design-first', wpcom_launchpad_get_active_checklist() );
+		$this->assertSame( 'write', wpcom_launchpad_get_active_checklist() );
 	}
 
 	/**
@@ -255,14 +254,14 @@ class Launchpad_Retired_Site_Intents_Test extends \WorDBless\BaseTestCase {
 			'wpcom_launchpad_config',
 			array(
 				'active_checklist_slug' => 'start-writing',
-				'navigator_checklists'  => array( 'start-writing', 'design-first' ),
+				'navigator_checklists'  => array( 'start-writing', 'write' ),
 			)
 		);
 
 		$result = wpcom_launchpad_navigator_remove_checklist( 'start-writing' );
 
-		$this->assertSame( 'design-first', $result['new_active_checklist'], 'the next registered checklist must be promoted' );
-		$this->assertSame( 'design-first', wpcom_launchpad_get_active_checklist(), 'the promotion must be persisted' );
+		$this->assertSame( 'write', $result['new_active_checklist'], 'the next registered checklist must be promoted' );
+		$this->assertSame( 'write', wpcom_launchpad_get_active_checklist(), 'the promotion must be persisted' );
 	}
 
 	/**
@@ -288,14 +287,14 @@ class Launchpad_Retired_Site_Intents_Test extends \WorDBless\BaseTestCase {
 		$navigator = new WPCOM_REST_API_V2_Endpoint_Launchpad_Navigator();
 
 		$registered = $navigator->get_checklist_slug_enums();
-		$this->assertContains( 'design-first', $registered );
+		$this->assertContains( 'write', $registered );
 		$this->assertNotContains( 'start-writing', $registered, 'mutations must not accept a retired slug' );
 
 		$readable = $navigator->get_readable_checklist_slug_enums();
 		$this->assertContains( 'start-writing', $readable, 'reads and removal must accept a retired slug' );
 
 		$this->assertFalse( $navigator->validate_checklist_slug_param( 'start-writing' ), 'setting a retired slug active must be rejected' );
-		$this->assertTrue( $navigator->validate_checklist_slug_param( 'design-first' ) );
+		$this->assertTrue( $navigator->validate_checklist_slug_param( 'write' ) );
 		$this->assertTrue( $navigator->validate_checklist_slug_param( null ), 'clearing the active checklist must stay allowed' );
 	}
 }
