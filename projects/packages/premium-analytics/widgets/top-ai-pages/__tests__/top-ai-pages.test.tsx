@@ -12,6 +12,7 @@ import apiFetch from '@wordpress/api-fetch';
 /**
  * Internal dependencies
  */
+import { dayAfter, routeEdgeDataStart } from '../../../tests/js/edge-data-start-test-utils';
 import { renderWithActionsHost } from '../../../tests/js/widget-host-test-utils';
 import TopAiPages from '../render';
 
@@ -25,7 +26,7 @@ jest.mock( '@jetpack-premium-analytics/data', () => ( {
 	useSiteHomeUrl: () => 'https://example.com',
 } ) );
 
-const mockApiFetch = apiFetch as unknown as jest.Mock;
+const mockApiFetch = jest.fn();
 
 // One row per URL, as the `top-ai-urls` template answers.
 const URLS_RESPONSE = [
@@ -43,6 +44,7 @@ describe( 'TopAiPages', () => {
 		jest.useFakeTimers();
 		queryClient.clear();
 		mockApiFetch.mockReset();
+		routeEdgeDataStart( apiFetch as unknown as jest.Mock, mockApiFetch );
 		mockApiFetch.mockResolvedValue( URLS_RESPONSE );
 	} );
 
@@ -95,6 +97,24 @@ describe( 'TopAiPages', () => {
 			expect( byUrlPath() ).toMatch(
 				/urls\[0\]=\/blog\/caf%C3%A9&urls\[1\]=\/about&urls\[2\]=\/robots\.txt/
 			);
+		} );
+
+		it( 'shows no change when the edge logs start inside the comparison period', async () => {
+			const reportParams = getDefaultQueryParams( true, 'last-7-days' );
+			routeEdgeDataStart(
+				apiFetch as unknown as jest.Mock,
+				mockApiFetch,
+				dayAfter( reportParams.compare_from )
+			);
+
+			renderWidget( reportParams );
+
+			await expect(
+				screen.findByRole( 'link', { name: /\/blog\/café/ } )
+			).resolves.toBeInTheDocument();
+			await waitFor( () => expect( byUrlPath() ).not.toBe( '' ) );
+			await act( () => jest.advanceTimersByTimeAsync( 100 ) );
+			expect( screen.queryByText( '+100%' ) ).not.toBeInTheDocument();
 		} );
 
 		it( 'counts every day of the comparison period', async () => {

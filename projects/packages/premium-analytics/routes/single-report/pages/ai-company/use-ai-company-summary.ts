@@ -2,16 +2,13 @@
  * External dependencies
  */
 import {
-	EDGE_ROLLUP_MAX_DAYS,
+	edgeHistoryParams,
 	normalizeReportParams,
 	useSiteDay,
 	useStatsAiCompanies,
-	type ReportParams,
 } from '@jetpack-premium-analytics/data';
-import { dateToISOStringWithLocalTZ, localTZDate } from '@jetpack-premium-analytics/datetime';
 import { useCallback, useMemo } from '@wordpress/element';
 import { useSearch } from '@wordpress/route';
-import { subDays } from 'date-fns';
 /**
  * Internal dependencies
  */
@@ -23,22 +20,6 @@ export type AiCompanySummary = EntitySummary & {
 	/** Whether the company's name and bots are on their way; the widgets do not wait for them. */
 	isIdentityLoading: boolean;
 };
-
-/**
- * The longest window the edge serves in one request, ending on the given site day, in whole site days.
- *
- * @param siteDay - The start of the site's current day.
- * @return The window as report params.
- */
-function edgeHistoryParams( siteDay: number ): ReportParams {
-	const today = localTZDate( siteDay );
-
-	return {
-		from: dateToISOStringWithLocalTZ( subDays( today, EDGE_ROLLUP_MAX_DAYS - 1 ) ),
-		to: dateToISOStringWithLocalTZ( today ),
-		interval: 'day',
-	};
-}
 
 /**
  * Resolve an AI company's name and bots from its URL key, over the page's window. A company the window

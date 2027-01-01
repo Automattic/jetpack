@@ -7,12 +7,13 @@ import {
 	type ReportParams,
 } from '@jetpack-premium-analytics/data';
 import { DashboardSectionProvider } from '@jetpack-premium-analytics/widgets-toolkit';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import apiFetch from '@wordpress/api-fetch';
 /**
  * Internal dependencies
  */
+import { dayAfter, routeEdgeDataStart } from '../../../tests/js/edge-data-start-test-utils';
 import { mockLeaderboardLayout } from '../../../tests/js/leaderboard-layout-test-utils';
 import { renderWithActionsHost } from '../../../tests/js/widget-host-test-utils';
 import { getMockRouteLinkUrl } from '../../../tests/js/route-test-utils';
@@ -22,7 +23,7 @@ jest.mock( '@wordpress/api-fetch', () => jest.fn() );
 
 jest.mock( '@wordpress/route', () => jest.requireActual( '../../test-utils' ).mockWordPressRoute );
 
-const mockApiFetch = apiFetch as unknown as jest.Mock;
+const mockApiFetch = jest.fn();
 
 // One row per company, as the `ai-companies` template answers.
 const COMPANIES_RESPONSE = [
@@ -70,6 +71,7 @@ describe( 'TopAiCompanies', () => {
 		jest.useFakeTimers();
 		queryClient.clear();
 		mockApiFetch.mockReset();
+		routeEdgeDataStart( apiFetch as unknown as jest.Mock, mockApiFetch );
 		mockApiFetch.mockResolvedValue( COMPANIES_RESPONSE );
 	} );
 
@@ -230,6 +232,46 @@ describe( 'TopAiCompanies', () => {
 		expect( within( gptBot ).getByText( 'GPTBot' ) ).toBeInTheDocument();
 		expect( within( gptBot ).getByText( '+200%' ) ).toBeVisible();
 		expect( within( gptBot ).getByText( '+300%' ) ).toBeVisible();
+	} );
+
+	it( 'shows no change when the edge logs start inside the comparison period', async () => {
+		const reportParams = getDefaultQueryParams( true, 'last-7-days' );
+		const comparisonStart = `start=${ reportParams.compare_from?.slice( 0, 10 ) }`;
+		mockApiFetch.mockImplementation( ( { path }: { path: string } ) =>
+			Promise.resolve(
+				path.includes( comparisonStart )
+					? [
+							{
+								company_key: 'openai',
+								company: 'OpenAI',
+								crawl_requests: '200',
+								blocked: '8',
+								bots: [],
+							},
+						]
+					: COMPANIES_RESPONSE
+			)
+		);
+		routeEdgeDataStart(
+			apiFetch as unknown as jest.Mock,
+			mockApiFetch,
+			dayAfter( reportParams.compare_from )
+		);
+
+		renderWidget( reportParams );
+
+		await expect(
+			screen.findByRole( 'button', { name: 'View the bots of OpenAI' } )
+		).resolves.toBeInTheDocument();
+		await waitFor( () =>
+			expect(
+				mockApiFetch.mock.calls.some( ( [ call ] ) =>
+					( call.path as string ).includes( comparisonStart )
+				)
+			).toBe( true )
+		);
+		await act( () => jest.advanceTimersByTimeAsync( 100 ) );
+		expect( screen.queryByText( '+100%' ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'opens a company onto its bots, headed as bots, and comes back to the companies', async () => {

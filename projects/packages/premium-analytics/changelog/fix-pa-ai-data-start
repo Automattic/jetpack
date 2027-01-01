@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+AI tab: Start the charts on the first day the site has edge data, and show no change against a comparison period that starts before it.

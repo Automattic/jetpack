@@ -2,11 +2,12 @@
  * External dependencies
  */
 import { getDefaultQueryParams, queryClient } from '@jetpack-premium-analytics/data';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import apiFetch from '@wordpress/api-fetch';
 /**
  * Internal dependencies
  */
+import { dayAfter, routeEdgeDataStart } from '../../../tests/js/edge-data-start-test-utils';
 import BotActivity from '../render';
 import type { PresetType } from '@jetpack-premium-analytics/data';
 
@@ -14,7 +15,7 @@ jest.mock( '@wordpress/api-fetch', () => jest.fn() );
 
 jest.mock( '@wordpress/route', () => jest.requireActual( '../../test-utils' ).mockWordPressRoute );
 
-const mockApiFetch = apiFetch as unknown as jest.Mock;
+const mockApiFetch = jest.fn();
 
 // Rows as the `bot-activity` template answers: display order, not ranked by requests.
 const RESPONSE = [
@@ -65,6 +66,7 @@ describe( 'BotActivity', () => {
 		jest.setSystemTime( new Date( '2026-11-26T12:00:00Z' ) );
 		queryClient.clear();
 		mockApiFetch.mockReset();
+		routeEdgeDataStart( apiFetch as unknown as jest.Mock, mockApiFetch );
 		mockApiFetch.mockResolvedValue( RESPONSE );
 	} );
 
@@ -177,6 +179,43 @@ describe( 'BotActivity', () => {
 				),
 			} )
 		);
+	} );
+
+	it.each( [
+		[ 'shows the change on each group when the edge logged the whole comparison period', false ],
+		[ 'shows no change when the edge logs start inside the comparison period', true ],
+	] )( '%s', async ( _title, logsStartLate ) => {
+		const reportParams = getDefaultQueryParams( true, 'last-7-days' );
+		const comparisonStart = `start=${ reportParams.compare_from?.slice( 0, 10 ) }`;
+		// Half of every count, so a group read against it changes by +100%.
+		const halved = RESPONSE.map( row => ( {
+			...row,
+			total: String( Number( row.total ) / 2 ),
+			group_total: String( Number( row.group_total ) / 2 ),
+		} ) );
+		mockApiFetch.mockImplementation( ( { path }: { path: string } ) =>
+			Promise.resolve( path.includes( comparisonStart ) ? halved : RESPONSE )
+		);
+		routeEdgeDataStart(
+			apiFetch as unknown as jest.Mock,
+			mockApiFetch,
+			logsStartLate ? dayAfter( reportParams.compare_from ) : ''
+		);
+
+		renderWidget( reportParams );
+
+		await expect(
+			screen.findByRole( 'button', { name: 'View the bots in AI training' } )
+		).resolves.toBeInTheDocument();
+		await waitFor( () =>
+			expect(
+				mockApiFetch.mock.calls.some( ( [ call ] ) =>
+					( call.path as string ).includes( comparisonStart )
+				)
+			).toBe( true )
+		);
+		await act( () => jest.advanceTimersByTimeAsync( 100 ) );
+		expect( screen.queryAllByText( '+100%' ) ).toHaveLength( logsStartLate ? 0 : 5 );
 	} );
 
 	it( 'asks for a shorter period, not the previous rows, when the range grows past a year', async () => {

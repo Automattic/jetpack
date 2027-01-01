@@ -20,6 +20,8 @@ export type StatsEdgeBotRequestsDataPoint = Record< EdgeRequestSource, number > 
 export type StatsEdgeBotRequestsReport = {
 	summary: Record< EdgeRequestSource, number >;
 	data: StatsEdgeBotRequestsDataPoint[];
+	/** The window's first day the edge logged a request on, as `YYYY-MM-DD`; null when it logged none. */
+	dataStart: string | null;
 };
 
 const MS_PER_HOUR = 60 * 60 * 1000;
@@ -86,7 +88,7 @@ function siteBucketKeys( first: string, last: string, hourly: boolean, zone: str
  * `{ ts, human_requests, ai_requests, other_requests, blocked_requests }`, with `ts` the
  * bucket's start on the site's clock, so the buckets between `start` and the exclusive
  * `end` are filled with zeroes. A bucket that has not started yet is left out: it has no
- * count to show.
+ * count to show. `dataStart` keeps the first bucket that had a row, since the zeroes hide it.
  *
  * An hourly request covers the whole site days around the reader's window, so its hours
  * are cut back to `window_start` and `window_end`. Days fold into the calendar
@@ -142,7 +144,13 @@ export function sanitizeStatsEdgeBotRequestsResponse(
 		return { ...bucketBounds( key, hourly ), ...bucket };
 	} );
 
-	return { summary, data: query?.bucket ? foldDays( buckets, query.bucket ) : buckets };
+	const firstLogged = keys.find( key => counts.has( key ) );
+
+	return {
+		summary,
+		data: query?.bucket ? foldDays( buckets, query.bucket ) : buckets,
+		dataStart: firstLogged ? firstLogged.slice( 0, 10 ) : null,
+	};
 }
 
 /** Sum the days of each calendar week or month; a bucket the window cuts keeps only its days. */
