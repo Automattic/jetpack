@@ -5,6 +5,8 @@
  * @package automattic/jetpack
  */
 
+define( 'ABSPATH', __DIR__ );
+
 $registered_actions = array();
 
 /**
