@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { GoogleCalendarEdit } from '../edit';
 
@@ -150,12 +150,18 @@ describe( 'GoogleCalendarEdit', () => {
 
 	test( 'displays embedded calendar', () => {
 		const { container } = render( <GoogleCalendarEdit { ...defaultProps } /> );
-		const html = `<iframe src="${ defaultAttributes.url }" style="border:0" scrolling="no" frameborder="0" height="${ defaultAttributes.height }"></iframe>`;
-		// eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
-		const iframe = container.querySelector( 'iframe' );
+		const preview = screen.getByTitle( 'Google Calendar preview' );
+		const { body } = preview.contentDocument;
+		body.innerHTML = preview.getAttribute( 'html' );
 
-		expect( iframe ).toBeInTheDocument();
-		expect( iframe ).toHaveAttribute( 'html', html );
+		const iframe = within( body ).getByTitle( 'Google Calendar' );
+		expect( iframe.tagName ).toBe( 'IFRAME' );
+		expect( iframe ).toHaveAttribute( 'src', defaultAttributes.url );
+		expect( iframe ).toHaveAttribute( 'height', defaultAttributes.height );
+		expect( iframe ).toHaveAttribute( 'scrolling', 'no' );
+		expect( iframe ).toHaveAttribute( 'frameborder', '0' );
+		expect( iframe ).toHaveStyle( { borderWidth: '0px' } );
+
 		expect(
 			// eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
 			container.querySelector( '.block-library-embed__interactive-overlay' )

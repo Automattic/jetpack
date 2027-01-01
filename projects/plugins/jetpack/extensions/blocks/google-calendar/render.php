@@ -36,6 +36,7 @@ function render_implementation( $attr ) {
 		return '';
 	}
 
+	$title   = __( 'Google Calendar', 'jetpack' );
 	$sandbox = 'allow-scripts allow-same-origin allow-popups';
 	if ( Blocks::is_amp_request() ) {
 		$noscript_src = str_replace(
@@ -45,27 +46,30 @@ function render_implementation( $attr ) {
 		);
 
 		$iframe = sprintf(
-			'<amp-iframe src="%1$s" frameborder="0" scrolling="no" height="%2$d" layout="fixed-height" sandbox="%3$s">%4$s%5$s</amp-iframe>',
+			'<amp-iframe src="%1$s" frameborder="0" scrolling="no" height="%2$d" layout="fixed-height" sandbox="%3$s" title="%4$s">%5$s%6$s</amp-iframe>',
 			esc_url( $url ),
 			absint( $height ),
 			esc_attr( $sandbox ),
+			esc_attr( $title ),
 			sprintf(
 				'<a href="%s" placeholder>%s</a>',
 				esc_url( $url ),
-				esc_html__( 'Google Calendar', 'jetpack' )
+				esc_html( $title )
 			),
 			sprintf(
-				'<noscript><iframe src="%1$s" frameborder="0" scrolling="no" sandbox="%2$s"></iframe></noscript>',
+				'<noscript><iframe src="%1$s" frameborder="0" scrolling="no" sandbox="%2$s" title="%3$s"></iframe></noscript>',
 				esc_url( $noscript_src ),
-				esc_attr( $sandbox )
+				esc_attr( $sandbox ),
+				esc_attr( $title )
 			)
 		);
 	} else {
 		$iframe = sprintf(
-			'<iframe src="%1$s" frameborder="0" style="border:0" scrolling="no" height="%2$d" width="100%%" sandbox="%3$s"></iframe>',
+			'<iframe src="%1$s" frameborder="0" style="border:0" scrolling="no" height="%2$d" width="100%%" sandbox="%3$s" title="%4$s"></iframe>',
 			esc_url( $url ),
 			absint( $height ),
-			esc_attr( $sandbox )
+			esc_attr( $sandbox ),
+			esc_attr( $title )
 		);
 	}
 

@@ -20,7 +20,7 @@ describe( 'TockBlockEdit', () => {
 		render(
 			<TockBlockEdit attributes={ { url } } setAttributes={ setAttributes } isSelected={ false } />
 		);
-		return screen.getByTitle( 'Tock' ).getAttribute( 'html' );
+		return screen.getByTitle( 'Tock reservations' ).getAttribute( 'html' );
 	};
 
 	beforeEach( () => setAttributes.mockClear() );
