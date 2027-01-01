@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Subscriptions: Prevent layout shifts when the subscribe pop-up opens.
