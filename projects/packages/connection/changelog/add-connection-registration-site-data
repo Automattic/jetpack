@@ -1,0 +1,4 @@
+Significance: minor
+Type: added
+
+Add a WP-CLI command, `wp jetpack-connection registration-data`, that prints the data a site sends about itself when it registers, for hosts that register sites themselves.
