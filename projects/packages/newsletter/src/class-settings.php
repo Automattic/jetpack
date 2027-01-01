@@ -128,7 +128,7 @@ class Settings {
 			self::SHARE_INVITE_FEATURE_FLAG,
 			array(
 				'default'     => false,
-				'description' => 'Let WordPress.com Simple site owners turn off the invitation to subscribe to whoever shared a post.',
+				'description' => 'Let WordPress.com site owners turn off the invitation to subscribe to whoever shared a post.',
 				'owner'       => 'jetpack-newsletter',
 			)
 		);
@@ -233,16 +233,14 @@ class Settings {
 		// Priority 20 runs after add_script_data(), which replaces the whole `newsletter` key on the Newsletter page.
 		add_filter( 'jetpack_admin_js_script_data', array( __CLASS__, 'add_subscribers_url_script_data' ), 20 );
 
-		if ( self::is_share_invite_supported() ) {
-			add_action( 'rest_api_init', array( __CLASS__, 'register_share_invite_setting' ) );
-		}
-
 		$host = new Host();
 
 		// On wpcom Simple, the Jetpack menu is created at priority 999999 by wpcom-admin-menu.php,
 		// which will call add_wp_admin_submenu() directly. Skip adding the menu here to avoid
 		// trying to add a submenu before the parent menu exists.
 		if ( $host->is_wpcom_simple() ) {
+			// Simple only: elsewhere Jetpack's settings endpoint saves 0, which this registration would turn into false.
+			add_action( 'rest_api_init', array( __CLASS__, 'register_share_invite_setting' ) );
 			return;
 		}
 
@@ -250,15 +248,6 @@ class Settings {
 		// Use priority 999 to ensure menu items are queued BEFORE Admin_Menu::admin_menu_hook_callback
 		// runs at priority 1000 to process all queued items.
 		add_action( 'admin_menu', array( $this, 'add_wp_admin_menu' ), 999 );
-	}
-
-	/**
-	 * Whether the share invitation can show on this kind of site. Only WordPress.com Simple for now.
-	 *
-	 * @return bool
-	 */
-	private static function is_share_invite_supported() {
-		return ( new Host() )->is_wpcom_simple();
 	}
 
 	/**
@@ -536,7 +525,7 @@ class Settings {
 			'customReplyToEnabled'            => Feature_Flags::is_enabled( self::CUSTOM_REPLY_TO_FEATURE_FLAG ),
 			'replyToEmail'                    => $this->get_reply_to_email(),
 			'formRulesEnabled'                => Feature_Flags::is_enabled( self::FORM_RULES_FEATURE_FLAG ),
-			'shareInviteEnabled'              => self::is_share_invite_supported() && Feature_Flags::is_enabled( self::SHARE_INVITE_FEATURE_FLAG ),
+			'shareInviteEnabled'              => $is_wpcom && Feature_Flags::is_enabled( self::SHARE_INVITE_FEATURE_FLAG ),
 			'isSubscriptionSiteEditSupported' => $is_block_theme,
 			'setupPaymentPlansUrl'            => $setup_payment_plan_url,
 			'isSitePublic'                    => ! $status->is_private_site() && ! $status->is_coming_soon(),

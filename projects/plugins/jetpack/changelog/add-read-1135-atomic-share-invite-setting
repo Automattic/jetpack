@@ -1,0 +1,5 @@
+Significance: patch
+Type: other
+Comment: Settings endpoint: add the show_share_invite option for a WordPress.com Atomic toggle that is behind a feature flag.
+
+
