@@ -262,6 +262,42 @@ class Coming_Soon_Test extends \WorDBless\BaseTestCase {
 	}
 
 	/**
+	 * The rendered page describes the site's front page, whatever address was requested and
+	 * whether or not the site has a static front page.
+	 */
+	public function test_page_is_rendered_as_the_front_page() {
+		$post_id = wp_insert_post(
+			array(
+				'post_title'     => 'Zebra',
+				'post_status'    => 'publish',
+				'comment_status' => 'open', // Adds the post's comments feed link to the head.
+			)
+		);
+		update_option( 'show_on_front', 'page' );
+		$GLOBALS['wp_query']->init();
+		$GLOBALS['wp_query']->query( array( 'p' => $post_id ) );
+		// There is no database to query, so the post is put in the results by hand.
+		$GLOBALS['wp_query']->posts      = array( get_post( $post_id ) );
+		$GLOBALS['wp_query']->post_count = 1;
+		$GLOBALS['wp_the_query']         = $GLOBALS['wp_query']; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		the_post();
+		$this->assertTrue( is_singular() );
+
+		// The other features' hooks need functions and built files that are missing here.
+		remove_all_actions( 'wp_head' );
+		remove_all_actions( 'wp_footer' );
+		add_action( 'wp_head', 'feed_links_extra' );
+
+		ob_start();
+		render_fallback_coming_soon_page();
+		$html = ob_get_clean();
+
+		$this->assertStringContainsString( 'wpcom-coming-soon-body', $html );
+		$this->assertStringNotContainsStringIgnoringCase( 'zebra', $html );
+		$this->assertTrue( is_front_page() );
+	}
+
+	/**
 	 * The page keeps its own, the admin bar's and the debug bar's styles, and drops the site's.
 	 */
 	public function test_dequeue_site_styles_keeps_only_the_page_and_its_bars() {

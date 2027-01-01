@@ -154,9 +154,31 @@ function coming_soon_share_image() {
 }
 
 /**
+ * Replaces the main query with an empty front page one so `wp_head()` describes only the site.
+ */
+function reset_main_query() {
+	$query          = new \WP_Query();
+	$query->is_home = true;
+	$query->posts   = array();
+
+	// phpcs:disable WordPress.WP.GlobalVariablesOverride.Prohibited
+	$GLOBALS['wp_the_query'] = $query;
+	$GLOBALS['wp_query']     = $query;
+	$GLOBALS['posts']        = array();
+	$GLOBALS['post']         = null;
+	$GLOBALS['authordata']   = null;
+	// phpcs:enable WordPress.WP.GlobalVariablesOverride.Prohibited
+
+	// With a static front page, is_home() would mean the posts page instead.
+	add_filter( 'pre_option_show_on_front', fn() => 'posts' );
+}
+
+/**
  * Renders a fallback coming soon page
  */
 function render_fallback_coming_soon_page() {
+	reset_main_query();
+
 	if ( ! defined( 'GRAVATAR_HOVERCARDS__DISABLE' ) ) {
 		define( 'GRAVATAR_HOVERCARDS__DISABLE', true );
 	}
