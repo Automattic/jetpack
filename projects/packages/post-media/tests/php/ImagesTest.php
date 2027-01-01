@@ -1092,12 +1092,9 @@ class ImagesTest extends BaseTestCase {
 	}
 
 	/**
-	 * Test if an array of images can be extracted from Image blocks using Block_Scanner.
-	 *
-	 * @since jetpack-14.8
-	 * @since jetpack-14.9 Updated to use Block_Scanner.
+	 * Test if an array of images can be extracted from Image blocks using WP_Block_Processor.
 	 */
-	public function test_from_blocks_with_block_scanner() {
+	public function test_from_blocks_with_image_block() {
 		$post_info = $this->get_post_with_image_block();
 
 		$images = Images::from_blocks( $post_info['post_id'] );
@@ -1110,12 +1107,9 @@ class ImagesTest extends BaseTestCase {
 	}
 
 	/**
-	 * Test if an array of images can be extracted from Gallery blocks using Block_Scanner.
-	 *
-	 * @since jetpack-14.8
-	 * @since jetpack-14.9 Updated to use Block_Scanner.
+	 * Test if an array of images can be extracted from Gallery blocks using WP_Block_Processor.
 	 */
-	public function test_from_blocks_with_gallery_block_scanner() {
+	public function test_from_blocks_with_gallery_block() {
 		$post_info = $this->get_post_with_gallery_block();
 
 		$images = Images::from_blocks( $post_info['post_id'] );
@@ -1128,12 +1122,9 @@ class ImagesTest extends BaseTestCase {
 	}
 
 	/**
-	 * Test if an array of images can be extracted from Columns blocks using Block_Scanner.
-	 *
-	 * @since jetpack-14.8
-	 * @since jetpack-14.9 Updated to use Block_Scanner.
+	 * Test if an array of images can be extracted from Columns blocks using WP_Block_Processor.
 	 */
-	public function test_from_blocks_with_columns_block_scanner() {
+	public function test_from_blocks_with_columns_block() {
 		$post_info = $this->get_post_with_columns_block();
 
 		$images = Images::from_blocks( $post_info['post_id'] );
@@ -1146,12 +1137,9 @@ class ImagesTest extends BaseTestCase {
 	}
 
 	/**
-	 * Test if an array of images can be extracted from Story blocks using Block_Scanner.
-	 *
-	 * @since jetpack-14.8
-	 * @since jetpack-14.9 Updated to use Block_Scanner.
+	 * Test if an array of images can be extracted from Story blocks using WP_Block_Processor.
 	 */
-	public function test_from_blocks_with_story_block_scanner() {
+	public function test_from_blocks_with_story_block() {
 		$media_types = array( 'image', 'videopress' );
 		$post_info   = $this->get_post_with_story_block( $media_types );
 
@@ -1166,12 +1154,9 @@ class ImagesTest extends BaseTestCase {
 	}
 
 	/**
-	 * Test if an array of images can be extracted from mixed blocks using Block_Scanner.
-	 *
-	 * @since jetpack-14.8
-	 * @since jetpack-14.9 Updated to use Block_Scanner.
+	 * Test if an array of images can be extracted from mixed blocks using WP_Block_Processor.
 	 */
-	public function test_from_blocks_with_mixed_blocks_scanner() {
+	public function test_from_blocks_with_mixed_blocks() {
 		$img_name       = 'image.jpg';
 		$alt_text       = 'Alt Text.';
 		$img_dimensions = array(
