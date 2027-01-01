@@ -5,7 +5,9 @@
  * @package automattic/jetpack
  */
 
+use Automattic\Jetpack\Connection\Manager as Connection_Manager;
 use Automattic\Jetpack\SEO\Content_Gate;
+use Automattic\Jetpack\Stats\Plan_Window;
 use Automattic\Jetpack\Stats\WPCOM_Stats;
 
 /**
@@ -21,8 +23,6 @@ class Jetpack_Top_Posts_Helper {
 	 * @return array
 	 */
 	public static function get_top_posts( $period, $items_count = null, $types = null ) {
-		$all_time_days = floor( ( time() - strtotime( get_option( 'site_created_date' ) ) ) / ( 60 * 60 * 24 * 365 ) );
-
 		// While we only display ten posts, users can filter out content types.
 		// As such, we should obtain a few spare posts from the Stats endpoint.
 		$posts_to_obtain_count = 30;
@@ -35,7 +35,7 @@ class Jetpack_Top_Posts_Helper {
 		$query_args = array(
 			'max'       => $posts_to_obtain_count,
 			'summarize' => true,
-			'num'       => $period !== 'all-time' ? $period : $all_time_days,
+			'num'       => $period !== 'all-time' ? $period : self::get_all_time_days(),
 			'period'    => 'day',
 		);
 
@@ -90,8 +90,12 @@ class Jetpack_Top_Posts_Helper {
 		// the block can render, so its type filter is never starved.
 		$published  = array();
 		$renderable = 0;
+		$postviews  = (array) ( $data['summary']['postviews'] ?? array() );
 
-		foreach ( (array) ( $data['summary']['postviews'] ?? array() ) as $item ) {
+		// Load the posts, their terms and their meta together, rather than one by one below.
+		_prime_post_caches( array_column( array_slice( $postviews, 0, $posts_to_obtain_count ), 'id' ) );
+
+		foreach ( $postviews as $item ) {
 			$capped = $is_rendering_block && count( $published ) >= $posts_to_obtain_count;
 
 			if ( $capped && $renderable >= $items_count ) {
@@ -157,6 +161,20 @@ class Jetpack_Top_Posts_Helper {
 			$data['summary']['postviews'] = array_slice( $data['summary']['postviews'], 0, 10 );
 		}
 
+		if ( $is_rendering_block ) {
+			$data['summary']['postviews'] = array_filter(
+				$data['summary']['postviews'],
+				function ( $item ) use ( $acceptable_types ) {
+					return ! empty( $item['public'] ) && in_array( $item['type'] ?? '', $acceptable_types, true );
+				}
+			);
+
+			// Look up details only for the posts shown, unless a filter below may need spares to replace the ones it removes.
+			if ( ! has_filter( 'jetpack_top_posts_block_posts' ) ) {
+				$data['summary']['postviews'] = array_slice( $data['summary']['postviews'], 0, $items_count );
+			}
+		}
+
 		$top_posts = array();
 
 		foreach ( $data['summary']['postviews'] as $post ) {
@@ -209,16 +227,6 @@ class Jetpack_Top_Posts_Helper {
 			$top_posts[] = $top_post;
 		}
 
-		// This applies for rendering the block front-end, but not for editing it.
-		if ( $is_rendering_block ) {
-			$top_posts = array_filter(
-				$top_posts,
-				function ( $item ) use ( $acceptable_types ) {
-					return in_array( $item['type'], $acceptable_types, true );
-				}
-			);
-		}
-
 		/**
 		 * Filters the posts returned by the Top Posts helper, before they are trimmed to the block's item count.
 		 *
@@ -234,7 +242,7 @@ class Jetpack_Top_Posts_Helper {
 		 * @param int|null   $items_count Number of items the block displays, or null in the editor.
 		 * @param string     $types       Comma-separated content types the block displays, or empty in the editor.
 		 */
-		$filtered_posts = apply_filters( 'jetpack_top_posts_block_posts', array_values( $top_posts ), $period, $items_count, $types );
+		$filtered_posts = apply_filters( 'jetpack_top_posts_block_posts', $top_posts, $period, $items_count, $types );
 
 		if ( is_array( $filtered_posts ) ) {
 			$top_posts = array_values( $filtered_posts );
@@ -245,6 +253,25 @@ class Jetpack_Top_Posts_Helper {
 		}
 
 		return $top_posts;
+	}
+
+	/**
+	 * Days of Stats the 'all-time' period covers: since the site was created, or as many as its plan allows.
+	 *
+	 * @return int
+	 */
+	private static function get_all_time_days() {
+		$created = get_option( 'site_created_date' );
+		if ( ! $created ) {
+			$created = ( new Connection_Manager() )->get_assumed_site_creation_date();
+		}
+
+		$days = (int) max( 1, ceil( ( time() - strtotime( $created ) ) / DAY_IN_SECONDS ) );
+
+		// WordPress.com refuses a longer range than the plan covers. Another plugin may have loaded an older Stats package.
+		$plan_days = method_exists( Plan_Window::class, 'get_days' ) ? Plan_Window::get_days() : null;
+
+		return null === $plan_days ? $days : min( $days, $plan_days );
 	}
 
 	/**

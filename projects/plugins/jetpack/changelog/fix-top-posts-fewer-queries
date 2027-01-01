@@ -1,0 +1,4 @@
+Significance: patch
+Type: enhancement
+
+Top Posts Block: Reduce the number of database queries needed to display the block.
