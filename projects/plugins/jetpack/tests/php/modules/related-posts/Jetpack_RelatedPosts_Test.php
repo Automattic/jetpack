@@ -165,6 +165,54 @@ class Jetpack_RelatedPosts_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Front-end init on a singular view enqueues the stylesheet and the legacy shortcode only on classic themes.
+	 *
+	 * @dataProvider provide_theme_types
+	 * @param bool $is_block_theme Whether the active theme is a block theme.
+	 */
+	#[DataProvider( 'provide_theme_types' )]
+	public function test_frontend_init_assets_and_shortcode_by_theme_type( $is_block_theme ) {
+		add_filter( 'jetpack_is_fse_theme', $is_block_theme ? '__return_true' : '__return_false' );
+		add_filter( 'jetpack_relatedposts_filter_enabled_for_request', '__return_true' );
+		$this->go_to( get_permalink( self::factory()->post->create() ) );
+		wp_dequeue_style( 'jetpack_related-posts' );
+
+		Jetpack_RelatedPosts::init()->action_frontend_init();
+
+		$this->assertSame( ! $is_block_theme, wp_style_is( 'jetpack_related-posts', 'enqueued' ) );
+		$output = do_shortcode( '[jetpack-related-posts]' );
+		if ( $is_block_theme ) {
+			$this->assertStringNotContainsString( 'jp-relatedposts', $output );
+		} else {
+			$this->assertStringContainsString( "id='jp-relatedposts'", $output );
+		}
+	}
+
+	/**
+	 * Data provider for test_frontend_init_assets_and_shortcode_by_theme_type.
+	 *
+	 * @return array
+	 */
+	public static function provide_theme_types() {
+		return array(
+			'block theme'   => array( true ),
+			'classic theme' => array( false ),
+		);
+	}
+
+	public function test_reading_settings_preview_enqueues_style_on_block_themes() {
+		add_filter( 'jetpack_is_fse_theme', '__return_true' );
+		$pagenow            = $GLOBALS['pagenow'];
+		$GLOBALS['pagenow'] = 'options-reading.php';
+		wp_dequeue_style( 'jetpack_related-posts' );
+
+		Jetpack_RelatedPosts::init()->action_admin_init();
+		$GLOBALS['pagenow'] = $pagenow;
+
+		$this->assertTrue( wp_style_is( 'jetpack_related-posts', 'enqueued' ) );
+	}
+
+	/**
 	 * Verify that 'enabled' remains the same if it's true.
 	 *
 	 * @since  4.7.0

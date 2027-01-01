@@ -2019,8 +2019,12 @@ EOT;
 	 * @uses self::enqueue_assets, self::setup_shortcode, add_filter
 	 */
 	protected function action_frontend_init_page() {
-		$this->enqueue_assets( true, true );
-		$this->setup_shortcode();
+		// Block themes only show Related Posts through the block, which enqueues its own stylesheet.
+		// The legacy shortcode keeps its "unsupported" handler there, as the script that fills it never loads.
+		if ( ! Blocks::is_fse_theme() ) {
+			$this->enqueue_assets( true, true );
+			$this->setup_shortcode();
+		}
 
 		add_filter( 'the_content', array( $this, 'filter_add_target_to_dom' ), 40 );
 	}

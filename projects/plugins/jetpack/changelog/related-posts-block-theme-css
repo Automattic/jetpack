@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Related Posts: Stop loading the Related Posts stylesheet on every post and page of block themes when no Related Posts block is shown.
