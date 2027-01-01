@@ -1,7 +1,7 @@
 /**
  * External dependencies
  */
-import { renderMarkdownFromHTML } from '@automattic/jetpack-ai-client';
+import { getPostBlocks, renderMarkdownFromHTML } from '@automattic/jetpack-ai-client';
 import { getBlockContent, serialize } from '@wordpress/blocks';
 import { select } from '@wordpress/data';
 /**
@@ -20,9 +20,8 @@ export function getPartialContentToBlock( clientId: string ): string {
 		return '';
 	}
 
-	const editor = select( 'core/block-editor' );
-	const index = editor.getBlockIndex( clientId );
-	const blocks = editor.getBlocks().slice( 0, index ) ?? [];
+	const index = select( 'core/block-editor' ).getBlockIndex( clientId );
+	const blocks = getPostBlocks().slice( 0, index );
 
 	if ( ! blocks?.length ) {
 		return '';
@@ -38,8 +37,7 @@ export function getPartialContentToBlock( clientId: string ): string {
  * @return {string} The content.
  */
 export function getContentFromBlocks(): string {
-	const editor = select( 'core/block-editor' );
-	const blocks = editor.getBlocks();
+	const blocks = getPostBlocks();
 
 	if ( ! blocks?.length ) {
 		return '';

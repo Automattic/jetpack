@@ -1,10 +1,7 @@
 /**
- * External dependencies
- */
-import { select } from '@wordpress/data';
-/**
  * Internal dependencies
  */
+import { getPostBlocks } from './get-post-blocks.ts';
 import type { Block } from '../types.ts';
 
 /**
@@ -12,7 +9,7 @@ import type { Block } from '../types.ts';
  * @return {Array} Array of all blocks in the post
  */
 export const getAllBlocks = (): Array< Block > => {
-	const topLevelBlocks = select( 'core/block-editor' ).getBlocks();
+	const topLevelBlocks = getPostBlocks();
 	const allBlocks: Array< Block > = [];
 
 	const processBlock = ( block: Block ) => {
