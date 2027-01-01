@@ -1,0 +1,4 @@
+Significance: minor
+Type: changed
+
+Plugins: Show a premium plugin's install progress on Add Plugins after checkout, and land on the activated plugin, instead of a WordPress.com thank-you page.

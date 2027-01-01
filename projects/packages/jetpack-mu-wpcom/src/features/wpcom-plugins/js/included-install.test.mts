@@ -17,6 +17,7 @@ const strings = {
 	transferFailed: 'Transfer failed',
 	transferSlow: 'Transfer slow',
 	progressTitle: 'Installing plugin',
+	purchaseFailed: 'Contact support',
 };
 
 const ATOMIC_TAB_URL = 'https://example.org/wp-admin/plugin-install.php?tab=wpcom-marketplace';
