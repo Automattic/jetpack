@@ -4,13 +4,15 @@ import {
 	PanelBody,
 	RangeControl,
 	SelectControl,
+	TextControl,
 	ToggleControl,
 	ToolbarGroup,
 	ToolbarItem,
 } from '@wordpress/components';
 import { Fragment } from '@wordpress/element';
-import { __, _x } from '@wordpress/i18n';
+import { __, _x, sprintf } from '@wordpress/i18n';
 import { isEmpty } from 'lodash';
+import isSafeLink from './is-safe-link';
 
 export function PanelControls( {
 	attributes: { autoplay, delay, effect, images, sizeSlug },
@@ -26,6 +28,11 @@ export function PanelControls( {
 		{ label: _x( 'Slide', 'Slideshow transition effect', 'jetpack' ), value: 'slide' },
 		{ label: _x( 'Fade', 'Slideshow transition effect', 'jetpack' ), value: 'fade' },
 	];
+
+	const setLink = ( index, customLink ) =>
+		setAttributes( {
+			images: images.map( ( image, i ) => ( i === index ? { ...image, customLink } : image ) ),
+		} );
 
 	return (
 		<Fragment>
@@ -83,6 +90,36 @@ export function PanelControls( {
 						options={ imageSizeOptions }
 						onChange={ size => onChangeImageSize( size ) }
 					/>
+				</PanelBody>
+			) }
+			{ ! isEmpty( images ) && (
+				<PanelBody title={ __( 'Links', 'jetpack' ) } initialOpen={ false }>
+					{ images.map( ( { id, url, customLink }, index ) => (
+						<TextControl
+							__nextHasNoMarginBottom={ true }
+							__next40pxDefaultSize={ true }
+							key={ `${ id || url }-${ index }` }
+							type="url"
+							label={ sprintf(
+								/* translators: %d: Slide number. */
+								__( 'Link for slide %d', 'jetpack' ),
+								index + 1
+							) }
+							help={
+								customLink && ! isSafeLink( customLink )
+									? __( 'This link type is not allowed.', 'jetpack' )
+									: undefined
+							}
+							value={ customLink || '' }
+							onChange={ value => setLink( index, value ) }
+							onBlur={ () => {
+								// Without a scheme, "www.example.com" would be a relative URL.
+								if ( /^www\./i.test( customLink?.trim() ) ) {
+									setLink( index, `https://${ customLink.trim() }` );
+								}
+							} }
+						/>
+					) ) }
 				</PanelBody>
 			) }
 		</Fragment>
