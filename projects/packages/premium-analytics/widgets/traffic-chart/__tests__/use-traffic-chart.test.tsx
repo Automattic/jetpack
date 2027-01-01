@@ -271,6 +271,53 @@ describe( 'useTrafficChart', () => {
 		expect( byKey.views.previous?.filter( point => point.realDate ) ).toHaveLength( 1 );
 	} );
 
+	it( 'starts before the history window at the window, drawing the earlier periods as gaps behind a cutoff', async () => {
+		window.JetpackScriptData = {
+			premium_analytics: { plan_gates: { history_window: { earliest_date: '2026-06-01' } } },
+		} as unknown as typeof window.JetpackScriptData;
+		mockApiFetch.mockImplementation( ( { path = '' }: { path?: string } ) =>
+			Promise.resolve( {
+				...( path.includes( 'views' ) ? VIEWS_VISITORS_RESPONSE : LIKES_COMMENTS_RESPONSE ),
+				data: [
+					( path.includes( 'views' ) ? VIEWS_VISITORS_RESPONSE : LIKES_COMMENTS_RESPONSE )
+						.data[ 1 ],
+				],
+			} )
+		);
+
+		try {
+			const { result, rerender } = renderHook(
+				( params: ReportParams ) => useTrafficChart( params, 'month' ),
+				{ wrapper, initialProps: RANGE_WITH_COMPARISON }
+			);
+			await waitFor( () => expect( result.current.isFetching ).toBe( false ) );
+
+			expect( visitsPaths().every( path => path.includes( 'start_date=2026-06-01' ) ) ).toBe(
+				true
+			);
+			expect( visitsPaths().some( path => path.includes( 'date=2026-03-31' ) ) ).toBe( false );
+			expect(
+				result.current.metrics.map( metric => metric.current.map( point => point.value ) )
+			).toEqual( [
+				[ null, 800 ],
+				[ null, 600 ],
+				[ null, 8 ],
+				[ null, 20 ],
+			] );
+			expect( result.current.cutoffDate ).toEqual( new Date( 2026, 5, 1 ) );
+
+			// Same window and request, so only the earlier range start can grow the gaps.
+			rerender( { ...RANGE_WITH_COMPARISON, from: '2026-04-01' } );
+			expect( result.current.metrics[ 0 ].current.map( point => point.value ) ).toEqual( [
+				null,
+				null,
+				800,
+			] );
+		} finally {
+			delete window.JetpackScriptData;
+		}
+	} );
+
 	it.each( [
 		[
 			"skips a year-ago comparison's one-day opening week",

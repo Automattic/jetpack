@@ -36,6 +36,7 @@ add_filter( 'jetpack_offline_mode', '__return_false', 99 );
 add_filter( 'pre_http_request', 'e2e_pa_intercept_wpcom', 10, 3 );
 add_filter( 'nonce_life', 'e2e_pa_nonce_life' );
 add_filter( 'jetpack_premium_analytics_stats_plan_tier', 'e2e_pa_stats_tier' );
+add_filter( 'option_jetpack_active_plan', 'e2e_pa_full_history' );
 // Classic_Stats::RETIRED_FLAG is not loadable yet: this file runs before the plugin's autoloader.
 add_filter( 'jetpack_feature_flag_enabled_jetpack-stats-classic-page-retired', 'e2e_pa_classic_stats_retired' );
 add_action( 'rest_api_init', 'e2e_pa_register_site_state_route' );
@@ -49,6 +50,19 @@ add_action( 'rest_api_init', 'e2e_pa_register_site_state_route' );
 function e2e_pa_stats_tier( $tier ) {
 	$forced = get_option( 'e2e_pa_stats_tier' );
 	return $forced ? $forced : $tier;
+}
+
+/**
+ * Gives the mocked plan full Stats history, as every site registered before the cutoff date has, so the fixture's past ranges keep their data.
+ *
+ * @param mixed $plan The cached plan.
+ * @return mixed
+ */
+function e2e_pa_full_history( $plan ) {
+	if ( is_array( $plan ) && isset( $plan['features']['active'] ) && is_array( $plan['features']['active'] ) ) {
+		$plan['features']['active'][] = 'stats-full-history';
+	}
+	return $plan;
 }
 
 /**

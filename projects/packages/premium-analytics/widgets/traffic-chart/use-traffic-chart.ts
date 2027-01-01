@@ -2,26 +2,36 @@
  * External dependencies
  */
 import {
+	withoutComparison,
 	useStatsVisits,
 	type ReportParams,
 	type StatsVisitsParams,
 	type StatsVisitsResponse,
 	type StatsVisitsStatFields,
 } from '@jetpack-premium-analytics/data';
-import { localTZDate } from '@jetpack-premium-analytics/datetime';
+import {
+	dateToISOStringWithLocalTZ,
+	localTZDate,
+	parseSiteDateTime,
+} from '@jetpack-premium-analytics/datetime';
 import { useCallback, useMemo } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { endOfDay, isEqual, startOfDay } from 'date-fns';
 /**
  * Internal dependencies
  */
+import { padBeforeWindow } from './pad-before-window';
 import { buildTrafficTooltipExtras } from './tooltip-extras';
 import {
 	TRAFFIC_CHART_METRICS,
 	type TrafficChartGranularity,
 	type TrafficChartMetricId,
 } from './widget';
-import { buildMetricTab, type MetricTab } from '@jetpack-premium-analytics/widgets-toolkit';
+import {
+	buildMetricTab,
+	getHistoryLockStart,
+	type MetricTab,
+} from '@jetpack-premium-analytics/widgets-toolkit';
 
 /**
  * Bucket size the chart draws. Sent to the visits endpoint as its `unit`; which
@@ -33,6 +43,8 @@ export type TrafficPeriod = TrafficChartGranularity;
  * The metrics `stats/visits` fills at the hourly grain. The rest come back
  * `null` there, so their chart is surfaced as unavailable rather than as zeroes.
  */
+const METRIC_IDS = TRAFFIC_CHART_METRICS.map( metric => metric.id );
+
 const HOURLY_METRICS = new Set< TrafficChartMetricId >( [ 'views' ] );
 
 /**
@@ -66,6 +78,8 @@ export interface TrafficChartState {
 	csvIsError: boolean;
 	csvIsPlaceholderData: boolean;
 	timezone: string;
+	/** The first day of the plan's history window, when the range starts before it. */
+	cutoffDate?: Date;
 	refetch: () => void;
 }
 
@@ -86,9 +100,24 @@ function toVisitsParams(
  * cards still show the totals the hourly series cannot carry, as Calypso does.
  */
 export default function useTrafficChart(
-	reportParams: ReportParams,
+	pickedParams: ReportParams,
 	period: TrafficPeriod
 ): TrafficChartState {
+	// The API refuses days before the plan's history window, so the request starts there and drops the
+	// comparison, which is older still; the chart pads the earlier periods back as gaps.
+	const rangeStart = useMemo( () => parseSiteDateTime( pickedParams.from ), [ pickedParams.from ] );
+	const historyStartTime = getHistoryLockStart( rangeStart )?.getTime();
+	const historyStart = useMemo(
+		() => ( historyStartTime === undefined ? undefined : new Date( historyStartTime ) ),
+		[ historyStartTime ]
+	);
+	const reportParams = useMemo(
+		() =>
+			historyStart
+				? withoutComparison( { ...pickedParams, from: dateToISOStringWithLocalTZ( historyStart ) } )
+				: pickedParams,
+		[ pickedParams, historyStart ]
+	);
 	const isHourly = period === 'hour';
 	const hasDailyTotals = isHourly && coversWholeDays( reportParams );
 	const isServed = useCallback(
@@ -117,14 +146,38 @@ export default function useTrafficChart(
 		enabled: ! isHourly || hasDailyTotals,
 	} );
 
-	const vvPrimary = viewsVisitors.primary.data as StatsVisitsResponse | undefined;
+	const vvZone = viewsVisitors.timezone;
+	const lcZone = likesComments.timezone;
+	const vvPrimary = useMemo(
+		() =>
+			historyStart && rangeStart
+				? padBeforeWindow(
+						viewsVisitors.primary.data as StatsVisitsResponse | undefined,
+						rangeStart,
+						period,
+						METRIC_IDS,
+						vvZone
+					)
+				: ( viewsVisitors.primary.data as StatsVisitsResponse | undefined ),
+		[ viewsVisitors.primary.data, historyStart, rangeStart, period, vvZone ]
+	);
 	const vvComparison = viewsVisitors.comparison.data as StatsVisitsResponse | undefined;
 	const vvHasComparison = viewsVisitors.hasComparison;
-	const vvZone = viewsVisitors.timezone;
-	const lcPrimary = likesComments.primary.data as StatsVisitsResponse | undefined;
+	const lcPrimary = useMemo(
+		() =>
+			historyStart && rangeStart
+				? padBeforeWindow(
+						likesComments.primary.data as StatsVisitsResponse | undefined,
+						rangeStart,
+						isHourly ? 'day' : period,
+						METRIC_IDS,
+						lcZone
+					)
+				: ( likesComments.primary.data as StatsVisitsResponse | undefined ),
+		[ likesComments.primary.data, historyStart, rangeStart, period, isHourly, lcZone ]
+	);
 	const lcComparison = likesComments.comparison.data as StatsVisitsResponse | undefined;
 	const lcHasComparison = likesComments.hasComparison;
-	const lcZone = likesComments.timezone;
 
 	// Both requests cover the same periods.
 	const { periodStarts } = viewsVisitors;
@@ -239,6 +292,7 @@ export default function useTrafficChart(
 			viewsVisitors.primary.isPlaceholderData ||
 			( ! isHourly && likesComments.primary.isPlaceholderData ),
 		timezone: vvZone,
+		cutoffDate: historyStart,
 		refetch,
 	};
 }

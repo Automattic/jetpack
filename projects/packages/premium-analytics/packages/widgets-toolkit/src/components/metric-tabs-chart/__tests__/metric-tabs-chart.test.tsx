@@ -275,26 +275,31 @@ describe( 'MetricTabsChart', () => {
 		[ 'tabbed', 'bar', mockBarSpy, [ METRIC, VISITORS ] ],
 		[ 'dropdown', 'line', mockLineSpy, [ METRIC, VISITORS ] ],
 		[ 'dropdown', 'bar', mockBarSpy, [ METRIC, VISITORS ] ],
-	] as const )( 'passes chartTitle to the %s %s chart', ( layout, type, spy, metrics ) => {
-		if ( layout === 'dropdown' ) {
-			setMockChartWidth( 100 );
+	] as const )(
+		'passes chartTitle and cutoffDate to the %s %s chart',
+		( layout, type, spy, metrics ) => {
+			const cutoffDate = new Date( 2026, 5, 1 );
+			if ( layout === 'dropdown' ) {
+				setMockChartWidth( 100 );
+			}
+
+			render(
+				<MetricTabsChart
+					metrics={ [ ...metrics ] }
+					dataFormat={ DATA_FORMAT }
+					chartType={ type }
+					chartTitle="Traffic summary"
+					cutoffDate={ cutoffDate }
+				/>
+			);
+
+			expect( screen.queryByRole( 'tablist' ) !== null ).toBe( layout === 'tabbed' );
+			expect( screen.queryByRole( 'combobox' ) !== null ).toBe( layout === 'dropdown' );
+			expect( spy ).toHaveBeenLastCalledWith(
+				expect.objectContaining( { chartTitle: 'Traffic summary', cutoffDate } )
+			);
 		}
-
-		render(
-			<MetricTabsChart
-				metrics={ [ ...metrics ] }
-				dataFormat={ DATA_FORMAT }
-				chartType={ type }
-				chartTitle="Traffic summary"
-			/>
-		);
-
-		expect( screen.queryByRole( 'tablist' ) !== null ).toBe( layout === 'tabbed' );
-		expect( screen.queryByRole( 'combobox' ) !== null ).toBe( layout === 'dropdown' );
-		expect( spy ).toHaveBeenLastCalledWith(
-			expect.objectContaining( { chartTitle: 'Traffic summary' } )
-		);
-	} );
+	);
 
 	it( 'keeps the previous period as a same-group comparison series in both chart types', () => {
 		render( <MetricTabsChart metrics={ [ METRIC ] } dataFormat={ DATA_FORMAT } /> );
