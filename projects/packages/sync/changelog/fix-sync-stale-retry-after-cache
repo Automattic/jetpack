@@ -1,0 +1,4 @@
+Significance: patch
+Type: fixed
+
+Sync: Keep the Retry-After lock out of the object cache, so a stale cached copy cannot block Sync.

@@ -1,0 +1,4 @@
+Significance: patch
+Type: bugfix
+
+Sync: Fix stalled syncing caused by a stale cached Retry-After time.
